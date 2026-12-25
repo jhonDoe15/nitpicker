@@ -20,9 +20,15 @@ fn tests<'f>(view: &View<'f>) -> Vec<Test<'f>> {
     functions
         .filter_map(|node| {
             let marks = attributes(view, node);
-            let path = |mark: &str| mark.trim_start_matches("#[").split(['(', ']', ' ']).next().map(str::to_string);
-            let runs =
-                marks.iter().any(|mark| path(mark).is_some_and(|path| path == "test" || path.ends_with("::test")));
+            let path = |mark: &str| {
+                mark.trim_start_matches("#[")
+                    .split(['(', ']', ' '])
+                    .next()
+                    .map(str::to_string)
+            };
+            let runs = marks
+                .iter()
+                .any(|mark| path(mark).is_some_and(|path| path == "test" || path.ends_with("::test")));
             let ignored = marks.iter().any(|mark| path(mark).is_some_and(|path| path == "ignore"));
             let name = view.text(view.field(node, "name")?);
             (runs && !ignored).then_some(Test { node, name, marks })
@@ -33,12 +39,24 @@ fn tests<'f>(view: &View<'f>) -> Vec<Test<'f>> {
 /// Whether the node is an assertion or a panic written as a macro.
 fn asserts(view: &View, node: u32) -> bool {
     view.kind(node) == "macro_invocation"
-        && view.field(node, "macro").is_some_and(|name| view.text(name).rsplit("::").next().is_some_and(checking))
+        && view
+            .field(node, "macro")
+            .is_some_and(|name| view.text(name).rsplit("::").next().is_some_and(checking))
 }
 
 /// Whether a function or macro of this name checks something.
 fn checking(name: &str) -> bool {
-    ["assert", "panic", "unreachable", "check", "verify", "expect", "snapshot", "compare", "compile_fail"]
-        .iter()
-        .any(|word| name.contains(word))
+    [
+        "assert",
+        "panic",
+        "unreachable",
+        "check",
+        "verify",
+        "expect",
+        "snapshot",
+        "compare",
+        "compile_fail",
+    ]
+    .iter()
+    .any(|word| name.contains(word))
 }

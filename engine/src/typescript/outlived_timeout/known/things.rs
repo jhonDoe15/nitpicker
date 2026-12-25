@@ -83,9 +83,15 @@ impl<'w> World<'w> {
 
     /// What the call that is being followed passes for a parameter.
     fn given_thing(&self, at: At<'w>) -> Option<Thing<'w>> {
-        let Value::Parameter { parameter, path } = self.value(at) else { return None };
+        let Value::Parameter { parameter, path } = self.value(at) else {
+            return None;
+        };
         let given = self.given.borrow();
-        given.iter().rev().find(|(known, _)| *known == parameter && path.is_empty()).map(|(_, thing)| *thing)
+        given
+            .iter()
+            .rev()
+            .find(|(known, _)| *known == parameter && path.is_empty())
+            .map(|(_, thing)| *thing)
     }
 
     fn found_thing(&self, at: At<'w>) -> Option<Thing<'w>> {
@@ -104,12 +110,18 @@ impl<'w> World<'w> {
     fn of_class(&self, class: Value<'w>, made: At<'w>) -> Option<Thing<'w>> {
         match class {
             Value::Package { package, path } => makers::class(&package, &path).map(|lib| Thing { lib, made }),
-            Value::Global(name) if name == "AbortController" => Some(Thing { lib: Lib::Controller, made }),
+            Value::Global(name) if name == "AbortController" => Some(Thing {
+                lib: Lib::Controller,
+                made,
+            }),
             Value::Code(class) if matches!(class.kind(), AstKind::Class(_)) => {
                 let above = self.superclass(class).filter(|above| *above != Value::Code(class));
                 match above.and_then(|above| self.of_class(above, made)) {
                     Some(known) if known.lib != Lib::Own => Some(known),
-                    _ => Some(Thing { lib: Lib::Own, made: class }),
+                    _ => Some(Thing {
+                        lib: Lib::Own,
+                        made: class,
+                    }),
                 }
             }
             _ => None,
@@ -120,9 +132,9 @@ impl<'w> World<'w> {
         match code.kind() {
             AstKind::NewExpression(_) => self.of_class(self.value(code.callee()?), code),
             AstKind::LogicalExpression(it) => self.thing(code.to(&it.right)).or_else(|| self.thing(code.to(&it.left))),
-            AstKind::ConditionalExpression(it) => {
-                self.thing(code.to(&it.consequent)).or_else(|| self.thing(code.to(&it.alternate)))
-            }
+            AstKind::ConditionalExpression(it) => self
+                .thing(code.to(&it.consequent))
+                .or_else(|| self.thing(code.to(&it.alternate))),
             AstKind::AssignmentExpression(it) => self.thing(code.to(&it.right)),
             AstKind::PropertyDefinition(it) => self.typed(code, it.type_annotation.as_deref()?),
             AstKind::CallExpression(_) => self.of_call(code),
@@ -170,11 +182,16 @@ impl<'w> World<'w> {
     }
 
     fn of_parameter(&self, parameter: At<'w>, path: &[String]) -> Option<Thing<'w>> {
-        let AstKind::FormalParameter(it) = parameter.kind() else { return None };
+        let AstKind::FormalParameter(it) = parameter.kind() else {
+            return None;
+        };
         if !path.is_empty() {
             return None;
         }
-        let typed = it.type_annotation.as_ref().and_then(|annotation| self.typed(parameter, annotation));
+        let typed = it
+            .type_annotation
+            .as_ref()
+            .and_then(|annotation| self.typed(parameter, annotation));
         typed.or_else(|| self.lent(parameter))
     }
 
@@ -193,7 +210,9 @@ impl<'w> World<'w> {
             Callee::Own(lender) => {
                 let given = lender.parameters().first().copied()?;
                 let inner = self.calls_of(lender, given).into_iter().next();
-                let handed = inner.and_then(|inner| inner.argument(0)).and_then(|handed| self.thing(handed));
+                let handed = inner
+                    .and_then(|inner| inner.argument(0))
+                    .and_then(|handed| self.thing(handed));
                 handed.or_else(|| self.of_callback_type(given))
             }
             _ => None,
@@ -202,15 +221,22 @@ impl<'w> World<'w> {
 
     /// The type that `run: (tx: Prisma.TransactionClient) => Promise<T>` gives to what it is called with.
     fn of_callback_type(&self, callback: At<'w>) -> Option<Thing<'w>> {
-        let AstKind::FormalParameter(it) = callback.kind() else { return None };
-        let TSType::TSFunctionType(written) = &it.type_annotation.as_ref()?.type_annotation else { return None };
+        let AstKind::FormalParameter(it) = callback.kind() else {
+            return None;
+        };
+        let TSType::TSFunctionType(written) = &it.type_annotation.as_ref()?.type_annotation else {
+            return None;
+        };
         self.typed(callback, written.params.items.first()?.type_annotation.as_ref()?)
     }
 
     /// Where a function calls one of its parameters.
     pub fn calls_of(&self, function: At<'w>, parameter: At<'w>) -> Vec<At<'w>> {
         let is_call = |inner: &At<'w>| matches!(inner.kind(), AstKind::CallExpression(_)) && self.step(1);
-        let wanted = Value::Parameter { parameter, path: Vec::new() };
+        let wanted = Value::Parameter {
+            parameter,
+            path: Vec::new(),
+        };
         function
             .all()
             .filter(is_call)

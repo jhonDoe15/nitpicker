@@ -20,11 +20,19 @@ fn initializer<'t>(file: &SourceFile, name: Node<'t>) -> Option<Node<'t>> {
     let mut found = Vec::new();
     walk(method, |node| {
         let own = node.kind() == "variable_declarator" && node.end_byte() <= name.start_byte();
-        if own && node.field("name").is_some_and(|own| file.text_of(own) == file.text_of(name)) {
+        if own
+            && node
+                .field("name")
+                .is_some_and(|own| file.text_of(own) == file.text_of(name))
+        {
             found.extend(node.field("value"));
         }
         let written = node.kind() == "assignment_expression" && node.end_byte() <= name.start_byte();
-        if written && node.field("left").is_some_and(|left| file.text_of(left) == file.text_of(name)) {
+        if written
+            && node
+                .field("left")
+                .is_some_and(|left| file.text_of(left) == file.text_of(name))
+        {
             found.extend(node.field("right"));
         }
     });

@@ -18,12 +18,9 @@ pub fn outer_type(file: &SourceFile, report: &mut Report) {
         .filter(|part| TYPES.contains(&part.kind()))
         .collect();
     let public = |declaration: &&Node| {
-        children(**declaration).into_iter().any(|part| {
-            part.kind() == "modifiers"
-                && children(part)
-                    .iter()
-                    .any(|modifier| modifier.kind() == "public")
-        })
+        children(**declaration)
+            .into_iter()
+            .any(|part| part.kind() == "modifiers" && children(part).iter().any(|modifier| modifier.kind() == "public"))
     };
     let Some(checked) = types.iter().find(public).or(types.first()) else {
         return;
@@ -73,9 +70,7 @@ pub fn record_accessors(file: &SourceFile, node: Node, report: &mut Report) {
             .any(|name| matches!(*name, "Override" | "java.lang.Override"));
         if empty && !marked && components.contains(&name) {
             let source = "com.puppycrawl.tools.checkstyle.checks.annotation.MissingOverrideOnRecordAccessorCheck";
-            let message =
-                "Record component accessor method must include @java.lang.Override annotation."
-                    .to_string();
+            let message = "Record component accessor method must include @java.lang.Override annotation.".to_string();
             report.node(method, source, message);
         }
     }

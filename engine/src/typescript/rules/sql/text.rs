@@ -15,12 +15,23 @@ const VALUE: &str = r#"(?:=|<>|!=|<=|>=|<|>|\blike|\bin|\bnot\s+in|\bbetween|\ba
 
 fn js(pattern: &str, ignore_case: bool) -> Regex {
     let non_space = format!("[^{}]", &SPACE[1..SPACE.len() - 1]);
-    let translated = pattern.replace(r"\s", SPACE).replace(r"\S", &non_space).replace(r"\w", "0-9A-Za-z_").replace(r"\b", r"(?-u:\b)");
+    let translated = pattern
+        .replace(r"\s", SPACE)
+        .replace(r"\S", &non_space)
+        .replace(r"\w", "0-9A-Za-z_")
+        .replace(r"\b", r"(?-u:\b)");
     let flags = if ignore_case { "(?i)" } else { "" };
     Regex::new(&format!("{flags}{translated}")).expect("SQL pattern")
 }
 
-static STRONG: LazyLock<Regex> = LazyLock::new(|| js(&format!(r"^\s*(?:{STATEMENT_FORMS}|(?:WHERE|AND|OR|HAVING|ON)\s+{NAME}+{COMPARISON}|(?:ORDER|GROUP)\s+BY\b|LIMIT\b|OFFSET\b|VALUES\s*\()"), false));
+static STRONG: LazyLock<Regex> = LazyLock::new(|| {
+    js(
+        &format!(
+            r"^\s*(?:{STATEMENT_FORMS}|(?:WHERE|AND|OR|HAVING|ON)\s+{NAME}+{COMPARISON}|(?:ORDER|GROUP)\s+BY\b|LIMIT\b|OFFSET\b|VALUES\s*\()"
+        ),
+        false,
+    )
+});
 static LOOSE: LazyLock<Regex> = LazyLock::new(|| js(&format!(r"^\s*(?:{STATEMENT_FORMS})"), true));
 static FRAGMENT_BEFORE: LazyLock<Regex> = LazyLock::new(|| js(FRAGMENT, true));
 static VALUE_POSITION: LazyLock<Regex> = LazyLock::new(|| js(VALUE, true));

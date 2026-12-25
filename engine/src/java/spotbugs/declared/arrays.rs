@@ -34,9 +34,29 @@ fn separated(context: &Context, statement: Node) -> bool {
             "method_declaration" => return lombok::annotated(context, holder, "Synchronized"),
             "constructor_declaration" | "lambda_expression" | "class_body" => return false,
             "block" if cleaned_before(context, holder, child) => return true,
-            "try_statement" if child.kind() != "finally_clause" && named_children(holder).iter().any(|part| part.kind() == "finally_clause") => return true,
-            "try_with_resources_statement" if holder.child_by_field_name("body").is_some_and(|body| body.id() == child.id()) => return true,
-            "try_with_resources_statement" if child.kind() != "finally_clause" && named_children(holder).iter().any(|part| part.kind() == "finally_clause") => return true,
+            "try_statement"
+                if child.kind() != "finally_clause"
+                    && named_children(holder)
+                        .iter()
+                        .any(|part| part.kind() == "finally_clause") =>
+            {
+                return true;
+            }
+            "try_with_resources_statement"
+                if holder
+                    .child_by_field_name("body")
+                    .is_some_and(|body| body.id() == child.id()) =>
+            {
+                return true;
+            }
+            "try_with_resources_statement"
+                if child.kind() != "finally_clause"
+                    && named_children(holder)
+                        .iter()
+                        .any(|part| part.kind() == "finally_clause") =>
+            {
+                return true;
+            }
             "synchronized_statement" if child.kind() == "block" => return true,
             _ => {}
         }
@@ -61,7 +81,11 @@ fn returns_null<'a>(context: &Context, method: &Compiled<'a>) -> Option<Node<'a>
             return body;
         }
     }
-    method.nodes.iter().copied().find(|node| node.kind() == "return_statement" && null(node.named_child(0)) && !separated(context, *node))
+    method
+        .nodes
+        .iter()
+        .copied()
+        .find(|node| node.kind() == "return_statement" && null(node.named_child(0)) && !separated(context, *node))
 }
 
 pub fn check(context: &Context, methods: &[Compiled]) {
@@ -69,11 +93,21 @@ pub fn check(context: &Context, methods: &[Compiled]) {
         return;
     }
     for method in methods {
-        let Some(at) = returns_null(context, method) else { continue };
+        let Some(at) = returns_null(context, method) else {
+            continue;
+        };
         if !matches!(context.resolver.returned_type(at), Some(Type::Array(_))) {
             continue;
         }
         let message = format!("Should {} return a zero length array rather than null?", method.label);
-        context.report_listed(PATTERN, at, context.line(at), message, place::function(&method.label), 3, vec![method.label.clone()]);
+        context.report_listed(
+            PATTERN,
+            at,
+            context.line(at),
+            message,
+            place::function(&method.label),
+            3,
+            vec![method.label.clone()],
+        );
     }
 }

@@ -31,7 +31,9 @@ fn changes_outside(scopes: &Scopes, function: Node, node: Node) -> bool {
     while let Some(member) = root.filter(|root| root.is("MemberExpression")) {
         root = member.node("object");
     }
-    let Some(root) = root.filter(|root| root.is("Identifier")) else { return false };
+    let Some(root) = root.filter(|root| root.is("Identifier")) else {
+        return false;
+    };
     let variable = variable_of(scopes, root);
     !variable.is_some_and(|variable| scopes.defs(variable).iter().any(|each| function.contains(each.name)))
 }
@@ -46,10 +48,13 @@ pub fn is_handled_elsewhere(scopes: &Scopes, function: Node) -> bool {
 }
 
 fn writes(call: Node) -> bool {
-    call.nodes("arguments").iter().flat_map(|argument| argument.descendants()).any(|node| {
-        let is_method = node.is("Property") && name_of(node.node("key")).as_deref() == Some("method");
-        is_method && node.node("value").and_then(string_of).as_deref() != Some("GET")
-    })
+    call.nodes("arguments")
+        .iter()
+        .flat_map(|argument| argument.descendants())
+        .any(|node| {
+            let is_method = node.is("Property") && name_of(node.node("key")).as_deref() == Some("method");
+            is_method && node.node("value").and_then(string_of).as_deref() != Some("GET")
+        })
 }
 
 fn is_address(node: Node) -> bool {
@@ -75,9 +80,13 @@ fn hides_options(call: Node) -> bool {
 }
 
 fn is_request(scopes: &Scopes, call: Node) -> bool {
-    let Some(callee) = call.node("callee").filter(|_| !hides_options(call)) else { return false };
+    let Some(callee) = call.node("callee").filter(|_| !hides_options(call)) else {
+        return false;
+    };
     if callee.is("Identifier") {
-        return callee.name().is_some_and(|name| (name == "fetch" && is_unbound(scopes, callee)) || name == AXIOS);
+        return callee
+            .name()
+            .is_some_and(|name| (name == "fetch" && is_unbound(scopes, callee)) || name == AXIOS);
     }
     if !callee.is("MemberExpression") || callee_name(callee).as_deref() != Some("get") {
         return false;
@@ -89,11 +98,15 @@ fn is_request(scopes: &Scopes, call: Node) -> bool {
 
 fn asks(scopes: &Scopes, function: Node, is_search: bool) -> bool {
     let calls = own_nodes(function).into_iter().filter(|node| node.is("CallExpression"));
-    calls.filter(|call| is_request(scopes, *call)).any(|call| is_search || !writes(call))
+    calls
+        .filter(|call| is_request(scopes, *call))
+        .any(|call| is_search || !writes(call))
 }
 
 fn is_search_function(call: Node) -> bool {
-    enclosing_function(call).and_then(function_name).is_some_and(|name| SEARCHES.is_match(&name))
+    enclosing_function(call)
+        .and_then(function_name)
+        .is_some_and(|name| SEARCHES.is_match(&name))
 }
 
 fn is_read(scopes: &Scopes, call: Node, name: &str) -> bool {
@@ -108,8 +121,12 @@ fn is_read(scopes: &Scopes, call: Node, name: &str) -> bool {
 
 /// The calls an `await` waits for: the awaited one, those it is chained on, and each in `Promise.all([...])`.
 fn awaited_calls(node: Node) -> Vec<Node> {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return Vec::new() };
-    let Some(owner) = callee.node("object").filter(|_| callee.is("MemberExpression")) else { return vec![node] };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return Vec::new();
+    };
+    let Some(owner) = callee.node("object").filter(|_| callee.is("MemberExpression")) else {
+        return vec![node];
+    };
     let list = argument(node, 0).filter(|list| list.is("ArrayExpression"));
     match list.filter(|_| name_of(Some(owner)).as_deref() == Some("Promise")) {
         Some(list) => list.nodes("elements").into_iter().flat_map(awaited_calls).collect(),
@@ -122,7 +139,10 @@ pub fn reader_of(scopes: &Scopes, node: Node, text: &Values) -> Option<String> {
     let waited = node.node("argument").filter(|_| node.is("AwaitExpression"))?;
     awaited_calls(waited).into_iter().find_map(|call| {
         let name = call.node("callee").and_then(callee_name)?;
-        let asks_text = call.nodes("arguments").iter().any(|argument| mentions(scopes, *argument, text));
+        let asks_text = call
+            .nodes("arguments")
+            .iter()
+            .any(|argument| mentions(scopes, *argument, text));
         (asks_text && is_read(scopes, call, &name)).then_some(name)
     })
 }

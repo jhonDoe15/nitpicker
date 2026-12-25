@@ -12,18 +12,29 @@ pub struct Given {
 }
 
 fn bound(pattern: &BindingPattern) -> Vec<SymbolId> {
-    pattern.get_binding_identifiers().iter().filter_map(|id| id.symbol_id.get()).collect()
+    pattern
+        .get_binding_identifiers()
+        .iter()
+        .filter_map(|id| id.symbol_id.get())
+        .collect()
 }
 
 fn parameters(params: &FormalParameters) -> Vec<SymbolId> {
     let rest = params.rest.iter().flat_map(|rest| bound(&rest.rest.argument));
-    params.items.iter().flat_map(|each| bound(&each.pattern)).chain(rest).collect()
+    params
+        .items
+        .iter()
+        .flat_map(|each| bound(&each.pattern))
+        .chain(rest)
+        .collect()
 }
 
 /// Stores a new record, so what it gives back is not one that the caller named.
 fn creates(nodes: &[(NodeId, AstKind)], span: Span) -> bool {
     let from = nodes.partition_point(|(_, kind)| kind.span().start < span.start);
-    let mut inside = nodes[from..].iter().take_while(|(_, kind)| kind.span().start < span.end);
+    let mut inside = nodes[from..]
+        .iter()
+        .take_while(|(_, kind)| kind.span().start < span.end);
     inside.any(|(_, kind)| {
         matches!(kind, AstKind::CallExpression(call)
             if called(&call.callee).is_some_and(|name| super::writes::CREATES.contains(&name)))
@@ -36,7 +47,11 @@ fn flows(code: &Code, nodes: &[(NodeId, AstKind)]) -> Vec<(Vec<SymbolId>, Span)>
     for (id, kind) in nodes {
         match kind {
             AstKind::VariableDeclarator(declarator) => {
-                let init = declarator.init.as_ref().map(GetSpan::span).filter(|span| !creates(nodes, *span));
+                let init = declarator
+                    .init
+                    .as_ref()
+                    .map(GetSpan::span)
+                    .filter(|span| !creates(nodes, *span));
                 found.extend(init.map(|span| (bound(&declarator.id), span)));
             }
             AstKind::ForOfStatement(each) => {
@@ -59,7 +74,9 @@ fn flows(code: &Code, nodes: &[(NodeId, AstKind)]) -> Vec<(Vec<SymbolId>, Span)>
 
 /// The list in `ids.map((id) => ...)`.
 fn receiver(code: &Code, function: NodeId) -> Option<Span> {
-    let AstKind::CallExpression(call) = code.above(function) else { return None };
+    let AstKind::CallExpression(call) = code.above(function) else {
+        return None;
+    };
     match call.callee.get_inner_expression() {
         Expression::StaticMemberExpression(member) => Some(member.object.span()),
         _ => None,
@@ -76,9 +93,11 @@ fn own(nodes: &[(NodeId, AstKind)]) -> Vec<SymbolId> {
             _ => None,
         })
         .collect();
-    let outer = functions
-        .iter()
-        .filter(|(span, _)| !functions.iter().any(|(other, _)| other != span && other.contains_inclusive(*span)));
+    let outer = functions.iter().filter(|(span, _)| {
+        !functions
+            .iter()
+            .any(|(other, _)| other != span && other.contains_inclusive(*span))
+    });
     outer.flat_map(|(_, params)| parameters(params)).collect()
 }
 
@@ -106,7 +125,13 @@ impl Given {
                 break;
             }
         }
-        Given { reads: named.into_iter().filter(|(_, name)| held.contains(name)).map(|(start, _)| start).collect() }
+        Given {
+            reads: named
+                .into_iter()
+                .filter(|(_, name)| held.contains(name))
+                .map(|(start, _)| start)
+                .collect(),
+        }
     }
 
     pub fn is_in(&self, span: Span) -> bool {

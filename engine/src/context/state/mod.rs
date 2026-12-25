@@ -59,7 +59,10 @@ fn read_tree(
     let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
     let owners = engine::guard::file(PASS, relative, || lower(&file).into_iter().map(paths::owner).collect());
     match owners {
-        Ok(owners) => Ok(FileState { file: relative.to_string(), owners }),
+        Ok(owners) => Ok(FileState {
+            file: relative.to_string(),
+            owners,
+        }),
         Err(reason) => lost(&reason),
     }
 }
@@ -70,7 +73,9 @@ fn read_typescript(project: &Path, relative: &str) -> Result<FileState, Value> {
         return lost("outside the project");
     }
     let path = project.join(relative);
-    let Ok(text) = std::fs::read_to_string(&path) else { return lost("cannot read") };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return lost("cannot read");
+    };
     let parsed = engine::guard::file(PASS, relative, || {
         crate::typescript::with_parsed(&path.to_string_lossy(), &text, |file| {
             let broken = file.panicked || !file.errors.is_empty();
@@ -78,7 +83,10 @@ fn read_typescript(project: &Path, relative: &str) -> Result<FileState, Value> {
         })
     });
     match parsed {
-        Ok(Some(owners)) => Ok(FileState { file: relative.to_string(), owners }),
+        Ok(Some(owners)) => Ok(FileState {
+            file: relative.to_string(),
+            owners,
+        }),
         Ok(None) => lost("syntax error"),
         Err(reason) => lost(&reason),
     }
@@ -87,18 +95,37 @@ fn read_typescript(project: &Path, relative: &str) -> Result<FileState, Value> {
 fn finding(file: &str, line: usize, message: String) -> Finding {
     let rule = "state/write".to_string();
     let file = file.into();
-    Finding { file, line, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None }
+    Finding {
+        file,
+        line,
+        column: 1,
+        rule,
+        message,
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    }
 }
 
 fn findings(states: &[FileState]) -> Vec<Finding> {
     let mut found = Vec::new();
     for state in states {
         for owner in &state.owners {
-            let closed = |name: &str| owner.fields.iter().any(|field| field.name == name && field.open.is_none());
+            let closed = |name: &str| {
+                owner
+                    .fields
+                    .iter()
+                    .any(|field| field.name == name && field.open.is_none())
+            };
             for write in owner.writes.iter().filter(|write| closed(&write.field)) {
                 let method = &owner.methods[write.method];
                 let message = format!("{}.{} is written in {}", owner.name, write.field, method.name);
-                found.push(finding(method.file.as_deref().unwrap_or(&state.file), write.line, message));
+                found.push(finding(
+                    method.file.as_deref().unwrap_or(&state.file),
+                    write.line,
+                    message,
+                ));
             }
         }
     }
@@ -106,7 +133,13 @@ fn findings(states: &[FileState]) -> Vec<Finding> {
 }
 
 fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> Vec<Finding> {
-    let java::project::Request { project, files, published, other, options } = sources;
+    let java::project::Request {
+        project,
+        files,
+        published,
+        other,
+        options,
+    } = sources;
     let tests = files.iter().filter(|file| in_tests(file)).cloned().collect();
     let request = crate::java::calls::Request {
         project,
@@ -120,7 +153,9 @@ fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> 
     };
     let (calls, _) = crate::java::calls::facts(&request);
     let used = skipped_check::Used::new(&calls.functions);
-    let owners = states.iter().flat_map(|state| state.owners.iter().map(move |owner| (&state.file, owner)));
+    let owners = states
+        .iter()
+        .flat_map(|state| state.owners.iter().map(move |owner| (&state.file, owner)));
     let found = owners.flat_map(|(file, owner)| skipped_check::findings(file, owner, &used));
     found.filter(|finding| !in_tests(&finding.file)).collect()
 }
@@ -135,13 +170,19 @@ fn usage(reason: &str) -> ! {
 
 fn listed_in(file: &str) -> Vec<String> {
     let text = crate::cli::args::read(file);
-    text.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect()
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect()
 }
 
 fn lowered((files, hand_backs): (Vec<(String, Vec<facts::Declared>)>, Vec<Value>)) -> (Vec<FileState>, Vec<Value>) {
     let states = files
         .into_iter()
-        .map(|(file, declared)| FileState { file, owners: declared.into_iter().map(paths::owner).collect() })
+        .map(|(file, declared)| FileState {
+            file,
+            owners: declared.into_iter().map(paths::owner).collect(),
+        })
         .collect();
     (states, hand_backs)
 }
@@ -202,14 +243,30 @@ pub fn run(args: &[String]) {
     }
     let mut checked = None;
     let (states, hand_backs) = if whole && language == "rust" {
-        let request = rust::project::Request { project: &project, files: names, published, other };
+        let request = rust::project::Request {
+            project: &project,
+            files: names,
+            published,
+            other,
+        };
         let parse = |relative: &str| parsed_tree(&project, relative, &crate::rust::Rust);
         lowered(rust::project::read(&request, parse, PASS))
     } else if whole && language == "typescript" {
-        let request = typescript::project::Request { project: &project, files: names, published, other };
+        let request = typescript::project::Request {
+            project: &project,
+            files: names,
+            published,
+            other,
+        };
         lowered(typescript::project::read(&request))
     } else if whole {
-        let request = java::project::Request { project: &project, files: names, published, other, options };
+        let request = java::project::Request {
+            project: &project,
+            files: names,
+            published,
+            other,
+            options,
+        };
         let read = lowered(java::project::read(&request));
         checked = skipped.then(|| skipped_checks(&read.0, request));
         read

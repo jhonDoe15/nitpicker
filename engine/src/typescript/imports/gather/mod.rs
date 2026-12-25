@@ -3,9 +3,9 @@
 //! `RegExp.prototype.test` matches it, is followed when `stat` calls it a directory and kept when it has a scannable
 //! extension and matches `includeOnly`. Anything the walk cannot answer the same way makes it give up, and the caller
 //! gathers the files itself.
-mod walk;
 #[cfg(test)]
 mod tests;
+mod walk;
 
 use crate::typescript::js_regex::JsRegex;
 use serde::Deserialize;
@@ -40,9 +40,15 @@ pub fn run(args: &[String]) {
             other => arguments.unknown(other),
         }
     }
-    let (request, out) = (arguments.required(request, "--request"), arguments.required(out, "--out"));
-    let request: Request = serde_json::from_str(&crate::cli::args::read(&request))
-        .unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-gather-sources: {request} is not a request: {problem}")));
+    let (request, out) = (
+        arguments.required(request, "--request"),
+        arguments.required(out, "--out"),
+    );
+    let request: Request = serde_json::from_str(&crate::cli::args::read(&request)).unwrap_or_else(|problem| {
+        crate::cli::fail(&format!(
+            "typescript-gather-sources: {request} is not a request: {problem}"
+        ))
+    });
     let answer = match gathered(&request) {
         Ok(files) => json!({ "files": files }),
         Err(reason) => json!({ "fallback": reason }),
@@ -56,7 +62,11 @@ fn compiled(pattern: &str) -> Result<JsRegex, String> {
 
 fn gathered(request: &Request) -> Result<Vec<String>, String> {
     let filters = walk::Filters {
-        skip: request.skip.iter().map(|pattern| compiled(pattern)).collect::<Result<_, _>>()?,
+        skip: request
+            .skip
+            .iter()
+            .map(|pattern| compiled(pattern))
+            .collect::<Result<_, _>>()?,
         include_only: request.include_only.as_deref().map(compiled).transpose()?,
         extensions: request.extensions.iter().map(String::as_str).collect(),
     };

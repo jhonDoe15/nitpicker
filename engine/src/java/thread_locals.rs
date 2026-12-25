@@ -8,10 +8,10 @@
 //! an initial value (a cache), and it follows clears through setters (`thread_local_setters`, #4051). The Java preset
 //! runs it once per module over the module's main sources (`--main-roots`), in the engine run that stands in for PMD,
 //! and prints it as `pmd/ThreadLocalNeverRemoved`.
-use super::helpers::{annotation_names, declarators};
-use super::types::expr::{Binding, Receiver, unwrap};
 use super::helpers::under_any;
+use super::helpers::{annotation_names, declarators};
 use super::thread_local_setters::{MethodKey, Names, arguments_of, names_of, passing_setter, reset_call};
+use super::types::expr::{Binding, Receiver, unwrap};
 use super::types::index::TypeIndex;
 use super::types::model::flag;
 use super::types::project::JavaProject;
@@ -28,7 +28,14 @@ const FAST: &str = "io.netty.util.concurrent.FastThreadLocal";
 /// Only these exact types: a subclass can clear the value in a method of its own.
 pub(super) const TYPES: &[&str] = &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal", FAST];
 /// Lombok annotations that write a getter, through which the field leaves the code the rule reads.
-const GETTERS: &[&str] = &["Getter", "Data", "Value", "lombok.Getter", "lombok.Data", "lombok.Value"];
+const GETTERS: &[&str] = &[
+    "Getter",
+    "Data",
+    "Value",
+    "lombok.Getter",
+    "lombok.Data",
+    "lombok.Value",
+];
 
 const MESSAGE: &str = "Remove the value when the work that set it ends: call remove() in a finally block around that \
 work, or in the afterCompletion callback of the interceptor that set it. The project sets this ThreadLocal and never \
@@ -93,7 +100,9 @@ impl FileRule for ThreadLocalNeverRemoved {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, _out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         // With `--main-roots`, only main code counts: a test's set or remove says nothing about a pooled thread.
         let roots = project.request.paths("--main-roots");
         if !roots.is_empty() && !under_any(&file.path, &roots) {
@@ -113,7 +122,10 @@ impl FileRule for ThreadLocalNeverRemoved {
         let facts = self.facts.lock().expect("facts");
         let mut seen = HashSet::new();
         for field in &facts.declared {
-            let by_setter = facts.setters.iter().any(|(setter, key)| *key == field.key && facts.resets.contains(setter));
+            let by_setter = facts
+                .setters
+                .iter()
+                .any(|(setter, key)| *key == field.key && facts.resets.contains(setter));
             let reported = facts.set.contains(&field.key)
                 && !facts.cleared.contains(&field.key)
                 && !by_setter
@@ -146,9 +158,15 @@ fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: 
             }
         }
         "method_invocation" => {
-            let named = node.child_by_field_name("name").is_some_and(|name| file.text_of(name) == "removeAll");
+            let named = node
+                .child_by_field_name("name")
+                .is_some_and(|name| file.text_of(name) == "removeAll");
             let object = node.child_by_field_name("object");
-            if named && object.is_some_and(|object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == FAST)) {
+            if named
+                && object.is_some_and(
+                    |object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == FAST),
+                )
+            {
                 facts.remove_all = true;
             }
             if let Some(reset) = reset_call(file, resolver, &names.setters, node) {
@@ -161,38 +179,68 @@ fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: 
 }
 
 fn declaration(file: &SourceFile, scope: &FileScope, index: &TypeIndex, node: Node, facts: &mut Facts) {
-    let Some(class) = enclosing_types(scope, node).into_iter().next() else { return };
+    let Some(class) = enclosing_types(scope, node).into_iter().next() else {
+        return;
+    };
     let lombok = |holder: Node| annotation_names(file, holder).iter().any(|name| GETTERS.contains(name));
     let class_getter = parent(node).and_then(parent).is_some_and(lombok);
     for declarator in declarators(node) {
-        let Some(name) = declarator.child_by_field_name("name") else { continue };
-        let Some((owner, field)) = index.field(&class, file.text_of(name)) else { continue };
+        let Some(name) = declarator.child_by_field_name("name") else {
+            continue;
+        };
+        let Some((owner, field)) = index.field(&class, file.text_of(name)) else {
+            continue;
+        };
         let kind = field.kind.name();
         if owner.name != class || !TYPES.contains(&kind.as_str()) {
             continue;
         }
         let key = (class.clone(), field.name.clone());
-        let initial = declarator.child_by_field_name("value").map(unwrap).is_some_and(|value| match value.kind() {
-            "method_invocation" => value.child_by_field_name("name").is_some_and(|called| file.text_of(called) == "withInitial"),
-            "object_creation_expression" => value.child_by_field_name("body").is_some()
-                || value.named_children(&mut value.walk()).any(|part| part.kind() == "class_body"),
-            _ => false,
-        });
+        let initial = declarator
+            .child_by_field_name("value")
+            .map(unwrap)
+            .is_some_and(|value| match value.kind() {
+                "method_invocation" => value
+                    .child_by_field_name("name")
+                    .is_some_and(|called| file.text_of(called) == "withInitial"),
+                "object_creation_expression" => {
+                    value.child_by_field_name("body").is_some()
+                        || value
+                            .named_children(&mut value.walk())
+                            .any(|part| part.kind() == "class_body")
+                }
+                _ => false,
+            });
         // A public or protected field (an interface's included) is open to code outside the run: another module of
         // the build, which has a run of its own, or a library's users.
         let open = owner.is_interface || field.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
         if initial || class_getter || lombok(node) || open {
             facts.unknown.insert(key.clone());
         }
-        facts.declared.push(Declared { key, file: file.path.clone(), line: file.line(name), column: file.column(name), fast: kind == FAST });
+        facts.declared.push(Declared {
+            key,
+            file: file.path.clone(),
+            line: file.line(name),
+            column: file.column(name),
+            fast: kind == FAST,
+        });
     }
 }
 
 /// The expression an identifier stands for when it names one of the fields of `TYPES`, and that field.
-fn field_reference<'t>(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: &TypeIndex, identifier: Node<'t>) -> Option<(Node<'t>, Key)> {
+fn field_reference<'t>(
+    file: &SourceFile,
+    scope: &FileScope,
+    resolver: &Resolver,
+    index: &TypeIndex,
+    identifier: Node<'t>,
+) -> Option<(Node<'t>, Key)> {
     let up = parent(identifier)?;
     let name = file.text_of(identifier);
-    let is = |part: &str| up.child_by_field_name(part).is_some_and(|found| found.id() == identifier.id());
+    let is = |part: &str| {
+        up.child_by_field_name(part)
+            .is_some_and(|found| found.id() == identifier.id())
+    };
     let (reference, owner, field) = if up.kind() == "field_access" && is("field") {
         let object = up.child_by_field_name("object")?;
         let class = match object.kind() {
@@ -207,16 +255,26 @@ fn field_reference<'t>(file: &SourceFile, scope: &FileScope, resolver: &Resolver
         (up, owner, field)
     } else {
         // The name of a method, declarator, annotation element, label or package is no use of a field.
-        if is("name") || is("key") || matches!(up.kind(), "scoped_identifier" | "labeled_statement" | "break_statement" | "continue_statement") {
+        if is("name")
+            || is("key")
+            || matches!(
+                up.kind(),
+                "scoped_identifier" | "labeled_statement" | "break_statement" | "continue_statement"
+            )
+        {
             return None;
         }
         if up.kind() == "method_reference" && up.named_child(0).is_none_or(|first| first.id() != identifier.id()) {
             return None;
         }
-        let Binding::Field(_, owner, field) = resolver.binding(identifier, name)? else { return None };
+        let Binding::Field(_, owner, field) = resolver.binding(identifier, name)? else {
+            return None;
+        };
         (identifier, owner, field)
     };
-    TYPES.contains(&field.kind.name().as_str()).then(|| (reference, (owner.name.clone(), field.name.clone())))
+    TYPES
+        .contains(&field.kind.name().as_str())
+        .then(|| (reference, (owner.name.clone(), field.name.clone())))
 }
 
 /// What one use of a field does to it.
@@ -226,7 +284,10 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
         at = up;
     }
     let Some(up) = parent(at) else { return };
-    let receiver = up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == at.id());
+    let receiver = up.kind() == "method_invocation"
+        && up
+            .child_by_field_name("object")
+            .is_some_and(|object| object.id() == at.id());
     if up.kind() == "assignment_expression" && up.child_by_field_name("left").is_some_and(|left| left.id() == at.id()) {
         return;
     }
@@ -234,7 +295,10 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
         facts.unknown.insert(key);
         return;
     }
-    let method = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    let method = up
+        .child_by_field_name("name")
+        .map(|name| file.text_of(name))
+        .unwrap_or_default();
     let arguments = arguments_of(up);
     if let ("set", [value]) = (method, arguments.as_slice()) {
         if let Some(setter) = passing_setter(file, scope, index, up, *value).filter(|setter| setter.0 == key.0) {
@@ -261,7 +325,11 @@ fn in_finally(call: Node) -> bool {
     while let Some(at) = current {
         match at.kind() {
             "finally_clause" => return true,
-            "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body" | "static_initializer" => return false,
+            "method_declaration"
+            | "constructor_declaration"
+            | "lambda_expression"
+            | "class_body"
+            | "static_initializer" => return false,
             _ => current = parent(at),
         }
     }
@@ -274,7 +342,9 @@ fn dies_with_thread(file: &SourceFile, scope: &FileScope, index: &TypeIndex, cal
     let mut current = parent(call);
     while let Some(at) = current {
         if at.kind() == "method_declaration" {
-            let main = at.child_by_field_name("name").is_some_and(|name| file.text_of(name) == "main")
+            let main = at
+                .child_by_field_name("name")
+                .is_some_and(|name| file.text_of(name) == "main")
                 && super::helpers::has_modifier(at, "static");
             if main {
                 return true;
@@ -283,5 +353,8 @@ fn dies_with_thread(file: &SourceFile, scope: &FileScope, index: &TypeIndex, cal
         }
         current = parent(at);
     }
-    enclosing_types(scope, call).into_iter().next().is_some_and(|class| class != "java.lang.Thread" && index.is_subtype(&class, "java.lang.Thread"))
+    enclosing_types(scope, call)
+        .into_iter()
+        .next()
+        .is_some_and(|class| class != "java.lang.Thread" && index.is_subtype(&class, "java.lang.Thread"))
 }

@@ -1,8 +1,8 @@
-use super::handling::is_failure_return;
-use super::shapes::unwrap;
 use super::super::silent::logs::Logs;
 use super::super::silent::names::{last_name, member_name};
 use super::super::silent::recovery::is_empty_value;
+use super::handling::is_failure_return;
+use super::shapes::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const STATUS_METHODS: [&str; 3] = ["status", "sendStatus", "code"];
@@ -11,7 +11,10 @@ const FIRST_ERROR_STATUS: f64 = 400.0;
 fn only_logs(logs: &Logs, handler: Node) -> bool {
     let statements = handler.node("body").map(|body| body.nodes("body")).unwrap_or_default();
     statements.into_iter().all(|statement| {
-        statement.node("expression").map(bare).is_some_and(|call| call.is("CallExpression") && logs.is_log(call))
+        statement
+            .node("expression")
+            .map(bare)
+            .is_some_and(|call| call.is("CallExpression") && logs.is_log(call))
     })
 }
 
@@ -24,8 +27,14 @@ fn bare(value: Node) -> Node {
             "ChainExpression" => true,
             _ => false,
         };
-        let key = if value.is("ChainExpression") { "expression" } else { "argument" };
-        let Some(inner) = value.node(key).filter(|_| wraps) else { return value };
+        let key = if value.is("ChainExpression") {
+            "expression"
+        } else {
+            "argument"
+        };
+        let Some(inner) = value.node(key).filter(|_| wraps) else {
+            return value;
+        };
         value = unwrap(inner);
     }
 }
@@ -64,14 +73,22 @@ fn says_it_failed(object: Node) -> bool {
             ["ok", "success", "valid"].contains(&key.as_str()) && value.get("value") == Value::Bool(expected)
         })
     };
-    let carries_an_error = entries.iter().any(|(key, value)| key == "error" && !is_empty_value(*value));
+    let carries_an_error = entries
+        .iter()
+        .any(|(key, value)| key == "error" && !is_empty_value(*value));
     verdict(false) || (carries_an_error && !verdict(true))
 }
 
 fn rejects(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrap) else { return false };
+    let Some(callee) = call.node("callee").map(unwrap) else {
+        return false;
+    };
     let owner = callee.node("object").and_then(last_name);
-    let name = if callee.is("Identifier") { callee.name().map(|name| name.to_string()) } else { member_name(callee) };
+    let name = if callee.is("Identifier") {
+        callee.name().map(|name| name.to_string())
+    } else {
+        member_name(callee)
+    };
     match name.as_deref() {
         Some("reject") => callee.is("Identifier") || owner.as_deref() == Some("Promise"),
         Some("exit") => owner.as_deref() == Some("process") && first_number(call).is_some_and(|code| code != 0.0),
@@ -81,14 +98,22 @@ fn rejects(call: Node) -> bool {
 
 fn answers_an_error(mut call: Node) -> bool {
     loop {
-        let Some(callee) = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression")) else {
+        let Some(callee) = call
+            .node("callee")
+            .map(unwrap)
+            .filter(|callee| callee.is("MemberExpression"))
+        else {
             return false;
         };
         let status = member_name(callee).is_some_and(|name| STATUS_METHODS.contains(&name.as_str()));
         if status && first_number(call).is_some_and(|code| code >= FIRST_ERROR_STATUS) {
             return true;
         }
-        let Some(inner) = callee.node("object").map(unwrap).filter(|object| object.is("CallExpression")) else {
+        let Some(inner) = callee
+            .node("object")
+            .map(unwrap)
+            .filter(|object| object.is("CallExpression"))
+        else {
             return false;
         };
         call = inner;
@@ -96,12 +121,17 @@ fn answers_an_error(mut call: Node) -> bool {
 }
 
 fn is_failure_answer(logs: &Logs, statement: Node) -> bool {
-    let Some(value) = statement.node("argument").map(bare) else { return false };
+    let Some(value) = statement.node("argument").map(bare) else {
+        return false;
+    };
     match value.kind() {
         "CallExpression" => {
             rejects(value) || answers_an_error(value) || (!logs.is_log(value) && is_failure_return(statement))
         }
-        "NewExpression" => value.node("callee").and_then(last_name).is_some_and(|name| name.ends_with("Error")),
+        "NewExpression" => value
+            .node("callee")
+            .and_then(last_name)
+            .is_some_and(|name| name.ends_with("Error")),
         "ObjectExpression" => says_it_failed(value),
         _ => is_failure_return(statement),
     }

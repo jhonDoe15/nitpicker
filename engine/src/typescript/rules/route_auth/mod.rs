@@ -26,20 +26,27 @@ fn followed_by(entries: &[String]) -> HashMap<String, String> {
 }
 
 fn missing_shape(shape: &str) -> String {
-    format!("This route does not declare `{shape}`, the auth requirement that almost every route in this project declares, so callers it was not meant for can reach it. Add `{shape}`, or mark the route public with the marker the project uses. {OPEN_ON_PURPOSE}")
+    format!(
+        "This route does not declare `{shape}`, the auth requirement that almost every route in this project declares, so callers it was not meant for can reach it. Add `{shape}`, or mark the route public with the marker the project uses. {OPEN_ON_PURPOSE}"
+    )
 }
 
 fn missing_guard() -> String {
-    format!("This route has no guard at method or class level and no public marker, while other routes in this project declare one, so every caller can reach it. Add a guard (`@UseGuards(...)` or the project auth decorator), or mark the route public. {OPEN_ON_PURPOSE}")
+    format!(
+        "This route has no guard at method or class level and no public marker, while other routes in this project declare one, so every caller can reach it. Add a guard (`@UseGuards(...)` or the project auth decorator), or mark the route public. {OPEN_ON_PURPOSE}"
+    )
 }
 
 fn missing_middleware(middleware: &str) -> String {
-    format!("This route is registered without `{middleware}`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `{middleware}` to the route, or to the router before it. {OPEN_ON_PURPOSE}")
+    format!(
+        "This route is registered without `{middleware}`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `{middleware}` to the route, or to the router before it. {OPEN_ON_PURPOSE}"
+    )
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let entries: Vec<String> = serde_json::from_str(context.setting(&format!("{RULE}.entries")).unwrap_or("[]")).unwrap_or_default();
+    let entries: Vec<String> =
+        serde_json::from_str(context.setting(&format!("{RULE}.entries")).unwrap_or("[]")).unwrap_or_default();
     let followed = followed_by(&entries);
     if followed.is_empty() {
         return;
@@ -47,7 +54,10 @@ pub fn check(context: &mut Context) {
     let bindings = imported_bindings(view.program());
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     if let Some(shape) = followed.get("nest") {
-        for handler in nest_handlers(view, &bindings).into_iter().filter(|handler| !handler.is_public) {
+        for handler in nest_handlers(view, &bindings)
+            .into_iter()
+            .filter(|handler| !handler.is_public)
+        {
             let Some(key) = handler.node.node("key") else { continue };
             if shape != FALLBACK && !handler.shapes.contains(shape) {
                 found.push((key.start(), key.end(), missing_shape(&shape_label(shape))));
@@ -57,7 +67,10 @@ pub fn check(context: &mut Context) {
         }
     }
     if let Some(middleware) = followed.get("route") {
-        for route in routes(view, &bindings).into_iter().filter(|route| !(route.is_public || route.shapes.contains(middleware))) {
+        for route in routes(view, &bindings)
+            .into_iter()
+            .filter(|route| !(route.is_public || route.shapes.contains(middleware)))
+        {
             found.push((route.node.start(), route.node.end(), missing_middleware(middleware)));
         }
     }

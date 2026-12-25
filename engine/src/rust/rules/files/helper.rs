@@ -18,17 +18,26 @@ pub struct Takes {
 }
 
 fn open_type(view: &View, function: u32, parameter: u32) -> bool {
-    let Some(written) = view.field(parameter, "type") else { return false };
+    let Some(written) = view.field(parameter, "type") else {
+        return false;
+    };
     let text = view.text(written).trim_start_matches(['&', ' ']);
     let text = text.strip_prefix("mut ").unwrap_or(text);
-    let header_end = view.field(function, "body").map_or(0, |body| view.nodes[body as usize].start);
-    let header = view.file.text.get(view.nodes[function as usize].start..header_end).unwrap_or_default();
+    let header_end = view
+        .field(function, "body")
+        .map_or(0, |body| view.nodes[body as usize].start);
+    let header = view
+        .file
+        .text
+        .get(view.nodes[function as usize].start..header_end)
+        .unwrap_or_default();
     let bounded = |text: &str| text.contains("Write") || text.contains("Read");
     if text.starts_with("impl ") || text.starts_with("dyn ") {
         return bounded(text);
     }
     let generic = view.field(function, "type_parameters").is_some_and(|generics| {
-        view.below(generics).any(|node| view.kind(node) == "type_identifier" && view.text(node) == text)
+        view.below(generics)
+            .any(|node| view.kind(node) == "type_identifier" && view.text(node) == text)
     });
     generic && bounded(header)
 }
@@ -45,14 +54,23 @@ fn takes(context: &Context, function: u32, binding: u32) -> Option<Takes> {
         context.subject(on).filter(|on| on.key == key)?;
         let writes = op.writes();
         if op.format() {
-            return Some(Takes { does: Does::Format, writes });
+            return Some(Takes {
+                does: Does::Format,
+                writes,
+            });
         }
         let loops = around(view, node, Some(binding));
         if loops.is_empty() {
-            return Some(Takes { does: Does::Once, writes });
+            return Some(Takes {
+                does: Does::Once,
+                writes,
+            });
         }
         let meant = waits(context, &loops) || placed_on_purpose(context, &loops, &key);
-        (!meant).then_some(Takes { does: Does::InLoop, writes })
+        (!meant).then_some(Takes {
+            does: Does::InLoop,
+            writes,
+        })
     });
     uses.max_by_key(|takes| takes.does)
 }
@@ -64,11 +82,21 @@ pub fn of(context: &Context) -> Vec<((String, usize), Takes)> {
         if in_test(view, function) {
             continue;
         }
-        let Some(list) = view.field(function, "parameters") else { continue };
-        let parameters = view.children(list).iter().copied().filter(|one| view.kind(*one) == "parameter");
+        let Some(list) = view.field(function, "parameters") else {
+            continue;
+        };
+        let parameters = view
+            .children(list)
+            .iter()
+            .copied()
+            .filter(|one| view.kind(*one) == "parameter");
         for (at, parameter) in parameters.enumerate() {
-            let pattern = view.field(parameter, "pattern").filter(|_| open_type(view, function, parameter));
-            let Some(takes) = pattern.and_then(|pattern| takes(context, function, pattern)) else { continue };
+            let pattern = view
+                .field(parameter, "pattern")
+                .filter(|_| open_type(view, function, parameter));
+            let Some(takes) = pattern.and_then(|pattern| takes(context, function, pattern)) else {
+                continue;
+            };
             let names = declared(view, function).into_iter().chain(in_file(view, function));
             found.extend(names.map(|name| ((name, at), takes)));
         }

@@ -21,7 +21,10 @@ pub fn arguments(desc: &str) -> Vec<&str> {
             at += 1;
         }
         if bytes.get(at) == Some(&b'L') {
-            at = bytes[at..].iter().position(|byte| *byte == b';').map_or(bytes.len(), |end| at + end);
+            at = bytes[at..]
+                .iter()
+                .position(|byte| *byte == b';')
+                .map_or(bytes.len(), |end| at + end);
         }
         at = (at + 1).min(bytes.len());
         found.push(desc.get(start..at).unwrap_or(""));
@@ -55,7 +58,10 @@ mod tests {
 
     #[test]
     fn splits_arguments() {
-        assert_eq!(arguments("(I[[JLjava/lang/String;[Lp/A;D)V"), ["I", "[[J", "Ljava/lang/String;", "[Lp/A;", "D"]);
+        assert_eq!(
+            arguments("(I[[JLjava/lang/String;[Lp/A;D)V"),
+            ["I", "[[J", "Ljava/lang/String;", "[Lp/A;", "D"]
+        );
         assert_eq!(argument_count("()V"), 0);
         assert_eq!(returns("(I)[J"), "[J");
         assert_eq!((size("J"), size("[J"), size("V"), size("Lp/A;")), (2, 1, 0, 1));

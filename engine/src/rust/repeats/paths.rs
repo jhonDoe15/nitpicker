@@ -42,7 +42,11 @@ pub fn path<'t>(file: &SourceFile, node: Node<'t>) -> Option<Path<'t>> {
     loop {
         let (field, called) = match at.kind() {
             "identifier" | "self" => {
-                steps.push(Step { node: at, written: file.text_of(at).to_string(), called: false });
+                steps.push(Step {
+                    node: at,
+                    written: file.text_of(at).to_string(),
+                    called: false,
+                });
                 steps.reverse();
                 return (steps.len() > 1).then_some(Path { steps });
             }
@@ -50,16 +54,24 @@ pub fn path<'t>(file: &SourceFile, node: Node<'t>) -> Option<Path<'t>> {
             "call_expression" if bare(file, at) => (at.child_by_field_name("function")?, true),
             _ => return None,
         };
-        let name = (field.kind() == "field_expression").then(|| field.child_by_field_name("field")).flatten()?;
+        let name = (field.kind() == "field_expression")
+            .then(|| field.child_by_field_name("field"))
+            .flatten()?;
         let name = file.text_of(name);
         let written = if called { format!("{name}()") } else { name.to_string() };
-        steps.push(Step { node: at, written, called });
+        steps.push(Step {
+            node: at,
+            written,
+            called,
+        });
         at = unparenthesized(field.child_by_field_name("value")?);
     }
 }
 
 fn negation<'t>(file: &SourceFile, node: Node<'t>) -> Option<Node<'t>> {
-    (node.kind() == "unary_expression" && file.text_of(node).starts_with('!')).then(|| first(node)).flatten()
+    (node.kind() == "unary_expression" && file.text_of(node).starts_with('!'))
+        .then(|| first(node))
+        .flatten()
 }
 
 fn constant<'t>(values: &Values<'_, 't>, node: Node<'t>) -> Option<String> {
@@ -81,7 +93,11 @@ pub fn operand<'t>(values: &Values<'_, 't>, node: Node<'t>) -> Option<Operand<'t
         negated = !negated;
     }
     if node.kind() != "binary_expression" {
-        return Some(Operand { path: path(file, node)?, negated, constant: None });
+        return Some(Operand {
+            path: path(file, node)?,
+            negated,
+            constant: None,
+        });
     }
     let unequal = match operator(file, node)? {
         "==" => false,
@@ -93,5 +109,9 @@ pub fn operand<'t>(values: &Values<'_, 't>, node: Node<'t>) -> Option<Operand<'t
         Some(constant) => (left, constant),
         None => (right, constant(values, left)?),
     };
-    Some(Operand { path: path(file, read)?, negated: negated != unequal, constant: Some(constant) })
+    Some(Operand {
+        path: path(file, read)?,
+        negated: negated != unequal,
+        constant: Some(constant),
+    })
 }

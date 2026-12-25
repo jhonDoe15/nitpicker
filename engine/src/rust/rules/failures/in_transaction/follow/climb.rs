@@ -19,11 +19,18 @@ const KEEPS_RESULT: &[&str] = &[
     "instrument",
     "into_future",
 ];
-const KEEPS_OPTION: &[&str] =
-    &["flatten", "map", "and_then", "filter", "as_ref", "as_mut", "as_deref", "cloned", "copied", "inspect", "take"];
+const KEEPS_OPTION: &[&str] = &[
+    "flatten", "map", "and_then", "filter", "as_ref", "as_mut", "as_deref", "cloned", "copied", "inspect", "take",
+];
 const STOPS: &[&str] = &["unwrap", "expect", "unwrap_unchecked"];
-const REFILLS: &[&str] =
-    &["unwrap_or", "unwrap_or_default", "unwrap_or_else", "map_or", "map_or_else", "map_or_default"];
+const REFILLS: &[&str] = &[
+    "unwrap_or",
+    "unwrap_or_default",
+    "unwrap_or_else",
+    "map_or",
+    "map_or_else",
+    "map_or_default",
+];
 const TELLS: &[&str] = &[
     "println", "eprintln", "print", "eprint", "format", "write", "writeln", "log", "trace", "debug", "info", "warn",
     "error", "event", "anyhow", "eyre", "json",
@@ -45,7 +52,13 @@ pub(super) enum Step {
 
 impl<'a, 'f> Follower<'a, 'f> {
     pub fn new(file: &'a File<'f>, home: u32, from: u32) -> Follower<'a, 'f> {
-        Follower { file, home, from, found: Followed::default(), seen: HashSet::new() }
+        Follower {
+            file,
+            home,
+            from,
+            found: Followed::default(),
+            seen: HashSet::new(),
+        }
     }
 
     pub fn follow(&mut self, node: u32, value: Value) {
@@ -73,7 +86,9 @@ impl<'a, 'f> Follower<'a, 'f> {
 
     fn step(&mut self, at: u32, value: Value) -> Step {
         let view = &self.file.view;
-        let Some(outer) = view.parent(at) else { return self.lose(value) };
+        let Some(outer) = view.parent(at) else {
+            return self.lose(value);
+        };
         if let Some(call) = method_on(view, at) {
             return self.method(call, value);
         }
@@ -176,7 +191,9 @@ impl<'a, 'f> Follower<'a, 'f> {
             return self.stop();
         }
         let handled = given.first().into_iter().flat_map(|handler| view.below(*handler));
-        self.found.handlers.extend(handled.filter(|inner| view.kind(*inner) == "call_expression"));
+        self.found
+            .handlers
+            .extend(handled.filter(|inner| view.kind(*inner) == "call_expression"));
         let first = given.first().map_or("", |first| view.text(*first));
         match first {
             "false" if name == "map_or" => Step::On(call, Value::Truth { good: true }),
@@ -187,13 +204,18 @@ impl<'a, 'f> Follower<'a, 'f> {
 
     fn held(&mut self, holder: u32, value: Value) -> Step {
         let view = &self.file.view;
-        let Some(pattern) = view.field(holder, "pattern") else { return Step::End };
+        let Some(pattern) = view.field(holder, "pattern") else {
+            return Step::End;
+        };
         if let Some(alternative) = view.field(holder, "alternative") {
             self.found.is_used = true;
             let is_good = matches!(view.text(pattern).split('(').next(), Some("Ok" | "Some" | "true"));
             if is_good && !matches!(value, Value::Default | Value::Flag | Value::Handed) {
-                let choice =
-                    super::Choice { failed: vec![Some(alternative)], worked: vec![None], is_one_enough: false };
+                let choice = super::Choice {
+                    failed: vec![Some(alternative)],
+                    worked: vec![None],
+                    is_one_enough: false,
+                };
                 self.found.choices.insert(holder, choice);
             } else {
                 self.found.asked.push(holder);
@@ -212,7 +234,12 @@ impl<'a, 'f> Follower<'a, 'f> {
             return;
         }
         let from = self.file.start(self.from);
-        for read in self.file.reads_of(binding).iter().filter(|read| self.file.start(**read) > from) {
+        for read in self
+            .file
+            .reads_of(binding)
+            .iter()
+            .filter(|read| self.file.start(**read) > from)
+        {
             self.follow(*read, value);
         }
     }
@@ -222,7 +249,9 @@ impl<'a, 'f> Follower<'a, 'f> {
         if !self.file.is_field(at, "right") {
             return Step::End;
         }
-        let Some(left) = view.field(outer, "left").filter(|left| view.text(*left) != "_") else { return Step::End };
+        let Some(left) = view.field(outer, "left").filter(|left| view.text(*left) != "_") else {
+            return Step::End;
+        };
         self.found.is_used = true;
         if value == Value::Result {
             return self.lose(value);
@@ -236,7 +265,9 @@ impl<'a, 'f> Follower<'a, 'f> {
 
     fn given(&mut self, at: u32, list: u32, value: Value) -> Step {
         let view: &View = &self.file.view;
-        let Some(call) = view.parent(list) else { return self.lose(value) };
+        let Some(call) = view.parent(list) else {
+            return self.lose(value);
+        };
         match callee(view, call).unwrap_or_default() {
             "drop" => Step::End,
             "Ok" | "Some" if matches!(value, Value::Option { .. } | Value::Truth { .. }) => Step::On(call, value),
@@ -250,8 +281,12 @@ impl<'a, 'f> Follower<'a, 'f> {
 
     fn in_macro(&mut self, tokens: u32, value: Value) -> Step {
         let view = &self.file.view;
-        let owner = view.parent(tokens).filter(|owner| view.kind(*owner) == "macro_invocation");
-        let name = owner.and_then(|owner| view.field(owner, "macro")).map_or("", |name| view.text(name));
+        let owner = view
+            .parent(tokens)
+            .filter(|owner| view.kind(*owner) == "macro_invocation");
+        let name = owner
+            .and_then(|owner| view.field(owner, "macro"))
+            .map_or("", |name| view.text(name));
         let last = name.rsplit("::").next().unwrap_or(name).trim_start_matches("debug_");
         if matches!(last, "ensure" | "bail") {
             self.pass()

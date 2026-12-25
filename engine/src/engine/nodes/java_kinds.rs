@@ -32,7 +32,10 @@ mod tests {
     fn every_node_has_the_tag_of_its_kind() {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone");
         let paths = crate::engine::runner::collect_files(&[fixtures], &crate::java::Java);
-        let mut texts: Vec<String> = paths.iter().filter_map(|path| std::fs::read_to_string(path).ok()).collect();
+        let mut texts: Vec<String> = paths
+            .iter()
+            .filter_map(|path| std::fs::read_to_string(path).ok())
+            .collect();
         texts.push("class A { void f( { = ) } ) @@ class".into());
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&JAVA).expect("the Java grammar");

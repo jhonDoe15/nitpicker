@@ -30,19 +30,30 @@ fn plain(node: Node) -> Node {
 }
 fn fixed_properties<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
     let properties = node.list("properties");
-    let values: Vec<Node> = properties.iter().flatten().filter(|property| property.is("Property") && !property.flag("computed")).filter_map(|property| property.node("value")).collect();
+    let values: Vec<Node> = properties
+        .iter()
+        .flatten()
+        .filter(|property| property.is("Property") && !property.flag("computed"))
+        .filter_map(|property| property.node("value"))
+        .collect();
     (values.len() == properties.len()).then_some(values)
 }
 
 fn fixed_elements<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
     let elements = node.list("elements");
-    let values: Vec<Node> = elements.iter().flatten().filter(|element| !element.is("SpreadElement")).copied().collect();
+    let values: Vec<Node> = elements
+        .iter()
+        .flatten()
+        .filter(|element| !element.is("SpreadElement"))
+        .copied()
+        .collect();
     (values.len() == elements.len()).then_some(values)
 }
 
 fn is_fixed_leaf(node: Node) -> bool {
     if node.is("UnaryExpression") {
-        return node.text("operator").as_deref() == Some("-") && node.node("argument").is_some_and(|argument| argument.is("Literal"));
+        return node.text("operator").as_deref() == Some("-")
+            && node.node("argument").is_some_and(|argument| argument.is("Literal"));
     }
     if node.is("TemplateLiteral") {
         return node.list("expressions").is_empty();
@@ -73,7 +84,8 @@ fn is_fixed_value(value: Node) -> bool {
 
 fn is_collection(value: Node) -> bool {
     let node = plain(value);
-    (node.is("ArrayExpression") && !node.list("elements").is_empty()) || (node.is("ObjectExpression") && !node.list("properties").is_empty())
+    (node.is("ArrayExpression") && !node.list("elements").is_empty())
+        || (node.is("ObjectExpression") && !node.list("properties").is_empty())
 }
 
 fn is_reference(value: Node) -> bool {
@@ -82,24 +94,38 @@ fn is_reference(value: Node) -> bool {
 }
 
 fn is_function_level(statement: Node) -> bool {
-    statement.parent().is_some_and(|block| block.is("BlockStatement") && block.parent().is_some_and(is_function))
+    statement
+        .parent()
+        .is_some_and(|block| block.is("BlockStatement") && block.parent().is_some_and(is_function))
 }
 
 fn is_timer_call(node: Node) -> bool {
     node.is("CallExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| DELAY_NAMES.contains(&name.as_ref())))
+        && node.node("callee").is_some_and(|callee| {
+            callee.is("Identifier") && callee.name().is_some_and(|name| DELAY_NAMES.contains(&name.as_ref()))
+        })
 }
 
 fn timer_promise(node: Node) -> bool {
     node.is("NewExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
-        && node.list("arguments").first().copied().flatten().is_some_and(|executor| {
-            executor.is("ArrowFunctionExpression") && executor.node("body").is_some_and(is_timer_call)
-        })
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
+        && node
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .is_some_and(|executor| {
+                executor.is("ArrowFunctionExpression") && executor.node("body").is_some_and(is_timer_call)
+            })
 }
 
 fn is_delay(expression: Node) -> bool {
-    expression.is("AwaitExpression") && expression.node("argument").is_some_and(|argument| timer_promise(argument) || is_timer_call(argument))
+    expression.is("AwaitExpression")
+        && expression
+            .node("argument")
+            .is_some_and(|argument| timer_promise(argument) || is_timer_call(argument))
 }
 
 fn declared_shape(statement: Node) -> Option<Shape> {

@@ -1,7 +1,7 @@
 //! `state/Summaries.java` and `Reach.java`: for each method and argument, the state an argument's data ends up in
 //! (`sinks`) and the arguments it is kept in (`retains`), settled over the call graph (each method at most 64 times);
 //! `reach` then follows one source through a method with the settled summaries of its callees.
-use super::flow::{id, Call, Id, Ids, MethodFlow, ARG, FIELD, HELD, NEW, SELF, SINGLETON, STATIC};
+use super::flow::{ARG, Call, FIELD, HELD, Id, Ids, MethodFlow, NEW, SELF, SINGLETON, STATIC, id};
 use super::flows::Flows;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -45,13 +45,25 @@ fn add_created(targets: &Ids, live: &mut HashSet<Id>) -> bool {
 }
 
 fn local_receiver(call: &Call) -> bool {
-    call.alias.first().is_some_and(|receiver| !receiver.is_empty() && receiver.iter().all(|found| found.starts_with(NEW)))
+    call.alias
+        .first()
+        .is_some_and(|receiver| !receiver.is_empty() && receiver.iter().all(|found| found.starts_with(NEW)))
 }
 
 impl<'s, 'a> Summaries<'s, 'a> {
     pub fn new(flows: &'s [Rc<MethodFlow>], analysed: &'s Flows<'a>) -> Self {
-        let by_key = flows.iter().enumerate().map(|(index, flow)| (flow.key(), index)).collect();
-        let mut summaries = Summaries { flows, by_key, analysed, summaries: HashMap::new(), targets: RefCell::default() };
+        let by_key = flows
+            .iter()
+            .enumerate()
+            .map(|(index, flow)| (flow.key(), index))
+            .collect();
+        let mut summaries = Summaries {
+            flows,
+            by_key,
+            analysed,
+            summaries: HashMap::new(),
+            targets: RefCell::default(),
+        };
         summaries.settle();
         summaries
     }
@@ -64,7 +76,11 @@ impl<'s, 'a> Summaries<'s, 'a> {
         for store in method.stores.values() {
             if hits(&store.values, &live) {
                 let keyed = hits(&store.keys, &live);
-                for target in store.targets.iter().filter(|target| keyed || !target.starts_with(SINGLETON)) {
+                for target in store
+                    .targets
+                    .iter()
+                    .filter(|target| keyed || !target.starts_with(SINGLETON))
+                {
                     self.classify(method, target, &store.op, &mut reach);
                 }
             }
@@ -164,14 +180,20 @@ impl<'s, 'a> Summaries<'s, 'a> {
             if !found.on_receiver {
                 reach.sinks.insert(found.clone());
             } else if !local {
-                reach.sinks.insert(Sink { on_receiver: on_self, ..found.clone() });
+                reach.sinks.insert(Sink {
+                    on_receiver: on_self,
+                    ..found.clone()
+                });
             }
         }
         let instance = self.targets_of(call).iter().any(|target| self.flows[*target].instance);
         for retainer in &callee.retains {
             if let Some(targets) = call.alias.get(*retainer) {
                 let receiver = instance && *retainer == 0;
-                for target in targets.iter().filter(|target| !(receiver && target.starts_with(STATIC)) && !target.starts_with(SINGLETON)) {
+                for target in targets
+                    .iter()
+                    .filter(|target| !(receiver && target.starts_with(STATIC)) && !target.starts_with(SINGLETON))
+                {
                     self.classify(method, target, &call.name, reach);
                 }
             }
@@ -184,12 +206,22 @@ impl<'s, 'a> Summaries<'s, 'a> {
             if !sets_up {
                 let (owner, field) = held.split_once('#').unwrap_or((held, ""));
                 if self.analysed.is_stateful(owner) {
-                    reach.sinks.insert(Sink { owner: owner.to_string(), field: field.to_string(), op: op.to_string(), on_receiver: false });
+                    reach.sinks.insert(Sink {
+                        owner: owner.to_string(),
+                        field: field.to_string(),
+                        op: op.to_string(),
+                        on_receiver: false,
+                    });
                 }
                 return;
             }
         }
-        let sink = |field: &str, on_receiver: bool| Sink { owner: method.owner.clone(), field: field.to_string(), op: op.to_string(), on_receiver };
+        let sink = |field: &str, on_receiver: bool| Sink {
+            owner: method.owner.clone(),
+            field: field.to_string(),
+            op: op.to_string(),
+            on_receiver,
+        };
         if let Some(argument) = target.strip_prefix(ARG) {
             if let Ok(argument) = argument.parse() {
                 reach.retains.insert(argument);
@@ -200,13 +232,21 @@ impl<'s, 'a> Summaries<'s, 'a> {
             } else if !method.holds_state.get() && method.instance {
                 reach.retains.insert(0);
             }
-        } else if let Some(field) = target.strip_prefix(STATIC).or_else(|| target.strip_prefix(SINGLETON)).filter(|_| method.name != "<clinit>") {
+        } else if let Some(field) = target
+            .strip_prefix(STATIC)
+            .or_else(|| target.strip_prefix(SINGLETON))
+            .filter(|_| method.name != "<clinit>")
+        {
             reach.sinks.insert(sink(field, false));
         }
     }
 
     fn arguments(&self, call: &Call) -> usize {
-        self.targets_of(call).iter().map(|target| self.flows[*target].arguments).max().unwrap_or(0)
+        self.targets_of(call)
+            .iter()
+            .map(|target| self.flows[*target].arguments)
+            .max()
+            .unwrap_or(0)
     }
 
     fn summary_of(&self, call: &Call, index: usize) -> Reach {
@@ -221,7 +261,13 @@ impl<'s, 'a> Summaries<'s, 'a> {
     }
 
     fn targets_of(&self, call: &Call) -> Rc<Vec<usize>> {
-        let key = format!("{}.{}{}{}", call.owner, call.name, call.desc, if call.dispatch { "*" } else { "" });
+        let key = format!(
+            "{}.{}{}{}",
+            call.owner,
+            call.name,
+            call.desc,
+            if call.dispatch { "*" } else { "" }
+        );
         if let Some(found) = self.targets.borrow().get(&key) {
             return found.clone();
         }

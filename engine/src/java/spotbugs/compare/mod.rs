@@ -10,27 +10,35 @@ mod eval;
 mod flow;
 mod generics;
 mod kinds;
+pub(super) mod lines;
 mod loops;
 mod members;
 mod notes;
 mod others;
 mod pairs;
-pub(super) mod lines;
 pub(super) mod reach;
 mod values;
 
 use super::{Context, names, place};
+use crate::engine::source::named_children;
 use crate::engine::source::parent;
+use crate::java::types::expr::Call;
 use crate::java::types::model::{ClassInfo, Type, flag};
 use crate::java::types::scope::enclosing_types;
 use std::collections::{HashMap, HashSet};
-use crate::engine::source::named_children;
-use crate::java::types::expr::Call;
 use tree_sitter::Node;
 use values::{BOOLEAN, Note};
 
 const PATTERN: &str = "RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN";
-const MEMBERS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "static_initializer", "field_declaration", "constant_declaration", "enum_constant"];
+const MEMBERS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "static_initializer",
+    "field_declaration",
+    "constant_declaration",
+    "enum_constant",
+];
 
 #[derive(PartialEq)]
 enum Fit {
@@ -63,13 +71,16 @@ pub fn boolean_pair(context: &Context, left: &Option<Type>, right: &Option<Type>
 pub fn merged(context: &Context, first: &Option<Type>, second: &Option<Type>) -> Option<Type> {
     let known = |kind: &Option<Type>| kind.clone().filter(|kind| *kind != Type::Null);
     let text = |kind: &Option<Type>| kind.as_ref().is_some_and(|kind| kind.name() == values::STRING);
-    let boxable = |kind: &Option<Type>| matches!(kind, Some(Type::Primitive("boolean"))) || wider(context, kind).is_some();
+    let boxable =
+        |kind: &Option<Type>| matches!(kind, Some(Type::Primitive("boolean"))) || wider(context, kind).is_some();
     match (known(first), known(second)) {
         _ if text(first) || text(second) => Some(Type::class(values::STRING)),
         (Some(one), Some(two)) if one.name() == two.name() => Some(one),
         (Some(one), None) | (None, Some(one)) => Some(one),
         (one, two) if boxable(&one) && boxable(&two) => Some(Type::class("java.lang.Object")),
-        (Some(Type::Class(one, _)), Some(Type::Class(two, _))) => pairs::common_superclass(context, &one, &two).map(|name| Type::class(&name)),
+        (Some(Type::Class(one, _)), Some(Type::Class(two, _))) => {
+            pairs::common_superclass(context, &one, &two).map(|name| Type::class(&name))
+        }
         _ => None,
     }
 }
@@ -79,7 +90,8 @@ fn member_of<'t>(node: Node<'t>) -> Option<Node<'t>> {
     let mut found = None;
     let mut at = parent(node);
     while let Some(current) = at {
-        let block = current.kind() == "block" && parent(current).is_some_and(|holder| matches!(holder.kind(), "class_body" | "enum_body_declarations"));
+        let block = current.kind() == "block"
+            && parent(current).is_some_and(|holder| matches!(holder.kind(), "class_body" | "enum_body_declarations"));
         if MEMBERS.contains(&current.kind()) || block {
             found = Some(current);
         }
@@ -100,14 +112,24 @@ pub fn ref_comparisons(context: &Context) {
     let mut wanted = HashSet::new();
     let mut members: Vec<Node> = Vec::new();
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
-        if node.kind() != "binary_expression" || !node.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "==" | "!=")) {
+        if node.kind() != "binary_expression"
+            || !node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(operator.kind(), "==" | "!="))
+        {
             return;
         }
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return;
+        };
         let (left, right) = (context.resolver.type_of(left), context.resolver.type_of(right));
         let typed = |kind: &Option<Type>| wider(context, kind).is_some() || matches!(kind, Some(Type::Variable(_)));
         let boolean = booleans && typed(&left) && typed(&right);
-        if !(boolean || others && others::may_report(context, &left, &right)) || reach::idle(context, node) || reach::dead(context, node) || reach::unreached(node) {
+        if !(boolean || others && others::may_report(context, &left, &right))
+            || reach::idle(context, node)
+            || reach::dead(context, node)
+            || reach::unreached(node)
+        {
             return;
         }
         wanted.insert(node.id());
@@ -118,7 +140,17 @@ pub fn ref_comparisons(context: &Context) {
     if wanted.is_empty() {
         return;
     }
-    let mut walk = values::Walk { context, origins: vec![values::Origin::Plain], env: Default::default(), frame: values::Frame::Method, wanted: &wanted, found: Vec::new(), kinds: HashMap::new(), public: false, equals: Vec::new() };
+    let mut walk = values::Walk {
+        context,
+        origins: vec![values::Origin::Plain],
+        env: Default::default(),
+        frame: values::Frame::Method,
+        wanted: &wanted,
+        found: Vec::new(),
+        kinds: HashMap::new(),
+        public: false,
+        equals: Vec::new(),
+    };
     for member in members {
         walk.env = Default::default();
         walk.frame = values::Frame::Method;
@@ -126,10 +158,16 @@ pub fn ref_comparisons(context: &Context) {
     }
     let calls = std::mem::take(&mut walk.equals);
     value_safe(context, &mut walk.found);
-    let (boolean, mut other): (Vec<_>, Vec<_>) = walk.found.into_iter().partition(|found| matches!(found.2, values::Hit::Boolean));
+    let (boolean, mut other): (Vec<_>, Vec<_>) = walk
+        .found
+        .into_iter()
+        .partition(|found| matches!(found.2, values::Hit::Boolean));
     other.retain(|(node, _, hit)| !others::after_equals(context, *node, hit, &calls));
     if booleans {
-        report(context, boolean.into_iter().map(|(node, notes, _)| (node, notes)).collect());
+        report(
+            context,
+            boolean.into_iter().map(|(node, notes, _)| (node, notes)).collect(),
+        );
     }
     others::report(context, other);
 }
@@ -143,8 +181,12 @@ fn skewed(context: &Context, node: Node) -> bool {
         let kind = context.resolver.type_of(node.child_by_field_name(side)?)?;
         context.resolver.index.get(&kind.erased().name())
     };
-    let (Some(left), Some(right)) = (declared("left"), declared("right")) else { return false };
-    let refused = |one: &ClassInfo, other: &ClassInfo| one.is_interface && !other.is_interface && other.flags & (flag::FINAL | flag::ENUM) != 0;
+    let (Some(left), Some(right)) = (declared("left"), declared("right")) else {
+        return false;
+    };
+    let refused = |one: &ClassInfo, other: &ClassInfo| {
+        one.is_interface && !other.is_interface && other.flags & (flag::FINAL | flag::ENUM) != 0
+    };
     refused(left, right) || refused(right, left)
 }
 
@@ -168,10 +210,15 @@ fn value_safe(context: &Context, found: &mut Vec<(Node, Vec<Note>, values::Hit)>
 fn order(node: Node) -> (bool, usize) {
     let mut at = parent(node);
     while let Some(current) = at {
-        if matches!(current.kind(), "constructor_declaration" | "method_declaration" | "lambda_expression") {
+        if matches!(
+            current.kind(),
+            "constructor_declaration" | "method_declaration" | "lambda_expression"
+        ) {
             return (true, node.start_byte());
         }
-        if matches!(current.kind(), "field_declaration" | "block") && parent(current).is_some_and(|holder| holder.kind() == "class_body") {
+        if matches!(current.kind(), "field_declaration" | "block")
+            && parent(current).is_some_and(|holder| holder.kind() == "class_body")
+        {
             return (false, node.start_byte());
         }
         at = parent(current);
@@ -183,7 +230,9 @@ fn report(context: &Context, mut found: Vec<(Node, Vec<values::Note>)>) {
     found.sort_by_key(|(node, _)| order(*node));
     let mut seen: HashMap<String, HashSet<Vec<values::Note>>> = HashMap::new();
     for (node, notes) in found {
-        let Some(class) = enclosing_types(context.resolver.scope, node).into_iter().next() else { continue };
+        let Some(class) = enclosing_types(context.resolver.scope, node).into_iter().next() else {
+            continue;
+        };
         let own = names::binary(context, &class);
         let line = lines::line(context, node);
         let mut labels = place::methods(context, node);
@@ -204,14 +253,27 @@ fn report(context: &Context, mut found: Vec<(Node, Vec<values::Note>)>) {
 /// The constructor javac gives the class of an enum constant's body, where that body's initializers run: the
 /// enum's constructor the constant calls, under the body's own class name.
 fn constant_body(context: &Context, node: Node, own: &str) -> Option<String> {
-    let constant = crate::engine::source::ancestor(node, &["class_body"]).and_then(parent).filter(|holder| holder.kind() == "enum_constant")?;
+    let constant = crate::engine::source::ancestor(node, &["class_body"])
+        .and_then(parent)
+        .filter(|holder| holder.kind() == "enum_constant")?;
     let declaration = crate::engine::source::ancestor(constant, &["enum_declaration"])?;
     let enum_name = context.resolver.scope.names.get(&declaration.id())?;
-    let count = constant.child_by_field_name("arguments").map_or(0, |arguments| named_children(arguments).len());
+    let count = constant
+        .child_by_field_name("arguments")
+        .map_or(0, |arguments| named_children(arguments).len());
     let body = declaration.child_by_field_name("body")?;
-    let constructors: Vec<Node> = place::members(body).into_iter().filter(|member| member.kind() == "constructor_declaration").collect();
+    let constructors: Vec<Node> = place::members(body)
+        .into_iter()
+        .filter(|member| member.kind() == "constructor_declaration")
+        .collect();
     let called = constructors.into_iter().find(|constructor| {
-        constructor.child_by_field_name("parameters").is_some_and(|parameters| named_children(parameters).iter().filter(|part| part.kind().ends_with("parameter")).count() == count)
+        constructor.child_by_field_name("parameters").is_some_and(|parameters| {
+            named_children(parameters)
+                .iter()
+                .filter(|part| part.kind().ends_with("parameter"))
+                .count()
+                == count
+        })
     });
     let label = names::method(context, enum_name, called.unwrap_or(declaration), None);
     let prefix = format!("new {}(", names::binary(context, enum_name));
@@ -222,7 +284,10 @@ fn constant_body(context: &Context, node: Node, own: &str) -> Option<String> {
 fn shown(class: &str, own: &str) -> String {
     let package = names::package_of(class);
     if package == "java.lang" || package == names::package_of(own) {
-        return class.get(package.len() + usize::from(!package.is_empty())..).unwrap_or(class).to_string();
+        return class
+            .get(package.len() + usize::from(!package.is_empty())..)
+            .unwrap_or(class)
+            .to_string();
     }
     class.to_string()
 }
@@ -235,7 +300,12 @@ pub fn called(context: &Context, call: Node, found: &Call) -> Option<String> {
     };
     let binary = names::binary(context, &owner);
     let written = binary.strip_prefix("java.lang.").map_or(binary.clone(), String::from);
-    let parameters: Vec<String> = found.method.parameters.iter().map(|kind| names::simple(context, kind)).collect();
+    let parameters: Vec<String> = found
+        .method
+        .parameters
+        .iter()
+        .map(|kind| names::simple(context, kind))
+        .collect();
     Some(format!("{written}.{}({})", found.method.name, parameters.join(", ")))
 }
 
@@ -243,19 +313,36 @@ pub fn called(context: &Context, call: Node, found: &Call) -> Option<String> {
 pub fn created(context: &Context, found: &Call) -> Option<String> {
     let binary = names::binary(context, &found.declaring);
     let written = binary.strip_prefix("java.lang.").map_or(binary.clone(), String::from);
-    let parameters: Vec<String> = found.method.parameters.iter().map(|kind| names::simple(context, kind)).collect();
+    let parameters: Vec<String> = found
+        .method
+        .parameters
+        .iter()
+        .map(|kind| names::simple(context, kind))
+        .collect();
     Some(format!("new {written}({})", parameters.join(", ")))
 }
 
 /// The SARIF place: the last local noted, in the last method noted (else the method around); else the last
 /// field, in the class around; else the last method; else the method around. `|` gives the package of the file, `@` the name SARIF shows.
 pub fn place_of(own: &str, label: &str, notes: &[Note]) -> String {
-    let method = notes.iter().rev().find_map(|note| if let Note::Method(method) = note { Some(method.as_str()) } else { None });
+    let method = notes.iter().rev().find_map(|note| {
+        if let Note::Method(method) = note {
+            Some(method.as_str())
+        } else {
+            None
+        }
+    });
     let local = notes.iter().rev().find_map(|note| match note {
         Note::Local(name) | Note::Named(name) => Some(name),
         _ => None,
     });
-    let field = notes.iter().rev().find_map(|note| if let Note::Field(name, declaring) = note { Some((name, declaring)) } else { None });
+    let field = notes.iter().rev().find_map(|note| {
+        if let Note::Field(name, declaring) = note {
+            Some((name, declaring))
+        } else {
+            None
+        }
+    });
     let package = names::package_of(own);
     let written = format!("|{package}");
     match (local, field, method) {

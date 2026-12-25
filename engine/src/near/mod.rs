@@ -37,17 +37,23 @@ fn write_prepared(sink: &mut impl Write, prepared: &search::Prepared) -> std::io
     }
     let key = serde_json::to_string(&prepared.plain_key).expect("json");
     let (size, rewritten, tree) = (prepared.size, prepared.rewritten, &prepared.tree);
-    writeln!(sink, "{{\"size\":{size},\"rewritten\":{rewritten},\"plainKey\":{key},\"tree\":{tree}}}")
+    writeln!(
+        sink,
+        "{{\"size\":{size},\"rewritten\":{rewritten},\"plainKey\":{key},\"tree\":{tree}}}"
+    )
 }
 
 pub fn near_duplicate_search(args: &[String]) {
     let (input, out) = arguments(args);
     let text = crate::cli::args::read(&input);
     let mut lines = text.lines();
-    let header: Header = serde_json::from_str(lines.next().unwrap_or_else(|| input_problem("no header line"))).unwrap_or_else(|problem| input_problem(problem));
+    let header: Header = serde_json::from_str(lines.next().unwrap_or_else(|| input_problem("no header line")))
+        .unwrap_or_else(|problem| input_problem(problem));
     let trees: Vec<&str> = lines.collect();
-    let prepared: Result<Vec<search::Prepared>, serde_json::Error> =
-        trees.par_iter().map(|line| search::parse_tree(line).map(search::prepare)).collect();
+    let prepared: Result<Vec<search::Prepared>, serde_json::Error> = trees
+        .par_iter()
+        .map(|line| search::parse_tree(line).map(search::prepare))
+        .collect();
     let mut prepared = prepared.unwrap_or_else(|problem| input_problem(problem));
     let units = search::searchables(&mut prepared);
     let mut sink = crate::cli::args::sink(Some(&out));

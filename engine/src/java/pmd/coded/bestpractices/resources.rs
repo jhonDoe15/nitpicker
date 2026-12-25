@@ -7,7 +7,9 @@ const CLOSEABLE: &str = "java.lang.AutoCloseable";
 pub fn use_try_with_resources(ctx: &Ctx, out: &mut Vec<Hit>) {
     let names = ctx.property_list("closeMethods", &["close", "closeQuietly"]);
     for &statement in ctx.all("TryStatement") {
-        let Some(finally) = ctx.kid(statement, "FinallyClause") else { continue };
+        let Some(finally) = ctx.kid(statement, "FinallyClause") else {
+            continue;
+        };
         let found = ctx.descendants(finally).into_iter().any(|call| {
             if !ctx.is(call, "MethodCall") || !names.contains(&ctx.method_name(call)) {
                 return false;
@@ -15,7 +17,11 @@ pub fn use_try_with_resources(ctx: &Ctx, out: &mut Vec<Hit>) {
             let target = ctx.qualifier(call);
             let closes =
                 target.is_some_and(|target| !ctx.is(target, "TypeExpression") && ctx.type_is(target, CLOSEABLE));
-            closes || ctx.arguments(call).into_iter().any(|argument| ctx.type_is(argument, CLOSEABLE))
+            closes
+                || ctx
+                    .arguments(call)
+                    .into_iter()
+                    .any(|argument| ctx.type_is(argument, CLOSEABLE))
         });
         if found {
             out.push(hit(statement));

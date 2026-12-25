@@ -65,7 +65,14 @@ fn follow<H: Helpers>(
             lines.push(spelled(&words));
         } else if depth > 0 {
             for call in calls.into_iter().take(*left) {
-                follow(helpers, &filled(helpers, &words, place, call), helpers.place(call), depth - 1, left, lines);
+                follow(
+                    helpers,
+                    &filled(helpers, &words, place, call),
+                    helpers.place(call),
+                    depth - 1,
+                    left,
+                    lines,
+                );
             }
         }
     }
@@ -78,7 +85,10 @@ fn passes(words: &[Word]) -> Vec<Vec<Word>> {
         match word {
             Word::Any(elements) if !elements.is_empty() && lines.len() * elements.len() <= MOST => {
                 let with = |line: &Vec<Word>, element: &Vec<Word>| [line.as_slice(), element.as_slice()].concat();
-                lines = lines.iter().flat_map(|line| elements.iter().map(move |each| with(line, each))).collect();
+                lines = lines
+                    .iter()
+                    .flat_map(|line| elements.iter().map(move |each| with(line, each)))
+                    .collect();
             }
             word => lines.iter_mut().for_each(|line| line.push(word.clone())),
         }
@@ -91,7 +101,12 @@ pub fn filled<H: Helpers>(helpers: &H, words: &[Word], place: H::Place, call: H:
     let fill = |word: &Word| match word {
         Word::Parameter(name) => helpers.given(place, call, name),
         Word::Any(elements) => {
-            vec![Word::Any(elements.iter().map(|element| filled(helpers, element, place, call)).collect())]
+            vec![Word::Any(
+                elements
+                    .iter()
+                    .map(|element| filled(helpers, element, place, call))
+                    .collect(),
+            )]
         }
         word => vec![word.clone()],
     };

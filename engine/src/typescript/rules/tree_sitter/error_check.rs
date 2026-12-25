@@ -16,18 +16,33 @@ const MESSAGE: &str = "Parsers that recover from errors put an ERROR node (or a 
 const CHECKS: [&str; 3] = ["hasError", "isError", "isMissing"];
 const CHILD_LISTS: [&str; 2] = ["children", "namedChildren"];
 const MAPPERS: [&str; 2] = ["map", "flatMap"];
-const STRUCTURE: [&str; 8] = ["children", "namedChildren", "child", "namedChild", "firstChild", "lastChild", "childForFieldName", "childrenForFieldName"];
+const STRUCTURE: [&str; 8] = [
+    "children",
+    "namedChildren",
+    "child",
+    "namedChild",
+    "firstChild",
+    "lastChild",
+    "childForFieldName",
+    "childrenForFieldName",
+];
 
 /// A function by its index, or `None` for the top level of the file.
 type Function = Option<u32>;
 
 fn is_check(node: Node) -> bool {
     (node.is("Identifier") && node.name().is_some_and(|name| CHECKS.contains(&name.as_ref())))
-        || (node.is("Literal") && matches!(node.get("value"), Value::Text(..)) && node.text("value").as_deref() == Some("ERROR"))
+        || (node.is("Literal")
+            && matches!(node.get("value"), Value::Text(..))
+            && node.text("value").as_deref() == Some("ERROR"))
 }
 
 fn member_name(node: Node) -> Option<String> {
-    if node.flag("computed") { None } else { name_of(node.node("property")) }
+    if node.flag("computed") {
+        None
+    } else {
+        name_of(node.node("property"))
+    }
 }
 
 fn is_child_list(node: Node) -> bool {
@@ -35,30 +50,61 @@ fn is_child_list(node: Node) -> bool {
 }
 
 fn reads_structure(callback: Option<Node>) -> bool {
-    let Some(body) = callback.filter(|callback| is_function(*callback)).and_then(|callback| callback.node("body")) else { return false };
-    std::iter::once(body).chain(body.subtree()).any(|node| node.is("MemberExpression") && (node.flag("computed") || member_name(node).is_some_and(|name| STRUCTURE.contains(&name.as_str()))))
+    let Some(body) = callback
+        .filter(|callback| is_function(*callback))
+        .and_then(|callback| callback.node("body"))
+    else {
+        return false;
+    };
+    std::iter::once(body).chain(body.subtree()).any(|node| {
+        node.is("MemberExpression")
+            && (node.flag("computed") || member_name(node).is_some_and(|name| STRUCTURE.contains(&name.as_str())))
+    })
 }
 
 fn is_child_walk(node: Node) -> bool {
-    let Some(parent) = node.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node)) else { return false };
+    let Some(parent) = node
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))
+    else {
+        return false;
+    };
     if parent.flag("computed") {
-        return !parent.parent().is_some_and(|outer| outer.is("MemberExpression") && outer.flag("optional"));
+        return !parent
+            .parent()
+            .is_some_and(|outer| outer.is("MemberExpression") && outer.flag("optional"));
     }
     let Some(call) = parent.parent() else { return false };
-    member_name(parent).is_some_and(|name| MAPPERS.contains(&name.as_str())) && call.is("CallExpression") && reads_structure(call.list("arguments").first().copied().flatten())
+    member_name(parent).is_some_and(|name| MAPPERS.contains(&name.as_str()))
+        && call.is("CallExpression")
+        && reads_structure(call.list("arguments").first().copied().flatten())
 }
 
 fn is_chained_lookup(node: Node) -> bool {
-    let (Some(callee), Some(parent)) = (node.node("callee"), node.parent()) else { return false };
+    let (Some(callee), Some(parent)) = (node.node("callee"), node.parent()) else {
+        return false;
+    };
     if !callee.is("MemberExpression") || member_name(callee).as_deref() != Some("childForFieldName") {
         return false;
     }
-    let holder = if parent.is("TSNonNullExpression") { parent.parent() } else { Some(parent) };
-    holder.is_some_and(|holder| holder.is("MemberExpression") && !holder.flag("optional") && (holder.node("object") == Some(node) || holder.node("object") == Some(parent)))
+    let holder = if parent.is("TSNonNullExpression") {
+        parent.parent()
+    } else {
+        Some(parent)
+    };
+    holder.is_some_and(|holder| {
+        holder.is("MemberExpression")
+            && !holder.flag("optional")
+            && (holder.node("object") == Some(node) || holder.node("object") == Some(parent))
+    })
 }
 
 fn function_names(function: Node) -> Vec<String> {
-    let mut names: Vec<String> = if function.is("FunctionDeclaration") { name_of(function.node("id")).into_iter().collect() } else { Vec::new() };
+    let mut names: Vec<String> = if function.is("FunctionDeclaration") {
+        name_of(function.node("id")).into_iter().collect()
+    } else {
+        Vec::new()
+    };
     if let Some(parent) = function.parent() {
         if parent.is("VariableDeclarator") {
             names.extend(name_of(parent.node("id")));
@@ -74,7 +120,9 @@ fn is_declaration_name(node: Node) -> bool {
     if parent.is("FunctionDeclaration") || parent.is("FunctionExpression") || parent.is("VariableDeclarator") {
         return parent.node("id") == Some(node);
     }
-    (parent.is("MethodDefinition") || parent.is("PropertyDefinition")) && parent.node("key") == Some(node) && !parent.flag("computed")
+    (parent.is("MethodDefinition") || parent.is("PropertyDefinition"))
+        && parent.node("key") == Some(node)
+        && !parent.flag("computed")
 }
 
 struct Facts<'v> {
@@ -115,7 +163,10 @@ impl<'v> Facts<'v> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let mut facts = Facts { checks: Vec::new(), callers: HashMap::new() };
+    let mut facts = Facts {
+        checks: Vec::new(),
+        callers: HashMap::new(),
+    };
     let (mut walks, mut uses) = (Vec::new(), false);
     for node in view.nodes() {
         if node.is("ImportDeclaration") || node.is("ImportExpression") || node.is("CallExpression") {
@@ -124,10 +175,19 @@ pub fn check(context: &mut Context) {
         if (node.is("Identifier") || node.is("Literal")) && is_check(node) {
             facts.checks.push(node);
         }
-        if node.is("Identifier") && !is_declaration_name(node) && let Some(name) = node.name() {
-            facts.callers.entry(name.into_owned()).or_default().insert(enclosing_function(node).map(|function| function.index));
+        if node.is("Identifier")
+            && !is_declaration_name(node)
+            && let Some(name) = node.name()
+        {
+            facts
+                .callers
+                .entry(name.into_owned())
+                .or_default()
+                .insert(enclosing_function(node).map(|function| function.index));
         }
-        if (node.is("MemberExpression") && is_child_list(node) && is_child_walk(node)) || (node.is("CallExpression") && is_chained_lookup(node)) {
+        if (node.is("MemberExpression") && is_child_list(node) && is_child_walk(node))
+            || (node.is("CallExpression") && is_chained_lookup(node))
+        {
             walks.push(node);
         }
     }
@@ -136,14 +196,22 @@ pub fn check(context: &mut Context) {
     }
     let mut reported: HashSet<Function> = HashSet::new();
     let mut found = Vec::new();
-    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
+    let module = Module {
+        scopes,
+        path: Path::new(context.file.path),
+        imported: false,
+    };
     for walk in walks {
         if walk.is("MemberExpression") && reads_converted_tree(module, walk) {
             continue;
         }
         let chain: Vec<Node> = walk.ancestors().filter(|ancestor| is_function(*ancestor)).collect();
         let outer = chain.last().map(|function| function.index);
-        if reported.contains(&outer) || chain.iter().any(|function| facts.is_handled(Some(function.index), view)) {
+        if reported.contains(&outer)
+            || chain
+                .iter()
+                .any(|function| facts.is_handled(Some(function.index), view))
+        {
             continue;
         }
         if outer.is_none() && facts.checks_in(None, view) {

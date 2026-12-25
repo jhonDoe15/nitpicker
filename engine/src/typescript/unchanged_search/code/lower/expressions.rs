@@ -60,7 +60,10 @@ impl Builder<'_> {
                             ArrayExpressionElement::SpreadElement(spread) => (&spread.argument, true),
                             other => (other.as_expression()?, false),
                         };
-                        Some(Item { value: self.expression(value), spread })
+                        Some(Item {
+                            value: self.expression(value),
+                            spread,
+                        })
                     })
                     .collect(),
             ),
@@ -83,11 +86,19 @@ impl Builder<'_> {
             }
             Expression::BinaryExpression(binary) => {
                 let (left, right) = (self.expression(&binary.left), self.expression(&binary.right));
-                Kind::Binary { operator: operator(binary.operator), left, right }
+                Kind::Binary {
+                    operator: operator(binary.operator),
+                    left,
+                    right,
+                }
             }
             Expression::LogicalExpression(logical) => {
                 let (left, right) = (self.expression(&logical.left), self.expression(&logical.right));
-                Kind::Logic { joint: joint(logical.operator), left, right }
+                Kind::Logic {
+                    joint: joint(logical.operator),
+                    left,
+                    right,
+                }
             }
             Expression::ConditionalExpression(choice) => Kind::Choice {
                 test: self.expression(&choice.test),
@@ -104,11 +115,19 @@ impl Builder<'_> {
             }
             Expression::CallExpression(call) => {
                 let callee = self.expression(&call.callee);
-                Kind::Call { callee, given: self.given(&call.arguments), makes: false }
+                Kind::Call {
+                    callee,
+                    given: self.given(&call.arguments),
+                    makes: false,
+                }
             }
             Expression::NewExpression(call) => {
                 let callee = self.expression(&call.callee);
-                Kind::Call { callee, given: self.given(&call.arguments), makes: true }
+                Kind::Call {
+                    callee,
+                    given: self.given(&call.arguments),
+                    makes: true,
+                }
             }
             Expression::ChainExpression(chain) => return self.chain(&chain.expression),
             Expression::SequenceExpression(sequence) => {
@@ -117,7 +136,10 @@ impl Builder<'_> {
             Expression::JSXElement(element) => return self.element(element),
             Expression::JSXFragment(fragment) => {
                 let children = self.shown(&fragment.children);
-                Kind::Element { attributes: Vec::new(), children }
+                Kind::Element {
+                    attributes: Vec::new(),
+                    children,
+                }
             }
             Expression::ParenthesizedExpression(inner) => return self.expression(&inner.expression),
             Expression::TSAsExpression(inner) => return self.expression(&inner.expression),
@@ -142,7 +164,14 @@ impl Builder<'_> {
             ChainElement::CallExpression(call) => {
                 let callee = self.expression(&call.callee);
                 let given = self.given(&call.arguments);
-                self.add(Kind::Call { callee, given, makes: false }, call.span)
+                self.add(
+                    Kind::Call {
+                        callee,
+                        given,
+                        makes: false,
+                    },
+                    call.span,
+                )
             }
             ChainElement::TSNonNullExpression(inner) => self.expression(&inner.expression),
             other => match other.as_member_expression() {
@@ -158,7 +187,10 @@ impl Builder<'_> {
                 Argument::SpreadElement(spread) => (&spread.argument, true),
                 other => (other.as_expression()?, false),
             };
-            Some(Item { value: self.expression(value), spread })
+            Some(Item {
+                value: self.expression(value),
+                spread,
+            })
         });
         items.collect()
     }
@@ -166,17 +198,23 @@ impl Builder<'_> {
     pub fn member(&mut self, member: &MemberExpression) -> Id {
         let object = self.expression(member.object());
         let kind = match member {
-            MemberExpression::StaticMemberExpression(member) => {
-                Kind::Member { object, name: member.property.name.to_string() }
-            }
-            MemberExpression::PrivateFieldExpression(member) => {
-                Kind::Member { object, name: format!("#{}", member.field.name) }
-            }
+            MemberExpression::StaticMemberExpression(member) => Kind::Member {
+                object,
+                name: member.property.name.to_string(),
+            },
+            MemberExpression::PrivateFieldExpression(member) => Kind::Member {
+                object,
+                name: format!("#{}", member.field.name),
+            },
             MemberExpression::ComputedMemberExpression(member) => match &member.expression {
-                Expression::StringLiteral(name) => {
-                    Kind::Member { object, name: name.value.as_str().unwrap_or_default().to_string() }
-                }
-                key => Kind::Index { object, key: self.expression(key) },
+                Expression::StringLiteral(name) => Kind::Member {
+                    object,
+                    name: name.value.as_str().unwrap_or_default().to_string(),
+                },
+                key => Kind::Index {
+                    object,
+                    key: self.expression(key),
+                },
             },
         };
         self.add(kind, member.span())
@@ -225,7 +263,10 @@ impl Builder<'_> {
             JSXChild::Element(element) => Some(self.element(element)),
             JSXChild::Fragment(fragment) => {
                 let children = self.shown(&fragment.children);
-                let kind = Kind::Element { attributes: Vec::new(), children };
+                let kind = Kind::Element {
+                    attributes: Vec::new(),
+                    children,
+                };
                 Some(self.add(kind, fragment.span))
             }
             JSXChild::ExpressionContainer(container) => {

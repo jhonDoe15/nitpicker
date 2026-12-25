@@ -13,7 +13,9 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in std::iter::once(view.program()).chain(view.program().subtree()) {
         let raw = node.text("raw");
-        let octal = raw.as_deref().is_some_and(|raw| raw.as_bytes().first() == Some(&b'0') && raw.as_bytes().get(1).is_some_and(u8::is_ascii_digit));
+        let octal = raw.as_deref().is_some_and(|raw| {
+            raw.as_bytes().first() == Some(&b'0') && raw.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
+        });
         if node.is("Literal") && matches!(node.get("value"), Value::Number(_)) && octal {
             found.push((node.start(), node.end()));
         }

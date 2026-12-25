@@ -1,6 +1,6 @@
 //! What the hidden method javac writes for a lambda looks like: its parameters, and whether it is an instance method.
-use super::nested;
 use super::super::Context;
+use super::nested;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{OBJECT, flag};
@@ -9,12 +9,25 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 pub fn parameters(context: &Context, lambda: Node) -> Vec<String> {
-    let Some(list) = lambda.child_by_field_name("parameters") else { return Vec::new() };
+    let Some(list) = lambda.child_by_field_name("parameters") else {
+        return Vec::new();
+    };
     if list.kind() == "identifier" {
         return vec![context.text(list).to_string()];
     }
-    let parts = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment"));
-    parts.filter_map(|part| if part.kind() == "identifier" { Some(part) } else { super::assign::parameter_name(part) }).map(|name| context.text(name).to_string()).collect()
+    let parts = named_children(list)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"));
+    parts
+        .filter_map(|part| {
+            if part.kind() == "identifier" {
+                Some(part)
+            } else {
+                super::assign::parameter_name(part)
+            }
+        })
+        .map(|name| context.text(name).to_string())
+        .collect()
 }
 
 /// Whether a lambda's hidden method is an instance method: its body uses `this`, `super`, a field or method of an
@@ -25,10 +38,18 @@ pub fn uses_this(context: &Context, lambda: Node) -> bool {
         let found = match node.kind() {
             "this" | "super" => true,
             "class_body" if parent(node).is_some_and(|holder| holder.kind() == "object_creation_expression") => true,
-            "identifier" if plain(node) => matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0),
+            "identifier" if plain(node) => {
+                matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0)
+            }
             "method_invocation" if node.child_by_field_name("object").is_none() => {
-                let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-                enclosing_types(context.resolver.scope, lambda).iter().find_map(|class| declared_in(context, class, name)).is_some_and(|fixed| !fixed)
+                let name = node
+                    .child_by_field_name("name")
+                    .map(|name| context.text(name))
+                    .unwrap_or_default();
+                enclosing_types(context.resolver.scope, lambda)
+                    .iter()
+                    .find_map(|class| declared_in(context, class, name))
+                    .is_some_and(|fixed| !fixed)
             }
             "object_creation_expression" | "method_reference" => creates_inner(context, node),
             _ => false,
@@ -46,11 +67,19 @@ pub fn uses_this(context: &Context, lambda: Node) -> bool {
 /// An identifier that stands for a variable or field by itself, not the name part of something else.
 fn plain(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
-    let is = |field: &str| holder.child_by_field_name(field).is_some_and(|part| part.id() == node.id());
+    let is = |field: &str| {
+        holder
+            .child_by_field_name(field)
+            .is_some_and(|part| part.id() == node.id())
+    };
     match holder.kind() {
         "field_access" => !is("field"),
         "method_invocation" => !is("name"),
-        "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "inferred_parameters" | "lambda_expression" => is("value"),
+        "variable_declarator"
+        | "formal_parameter"
+        | "catch_formal_parameter"
+        | "inferred_parameters"
+        | "lambda_expression" => is("value"),
         "labeled_statement" | "break_statement" | "continue_statement" | "method_reference" => false,
         _ => true,
     }
@@ -63,12 +92,29 @@ fn creates_inner(context: &Context, node: Node) -> bool {
         _ if children(node).last().is_some_and(|last| last.kind() == "new") => node.named_child(0),
         _ => None,
     };
-    let Some(written) = written.map(|written| if written.kind() == "generic_type" { written.named_child(0).unwrap_or(written) } else { written }) else { return false };
-    let Some(class) = context.resolver.class_name(node, context.text(written)) else { return false };
+    let Some(written) = written.map(|written| {
+        if written.kind() == "generic_type" {
+            written.named_child(0).unwrap_or(written)
+        } else {
+            written
+        }
+    }) else {
+        return false;
+    };
+    let Some(class) = context.resolver.class_name(node, context.text(written)) else {
+        return false;
+    };
     let mut inner = false;
     crate::engine::source::walk(context.file.tree.root_node(), |part| {
-        let named = context.resolver.scope.names.get(&part.id()).is_some_and(|name| *name == class);
-        inner |= named && part.kind() == "class_declaration" && crate::java::javac::instance_around(context.resolver, part).is_some();
+        let named = context
+            .resolver
+            .scope
+            .names
+            .get(&part.id())
+            .is_some_and(|name| *name == class);
+        inner |= named
+            && part.kind() == "class_declaration"
+            && crate::java::javac::instance_around(context.resolver, part).is_some();
     });
     inner
 }
@@ -90,5 +136,9 @@ fn declared_in(context: &Context, class: &str, name: &str) -> Option<bool> {
         pending.extend(info.superclass.clone());
     }
     let object = index.get(OBJECT)?;
-    object.methods.iter().find(|method| method.name == name).map(|method| method.is_static)
+    object
+        .methods
+        .iter()
+        .find(|method| method.name == name)
+        .map(|method| method.is_static)
 }

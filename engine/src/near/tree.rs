@@ -1,7 +1,7 @@
 pub use super::text::{compare_text, json_text};
+use crate::near::units::TreeNode;
 use serde::Deserialize;
 use std::fmt::Write;
-use crate::near::units::TreeNode;
 use std::sync::Arc;
 
 pub type Text = Arc<str>;
@@ -49,12 +49,35 @@ fn strict<'de, D: serde::Deserializer<'de>, Value: Deserialize<'de>>(input: D) -
 }
 
 const STATEMENTS: [&str; 13] = [
-    "block", "if", "return", "throw", "break", "continue", "evaluate", "declare", "for", "while", "do", "foreach",
+    "block",
+    "if",
+    "return",
+    "throw",
+    "break",
+    "continue",
+    "evaluate",
+    "declare",
+    "for",
+    "while",
+    "do",
+    "foreach",
     "statement",
 ];
 const EXPRESSIONS: [&str; 14] = [
-    "name", "literal", "this", "binary", "unary", "update", "assign", "conditional", "call", "new", "member", "index",
-    "lambda", "expression",
+    "name",
+    "literal",
+    "this",
+    "binary",
+    "unary",
+    "update",
+    "assign",
+    "conditional",
+    "call",
+    "new",
+    "member",
+    "index",
+    "lambda",
+    "expression",
 ];
 
 fn arity(kind: &str) -> Option<usize> {
@@ -100,8 +123,18 @@ pub fn text(value: Option<String>) -> Option<Text> {
 }
 
 const PROTOTYPE_NAMES: [&str; 12] = [
-    "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__", "__lookupSetter__",
-    "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "__proto__", "toLocaleString",
+    "constructor",
+    "__defineGetter__",
+    "__defineSetter__",
+    "hasOwnProperty",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toString",
+    "valueOf",
+    "__proto__",
+    "toLocaleString",
 ];
 
 pub fn normalized(mut raw: RawNode) -> Tree {
@@ -110,16 +143,31 @@ pub fn normalized(mut raw: RawNode) -> Tree {
 }
 
 fn assemble(raw: RawNode, children: Vec<Tree>) -> Tree {
-    assert!(!PROTOTYPE_NAMES.contains(&raw.kind.as_str()), "near-duplicate tree: {} is not a node kind", raw.kind);
+    assert!(
+        !PROTOTYPE_NAMES.contains(&raw.kind.as_str()),
+        "near-duplicate tree: {} is not a node kind",
+        raw.kind
+    );
     if let Some(count) = arity(&raw.kind) {
         let valued_break = raw.kind == "break" && children.len() == 1;
-        assert!(children.len() == count || valued_break, "near-duplicate tree: {} needs {count} children", raw.kind);
+        assert!(
+            children.len() == count || valued_break,
+            "near-duplicate tree: {} needs {count} children",
+            raw.kind
+        );
     }
     for slot in block_slots(&raw.kind) {
-        assert!(&*children[*slot].kind == "block", "near-duplicate tree: child {slot} of {} must be a block", raw.kind);
+        assert!(
+            &*children[*slot].kind == "block",
+            "near-duplicate tree: child {slot} of {} must be a block",
+            raw.kind
+        );
     }
     if raw.kind == "name" {
-        assert!(matches!(raw.binding.as_deref(), Some("bound" | "free")), "near-duplicate tree: a name needs binding");
+        assert!(
+            matches!(raw.binding.as_deref(), Some("bound" | "free")),
+            "near-duplicate tree: a name needs binding"
+        );
     }
     Arc::new(Node {
         kind: raw.kind.into(),
@@ -145,7 +193,9 @@ impl Node {
     }
 
     pub fn child(&self, index: usize) -> &Tree {
-        self.children.get(index).expect("near-duplicate tree: a node the tree shape guarantees is missing")
+        self.children
+            .get(index)
+            .expect("near-duplicate tree: a node the tree shape guarantees is missing")
     }
 
     pub fn is_bound(&self) -> bool {
@@ -174,7 +224,11 @@ pub fn is_jump(node: Option<&Tree>) -> bool {
 }
 
 pub fn make(kind: &str, children: Vec<Tree>) -> Node {
-    Node { kind: kind.into(), children, ..Node::default() }
+    Node {
+        kind: kind.into(),
+        children,
+        ..Node::default()
+    }
 }
 
 pub fn none() -> Tree {
@@ -182,7 +236,10 @@ pub fn none() -> Tree {
 }
 
 pub fn with_children(node: &Node, children: Vec<Tree>) -> Tree {
-    Arc::new(Node { children, ..node.clone() })
+    Arc::new(Node {
+        children,
+        ..node.clone()
+    })
 }
 
 pub fn spanning(mut node: Node, first: &Node, last: &Node) -> Tree {
@@ -200,7 +257,11 @@ pub fn same_tree(left: &Tree, right: &Tree) -> bool {
             && left.literal == right.literal
             && left.commutes == right.commutes
             && left.children.len() == right.children.len()
-            && left.children.iter().zip(&right.children).all(|(one, other)| same_tree(one, other)))
+            && left
+                .children
+                .iter()
+                .zip(&right.children)
+                .all(|(one, other)| same_tree(one, other)))
 }
 
 pub fn size_of(node: &Node) -> usize {
@@ -229,9 +290,13 @@ pub fn write_json(out: &mut String, node: &Node) {
         write_json(out, child);
     }
     out.push(']');
-    for (name, field) in
-        [("value", &node.value), ("text", &node.text), ("item", &node.item), ("binding", &node.binding), ("literal", &node.literal)]
-    {
+    for (name, field) in [
+        ("value", &node.value),
+        ("text", &node.text),
+        ("item", &node.item),
+        ("binding", &node.binding),
+        ("literal", &node.literal),
+    ] {
         if let Some(field) = field {
             write!(out, ",\"{name}\":").expect("write");
             json_text(out, Some(field));

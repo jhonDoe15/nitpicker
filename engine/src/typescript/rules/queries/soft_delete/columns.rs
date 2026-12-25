@@ -5,9 +5,27 @@ use crate::typescript::rules::secrets::words::words_of;
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub const COLUMN_NAMES: &str = "deleted_?at|is_?deleted|deleted|archived(?:_?at)?|is_?archived|visibility|is_?visible|hidden|is_?hidden";
-const HELPER_WORDS: [&str; 9] = ["deleted", "undeleted", "visible", "visibility", "active", "archived", "trashed", "alive", "live"];
-const ACKNOWLEDGED: [&str; 6] = ["withDeleted", "onlyDeleted", "includeDeleted", "withTrashed", "onlyTrashed", "unscoped"];
+pub const COLUMN_NAMES: &str =
+    "deleted_?at|is_?deleted|deleted|archived(?:_?at)?|is_?archived|visibility|is_?visible|hidden|is_?hidden";
+const HELPER_WORDS: [&str; 9] = [
+    "deleted",
+    "undeleted",
+    "visible",
+    "visibility",
+    "active",
+    "archived",
+    "trashed",
+    "alive",
+    "live",
+];
+const ACKNOWLEDGED: [&str; 6] = [
+    "withDeleted",
+    "onlyDeleted",
+    "includeDeleted",
+    "withTrashed",
+    "onlyTrashed",
+    "unscoped",
+];
 const SEPARATOR: &str = "__";
 const HELPER_PART: &str = "helper";
 
@@ -39,7 +57,11 @@ pub fn is_acknowledgement(name: Option<&str>) -> bool {
 
 /// `isHelperName`.
 pub fn is_helper_name(name: Option<&str>) -> bool {
-    name.is_some_and(|name| !is_column(Some(name)) && !is_acknowledgement(Some(name)) && words_of(name).iter().any(|word| HELPER_WORDS.contains(&word.as_str())))
+    name.is_some_and(|name| {
+        !is_column(Some(name))
+            && !is_acknowledgement(Some(name))
+            && words_of(name).iter().any(|word| HELPER_WORDS.contains(&word.as_str()))
+    })
 }
 
 /// `columnKey`.

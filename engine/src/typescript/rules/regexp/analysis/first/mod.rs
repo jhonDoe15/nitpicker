@@ -39,7 +39,10 @@ struct CharUnion {
 
 impl CharUnion {
     fn new(max: u32) -> CharUnion {
-        CharUnion { exact: CharSet::empty(max), inexact: CharSet::empty(max) }
+        CharUnion {
+            exact: CharSet::empty(max),
+            inexact: CharSet::empty(max),
+        }
     }
 
     fn add(&mut self, char: &CharSet, exact: bool) {
@@ -81,23 +84,39 @@ fn union_inexact(left: (&CharSet, bool), right: (&CharSet, bool)) -> (CharSet, b
 impl FirstLook {
     /// `FirstLookChars.all`: `(?=)`.
     pub fn all(max: u32) -> FirstLook {
-        FirstLook { char: CharSet::all(max), exact: true, edge: true }
+        FirstLook {
+            char: CharSet::all(max),
+            exact: true,
+            edge: true,
+        }
     }
 
     /// `FirstLookChars.toConsumed`.
     pub fn to_consumed(self) -> FirstConsumed {
         let empty = CharSet::empty(self.char.max);
         if !self.edge && self.char.is_empty() {
-            return FirstConsumed { char: empty, exact: true, look: None };
+            return FirstConsumed {
+                char: empty,
+                exact: true,
+                look: None,
+            };
         }
-        FirstConsumed { char: empty, exact: true, look: Some(self) }
+        FirstConsumed {
+            char: empty,
+            exact: true,
+            look: Some(self),
+        }
     }
 }
 
 impl FirstConsumed {
     /// `FirstConsumedChars.emptyConcat`.
     pub fn empty_concat(max: u32) -> FirstConsumed {
-        FirstConsumed { char: CharSet::empty(max), exact: true, look: Some(FirstLook::all(max)) }
+        FirstConsumed {
+            char: CharSet::empty(max),
+            exact: true,
+            look: Some(FirstLook::all(max)),
+        }
     }
 
     /// `FirstConsumedChars.toLook`.
@@ -105,15 +124,27 @@ impl FirstConsumed {
         match &self.look {
             Some(look) => {
                 let (char, exact) = union_inexact((&self.char, self.exact), (&look.char, look.exact));
-                FirstLook { char, exact, edge: look.edge }
+                FirstLook {
+                    char,
+                    exact,
+                    edge: look.edge,
+                }
             }
-            None => FirstLook { char: self.char.clone(), exact: self.exact, edge: false },
+            None => FirstLook {
+                char: self.char.clone(),
+                exact: self.exact,
+                edge: false,
+            },
         }
     }
 
     /// `FirstConsumedChars.makeOptional`.
     pub fn optional(&self) -> FirstConsumed {
-        FirstConsumed { char: self.char.clone(), exact: self.exact, look: Some(FirstLook::all(self.char.max)) }
+        FirstConsumed {
+            char: self.char.clone(),
+            exact: self.exact,
+            look: Some(FirstLook::all(self.char.max)),
+        }
     }
 
     /// `FirstConsumedChars.union`.
@@ -139,7 +170,11 @@ impl FirstConsumed {
                 })
             }
         };
-        FirstConsumed { char: union.char(), exact: union.is_exact(), look }
+        FirstConsumed {
+            char: union.char(),
+            exact: union.is_exact(),
+            look,
+        }
     }
 
     /// `FirstConsumedChars.concat`, asking for the next item only while every one so far can be empty.
@@ -150,14 +185,30 @@ impl FirstConsumed {
             let (char, exact) = intersect_inexact((&item.char, item.exact), (&look.char, look.exact));
             union.add(&char, exact);
             let Some(item_look) = &item.look else {
-                return FirstConsumed { char: union.char(), exact: union.is_exact(), look: None };
+                return FirstConsumed {
+                    char: union.char(),
+                    exact: union.is_exact(),
+                    look: None,
+                };
             };
             let (char, exact) = intersect_inexact((&look.char, look.exact), (&item_look.char, item_look.exact));
-            look = FirstLook { char, exact, edge: look.edge && item_look.edge };
+            look = FirstLook {
+                char,
+                exact,
+                edge: look.edge && item_look.edge,
+            };
             if !look.edge && look.char.is_empty() {
-                return FirstConsumed { char: union.char(), exact: union.is_exact(), look: None };
+                return FirstConsumed {
+                    char: union.char(),
+                    exact: union.is_exact(),
+                    look: None,
+                };
             }
         }
-        FirstConsumed { char: union.char(), exact: union.is_exact(), look: Some(look) }
+        FirstConsumed {
+            char: union.char(),
+            exact: union.is_exact(),
+            look: Some(look),
+        }
     }
 }

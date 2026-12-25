@@ -44,7 +44,10 @@ impl Walker<'_> {
 
     pub fn child(&mut self, node: &NodeRef, name: &str) -> Option<NodeRef> {
         let table = self.table(node)?;
-        table.child(node.index, name).map(|index| NodeRef { path: Rc::clone(&node.path), index })
+        table.child(node.index, name).map(|index| NodeRef {
+            path: Rc::clone(&node.path),
+            index,
+        })
     }
 
     pub fn node_kind(&mut self, node: &NodeRef) -> u32 {
@@ -118,15 +121,25 @@ fn is_method_like(walker: &mut Walker, declarations: &[String]) -> bool {
     }
     tables.into_iter().all(|(index, declared, path)| {
         declared == kind::PROPERTY_SIGNATURE
-            && walker.types.table_of(&path).is_some_and(|table| table.child(index, "type").is_some_and(|written| table.kind(written) == kind::FUNCTION_TYPE))
+            && walker.types.table_of(&path).is_some_and(|table| {
+                table
+                    .child(index, "type")
+                    .is_some_and(|written| table.kind(written) == kind::FUNCTION_TYPE)
+            })
     })
 }
 
 fn is_private_name(walker: &mut Walker, declaration: Option<&String>) -> bool {
     use crate::typescript::types::nodes::parse_handle;
-    let Some((index, _, path)) = declaration.and_then(|declaration| parse_handle(declaration)) else { return false };
-    let Some(table) = walker.types.table_of(path) else { return false };
-    table.child(index, "name").is_some_and(|name| table.kind(name) == kind::PRIVATE_IDENTIFIER)
+    let Some((index, _, path)) = declaration.and_then(|declaration| parse_handle(declaration)) else {
+        return false;
+    };
+    let Some(table) = walker.types.table_of(path) else {
+        return false;
+    };
+    table
+        .child(index, "name")
+        .is_some_and(|name| table.kind(name) == kind::PRIVATE_IDENTIFIER)
 }
 
 /// `handleTypeObject`.
@@ -158,7 +171,9 @@ pub fn object(walker: &mut Walker, state: usize, data: &Data) {
         if is_symbol_name(&member.escaped) {
             continue;
         }
-        let Some(property) = walker.types.property_type(&data.kind, &member.name()) else { continue };
+        let Some(property) = walker.types.property_type(&data.kind, &member.name()) else {
+            continue;
+        };
         if is_error_type(&property) {
             continue;
         }
@@ -191,7 +206,12 @@ const HAS_TYPE: [u32; 11] = [
     kind::JS_DOC_VARIADIC_TYPE,
 ];
 
-const NAMED_MEMBERS: [u32; 4] = [kind::PROPERTY_SIGNATURE, kind::METHOD_SIGNATURE, kind::GET_ACCESSOR, kind::SET_ACCESSOR];
+const NAMED_MEMBERS: [u32; 4] = [
+    kind::PROPERTY_SIGNATURE,
+    kind::METHOD_SIGNATURE,
+    kind::GET_ACCESSOR,
+    kind::SET_ACCESSOR,
+];
 
 /// The members of a type literal the type node holds as its `type`, by the text of their names.
 fn property_nodes(walker: &mut Walker, node: Option<&NodeRef>) -> HashMap<String, NodeRef> {
@@ -199,28 +219,47 @@ fn property_nodes(walker: &mut Walker, node: Option<&NodeRef>) -> HashMap<String
     let Some(node) = node else { return found };
     let Some(table) = walker.table(node) else { return found };
     let has_type = HAS_TYPE.contains(&table.kind(node.index));
-    let Some(literal) = table.child(node.index, "type").filter(|literal| has_type && table.kind(*literal) == kind::TYPE_LITERAL) else { return found };
+    let Some(literal) = table
+        .child(node.index, "type")
+        .filter(|literal| has_type && table.kind(*literal) == kind::TYPE_LITERAL)
+    else {
+        return found;
+    };
     for member in table.listed(literal, "members") {
         if !NAMED_MEMBERS.contains(&table.kind(member)) {
             continue;
         }
-        let (Some(name), Some(written)) = (table.child(member, "name"), table.child(member, "type")) else { continue };
-        found.insert(table.node_text(name).to_string(), NodeRef { path: Rc::clone(&node.path), index: written });
+        let (Some(name), Some(written)) = (table.child(member, "name"), table.child(member, "type")) else {
+            continue;
+        };
+        found.insert(
+            table.node_text(name).to_string(),
+            NodeRef {
+                path: Rc::clone(&node.path),
+                index: written,
+            },
+        );
     }
     found
 }
 
 pub fn has_type_arguments(walker: &mut Walker, state: usize) -> bool {
-    let Some(kind) = walker.tasks[state].data.as_ref().map(|data| data.kind.clone()) else { return false };
+    let Some(kind) = walker.tasks[state].data.as_ref().map(|data| data.kind.clone()) else {
+        return false;
+    };
     is_reference(&kind) && !walker.types.type_arguments(&kind).is_empty()
 }
 
 /// `handleTypeArguments`.
 pub fn type_arguments(walker: &mut Walker, state: usize) {
-    let Some(kind) = walker.tasks[state].data.as_ref().map(|data| data.kind.clone()) else { return };
+    let Some(kind) = walker.tasks[state].data.as_ref().map(|data| data.kind.clone()) else {
+        return;
+    };
     let mut children = Vec::new();
     for argument in walker.types.type_arguments(&kind) {
-        let Some(argument) = data(walker, argument, None) else { return };
+        let Some(argument) = data(walker, argument, None) else {
+            return;
+        };
         children.push(walker.task(argument));
     }
     walker.push_reduced(state, children, false);
@@ -228,17 +267,32 @@ pub fn type_arguments(walker: &mut Walker, state: usize) {
 
 /// The types whose index signatures count, with the type nodes they were written as.
 fn indexed(walker: &mut Walker, state: usize) -> Vec<(Type, Option<NodeRef>)> {
-    let Some(data) = walker.tasks[state].data.clone() else { return Vec::new() };
+    let Some(data) = walker.tasks[state].data.clone() else {
+        return Vec::new();
+    };
     if data.kind.flags & type_flags::INTERSECTION == 0 {
         return vec![(data.kind, data.node)];
     }
     let nodes = data.node.as_ref().and_then(|node| {
         let table = walker.table(node)?;
         let listed = matches!(table.kind(node.index), kind::UNION_TYPE | kind::INTERSECTION_TYPE);
-        listed.then(|| table.listed(node.index, "types").into_iter().map(|index| NodeRef { path: Rc::clone(&node.path), index }).collect::<Vec<_>>())
+        listed.then(|| {
+            table
+                .listed(node.index, "types")
+                .into_iter()
+                .map(|index| NodeRef {
+                    path: Rc::clone(&node.path),
+                    index,
+                })
+                .collect::<Vec<_>>()
+        })
     });
     let parts = walker.types.parts(&data.kind).to_vec();
-    parts.into_iter().enumerate().map(|(position, part)| (part, nodes.as_ref().and_then(|nodes| nodes.get(position).cloned()))).collect()
+    parts
+        .into_iter()
+        .enumerate()
+        .map(|(position, part)| (part, nodes.as_ref().and_then(|nodes| nodes.get(position).cloned())))
+        .collect()
 }
 
 /// `taskObjectIndexSignature`: the string index signatures now, the number ones when they do not settle it.
@@ -282,7 +336,9 @@ fn index_tasks(walker: &mut Walker, state: usize, number: bool, part: &Data) -> 
         walker.tasks[state].immutability = walker.max;
         return Vec::new();
     }
-    let Some(value) = data(walker, info.value, None) else { return Vec::new() };
+    let Some(value) = data(walker, info.value, None) else {
+        return Vec::new();
+    };
     let child = walker.task(value);
     let shallow = walker.known(READONLY_SHALLOW);
     let reducer = walker.reducer(state, vec![shallow, child], true);

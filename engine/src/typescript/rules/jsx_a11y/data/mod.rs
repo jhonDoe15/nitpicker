@@ -51,7 +51,15 @@ impl Tables {
 }
 
 fn strings(value: &Json) -> Vec<String> {
-    value.as_array().map(|items| items.iter().filter_map(|item| item.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    value
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn text(value: &Json) -> String {
@@ -60,11 +68,20 @@ fn text(value: &Json) -> String {
 
 fn attributes(value: &Json) -> Vec<(String, Option<String>)> {
     let pairs = value.as_array().cloned().unwrap_or_default();
-    pairs.iter().map(|pair| (text(&pair[0]), pair[1].as_str().map(str::to_string))).collect()
+    pairs
+        .iter()
+        .map(|pair| (text(&pair[0]), pair[1].as_str().map(str::to_string)))
+        .collect()
 }
 
 fn schema(line: &[Json]) -> (Schema, Vec<String>) {
-    (Schema { name: text(&line[1]), attributes: attributes(&line[2]) }, strings(&line[3]))
+    (
+        Schema {
+            name: text(&line[1]),
+            attributes: attributes(&line[2]),
+        },
+        strings(&line[3]),
+    )
 }
 
 fn read(tables: &mut Tables, line: &[Json]) {
@@ -72,7 +89,11 @@ fn read(tables: &mut Tables, line: &[Json]) {
         "dom" => {
             tables.dom.insert(text(&line[1]), line[2].as_bool().unwrap_or(false));
         }
-        "aria" => tables.aria.push(Property { name: text(&line[1]), kind: text(&line[2]), values: line[3].as_array().cloned().unwrap_or_default() }),
+        "aria" => tables.aria.push(Property {
+            name: text(&line[1]),
+            kind: text(&line[2]),
+            values: line[3].as_array().cloned().unwrap_or_default(),
+        }),
         "role" => tables.roles.push(Role {
             name: text(&line[1]),
             is_abstract: line[2].as_bool().unwrap_or(false),
@@ -90,7 +111,10 @@ fn read(tables: &mut Tables, line: &[Json]) {
         }
         "role-element" => {
             let tags = line[2].as_array().cloned().unwrap_or_default();
-            let tags = tags.iter().map(|tag| (text(&tag[0]), tag[1].as_array().map(|_| attributes(&tag[1])))).collect();
+            let tags = tags
+                .iter()
+                .map(|tag| (text(&tag[0]), tag[1].as_array().map(|_| attributes(&tag[1]))))
+                .collect();
             tables.role_elements.insert(text(&line[1]), tags);
         }
         _ => {}

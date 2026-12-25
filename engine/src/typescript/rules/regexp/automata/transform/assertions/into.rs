@@ -11,8 +11,19 @@ use crate::typescript::rules::regexp::automata::tree::{Concat, Element};
 
 /// `optionalQuantifierIntoAlternation`.
 fn optional_into_alternation(element: Element) -> Element {
-    let Element::Quantifier { mut alternatives, lazy, source, .. } = element else { return element };
-    let empty = Concat { elements: Vec::new(), source };
+    let Element::Quantifier {
+        mut alternatives,
+        lazy,
+        source,
+        ..
+    } = element
+    else {
+        return element;
+    };
+    let empty = Concat {
+        elements: Vec::new(),
+        source,
+    };
     if lazy {
         alternatives.insert(0, empty);
     } else {
@@ -48,20 +59,30 @@ pub fn character_into_alternation(elements: &mut Vec<Element>, behind: bool, ctx
         }
         match &elements[group_at] {
             Element::Alternation { .. } => {}
-            Element::Quantifier { alternatives, min, max, .. }
-                if *min == 0.0
-                    && *max == 1.0
-                    && alternatives.iter().any(|concat| ending_assertion(concat, behind).is_some()) =>
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } if *min == 0.0
+                && *max == 1.0
+                && alternatives
+                    .iter()
+                    .any(|concat| ending_assertion(concat, behind).is_some()) =>
             {
-                let quantifier =
-                    std::mem::replace(&mut elements[group_at], Element::Unknown { id: String::new(), source: (0, 0) });
+                let quantifier = std::mem::replace(
+                    &mut elements[group_at],
+                    Element::Unknown {
+                        id: String::new(),
+                        source: (0, 0),
+                    },
+                );
                 elements[group_at] = optional_into_alternation(quantifier);
                 ctx.signal();
             }
             _ => continue,
         }
         let char = characters(&elements[char_at]);
-        let Element::Alternation { alternatives, .. } = &mut elements[group_at] else { continue };
+        let Element::Alternation { alternatives, .. } = &mut elements[group_at] else {
+            continue;
+        };
         let mut appended: Vec<Option<CharSet>> = Vec::new();
         let mut any = false;
         filter_mut(alternatives, |concat, _| {
@@ -74,7 +95,9 @@ pub fn character_into_alternation(elements: &mut Vec<Element>, behind: bool, ctx
                     ctx.signal();
                     return false;
                 }
-                if let Element::Assertion { alternatives: inner, .. } = assertion
+                if let Element::Assertion {
+                    alternatives: inner, ..
+                } = assertion
                     && single_character(inner).is_some()
                 {
                     ctx.signal();
@@ -94,7 +117,10 @@ pub fn character_into_alternation(elements: &mut Vec<Element>, behind: bool, ctx
         }
         ctx.signal();
         for (concat, chars) in alternatives.iter_mut().zip(appended) {
-            let class = Element::Class { chars: chars.unwrap_or_else(|| char.clone()), source: (0, 0) };
+            let class = Element::Class {
+                chars: chars.unwrap_or_else(|| char.clone()),
+                source: (0, 0),
+            };
             if behind {
                 concat.elements.insert(0, class);
             } else {
@@ -132,44 +158,90 @@ pub fn assertion_into_alternation(elements: &mut Vec<Element>, behind: bool, ctx
             element @ Element::Alternation { .. } if !zero_length(element) => {
                 ctx.signal();
                 elements.remove(assertion_at);
-                if assertion_at < group_at { group_at - 1 } else { group_at }
+                if assertion_at < group_at {
+                    group_at - 1
+                } else {
+                    group_at
+                }
             }
             element @ Element::Quantifier { .. } if splits(element) => {
-                let Element::Quantifier { alternatives, min, max, source, .. } = element else { continue };
+                let Element::Quantifier {
+                    alternatives,
+                    min,
+                    max,
+                    source,
+                    ..
+                } = element
+                else {
+                    continue;
+                };
                 *min -= 1.0;
                 *max -= 1.0;
-                let alternation = Element::Alternation { alternatives: alternatives.clone(), source: *source };
+                let alternation = Element::Alternation {
+                    alternatives: alternatives.clone(),
+                    source: *source,
+                };
                 let quantifier = elements.remove(group_at);
                 let replacement = directed(behind, vec![alternation, quantifier]);
                 elements.splice(group_at..group_at, replacement);
                 ctx.signal();
-                let assertion_now = if assertion_at > group_at { assertion_at + 1 } else { assertion_at };
+                let assertion_now = if assertion_at > group_at {
+                    assertion_at + 1
+                } else {
+                    assertion_at
+                };
                 elements.remove(assertion_now);
                 let alternation_now = if behind { group_at + 1 } else { group_at };
-                if assertion_now < alternation_now { alternation_now - 1 } else { alternation_now }
+                if assertion_now < alternation_now {
+                    alternation_now - 1
+                } else {
+                    alternation_now
+                }
             }
-            Element::Quantifier { alternatives, min, max, .. }
-                if *min == 0.0 && *max == 1.0 && single_character(alternatives).is_none() =>
-            {
-                let quantifier =
-                    std::mem::replace(&mut elements[group_at], Element::Unknown { id: String::new(), source: (0, 0) });
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } if *min == 0.0 && *max == 1.0 && single_character(alternatives).is_none() => {
+                let quantifier = std::mem::replace(
+                    &mut elements[group_at],
+                    Element::Unknown {
+                        id: String::new(),
+                        source: (0, 0),
+                    },
+                );
                 elements[group_at] = optional_into_alternation(quantifier);
                 ctx.signal();
                 elements.remove(assertion_at);
-                if assertion_at < group_at { group_at - 1 } else { group_at }
+                if assertion_at < group_at {
+                    group_at - 1
+                } else {
+                    group_at
+                }
             }
             _ => continue,
         };
-        let Element::Assertion { alternatives: inner, negate, .. } = &assertion else { continue };
+        let Element::Assertion {
+            alternatives: inner,
+            negate,
+            ..
+        } = &assertion
+        else {
+            continue;
+        };
         let (asserted, complete) = match single_character(inner) {
             Some(raw) => (Some(if *negate { raw.negate() } else { raw.clone() }), true),
             None if !*negate => {
                 let look = to_look(&of_alternatives(inner, behind, ctx.max));
-                if look.edge { (None, false) } else { (Some(look.char), true) }
+                if look.edge {
+                    (None, false)
+                } else {
+                    (Some(look.char), true)
+                }
             }
             None => (None, false),
         };
-        let Some(alternatives) = elements[alternation_at].alternatives_mut() else { continue };
+        let Some(alternatives) = elements[alternation_at].alternatives_mut() else {
+            continue;
+        };
         filter_mut(alternatives, |concat, _| {
             if let Some(asserted) = &asserted {
                 let first = of_concat(concat, behind, ctx.max);

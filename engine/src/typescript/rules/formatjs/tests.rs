@@ -7,7 +7,10 @@ use super::with_hint;
 #[test]
 fn decodes_the_entities_the_preset_filter_decodes() {
     assert_eq!(decode_entities("&copy; A&NBSP;B &#65;&#x42;&#X43;"), "© A B ABC");
-    assert_eq!(decode_entities("&unknown; &#99999999; &#x110000; & &;"), "&unknown; &#99999999; &#x110000; & &;");
+    assert_eq!(
+        decode_entities("&unknown; &#99999999; &#x110000; & &;"),
+        "&unknown; &#99999999; &#x110000; & &;"
+    );
     assert_eq!(decode_entities("&#xD800;x"), "x");
 }
 

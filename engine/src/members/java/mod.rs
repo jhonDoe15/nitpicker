@@ -9,7 +9,10 @@ use declared::{declarators, over, typed};
 use tree_sitter::{Node, Parser};
 
 fn children(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|child| !child.is_extra()).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|child| !child.is_extra())
+        .collect()
 }
 
 pub struct Source<'a> {
@@ -17,7 +20,12 @@ pub struct Source<'a> {
     file: &'a str,
 }
 
-const TYPES: [&str; 4] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
+const TYPES: [&str; 4] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+];
 
 impl<'a> Source<'a> {
     pub fn of(&self, node: Node) -> &'a str {
@@ -46,7 +54,13 @@ impl<'a> Source<'a> {
             .filter_map(|part| Some(self.of(part.child_by_field_name("name")?).to_string()))
             .collect();
         let (name, file) = (self.path(declaration)?, self.file.to_string());
-        Some(ClosedSet { name, members, file, qualified: false, tag: None })
+        Some(ClosedSet {
+            name,
+            members,
+            file,
+            qualified: false,
+            tag: None,
+        })
     }
 
     /// The fields, record components and methods without parameters of a type.
@@ -54,19 +68,41 @@ impl<'a> Source<'a> {
         let mut found = Vec::new();
         let mut add = |name: Node, declared: Node| {
             let (name, file) = (self.of(name).to_string(), self.file.to_string());
-            found.push(Field { owner: owner.to_string(), name, over: typed(self, declared), file });
+            found.push(Field {
+                owner: owner.to_string(),
+                name,
+                over: typed(self, declared),
+                file,
+            });
         };
-        let components = declaration.child_by_field_name("parameters").map(children).unwrap_or_default();
-        let body = declaration.child_by_field_name("body").map(children).unwrap_or_default();
-        let inner = body.iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(|part| children(*part));
+        let components = declaration
+            .child_by_field_name("parameters")
+            .map(children)
+            .unwrap_or_default();
+        let body = declaration
+            .child_by_field_name("body")
+            .map(children)
+            .unwrap_or_default();
+        let inner = body
+            .iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(|part| children(*part));
         for part in components.into_iter().chain(inner).chain(body.iter().copied()) {
             match part.kind() {
                 "field_declaration" => declarators(part).into_iter().for_each(|(name, _)| add(name, part)),
                 "method_declaration" => {
-                    let bare = part.child_by_field_name("parameters").is_some_and(|all| children(all).is_empty());
-                    part.child_by_field_name("name").filter(|_| bare).into_iter().for_each(|name| add(name, part));
+                    let bare = part
+                        .child_by_field_name("parameters")
+                        .is_some_and(|all| children(all).is_empty());
+                    part.child_by_field_name("name")
+                        .filter(|_| bare)
+                        .into_iter()
+                        .for_each(|name| add(name, part));
                 }
-                "formal_parameter" => part.child_by_field_name("name").into_iter().for_each(|name| add(name, part)),
+                "formal_parameter" => part
+                    .child_by_field_name("name")
+                    .into_iter()
+                    .for_each(|name| add(name, part)),
                 _ => {}
             }
         }
@@ -75,7 +111,11 @@ impl<'a> Source<'a> {
 
     /// The type that a `case Circle circle` label asks for.
     fn pattern(&self, label: Node) -> Option<String> {
-        let kind = if label.kind() == "pattern" { children(label).into_iter().next()? } else { label };
+        let kind = if label.kind() == "pattern" {
+            children(label).into_iter().next()?
+        } else {
+            label
+        };
         let written = children(kind)
             .into_iter()
             .next()
@@ -84,7 +124,10 @@ impl<'a> Source<'a> {
     }
 
     fn switch(&self, lines: &LineTable, node: Node) -> Option<Switch> {
-        let mut found = Switch { file: self.file.to_string(), ..Switch::default() };
+        let mut found = Switch {
+            file: self.file.to_string(),
+            ..Switch::default()
+        };
         let condition = node.child_by_field_name("condition")?;
         found.value = self.of(condition).trim_matches(['(', ')']).to_string();
         found.over = over(self, condition, 0);
@@ -92,7 +135,11 @@ impl<'a> Source<'a> {
         for arm in children(node.child_by_field_name("body")?) {
             let parts = children(arm);
             let named_before = found.named.len();
-            let labels: Vec<Node> = parts.iter().copied().filter(|part| part.kind() == "switch_label").collect();
+            let labels: Vec<Node> = parts
+                .iter()
+                .copied()
+                .filter(|part| part.kind() == "switch_label")
+                .collect();
             let mut is_default = false;
             for label in &labels {
                 let listed = children(*label);
@@ -121,13 +168,22 @@ impl<'a> Source<'a> {
         let mut around = node;
         while let Some(parent) = around.up() {
             around = parent;
-            if matches!(parent.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+            if matches!(
+                parent.kind(),
+                "method_declaration" | "constructor_declaration" | "lambda_expression"
+            ) {
                 break;
             }
         }
         found.around = self.of(around).to_string();
-        let statement = node.up().filter(|parent| parent.kind() == "expression_statement").unwrap_or(node);
-        found.after = statement.next_named_sibling().map(|next| self.of(next).to_string()).unwrap_or_default();
+        let statement = node
+            .up()
+            .filter(|parent| parent.kind() == "expression_statement")
+            .unwrap_or(node);
+        found.after = statement
+            .next_named_sibling()
+            .map(|next| self.of(next).to_string())
+            .unwrap_or_default();
         has_default.then_some(found)
     }
 }
@@ -135,8 +191,12 @@ impl<'a> Source<'a> {
 fn names(source: &Source, root: Node) -> Names {
     let mut names = Names::default();
     for part in children(root) {
-        let path = children(part).into_iter().find(|child| child.kind().ends_with("identifier"));
-        let Some(path) = path.map(|path| source.of(path).to_string()) else { continue };
+        let path = children(part)
+            .into_iter()
+            .find(|child| child.kind().ends_with("identifier"));
+        let Some(path) = path.map(|path| source.of(path).to_string()) else {
+            continue;
+        };
         match part.kind() {
             "package_declaration" => names.package = path,
             "import_declaration" if source.of(part).contains('*') => names.wildcards.push(path),
@@ -162,7 +222,8 @@ pub fn read(file: &str, text: &str) -> Option<Read> {
     while let Some(node) = open.pop() {
         match node.kind() {
             kind if TYPES.contains(&kind) => {
-                read.sets.extend(source.constants(node).filter(|_| kind == "enum_declaration"));
+                read.sets
+                    .extend(source.constants(node).filter(|_| kind == "enum_declaration"));
                 read.sets.extend(sealed::set(&source, node, root));
                 if let Some(path) = source.path(node) {
                     read.fields.extend(source.fields(node, &path));

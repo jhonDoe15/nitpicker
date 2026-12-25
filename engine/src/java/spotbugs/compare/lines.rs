@@ -6,11 +6,27 @@ use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 const STATEMENTS: &[&str] = &[
-    "expression_statement", "return_statement", "throw_statement", "yield_statement", "assert_statement", "if_statement",
-    "while_statement", "do_statement", "for_statement", "enhanced_for_statement", "switch_statement", "synchronized_statement",
-    "explicit_constructor_invocation", "local_variable_declaration",
+    "expression_statement",
+    "return_statement",
+    "throw_statement",
+    "yield_statement",
+    "assert_statement",
+    "if_statement",
+    "while_statement",
+    "do_statement",
+    "for_statement",
+    "enhanced_for_statement",
+    "switch_statement",
+    "synchronized_statement",
+    "explicit_constructor_invocation",
+    "local_variable_declaration",
 ];
-const LOOPS: &[&str] = &["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
+const LOOPS: &[&str] = &[
+    "while_statement",
+    "do_statement",
+    "for_statement",
+    "enhanced_for_statement",
+];
 
 /// The position javac gives an expression's tree.
 fn position(context: &Context, node: Node) -> usize {
@@ -31,7 +47,10 @@ fn scan(context: &Context, node: Node, target: Node, mark: &mut usize, test: boo
         "lambda_expression" | "class_body" => return false,
         "ternary_expression" => {
             let condition = node.child_by_field_name("condition");
-            let sides = [node.child_by_field_name("consequence"), node.child_by_field_name("alternative")];
+            let sides = [
+                node.child_by_field_name("consequence"),
+                node.child_by_field_name("alternative"),
+            ];
             let chosen = super::super::folds::fixed(context, condition);
             if chosen.is_none() {
                 if let Some(condition) = condition {
@@ -44,7 +63,9 @@ fn scan(context: &Context, node: Node, target: Node, mark: &mut usize, test: boo
                 }
             }
             for (index, side) in sides.into_iter().enumerate() {
-                let Some(side) = side.filter(|_| chosen.is_none_or(|test| test == (index == 0))) else { continue };
+                let Some(side) = side.filter(|_| chosen.is_none_or(|test| test == (index == 0))) else {
+                    continue;
+                };
                 if !test {
                     *mark = position(context, side);
                 }
@@ -56,8 +77,14 @@ fn scan(context: &Context, node: Node, target: Node, mark: &mut usize, test: boo
         }
         _ => {}
     }
-    let logic = node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
-    let keeps = test && (logic || node.kind() == "parenthesized_expression" || (node.kind() == "unary_expression" && context.text(node).starts_with('!')));
+    let logic = node.kind() == "binary_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
+    let keeps = test
+        && (logic
+            || node.kind() == "parenthesized_expression"
+            || (node.kind() == "unary_expression" && context.text(node).starts_with('!')));
     for part in named_children(node) {
         let inner = keeps || is_test(node, part);
         if scan(context, part, target, mark, inner) {
@@ -74,8 +101,12 @@ fn scan(context: &Context, node: Node, target: Node, mark: &mut usize, test: boo
 fn is_test(holder: Node, part: Node) -> bool {
     match holder.kind() {
         "ternary_expression" => false,
-        "assert_statement" => named_children(holder).first().is_some_and(|first| first.id() == part.id()),
-        _ => holder.child_by_field_name("condition").is_some_and(|condition| condition.id() == part.id()),
+        "assert_statement" => named_children(holder)
+            .first()
+            .is_some_and(|first| first.id() == part.id()),
+        _ => holder
+            .child_by_field_name("condition")
+            .is_some_and(|condition| condition.id() == part.id()),
     }
 }
 
@@ -86,12 +117,28 @@ pub fn line(context: &Context, comparison: Node) -> usize {
     while let Some(node) = at {
         let (start, root) = match node.kind() {
             "lambda_expression" => (context.line(inner), inner),
-            "variable_declarator" => (node.child_by_field_name("name").map_or_else(|| context.line(node), |name| context.line(name)), inner),
-            "enum_constant" | "argument_list" if parent(node).is_some_and(|holder| holder.kind() == "enum_constant") => (context.line(node), node),
-            kind if LOOPS.contains(&kind) && node.child_by_field_name("condition").is_some_and(|condition| condition.id() == inner.id()) => {
+            "variable_declarator" => (
+                node.child_by_field_name("name")
+                    .map_or_else(|| context.line(node), |name| context.line(name)),
+                inner,
+            ),
+            "enum_constant" | "argument_list"
+                if parent(node).is_some_and(|holder| holder.kind() == "enum_constant") =>
+            {
+                (context.line(node), node)
+            }
+            kind if LOOPS.contains(&kind)
+                && node
+                    .child_by_field_name("condition")
+                    .is_some_and(|condition| condition.id() == inner.id()) =>
+            {
                 (position(context, inner), inner)
             }
-            "for_statement" if node.child_by_field_name("update").is_some() && inner.kind() != "block" && STATEMENTS.iter().all(|kind| *kind != inner.kind()) => {
+            "for_statement"
+                if node.child_by_field_name("update").is_some()
+                    && inner.kind() != "block"
+                    && STATEMENTS.iter().all(|kind| *kind != inner.kind()) =>
+            {
                 (context.line(inner), inner)
             }
             kind if STATEMENTS.contains(&kind) => (context.line(node), node),
@@ -102,7 +149,13 @@ pub fn line(context: &Context, comparison: Node) -> usize {
             }
         };
         let mut mark = start;
-        scan(context, root, comparison, &mut mark, parent(root).is_some_and(|holder| is_test(holder, root)));
+        scan(
+            context,
+            root,
+            comparison,
+            &mut mark,
+            parent(root).is_some_and(|holder| is_test(holder, root)),
+        );
         return mark;
     }
     context.line(comparison)

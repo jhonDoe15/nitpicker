@@ -8,7 +8,11 @@ const THROWABLES: &[&str] = &["Exception", "Error", "Throwable"];
 
 pub fn of(file: &SourceFile, relative: &str) -> FileUnits {
     let root = file.tree.root_node();
-    let mut units = FileUnits { file: relative.to_string(), package: String::new(), types: Vec::new() };
+    let mut units = FileUnits {
+        file: relative.to_string(),
+        package: String::new(),
+        types: Vec::new(),
+    };
     for child in named_children(root) {
         if child.kind() == "package_declaration" {
             units.package = named_children(child)
@@ -17,7 +21,11 @@ pub fn of(file: &SourceFile, relative: &str) -> FileUnits {
                 .map(|name| file.text_of(name).split_whitespace().collect())
                 .unwrap_or_default();
         } else if let Some(kind) = type_kind(child) {
-            let visibility = if has_modifier(child, "public") { Visibility::Exported } else { Visibility::Module };
+            let visibility = if has_modifier(child, "public") {
+                Visibility::Exported
+            } else {
+                Visibility::Module
+            };
             add_type(file, child, kind, visibility, &mut units.types);
         }
     }
@@ -38,7 +46,13 @@ fn type_kind(node: Node) -> Option<TypeKind> {
 fn throwable(file: &SourceFile, declaration: Node) -> bool {
     declaration.child_by_field_name("superclass").is_some_and(|superclass| {
         let name = file.text_of(superclass).trim_start_matches("extends").trim();
-        let simple = name.split('<').next().unwrap_or(name).rsplit('.').next().unwrap_or(name);
+        let simple = name
+            .split('<')
+            .next()
+            .unwrap_or(name)
+            .rsplit('.')
+            .next()
+            .unwrap_or(name);
         THROWABLES.iter().any(|suffix| simple.ends_with(suffix))
     })
 }
@@ -47,7 +61,10 @@ fn head_name(file: &SourceFile, node: Node) -> Option<String> {
     match node.kind() {
         "type_identifier" => Some(file.text_of(node).to_string()),
         "generic_type" => node.named_child(0).and_then(|base| head_name(file, base)),
-        "scoped_type_identifier" => named_children(node).into_iter().last().and_then(|last| head_name(file, last)),
+        "scoped_type_identifier" => named_children(node)
+            .into_iter()
+            .last()
+            .and_then(|last| head_name(file, last)),
         _ => None,
     }
 }
@@ -57,9 +74,13 @@ fn supertypes(file: &SourceFile, declaration: Node) -> Vec<String> {
         .into_iter()
         .filter(|clause| matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces"))
         .flat_map(|clause| {
-            named_children(clause)
-                .into_iter()
-                .flat_map(|part| if part.kind() == "type_list" { named_children(part) } else { vec![part] })
+            named_children(clause).into_iter().flat_map(|part| {
+                if part.kind() == "type_list" {
+                    named_children(part)
+                } else {
+                    vec![part]
+                }
+            })
         })
         .filter_map(|listed| head_name(file, listed))
         .collect()
@@ -78,18 +99,37 @@ pub fn member_visibility(owner: Visibility, in_interface: bool, declaration: Nod
 }
 
 fn add_type(file: &SourceFile, declaration: Node, kind: TypeKind, visibility: Visibility, out: &mut Vec<Type>) {
-    let name = declaration.child_by_field_name("name").map_or_else(String::new, |name| file.text_of(name).to_string());
+    let name = declaration
+        .child_by_field_name("name")
+        .map_or_else(String::new, |name| file.text_of(name).to_string());
     let data = matches!(kind, TypeKind::Enum | TypeKind::Record | TypeKind::Annotation) || throwable(file, declaration);
     let supertypes = supertypes(file, declaration);
-    let mut unit = Type { name, kind, line: file.line(declaration), visibility, data, supertypes, members: Vec::new() };
+    let mut unit = Type {
+        name,
+        kind,
+        line: file.line(declaration),
+        visibility,
+        data,
+        supertypes,
+        members: Vec::new(),
+    };
     let mut nested = Vec::new();
     if let Some(body) = declaration.child_by_field_name("body") {
         let items = body_items(body);
         let mut fields = field_names(file, &items);
-        let components = if kind == TypeKind::Record { parameter_names(file, declaration) } else { Vec::new() };
+        let components = if kind == TypeKind::Record {
+            parameter_names(file, declaration)
+        } else {
+            Vec::new()
+        };
         fields.extend(components.iter().map(|name| name.to_string()));
         let in_interface = matches!(kind, TypeKind::Interface | TypeKind::Annotation);
-        let owner = Owner { visibility, in_interface, fields: &fields, components: components.len() };
+        let owner = Owner {
+            visibility,
+            in_interface,
+            fields: &fields,
+            components: components.len(),
+        };
         for item in items {
             if let Some(kind) = type_kind(item) {
                 let inner = member_visibility(visibility, in_interface, item);
@@ -116,4 +156,3 @@ fn spread(item: Node) -> Vec<Node> {
         _ => vec![item],
     }
 }
-

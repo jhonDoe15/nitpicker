@@ -1,11 +1,11 @@
 //! The case edits of `RefactorSwitch`'s fixes: each case's right-hand side printed again for the return switch or the
 //! assignment switch, a `default` an enum makes needless removed, and `;` after the switch. The message shows only the
 //! first changed line, which these edits change when a case starts on the switch's first line.
+use super::Context;
 use super::fixes::Fix;
 use super::reach::{is_default, rule_body};
 use super::switch_cases::{labels, statements_of};
 use super::switch_fixes::{assignment_of, value_of};
-use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use tree_sitter::Node;
 
@@ -23,12 +23,18 @@ fn orphans(context: &Context, body: Node, outer: (usize, usize), printed: (usize
         }
     });
     let rendered = found.join("\n");
-    if rendered.is_empty() { rendered } else { format!("\n{rendered}\n") }
+    if rendered.is_empty() {
+        rendered
+    } else {
+        format!("\n{rendered}\n")
+    }
 }
 
 /// `NullDefaultKind` of a case that holds `default`: `case null, default` or a plain `default`.
 fn null_and_default(case: Node) -> bool {
-    labels(case).into_iter().any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))
+    labels(case)
+        .into_iter()
+        .any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))
 }
 
 fn range(node: Node) -> (usize, usize) {
@@ -42,7 +48,10 @@ fn returns_from_switch(statement: Node, switch: Node) -> bool {
         if at.id() == switch.id() {
             return true;
         }
-        if matches!(at.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+        if matches!(
+            at.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body"
+        ) {
             return false;
         }
         above = parent(at);
@@ -66,17 +75,26 @@ fn return_case(context: &Context, switch: Node, case: Node, removes_default: boo
         if statement.kind() == "return_statement" {
             text.push(';');
         }
-        return Some(if null_default { fix.and(case.start_byte(), case.end_byte(), format!("case null -> {text}")) } else { fix.and(body.start_byte(), body.end_byte(), text) });
+        return Some(if null_default {
+            fix.and(case.start_byte(), case.end_byte(), format!("case null -> {text}"))
+        } else {
+            fix.and(body.start_byte(), body.end_byte(), text)
+        });
     }
     let mut fix = fix;
     let mut at = body;
     while at.kind() == "block" {
-        let inner: Vec<Node> = named_children(at).into_iter().filter(|part| !is_comment(*part)).collect();
+        let inner: Vec<Node> = named_children(at)
+            .into_iter()
+            .filter(|part| !is_comment(*part))
+            .collect();
         let [only] = inner[..] else { break };
         if only.kind() != "block" || children(at).iter().any(|part| part.kind() == ";") {
             break;
         }
-        fix = fix.delete(at.start_byte(), at.start_byte() + 1).delete(at.end_byte() - 1, at.end_byte());
+        fix = fix
+            .delete(at.start_byte(), at.start_byte() + 1)
+            .delete(at.end_byte() - 1, at.end_byte());
         at = only;
     }
     let mut yields = Vec::new();
@@ -87,7 +105,11 @@ fn return_case(context: &Context, switch: Node, case: Node, removes_default: boo
     });
     for statement in yields {
         let value = value_of(statement)?;
-        fix = fix.and(statement.start_byte(), statement.end_byte(), format!("yield {};", context.text(value)));
+        fix = fix.and(
+            statement.start_byte(),
+            statement.end_byte(),
+            format!("yield {};", context.text(value)),
+        );
     }
     if null_default {
         fix = fix.and(case.start_byte(), body.start_byte(), "case null -> ");
@@ -118,14 +140,25 @@ fn assignment_case(context: &Context, case: Node, removes_default: bool, fix: Fi
 }
 
 /// Adds the case edits and the `;` after the switch to a fix that starts the return or assignment switch.
-pub(super) fn with_cases(context: &Context, switch: Node, cases: &[Node], returning: bool, removes_default: bool, mut fix: Fix) -> Option<Fix> {
+pub(super) fn with_cases(
+    context: &Context,
+    switch: Node,
+    cases: &[Node],
+    returning: bool,
+    removes_default: bool,
+    mut fix: Fix,
+) -> Option<Fix> {
     for case in cases {
         let plain_default = is_default(context, *case) && !null_and_default(*case);
         if removes_default && plain_default {
             fix = fix.delete(case.start_byte(), case.end_byte());
             continue;
         }
-        fix = if returning { return_case(context, switch, *case, removes_default, fix)? } else { assignment_case(context, *case, removes_default, fix)? };
+        fix = if returning {
+            return_case(context, switch, *case, removes_default, fix)?
+        } else {
+            assignment_case(context, *case, removes_default, fix)?
+        };
     }
     Some(fix.insert(switch.end_byte(), ";"))
 }

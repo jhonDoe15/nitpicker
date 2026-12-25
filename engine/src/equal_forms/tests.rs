@@ -63,7 +63,10 @@ fn a_hole_only_the_faster_form_has_is_an_error() {
 
 #[test]
 fn a_message_with_an_unknown_hole_is_an_error() {
-    assert_eq!(problem(&ROW.replace("Use $LIST.", "Use $MAP.")), "one: the message names an unknown hole");
+    assert_eq!(
+        problem(&ROW.replace("Use $LIST.", "Use $MAP.")),
+        "one: the message names an unknown hole"
+    );
 }
 
 #[test]
@@ -76,21 +79,33 @@ fn a_key_that_is_no_hole_is_an_error() {
 
 #[test]
 fn a_row_without_forms_is_an_error() {
-    assert_eq!(problem(&ROW.replace(r#"{"slow":"$LIST.a($F).b()","fast":"$LIST.c($F)"}"#, "")), "one: it has no forms");
+    assert_eq!(
+        problem(&ROW.replace(r#"{"slow":"$LIST.a($F).b()","fast":"$LIST.c($F)"}"#, "")),
+        "one: it has no forms"
+    );
 }
 
 #[test]
 fn a_form_that_is_not_cheaper_is_an_error() {
-    let same = ROW.replace(r#""fast":{"lists":0,"reads":"until-answer"}"#, r#""fast":{"lists":1,"reads":"all"}"#);
+    let same = ROW.replace(
+        r#""fast":{"lists":0,"reads":"until-answer"}"#,
+        r#""fast":{"lists":1,"reads":"all"}"#,
+    );
     assert_eq!(problem(&same), "one: the second form is not cheaper");
-    let traded = ROW.replace(r#""slow":{"lists":1,"reads":"all"}"#, r#""slow":{"lists":1,"reads":"one"}"#);
+    let traded = ROW.replace(
+        r#""slow":{"lists":1,"reads":"all"}"#,
+        r#""slow":{"lists":1,"reads":"one"}"#,
+    );
     assert_eq!(problem(&traded), "one: the second form is not cheaper");
 }
 
 #[test]
 fn a_table_for_java_and_one_for_rust_have_the_same_shape() {
     let row = |slow: &str, fast: &str| ROW.replace("$LIST.a($F).b()", slow).replace("$LIST.c($F)", fast);
-    let java_row = row("$LIST.stream().filter($F).findFirst().isPresent()", "$LIST.stream().anyMatch($F)");
+    let java_row = row(
+        "$LIST.stream().filter($F).findFirst().isPresent()",
+        "$LIST.stream().anyMatch($F)",
+    );
     let rust_row = row("$LIST.iter().filter($F).next().is_some()", "$LIST.iter().any($F)");
     let forms = |rows: &str| read_rows(rows).expect("table").remove(0).forms.remove(0);
     let (java_form, rust_form) = (forms(&java_row), forms(&rust_row));

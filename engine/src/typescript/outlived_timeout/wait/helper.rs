@@ -39,7 +39,9 @@ impl<'w> World<'w> {
             let work = wait.works.iter().find(
                 |work| matches!(&work.given, Some(Value::Parameter { parameter, .. }) if given.contains(parameter)),
             )?;
-            let Some(Value::Parameter { parameter, path }) = work.given.clone() else { return None };
+            let Some(Value::Parameter { parameter, path }) = work.given.clone() else {
+                return None;
+            };
             if undoes_late(parameter, at) {
                 return None;
             }
@@ -48,7 +50,15 @@ impl<'w> World<'w> {
             let regions = wait.regions.iter().chain(&after.regions).copied().collect();
             let is_repeated = after.again.is_some() || wait.is_repeated;
             let state = after.state.or(after.again.map(|_| State::Gives(None)))?;
-            Some(Helper { parameter, path, is_started, limit: wait.limit, state, regions, is_repeated })
+            Some(Helper {
+                parameter,
+                path,
+                is_started,
+                limit: wait.limit,
+                state,
+                regions,
+                is_repeated,
+            })
         })
     }
 
@@ -57,22 +67,40 @@ impl<'w> World<'w> {
         if !self.index.may_help(call.called()) && !self.is_default_import(call) {
             return None;
         }
-        let Callee::Own(function) = self.callee(call) else { return None };
+        let Callee::Own(function) = self.callee(call) else {
+            return None;
+        };
         let helper = self.helper(function)?;
         let argument = self.argument_for(helper.parameter, &helper.path, call, function)?;
         let work = match self.value(argument) {
-            Value::Code(run) if helper.is_started && run.is_function() => Work { kept: None, ..self.started(run)? },
-            Value::Parameter { .. } if helper.is_started => {
-                Work { site: argument, body: None, kept: None, is_followed: false, given: Some(self.value(argument)) }
-            }
+            Value::Code(run) if helper.is_started && run.is_function() => Work {
+                kept: None,
+                ..self.started(run)?
+            },
+            Value::Parameter { .. } if helper.is_started => Work {
+                site: argument,
+                body: None,
+                kept: None,
+                is_followed: false,
+                given: Some(self.value(argument)),
+            },
             _ if helper.is_started => return None,
             _ => self.work(argument)?,
         };
-        let limit = helper.limit.and_then(|limit| self.passed(limit, call, function).or(Some(limit)));
+        let limit = helper
+            .limit
+            .and_then(|limit| self.passed(limit, call, function).or(Some(limit)));
         let mut regions = helper.regions.clone();
         regions.extend(self.called_back(&helper.regions, call, function));
         let (state, is_repeated) = (helper.state, helper.is_repeated);
-        Some(Wait { at: call, works: vec![work], limit, state, regions, is_repeated })
+        Some(Wait {
+            at: call,
+            works: vec![work],
+            limit,
+            state,
+            regions,
+            is_repeated,
+        })
     }
 
     /// A default import has any name: the file it comes from is one of a helper.
@@ -81,7 +109,10 @@ impl<'w> World<'w> {
         declared.is_some_and(|declared| match (declared.kind(), declared.parent().kind()) {
             (AstKind::ImportDefaultSpecifier(_), AstKind::ImportDeclaration(it)) => {
                 let source = it.source.value.as_str().unwrap_or_default();
-                let last = source.rsplit('/').find(|part| !part.starts_with("index")).unwrap_or_default();
+                let last = source
+                    .rsplit('/')
+                    .find(|part| !part.starts_with("index"))
+                    .unwrap_or_default();
                 self.index.may_help(last.split('.').next().unwrap_or_default())
             }
             _ => false,
@@ -100,19 +131,40 @@ impl<'w> World<'w> {
 
     /// The signal that a helper hands to the function it starts, as that function calls it.
     pub fn handed_signal(&self, work: &Work<'w>) -> bool {
-        let Some(function) = work.body.or_else(|| work.site.function()) else { return false };
-        let Some(first) = function.parameters().first().copied() else { return false };
+        let Some(function) = work.body.or_else(|| work.site.function()) else {
+            return false;
+        };
+        let Some(first) = function.parameters().first().copied() else {
+            return false;
+        };
         let call = function.up();
         let is_argument = call.arguments().contains(&function);
-        let Callee::Own(helper) = (if is_argument { self.callee(call) } else { Callee::Unknown }) else { return false };
-        let signals = |inner: At<'w>| inner.arguments().into_iter().next().is_some_and(|passed| self.is_signal(passed));
-        let hands =
-            helper.parameters().into_iter().any(|parameter| self.calls_of(helper, parameter).into_iter().any(signals));
+        let Callee::Own(helper) = (if is_argument {
+            self.callee(call)
+        } else {
+            Callee::Unknown
+        }) else {
+            return false;
+        };
+        let signals = |inner: At<'w>| {
+            inner
+                .arguments()
+                .into_iter()
+                .next()
+                .is_some_and(|passed| self.is_signal(passed))
+        };
+        let hands = helper
+            .parameters()
+            .into_iter()
+            .any(|parameter| self.calls_of(helper, parameter).into_iter().any(signals));
         let used = |at: At<'w>| match self.value(at) {
             Value::Parameter { parameter, .. } => parameter == first,
             _ => false,
         };
-        hands && function.all().any(|at| matches!(at.kind(), AstKind::IdentifierReference(_)) && used(at))
+        hands
+            && function
+                .all()
+                .any(|at| matches!(at.kind(), AstKind::IdentifierReference(_)) && used(at))
     }
 
     pub fn is_signal(&self, at: At<'w>) -> bool {
@@ -129,14 +181,22 @@ impl<'w> World<'w> {
 
 /// `work.then((value) => { if (isLate) undo(value); })` beside the wait: the helper takes care of what comes late.
 fn undoes_late<'w>(parameter: At<'w>, wait: At<'w>) -> bool {
-    parameter.bound().into_iter().flat_map(Name::uses).filter(|used| !wait.holds(*used)).any(|used| {
-        let chain = used.up().up();
-        let handler = chain.argument(0).filter(|run| chain.called() == "then" && run.is_function());
-        handler.is_some_and(|handler| {
-            let late = handler.parameters().first().and_then(|late| late.bound());
-            let hands =
-                |at: At<'w>| matches!(at.kind(), AstKind::CallExpression(_)) && late.is_some_and(|late| at.reads(late));
-            handler.all().any(hands)
+    parameter
+        .bound()
+        .into_iter()
+        .flat_map(Name::uses)
+        .filter(|used| !wait.holds(*used))
+        .any(|used| {
+            let chain = used.up().up();
+            let handler = chain
+                .argument(0)
+                .filter(|run| chain.called() == "then" && run.is_function());
+            handler.is_some_and(|handler| {
+                let late = handler.parameters().first().and_then(|late| late.bound());
+                let hands = |at: At<'w>| {
+                    matches!(at.kind(), AstKind::CallExpression(_)) && late.is_some_and(|late| at.reads(late))
+                };
+                handler.all().any(hands)
+            })
         })
-    })
 }

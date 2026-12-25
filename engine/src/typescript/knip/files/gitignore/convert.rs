@@ -37,7 +37,9 @@ pub fn patterns(text: &str, ancestor: Option<&str>) -> Option<Vec<(bool, String)
 
 /// `text.split(/\r?\n/)`.
 fn lines(text: &str) -> Vec<&str> {
-    text.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line)).collect()
+    text.split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+        .collect()
 }
 
 /// `pattern.replace(/^(!?\/?)(<down>)/, '$1')` when it matches, with `.` in `down` matching any character but a

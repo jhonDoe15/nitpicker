@@ -5,7 +5,12 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::strings::is_space;
 use crate::typescript::types::tables::kind as k;
 
-const WRAPPERS: [u32; 4] = [k::PARENTHESIZED_EXPRESSION, k::NON_NULL_EXPRESSION, k::AS_EXPRESSION, k::SATISFIES_EXPRESSION];
+const WRAPPERS: [u32; 4] = [
+    k::PARENTHESIZED_EXPRESSION,
+    k::NON_NULL_EXPRESSION,
+    k::AS_EXPRESSION,
+    k::SATISFIES_EXPRESSION,
+];
 const MAX_SOURCES: usize = 4;
 
 pub fn is_undefined(node: &At) -> bool {
@@ -13,11 +18,17 @@ pub fn is_undefined(node: &At) -> bool {
 }
 
 pub fn wrapped(node: &At) -> Option<At> {
-    if WRAPPERS.contains(&node.kind()) { node.child("expression") } else { None }
+    if WRAPPERS.contains(&node.kind()) {
+        node.child("expression")
+    } else {
+        None
+    }
 }
 
 pub fn unwrapped(node: &At) -> At {
-    std::iter::successors(Some(node.clone()), wrapped).last().unwrap_or_else(|| node.clone())
+    std::iter::successors(Some(node.clone()), wrapped)
+        .last()
+        .unwrap_or_else(|| node.clone())
 }
 
 fn inner_of(node: &At) -> Option<At> {
@@ -38,7 +49,10 @@ pub fn root_of(value: &At) -> At {
 
 /// The node's text without spaces, `?` and `!`, so that `user!.id` and `user?.id` read the same.
 pub fn plain_text(node: &At) -> String {
-    text_of(node).chars().filter(|character| !(is_space(*character) || matches!(character, '?' | '!'))).collect()
+    text_of(node)
+        .chars()
+        .filter(|character| !(is_space(*character) || matches!(character, '?' | '!')))
+        .collect()
 }
 
 pub fn texts_of(value: &At) -> Vec<String> {
@@ -47,7 +61,9 @@ pub fn texts_of(value: &At) -> Vec<String> {
 
 /// `symbol.valueDeclaration` of an identifier, or of the variable a shorthand property names.
 pub fn declaration_of(types: &mut Types, name: &At) -> Option<At> {
-    let shorthand = name.parent().filter(|parent| parent.is(k::SHORTHAND_PROPERTY_ASSIGNMENT));
+    let shorthand = name
+        .parent()
+        .filter(|parent| parent.is(k::SHORTHAND_PROPERTY_ASSIGNMENT));
     let symbol = match shorthand {
         Some(parent) => types.shorthand_value_symbol(&parent.handle()),
         None => {
@@ -62,7 +78,9 @@ pub fn declaration_of(types: &mut Types, name: &At) -> Option<At> {
 pub fn owner_of(declaration: &At) -> At {
     let mut current = declaration.clone();
     while current.is(k::BINDING_ELEMENT) {
-        let Some(outer) = current.parent().and_then(|pattern| pattern.parent()) else { break };
+        let Some(outer) = current.parent().and_then(|pattern| pattern.parent()) else {
+            break;
+        };
         current = outer;
     }
     current
@@ -74,18 +92,28 @@ fn source_of(types: &mut Types, root: &At) -> Option<(String, At)> {
     if declaration.is(k::VARIABLE_DECLARATION) {
         return Some((String::new(), declaration.child("initializer")?));
     }
-    let pattern = declaration.parent().filter(|pattern| declaration.is(k::BINDING_ELEMENT) && pattern.is(k::OBJECT_BINDING_PATTERN))?;
+    let pattern = declaration
+        .parent()
+        .filter(|pattern| declaration.is(k::BINDING_ELEMENT) && pattern.is(k::OBJECT_BINDING_PATTERN))?;
     let outer = pattern.parent().filter(|outer| outer.is(k::VARIABLE_DECLARATION))?;
-    let name = declaration.child("propertyName").or_else(|| declaration.child("name"))?;
+    let name = declaration
+        .child("propertyName")
+        .or_else(|| declaration.child("name"))?;
     Some((format!(".{}", plain_text(&name)), outer.child("initializer")?))
 }
 
 fn source_path(types: &mut Types, value: &At, depth: usize) -> String {
-    let access = path_of(value).into_iter().find(|node| !node.is(k::BINARY_EXPRESSION) && wrapped(node).is_none());
+    let access = path_of(value)
+        .into_iter()
+        .find(|node| !node.is(k::BINARY_EXPRESSION) && wrapped(node).is_none());
     let text = plain_text(access.as_ref().unwrap_or(value));
     let root = root_of(value);
-    let Some(name) = root.identifier().filter(|_| depth < MAX_SOURCES) else { return text };
-    let Some((added, from)) = source_of(types, &root).filter(|(_, from)| root_of(from).is(k::IDENTIFIER)) else { return text };
+    let Some(name) = root.identifier().filter(|_| depth < MAX_SOURCES) else {
+        return text;
+    };
+    let Some((added, from)) = source_of(types, &root).filter(|(_, from)| root_of(from).is(k::IDENTIFIER)) else {
+        return text;
+    };
     let rest: String = text.chars().skip(name.chars().count()).collect();
     source_path(types, &from, depth + 1) + &added + &rest
 }

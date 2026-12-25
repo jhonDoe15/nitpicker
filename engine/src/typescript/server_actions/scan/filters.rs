@@ -6,7 +6,10 @@ use oxc_ast::ast::{CallExpression, Expression, ObjectExpression, ObjectPropertyK
 use oxc_span::{GetSpan, Span};
 
 pub fn argument<'b>(call: &'b CallExpression<'b>, at: usize) -> Option<&'b Expression<'b>> {
-    call.arguments.get(at)?.as_expression().map(Expression::get_inner_expression)
+    call.arguments
+        .get(at)?
+        .as_expression()
+        .map(Expression::get_inner_expression)
 }
 
 fn key(key: &PropertyKey) -> String {
@@ -82,9 +85,9 @@ pub fn compared<'b>(
 /// `{ increment: 1 }`, `post.views + 1` or `` sql`${posts.views} + 1` ``, or a date for `lastSeenAt`.
 fn is_step<'b>(code: &Code<'b>, name: &str, value: &'b Expression<'b>) -> bool {
     match value.get_inner_expression() {
-        Expression::ObjectExpression(_) => {
-            ["increment", "decrement"].iter().any(|step| member(code, value, step).is_some())
-        }
+        Expression::ObjectExpression(_) => ["increment", "decrement"]
+            .iter()
+            .any(|step| member(code, value, step).is_some()),
         Expression::BinaryExpression(_) | Expression::TaggedTemplateExpression(_) => true,
         Expression::NewExpression(_) | Expression::CallExpression(_) => name.starts_with("last"),
         _ => false,
@@ -93,7 +96,9 @@ fn is_step<'b>(code: &Code<'b>, name: &str, value: &'b Expression<'b>) -> bool {
 
 /// The change only moves counters, as a page view does.
 pub fn only_counts<'b>(code: &Code<'b>, payload: Option<&'b Expression<'b>>) -> bool {
-    let Some(payload) = payload.and_then(|payload| object(code, payload)) else { return false };
+    let Some(payload) = payload.and_then(|payload| object(code, payload)) else {
+        return false;
+    };
     let mut each = payload.properties.iter().map(|each| match each {
         ObjectPropertyKind::ObjectProperty(property) => {
             let name = key(&property.key);
@@ -116,6 +121,8 @@ fn only_named_counters<'b>(code: &Code<'b>, value: &'b Expression<'b>) -> bool {
 }
 
 pub fn picked(given: &Given, filters: &[(String, Span)]) -> bool {
-    let secret = filters.iter().any(|(name, _)| is_secret(name) || name.to_ascii_lowercase().ends_with("code"));
+    let secret = filters
+        .iter()
+        .any(|(name, _)| is_secret(name) || name.to_ascii_lowercase().ends_with("code"));
     !secret && filters.iter().any(|(name, value)| is_id(name) && given.is_in(*value))
 }

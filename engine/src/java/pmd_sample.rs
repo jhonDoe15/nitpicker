@@ -1,14 +1,14 @@
 //! A sample of nitpicker's own PMD XPath rules, to test how far syntax plus file-local type lookup goes.
-use crate::engine::source::Up;
-use crate::java::fields::Fields;
-use crate::java::helpers::simple_name;
 use super::helpers::{annotation_names, declarators, report};
+use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
+use crate::java::errorprone::nodes::unparenthesized;
+use crate::java::fields::Fields;
+use crate::java::helpers::simple_name;
 use regex::Regex;
 use std::sync::OnceLock;
 use tree_sitter::Node;
-use crate::java::errorprone::nodes::unparenthesized;
 
 struct Simple {
     id: &'static str,
@@ -25,23 +25,41 @@ impl FileRule for Simple {
 }
 
 fn annotations<'t>(list: Node<'t>) -> Vec<Node<'t>> {
-    children(list).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")).collect()
+    children(list)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+        .collect()
 }
 
 fn annotation_name<'f>(file: &'f SourceFile, annotation: Node) -> &'f str {
-    annotation.field("name").map(|name| simple_name(file.text_of(name))).unwrap_or_default()
+    annotation
+        .field("name")
+        .map(|name| simple_name(file.text_of(name)))
+        .unwrap_or_default()
 }
 
 fn generated_on_hand_written(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     let owner = matches!(
         node.kind(),
-        "class_declaration" | "record_declaration" | "enum_declaration" | "method_declaration"
-            | "constructor_declaration" | "compact_constructor_declaration"
+        "class_declaration"
+            | "record_declaration"
+            | "enum_declaration"
+            | "method_declaration"
+            | "constructor_declaration"
+            | "compact_constructor_declaration"
     );
-    let Some(list) = owner.then(|| super::helpers::modifiers(node)).flatten() else { return };
+    let Some(list) = owner.then(|| super::helpers::modifiers(node)).flatten() else {
+        return;
+    };
     for annotation in annotations(list) {
         if annotation_name(file, annotation).contains("Generated") {
-            report(out, file, annotation, "GeneratedOnHandWrittenCode", "Generated marker on hand-written code.".into());
+            report(
+                out,
+                file,
+                annotation,
+                "GeneratedOnHandWrittenCode",
+                "Generated marker on hand-written code.".into(),
+            );
         }
     }
 }
@@ -51,14 +69,23 @@ fn compatibility_shim(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         return;
     }
     let overriding = node.up().is_some_and(|owner| {
-        owner.kind() == "method_declaration" && annotation_names(file, owner).iter().any(|n| simple_name(n) == "Override")
+        owner.kind() == "method_declaration"
+            && annotation_names(file, owner)
+                .iter()
+                .any(|n| simple_name(n) == "Override")
     });
     if overriding {
         return;
     }
     for annotation in annotations(node) {
         if annotation_name(file, annotation) == "Deprecated" {
-            report(out, file, annotation, "CompatibilityShim", "Deprecated code kept for compatibility.".into());
+            report(
+                out,
+                file,
+                annotation,
+                "CompatibilityShim",
+                "Deprecated code kept for compatibility.".into(),
+            );
         }
     }
 }
@@ -77,7 +104,9 @@ fn logical_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
 
 fn operands<'t>(file: &SourceFile, node: Node<'t>, op: &str, out: &mut Vec<Node<'t>>) {
     for side in ["left", "right"] {
-        let Some(child) = node.field(side).map(unparenthesized) else { continue };
+        let Some(child) = node.field(side).map(unparenthesized) else {
+            continue;
+        };
         if child.kind() == "binary_expression" && operator(file, child) == op {
             operands(file, child, op, out);
         } else {
@@ -100,7 +129,10 @@ fn negated_operands(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     }
     let mut parts = Vec::new();
     operands(file, node, op, &mut parts);
-    if parts.iter().all(|part| part.kind() == "unary_expression" && operator(file, *part) == "!") {
+    if parts
+        .iter()
+        .all(|part| part.kind() == "unary_expression" && operator(file, *part) == "!")
+    {
         let mut at = node;
         while let Some(parent) = at.up().filter(|p| p.kind() == "parenthesized_expression") {
             at = parent;
@@ -115,7 +147,8 @@ fn generic_package_name(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         return;
     }
     let format = FORMAT.get_or_init(|| {
-        Regex::new(r"(^|\.)(utils?|utilit(y|ies)|helpers?|managers?|commons?|misc|miscellaneous)(\.|$)").expect("format")
+        Regex::new(r"(^|\.)(utils?|utilit(y|ies)|helpers?|managers?|commons?|misc|miscellaneous)(\.|$)")
+            .expect("format")
     });
     let name = children(node)
         .into_iter()
@@ -133,7 +166,9 @@ fn declared_type<'f>(file: &'f SourceFile, usage: Node, name: &str) -> Option<&'
     while let Some(node) = scope {
         let mut found = None;
         for child in children(node) {
-            if child.start_byte() > usage.start_byte() && !matches!(node.kind(), "class_body" | "enum_body_declarations") {
+            if child.start_byte() > usage.start_byte()
+                && !matches!(node.kind(), "class_body" | "enum_body_declarations")
+            {
                 break;
             }
             match child.kind() {
@@ -167,8 +202,23 @@ fn declared_type<'f>(file: &'f SourceFile, usage: Node, name: &str) -> Option<&'
 }
 
 const STRING_METHODS: &[&str] = &[
-    "toString", "trim", "strip", "toLowerCase", "toUpperCase", "substring", "replace", "replaceAll", "replaceFirst",
-    "concat", "format", "valueOf", "join", "name", "getName", "getSimpleName", "getMessage",
+    "toString",
+    "trim",
+    "strip",
+    "toLowerCase",
+    "toUpperCase",
+    "substring",
+    "replace",
+    "replaceAll",
+    "replaceFirst",
+    "concat",
+    "format",
+    "valueOf",
+    "join",
+    "name",
+    "getName",
+    "getSimpleName",
+    "getMessage",
 ];
 
 fn is_string(file: &SourceFile, expression: Node) -> bool {
@@ -179,12 +229,14 @@ fn is_string(file: &SourceFile, expression: Node) -> bool {
             let declared = declared_type(file, expression, file.text_of(expression));
             matches!(declared, Some("String" | "java.lang.String"))
         }
-        "method_invocation" => {
-            expression.field("name").is_some_and(|n| STRING_METHODS.contains(&file.text_of(n)))
-        }
+        "method_invocation" => expression
+            .field("name")
+            .is_some_and(|n| STRING_METHODS.contains(&file.text_of(n))),
         "binary_expression" => {
             operator(file, expression) == "+"
-                && ["left", "right"].iter().any(|s| expression.field(*s).is_some_and(|e| is_string(file, e)))
+                && ["left", "right"]
+                    .iter()
+                    .any(|s| expression.field(*s).is_some_and(|e| is_string(file, e)))
         }
         _ => false,
     }
@@ -196,7 +248,9 @@ fn plain_text_regex(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         return;
     }
     let named = node.field("name").is_some_and(|n| file.text_of(n) == "replaceAll");
-    let Some(arguments) = node.field("arguments") else { return };
+    let Some(arguments) = node.field("arguments") else {
+        return;
+    };
     let Some(receiver) = node.field("object") else { return };
     if !named || arguments.named_child_count() != 2 || !is_string(file, receiver) {
         return;
@@ -209,7 +263,13 @@ fn plain_text_regex(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     let value = text[1..text.len() - 1].replace("\\\\", "\\");
     let special = SPECIAL.get_or_init(|| Regex::new(r"[\\^$.|?*+()\[\]{}]").expect("format"));
     if !special.is_match(&value) {
-        report(out, file, node, "PlainTextRegexLocal", "replaceAll with a plain-text pattern.".into());
+        report(
+            out,
+            file,
+            node,
+            "PlainTextRegexLocal",
+            "replaceAll with a plain-text pattern.".into(),
+        );
     }
 }
 

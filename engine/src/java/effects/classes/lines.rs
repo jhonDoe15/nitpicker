@@ -41,7 +41,13 @@ fn entry(line: &str) -> Option<[i32; 5]> {
     let (repeat, rest) = after(rest, ',')?;
     let (output, rest) = digits(rest.strip_prefix(':')?)?;
     let (increment, rest) = after(rest, ',')?;
-    rest.is_empty().then_some([input, file.unwrap_or(1), repeat.unwrap_or(1), output, increment.unwrap_or(1)])
+    rest.is_empty().then_some([
+        input,
+        file.unwrap_or(1),
+        repeat.unwrap_or(1),
+        output,
+        increment.unwrap_or(1),
+    ])
 }
 
 impl Lines {
@@ -50,8 +56,13 @@ impl Lines {
         let name: &str = &class.name;
         let from = name.rfind('/').map_or(0, |slash| slash + 1);
         let top = name[from..].find('$').map_or(name, |dollar| &name[..from + dollar]);
-        let mut lines = Lines { home: 1, ..Lines::default() };
-        let Some(smap) = class.source_debug.as_deref().filter(|smap| smap.starts_with("SMAP")) else { return lines };
+        let mut lines = Lines {
+            home: 1,
+            ..Lines::default()
+        };
+        let Some(smap) = class.source_debug.as_deref().filter(|smap| smap.starts_with("SMAP")) else {
+            return lines;
+        };
         lines.mapped = true;
         let rows: Vec<&str> = smap.split('\n').collect();
         let (mut stratum, mut section) = ("", "");
@@ -85,7 +96,9 @@ impl Lines {
     }
 
     fn read(&mut self, line: &str, debug: bool) {
-        let Some([input, file, repeat, output, increment]) = entry(line) else { return };
+        let Some([input, file, repeat, output, increment]) = entry(line) else {
+            return;
+        };
         if !debug && file != self.home {
             return;
         }
@@ -116,7 +129,11 @@ impl Lines {
             return raw;
         }
         let key = i64::from(raw);
-        self.call_sites.get(&key).or_else(|| self.own.get(&key)).copied().unwrap_or(-1)
+        self.call_sites
+            .get(&key)
+            .or_else(|| self.own.get(&key))
+            .copied()
+            .unwrap_or(-1)
     }
 
     /// `Lines.of(MethodNode)`: the line of every node.
@@ -139,7 +156,11 @@ mod tests {
     use super::*;
 
     fn kotlin(name: &str, smap: &str) -> Lines {
-        Lines::of(&ClassFile { name: name.into(), source_debug: Some(smap.to_string()), ..ClassFile::default() })
+        Lines::of(&ClassFile {
+            name: name.into(),
+            source_debug: Some(smap.to_string()),
+            ..ClassFile::default()
+        })
     }
 
     #[test]
@@ -156,7 +177,10 @@ mod tests {
         let smap = "SMAP\nA.kt\nKotlin\n*S Kotlin\n*F\n+ 1 A.kt\np/A\n+ 2 B.kt\np/BKt\n*L\n1#1,20:1\n5#2,3:21\n\
                     *E\n*S KotlinDebug\n*F\n+ 1 A.kt\np/A\n*L\n9#1:21,3\n*E\n";
         let lines = kotlin("p/A$inner", smap);
-        assert_eq!((lines.source(4), lines.source(21), lines.source(23), lines.source(24)), (4, 9, 9, -1));
+        assert_eq!(
+            (lines.source(4), lines.source(21), lines.source(23), lines.source(24)),
+            (4, 9, 9, -1)
+        );
         assert_eq!(lines.file(), None);
     }
 
@@ -164,7 +188,10 @@ mod tests {
     fn a_class_whose_file_is_not_the_first_names_it() {
         let smap = "SMAP\nB.kt\nKotlin\n*S Kotlin\n*F\n+ 1 A.kt\np/AKt\n+ 2 B.kt\np/B\n*L\n3#2,2:10\n4#1:30\n*E\n";
         let lines = kotlin("p/B", smap);
-        assert_eq!((lines.file(), lines.source(11), lines.source(30)), (Some("B.kt"), 4, -1));
+        assert_eq!(
+            (lines.file(), lines.source(11), lines.source(30)),
+            (Some("B.kt"), 4, -1)
+        );
     }
 
     #[test]

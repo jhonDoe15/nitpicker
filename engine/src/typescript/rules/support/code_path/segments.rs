@@ -21,7 +21,6 @@ pub struct Segment {
     next_log: Vec<Link>,
 }
 
-
 struct Fork {
     upper: Option<ForkId>,
     count: usize,
@@ -80,10 +79,20 @@ impl Graph {
     }
 
     fn create(&mut self, all_prev: Vec<SegmentId>, reachable: bool) -> SegmentId {
-        let prev: Vec<SegmentId> = all_prev.iter().copied().filter(|segment| self.reachable(*segment)).collect();
+        let prev: Vec<SegmentId> = all_prev
+            .iter()
+            .copied()
+            .filter(|segment| self.reachable(*segment))
+            .collect();
         self.clock += 1;
         let prev_log = prev.iter().map(|segment| Link::at(*segment, self.clock)).collect();
-        self.segments.push(Segment { prev, all_prev, reachable, prev_log, ..Segment::default() });
+        self.segments.push(Segment {
+            prev,
+            all_prev,
+            reachable,
+            prev_log,
+            ..Segment::default()
+        });
         (self.segments.len() - 1) as SegmentId
     }
 
@@ -198,14 +207,22 @@ impl Graph {
 
     pub fn new_root_fork(&mut self) -> ForkId {
         let root = self.new_root();
-        self.forks.push(Fork { upper: None, count: 1, list: vec![vec![root]] });
+        self.forks.push(Fork {
+            upper: None,
+            count: 1,
+            list: vec![vec![root]],
+        });
         (self.forks.len() - 1) as ForkId
     }
 
     /// `ForkContext.newEmpty`: a fork under `parent`, of twice its width when it forks the leaving path.
     pub fn new_fork(&mut self, parent: ForkId, fork_leaving: bool) -> ForkId {
         let count = self.forks[parent as usize].count * if fork_leaving { 2 } else { 1 };
-        self.forks.push(Fork { upper: Some(parent), count, list: Vec::new() });
+        self.forks.push(Fork {
+            upper: Some(parent),
+            count,
+            list: Vec::new(),
+        });
         (self.forks.len() - 1) as ForkId
     }
 
@@ -241,8 +258,9 @@ impl Graph {
         (0..count)
             .map(|place| {
                 let list = &self.forks[fork as usize].list;
-                let all_prev: Vec<SegmentId> =
-                    (begin.max(0)..=end).filter_map(|at| list.get(at as usize).and_then(|heads| heads.get(place)).copied()).collect();
+                let all_prev: Vec<SegmentId> = (begin.max(0)..=end)
+                    .filter_map(|at| list.get(at as usize).and_then(|heads| heads.get(place)).copied())
+                    .collect();
                 match made {
                     Made::Next => self.new_next(&all_prev),
                     Made::Unreachable => self.new_unreachable(&all_prev),
@@ -270,7 +288,9 @@ impl Graph {
         let mut current = segments;
         while current.len() > count {
             let half = current.len() / 2;
-            current = (0..half).map(|at| self.new_next(&[current[at], current[at + half]])).collect();
+            current = (0..half)
+                .map(|at| self.new_next(&[current[at], current[at + half]]))
+                .collect();
         }
         current
     }

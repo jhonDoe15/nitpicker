@@ -3,8 +3,20 @@
 use super::format::{Field, Parsed, Zone};
 use super::instant::month_length;
 
-const MONTHS: [&str; 12] =
-    ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+const MONTHS: [&str; 12] = [
+    "JANUARY",
+    "FEBRUARY",
+    "MARCH",
+    "APRIL",
+    "MAY",
+    "JUNE",
+    "JULY",
+    "AUGUST",
+    "SEPTEMBER",
+    "OCTOBER",
+    "NOVEMBER",
+    "DECEMBER",
+];
 
 fn name(field: Field) -> &'static str {
     match field {
@@ -36,7 +48,10 @@ fn range(field: Field) -> (i64, i64, &'static str) {
 pub fn check(field: Field, value: i64) -> Result<i64, String> {
     let (low, high, text) = range(field);
     if value < low || value > high {
-        return Err(format!("Invalid value for {} (valid values {text}): {value}", name(field)));
+        return Err(format!(
+            "Invalid value for {} (valid values {text}): {value}",
+            name(field)
+        ));
     }
     Ok(value)
 }
@@ -56,7 +71,10 @@ pub fn date(year: i64, month: i64, day: i64) -> Result<(), String> {
 pub fn shown(parsed: &Parsed, order: &[Field], resolved: Option<String>) -> String {
     let mut fields: Vec<&(Field, i64)> = parsed.fields.iter().collect();
     fields.sort_by_key(|(field, _)| order.iter().position(|known| known == field).unwrap_or(order.len()));
-    let listed: Vec<String> = fields.iter().map(|(field, value)| format!("{}={value}", name(*field))).collect();
+    let listed: Vec<String> = fields
+        .iter()
+        .map(|(field, value)| format!("{}={value}", name(*field)))
+        .collect();
     let tail = resolved.map(|text| format!(" resolved to {text}")).unwrap_or_default();
     format!("{{{}}},ISO{tail}", listed.join(", "))
 }
@@ -85,14 +103,23 @@ pub fn strict(mut parsed: Parsed) -> Result<(Parsed, Option<String>), String> {
     let has_date = date_fields.iter().all(|field| parsed.get(*field).is_some());
     if has_date {
         let [year, month, day] = date_fields.map(|field| parsed.remove(field).unwrap_or(0));
-        date(check(Field::Year, year)?, check(Field::Month, month)?, check(Field::Day, day)?)?;
+        date(
+            check(Field::Year, year)?,
+            check(Field::Month, month)?,
+            check(Field::Day, day)?,
+        )?;
     }
     let mut time = None;
     if parsed.get(Field::Hour).is_some() {
         let [hour, minute, second, nano] =
             [Field::Hour, Field::Minute, Field::Second, Field::Nano].map(|field| parsed.remove(field).unwrap_or(0));
         let (minute, nano) = (check(Field::Minute, minute)?, check(Field::Nano, nano)?);
-        time = Some(time_text(check(Field::Hour, hour)?, minute, check(Field::Second, second)?, nano));
+        time = Some(time_text(
+            check(Field::Hour, hour)?,
+            minute,
+            check(Field::Second, second)?,
+            nano,
+        ));
     }
     if let (true, Some(offset)) = (has_date && time.is_some(), parsed.get(Field::Offset)) {
         offset_check(offset)?;

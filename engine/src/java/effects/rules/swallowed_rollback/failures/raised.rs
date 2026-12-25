@@ -31,7 +31,11 @@ pub struct Bound {
 impl Bound {
     /// The part of it that tells two visits of a method apart.
     pub fn key(&self) -> BoundKey {
-        (self.works.iter().map(|(slot, work)| (*slot, work.body.id)).collect(), self.fixed.clone(), self.given.clone())
+        (
+            self.works.iter().map(|(slot, work)| (*slot, work.body.id)).collect(),
+            self.fixed.clone(),
+            self.given.clone(),
+        )
     }
 }
 
@@ -50,7 +54,13 @@ pub struct Raised<'a> {
 impl<'a> Raised<'a> {
     pub fn new(facts: Rc<Facts<'a>>) -> Raised<'a> {
         let (follower, sources) = (Follower::new(facts.clone()), Sources::new(facts.clone()));
-        Raised { facts, follower, sources, known: HashMap::new(), depth: 0 }
+        Raised {
+            facts,
+            follower,
+            sources,
+            known: HashMap::new(),
+            depth: 0,
+        }
     }
 
     /// Whether only the object itself calls the method, so that its annotation does nothing.
@@ -92,12 +102,21 @@ impl<'a> Raised<'a> {
         for at in (0..flow.len()).filter(|at| live[*at]) {
             let raised = match flow.is(at, ATHROW) {
                 true if !usual[at] => continue,
-                true => exceptions::thrown(self.facts.program, flow, at, None).into_iter().collect(),
+                true => exceptions::thrown(self.facts.program, flow, at, None)
+                    .into_iter()
+                    .collect(),
                 false => self.call(flow, at, bound, manager),
             };
             for exc in raised {
                 for left in self.follower.follow(flow, at, &exc).escapes.iter() {
-                    add(&mut found, Exc { at: exc.at.clone(), marked: exc.marked.clone(), ..left.clone() });
+                    add(
+                        &mut found,
+                        Exc {
+                            at: exc.at.clone(),
+                            marked: exc.marked.clone(),
+                            ..left.clone()
+                        },
+                    );
                 }
             }
         }
@@ -119,7 +138,12 @@ impl<'a> Raised<'a> {
             return None;
         }
         let parameters = Origins::new(flow).identity(flow.receiver(at)).parameters;
-        let work = bound.works.iter().find(|(slot, _)| parameters.contains(*slot))?.1.clone();
+        let work = bound
+            .works
+            .iter()
+            .find(|(slot, _)| parameters.contains(*slot))?
+            .1
+            .clone();
         let mut found = self.work(&work, manager);
         let site = self.first_marking(&work.body, manager);
         for exc in found.iter_mut().filter(|exc| exc.marked.is_some()) {
@@ -136,7 +160,12 @@ impl<'a> Raised<'a> {
         let inner = self.leaving(&work.body, &Bound::default(), manager).to_vec();
         let Some(target) = &work.proxied else { return inner };
         let proxy = self.facts.proxy(&target.owner, &target.name, &target.desc);
-        self.through(inner, &proxy, manager, &summaries::label(&target.owner, &target.name, &target.desc))
+        self.through(
+            inner,
+            &proxy,
+            manager,
+            &summaries::label(&target.owner, &target.name, &target.desc),
+        )
     }
 
     /// The exceptions of a method as they arrive at its caller, through the proxy when there is one.
@@ -163,12 +192,19 @@ impl<'a> Raised<'a> {
     }
 
     fn template(&mut self, flow: &Rc<MethodFlow>, at: usize, site: &Site, manager: &Manager) -> Vec<Exc> {
-        let Kind::Template(template) = &site.kind else { return Vec::new() };
-        let joins = template.as_ref().filter(|one| one.propagation.joins() && one.manager.same(manager)).is_some();
+        let Kind::Template(template) = &site.kind else {
+            return Vec::new();
+        };
+        let joins = template
+            .as_ref()
+            .filter(|one| one.propagation.joins() && one.manager.same(manager))
+            .is_some();
         let label = summaries::label(&site.call.owner, &site.call.name, &site.call.desc);
         let mut inner = Vec::new();
         for (_, work) in targets::handed_over(self.facts.program, flow, at) {
-            self.work(&work, manager).into_iter().for_each(|exc| add(&mut inner, exc));
+            self.work(&work, manager)
+                .into_iter()
+                .for_each(|exc| add(&mut inner, exc));
         }
         for exc in &mut inner {
             let marks = exc.marked.is_some() || attributes::unchecked(&self.facts.program.index, &exc.kind);
@@ -181,15 +217,21 @@ impl<'a> Raised<'a> {
     /// `orElseThrow`: what its supplier makes, or the exception of an empty `Optional`.
     fn or_else_throw(&mut self, flow: &Rc<MethodFlow>, at: usize) -> Vec<Exc> {
         let uses = self.facts.program.lambdas(flow);
-        let references =
-            uses.iter().filter(|made| made.consumer == Some(at)).filter_map(|made| made.reference.as_ref());
+        let references = uses
+            .iter()
+            .filter(|made| made.consumer == Some(at))
+            .filter_map(|made| made.reference.as_ref());
         if let Some(constructor) = references.into_iter().find(|target| &*target.name == "<init>") {
             return vec![Exc::exactly(&constructor.owner)];
         }
         let handed = targets::handed_over(self.facts.program, flow, at);
         if handed.is_empty() {
             let supplied = flow.argument(at, 0).is_some();
-            return if supplied { Vec::new() } else { vec![Exc::exactly(NONE_FOUND)] };
+            return if supplied {
+                Vec::new()
+            } else {
+                vec![Exc::exactly(NONE_FOUND)]
+            };
         }
         let mut found = Vec::new();
         for (_, work) in handed {
@@ -206,7 +248,9 @@ impl<'a> Raised<'a> {
         if let Some(found) = self.handed(flow, at, bound, manager) {
             return found;
         }
-        let Some(site) = self.facts.site(flow, at) else { return Vec::new() };
+        let Some(site) = self.facts.site(flow, at) else {
+            return Vec::new();
+        };
         if matches!(site.kind, Kind::Template(_)) {
             return self.template(flow, at, &site, manager);
         }
@@ -215,7 +259,10 @@ impl<'a> Raised<'a> {
         }
         if let Some((found, own)) = &*self.sources.direct(flow, at, &bound.given) {
             let mut found = found.clone();
-            found.iter_mut().filter(|_| !own.same(manager)).for_each(|exc| exc.marked = None);
+            found
+                .iter_mut()
+                .filter(|_| !own.same(manager))
+                .for_each(|exc| exc.marked = None);
             return found;
         }
         let mut found = Vec::new();
@@ -228,13 +275,24 @@ impl<'a> Raised<'a> {
             Kind::Unclear | Kind::Template(_) => found,
             Kind::Library(works) => {
                 for (_, work) in works {
-                    self.work(work, manager).into_iter().for_each(|exc| add(&mut found, exc));
+                    self.work(work, manager)
+                        .into_iter()
+                        .for_each(|exc| add(&mut found, exc));
                 }
                 found
             }
-            Kind::Body { body, proxied, proxy, handed } => {
+            Kind::Body {
+                body,
+                proxied,
+                proxy,
+                handed,
+            } => {
                 let bound = self.inside(flow, at, body, handed, bound);
-                let inside = if proxy.attribute().is_some() { self.facts.manager(proxy) } else { manager.clone() };
+                let inside = if proxy.attribute().is_some() {
+                    self.facts.manager(proxy)
+                } else {
+                    manager.clone()
+                };
                 let mut inner = self.leaving(body, &bound, &inside).to_vec();
                 found.into_iter().for_each(|exc| add(&mut inner, exc));
                 if *proxied && targets::annotated(body, targets::REPOSITORY) {
@@ -251,7 +309,12 @@ impl<'a> Raised<'a> {
 fn translate(exc: &mut Exc) {
     if exc.kind.ends_with("/persistence/PersistenceException") {
         let (marked, at, direct) = (exc.marked.take(), exc.at.take(), exc.direct);
-        *exc = Exc { marked, at, direct, ..Exc::from_library(DATA, DATA) };
+        *exc = Exc {
+            marked,
+            at,
+            direct,
+            ..Exc::from_library(DATA, DATA)
+        };
     } else if &*exc.kind == RUNTIME {
         exc.known = exceptions::Known::AtLeast;
     }

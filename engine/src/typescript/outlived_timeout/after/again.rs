@@ -7,7 +7,9 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::ForStatementInit;
 
 /// Calls that take the next item of a list.
-const TAKING: [&str; 9] = ["shift", "pop", "splice", "next", "dequeue", "take", "read", "poll", "receive"];
+const TAKING: [&str; 9] = [
+    "shift", "pop", "splice", "next", "dequeue", "take", "read", "poll", "receive",
+];
 const MAX_NAMES: usize = 60;
 
 impl<'w> Follow<'_, 'w> {
@@ -20,7 +22,10 @@ impl<'w> Follow<'_, 'w> {
 
     /// The loop around `at` in the same function, when each of its turns does the same work until it succeeds.
     pub fn repeats(&self, at: At<'w>) -> Option<At<'w>> {
-        let around = at.ancestors().take_while(|above| !above.is_function()).find(|above| above.is_loop())?;
+        let around = at
+            .ancestors()
+            .take_while(|above| !above.is_function())
+            .find(|above| above.is_loop())?;
         let work = self.followed_in(at);
         self.world.is_retry(work, around).then_some(around)
     }
@@ -30,7 +35,9 @@ impl<'w> Follow<'_, 'w> {
         match at.kind() {
             AstKind::TryStatement(it) => {
                 let block = at.to(&*it.block);
-                let waits = block.own().filter(|inner| matches!(inner.kind(), AstKind::AwaitExpression(_)));
+                let waits = block
+                    .own()
+                    .filter(|inner| matches!(inner.kind(), AstKind::AwaitExpression(_)));
                 let mut inside = waits.filter(|wait| self.world.wait(wait.awaited()).is_some());
                 inside.next().unwrap_or(block)
             }
@@ -95,7 +102,10 @@ impl<'w> World<'w> {
     fn varies(&self, work: At<'w>, around: At<'w>) -> bool {
         let (mut open, mut seen) = (vec![work], Vec::<Name<'w>>::new());
         while let Some(code) = open.pop() {
-            if code.own().any(|at| matches!(at.kind(), AstKind::CallExpression(_)) && TAKING.contains(&at.called())) {
+            if code
+                .own()
+                .any(|at| matches!(at.kind(), AstKind::CallExpression(_)) && TAKING.contains(&at.called()))
+            {
                 return true;
             }
             for name in code.names() {
@@ -111,7 +121,10 @@ impl<'w> World<'w> {
                     let changes = |used: At<'w>| {
                         matches!(used.parent().kind(), AstKind::AssignmentExpression(it) if used.to(&it.left) == used)
                             || matches!(used.parent().kind(), AstKind::UpdateExpression(_))
-                            || used.up().member().is_some_and(|(_, name)| matches!(name, "push" | "unshift" | "set"))
+                            || used
+                                .up()
+                                .member()
+                                .is_some_and(|(_, name)| matches!(name, "push" | "unshift" | "set"))
                     };
                     if name.uses().into_iter().any(|used| around.holds(used) && changes(used)) {
                         return true;
@@ -141,7 +154,13 @@ impl<'w> World<'w> {
 
     /// A connection that each try takes anew is the same work.
     fn is_lent(&self, init: At<'w>) -> bool {
-        let taken = [Lib::PgConnection, Lib::MysqlConnection, Lib::TypeormRunner, Lib::PgClient, Lib::RedisClient];
+        let taken = [
+            Lib::PgConnection,
+            Lib::MysqlConnection,
+            Lib::TypeormRunner,
+            Lib::PgClient,
+            Lib::RedisClient,
+        ];
         self.thing(init).is_some_and(|thing| taken.contains(&thing.lib))
     }
 }

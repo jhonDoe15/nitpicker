@@ -7,7 +7,15 @@ use crate::java::effects::flow::program::{Program, is_abstract};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
-const SUMS: &[&str] = &["add", "subtract", "sum", "addExact", "subtractExact", "incrementExact", "decrementExact"];
+const SUMS: &[&str] = &[
+    "add",
+    "subtract",
+    "sum",
+    "addExact",
+    "subtractExact",
+    "incrementExact",
+    "decrementExact",
+];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Reached {
@@ -17,7 +25,10 @@ pub struct Reached {
 
 impl Reached {
     fn with(self, other: Reached) -> Reached {
-        Reached { sum: self.sum || other.sum, data: self.data || other.data }
+        Reached {
+            sum: self.sum || other.sum,
+            data: self.data || other.data,
+        }
     }
 }
 
@@ -45,11 +56,15 @@ fn adds(flow: &MethodFlow, index: usize) -> bool {
 }
 
 fn bodies_of_new_objects(program: &Program, flow: &MethodFlow) -> Vec<usize> {
-    let made = (0..flow.len()).filter_map(|index| match flow.insn(index).map(|insn| (insn.opcode, &insn.operand)) {
-        Some((NEW, Operand::Type(class))) => program.index.node(class),
-        _ => None,
-    });
-    made.flat_map(|class| program.bodies(class)).map(|body| body.id).collect()
+    let made = (0..flow.len()).filter_map(
+        |index| match flow.insn(index).map(|insn| (insn.opcode, &insn.operand)) {
+            Some((NEW, Operand::Type(class))) => program.index.node(class),
+            _ => None,
+        },
+    );
+    made.flat_map(|class| program.bodies(class))
+        .map(|body| body.id)
+        .collect()
 }
 
 impl Calls {
@@ -61,7 +76,10 @@ impl Calls {
             let uses = program.lambdas(&flow);
             let references = uses.iter().filter_map(|made| made.reference.clone());
             let own = (0..flow.len()).filter_map(|index| flow.call(index).cloned());
-            let mut reached = Reached { sum: (0..flow.len()).any(|index| adds(&flow, index)), data: false };
+            let mut reached = Reached {
+                sum: (0..flow.len()).any(|index| adds(&flow, index)),
+                data: false,
+            };
             for call in own.chain(references) {
                 reached.sum |= SUMS.contains(&&*call.name);
                 reached.data |= owners.of(&program.index, &call.owner).reads_or_stores();

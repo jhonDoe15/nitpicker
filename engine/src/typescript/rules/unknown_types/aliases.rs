@@ -16,8 +16,15 @@ impl<'s> Aliases<'_, '_, 's> {
     fn aliased_type(&self, reference: Node<'s>) -> Option<Node<'s>> {
         let name = reference.node("typeName").filter(|name| name.is("Identifier"))?;
         let symbol = self.scopes.variable_by_name(&name.name()?, name.start())?;
-        let definition = self.scopes.defs(symbol).into_iter().find(|definition| definition.kind == DefKind::Type)?;
-        let declaration = definition.node.is("TSTypeAliasDeclaration").then_some(definition.node)?;
+        let definition = self
+            .scopes
+            .defs(symbol)
+            .into_iter()
+            .find(|definition| definition.kind == DefKind::Type)?;
+        let declaration = definition
+            .node
+            .is("TSTypeAliasDeclaration")
+            .then_some(definition.node)?;
         if declaration.node("typeParameters").is_some() {
             return None;
         }
@@ -25,13 +32,17 @@ impl<'s> Aliases<'_, '_, 's> {
     }
 
     fn imported_has_unknown(&self, reference: Node<'s>) -> bool {
-        let Some(name) = reference.node("typeName") else { return false };
+        let Some(name) = reference.node("typeName") else {
+            return false;
+        };
         let name_kind = match name.kind() {
             "Identifier" => kind::IDENTIFIER,
             "TSQualifiedName" => kind::QUALIFIED_NAME,
             _ => return false,
         };
-        self.types.borrow_mut().alias_has_unknown(name_kind, name.start(), name.end())
+        self.types
+            .borrow_mut()
+            .alias_has_unknown(name_kind, name.start(), name.end())
     }
 
     pub fn references_unknown(&self, reference: Node<'s>) -> bool {
@@ -58,7 +69,12 @@ impl<'s> Aliases<'_, '_, 's> {
             {
                 return true;
             }
-            pending.extend(current.children().into_iter().filter(|child| !child.is("TSTypeParameterDeclaration")));
+            pending.extend(
+                current
+                    .children()
+                    .into_iter()
+                    .filter(|child| !child.is("TSTypeParameterDeclaration")),
+            );
             pending.extend(local);
         }
         false

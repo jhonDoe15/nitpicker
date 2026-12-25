@@ -16,12 +16,25 @@ pub struct Method {
 }
 
 pub enum Event {
-    TryCatch { start: usize, end: usize, handler: usize, caught: Option<String> },
+    TryCatch {
+        start: usize,
+        end: usize,
+        handler: usize,
+        caught: Option<String>,
+    },
     Label(usize),
     Line(usize, usize),
-    Invoke { opcode: u8, owner: String, name: String, descriptor: String },
+    Invoke {
+        opcode: u8,
+        owner: String,
+        name: String,
+        descriptor: String,
+    },
     /// An `invokedynamic`: its bootstrap method's class and the second bootstrap argument when it is a method handle.
-    Dynamic { bootstrap: String, handle: Option<(String, String, String)> },
+    Dynamic {
+        bootstrap: String,
+        handle: Option<(String, String, String)>,
+    },
     InstanceOf(String),
     Op(u8),
 }
@@ -79,7 +92,10 @@ fn events(code: &Code) -> Vec<Event> {
                         }
                         _ => None,
                     };
-                    Event::Dynamic { bootstrap: dotted(&call.bootstrap.member.owner), handle: target }
+                    Event::Dynamic {
+                        bootstrap: dotted(&call.bootstrap.member.owner),
+                        handle: target,
+                    }
                 }
                 Operand::Type(kind) if insn.opcode == INSTANCEOF => Event::InstanceOf(dotted(kind)),
                 _ => Event::Op(insn.opcode),

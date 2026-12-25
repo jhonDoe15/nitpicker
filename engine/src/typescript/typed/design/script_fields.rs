@@ -1,6 +1,9 @@
 //! Members a JavaScript file gives a class outside the usual `this.total = 0` of a constructor, in the few
 //! forms the Node check and TypeScript 7 read differently. The Node check judges a project that has one.
-use super::syntax::{T, accessed_name, enclosing_closure, expression, heritage_clauses, is_access, is_class_like, is_named, is_plain_assignment, own_text, this_owner, unwrap};
+use super::syntax::{
+    T, accessed_name, enclosing_closure, expression, heritage_clauses, is_access, is_class_like, is_named,
+    is_plain_assignment, own_text, this_owner, unwrap,
+};
 use super::{At, Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::{kind as K, type_flags};
@@ -12,45 +15,70 @@ fn enclosing_class(t: T, node: u32) -> Option<u32> {
 
 /// The member an assignment writes: `this.total` in `this.total = 0`.
 fn written_member(t: T, assignment: u32) -> Option<u32> {
-    t.child(assignment, "left").filter(|member| is_plain_assignment(t, *member) && is_access(t.kind(*member)))
+    t.child(assignment, "left")
+        .filter(|member| is_plain_assignment(t, *member) && is_access(t.kind(*member)))
 }
 
 /// The class an assignment such as `this.total = 0` stands in, with the member it writes.
 pub fn field_of_class(t: T, assignment: u32) -> Option<(u32, u32)> {
-    let member = written_member(t, assignment).filter(|member| expression(t, *member).is_some_and(|object| t.kind(object) == K::THIS_KEYWORD))?;
+    let member = written_member(t, assignment)
+        .filter(|member| expression(t, *member).is_some_and(|object| t.kind(object) == K::THIS_KEYWORD))?;
     Some((enclosing_class(t, assignment)?, member))
 }
 
 /// `const self = this; self.total = 0`: a field of the class or function in the Node check only.
 fn renames_this(t: T, declaration: u32) -> bool {
-    let is_this = t.child(declaration, "initializer").is_some_and(|value| t.kind(unwrap(t, value)) == K::THIS_KEYWORD);
+    let is_this = t
+        .child(declaration, "initializer")
+        .is_some_and(|value| t.kind(unwrap(t, value)) == K::THIS_KEYWORD);
     let name = t.child(declaration, "name").filter(|_| is_this);
-    let (Some(name), Some(place)) = (name.map(|name| own_text(t, name)), enclosing_closure(t, declaration)) else { return false };
-    let writes = |node: u32| written_member(t, node).and_then(|member| expression(t, member)).is_some_and(|object| is_named(t, object, &name));
-    (declaration..t.count()).take_while(|node| t.pos(*node) < t.end(place)).any(|node| writes(node) && enclosing_closure(t, node) == Some(place))
+    let (Some(name), Some(place)) = (name.map(|name| own_text(t, name)), enclosing_closure(t, declaration)) else {
+        return false;
+    };
+    let writes = |node: u32| {
+        written_member(t, node)
+            .and_then(|member| expression(t, member))
+            .is_some_and(|object| is_named(t, object, &name))
+    };
+    (declaration..t.count())
+        .take_while(|node| t.pos(*node) < t.end(place))
+        .any(|node| writes(node) && enclosing_closure(t, node) == Some(place))
 }
 
 /// `this[KEY] = 0` where the compiler knows the one key: the compilers name the field differently.
 fn has_known_key(cx: &mut Cx, t: T, file: u32, member: u32) -> Found<bool> {
-    let key = t.child(member, "argumentExpression").filter(|key| matches!(t.kind(*key), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION | K::ELEMENT_ACCESS_EXPRESSION));
+    let key = t.child(member, "argumentExpression").filter(|key| {
+        matches!(
+            t.kind(*key),
+            K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION | K::ELEMENT_ACCESS_EXPRESSION
+        )
+    });
     let Some(key) = key else { return Ok(false) };
     let known = type_flags::STRING_OR_NUMBER_LITERAL_OR_UNIQUE | type_flags::ENUM_LITERAL;
-    Ok(cx.type_at(At { file, node: key })?.is_some_and(|kind| kind.flags & known != 0))
+    Ok(cx
+        .type_at(At { file, node: key })?
+        .is_some_and(|kind| kind.flags & known != 0))
 }
 
 /// `Cart.prototype.total = 0` or `Cart.prototype = {}`.
 fn writes_prototype(t: T, assignment: u32) -> bool {
     let is_prototype = |node: u32| accessed_name(t, node).as_deref() == Some("prototype");
-    written_member(t, assignment).is_some_and(|member| is_prototype(member) || expression(t, member).is_some_and(|object| is_prototype(unwrap(t, object))))
+    written_member(t, assignment).is_some_and(|member| {
+        is_prototype(member) || expression(t, member).is_some_and(|object| is_prototype(unwrap(t, object)))
+    })
 }
 
 /// `function Cart() { this.total = 0; }`: TypeScript 7 does not know what `new Cart()` makes.
 fn fills_function(t: T, assignment: u32) -> bool {
     let is_this = |member: &u32| expression(t, *member).is_some_and(|object| t.kind(object) == K::THIS_KEYWORD);
-    let owner = written_member(t, assignment).filter(is_this).and_then(|member| this_owner(t, member));
+    let owner = written_member(t, assignment)
+        .filter(is_this)
+        .and_then(|member| this_owner(t, member));
     owner.is_some_and(|owner| match t.kind(owner) {
         K::FUNCTION_DECLARATION => true,
-        K::FUNCTION_EXPRESSION => t.parent(owner).is_some_and(|holder| matches!(t.kind(holder), K::VARIABLE_DECLARATION | K::BINARY_EXPRESSION)),
+        K::FUNCTION_EXPRESSION => t
+            .parent(owner)
+            .is_some_and(|holder| matches!(t.kind(holder), K::VARIABLE_DECLARATION | K::BINARY_EXPRESSION)),
         _ => false,
     })
 }
@@ -62,15 +90,37 @@ fn is_in_constructor(t: T, node: u32) -> bool {
 /// A method that assigns a field the class inherits: a field of its own in TypeScript 7 only.
 fn assigns_inherited(cx: &mut Cx, t: T, file: u32, class: u32) -> Found<bool> {
     let end = t.end(class);
-    let fields = (class..t.count()).take_while(|node| t.pos(*node) < end).filter_map(|node| field_of_class(t, node).filter(|(owner, _)| *owner == class).map(|(_, member)| (node, member)));
-    let assigned: Vec<(u32, String)> = fields.filter_map(|(node, member)| accessed_name(t, member).map(|name| (node, name))).collect();
-    let own: HashSet<String> = t.listed(class, "members").into_iter().filter_map(|member| t.child(member, "name")).map(|name| own_text(t, name)).collect();
+    let fields = (class..t.count())
+        .take_while(|node| t.pos(*node) < end)
+        .filter_map(|node| {
+            field_of_class(t, node)
+                .filter(|(owner, _)| *owner == class)
+                .map(|(_, member)| (node, member))
+        });
+    let assigned: Vec<(u32, String)> = fields
+        .filter_map(|(node, member)| accessed_name(t, member).map(|name| (node, name)))
+        .collect();
+    let own: HashSet<String> = t
+        .listed(class, "members")
+        .into_iter()
+        .filter_map(|member| t.child(member, "name"))
+        .map(|name| own_text(t, name))
+        .collect();
     if assigned.is_empty() {
         return Ok(false);
     }
-    for clause in heritage_clauses(t, class).into_iter().filter(|(implements, _)| !implements).flat_map(|(_, types)| types) {
-        let Some(kind) = cx.type_at(At { file, node: clause })? else { continue };
-        for (_, name) in assigned.iter().filter(|(node, name)| !own.contains(name) && !is_in_constructor(t, *node)) {
+    for clause in heritage_clauses(t, class)
+        .into_iter()
+        .filter(|(implements, _)| !implements)
+        .flat_map(|(_, types)| types)
+    {
+        let Some(kind) = cx.type_at(At { file, node: clause })? else {
+            continue;
+        };
+        for (_, name) in assigned
+            .iter()
+            .filter(|(node, name)| !own.contains(name) && !is_in_constructor(t, *node))
+        {
             if cx.has_property(&kind, name)? {
                 return Ok(true);
             }
@@ -81,13 +131,19 @@ fn assigns_inherited(cx: &mut Cx, t: T, file: u32, class: u32) -> Found<bool> {
 
 /// `this.total = void 0`, which declares no field in the JavaScript compiler.
 fn assigns_nothing(t: T, assignment: u32) -> bool {
-    t.child(assignment, "right").is_some_and(|value| t.kind(value) == K::VOID_EXPRESSION)
+    t.child(assignment, "right")
+        .is_some_and(|value| t.kind(value) == K::VOID_EXPRESSION)
 }
 
 /// `/** @type {number} */ this.total;`, a member that TypeScript 7 sometimes leaves out.
 fn only_names_field(t: T, tag: u32) -> bool {
-    let statement = t.parent(tag).and_then(|comment| t.parent(comment)).filter(|host| t.kind(*host) == K::EXPRESSION_STATEMENT);
-    statement.and_then(|statement| expression(t, statement)).is_some_and(|member| is_access(t.kind(member)))
+    let statement = t
+        .parent(tag)
+        .and_then(|comment| t.parent(comment))
+        .filter(|host| t.kind(*host) == K::EXPRESSION_STATEMENT);
+    statement
+        .and_then(|statement| expression(t, statement))
+        .is_some_and(|member| is_access(t.kind(member)))
 }
 
 /// Whether the compilers read a class, or a constructor function, of the script differently.

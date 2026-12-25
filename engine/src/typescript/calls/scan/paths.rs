@@ -28,7 +28,11 @@ fn called_name<'e>(call: &'e CallExpression) -> &'e str {
 }
 
 fn beside(path: String) -> String {
-    if path.starts_with(['.', '/', '*']) { path } else { format!("./{path}") }
+    if path.starts_with(['.', '/', '*']) {
+        path
+    } else {
+        format!("./{path}")
+    }
 }
 
 /// The path of `new URL(path, import.meta.url)`.
@@ -54,9 +58,16 @@ fn computed(site: &Site, call: &CallExpression, depth: usize) -> Option<String> 
     let first = given(&call.arguments, 0);
     match called_name(call) {
         "join" | "resolve" if call.arguments.len() > 1 => {
-            let part = |part: &Argument| part.as_expression().map_or(ANY.to_string(), |part| pattern(site, part, depth + 1));
+            let part = |part: &Argument| {
+                part.as_expression()
+                    .map_or(ANY.to_string(), |part| pattern(site, part, depth + 1))
+            };
             let whole = call.arguments.iter().map(part).collect::<Vec<_>>().join("/");
-            Some(if whole.starts_with(['.', '/', '*']) { whole } else { format!("/{whole}") })
+            Some(if whole.starts_with(['.', '/', '*']) {
+                whole
+            } else {
+                format!("/{whole}")
+            })
         }
         "dirname" => {
             let file = first?;
@@ -111,26 +122,33 @@ fn paths(site: &Site, value: &Expression, depth: usize) -> Vec<String> {
     let value = value.get_inner_expression();
     match value {
         _ if depth > DEEPEST => Vec::new(),
-        Expression::ConditionalExpression(either) => {
-            [paths(site, &either.consequent, depth + 1), paths(site, &either.alternate, depth + 1)].concat()
-        }
-        Expression::LogicalExpression(either) => {
-            [paths(site, &either.left, depth + 1), paths(site, &either.right, depth + 1)].concat()
-        }
+        Expression::ConditionalExpression(either) => [
+            paths(site, &either.consequent, depth + 1),
+            paths(site, &either.alternate, depth + 1),
+        ]
+        .concat(),
+        Expression::LogicalExpression(either) => [
+            paths(site, &either.left, depth + 1),
+            paths(site, &either.right, depth + 1),
+        ]
+        .concat(),
         Expression::ArrayExpression(list) => {
             let listed = list.elements.iter().filter_map(|element| element.as_expression());
             listed.flat_map(|element| paths(site, element, depth + 1)).collect()
         }
-        Expression::Identifier(_) => {
-            site.given(value).map(|value| paths(site, value, depth + 1)).unwrap_or_default()
-        }
+        Expression::Identifier(_) => site
+            .given(value)
+            .map(|value| paths(site, value, depth + 1))
+            .unwrap_or_default(),
         _ => vec![pattern(site, value, depth)],
     }
 }
 
 pub(super) fn imported(site: &Site, source: &Expression) -> Vec<String> {
     let mut found = paths(site, source, 0);
-    found.iter_mut().for_each(|path| path.truncate(path.find('?').unwrap_or(path.len())));
+    found
+        .iter_mut()
+        .for_each(|path| path.truncate(path.find('?').unwrap_or(path.len())));
     found
 }
 
@@ -162,18 +180,25 @@ fn makes_require(value: &Expression) -> bool {
 }
 
 pub(super) fn called(site: &Site, call: &CallExpression) -> Vec<String> {
-    let Some(source) = given(&call.arguments, 0) else { return Vec::new() };
+    let Some(source) = given(&call.arguments, 0) else {
+        return Vec::new();
+    };
     match &call.callee {
         Expression::Identifier(id) if id.name == "require" => imported(site, source),
         callee if makes_require(callee) || site.given(callee).is_some_and(makes_require) => imported(site, source),
         Expression::StaticMemberExpression(member) => match (&member.object, member.property.name.as_str()) {
             (Expression::ImportMeta(_), name) if name.starts_with("glob") => {
                 let globs = paths(site, source, 0);
-                globs.iter().filter(|glob| !glob.starts_with('!')).map(|glob| plain_glob(glob)).collect()
+                globs
+                    .iter()
+                    .filter(|glob| !glob.starts_with('!'))
+                    .map(|glob| plain_glob(glob))
+                    .collect()
             }
-            (Expression::Identifier(id), "context") if id.name == "require" => {
-                paths(site, source, 0).iter().map(|folder| format!("{}/*", folder.trim_end_matches('/'))).collect()
-            }
+            (Expression::Identifier(id), "context") if id.name == "require" => paths(site, source, 0)
+                .iter()
+                .map(|folder| format!("{}/*", folder.trim_end_matches('/')))
+                .collect(),
             (_, "requireActual" | "importActual") => imported(site, source),
             _ => Vec::new(),
         },

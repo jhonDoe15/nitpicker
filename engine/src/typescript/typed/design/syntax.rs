@@ -30,7 +30,14 @@ pub fn is_type_node(kind: u32) -> bool {
 }
 
 pub fn is_wrapper(kind: u32) -> bool {
-    matches!(kind, K::PARENTHESIZED_EXPRESSION | K::NON_NULL_EXPRESSION | K::AS_EXPRESSION | K::SATISFIES_EXPRESSION | K::TYPE_ASSERTION_EXPRESSION)
+    matches!(
+        kind,
+        K::PARENTHESIZED_EXPRESSION
+            | K::NON_NULL_EXPRESSION
+            | K::AS_EXPRESSION
+            | K::SATISFIES_EXPRESSION
+            | K::TYPE_ASSERTION_EXPRESSION
+    )
 }
 
 pub fn expression(t: T, node: u32) -> Option<u32> {
@@ -71,7 +78,16 @@ pub fn text(t: T, node: u32) -> String {
 }
 
 pub fn is_closure(kind: u32) -> bool {
-    matches!(kind, K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION | K::FUNCTION_DECLARATION | K::METHOD_DECLARATION | K::CONSTRUCTOR | K::GET_ACCESSOR | K::SET_ACCESSOR)
+    matches!(
+        kind,
+        K::ARROW_FUNCTION
+            | K::FUNCTION_EXPRESSION
+            | K::FUNCTION_DECLARATION
+            | K::METHOD_DECLARATION
+            | K::CONSTRUCTOR
+            | K::GET_ACCESSOR
+            | K::SET_ACCESSOR
+    )
 }
 
 pub fn is_class_like(kind: u32) -> bool {
@@ -94,14 +110,23 @@ pub fn depth_first(root: u32, mut children: impl FnMut(u32) -> Vec<u32>) -> Vec<
 }
 
 pub fn descendants(t: T, root: u32) -> Vec<u32> {
-    depth_first(root, |node| children_of(t, node)).into_iter().skip(1).collect()
+    depth_first(root, |node| children_of(t, node))
+        .into_iter()
+        .skip(1)
+        .collect()
 }
 
 pub fn outside_closures(t: T, root: u32) -> Vec<u32> {
-    depth_first(root, |node| if node != root && is_closure(t.kind(node)) { Vec::new() } else { children_of(t, node) })
-        .into_iter()
-        .filter(|node| *node != root && !is_closure(t.kind(*node)))
-        .collect()
+    depth_first(root, |node| {
+        if node != root && is_closure(t.kind(node)) {
+            Vec::new()
+        } else {
+            children_of(t, node)
+        }
+    })
+    .into_iter()
+    .filter(|node| *node != root && !is_closure(t.kind(*node)))
+    .collect()
 }
 
 pub fn is_assignment_operator(kind: u32) -> bool {
@@ -123,13 +148,18 @@ pub fn is_assignment_operator(kind: u32) -> bool {
 }
 
 pub fn operator_token(t: T, binary: u32) -> u32 {
-    t.child(binary, "operatorToken").map_or(K::UNKNOWN, |token| t.kind(token))
+    t.child(binary, "operatorToken")
+        .map_or(K::UNKNOWN, |token| t.kind(token))
 }
 
 /// The operator of a prefix or postfix expression.
 pub fn unary_operator(t: T, node: u32) -> u32 {
     if t.kind(node) == K::POSTFIX_UNARY_EXPRESSION {
-        return if t.data_bit(node, 24) { K::MINUS_MINUS_TOKEN } else { K::PLUS_PLUS_TOKEN };
+        return if t.data_bit(node, 24) {
+            K::MINUS_MINUS_TOKEN
+        } else {
+            K::PLUS_PLUS_TOKEN
+        };
     }
     match t.data_bits(node, 24, 7) {
         1 => K::MINUS_TOKEN,
@@ -142,7 +172,8 @@ pub fn unary_operator(t: T, node: u32) -> u32 {
 }
 
 pub fn is_step(t: T, node: u32) -> bool {
-    matches!(t.kind(node), K::PREFIX_UNARY_EXPRESSION | K::POSTFIX_UNARY_EXPRESSION) && matches!(unary_operator(t, node), K::PLUS_PLUS_TOKEN | K::MINUS_MINUS_TOKEN)
+    matches!(t.kind(node), K::PREFIX_UNARY_EXPRESSION | K::POSTFIX_UNARY_EXPRESSION)
+        && matches!(unary_operator(t, node), K::PLUS_PLUS_TOKEN | K::MINUS_MINUS_TOKEN)
 }
 
 pub fn is_write(t: T, node: u32) -> bool {
@@ -154,7 +185,11 @@ pub fn is_write(t: T, node: u32) -> bool {
 }
 
 pub fn is_plain_assignment(t: T, node: u32) -> bool {
-    t.parent(node).is_some_and(|parent| t.kind(parent) == K::BINARY_EXPRESSION && t.child(parent, "left") == Some(node) && operator_token(t, parent) == K::EQUALS_TOKEN)
+    t.parent(node).is_some_and(|parent| {
+        t.kind(parent) == K::BINARY_EXPRESSION
+            && t.child(parent, "left") == Some(node)
+            && operator_token(t, parent) == K::EQUALS_TOKEN
+    })
 }
 
 pub fn enclosing_closure(t: T, node: u32) -> Option<u32> {
@@ -182,7 +217,10 @@ pub fn name_of(t: T, node: u32) -> Option<u32> {
 pub fn member_name(t: T, node: u32) -> Option<String> {
     let name = name_of(t, node)?;
     if t.kind(name) == K::COMPUTED_PROPERTY_NAME {
-        return Some(format!("[{}]", expression(t, name).map(|inner| text(t, inner)).unwrap_or_default()));
+        return Some(format!(
+            "[{}]",
+            expression(t, name).map(|inner| text(t, inner)).unwrap_or_default()
+        ));
     }
     Some(text(t, name))
 }
@@ -201,13 +239,17 @@ pub fn is_named(t: T, node: u32, name: &str) -> bool {
 
 pub fn static_name(t: T, node: u32) -> Option<String> {
     let kind = t.kind(node);
-    (matches!(kind, K::IDENTIFIER | K::PRIVATE_IDENTIFIER | K::NUMERIC_LITERAL) || is_string_literal_like(kind)).then(|| own_text(t, node))
+    (matches!(kind, K::IDENTIFIER | K::PRIVATE_IDENTIFIER | K::NUMERIC_LITERAL) || is_string_literal_like(kind))
+        .then(|| own_text(t, node))
 }
 
 pub fn accessed_name(t: T, node: u32) -> Option<String> {
     match t.kind(node) {
         K::PROPERTY_ACCESS_EXPRESSION => name_of(t, node).map(|name| own_text(t, name)),
-        K::ELEMENT_ACCESS_EXPRESSION => t.child(node, "argumentExpression").filter(|argument| is_string_literal_like(t.kind(*argument))).map(|argument| own_text(t, argument)),
+        K::ELEMENT_ACCESS_EXPRESSION => t
+            .child(node, "argumentExpression")
+            .filter(|argument| is_string_literal_like(t.kind(*argument)))
+            .map(|argument| own_text(t, argument)),
         _ => None,
     }
 }
@@ -221,11 +263,19 @@ pub fn heritage_clauses(t: T, node: u32) -> Vec<(bool, Vec<u32>)> {
     if !(is_class_like(t.kind(node)) || t.kind(node) == K::INTERFACE_DECLARATION) {
         return Vec::new();
     }
-    t.listed(node, "heritageClauses").into_iter().map(|clause| (t.data_bit(clause, 24), t.listed(clause, "types"))).collect()
+    t.listed(node, "heritageClauses")
+        .into_iter()
+        .map(|clause| (t.data_bit(clause, 24), t.listed(clause, "types")))
+        .collect()
 }
 
 pub fn declared_type_of(t: T, declaration: u32) -> Option<u32> {
-    matches!(t.kind(declaration), K::PARAMETER | K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION | K::PROPERTY_SIGNATURE).then(|| t.child(declaration, "type")).flatten()
+    matches!(
+        t.kind(declaration),
+        K::PARAMETER | K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION | K::PROPERTY_SIGNATURE
+    )
+    .then(|| t.child(declaration, "type"))
+    .flatten()
 }
 
 pub fn is_function_expression(kind: u32) -> bool {
@@ -243,7 +293,12 @@ pub fn wrapped_function(t: T, node: Option<u32>) -> Option<u32> {
         let inner = (t.kind(current) == K::CALL_EXPRESSION)
             .then(|| expression(t, current))
             .flatten()
-            .filter(|callee| matches!(t.node_text(*callee), "memo" | "forwardRef" | "React.memo" | "React.forwardRef"))
+            .filter(|callee| {
+                matches!(
+                    t.node_text(*callee),
+                    "memo" | "forwardRef" | "React.memo" | "React.forwardRef"
+                )
+            })
             .and_then(|_| t.listed(current, "arguments").first().copied());
         match inner {
             Some(argument) => current = unwrap(t, argument),
@@ -258,14 +313,18 @@ pub fn has_modifier(t: T, node: u32, kind: u32) -> bool {
 }
 
 pub fn is_hidden(t: T, member: u32) -> bool {
-    name_of(t, member).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || t.has_effective_modifier(member, K::PRIVATE_KEYWORD) || t.has_effective_modifier(member, K::PROTECTED_KEYWORD)
+    name_of(t, member).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER)
+        || t.has_effective_modifier(member, K::PRIVATE_KEYWORD)
+        || t.has_effective_modifier(member, K::PROTECTED_KEYWORD)
 }
 
 /// Parameters without a leading `this`.
 pub fn declared_parameters(t: T, node: u32) -> Vec<u32> {
     t.listed(node, "parameters")
         .into_iter()
-        .filter(|parameter| !name_of(t, *parameter).is_some_and(|name| t.kind(name) == K::IDENTIFIER && own_text(t, name) == "this"))
+        .filter(|parameter| {
+            !name_of(t, *parameter).is_some_and(|name| t.kind(name) == K::IDENTIFIER && own_text(t, name) == "this")
+        })
         .collect()
 }
 
@@ -276,5 +335,9 @@ pub fn is_statement(kind: u32) -> bool {
 /// The name a heritage type reference names: the last part of a qualified name.
 pub fn type_name(table: T, reference: u32) -> Option<u32> {
     let name = table.child(reference, "typeName")?;
-    if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) }
+    if table.kind(name) == K::QUALIFIED_NAME {
+        table.child(name, "right")
+    } else {
+        Some(name)
+    }
 }

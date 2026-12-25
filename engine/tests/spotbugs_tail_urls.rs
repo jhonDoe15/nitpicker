@@ -15,14 +15,20 @@ fn analyze(name: &str, source: &str) -> BTreeSet<(String, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("DMI_")))
-        .map(|finding| (finding["rule"].as_str().expect("rule").to_string(), finding["line"].as_u64().expect("line")))
+        .map(|finding| {
+            (
+                finding["rule"].as_str().expect("rule").to_string(),
+                finding["line"].as_u64().expect("line"),
+            )
+        })
         .collect()
 }
 
@@ -56,6 +62,9 @@ public class X {
 }
 ";
     let found = analyze("real", source);
-    assert!(found.contains(&("DMI_BLOCKING_METHODS_ON_URL".to_string(), 6)), "{found:?}");
+    assert!(
+        found.contains(&("DMI_BLOCKING_METHODS_ON_URL".to_string(), 6)),
+        "{found:?}"
+    );
     assert!(found.contains(&("DMI_COLLECTION_OF_URLS".to_string(), 7)), "{found:?}");
 }

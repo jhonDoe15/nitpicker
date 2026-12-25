@@ -8,39 +8,140 @@ use crate::wording::verbs::Act;
 use crate::wording::{has_word, words};
 
 const ONCE: &[&str] = &[
-    "bucket", "collection", "index", "table", "queue", "branch", "pod", "namespace", "topic", "container", "network",
-    "volume", "stream", "consumer", "database", "keyspace", "schema", "folder", "directory", "subscription",
-    "deployment", "configmap", "partition",
+    "bucket",
+    "collection",
+    "index",
+    "table",
+    "queue",
+    "branch",
+    "pod",
+    "namespace",
+    "topic",
+    "container",
+    "network",
+    "volume",
+    "stream",
+    "consumer",
+    "database",
+    "keyspace",
+    "schema",
+    "folder",
+    "directory",
+    "subscription",
+    "deployment",
+    "configmap",
+    "partition",
 ];
 const BUILT: &[&str] = &[
-    "response", "error", "url", "client", "connection", "context", "instance", "element", "server", "page", "window",
-    "listener", "handler", "app", "provider", "pool", "engine", "runtime",
+    "response",
+    "error",
+    "url",
+    "client",
+    "connection",
+    "context",
+    "instance",
+    "element",
+    "server",
+    "page",
+    "window",
+    "listener",
+    "handler",
+    "app",
+    "provider",
+    "pool",
+    "engine",
+    "runtime",
 ];
 const ONE_TIME: &[&str] = &[
-    "session", "checkout", "code", "challenge", "nonce", "captcha", "fork", "visit", "multipart",
+    "session",
+    "checkout",
+    "code",
+    "challenge",
+    "nonce",
+    "captcha",
+    "fork",
+    "visit",
+    "multipart",
 ];
 const PLACEHOLDER: &[&str] = &[
-    "default", "empty", "initial", "fallback", "mock", "draft", "guest", "demo", "sample", "anonymous", "temporary",
-    "temp", "tmp", "dummy", "stub", "placeholder",
+    "default",
+    "empty",
+    "initial",
+    "fallback",
+    "mock",
+    "draft",
+    "guest",
+    "demo",
+    "sample",
+    "anonymous",
+    "temporary",
+    "temp",
+    "tmp",
+    "dummy",
+    "stub",
+    "placeholder",
 ];
-const TEXTS: &[&str] = &["message", "mail", "email", "notification", "reply", "text", "sms", "alert"];
+const TEXTS: &[&str] = &[
+    "message",
+    "mail",
+    "email",
+    "notification",
+    "reply",
+    "text",
+    "sms",
+    "alert",
+];
 const SENDING: &[&str] = &["send", "post", "charge", "notify"];
-const SHOWN: &[&str] = &["object", "page", "view", "json", "body", "card", "url", "content", "item"];
+const SHOWN: &[&str] = &[
+    "object", "page", "view", "json", "body", "card", "url", "content", "item",
+];
 const KNOWN: &[&str] = &["existing", "already", "exists", "duplicate", "exist"];
 const SENT: &[&str] = &["sent", "already", "delivered", "notified", "emailed"];
 const LIMITS: &[&str] = &[
-    "limit", "limits", "limited", "quota", "throttle", "throttled", "cooldown", "recent", "recently",
+    "limit",
+    "limits",
+    "limited",
+    "quota",
+    "throttle",
+    "throttled",
+    "cooldown",
+    "recent",
+    "recently",
 ];
 const LIMITED: &[&str] = &["too_many", "toomany", "rate limit", "rate_limit", "ratelimit", "429"];
 const HARMLESS: &[&str] = &[
-    "on conflict", "on_conflict", "do_nothing", "insert ignore", "insert or ignore", "insert or replace",
-    "insert_or_ignore", "replace into", "on duplicate key", "where not exists", "if not exists", "merge into",
-    "upsert", "if_not_exists", "or_create", "or_insert", "idempoten", "or_ignore", "or_merge", "or_update",
-    "or_replace", "or_get", "if_absent", "if_missing",
+    "on conflict",
+    "on_conflict",
+    "do_nothing",
+    "insert ignore",
+    "insert or ignore",
+    "insert or replace",
+    "insert_or_ignore",
+    "replace into",
+    "on duplicate key",
+    "where not exists",
+    "if not exists",
+    "merge into",
+    "upsert",
+    "if_not_exists",
+    "or_create",
+    "or_insert",
+    "idempoten",
+    "or_ignore",
+    "or_merge",
+    "or_update",
+    "or_replace",
+    "or_get",
+    "if_absent",
+    "if_missing",
 ];
 
 pub fn is_harmless(text: &str) -> bool {
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+    let text = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
     HARMLESS.iter().any(|sign| text.contains(sign))
 }
 
@@ -50,10 +151,16 @@ fn sends(called: &Called) -> bool {
 
 fn listed<'a>(given: &'a str) -> Vec<&'a str> {
     let open = given.trim_start_matches("rusqlite::").trim_start_matches("params!");
-    let inner = open.strip_prefix(['[', '(', '{']).and_then(|rest| rest.strip_suffix([']', ')', '}']));
+    let inner = open
+        .strip_prefix(['[', '(', '{'])
+        .and_then(|rest| rest.strip_suffix([']', ')', '}']));
     let Some(inner) = inner else { return vec![given] };
     let plain = |part: &'a str| part.trim_start_matches(['&', '*']).trim_end_matches(".clone()");
-    parts(inner).into_iter().map(plain).filter(|part| !part.is_empty()).collect()
+    parts(inner)
+        .into_iter()
+        .map(plain)
+        .filter(|part| !part.is_empty())
+        .collect()
 }
 
 impl Judge<'_, '_> {
@@ -77,11 +184,21 @@ impl Judge<'_, '_> {
                 ONCE.contains(&word.as_str()) || ONCE.contains(&one)
             })
         });
-        let table = [&called.table, &self.read.table].into_iter().flatten().any(|table| has_word(table, ONCE));
+        let table = [&called.table, &self.read.table]
+            .into_iter()
+            .flatten()
+            .any(|table| has_word(table, ONCE));
         let on = called.on.to_ascii_lowercase();
-        let is_object = ["object_store", "key_value", "kv", "api", "k8s"].iter().any(|name| on.ends_with(name));
-        let is_bucket = ["key_value", "object_store"].iter().any(|name| called.name.contains(name));
-        let is_cluster = called.given.iter().any(|given| given.contains("PostParams") || given == "pp");
+        let is_object = ["object_store", "key_value", "kv", "api", "k8s"]
+            .iter()
+            .any(|name| on.ends_with(name));
+        let is_bucket = ["key_value", "object_store"]
+            .iter()
+            .any(|name| called.name.contains(name));
+        let is_cluster = called
+            .given
+            .iter()
+            .any(|given| given.contains("PostParams") || given == "pp");
         !called.is_query() && (own || is_object || is_bucket || is_cluster) || table && !called.is_query()
     }
 
@@ -107,7 +224,10 @@ impl Judge<'_, '_> {
     }
 
     fn is_a_limit(&self, ran: &Ran) -> bool {
-        let answer = ran.because.map_or("", |because| self.text(because)).to_ascii_lowercase();
+        let answer = ran
+            .because
+            .map_or("", |because| self.text(because))
+            .to_ascii_lowercase();
         let sql = self.read.sql.as_deref().unwrap_or_default().to_ascii_lowercase();
         let is_recent = sql.contains("interval") && (sql.contains("now()") || sql.contains("current_timestamp"));
         is_recent || LIMITED.iter().any(|sign| answer.contains(sign)) || self.says(LIMITS)
@@ -123,7 +243,12 @@ impl Judge<'_, '_> {
                 return false;
             }
             let is_change = matches!(other.act, Some(Act::Store | Act::Patch));
-            let shares = || other.given.iter().any(|given| own.given.contains(given) && !key.contains(given));
+            let shares = || {
+                other
+                    .given
+                    .iter()
+                    .any(|given| own.given.contains(given) && !key.contains(given))
+            };
             let is_same_call = !own.is_query() && other.name == own.name && other.on == own.on;
             let is_same_thing = is_change && other.relation(own) != Relation::Different && shares();
             other.changes_a_store() && (is_same_call || is_same_thing)
@@ -138,24 +263,43 @@ impl Judge<'_, '_> {
         let is_after_let = called.sql.as_deref().is_some_and(is_harmless);
         let statement = called.is_query() && is_harmless(&self.statement(called.call));
         let is_keyed = self.read.is_primary_key_lookup(self.view)
-            || self.read.given.iter().any(|given| given == "id" && called.given.contains(given));
+            || self
+                .read
+                .given
+                .iter()
+                .any(|given| given == "id" && called.given.contains(given));
         let is_keyed = is_keyed || self.is_asked_by_id(called) || self.is_made_under_the_id_asked_for(called);
         let is_known = knows_duplicates(text) && !called.is_query() && text.contains("map_err");
         is_harmless(text) || is_harmless(&called.name) || is_after_let || statement || is_keyed || is_known
     }
 
     fn is_asked_by_id(&self, called: &Called) -> bool {
-        let (Some(read), Some(made)) = (&self.read.sql, &called.sql) else { return false };
+        let (Some(read), Some(made)) = (&self.read.sql, &called.sql) else {
+            return false;
+        };
         let bare = |sql: &str| sql.split_whitespace().collect::<String>().to_ascii_lowercase();
         let is_by_id = bare(read).contains("whereid=");
-        let gives_id = bare(made).split_once('(').is_some_and(|(_, columns)| columns.starts_with("id,"));
+        let gives_id = bare(made)
+            .split_once('(')
+            .is_some_and(|(_, columns)| columns.starts_with("id,"));
         let made: Vec<&str> = called.given.iter().skip(1).flat_map(|given| listed(given)).collect();
-        is_by_id && gives_id && self.read.given.iter().flat_map(|given| listed(given)).any(|one| made.contains(&one))
+        is_by_id
+            && gives_id
+            && self
+                .read
+                .given
+                .iter()
+                .flat_map(|given| listed(given))
+                .any(|one| made.contains(&one))
     }
 
     fn statement(&self, call: u32) -> String {
         let links = crate::rust::rules::per_item::queries::behind_locals(self.view, call);
-        links.into_iter().map(|link| self.view.text(link)).collect::<Vec<_>>().join(" ")
+        links
+            .into_iter()
+            .map(|link| self.view.text(link))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     fn is_read_again(&self, before: &[Event]) -> bool {

@@ -4,7 +4,13 @@ use crate::engine::source::{SourceFile, children, parent, walk};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-const PRESENCE_CALLS: &[&str] = &["ofNullable", "isNull", "nonNull", "requireNonNullElse", "requireNonNullElseGet"];
+const PRESENCE_CALLS: &[&str] = &[
+    "ofNullable",
+    "isNull",
+    "nonNull",
+    "requireNonNullElse",
+    "requireNonNullElseGet",
+];
 
 fn in_constructor(node: Node) -> bool {
     let mut current = parent(node);
@@ -34,14 +40,24 @@ pub fn tested<'f>(file: &'f SourceFile, body: Node) -> HashSet<&'f str> {
         }
         let tested: Vec<Node> = match node.kind() {
             "binary_expression" => {
-                let sides: Vec<Node> = ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).collect();
+                let sides: Vec<Node> = ["left", "right"]
+                    .iter()
+                    .filter_map(|side| node.child_by_field_name(side))
+                    .collect();
                 if !sides.iter().any(|side| side.kind() == "null_literal") {
                     return;
                 }
                 sides
             }
-            "method_invocation" if node.child_by_field_name("name").is_some_and(|name| PRESENCE_CALLS.contains(&file.text_of(name))) => {
-                node.child_by_field_name("arguments").and_then(|list| children(list).into_iter().find(|part| part.is_named())).into_iter().collect()
+            "method_invocation"
+                if node
+                    .child_by_field_name("name")
+                    .is_some_and(|name| PRESENCE_CALLS.contains(&file.text_of(name))) =>
+            {
+                node.child_by_field_name("arguments")
+                    .and_then(|list| children(list).into_iter().find(|part| part.is_named()))
+                    .into_iter()
+                    .collect()
             }
             _ => return,
         };

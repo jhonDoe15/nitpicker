@@ -39,8 +39,15 @@ pub(super) struct Watching<'a>(&'a Quiet);
 impl Quiet {
     pub(super) fn begin(&self) -> Call<'_> {
         if let Ok(mut state) = self.state.lock() {
-            if let Some(since) = state.last_left.take().filter(|_| crate::engine::settings::debugging("trace")) {
-                eprintln!("typed server: a call came after {} ms without one", since.elapsed().as_millis());
+            if let Some(since) = state
+                .last_left
+                .take()
+                .filter(|_| crate::engine::settings::debugging("trace"))
+            {
+                eprintln!(
+                    "typed server: a call came after {} ms without one",
+                    since.elapsed().as_millis()
+                );
             }
             state.running += 1;
             state.quiet_since = None;
@@ -60,7 +67,10 @@ impl Quiet {
     pub(super) fn watch(&self, grace: Duration, release: impl Fn()) {
         let Ok(mut state) = self.state.lock() else { return };
         while !state.ended {
-            let quiet_for = state.quiet_since.filter(|_| state.running == 0).map(|since| since.elapsed());
+            let quiet_for = state
+                .quiet_since
+                .filter(|_| state.running == 0)
+                .map(|since| since.elapsed());
             let wait = match quiet_for {
                 Some(quiet) if quiet >= grace => {
                     state.quiet_since = None;
@@ -73,7 +83,9 @@ impl Quiet {
                 Some(quiet) => grace - quiet,
                 None => NO_DEADLINE,
             };
-            let Ok((again, _)) = self.changed.wait_timeout(state, wait) else { return };
+            let Ok((again, _)) = self.changed.wait_timeout(state, wait) else {
+                return;
+            };
             state = again;
         }
     }
@@ -142,9 +154,13 @@ mod tests {
     #[test]
     fn does_not_release_before_a_call_or_while_one_runs() {
         let quiet = Quiet::default();
-        with_watch(&quiet, SOON, |released| assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err()));
+        with_watch(&quiet, SOON, |released| {
+            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err())
+        });
         let running = quiet.begin();
-        with_watch(&quiet, SOON, |released| assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err()));
+        with_watch(&quiet, SOON, |released| {
+            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err())
+        });
         drop(running);
     }
 

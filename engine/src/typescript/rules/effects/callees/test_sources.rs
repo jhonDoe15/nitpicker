@@ -7,8 +7,12 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-static TEST_PATH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)/|\.(?:test|spec)\.[^/]+$").unwrap());
+static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?:^|/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)/|\.(?:test|spec)\.[^/]+$",
+    )
+    .unwrap()
+});
 
 #[derive(Default)]
 pub struct TestSources {
@@ -31,7 +35,10 @@ impl TestSources {
         let mut lines = text.lines();
         let directory = lines.next()?.trim_end_matches('/');
         let directory = if directory.is_empty() { "/" } else { directory }.to_string();
-        let verdicts = lines.filter_map(|line| line.split_once('\t')).map(|(verdict, file)| (file.to_string(), verdict == "1")).collect();
+        let verdicts = lines
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(verdict, file)| (file.to_string(), verdict == "1"))
+            .collect();
         Some(TestSources { directory, verdicts })
     }
 

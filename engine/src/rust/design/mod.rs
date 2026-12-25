@@ -89,7 +89,12 @@ pub fn facts(files: &[Listed], tests: &TestModules) -> (Design, Vec<Value>) {
 
 fn decided(opened: &Opened) -> Design {
     let Opened { file, shown, model, .. } = opened;
-    let mut reader = Reader { file, shown, model, found: Design::default() };
+    let mut reader = Reader {
+        file,
+        shown,
+        model,
+        found: Design::default(),
+    };
     reader.items(file.tree.root_node());
     reader.found
 }
@@ -101,10 +106,16 @@ fn keep_known(design: &mut Design) {
         *declared.entry(found.id.clone()).or_default() += 1;
     }
     design.types.retain(|found| declared[&found.id] == 1);
-    let cases: HashMap<&str, &[String]> = design.types.iter().map(|found| (found.id.as_str(), found.cases.as_slice())).collect();
+    let cases: HashMap<&str, &[String]> = design
+        .types
+        .iter()
+        .map(|found| (found.id.as_str(), found.cases.as_slice()))
+        .collect();
     for callable in &mut design.callables {
         callable.decisions.retain(|decision| {
-            cases.get(decision.subject.as_str()).is_some_and(|known| decision.groups.iter().flatten().all(|variant| known.contains(variant)))
+            cases
+                .get(decision.subject.as_str())
+                .is_some_and(|known| decision.groups.iter().flatten().all(|variant| known.contains(variant)))
         });
     }
     design.callables.retain(|callable| !callable.decisions.is_empty());
@@ -143,15 +154,21 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn enumeration(&mut self, item: Node<'f>) {
-        let (Some(name), Some(body)) = (item.child_by_field_name("name"), item.child_by_field_name("body")) else { return };
-        let Some(id) = self.model.resolve_type(name, self.file.text_of(name)) else { return };
+        let (Some(name), Some(body)) = (item.child_by_field_name("name"), item.child_by_field_name("body")) else {
+            return;
+        };
+        let Some(id) = self.model.resolve_type(name, self.file.text_of(name)) else {
+            return;
+        };
         let cases = named_children(body)
             .into_iter()
             .filter(|variant| variant.kind() == "enum_variant")
             .filter_map(|variant| variant.child_by_field_name("name"))
             .map(|variant| self.file.text_of(variant).to_string())
             .collect();
-        let exported = named_children(item).iter().any(|child| child.kind() == "visibility_modifier" && self.file.text_of(*child) == "pub");
+        let exported = named_children(item)
+            .iter()
+            .any(|child| child.kind() == "visibility_modifier" && self.file.text_of(*child) == "pub");
         self.found.types.push(Type {
             id,
             file: self.shown.to_string(),
@@ -164,7 +181,9 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn function(&mut self, item: Node<'f>) {
-        let Some(body) = item.child_by_field_name("body") else { return };
+        let Some(body) = item.child_by_field_name("body") else {
+            return;
+        };
         let mut decisions = Vec::new();
         walk(body, |node| match node.kind() {
             "match_expression" if !self.test_only(node) => self.matched(node, &mut decisions),
@@ -180,14 +199,28 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn matched(&self, node: Node<'f>, decisions: &mut Vec<Decision>) {
-        let Some(body) = node.child_by_field_name("body") else { return };
+        let Some(body) = node.child_by_field_name("body") else {
+            return;
+        };
         let mut groups: Vec<(String, Vec<String>)> = Vec::new();
         let mut selects = false;
         for arm in named_children(body).into_iter().filter(|arm| arm.kind() == "match_arm") {
-            let Some(value) = arm.child_by_field_name("value").filter(|value| !self.test_only(arm) && !self.idle(*value)) else { continue };
+            let Some(value) = arm
+                .child_by_field_name("value")
+                .filter(|value| !self.test_only(arm) && !self.idle(*value))
+            else {
+                continue;
+            };
             selects |= !patterns::is_yes_or_no(value);
-            let Some(pattern) = arm.child_by_field_name("pattern").filter(|pattern| pattern.child_by_field_name("condition").is_none()) else { continue };
-            let Some(pattern) = named_children(pattern).into_iter().next() else { continue };
+            let Some(pattern) = arm
+                .child_by_field_name("pattern")
+                .filter(|pattern| pattern.child_by_field_name("condition").is_none())
+            else {
+                continue;
+            };
+            let Some(pattern) = named_children(pattern).into_iter().next() else {
+                continue;
+            };
             groups.extend(patterns::alternatives(&self.file.text, pattern).and_then(|found| self.group(node, found)));
         }
         record(node, groups, selects, decisions);
@@ -198,7 +231,11 @@ impl<'f> Reader<'_, 'f> {
         std::iter::successors(Some(node), |inner| parent(*inner))
             .take_while(|inner| inner.kind() != "function_item")
             .any(|inner| {
-                let own: Vec<&str> = named_children(inner).into_iter().filter(|child| child.kind() == "attribute_item").map(|child| self.file.text_of(child)).collect();
+                let own: Vec<&str> = named_children(inner)
+                    .into_iter()
+                    .filter(|child| child.kind() == "attribute_item")
+                    .map(|child| self.file.text_of(child))
+                    .collect();
                 is_test(&attributes(self.file, inner)) || (inner.kind() == "match_arm" && is_test(&own))
             })
     }
@@ -208,20 +245,32 @@ impl<'f> Reader<'_, 'f> {
         std::iter::successors(Some(at), |inner| parent(*inner))
             .filter(|inner| inner.kind() == "block")
             .flat_map(named_children)
-            .any(|item| item.child_by_field_name("name").is_some_and(|found| self.file.text_of(found) == name))
+            .any(|item| {
+                item.child_by_field_name("name")
+                    .is_some_and(|found| self.file.text_of(found) == name)
+            })
     }
 
     /// `()`, `{}` or a panic.
     fn idle(&self, value: Node<'f>) -> bool {
-        let inside = named_children(value).into_iter().filter(|child| !child.kind().ends_with("comment")).collect::<Vec<_>>();
+        let inside = named_children(value)
+            .into_iter()
+            .filter(|child| !child.kind().ends_with("comment"))
+            .collect::<Vec<_>>();
         match value.kind() {
             "unit_expression" => true,
             "block" => match inside.as_slice() {
                 [] => true,
-                [only] => self.idle(only.named_child(0).filter(|_| only.kind() == "expression_statement").unwrap_or(*only)),
+                [only] => self.idle(
+                    only.named_child(0)
+                        .filter(|_| only.kind() == "expression_statement")
+                        .unwrap_or(*only),
+                ),
                 _ => false,
             },
-            "macro_invocation" => value.child_by_field_name("macro").is_some_and(|name| PANICS.contains(&self.file.text_of(name).rsplit("::").next().unwrap_or_default().trim())),
+            "macro_invocation" => value.child_by_field_name("macro").is_some_and(|name| {
+                PANICS.contains(&self.file.text_of(name).rsplit("::").next().unwrap_or_default().trim())
+            }),
             _ => false,
         }
     }
@@ -231,7 +280,12 @@ impl<'f> Reader<'_, 'f> {
         if !matches!(named, Some("matches" | "std::matches" | "core::matches")) {
             return;
         }
-        let Some(tokens) = named_children(node).into_iter().find(|child| child.kind() == "token_tree") else { return };
+        let Some(tokens) = named_children(node)
+            .into_iter()
+            .find(|child| child.kind() == "token_tree")
+        else {
+            return;
+        };
         let found = patterns::of_matches(self.file.text_of(tokens)).and_then(|found| self.group(node, found));
         record(node, found.into_iter().collect(), false, decisions);
     }
@@ -242,7 +296,12 @@ impl<'f> Reader<'_, 'f> {
         let mut variants = Vec::new();
         for written in alternatives {
             let (holder, variant) = written.rsplit_once("::")?;
-            let holder = if holder == "Self" { self.file.text_of(ancestor(at, &["impl_item"])?.child_by_field_name("type")?) } else { holder };
+            let holder = if holder == "Self" {
+                self.file
+                    .text_of(ancestor(at, &["impl_item"])?.child_by_field_name("type")?)
+            } else {
+                holder
+            };
             if self.declared_in_block(at, holder.split("::").next().unwrap_or(holder)) {
                 return None;
             }
@@ -285,9 +344,17 @@ fn record(node: Node, groups: Vec<(String, Vec<String>)>, selects: bool, decisio
     let line = node.start_position().row + 1;
     let first = decisions.len();
     for (subject, group) in groups {
-        match decisions[first..].iter_mut().find(|decision| decision.subject == subject) {
+        match decisions[first..]
+            .iter_mut()
+            .find(|decision| decision.subject == subject)
+        {
             Some(decision) => decision.groups.push(group),
-            None => decisions.push(Decision { subject, groups: vec![group], line, selects }),
+            None => decisions.push(Decision {
+                subject,
+                groups: vec![group],
+                line,
+                selects,
+            }),
         }
     }
 }

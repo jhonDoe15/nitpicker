@@ -30,11 +30,15 @@ fn under(file: &str, dir: &str) -> bool {
 }
 
 fn folder(file: &str) -> String {
-    file.rsplit_once('/').map_or_else(|| "./".to_string(), |(folder, _)| format!("{folder}/"))
+    file.rsplit_once('/')
+        .map_or_else(|| "./".to_string(), |(folder, _)| format!("{folder}/"))
 }
 
 fn owner<'p>(file: &str, packages: &'p [Package]) -> Option<&'p Package> {
-    packages.iter().filter(|package| under(file, &package.dir)).max_by_key(|package| package.dir.len())
+    packages
+        .iter()
+        .filter(|package| under(file, &package.dir))
+        .max_by_key(|package| package.dir.len())
 }
 
 fn unit<'p>(file: &str, packages: &'p [Package], published: &HashSet<&str>) -> Option<&'p Package> {
@@ -57,13 +61,18 @@ fn published<'p>(packages: &'p [Package], modules: &[module::Module], lost: &[St
 
 fn read(project: &Path, relative: &str) -> Read {
     let lost = |detail: &str| {
-        Err((report::fact_hand_back(relative, Reason::Unparsed, Some(detail)), relative.to_string()))
+        Err((
+            report::fact_hand_back(relative, Reason::Unparsed, Some(detail)),
+            relative.to_string(),
+        ))
     };
     if !crate::context::command::inside(relative) {
         return lost("outside the project");
     }
     let path = project.join(relative);
-    let Ok(text) = crate::engine::encoding::read_typescript(&path) else { return lost("cannot read") };
+    let Ok(text) = crate::engine::encoding::read_typescript(&path) else {
+        return lost("cannot read");
+    };
     let parsed = crate::engine::guard::file(PASS, relative, || {
         super::with_parsed(&path.to_string_lossy(), &text, |file| {
             if file.panicked || !file.errors.is_empty() {
@@ -95,7 +104,12 @@ pub fn model(project: &Path, names: &[String], packages: &[Package]) -> Model {
     let published = published(packages, &modules, &lost);
     let name = |file: &str| unit(file, packages, &published).map_or_else(|| folder(file), |found| found.name.clone());
     let mut incomplete: HashSet<String> = lost.iter().map(|file| name(file)).collect();
-    incomplete.extend(packages.iter().filter(|package| package.unmapped).map(|package| package.name.clone()));
+    incomplete.extend(
+        packages
+            .iter()
+            .filter(|package| package.unmapped)
+            .map(|package| package.name.clone()),
+    );
     for module in &mut modules {
         module.units.package = name(&module.units.file);
     }
@@ -110,5 +124,9 @@ pub fn model(project: &Path, names: &[String], packages: &[Package]) -> Model {
         .flat_map(|package| package.entries.iter().cloned())
         .collect();
     surface::publish(project, &mut modules, &entries, &folders);
-    Model { units: modules.into_iter().map(|module| module.units).collect(), hand_backs, incomplete }
+    Model {
+        units: modules.into_iter().map(|module| module.units).collect(),
+        hand_backs,
+        incomplete,
+    }
 }

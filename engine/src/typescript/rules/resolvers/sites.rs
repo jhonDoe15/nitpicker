@@ -13,8 +13,9 @@ const FIELD_DECORATORS: [&str; 3] = ["ResolveField", "FieldResolver", "ResolvePr
 const PARENT_DECORATORS: [&str; 2] = ["Parent", "Root"];
 const ROOT_TYPES: [&str; 3] = ["Query", "Mutation", "Subscription"];
 
-static SERVER_PACKAGES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:@apollo/|@graphql-tools/|apollo-server|graphql-yoga$|graphql-tools$|mercurius$)").expect("pattern"));
+static SERVER_PACKAGES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:@apollo/|@graphql-tools/|apollo-server|graphql-yoga$|graphql-tools$|mercurius$)").expect("pattern")
+});
 static RESOLVERS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)resolvers$").expect("pattern"));
 
 pub struct Site<'v> {
@@ -31,11 +32,22 @@ fn is_callback(node: Node) -> bool {
 /// The first decorator of the node that is one of the names imported from a resolver class package, as its
 /// callee and arguments.
 fn decorator_named<'v>(bindings: &Bindings, node: Node<'v>, names: &[&str]) -> Option<(Node<'v>, Vec<Node<'v>>)> {
-    node.nodes("decorators").into_iter().filter_map(|decorator| decorator.node("expression")).find_map(|expression| {
-        let (callee, arguments) = if expression.is("CallExpression") { (expression.node("callee")?, expression.nodes("arguments")) } else { (expression, Vec::new()) };
-        let binding = callee.name().filter(|_| callee.is("Identifier")).and_then(|name| bindings.get(name.as_ref()))?;
-        (CLASS_PACKAGES.contains(&binding.module.as_str()) && names.contains(&binding.name.as_str())).then_some((callee, arguments))
-    })
+    node.nodes("decorators")
+        .into_iter()
+        .filter_map(|decorator| decorator.node("expression"))
+        .find_map(|expression| {
+            let (callee, arguments) = if expression.is("CallExpression") {
+                (expression.node("callee")?, expression.nodes("arguments"))
+            } else {
+                (expression, Vec::new())
+            };
+            let binding = callee
+                .name()
+                .filter(|_| callee.is("Identifier"))
+                .and_then(|name| bindings.get(name.as_ref()))?;
+            (CLASS_PACKAGES.contains(&binding.module.as_str()) && names.contains(&binding.name.as_str()))
+                .then_some((callee, arguments))
+        })
 }
 
 fn type_name_of(argument: Option<Node>) -> Option<String> {
@@ -43,17 +55,26 @@ fn type_name_of(argument: Option<Node>) -> Option<String> {
     while value.is("ArrowFunctionExpression") {
         value = unwrapped(value.node("body")?);
     }
-    if value.is("Identifier") { value.name().map(|name| name.into_owned()) } else { string_value(Some(value)) }
+    if value.is("Identifier") {
+        value.name().map(|name| name.into_owned())
+    } else {
+        string_value(Some(value))
+    }
 }
 
 fn parameter_type(parameter: Node) -> Option<String> {
     let reference = parameter.node("typeAnnotation")?.node("typeAnnotation")?;
-    let name = reference.node("typeName").filter(|name| reference.is("TSTypeReference") && name.is("Identifier"))?;
+    let name = reference
+        .node("typeName")
+        .filter(|name| reference.is("TSTypeReference") && name.is("Identifier"))?;
     name.name().map(|name| name.into_owned())
 }
 
 fn parent_from_parameters(bindings: &Bindings, function: Node) -> Option<String> {
-    let holder = function.nodes("params").into_iter().find(|parameter| decorator_named(bindings, *parameter, &PARENT_DECORATORS).is_some())?;
+    let holder = function
+        .nodes("params")
+        .into_iter()
+        .find(|parameter| decorator_named(bindings, *parameter, &PARENT_DECORATORS).is_some())?;
     parameter_type(holder)
 }
 
@@ -63,13 +84,16 @@ fn class_site<'v>(bindings: &Bindings, method: Node<'v>) -> Option<Site<'v>> {
     if decorator_named(bindings, method, &FIELD_DECORATORS).is_none() || !function.is("FunctionExpression") {
         return None;
     }
-    let named = decorator_named(bindings, owner, &["Resolver"]).and_then(|(_, arguments)| type_name_of(arguments.first().copied()));
+    let named = decorator_named(bindings, owner, &["Resolver"])
+        .and_then(|(_, arguments)| type_name_of(arguments.first().copied()));
     let parent = named.or_else(|| parent_from_parameters(bindings, function))?;
     Some(Site { function, parent })
 }
 
 fn uses_server_package(bindings: &Bindings) -> bool {
-    bindings.values().any(|binding| SERVER_PACKAGES.is_match(&binding.module))
+    bindings
+        .values()
+        .any(|binding| SERVER_PACKAGES.is_match(&binding.module))
 }
 
 fn is_resolver_map(map: Node) -> bool {
@@ -77,8 +101,17 @@ fn is_resolver_map(map: Node) -> bool {
     if holder.is("Property") {
         return static_key(holder).as_deref() == Some("resolvers");
     }
-    let declarator = if holder.is("TSSatisfiesExpression") || holder.is("TSAsExpression") { holder.parent() } else { Some(holder) };
-    let Some(id) = declarator.filter(|declarator| declarator.is("VariableDeclarator")).and_then(|declarator| declarator.node("id")) else { return false };
+    let declarator = if holder.is("TSSatisfiesExpression") || holder.is("TSAsExpression") {
+        holder.parent()
+    } else {
+        Some(holder)
+    };
+    let Some(id) = declarator
+        .filter(|declarator| declarator.is("VariableDeclarator"))
+        .and_then(|declarator| declarator.node("id"))
+    else {
+        return false;
+    };
     id.is("Identifier") && id.name().is_some_and(|name| RESOLVERS_NAME.is_match(&name))
 }
 
@@ -90,7 +123,10 @@ fn field_function(property: Node) -> Option<Node> {
     if !value.is("ObjectExpression") {
         return None;
     }
-    let resolve = value.nodes("properties").into_iter().find(|each| each.is("Property") && static_key(*each).as_deref() == Some("resolve"))?;
+    let resolve = value
+        .nodes("properties")
+        .into_iter()
+        .find(|each| each.is("Property") && static_key(*each).as_deref() == Some("resolve"))?;
     Some(unwrapped(resolve.node("value")?)).filter(|handler| is_callback(*handler))
 }
 

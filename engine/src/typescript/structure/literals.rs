@@ -5,7 +5,9 @@ use oxc_ast::AstKind;
 
 fn is_script(display: &str) -> bool {
     let lower = display.to_ascii_lowercase();
-    [".js", ".cjs", ".jsx"].iter().any(|extension| lower.ends_with(extension))
+    [".js", ".cjs", ".jsx"]
+        .iter()
+        .any(|extension| lower.ends_with(extension))
 }
 
 fn is_sloppy_number(raw: &str) -> bool {
@@ -38,8 +40,10 @@ pub fn has_sloppy_literal(text: &str, tree: &Tree, display: &str) -> bool {
         match node.kind {
             AstKind::NumericLiteral(_) => is_sloppy_number(raw),
             AstKind::StringLiteral(_) => {
-                !matches!(tree.parent(index).map(|parent| tree.kind(parent)), Some(AstKind::JSXAttribute(_)))
-                    && is_sloppy_string(raw)
+                !matches!(
+                    tree.parent(index).map(|parent| tree.kind(parent)),
+                    Some(AstKind::JSXAttribute(_))
+                ) && is_sloppy_string(raw)
             }
             _ => false,
         }

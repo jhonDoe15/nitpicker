@@ -57,7 +57,9 @@ impl<'b> Inputs<'_, 'b> {
 
     /// A member that is read by a written text.
     fn keyed(&self, member: &ComputedMemberExpression<'b>, left: usize) -> Option<Path> {
-        let Expression::StringLiteral(name) = &member.expression else { return None };
+        let Expression::StringLiteral(name) = &member.expression else {
+            return None;
+        };
         let mut path = self.followed(&member.object, left)?;
         path.push(Part::Name(name.value.as_str()?.to_string()));
         Some(path)

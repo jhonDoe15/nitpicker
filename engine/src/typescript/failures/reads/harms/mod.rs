@@ -73,7 +73,9 @@ impl<'b> Judge<'_, 'b> {
             return Relation::Unsaid;
         }
         let found: Vec<Relation> = self.reads().map(|read| read.relation(called)).collect();
-        let first = [Relation::Same, Relation::Different].into_iter().find(|one| found.contains(one));
+        let first = [Relation::Same, Relation::Different]
+            .into_iter()
+            .find(|one| found.contains(one));
         first.unwrap_or(Relation::Unsaid)
     }
 
@@ -123,34 +125,49 @@ impl<'b> Judge<'_, 'b> {
 
     /// The same things are removed by a condition of their own, or somebody looks what is left.
     fn is_made_up_for(&self, events: &[Event<'b>], event: &Event<'b>, skipped: &Called) -> bool {
-        events.iter().filter(|other| other.meets(event) || other.because).any(|other| match &other.what {
-            What::Ran { called, .. } => {
-                let is_elsewhere = skipped.holder().is_some_and(|holder| called.holder() != Some(holder));
-                skipped.act == Some(Act::Remove)
-                    && called.act == skipped.act
-                    && !called.takes_one()
-                    && called.relation(skipped) == Relation::Same
-                    && !is_elsewhere
-            }
-            What::Read { called } => other.start > event.start && called.relation(skipped) == Relation::Same,
-            _ => false,
-        })
+        events
+            .iter()
+            .filter(|other| other.meets(event) || other.because)
+            .any(|other| match &other.what {
+                What::Ran { called, .. } => {
+                    let is_elsewhere = skipped.holder().is_some_and(|holder| called.holder() != Some(holder));
+                    skipped.act == Some(Act::Remove)
+                        && called.act == skipped.act
+                        && !called.takes_one()
+                        && called.relation(skipped) == Relation::Same
+                        && !is_elsewhere
+                }
+                What::Read { called } => other.start > event.start && called.relation(skipped) == Relation::Same,
+                _ => false,
+            })
     }
 
     fn skipped(&self, events: &[Event<'b>]) -> Option<Harm> {
         events.iter().enumerate().find_map(|(at, event)| {
-            let What::Skipped { called, list } = &event.what else { return None };
+            let What::Skipped { called, list } = &event.what else {
+                return None;
+            };
             if self.is_made_up_for(events, event, called) {
                 return None;
             }
-            let harm = |relied: u32| Harm::Skipped { shown: called.shown.clone(), start: event.start, relied };
+            let harm = |relied: u32| Harm::Skipped {
+                shown: called.shown.clone(),
+                start: event.start,
+                relied,
+            };
             if event.is_past {
-                let left = events[..at].iter().find(|one| matches!(one.what, What::Claimed) && one.because);
+                let left = events[..at]
+                    .iter()
+                    .find(|one| matches!(one.what, What::Claimed) && one.because);
                 let left = left.filter(|left| left.meets(event) && self.relies(left, called, *list));
                 return left.map(|left| harm(left.start));
             }
-            let mut later = events[at + 1..].iter().filter(|one| one.meets(event) && one.start > event.start);
-            later.find(|one| self.relies(one, called, *list)).map(|one| harm(one.start))
+            let mut later = events[at + 1..]
+                .iter()
+                .filter(|one| one.meets(event) && one.start > event.start);
+            later
+                .find(|one| self.relies(one, called, *list))
+                .map(|one| harm(one.start))
         })
     }
 
@@ -160,7 +177,15 @@ impl<'b> Judge<'_, 'b> {
 
     fn ran(&self, events: &[Event<'b>], at: usize) -> Option<Harm> {
         let event = &events[at];
-        let What::Ran { call, called, takes_place, loses } = &event.what else { return None };
+        let What::Ran {
+            call,
+            called,
+            takes_place,
+            loses,
+        } = &event.what
+        else {
+            return None;
+        };
         let (shown, start) = (called.shown.clone(), event.start);
         if self.replaced(called, *loses) {
             return Some(Harm::Replaced { shown, start });
@@ -173,7 +198,10 @@ impl<'b> Judge<'_, 'b> {
     }
 
     fn target_says(&self, call: &'b CallExpression<'b>, says: fn(&str) -> bool) -> bool {
-        self.scope.target(&call.callee).and_then(|key| self.scope.files.text(&key)).is_some_and(|(text, _)| says(&text))
+        self.scope
+            .target(&call.callee)
+            .and_then(|key| self.scope.files.text(&key))
+            .is_some_and(|(text, _)| says(&text))
     }
 
     pub fn harm(&self) -> (Option<Harm>, Vec<Event<'b>>) {

@@ -13,7 +13,15 @@ pub enum Library {
 }
 
 const SELECT_STEPS: [&str; 5] = ["select", "selectDistinct", "selectDistinctOn", "from", "distinct"];
-const BUILTIN_ROOTS: [&str; 7] = ["Array", "Iterator", "Object", "Promise", "Buffer", "Observable", "Readable"];
+const BUILTIN_ROOTS: [&str; 7] = [
+    "Array",
+    "Iterator",
+    "Object",
+    "Promise",
+    "Buffer",
+    "Observable",
+    "Readable",
+];
 
 /// `libraryOf`.
 pub fn library_of(source: &str) -> Option<Library> {
@@ -56,11 +64,17 @@ fn root_name(root: Option<Node>) -> Option<String> {
     if target.is("Identifier") {
         return target.name().map(|name| name.into_owned());
     }
-    if target.is("MemberExpression") { member_name(target) } else { None }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    }
 }
 
 fn is_knex_call(scope: &QueryScope, root: Option<Node>) -> bool {
-    let Some(call) = root.filter(|root| root.is("CallExpression")) else { return false };
+    let Some(call) = root.filter(|root| root.is("CallExpression")) else {
+        return false;
+    };
     let name = root_name(call.node("callee"));
     let arguments = call.nodes("arguments");
     let table = string_value(arguments.first().copied().map(unwrapped)).is_some();
@@ -82,7 +96,9 @@ fn step_library(scope: &QueryScope, root: Option<Node>, names: &[Option<String>]
     if name.as_deref() == Some("knex") && SELECT_STEPS.iter().any(|step| has(names, step)) {
         return Some(Library::Knex);
     }
-    let imported = [Library::Drizzle, Library::Knex].into_iter().find(|library| scope.has(*library));
+    let imported = [Library::Drizzle, Library::Knex]
+        .into_iter()
+        .find(|library| scope.has(*library));
     let builtin = name.is_some_and(|name| BUILTIN_ROOTS.contains(&name.as_str()));
     if has(names, "from") && !builtin { imported } else { None }
 }

@@ -13,8 +13,15 @@ pub struct Case {
 }
 
 pub fn case(name: &str, dependencies: &str, files: &[(&str, &str)]) -> Case {
-    let files = files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect();
-    Case { name: name.to_string(), dependencies: dependencies.to_string(), files }
+    let files = files
+        .iter()
+        .map(|(path, text)| (path.to_string(), text.to_string()))
+        .collect();
+    Case {
+        name: name.to_string(),
+        dependencies: dependencies.to_string(),
+        files,
+    }
 }
 
 fn cases(text: &str) -> Vec<Case> {
@@ -56,7 +63,11 @@ fn write(root: &Path, path: &str, text: &str) {
 
 pub fn found(rule: &dyn FileRule, group: &str, case: &Case) -> Vec<Finding> {
     let root = std::env::temp_dir().join(format!("nitpicker-failures-{}-{group}", std::process::id()));
-    let dependencies = if case.dependencies.is_empty() { POSTGRES } else { &case.dependencies };
+    let dependencies = if case.dependencies.is_empty() {
+        POSTGRES
+    } else {
+        &case.dependencies
+    };
     let package = "[package]\nname = \"demo\"\nedition = \"2021\"\n[dependencies]\n";
     write(&root, "Cargo.toml", &format!("{package}{dependencies}"));
     for (path, text) in &case.files {
@@ -68,13 +79,26 @@ pub fn found(rule: &dyn FileRule, group: &str, case: &Case) -> Vec<Finding> {
         assert!(!tree.root_node().has_error(), "{}: {path} does not parse", case.name);
         let path = root.join(path).to_string_lossy().into_owned();
         let (names, lone_returns, above, patterns) = Default::default();
-        rule.check(&SourceFile { path, text: text.clone(), tree, names, lone_returns, above, patterns }, &mut found);
+        rule.check(
+            &SourceFile {
+                path,
+                text: text.clone(),
+                tree,
+                names,
+                lone_returns,
+                above,
+                patterns,
+            },
+            &mut found,
+        );
     }
     let project: Box<crate::engine::Project> = Box::new(());
     rule.finish(project.as_ref(), &mut found);
     std::fs::remove_dir_all(&root).ok();
     for finding in &mut found {
-        let file = Path::new(&finding.file).strip_prefix(&root).expect("a file of the case");
+        let file = Path::new(&finding.file)
+            .strip_prefix(&root)
+            .expect("a file of the case");
         finding.file = file.to_string_lossy().replace('\\', "/");
     }
     found.sort();
@@ -93,10 +117,19 @@ pub fn check(rule: fn() -> Box<dyn FileRule>, group: &str, text: &str) {
             wrong.push(format!("{}: expected {expected:?}, found {places:?}", case.name));
         }
     }
-    assert!(wrong.is_empty(), "{} of {} cases are wrong:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "{} of {} cases are wrong:\n{}",
+        wrong.len(),
+        cases.len(),
+        wrong.join("\n")
+    );
 }
 
 pub fn check_silent(rule: fn() -> Box<dyn FileRule>, group: &str, text: &str) {
-    assert!(cases(text).iter().all(|case| marked(case).is_empty()), "a silent case has no mark");
+    assert!(
+        cases(text).iter().all(|case| marked(case).is_empty()),
+        "a silent case has no mark"
+    );
     check(rule, group, text);
 }

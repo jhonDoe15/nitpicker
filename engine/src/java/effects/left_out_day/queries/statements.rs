@@ -20,11 +20,17 @@ const SQL_QUERIES: &[&str] = &[
     "Lorg/springframework/data/jdbc/repository/query/Query;",
     "Lorg/springframework/data/r2dbc/repository/Query;",
 ];
-const MYBATIS: &[&str] = &["Lorg/apache/ibatis/annotations/Select;", "Lorg/apache/ibatis/annotations/Delete;"];
+const MYBATIS: &[&str] = &[
+    "Lorg/apache/ibatis/annotations/Select;",
+    "Lorg/apache/ibatis/annotations/Delete;",
+];
 const MONGO: &str = "org/springframework/data/mongodb/repository/";
 const JDBC: &str = "org/springframework/jdbc/core/JdbcOperations";
 const JDBC_TEMPLATE: &str = "org/springframework/jdbc/core/JdbcTemplate";
-const PAGES: &[&str] = &["org/springframework/data/domain/Pageable", "org/springframework/data/domain/Sort"];
+const PAGES: &[&str] = &[
+    "org/springframework/data/domain/Pageable",
+    "org/springframework/data/domain/Sort",
+];
 
 pub struct Text<'t> {
     pub text: &'t str,
@@ -48,11 +54,19 @@ fn position(method: &Method, name: &str) -> Option<usize> {
     if let Some(number) = name.strip_prefix('?') {
         return number.parse::<usize>().ok()?.checked_sub(1);
     }
-    let lists = [&method.visible_parameter_annotations, &method.invisible_parameter_annotations];
+    let lists = [
+        &method.visible_parameter_annotations,
+        &method.invisible_parameter_annotations,
+    ];
     let named = |at: usize| {
         let mut own = lists.iter().filter_map(|list| list.get(at)).flatten();
         let written = annotations::strings(own.find(|one| one.desc.ends_with("/Param;")), "value").pop();
-        written.or_else(|| method.parameters.get(at).and_then(|(name, _)| name.as_ref().map(ToString::to_string)))
+        written.or_else(|| {
+            method
+                .parameters
+                .get(at)
+                .and_then(|(name, _)| name.as_ref().map(ToString::to_string))
+        })
     };
     (0..descriptor::argument_count(&method.desc)).find(|at| named(*at).as_deref() == name.strip_prefix(':'))
 }
@@ -63,16 +77,30 @@ impl Queries<'_> {
         if self.eval.program.kinds.is_repository(&member.owner) {
             return self.of_a_repository(flow, index, member).unwrap_or_default();
         }
-        if [JDBC, JDBC_TEMPLATE].iter().any(|kind| index_of.is_subtype(&member.owner, kind)) {
+        if [JDBC, JDBC_TEMPLATE]
+            .iter()
+            .any(|kind| index_of.is_subtype(&member.owner, kind))
+        {
             return self.of_plain_sql(flow, index);
         }
         let Some((owner, method)) = self.eval.program.declaration(&member.owner, &member.name, &member.desc) else {
             return Vec::new();
         };
         let method = owner.method(method);
-        let Some(query) = method.any_annotation(MYBATIS) else { return Vec::new() };
+        let Some(query) = method.any_annotation(MYBATIS) else {
+            return Vec::new();
+        };
         let text = text_of(query);
-        self.of_a_method(flow, index, method, &Text { text: &text, sql: true, class: None })
+        self.of_a_method(
+            flow,
+            index,
+            method,
+            &Text {
+                text: &text,
+                sql: true,
+                class: None,
+            },
+        )
     }
 
     fn of_a_repository(&self, flow: &Rc<MethodFlow>, index: usize, member: &Member) -> Option<Vec<Limit>> {
@@ -87,27 +115,55 @@ impl Queries<'_> {
                 return None;
             }
             let text = text_of(query).replace("#{#entityName}", super::super::columns::simple(&entity));
-            return Some(self.of_a_method(flow, index, method, &Text { text: &text, sql, class: Some(entity) }));
+            return Some(self.of_a_method(
+                flow,
+                index,
+                method,
+                &Text {
+                    text: &text,
+                    sql,
+                    class: Some(entity),
+                },
+            ));
         }
-        let mongo = program.index.ancestors(&member.owner).order.iter().any(|name| name.starts_with(MONGO));
+        let mongo = program
+            .index
+            .ancestors(&member.owner)
+            .order
+            .iter()
+            .any(|name| name.starts_with(MONGO));
         let mut found = Vec::new();
         for (group, parts) in derived::parts(&member.name, mongo).into_iter().enumerate() {
             if group > 0 && !found.is_empty() {
                 break;
             }
             for part in parts {
-                let Some(column) = self.names.camel(self.eval, &entity, part.property) else { continue };
+                let Some(column) = self.names.camel(self.eval, &entity, part.property) else {
+                    continue;
+                };
                 let value = self.argument(flow, index, method, part.position);
-                found.push(Limit { column, bound: part.bound, value, index, group: 0 });
+                found.push(Limit {
+                    column,
+                    bound: part.bound,
+                    value,
+                    index,
+                    group: 0,
+                });
             }
         }
         Some(found)
     }
 
     fn argument(&self, flow: &Rc<MethodFlow>, index: usize, method: &Method, position: usize) -> Id {
-        let value = flow.argument(index, position).map_or(UNKNOWN, |sources| self.eval.value(flow, sources));
+        let value = flow
+            .argument(index, position)
+            .map_or(UNKNOWN, |sources| self.eval.value(flow, sources));
         let name = method.parameters.get(position).and_then(|(name, _)| name.as_deref());
-        if name.is_some_and(left_out) { self.eval.exprs.add(Expr::LeftOut(value)) } else { value }
+        if name.is_some_and(left_out) {
+            self.eval.exprs.add(Expr::LeftOut(value))
+        } else {
+            value
+        }
     }
 
     fn of_a_method(&self, flow: &Rc<MethodFlow>, index: usize, method: &Method, text: &Text) -> Vec<Limit> {
@@ -119,8 +175,9 @@ impl Queries<'_> {
             }
         });
         let kinds = descriptor::arguments(&method.desc);
-        let given: Vec<usize> =
-            (0..kinds.len()).filter(|at| object_name(kinds[*at]).is_none_or(|kind| !PAGES.contains(&kind))).collect();
+        let given: Vec<usize> = (0..kinds.len())
+            .filter(|at| object_name(kinds[*at]).is_none_or(|kind| !PAGES.contains(&kind)))
+            .collect();
         let nameless = method.parameters.is_empty() && method.visible_parameter_annotations.is_empty();
         let bind = |name: &str| {
             let in_order = || given.get(named.iter().position(|one| *one == name)?).copied();
@@ -128,17 +185,31 @@ impl Queries<'_> {
             let first = name.split('.').next().unwrap_or(name);
             let at = position(method, first).or_else(|| in_order().filter(|_| alone))?;
             let value = self.argument(flow, index, method, at);
-            Some(name.split('.').skip(1).fold(value, |of, field| self.eval.read(of, kinds.get(at).copied(), field)))
+            Some(
+                name.split('.')
+                    .skip(1)
+                    .fold(value, |of, field| self.eval.read(of, kinds.get(at).copied(), field)),
+            )
         };
         let limit = |one: Asked| {
             let value = self.open(&one.name, bind(&one.name)?);
-            Some(Limit { column: one.column, bound: one.bound, value, index, group: one.group })
+            Some(Limit {
+                column: one.column,
+                bound: one.bound,
+                value,
+                index,
+                group: one.group,
+            })
         };
         limits.iter().cloned().filter_map(limit).collect()
     }
 
     pub fn open(&self, name: &str, value: Id) -> Id {
-        if left_out(name) { self.eval.exprs.add(Expr::LeftOut(value)) } else { value }
+        if left_out(name) {
+            self.eval.exprs.add(Expr::LeftOut(value))
+        } else {
+            value
+        }
     }
 
     pub fn of_a_text(&self, text: &Text) -> Vec<Asked> {
@@ -146,7 +217,12 @@ impl Queries<'_> {
         let tables = tables(&words);
         let one = |one: Compared| {
             let column = self.column(text, &tables, &one.column)?;
-            Some(Asked { column, bound: one.bound, name: one.parameter, group: one.group })
+            Some(Asked {
+                column,
+                bound: one.bound,
+                name: one.parameter,
+                group: one.group,
+            })
         };
         compared(&words).into_iter().filter_map(one).collect()
     }
@@ -158,7 +234,10 @@ impl Queries<'_> {
         {
             return self.names.inside(self.eval, &self.class(text, tables, outer)?, name);
         }
-        let own = text.class.clone().filter(|class| self.names.is_named(class, &table.name));
+        let own = text
+            .class
+            .clone()
+            .filter(|class| self.names.is_named(class, &table.name));
         own.or_else(|| self.names.table(self.eval, &table.name))
     }
 
@@ -176,7 +255,9 @@ impl Queries<'_> {
             }
             let name = path.last()?.trim_matches(['"', '`', '[', ']']);
             let shown = format!("{}.{name}", table.name);
-            self.names.stored_as(self.eval, &class, name).map(|column| Column { shown, ..column })
+            self.names
+                .stored_as(self.eval, &class, name)
+                .map(|column| Column { shown, ..column })
         };
         match own {
             Some(table) => of(table),
@@ -186,12 +267,36 @@ impl Queries<'_> {
 
     fn of_plain_sql(&self, flow: &Rc<MethodFlow>, index: usize) -> Vec<Limit> {
         let of = self.eval.operands(flow, index);
-        let Some(Expr::Text(text)) = of.get(1).map(|text| self.eval.exprs.get(*text)) else { return Vec::new() };
+        let Some(Expr::Text(text)) = of.get(1).map(|text| self.eval.exprs.get(*text)) else {
+            return Vec::new();
+        };
         let given = self.elements(flow, index);
-        let limits = self.of_a_text(&Text { text: &text, sql: true, class: None }).into_iter();
-        let bind = |name: &str| given.get(name.strip_prefix('?')?.parse::<usize>().ok()?.checked_sub(1)?).copied();
-        let limit =
-            |Asked { column, bound, name, group }| Some(Limit { column, bound, value: bind(&name)?, index, group });
+        let limits = self
+            .of_a_text(&Text {
+                text: &text,
+                sql: true,
+                class: None,
+            })
+            .into_iter();
+        let bind = |name: &str| {
+            given
+                .get(name.strip_prefix('?')?.parse::<usize>().ok()?.checked_sub(1)?)
+                .copied()
+        };
+        let limit = |Asked {
+                         column,
+                         bound,
+                         name,
+                         group,
+                     }| {
+            Some(Limit {
+                column,
+                bound,
+                value: bind(&name)?,
+                index,
+                group,
+            })
+        };
         limits.filter_map(limit).collect()
     }
 }

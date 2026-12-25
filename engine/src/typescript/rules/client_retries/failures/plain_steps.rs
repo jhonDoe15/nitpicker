@@ -1,6 +1,8 @@
 //! The calls between two attempts that change nothing the retry depends on: logging, waiting and counting.
 use crate::typescript::rules::client_retries::File;
-use crate::typescript::rules::client_retries::built_clients::{called_name, is_empty_value, method_of, resolve_function};
+use crate::typescript::rules::client_retries::built_clients::{
+    called_name, is_empty_value, method_of, resolve_function,
+};
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::retry_loops::descendants;
@@ -25,7 +27,9 @@ fn acts(node: Node) -> bool {
 }
 
 fn is_plain_call<'v>(file: &File<'_, '_, 'v>, call: Node<'v>) -> bool {
-    let found = call.node("callee").and_then(|callee| resolve_function(file, unwrapped(callee)));
+    let found = call
+        .node("callee")
+        .and_then(|callee| resolve_function(file, unwrapped(callee)));
     let body = match found.filter(|found| is_function(*found)) {
         Some(found) => found.node("body"),
         None => method_of(call).first().copied(),
@@ -37,22 +41,34 @@ fn is_plain_call<'v>(file: &File<'_, '_, 'v>, call: Node<'v>) -> bool {
 }
 
 fn is_step(node: Node) -> bool {
-    let Some(mut expression) = node.node("expression").filter(|_| node.is("ExpressionStatement")) else { return false };
+    let Some(mut expression) = node.node("expression").filter(|_| node.is("ExpressionStatement")) else {
+        return false;
+    };
     let waits = |node: Node| {
         node.is("AwaitExpression") || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
     };
     while let Some(inner) = expression.node("argument").filter(|_| waits(expression)) {
         expression = inner;
     }
-    matches!(unwrapped(expression).kind(), "CallExpression" | "LogicalExpression" | "ConditionalExpression")
+    matches!(
+        unwrapped(expression).kind(),
+        "CallExpression" | "LogicalExpression" | "ConditionalExpression"
+    )
 }
 
 pub fn runs_plain_calls<'v>(file: &File<'_, '_, 'v>, step: Node<'v>) -> bool {
     let calls = descendants(step).into_iter().filter(|node| node.is("CallExpression"));
-    let outermost = calls.filter(|call| !call.ancestors().any(|node| node.is("CallExpression") && step.contains(node)));
+    let outermost = calls.filter(|call| {
+        !call
+            .ancestors()
+            .any(|node| node.is("CallExpression") && step.contains(node))
+    });
     outermost.into_iter().all(|call| is_plain_call(file, call))
 }
 
 pub fn has_plain_steps<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> bool {
-    descendants(node).into_iter().filter(|each| is_step(*each)).all(|step| runs_plain_calls(file, step))
+    descendants(node)
+        .into_iter()
+        .filter(|each| is_step(*each))
+        .all(|step| runs_plain_calls(file, step))
 }

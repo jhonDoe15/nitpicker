@@ -1,6 +1,6 @@
 //! `shared/logic/shorter/candidates.mts`: every skeleton one step shorter, by dropping an operand of a chain or by
 //! merging two operands of a chain into one, smallest first.
-use super::skeleton::{chain, leaves_of, skeleton_key, Op, Skeleton};
+use super::skeleton::{Op, Skeleton, chain, leaves_of, skeleton_key};
 use std::collections::HashSet;
 
 const MAX_POOL: usize = 6;
@@ -29,7 +29,11 @@ fn replace_child(node: &Skeleton, index: usize, child: Skeleton) -> Skeleton {
     match node {
         Skeleton::Not(_) => Skeleton::Not(Box::new(child)),
         Skeleton::Chain(op, kids) => {
-            let kids = kids.iter().enumerate().map(|(at, kid)| if at == index { child.clone() } else { kid.clone() }).collect();
+            let kids = kids
+                .iter()
+                .enumerate()
+                .map(|(at, kid)| if at == index { child.clone() } else { kid.clone() })
+                .collect();
             chain(*op, kids)
         }
         Skeleton::Leaf(_) => panic!("A path through a skeleton must pass through operators"),
@@ -37,7 +41,9 @@ fn replace_child(node: &Skeleton, index: usize, child: Skeleton) -> Skeleton {
 }
 
 fn with_replaced(root: &Skeleton, path: &[usize], replacement: Skeleton) -> Skeleton {
-    let Some((first, rest)) = path.split_first() else { return replacement };
+    let Some((first, rest)) = path.split_first() else {
+        return replacement;
+    };
     let kid = &root.kids()[*first];
     replace_child(root, *first, with_replaced(kid, rest, replacement))
 }
@@ -81,9 +87,19 @@ fn deletions(site: &Skeleton, path: &[usize], root: &Skeleton, guard: &Guard) ->
         if holds_any(kid, &guard.pinned) || twins > 1 {
             continue;
         }
-        let rest = kids.iter().enumerate().filter(|(at, _)| *at != index).map(|(_, kid)| kid.clone()).collect();
+        let rest = kids
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| *at != index)
+            .map(|(_, kid)| kid.clone())
+            .collect();
         let result = with_replaced(root, path, chain(op, rest));
-        found.push(Candidate { step: Step::Delete { index }, site: site.clone(), result, size: 0 });
+        found.push(Candidate {
+            step: Step::Delete { index },
+            site: site.clone(),
+            result,
+            size: 0,
+        });
     }
     found
 }
@@ -97,18 +113,37 @@ fn atoms_of(kid: &Skeleton, op: Op) -> Vec<Skeleton> {
 
 fn subsets(pool: &[Skeleton]) -> Vec<Vec<Skeleton>> {
     let full = (1usize << pool.len()) - 1;
-    (1..full).map(|mask| pool.iter().enumerate().filter(|(at, _)| (mask >> at) & 1 == 1).map(|(_, atom)| atom.clone()).collect()).collect()
+    (1..full)
+        .map(|mask| {
+            pool.iter()
+                .enumerate()
+                .filter(|(at, _)| (mask >> at) & 1 == 1)
+                .map(|(_, atom)| atom.clone())
+                .collect()
+        })
+        .collect()
 }
 
 fn is_same(left: &[Skeleton], right: &[Skeleton]) -> bool {
-    left.len() == right.len() && left.iter().zip(right).all(|(atom, other)| skeleton_key(atom) == skeleton_key(other))
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(atom, other)| skeleton_key(atom) == skeleton_key(other))
 }
 
-fn merges_of_pair(site: &Skeleton, path: &[usize], (root, guard): (&Skeleton, &Guard), (first, second): (usize, usize)) -> Vec<Candidate> {
+fn merges_of_pair(
+    site: &Skeleton,
+    path: &[usize],
+    (root, guard): (&Skeleton, &Guard),
+    (first, second): (usize, usize),
+) -> Vec<Candidate> {
     let (op, kids) = chain_parts(site);
     let sides = [atoms_of(&kids[first], op), atoms_of(&kids[second], op)];
     let pool: Vec<Skeleton> = sides.iter().flatten().cloned().collect();
-    let is_free = pool.iter().all(|atom| !(holds_any(atom, &guard.pinned) || holds_any(atom, &guard.throwers)));
+    let is_free = pool
+        .iter()
+        .all(|atom| !(holds_any(atom, &guard.pinned) || holds_any(atom, &guard.throwers)));
     if !is_free || pool.len() > MAX_POOL {
         return Vec::new();
     }
@@ -118,9 +153,19 @@ fn merges_of_pair(site: &Skeleton, path: &[usize], (root, guard): (&Skeleton, &G
             continue;
         }
         let merged = chain(op.dual(), kept);
-        let kept_kids = kids.iter().enumerate().filter(|(at, _)| *at != second).map(|(at, kid)| if at == first { merged.clone() } else { kid.clone() }).collect();
+        let kept_kids = kids
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| *at != second)
+            .map(|(at, kid)| if at == first { merged.clone() } else { kid.clone() })
+            .collect();
         let result = with_replaced(root, path, chain(op, kept_kids));
-        found.push(Candidate { step: Step::Merge { first, second }, site: site.clone(), result, size: 0 });
+        found.push(Candidate {
+            step: Step::Merge { first, second },
+            site: site.clone(),
+            result,
+            size: 0,
+        });
     }
     found
 }
@@ -153,7 +198,10 @@ pub fn candidates_of(root: &Skeleton, guard: &Guard) -> Vec<Candidate> {
         all.extend(deletions(&site, &path, root, guard));
         all.extend(pair_merges(&site, &path, root, guard));
     }
-    let mut kept: Vec<Candidate> = all.into_iter().filter(|candidate| !has_twins(&candidate.result)).collect();
+    let mut kept: Vec<Candidate> = all
+        .into_iter()
+        .filter(|candidate| !has_twins(&candidate.result))
+        .collect();
     for candidate in &mut kept {
         candidate.size = leaves_of(&candidate.result).len();
     }

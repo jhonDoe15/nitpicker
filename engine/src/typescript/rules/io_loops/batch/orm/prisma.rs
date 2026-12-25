@@ -6,27 +6,34 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::LazyLock;
 
-const SCALARS: [&str; 9] = ["String", "Int", "BigInt", "Float", "Decimal", "Boolean", "DateTime", "Json", "Bytes"];
+const SCALARS: [&str; 9] = [
+    "String", "Int", "BigInt", "Float", "Decimal", "Boolean", "DateTime", "Json", "Bytes",
+];
 const EXACT_PROVIDERS: [&str; 5] = ["postgresql", "cockroachdb", "sqlite", "mysql", "sqlserver"];
 const CASE_FOLDING_PROVIDERS: [&str; 2] = ["mysql", "sqlserver"];
 const TEXT_NATIVES: [&str; 2] = ["VarChar", "Text"];
 const NUMBER_NATIVES: [&str; 3] = ["Int", "Integer", "SmallInt"];
-static BLOCK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^(model|enum|datasource|view|type)\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)^\}").expect("pattern"));
+static BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^(model|enum|datasource|view|type)\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)^\}").expect("pattern")
+});
 static FIELD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\s*([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)(\?|\[\])?((?:[^A-Za-z0-9_\n\r\u{2028}\u{2029}][^\n\r\u{2028}\u{2029}]*)?)$").expect("pattern")
 });
 static PROVIDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"provider\s*=\s*"([^"]+)""#).expect("pattern"));
 static NATIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@db\.([A-Za-z0-9_]+)").expect("pattern"));
 
-static UNIQUE_KEY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^\s*@@(?:id|unique)\s*\((?:[^\[\]\n]*(?-u:\b)fields\s*:)?\s*\[([^\]]*)\][^\n\r\u{2028}\u{2029}]*$").expect("pattern"));
+static UNIQUE_KEY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^\s*@@(?:id|unique)\s*\((?:[^\[\]\n]*(?-u:\b)fields\s*:)?\s*\[([^\]]*)\][^\n\r\u{2028}\u{2029}]*$")
+        .expect("pattern")
+});
 /// A key that holds for the rows of a condition only.
 static PARTIAL_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)where\s*:").expect("pattern"));
-static PARTIAL_FIELD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@unique\([^)]*(?-u:\b)where\s*:").expect("pattern"));
+static PARTIAL_FIELD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@unique\([^)]*(?-u:\b)where\s*:").expect("pattern"));
 static RELATION_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"@relation\s*\((?:[^)]*(?-u:\b)name\s*:)?\s*"([^"]*)""#).expect("pattern"));
-static RELATION_FIELDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)fields\s*:\s*\[([^\]]*)\]").expect("pattern"));
+static RELATION_FIELDS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?-u:\b)fields\s*:\s*\[([^\]]*)\]").expect("pattern"));
 static FIELD_OPTIONS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\([^)]*\)").expect("pattern"));
 
 /// The name of a relation, and the fields of this model that point to the other one.
@@ -73,12 +80,23 @@ fn has_attribute(attributes: &str, name: &str) -> bool {
 }
 
 fn field_names(list: &str) -> Vec<String> {
-    FIELD_OPTIONS.replace_all(list, "").split(',').map(str::trim).filter(|name| !name.is_empty()).map(str::to_string).collect()
+    FIELD_OPTIONS
+        .replace_all(list, "")
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 fn relation_of(attributes: &str) -> PrismaRelation {
-    let fields = RELATION_FIELDS.captures(attributes).map(|fields| field_names(&fields[1]));
-    PrismaRelation { name: RELATION_NAME.captures(attributes).map(|name| name[1].to_string()), fields: fields.unwrap_or_default() }
+    let fields = RELATION_FIELDS
+        .captures(attributes)
+        .map(|fields| field_names(&fields[1]));
+    PrismaRelation {
+        name: RELATION_NAME.captures(attributes).map(|name| name[1].to_string()),
+        fields: fields.unwrap_or_default(),
+    }
 }
 
 fn field_of(line: &str) -> Option<(String, PrismaField)> {
@@ -103,9 +121,18 @@ fn field_of(line: &str) -> Option<(String, PrismaField)> {
 /// `schemaIn`.
 pub fn parse_schema(file: &Path) -> Option<PrismaSchema> {
     let read = std::fs::read(file).ok()?;
-    let text: Vec<&str> = std::str::from_utf8(&read).ok()?.split('\n').map(strip_comment).collect();
+    let text: Vec<&str> = std::str::from_utf8(&read)
+        .ok()?
+        .split('\n')
+        .map(strip_comment)
+        .collect();
     let text = text.join("\n");
-    let mut schema = PrismaSchema { provider: None, models: HashMap::new(), unique_keys: HashMap::new(), enums: HashSet::new() };
+    let mut schema = PrismaSchema {
+        provider: None,
+        models: HashMap::new(),
+        unique_keys: HashMap::new(),
+        enums: HashSet::new(),
+    };
     for block in BLOCK.captures_iter(&text) {
         let (kind, name, body) = (&block[1], block[2].to_string(), &block[3]);
         match kind {
@@ -114,9 +141,15 @@ pub fn parse_schema(file: &Path) -> Option<PrismaSchema> {
             }
             "datasource" => schema.provider = PROVIDER.captures(body).map(|provider| provider[1].to_string()),
             _ => {
-                let keys = UNIQUE_KEY.captures_iter(body).filter(|key| !PARTIAL_KEY.is_match(&key[0]));
-                schema.unique_keys.insert(name.clone(), keys.map(|key| field_names(&key[1])).collect());
-                schema.models.insert(name, body.split('\n').filter_map(field_of).collect());
+                let keys = UNIQUE_KEY
+                    .captures_iter(body)
+                    .filter(|key| !PARTIAL_KEY.is_match(&key[0]));
+                schema
+                    .unique_keys
+                    .insert(name.clone(), keys.map(|key| field_names(&key[1])).collect());
+                schema
+                    .models
+                    .insert(name, body.split('\n').filter_map(field_of).collect());
             }
         }
     }
@@ -144,10 +177,20 @@ pub fn prisma_key(schema: &PrismaSchema, model: &str, property: &str) -> Option<
     if field.optional || field.list {
         return None;
     }
-    let natives: &[&str] = if scalar == Scalar::String { &TEXT_NATIVES } else { &NUMBER_NATIVES };
+    let natives: &[&str] = if scalar == Scalar::String {
+        &TEXT_NATIVES
+    } else {
+        &NUMBER_NATIVES
+    };
     let comparable = field.native.as_deref().is_none_or(|native| natives.contains(&native))
         && schema.provider.as_deref().is_some_and(|provider| {
-            EXACT_PROVIDERS.contains(&provider) && !(scalar == Scalar::String && CASE_FOLDING_PROVIDERS.contains(&provider))
+            EXACT_PROVIDERS.contains(&provider)
+                && !(scalar == Scalar::String && CASE_FOLDING_PROVIDERS.contains(&provider))
         });
-    Some(KeyColumn { primary: field.id, unique: field.unique, scalar, comparable })
+    Some(KeyColumn {
+        primary: field.id,
+        unique: field.unique,
+        scalar,
+        comparable,
+    })
 }

@@ -13,7 +13,8 @@ fn pattern(text: &str) -> Regex {
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(?:\[[^\]]*\]|[A-Za-z0-9_$.]+)"));
 static STRING_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"'[^']*'|"[^"]*"|`[^`]*`"#).expect("pattern"));
-static UNKNOWN_WORD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?<![A-Za-z0-9_$.])unknown(?![A-Za-z0-9_$])(?!SP*\??:)"));
+static UNKNOWN_WORD: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"(?<![A-Za-z0-9_$.])unknown(?![A-Za-z0-9_$])(?!SP*\??:)"));
 static TAG_LINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^SP*@(WD+)"));
 static COMMENT_PREFIX: LazyLock<Regex> = LazyLock::new(|| pattern(r"^SP*\*?SP?"));
 
@@ -56,14 +57,22 @@ fn take_type(text: &str) -> Option<(String, String)> {
 
 fn parse_tag(tag: &str, body: &str) -> Result<Option<Tag>, Error> {
     let text = trim(body);
-    let Some((kind, after)) = take_type(text) else { return Ok(None) };
+    let Some((kind, after)) = take_type(text) else {
+        return Ok(None);
+    };
     let given = if NAMED_TAGS.contains(&tag) {
-        let Some(found) = NAME.find(&after)? else { return Ok(None) };
+        let Some(found) = NAME.find(&after)? else {
+            return Ok(None);
+        };
         Some(trim(found.as_str()).to_string())
     } else {
         None
     };
-    Ok(Some(Tag { name: tag.to_string(), kind: Some(kind), given }))
+    Ok(Some(Tag {
+        name: tag.to_string(),
+        kind: Some(kind),
+        given,
+    }))
 }
 
 fn tags_of(comment: &str) -> Result<Vec<Tag>, Error> {
@@ -88,7 +97,10 @@ fn tags_of(comment: &str) -> Result<Vec<Tag>, Error> {
         }
     }
     let mut tags = Vec::new();
-    for (name, body) in segments.iter().filter(|(name, _)| MEMBER_TAGS.contains(&name.as_str()) || OTHER_TYPE_TAGS.contains(&name.as_str())) {
+    for (name, body) in segments
+        .iter()
+        .filter(|(name, _)| MEMBER_TAGS.contains(&name.as_str()) || OTHER_TYPE_TAGS.contains(&name.as_str()))
+    {
         tags.extend(parse_tag(name, body)?);
     }
     Ok(tags)
@@ -111,7 +123,10 @@ fn regions(text: &str) -> Vec<(usize, usize)> {
             let Some((kind, start)) = open.pop() else { continue };
             let arrow = || {
                 let rest = &units[index + 1..];
-                let skipped = rest.iter().take_while(|unit| char::from_u32(u32::from(**unit)).is_some_and(is_space)).count();
+                let skipped = rest
+                    .iter()
+                    .take_while(|unit| char::from_u32(u32::from(**unit)).is_some_and(is_space))
+                    .count();
                 rest[skipped..].starts_with(&[b'=' as u16, b'>' as u16])
             };
             if kind == b'{' as u16 || arrow() {
@@ -138,7 +153,11 @@ fn in_member_position(kind: &str) -> Result<bool, Error> {
 }
 
 fn is_caught_error_slot(tag: &Tag) -> bool {
-    tag.kind.as_deref() == Some("unknown") && tag.given.as_deref().is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&name))
+    tag.kind.as_deref() == Some("unknown")
+        && tag
+            .given
+            .as_deref()
+            .is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&name))
 }
 
 fn mentions_unknown_as_member(tag: &Tag) -> Result<bool, Error> {
@@ -146,7 +165,11 @@ fn mentions_unknown_as_member(tag: &Tag) -> Result<bool, Error> {
     if MEMBER_TAGS.contains(&tag.name.as_str()) {
         return mentions_word(kind);
     }
-    if OTHER_TYPE_TAGS.contains(&tag.name.as_str()) { in_member_position(kind) } else { Ok(false) }
+    if OTHER_TYPE_TAGS.contains(&tag.name.as_str()) {
+        in_member_position(kind)
+    } else {
+        Ok(false)
+    }
 }
 
 /// Whether the text of a block comment (between `/*` and `*/`) is a documentation comment with such a tag.

@@ -21,7 +21,15 @@ pub struct Index {
 
 impl Index {
     pub fn add(&mut self, id: String, needs: Vec<String>, published: Option<bool>, summary: Summary) {
-        let Summary { names: own, types, references, named, mentioned, settings, problems } = summary;
+        let Summary {
+            names: own,
+            types,
+            references,
+            named,
+            mentioned,
+            settings,
+            problems,
+        } = summary;
         let names = &mut self.names;
         let mut moved = |symbol: Symbol| names.intern(own.text(symbol));
         let types = types
@@ -31,7 +39,11 @@ impl Index {
                 supertypes: found.supertypes.into_iter().map(&mut moved).collect(),
                 annotations: found.annotations.into_iter().map(&mut moved).collect(),
                 enclosing: found.enclosing.map(&mut moved),
-                bridges: found.bridges.into_iter().map(|(bridge, target)| (moved(bridge), moved(target))).collect(),
+                bridges: found
+                    .bridges
+                    .into_iter()
+                    .map(|(bridge, target)| (moved(bridge), moved(target)))
+                    .collect(),
                 members: found
                     .members
                     .into_iter()
@@ -46,14 +58,33 @@ impl Index {
             .collect();
         let mut references: Vec<Reference> = references
             .into_iter()
-            .map(|found| Reference { target: moved(found.target), from: moved(found.from), kind: found.kind })
+            .map(|found| Reference {
+                target: moved(found.target),
+                from: moved(found.from),
+                kind: found.kind,
+            })
             .collect();
         references.sort_unstable();
         references.shrink_to_fit();
         let named = named.into_iter().map(&mut moved).collect();
-        let mentioned = mentioned.into_iter().map(|((word, file), count)| ((moved(word), moved(file)), count)).collect();
+        let mentioned = mentioned
+            .into_iter()
+            .map(|((word, file), count)| ((moved(word), moved(file)), count))
+            .collect();
         let settings = settings.moved(&own, names);
-        self.modules.insert(id, Module { needs, published, types, references, named, mentioned, settings, problems });
+        self.modules.insert(
+            id,
+            Module {
+                needs,
+                published,
+                types,
+                references,
+                named,
+                mentioned,
+                settings,
+                problems,
+            },
+        );
     }
 
     pub fn forget(&mut self, id: &str) {
@@ -71,7 +102,9 @@ impl Module {
         let members = self.types.iter().flat_map(|found| &found.members);
         [
             types.sum(),
-            members.map(|member| size_of::<Member>() + list(&member.annotations)).sum(),
+            members
+                .map(|member| size_of::<Member>() + list(&member.annotations))
+                .sum(),
             self.references.len() * size_of::<Reference>(),
             self.named.len() * size_of::<Symbol>()
                 + self.mentioned.len() * size_of::<(Symbol, Symbol, u8)>()

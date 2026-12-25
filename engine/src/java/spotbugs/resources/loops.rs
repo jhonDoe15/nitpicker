@@ -10,8 +10,19 @@ use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-const LOOPS: &[&str] = &["for_statement", "enhanced_for_statement", "while_statement", "do_statement"];
-const BOUNDS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "class_body"];
+const LOOPS: &[&str] = &[
+    "for_statement",
+    "enhanced_for_statement",
+    "while_statement",
+    "do_statement",
+];
+const BOUNDS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+    "class_body",
+];
 
 /// Whether an `unlock()` at `close` misses the lock that `lock()` at `open` took.
 pub fn parted(context: &Context, open: Node, close: Node) -> bool {
@@ -21,7 +32,11 @@ pub fn parted(context: &Context, open: Node, close: Node) -> bool {
         if BOUNDS.contains(&at.kind()) {
             return false;
         }
-        if LOOPS.contains(&at.kind()) && repeats(context, at) && varies(context, base, at, 0) && crossed(context, at, open, close) {
+        if LOOPS.contains(&at.kind())
+            && repeats(context, at)
+            && varies(context, base, at, 0)
+            && crossed(context, at, open, close)
+        {
             return true;
         }
         current = parent(at);
@@ -71,7 +86,11 @@ fn leads(context: &Context, inner: Node, close: Node) -> bool {
                 _ => true,
             };
         }
-        if matches!(above.kind(), "block" | "switch_block_statement_group" | "constructor_body") && !sequence_to(&completes, above, current, close) {
+        if matches!(
+            above.kind(),
+            "block" | "switch_block_statement_group" | "constructor_body"
+        ) && !sequence_to(&completes, above, current, close)
+        {
             return false;
         }
         current = above;
@@ -124,12 +143,17 @@ fn repeats(context: &Context, outer: Node) -> bool {
         if node.kind() != "continue_statement" || !same_body(node, outer) {
             return;
         }
-        let label = node.named_child(0).filter(|label| label.kind() == "identifier").map(|label| context.text(label));
+        let label = node
+            .named_child(0)
+            .filter(|label| label.kind() == "identifier")
+            .map(|label| context.text(label));
         let mut current = parent(node);
         while let Some(at) = current {
-            let named = at.kind() == "labeled_statement" && at.named_child(0).is_some_and(|name| Some(context.text(name)) == label);
+            let named = at.kind() == "labeled_statement"
+                && at.named_child(0).is_some_and(|name| Some(context.text(name)) == label);
             if named || (label.is_none() && LOOPS.contains(&at.kind())) {
-                found |= at.id() == outer.id() || named && at.named_child(1).is_some_and(|looped| looped.id() == outer.id());
+                found |=
+                    at.id() == outer.id() || named && at.named_child(1).is_some_and(|looped| looped.id() == outer.id());
                 break;
             }
             current = parent(at);
@@ -150,7 +174,9 @@ fn varies(context: &Context, value: Node, outer: Node, depth: usize) -> bool {
         }
         let name = context.text(node);
         found = match declaration(context, node, name) {
-            Some(declared) if within(declared, body(outer)) => assigned(context, outer, name).into_iter().any(|value| varies(context, value, outer, depth + 1)),
+            Some(declared) if within(declared, body(outer)) => assigned(context, outer, name)
+                .into_iter()
+                .any(|value| varies(context, value, outer, depth + 1)),
             Some(declared) if each_over_array(context, declared, outer) => true,
             _ => !assigned(context, outer, name).is_empty() || updated(context, outer, name),
         };
@@ -159,8 +185,17 @@ fn varies(context: &Context, value: Node, outer: Node, depth: usize) -> bool {
 }
 
 fn local(context: &Context, node: Node) -> bool {
-    let named = parent(node).is_none_or(|above| !(above.kind() == "field_access" && above.child_by_field_name("field").is_some_and(|field| field.id() == node.id())));
-    named && matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_)))
+    let named = parent(node).is_none_or(|above| {
+        !(above.kind() == "field_access"
+            && above
+                .child_by_field_name("field")
+                .is_some_and(|field| field.id() == node.id()))
+    });
+    named
+        && matches!(
+            context.resolver.binding(node, context.text(node)),
+            Some(Binding::Local(_))
+        )
 }
 
 fn body(outer: Node) -> Option<Node> {
@@ -173,8 +208,15 @@ fn within(node: Node, around: Option<Node>) -> bool {
 
 /// The for-each variable of `outer` when it walks an array, whose hidden index changes each round.
 fn each_over_array(context: &Context, declared: Node, outer: Node) -> bool {
-    let named = outer.kind() == "enhanced_for_statement" && outer.child_by_field_name("name").is_some_and(|name| name.id() == declared.id());
-    named && outer.child_by_field_name("value").and_then(|walked| context.resolver.type_of(walked)).is_some_and(|kind| matches!(kind, Type::Array(..)))
+    let named = outer.kind() == "enhanced_for_statement"
+        && outer
+            .child_by_field_name("name")
+            .is_some_and(|name| name.id() == declared.id());
+    named
+        && outer
+            .child_by_field_name("value")
+            .and_then(|walked| context.resolver.type_of(walked))
+            .is_some_and(|kind| matches!(kind, Type::Array(..)))
 }
 
 /// The name node that declares a local seen at `usage`: the nearest such declaration before it in a scope around it.
@@ -189,11 +231,21 @@ fn declaration<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<Nod
     let mut best: Option<Node<'t>> = None;
     walk(top, |node| {
         let named = match node.kind() {
-            "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "enhanced_for_statement" => node.child_by_field_name("name"),
+            "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "enhanced_for_statement" => {
+                node.child_by_field_name("name")
+            }
             _ => None,
         };
-        let Some(named) = named.filter(|named| context.text(*named) == name && named.start_byte() <= usage.start_byte()) else { return };
-        let scope = if node.kind() == "variable_declarator" { parent(node).and_then(parent) } else { Some(node) };
+        let Some(named) =
+            named.filter(|named| context.text(*named) == name && named.start_byte() <= usage.start_byte())
+        else {
+            return;
+        };
+        let scope = if node.kind() == "variable_declarator" {
+            parent(node).and_then(parent)
+        } else {
+            Some(node)
+        };
         let reaches = scope.is_some_and(|scope| within(usage, Some(scope)) || node.kind() == "formal_parameter");
         if reaches && best.is_none_or(|known| known.start_byte() < named.start_byte()) {
             best = Some(named);
@@ -208,7 +260,10 @@ fn assigned<'t>(context: &Context, outer: Node<'t>, name: &str) -> Vec<Node<'t>>
     walk(outer, |node| {
         let (target, value) = match node.kind() {
             "variable_declarator" => (node.child_by_field_name("name"), node.child_by_field_name("value")),
-            "assignment_expression" => (node.child_by_field_name("left").map(unwrap), node.child_by_field_name("right")),
+            "assignment_expression" => (
+                node.child_by_field_name("left").map(unwrap),
+                node.child_by_field_name("right"),
+            ),
             _ => return,
         };
         if let (Some(target), Some(value)) = (target, value)
@@ -225,7 +280,10 @@ fn assigned<'t>(context: &Context, outer: Node<'t>, name: &str) -> Vec<Node<'t>>
 fn updated(context: &Context, outer: Node, name: &str) -> bool {
     let mut found = false;
     walk(outer, |node| {
-        let target = (node.kind() == "update_expression").then(|| node.named_child(0)).flatten().map(unwrap);
+        let target = (node.kind() == "update_expression")
+            .then(|| node.named_child(0))
+            .flatten()
+            .map(unwrap);
         found |= target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name);
     });
     found

@@ -5,7 +5,9 @@ use super::bounded::numbered_pages::numbered_page_names;
 use super::bounded::page_reads::{result_target, takes_page};
 use super::bounded::pass_changes::pass_nodes;
 use super::chains::{chain_arguments, is_call};
-use super::names::{body_declared_names, descendants, is_function, is_tested_loop, item_names, name_of, referenced_names};
+use super::names::{
+    body_declared_names, descendants, is_function, is_tested_loop, item_names, name_of, referenced_names,
+};
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::io_loops::parts::values::Values;
 use crate::typescript::rules::support::scope::Scopes;
@@ -16,21 +18,27 @@ use std::collections::{HashMap, HashSet};
 
 fn measures_emptiness(test: Node, name: &str) -> bool {
     descendants(test, is_function).into_iter().any(|node| {
-        let length = node.is("MemberExpression") && name_of(node.node("property")).as_deref() == Some("length") && name_of(node.node("object")).as_deref() == Some(name);
-        let negated = node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!") && name_of(node.node("argument")).as_deref() == Some(name);
+        let length = node.is("MemberExpression")
+            && name_of(node.node("property")).as_deref() == Some("length")
+            && name_of(node.node("object")).as_deref() == Some(name);
+        let negated = node.is("UnaryExpression")
+            && node.text("operator").as_deref() == Some("!")
+            && name_of(node.node("argument")).as_deref() == Some(name);
         length || negated
     })
 }
 
 fn assigns_tested(node: Node, tested: &HashSet<String>) -> bool {
-    let left = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("Identifier"));
+    let left = node
+        .node("left")
+        .filter(|left| node.is("AssignmentExpression") && left.is("Identifier"));
     name_of(left).is_some_and(|name| tested.contains(&name))
 }
 
 fn leaves(node: Node, tested: &HashSet<String>) -> bool {
-    descendants(node, is_function)
-        .into_iter()
-        .any(|each| matches!(each.kind(), "BreakStatement" | "ReturnStatement" | "ThrowStatement") || assigns_tested(each, tested))
+    descendants(node, is_function).into_iter().any(|each| {
+        matches!(each.kind(), "BreakStatement" | "ReturnStatement" | "ThrowStatement") || assigns_tested(each, tested)
+    })
 }
 
 fn ends_on_empty(lp: Node, name: &str) -> bool {
@@ -43,7 +51,10 @@ fn ends_on_empty(lp: Node, name: &str) -> bool {
     descendants(body, is_function).into_iter().any(|node| {
         if node.is("IfStatement") {
             let measured = node.node("test").is_some_and(|test| measures_emptiness(test, name));
-            return measured && node.node("consequent").is_some_and(|consequent| leaves(consequent, &tested));
+            return measured
+                && node
+                    .node("consequent")
+                    .is_some_and(|consequent| leaves(consequent, &tested));
         }
         assigns_tested(node, &tested) && node.node("right").is_some_and(|right| measures_emptiness(right, name))
     })
@@ -52,7 +63,9 @@ fn ends_on_empty(lp: Node, name: &str) -> bool {
 fn uses_loop_state(call: Node, lp: Node) -> bool {
     let mut bound = body_declared_names(lp);
     bound.extend(item_names(&Site::Loop(lp)));
-    chain_arguments(call).into_iter().any(|argument| referenced_names(argument).iter().any(|name| bound.contains(name)))
+    chain_arguments(call)
+        .into_iter()
+        .any(|argument| referenced_names(argument).iter().any(|name| bound.contains(name)))
 }
 
 fn drained_name(call: Node, lp: Node) -> Option<String> {
@@ -78,14 +91,23 @@ pub struct Drained {
 fn pages_read_by<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, lp: Node<'v>) -> Pages {
     let variable = |name: String| scopes.variable_by_name(&name, call.start());
     if let Some(name) = drained_name(call, lp) {
-        return Pages { drained: variable(name).into_iter().collect(), walked: Vec::new() };
+        return Pages {
+            drained: variable(name).into_iter().collect(),
+            walked: Vec::new(),
+        };
     }
-    Pages { drained: Vec::new(), walked: numbered_page_names(call, lp).into_iter().filter_map(variable).collect() }
+    Pages {
+        drained: Vec::new(),
+        walked: numbered_page_names(call, lp).into_iter().filter_map(variable).collect(),
+    }
 }
 
 fn pages_of<'v>(values: Values<'_, '_, 'v>, lp: Node<'v>) -> Option<Pages> {
     let mut pages = Pages::default();
-    let nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
+    let nodes = lp
+        .node("body")
+        .map(|body| descendants(body, is_function))
+        .unwrap_or_default();
     for call in nodes.into_iter().filter(|node| is_call(*node)) {
         let read = pages_read_by(values.scopes, call, lp);
         pages.walked.extend(read.drained.iter().chain(&read.walked));
@@ -103,7 +125,9 @@ impl Drained {
         call: Node<'v>,
         lp: Option<Node<'v>>,
     ) -> Option<bool> {
-        let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
+        let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else {
+            return Some(false);
+        };
         if is_counted_page(call, lp, &pass_nodes(lp)) {
             return Some(true);
         }

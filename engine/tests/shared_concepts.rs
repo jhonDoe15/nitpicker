@@ -4,13 +4,19 @@ use std::path::Path;
 use std::process::Command;
 
 fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
-    text.split_once(start).and_then(|(_, rest)| rest.split_once(end)).map(|(found, _)| found).expect(start)
+    text.split_once(start)
+        .and_then(|(_, rest)| rest.split_once(end))
+        .map(|(found, _)| found)
+        .expect(start)
 }
 
 fn findings(rules: &[serde_json::Value], name: &str) -> Vec<serde_json::Value> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-concepts-{}-{name}.json", std::process::id()));
     std::fs::write(&list, serde_json::to_string(rules).expect("json")).expect("rule list");
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("shared-concepts");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("shared-concepts");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["java", "--rules", "_XPath", "--format", "json", "--xpath-rules"])
         .arg(&list)

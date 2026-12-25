@@ -1,27 +1,41 @@
 //! Checks on tokens and statements: LongLiteralLowerCaseSuffix, LoopConditionChecker, NullTernary,
 //! NonFinalCompileTimeConstant and NonCanonicalStaticImport.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::finals::{assignments, local_of};
 use super::fixes::Fix;
 use super::imports::static_import;
 use super::inject_checks::{annotation_class, annotations_of};
 use super::shape::preferred;
 use super::target::target_type;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const OBJECT: &str = "java.lang.Object";
 
-const INTEGER_LITERALS: [&str; 4] = ["decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal"];
+const INTEGER_LITERALS: [&str; 4] = [
+    "decimal_integer_literal",
+    "hex_integer_literal",
+    "octal_integer_literal",
+    "binary_integer_literal",
+];
 
 /// javac folds a `-` into the decimal integer literal after it.
 fn folds_minus<'t>(context: &Context, literal: Node<'t>) -> Option<Node<'t>> {
-    let unary = parent(literal).filter(|up| up.kind() == "unary_expression" && up.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "-"))?;
+    let unary = parent(literal).filter(|up| {
+        up.kind() == "unary_expression"
+            && up
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "-")
+    })?;
     let digits = context.text(literal).trim_end_matches(['l', 'L']);
     let decimal = digits == "0" || digits.starts_with(|first: char| ('1'..='9').contains(&first));
-    (decimal && unary.child_by_field_name("operand").is_some_and(|operand| operand.id() == literal.id())).then_some(unary)
+    (decimal
+        && unary
+            .child_by_field_name("operand")
+            .is_some_and(|operand| operand.id() == literal.id()))
+    .then_some(unary)
 }
 
 pub fn long_literal_lower_case_suffix(context: &Context, node: Node) {
@@ -30,14 +44,22 @@ pub fn long_literal_lower_case_suffix(context: &Context, node: Node) {
     }
     let start = folds_minus(context, node).map_or(node.start_byte(), |unary| unary.start_byte());
     let written = &context.file.text[start..node.end_byte()];
-    if start != node.start_byte() && written.strip_prefix('-').map(|rest| rest.trim_start_matches(' ')) != Some(context.text(node)) {
+    if start != node.start_byte()
+        && written.strip_prefix('-').map(|rest| rest.trim_start_matches(' ')) != Some(context.text(node))
+    {
         return;
     }
     let mut replacement = written.to_string();
     replacement.pop();
     replacement.push('L');
     let fix = Fix::replace(start, node.end_byte(), replacement);
-    context.report_fixed("LongLiteralLowerCaseSuffix", node, start, "Prefer 'L' to 'l' for the suffix to long literals", &[fix]);
+    context.report_fixed(
+        "LongLiteralLowerCaseSuffix",
+        node,
+        start,
+        "Prefer 'L' to 'l' for the suffix to long literals",
+        &[fix],
+    );
 }
 
 fn is_literal(node: Node) -> bool {
@@ -49,7 +71,9 @@ fn condition_variables<'t>(context: &Context, expression: Node<'t>, found: &mut 
     match expression.kind() {
         "identifier" => {
             let name = context.text(expression);
-            let Some(local) = local_of(context, expression, name) else { return false };
+            let Some(local) = local_of(context, expression, name) else {
+                return false;
+            };
             if local.scope.kind() == "catch_clause" || local.declaration.kind() == "resource" {
                 return false;
             }
@@ -59,11 +83,20 @@ fn condition_variables<'t>(context: &Context, expression: Node<'t>, found: &mut 
             true
         }
         "unary_expression" | "update_expression" => {
-            let operand = expression.child_by_field_name("operand").or_else(|| named_children(expression).into_iter().find(|part| !part.kind().ends_with("comment")));
+            let operand = expression.child_by_field_name("operand").or_else(|| {
+                named_children(expression)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))
+            });
             operand.is_some_and(|operand| condition_variables(context, operand, found))
         }
-        "binary_expression" => match (expression.child_by_field_name("left"), expression.child_by_field_name("right")) {
-            (Some(left), Some(right)) => condition_variables(context, left, found) && condition_variables(context, right, found),
+        "binary_expression" => match (
+            expression.child_by_field_name("left"),
+            expression.child_by_field_name("right"),
+        ) {
+            (Some(left), Some(right)) => {
+                condition_variables(context, left, found) && condition_variables(context, right, found)
+            }
             _ => false,
         },
         kind => is_literal(expression) || kind == "decimal_floating_point_literal",
@@ -75,14 +108,17 @@ fn updates(context: &Context, tree: Node, variables: &[(usize, String)]) -> bool
     let refers = |target: Node| {
         target.kind() == "identifier"
             && variables.iter().any(|(_, name)| name == context.text(target))
-            && local_of(context, target, context.text(target)).is_some_and(|local| variables.iter().any(|(id, _)| *id == local.name.id()))
+            && local_of(context, target, context.text(target))
+                .is_some_and(|local| variables.iter().any(|(id, _)| *id == local.name.id()))
     };
     walk(tree, |part| {
         if modified {
             return;
         }
         let target = match part.kind() {
-            "update_expression" => named_children(part).into_iter().find(|inner| !inner.kind().ends_with("comment")),
+            "update_expression" => named_children(part)
+                .into_iter()
+                .find(|inner| !inner.kind().ends_with("comment")),
             "method_invocation" => part.child_by_field_name("object"),
             "assignment_expression" => part.child_by_field_name("left"),
             _ => None,
@@ -96,7 +132,9 @@ pub fn loop_condition_checker(context: &Context, node: Node) {
     if node.tag() != "for_statement" {
         return;
     }
-    let Some(condition) = node.child_by_field_name("condition") else { return };
+    let Some(condition) = node.child_by_field_name("condition") else {
+        return;
+    };
     let mut variables = Vec::new();
     if !condition_variables(context, condition, &mut variables) || variables.is_empty() {
         return;
@@ -109,7 +147,16 @@ pub fn loop_condition_checker(context: &Context, node: Node) {
         return;
     }
     let names: Vec<&str> = variables.iter().map(|(_, name)| name.as_str()).collect();
-    context.report_fixed("LoopConditionChecker", condition, preferred(condition), &format!("condition variable(s) never modified in loop body: {}", names.join(", ")), &[]);
+    context.report_fixed(
+        "LoopConditionChecker",
+        condition,
+        preferred(condition),
+        &format!(
+            "condition variable(s) never modified in loop body: {}",
+            names.join(", ")
+        ),
+        &[],
+    );
 }
 
 fn without_parentheses(node: Node) -> (Node, Option<Node>) {
@@ -131,14 +178,23 @@ fn ternary_target(context: &Context, ternary: Node) -> Option<Type> {
     let (current, up) = without_parentheses(ternary);
     match up?.kind() {
         "yield_statement" => switch_type(context, ancestor(current, &["switch_expression"])?),
-        "switch_rule" if parent(up?).is_some_and(|block| block.kind() == "switch_block") => switch_type(context, ancestor(current, &["switch_expression"])?),
-        "expression_statement" if parent(up?).is_some_and(|rule| rule.kind() == "switch_rule") && parent(parent(up?)?).is_some_and(|block| block.kind() == "switch_block") => {
+        "switch_rule" if parent(up?).is_some_and(|block| block.kind() == "switch_block") => {
+            switch_type(context, ancestor(current, &["switch_expression"])?)
+        }
+        "expression_statement"
+            if parent(up?).is_some_and(|rule| rule.kind() == "switch_rule")
+                && parent(parent(up?)?).is_some_and(|block| block.kind() == "switch_block") =>
+        {
             switch_type(context, ancestor(current, &["switch_expression"])?)
         }
         "dimensions_expr" => Some(Type::Primitive("int")),
         // An arm of an outer conditional has that conditional's type as its target, as in Error Prone's
         // `TargetType`: `a ? boxed() : (b ? 1 : null)` is an `Integer`, so the inner `null` is not unboxed there.
-        "ternary_expression" if up?.child_by_field_name("condition").is_some_and(|condition| condition.id() != current.id()) => {
+        "ternary_expression"
+            if up?
+                .child_by_field_name("condition")
+                .is_some_and(|condition| condition.id() != current.id()) =>
+        {
             conditional_type(context, up?).or_else(|| target_type(context, ternary))
         }
         _ => target_type(context, ternary),
@@ -163,14 +219,19 @@ fn arm(context: &Context, conditional: Node, field: &str) -> Option<Arm> {
 /// The type javac gives a conditional (JLS 15.25): a `null` arm boxes the other arm, two arms of one type keep it,
 /// numeric or boolean arms are otherwise unboxed and promoted, and any other pair is some reference type.
 fn conditional_type(context: &Context, conditional: Node) -> Option<Type> {
-    let (first, second) = (arm(context, conditional, "consequence")?, arm(context, conditional, "alternative")?);
+    let (first, second) = (
+        arm(context, conditional, "consequence")?,
+        arm(context, conditional, "alternative")?,
+    );
     let (first, second) = match (first, second) {
         (Arm::Null, Arm::Null) => return None,
         (Arm::Null, Arm::Value(kind)) | (Arm::Value(kind), Arm::Null) => return Some(kind.boxed()),
         (Arm::Value(first), Arm::Value(second)) if first == second => return Some(first),
         (Arm::Value(first), Arm::Value(second)) => (first.unboxed_or_same(), second.unboxed_or_same()),
     };
-    let (Type::Primitive(a), Type::Primitive(b)) = (&first, &second) else { return Some(Type::class(OBJECT)) };
+    let (Type::Primitive(a), Type::Primitive(b)) = (&first, &second) else {
+        return Some(Type::class(OBJECT));
+    };
     if a == b {
         return Some(first);
     }
@@ -186,12 +247,16 @@ pub fn null_ternary(context: &Context, node: Node) {
     if node.tag() != "ternary_expression" {
         return;
     }
-    let null = |side: &str| node.child_by_field_name(side).is_some_and(|part| part.kind() == "null_literal");
+    let null = |side: &str| {
+        node.child_by_field_name(side)
+            .is_some_and(|part| part.kind() == "null_literal")
+    };
     if !null("consequence") && !null("alternative") {
         return;
     }
     if matches!(ternary_target(context, node), Some(Type::Primitive(_))) {
-        let message = "This conditional expression may evaluate to null, which will result in an NPE when the result is unboxed.";
+        let message =
+            "This conditional expression may evaluate to null, which will result in an NPE when the result is unboxed.";
         context.report_fixed("NullTernary", node, preferred(node), message, &[]);
     }
 }
@@ -200,15 +265,37 @@ pub fn non_final_compile_time_constant(context: &Context, node: Node) {
     if !matches!(node.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
-    let (Some(body), Some(parameters)) = (node.child_by_field_name("body"), node.child_by_field_name("parameters")) else { return };
-    for parameter in named_children(parameters).into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")) {
-        let marked = annotations_of(parameter).into_iter().any(|annotation| annotation_class(context, annotation).as_deref() == Some("com.google.errorprone.annotations.CompileTimeConstant"));
-        let name = parameter.child_by_field_name("name").or_else(|| children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name")));
+    let (Some(body), Some(parameters)) = (node.child_by_field_name("body"), node.child_by_field_name("parameters"))
+    else {
+        return;
+    };
+    for parameter in named_children(parameters)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+    {
+        let marked = annotations_of(parameter).into_iter().any(|annotation| {
+            annotation_class(context, annotation).as_deref()
+                == Some("com.google.errorprone.annotations.CompileTimeConstant")
+        });
+        let name = parameter.child_by_field_name("name").or_else(|| {
+            children(parameter)
+                .into_iter()
+                .find(|part| part.kind() == "variable_declarator")
+                .and_then(|part| part.child_by_field_name("name"))
+        });
         let Some(name) = name.filter(|_| marked) else { continue };
-        if crate::java::helpers::has_modifier(parameter, "final") || assignments(context, body, context.text(name), 0).0 == 0 {
+        if crate::java::helpers::has_modifier(parameter, "final")
+            || assignments(context, body, context.text(name), 0).0 == 0
+        {
             continue;
         }
-        context.report_fixed("NonFinalCompileTimeConstant", parameter, name.start_byte(), "@CompileTimeConstant parameters should be final or effectively final", &[]);
+        context.report_fixed(
+            "NonFinalCompileTimeConstant",
+            parameter,
+            name.start_byte(),
+            "@CompileTimeConstant parameters should be final or effectively final",
+            &[],
+        );
         return;
     }
 }
@@ -217,12 +304,29 @@ pub fn non_canonical_static_import(context: &Context, node: Node) {
     if node.tag() != "import_declaration" {
         return;
     }
-    let Some(found) = static_import(context, node) else { return };
+    let Some(found) = static_import(context, node) else {
+        return;
+    };
     let [only] = found.members.as_slice() else { return };
-    let Some(path) = children(node).into_iter().find(|part| part.kind() == "scoped_identifier") else { return };
-    let written: String = context.text(path).chars().filter(|character| !character.is_whitespace()).collect();
+    let Some(path) = children(node)
+        .into_iter()
+        .find(|part| part.kind() == "scoped_identifier")
+    else {
+        return;
+    };
+    let written: String = context
+        .text(path)
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
     if only.class && written != only.owner {
         let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("import {};", only.owner));
-        context.report_fixed("NonCanonicalStaticImport", node, node.start_byte(), "Static import of type uses non-canonical name", &[fix]);
+        context.report_fixed(
+            "NonCanonicalStaticImport",
+            node,
+            node.start_byte(),
+            "Static import of type uses non-canonical name",
+            &[fix],
+        );
     }
 }

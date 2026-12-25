@@ -36,7 +36,10 @@ impl<'b> Object<'_, 'b> {
             return None;
         }
         let own = |setter: &'t Setter<'b>, other: &'t Setter<'b>| {
-            let asked = setter.terms.iter().filter(|term| !other.terms.iter().any(|same| same.same(term)));
+            let asked = setter
+                .terms
+                .iter()
+                .filter(|term| !other.terms.iter().any(|same| same.same(term)));
             let mut asked = asked.filter_map(|term| Some((term, term.asked()?.1)));
             asked.find(|(_, path)| self.inputs.uses(setter.value, path))
         };
@@ -48,10 +51,17 @@ impl<'b> Object<'_, 'b> {
     }
 
     fn row(&self, key: &str) -> Option<(u32, String)> {
-        let setters: Vec<&Setter<'b>> =
-            self.entries.iter().filter_map(|entry| entry.setters.iter().find(|setter| setter.key == key)).collect();
+        let setters: Vec<&Setter<'b>> = self
+            .entries
+            .iter()
+            .filter_map(|entry| entry.setters.iter().find(|setter| setter.key == key))
+            .collect();
         for (index, first) in setters.iter().enumerate() {
-            if self.entries.iter().any(|entry| entry.at > first.spread && entry.plain == Some(key)) {
+            if self
+                .entries
+                .iter()
+                .any(|entry| entry.at > first.spread && entry.plain == Some(key))
+            {
                 continue;
             }
             for second in setters.iter().skip(index + 1) {
@@ -61,8 +71,9 @@ impl<'b> Object<'_, 'b> {
                 let (Some((_, from)), Some((_, to))) = (a.asked(), b.asked()) else {
                     continue;
                 };
-                let both_later =
-                    setters.iter().any(|later| later.spread > second.spread && later.asks(from) && later.asks(to));
+                let both_later = setters
+                    .iter()
+                    .any(|later| later.spread > second.spread && later.asks(from) && later.asks(to));
                 if both_later || handled::handled(&self.inputs, self.id, self.object, key, [from, to]) {
                     continue;
                 }
@@ -84,10 +95,18 @@ fn rows(parsed: &ParsedFile) -> Rows {
         };
         let inputs = Inputs { nodes: &nodes };
         let entries = spreads::entries(&inputs, object);
-        let mut keys: Vec<&str> = entries.iter().flat_map(|entry| entry.setters.iter().map(|each| each.key)).collect();
+        let mut keys: Vec<&str> = entries
+            .iter()
+            .flat_map(|entry| entry.setters.iter().map(|each| each.key))
+            .collect();
         keys.sort_unstable();
         keys.dedup();
-        let found = Object { inputs, id: node.id(), object, entries };
+        let found = Object {
+            inputs,
+            id: node.id(),
+            object,
+            entries,
+        };
         rows.extend(keys.iter().filter_map(|key| found.row(key)));
     }
     rows
@@ -96,5 +115,13 @@ fn rows(parsed: &ParsedFile) -> Rows {
 pub fn run(args: &[String]) {
     let considered = |relative: &str| has_extension(relative, &EXTENSIONS);
     let concerned = |text: &str| text.contains("...");
-    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(rows(parsed)),
+        },
+    );
 }

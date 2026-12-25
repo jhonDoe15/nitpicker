@@ -2,10 +2,7 @@
 use std::process::Command;
 
 fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64)> {
-    let dir = std::env::temp_dir().join(format!(
-        "nitpicker-spotbugs-value-gaps-{name}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-value-gaps-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("V.java"), java).expect("write java");

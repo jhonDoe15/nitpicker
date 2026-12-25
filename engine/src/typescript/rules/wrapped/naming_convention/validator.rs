@@ -17,7 +17,11 @@ fn type_text(selector: &str) -> String {
         if character.is_ascii_uppercase() {
             text.push(' ');
         }
-        text.push(if at == 0 { character.to_ascii_uppercase() } else { character });
+        text.push(if at == 0 {
+            character.to_ascii_uppercase()
+        } else {
+            character
+        });
     }
     text
 }
@@ -34,7 +38,11 @@ pub fn original_name(node: Node) -> Vec<u16> {
         return digits.encode_utf16().collect();
     }
     if let Some(regex) = node.node("regex") {
-        let text = format!("/{}/{}", regex.text("pattern").unwrap_or_default(), regex.text("flags").unwrap_or_default());
+        let text = format!(
+            "/{}/{}",
+            regex.text("pattern").unwrap_or_default(),
+            regex.text("flags").unwrap_or_default()
+        );
         return text.encode_utf16().collect();
     }
     let text = match node.get("value") {
@@ -45,7 +53,6 @@ pub fn original_name(node: Node) -> Vec<u16> {
     };
     text.encode_utf16().collect()
 }
-
 
 fn starts(name: &[u16], prefix: &[u16]) -> bool {
     name.starts_with(prefix)
@@ -71,17 +78,36 @@ impl Check<'_> {
         let name = self.text(&self.original);
         let message = match id {
             "unexpected" => format!("{} name `{name}` must not have a {position} underscore.", self.kind),
-            _ => format!("{} name `{name}` must have {count} {position} underscore(s).", self.kind),
+            _ => format!(
+                "{} name `{name}` must have {count} {position} underscore(s).",
+                self.kind
+            ),
         };
         Problem { message }
     }
 
     fn underscore(&self, leading: bool, name: Vec<u16>) -> Result<Vec<u16>, Problem> {
-        let option = if leading { self.config.leading } else { self.config.trailing };
+        let option = if leading {
+            self.config.leading
+        } else {
+            self.config.trailing
+        };
         let Some(option) = option else { return Ok(name) };
         let position = if leading { "leading" } else { "trailing" };
-        let has = |affix: &[u16]| if leading { name.starts_with(affix) } else { name.ends_with(affix) };
-        let trim = |count: usize| if leading { name[count..].to_vec() } else { name[..name.len() - count].to_vec() };
+        let has = |affix: &[u16]| {
+            if leading {
+                name.starts_with(affix)
+            } else {
+                name.ends_with(affix)
+            }
+        };
+        let trim = |count: usize| {
+            if leading {
+                name[count..].to_vec()
+            } else {
+                name[..name.len() - count].to_vec()
+            }
+        };
         match option {
             Underscore::Allow => Ok(if has(ONE) { trim(1) } else { name.clone() }),
             Underscore::AllowDouble => Ok(if has(TWO) { trim(2) } else { name.clone() }),
@@ -102,7 +128,13 @@ impl Check<'_> {
     }
 
     fn affix(&self, prefix: bool, name: Vec<u16>) -> Result<Vec<u16>, Problem> {
-        let Some(affixes) = (if prefix { &self.config.prefix } else { &self.config.suffix }) else { return Ok(name) };
+        let Some(affixes) = (if prefix {
+            &self.config.prefix
+        } else {
+            &self.config.suffix
+        }) else {
+            return Ok(name);
+        };
         for affix in affixes {
             let affix: Vec<u16> = affix.encode_utf16().collect();
             if prefix && starts(&name, &affix) {
@@ -113,12 +145,19 @@ impl Check<'_> {
             }
         }
         let position = if prefix { "prefix" } else { "suffix" };
-        let message = format!("{} name `{}` must have one of the following {position}es: {}", self.kind, self.text(&self.original), affixes.join(", "));
+        let message = format!(
+            "{} name `{}` must have one of the following {position}es: {}",
+            self.kind,
+            self.text(&self.original),
+            affixes.join(", ")
+        );
         Err(Problem { message })
     }
 
     fn custom(&self, name: &[u16]) -> Result<(), Problem> {
-        let Some(custom) = &self.config.custom else { return Ok(()) };
+        let Some(custom) = &self.config.custom else {
+            return Ok(());
+        };
         let result = custom.test(name);
         if (custom.matches == Some(true) && result) || (custom.matches != Some(true) && !result) {
             return Ok(());
@@ -128,20 +167,38 @@ impl Check<'_> {
             Some(false) => "not match",
             None => "null",
         };
-        let message = format!("{} name `{}` must {wording} the RegExp: /{}/u", self.kind, self.text(&self.original), regex_source(&custom.source));
+        let message = format!(
+            "{} name `{}` must {wording} the RegExp: /{}/u",
+            self.kind,
+            self.text(&self.original),
+            regex_source(&custom.source)
+        );
         Err(Problem { message })
     }
 
     fn format(&self, name: &[u16], modifiers: u32) -> Result<(), Problem> {
-        let Some(formats) = self.config.format.as_ref().filter(|formats| !formats.is_empty()) else { return Ok(()) };
+        let Some(formats) = self.config.format.as_ref().filter(|formats| !formats.is_empty()) else {
+            return Ok(());
+        };
         if modifiers & modifier("requiresQuotes") == 0 && formats.iter().any(|format| formats::matches(*format, name)) {
             return Ok(());
         }
         let listed: Vec<&str> = formats.iter().map(|format| FORMATS[*format]).collect();
         let message = if name == self.original.as_slice() {
-            format!("{} name `{}` must match one of the following formats: {}", self.kind, self.text(&self.original), listed.join(", "))
+            format!(
+                "{} name `{}` must match one of the following formats: {}",
+                self.kind,
+                self.text(&self.original),
+                listed.join(", ")
+            )
         } else {
-            format!("{} name `{}` trimmed as `{}` must match one of the following formats: {}", self.kind, self.text(&self.original), self.text(name), listed.join(", "))
+            format!(
+                "{} name `{}` trimmed as `{}` must match one of the following formats: {}",
+                self.kind,
+                self.text(&self.original),
+                self.text(name),
+                listed.join(", ")
+            )
         };
         Err(Problem { message })
     }
@@ -188,13 +245,24 @@ fn regex_source(pattern: &str) -> String {
 pub fn validate(selector: &str, configs: &[&Config], node: Node, modifiers: u32) -> Option<Problem> {
     let original = original_name(node);
     for config in configs {
-        if config.filter.as_ref().map(|filter| Some(filter.test(&original))) != config.filter.as_ref().map(|filter| filter.matches) {
+        if config.filter.as_ref().map(|filter| Some(filter.test(&original)))
+            != config.filter.as_ref().map(|filter| filter.matches)
+        {
             continue;
         }
-        if config.modifiers.as_ref().is_some_and(|wanted| wanted.iter().any(|bit| modifiers & bit == 0)) {
+        if config
+            .modifiers
+            .as_ref()
+            .is_some_and(|wanted| wanted.iter().any(|bit| modifiers & bit == 0))
+        {
             continue;
         }
-        let check = Check { halves: node.view.halves, kind: type_text(selector), original, config };
+        let check = Check {
+            halves: node.view.halves,
+            kind: type_text(selector),
+            original,
+            config,
+        };
         return check.run(modifiers).err();
     }
     None

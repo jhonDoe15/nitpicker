@@ -28,10 +28,26 @@ enum Broker {
 }
 
 const SENDERS: &[(Broker, &str, &[&str])] = &[
-    (Broker::Kafka, "org/springframework/kafka/core/KafkaOperations", &["send"]),
-    (Broker::Jms, "org/springframework/jms/core/JmsOperations", &["send", "convertAndSend"]),
-    (Broker::Rabbit, "org/springframework/amqp/core/AmqpTemplate", &["send", "convertAndSend"]),
-    (Broker::Sqs, "io/awspring/cloud/sqs/operations/SqsOperations", &["send", "sendAsync"]),
+    (
+        Broker::Kafka,
+        "org/springframework/kafka/core/KafkaOperations",
+        &["send"],
+    ),
+    (
+        Broker::Jms,
+        "org/springframework/jms/core/JmsOperations",
+        &["send", "convertAndSend"],
+    ),
+    (
+        Broker::Rabbit,
+        "org/springframework/amqp/core/AmqpTemplate",
+        &["send", "convertAndSend"],
+    ),
+    (
+        Broker::Sqs,
+        "io/awspring/cloud/sqs/operations/SqsOperations",
+        &["send", "sendAsync"],
+    ),
 ];
 
 /// The listener annotation, the one that repeats it, the elements that name destinations and, for one on a class,
@@ -110,11 +126,17 @@ fn destination(text: &str) -> Option<String> {
 }
 
 fn destinations(annotation: &crate::java::bytecode::annotations::Annotation, kind: &Kind) -> Vec<String> {
-    if annotations::strings(Some(annotation), "autoStartup").iter().any(|value| value == "false") {
+    if annotations::strings(Some(annotation), "autoStartup")
+        .iter()
+        .any(|value| value == "false")
+    {
         return Vec::new();
     }
-    let mut found: Vec<String> =
-        kind.elements.iter().flat_map(|element| annotations::strings(Some(annotation), element)).collect();
+    let mut found: Vec<String> = kind
+        .elements
+        .iter()
+        .flat_map(|element| annotations::strings(Some(annotation), element))
+        .collect();
     for queue in annotations::nested(Some(annotation), "queuesToDeclare") {
         found.extend(annotations::strings(Some(queue), "value"));
         found.extend(annotations::strings(Some(queue), "name"));
@@ -124,18 +146,30 @@ fn destinations(annotation: &crate::java::bytecode::annotations::Annotation, kin
 
 /// The destinations the listener annotations of a class or method name.
 fn named(annotated: &impl Annotated, kind: &Kind) -> Vec<String> {
-    let repeated = annotated.annotation(kind.many).map(|all| annotations::nested(Some(all), "value"));
-    let all = annotated.annotation(kind.one).into_iter().chain(repeated.into_iter().flatten());
+    let repeated = annotated
+        .annotation(kind.many)
+        .map(|all| annotations::nested(Some(all), "value"));
+    let all = annotated
+        .annotation(kind.one)
+        .into_iter()
+        .chain(repeated.into_iter().flatten());
     all.flat_map(|annotation| destinations(annotation, kind)).collect()
 }
 
 fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
     for kind in KINDS {
         let mut add = |destination, method| {
-            found.push(Listener { broker: kind.broker, destination, owner: node.clone(), method });
+            found.push(Listener {
+                broker: kind.broker,
+                destination,
+                owner: node.clone(),
+                method,
+            });
         };
         for (at, method) in node.class.methods.iter().enumerate() {
-            named(method, kind).into_iter().for_each(|destination| add(destination, Some(at)));
+            named(method, kind)
+                .into_iter()
+                .for_each(|destination| add(destination, Some(at)));
         }
         let handles = |method: &Method| method.annotation(kind.handler).is_some();
         let handlers: Vec<usize> = (0..node.class.methods.len())
@@ -145,7 +179,9 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
             continue;
         }
         let only = (handlers.len() == 1).then(|| handlers[0]);
-        named(&node.class, kind).into_iter().for_each(|destination| add(destination, only));
+        named(&node.class, kind)
+            .into_iter()
+            .for_each(|destination| add(destination, only));
     }
 }
 
@@ -180,7 +216,8 @@ fn placeholder(program: &Program, field: &Member) -> Option<String> {
             }
         }
     }
-    text.filter(|text| text.starts_with("${")).and_then(|text| destination(&text))
+    text.filter(|text| text.starts_with("${"))
+        .and_then(|text| destination(&text))
 }
 
 /// The one text a value is, as a destination; `None` when a caller may have given it instead.
@@ -233,7 +270,10 @@ impl Messages {
                     .map(|at| program.flow(node, at))
                     .any(|method| (0..method.len()).any(|at| method.call(at).is_some_and(|call| sets_exchange(call))))
             });
-        Messages { listeners: found, exchange_set }
+        Messages {
+            listeners: found,
+            exchange_set,
+        }
     }
 
     /// The destination a send writes to, when the code shows it.
@@ -272,18 +312,26 @@ impl Messages {
             return None;
         }
         let named = |names: &[&str]| names.contains(&&*target.name);
-        let (broker, ..) =
-            *SENDERS.iter().find(|(_, kind, names)| named(names) && program.index.is_subtype(&target.owner, kind))?;
+        let (broker, ..) = *SENDERS
+            .iter()
+            .find(|(_, kind, names)| named(names) && program.index.is_subtype(&target.owner, kind))?;
         let destination = self.sent(program, call, broker)?;
         let waited = super::handles::holds(program, &call.flow);
         let mut found = Sum::default();
-        let receiving =
-            self.listeners.iter().filter(|listener| listener.broker == broker && listener.destination == destination);
+        let receiving = self
+            .listeners
+            .iter()
+            .filter(|listener| listener.broker == broker && listener.destination == destination);
         for listener in receiving {
             let owner = &listener.owner.class.name;
             let method = listener.method.map(|at| listener.owner.method(at));
-            let task = method.map(|method| program::key(owner, &method.name, &method.desc)).unwrap_or_default();
-            let start = Start { waited, ..Start::new("message", destination.clone(), task) };
+            let task = method
+                .map(|method| program::key(owner, &method.name, &method.desc))
+                .unwrap_or_default();
+            let start = Start {
+                waited,
+                ..Start::new("message", destination.clone(), task)
+            };
             for (kind, path) in started(vec![start], label).0 {
                 if !found.contains(&kind) {
                     let handler = method.map(|method| summaries::label(owner, &method.name, &method.desc));

@@ -14,26 +14,44 @@ use crate::typescript::rules::support::view::Node;
 const RULE: &str = "no-package-lookup-per-item";
 
 fn remembers(scopes: &Scopes, function: Node) -> bool {
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     reads_memo(body, &mut |_| true)
         || some_node(body, &mut |node| {
             if !node.is("AssignmentExpression") {
                 return false;
             }
-            let variable = node.node("left").filter(|left| left.is("Identifier")).and_then(|left| variable_of(scopes, left));
-            variable.is_some_and(|variable| !scopes.defs(variable).iter().any(|definition| function.contains(definition.name)))
+            let variable = node
+                .node("left")
+                .filter(|left| left.is("Identifier"))
+                .and_then(|left| variable_of(scopes, left));
+            variable.is_some_and(|variable| {
+                !scopes
+                    .defs(variable)
+                    .iter()
+                    .any(|definition| function.contains(definition.name))
+            })
         })
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, source: context.file.text };
+    let env = Env {
+        scopes,
+        source: context.file.text,
+    };
     let text = context.file.text;
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") && is_package_lookup(*node)) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") && is_package_lookup(*node))
+    {
         let function = node.ancestors().find(|ancestor| is_function(*ancestor));
         let boundary = function.unwrap_or(node);
-        if !lookup_inputs(node).into_iter().all(|input| invariant_in(scopes, input, boundary))
+        if !lookup_inputs(node)
+            .into_iter()
+            .all(|input| invariant_in(scopes, input, boundary))
             || !starts_repeatedly(env, node)
             || function.is_some_and(|function| remembers(scopes, function))
         {

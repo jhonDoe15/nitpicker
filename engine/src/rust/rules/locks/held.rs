@@ -5,8 +5,13 @@ use crate::rust::rules::per_item::graph;
 use crate::rust::rules::support::{View, callee, in_test};
 use std::ops::Range;
 
-const BORROWS: &[&str] =
-    &["field_expression", "reference_expression", "unary_expression", "index_expression", "binary_expression"];
+const BORROWS: &[&str] = &[
+    "field_expression",
+    "reference_expression",
+    "unary_expression",
+    "index_expression",
+    "binary_expression",
+];
 
 const READS: &[&str] = &[
     "format",
@@ -36,8 +41,13 @@ const GIVES_UP: &[&str] = &["downgrade", "unlock"];
 const OPENS: &[&str] = &["Ok(", "Some("];
 
 pub fn of(view: &View, bindings: &Bindings) -> Vec<Held> {
-    let guards = bindings.all().iter().filter_map(|binding| guard(view, binding).map(|take| (binding, take)));
-    guards.filter_map(|(binding, take)| held(view, bindings, binding, take)).collect()
+    let guards = bindings
+        .all()
+        .iter()
+        .filter_map(|binding| guard(view, binding).map(|take| (binding, take)));
+    guards
+        .filter_map(|(binding, take)| held(view, bindings, binding, take))
+        .collect()
 }
 
 pub fn is_guard(view: &View, binding: &Binding) -> bool {
@@ -49,7 +59,9 @@ fn guard(view: &View, binding: &Binding) -> Option<Take> {
         return None;
     }
     let written = view.text(view.field(binding.holder, "pattern")?);
-    let opened = OPENS.iter().find_map(|open| written.strip_prefix(open)?.strip_suffix(')'));
+    let opened = OPENS
+        .iter()
+        .find_map(|open| written.strip_prefix(open)?.strip_suffix(')'));
     let name = opened.unwrap_or(written).trim();
     if name.strip_prefix("mut ").unwrap_or(name).trim() != binding.name {
         return None;
@@ -76,14 +88,23 @@ fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Opti
         takes.extend(Take::of(view, node));
         calls.extend(called(view, node).map(|(target, name)| Call::of(view, node, target, name)));
     }
-    Some(Held { holder, method: id, live, take, takes, calls })
+    Some(Held {
+        holder,
+        method: id,
+        live,
+        take,
+        takes,
+        calls,
+    })
 }
 
 pub fn live(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Range<usize> {
     let reads = view.below(body).filter(|node| {
         view.kind(*node) == "identifier" && bindings.resolve(*node).is_some_and(|read| read.node == binding.node)
     });
-    let ends = reads.filter(|read| !keeps(view, *read, body)).map(|read| view.nodes[read as usize].start);
+    let ends = reads
+        .filter(|read| !keeps(view, *read, body))
+        .map(|read| view.nodes[read as usize].start);
     binding.scope.start..ends.min().unwrap_or(binding.scope.end)
 }
 
@@ -95,7 +116,10 @@ fn keeps(view: &View, read: u32, body: u32) -> bool {
 
 fn in_macro(view: &View, parent: u32) -> bool {
     let call = view.parent(parent).filter(|_| view.kind(parent) == "token_tree");
-    let name = call.and_then(|call| view.field(call, "macro")).map(|name| view.text(name)).unwrap_or_default();
+    let name = call
+        .and_then(|call| view.field(call, "macro"))
+        .map(|name| view.text(name))
+        .unwrap_or_default();
     READS.contains(&name.rsplit("::").next().unwrap_or_default())
 }
 

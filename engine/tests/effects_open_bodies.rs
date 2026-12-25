@@ -24,10 +24,13 @@ fn effects(root: &Path) -> Vec<Value> {
     let request = root.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
     let binary = env!("CARGO_BIN_EXE_nitpicker-engine");
-    let run = Command::new(binary).arg("effects").arg(&request).output().expect("engine runs");
+    let run = Command::new(binary)
+        .arg("effects")
+        .arg(&request)
+        .output()
+        .expect("engine runs");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let report: Value =
-        serde_json::from_str(&std::fs::read_to_string(output("app")).expect("report")).expect("json");
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(output("app")).expect("report")).expect("json");
     report["covered"].as_array().expect("covered").clone()
 }
 
@@ -69,14 +72,20 @@ fn every_method_the_body_calls_is_asked_about() {
     let body = "public int findRate(int id) { return scaled(id) + half(id); }\n\
         protected int scaled(int id) { return id * 2; }\nprivate int half(int id) { return id / 2; }";
     let found = covered("chain", &client("public class RateClient", body));
-    assert_eq!(found[0]["bodies"], json!(["lib/RateClient#findRate(I)I", "lib/RateClient#scaled(I)I"]));
+    assert_eq!(
+        found[0]["bodies"],
+        json!(["lib/RateClient#findRate(I)I", "lib/RateClient#scaled(I)I"])
+    );
 }
 
 #[test]
 fn a_body_nothing_can_override_needs_no_answer() {
     let body = "public int findRate(int id) { return id * 2; }";
     let found = covered("final", &client("public final class RateClient", body));
-    assert_eq!((&found[0]["verdict"], &found[0]["bodies"]), (&json!("exempt"), &Value::Null));
+    assert_eq!(
+        (&found[0]["verdict"], &found[0]["bodies"]),
+        (&json!("exempt"), &Value::Null)
+    );
 }
 
 #[test]
@@ -144,11 +153,23 @@ fn an_annotation_on_any_supertype_keeps_the_call_unknown() {
         ("@Advised class Base {}", "extends Base", 0),
         ("@Advised class Top {} class Base extends Top {}", "extends Base", 0),
         ("@Advised interface Rates {}", "implements Rates", 0),
-        ("interface Rates { @Advised int findRate(int id); }", "implements Rates", 0),
-        ("interface Rates { @Advised int other(); int findRate(int id); }", "implements Rates", 1),
+        (
+            "interface Rates { @Advised int findRate(int id); }",
+            "implements Rates",
+            0,
+        ),
+        (
+            "interface Rates { @Advised int other(); int findRate(int id); }",
+            "implements Rates",
+            1,
+        ),
     ];
     for (at, (above, clause, rows)) in cases.into_iter().enumerate() {
-        let other = if rows == 1 { "public int other() { return 1; }" } else { "" };
+        let other = if rows == 1 {
+            "public int other() { return 1; }"
+        } else {
+            ""
+        };
         let rates = client(&format!("public class RateClient {clause}"), &format!("{body}{other}"));
         let lib = format!("{rates}\n{above}\n{advised}\n");
         assert_eq!(covered(&format!("advised{at}"), &lib).len(), rows, "{above}");
@@ -162,7 +183,12 @@ fn open(name: &str, role: &str, files: &[(&str, &str)]) -> Value {
         "public int findRate(int id) { return id; }\npublic int other() { return 1; }",
     );
     let shape = "package lib; public interface Shape { default int side() { return 1; } int area(); }";
-    compile(&root, "lib", &[("lib/RateClient.java", &base), ("lib/Shape.java", shape)], &[]);
+    compile(
+        &root,
+        "lib",
+        &[("lib/RateClient.java", &base), ("lib/Shape.java", shape)],
+        &[],
+    );
     compile(&root, "remote", files, &["lib"]);
     let requests = [
         json!({ "id": "lib", "sets": [set(&root, "main", "lib")] }),
@@ -196,7 +222,11 @@ fn a_class_declared_twice_opens_itself_and_what_it_extends() {
     compile(&root, "one", &[REMOTE], &["lib"]);
     compile(&root, "two", &[REMOTE], &["lib"]);
     let module = |id: &str, needs: Value| json!({ "id": id, "needs": needs, "sets": [set(&root, "main", id)] });
-    let requests = [module("lib", json!([])), module("one", json!(["lib"])), module("two", json!(["lib"]))];
+    let requests = [
+        module("lib", json!([])),
+        module("one", json!(["lib"])),
+        module("two", json!(["lib"])),
+    ];
     let plan = json!([{ "id": "lib" }, { "id": "one", "needs": ["lib"] }, { "id": "two", "needs": ["lib"] }]);
     let built = build(&root, "inbox", &requests, plan);
     assert_eq!(built.report["openBodies"], json!(["lib/RateClient", "remote/Http"]));

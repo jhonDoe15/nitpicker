@@ -14,7 +14,11 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 const PAIRS: &[(&str, &[&str], &[&str])] = &[
-    ("java/util/concurrent/locks/Lock", &["lock", "lockInterruptibly", "tryLock"], &["unlock"]),
+    (
+        "java/util/concurrent/locks/Lock",
+        &["lock", "lockInterruptibly", "tryLock"],
+        &["unlock"],
+    ),
     ("kotlinx/coroutines/sync/Mutex", &["lock", "tryLock"], &["unlock"]),
 ];
 const SEMAPHORES: &[&str] = &["java/util/concurrent/Semaphore", "kotlinx/coroutines/sync/Semaphore"];
@@ -55,7 +59,11 @@ fn returns(opcode: i32) -> bool {
 
 /// `Locks.object`: the locals and fields the receiver (or first operand) of a node comes from.
 fn object(flow: &MethodFlow, index: usize) -> HashSet<String> {
-    let value = if flow.call(index).is_some() { flow.receiver(index) } else { flow.operands(index).first().copied() };
+    let value = if flow.call(index).is_some() {
+        flow.receiver(index)
+    } else {
+        flow.operands(index).first().copied()
+    };
     let mut keys = HashSet::new();
     let Some(value) = value else { return keys };
     let identity = Origins::new(flow).identity(Some(value));
@@ -97,7 +105,10 @@ fn accessor(flow: &MethodFlow, call: &Member, prefix: &str) -> Option<String> {
 
 impl<'a> Locks<'a> {
     pub(super) fn new(program: &'a Program) -> Locks<'a> {
-        Locks { program, permits: Permits::new(program) }
+        Locks {
+            program,
+            permits: Permits::new(program),
+        }
     }
 
     pub(super) fn locks(&self) -> Vec<Scope> {
@@ -130,12 +141,19 @@ impl<'a> Locks<'a> {
                     continue;
                 }
                 let connection = "java/sql/Connection";
-                let end =
-                    self.last(&flow, index, &|at| self.calls(&flow, at, connection, &["commit", "rollback"]), &|at| {
-                        self.calls(&flow, at, connection, &["setAutoCommit"])
-                    });
+                let end = self.last(
+                    &flow,
+                    index,
+                    &|at| self.calls(&flow, at, connection, &["commit", "rollback"]),
+                    &|at| self.calls(&flow, at, connection, &["setAutoCommit"]),
+                );
                 let label = "Connection.setAutoCommit(false)".to_string();
-                found.push(Scope { label, flow: flow.clone(), start: index, end });
+                found.push(Scope {
+                    label,
+                    flow: flow.clone(),
+                    start: index,
+                    end,
+                });
             }
         }
         found
@@ -143,25 +161,46 @@ impl<'a> Locks<'a> {
 
     fn open(&self, flow: &Rc<MethodFlow>, index: usize) -> Option<Scope> {
         if flow.is(index, MONITORENTER) {
-            let end = self.last(flow, index, &|at| flow.is(at, MONITOREXIT), &|at| flow.is(at, MONITORENTER));
-            return Some(Scope { label: "synchronized".into(), flow: flow.clone(), start: index, end });
+            let end = self.last(flow, index, &|at| flow.is(at, MONITOREXIT), &|at| {
+                flow.is(at, MONITORENTER)
+            });
+            return Some(Scope {
+                label: "synchronized".into(),
+                flow: flow.clone(),
+                start: index,
+                end,
+            });
         }
         let call = flow.call(index)?;
         let label = || format!("{}.{}()", simple(&call.owner), call.name);
         for (kind, open, close) in PAIRS {
             let guard = &*call.name == "tryLock" && &*call.desc == "()Z";
             if open.contains(&&*call.name) && !guard && self.program.index.is_subtype(&call.owner, kind) {
-                let end = self
-                    .last(flow, index, &|at| self.calls(flow, at, kind, close), &|at| self.calls(flow, at, kind, open));
-                return Some(Scope { label: label(), flow: flow.clone(), start: index, end });
+                let end = self.last(flow, index, &|at| self.calls(flow, at, kind, close), &|at| {
+                    self.calls(flow, at, kind, open)
+                });
+                return Some(Scope {
+                    label: label(),
+                    flow: flow.clone(),
+                    start: index,
+                    end,
+                });
             }
         }
         let semaphore = ACQUIRE.contains(&&*call.name) && self.program.index.is_subtype_of_any(&call.owner, SEMAPHORES);
         if semaphore && self.permits.single(flow, index) {
-            let end = self.last(flow, index, &|at| self.calls(flow, at, &call.owner, &["release"]), &|at| {
-                self.calls(flow, at, &call.owner, ACQUIRE)
+            let end = self.last(
+                flow,
+                index,
+                &|at| self.calls(flow, at, &call.owner, &["release"]),
+                &|at| self.calls(flow, at, &call.owner, ACQUIRE),
+            );
+            return Some(Scope {
+                label: label(),
+                flow: flow.clone(),
+                start: index,
+                end,
             });
-            return Some(Scope { label: label(), flow: flow.clone(), start: index, end });
         }
         None
     }
@@ -246,7 +285,9 @@ impl<'a> Locks<'a> {
             if index >= flow.len() {
                 break;
             }
-            let field = flow.field(index).filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
+            let field = flow
+                .field(index)
+                .filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
             if let Some(field) = field.filter(|field| !self.continuation(&field.owner)) {
                 keys.insert(format!("{}.{}", field.owner, field.name));
                 continue;
@@ -255,8 +296,9 @@ impl<'a> Locks<'a> {
             if let Some(property) = accessor(flow, call, "set") {
                 keys.insert(property);
             } else if MUTATORS.contains(&&*call.name) {
-                let fields =
-                    object(flow, index).into_iter().filter_map(|key| key.strip_prefix("field:").map(String::from));
+                let fields = object(flow, index)
+                    .into_iter()
+                    .filter_map(|key| key.strip_prefix("field:").map(String::from));
                 keys.extend(fields);
             } else if helpers && *call.owner == *flow.owner_name() {
                 let Some((_, method)) = self.program.index.declared(&call.owner, &call.name, &call.desc) else {
@@ -272,11 +314,15 @@ impl<'a> Locks<'a> {
     }
 
     fn continuation(&self, owner: &str) -> bool {
-        self.program.index.is_subtype(owner, "kotlin/coroutines/jvm/internal/BaseContinuationImpl")
+        self.program
+            .index
+            .is_subtype(owner, "kotlin/coroutines/jvm/internal/BaseContinuationImpl")
     }
 
     fn state(&self, flow: &MethodFlow, at: usize, read: &mut HashSet<String>) -> bool {
-        let field = flow.field(at).filter(|_| flow.is(at, GETFIELD) || flow.is(at, GETSTATIC));
+        let field = flow
+            .field(at)
+            .filter(|_| flow.is(at, GETFIELD) || flow.is(at, GETSTATIC));
         if let Some(field) = field.filter(|field| !self.continuation(&field.owner)) {
             read.insert(format!("{}.{}", field.owner, field.name));
         } else if let Some(property) = flow.call(at).and_then(|call| accessor(flow, call, "get")) {

@@ -20,10 +20,16 @@ struct Slice<'v> {
 }
 
 fn slice_of(node: Node) -> Option<Slice> {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
     let method = callee_name(Some(callee));
     SLICES.contains(&method.as_str()).then_some(())?;
-    Some(Slice { method, source: callee.node("object")?, bounds: node.nodes("arguments") })
+    Some(Slice {
+        method,
+        source: callee.node("object")?,
+        bounds: node.nodes("arguments"),
+    })
 }
 
 fn is_number(node: Option<Node>, value: f64) -> bool {
@@ -41,8 +47,14 @@ fn ends_one_after(start: Node, end: Node) -> bool {
 }
 
 fn takes_one_item(slice: &Slice) -> bool {
-    let [start, end, ..] = slice.bounds.as_slice() else { return false };
-    if slice.method == SPLICE { is_number(Some(*end), 1.0) } else { ends_one_after(*start, *end) }
+    let [start, end, ..] = slice.bounds.as_slice() else {
+        return false;
+    };
+    if slice.method == SPLICE {
+        is_number(Some(*end), 1.0)
+    } else {
+        ends_one_after(*start, *end)
+    }
 }
 
 fn is_cut_down(source: Node, found: &Site) -> bool {
@@ -51,7 +63,9 @@ fn is_cut_down(source: Node, found: &Site) -> bool {
         && pass_nodes(found.node()).into_iter().any(|node| {
             if node.is("AssignmentExpression") {
                 return callee_name(node.node("left")) == name
-                    && node.node("right").is_some_and(|right| referenced_names(right).contains(&name));
+                    && node
+                        .node("right")
+                        .is_some_and(|right| referenced_names(right).contains(&name));
             }
             slice_of(node).is_some_and(|slice| slice.method == SPLICE && callee_name(Some(slice.source)) == name)
         })
@@ -75,11 +89,17 @@ fn moves_along(types: &RefCell<Types>, slice: &Slice, found: &Site) -> Option<bo
     if !moves {
         return Some(false);
     }
-    if names_in(slice.source).is_disjoint(&own_names(found)) { Some(true) } else { has_array_type(types, slice.source) }
+    if names_in(slice.source).is_disjoint(&own_names(found)) {
+        Some(true)
+    } else {
+        has_array_type(types, slice.source)
+    }
 }
 
 /// `isPartSlice`; `None` when the compiler refused.
 pub fn is_part_slice(types: &RefCell<Types>, node: Node, found: &Site) -> Option<bool> {
-    let Some(slice) = slice_of(node).filter(|slice| !takes_one_item(slice)) else { return Some(false) };
+    let Some(slice) = slice_of(node).filter(|slice| !takes_one_item(slice)) else {
+        return Some(false);
+    };
     Some(slice.method == SPLICE || is_cut_down(slice.source, found) || moves_along(types, &slice, found)?)
 }

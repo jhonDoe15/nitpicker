@@ -1,8 +1,8 @@
 //! Classes, methods, parameters and enum constants.
 use super::{Build, CLASSES, Typed, token, written_type};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 pub fn kind_of(class: Node) -> &'static str {
     match class.kind() {
@@ -16,7 +16,12 @@ pub fn kind_of(class: Node) -> &'static str {
 
 pub fn keyword(class: Node) -> Option<usize> {
     let word = match class.kind() {
-        "annotation_type_declaration" => return children(class).into_iter().find(|part| part.kind() == "@interface").map(|part| part.start_byte() + 1),
+        "annotation_type_declaration" => {
+            return children(class)
+                .into_iter()
+                .find(|part| part.kind() == "@interface")
+                .map(|part| part.start_byte() + 1);
+        }
         "interface_declaration" => "interface",
         "enum_declaration" => "enum",
         "record_declaration" => "record",
@@ -31,7 +36,13 @@ pub fn listed<'t>(class: Node<'t>, kinds: &[&str]) -> Vec<Node<'t>> {
         .into_iter()
         .filter(|part| kinds.contains(&part.kind()))
         .flat_map(code_children)
-        .flat_map(|list| if list.kind() == "type_list" { code_children(list) } else { vec![list] })
+        .flat_map(|list| {
+            if list.kind() == "type_list" {
+                code_children(list)
+            } else {
+                vec![list]
+            }
+        })
         .collect()
 }
 
@@ -43,14 +54,19 @@ impl<'c, 't> Build<'c, 't> {
             return;
         }
         let inner = level + 1;
-        let at_sign = (class.kind() == "annotation_type_declaration").then(|| at.map(|at| at - 1)).flatten();
+        let at_sign = (class.kind() == "annotation_type_declaration")
+            .then(|| at.map(|at| at - 1))
+            .flatten();
         self.modifiers(class, inner, at_sign, &[]);
         if let Some(list) = class.child_by_field_name("type_parameters") {
             for parameter in code_children(list) {
                 self.type_parameter(parameter, inner);
             }
         }
-        match class.child_by_field_name("superclass").and_then(|clause| code_children(clause).into_iter().next()) {
+        match class
+            .child_by_field_name("superclass")
+            .and_then(|clause| code_children(clause).into_iter().next())
+        {
             Some(superclass) => self.ty(superclass, inner),
             None => self.null(inner),
         }
@@ -64,14 +80,27 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     /// An anonymous class: javac's class tree repeats the type the `new` names as the class it extends.
-    pub fn anonymous(&mut self, creation: Node<'t>, body: Node<'t>, level: usize, kind: &'static str, named: Option<Node<'t>>) {
-        let at = if kind == "ENUM" { named.map(|name| name.start_byte()) } else { Some(body.start_byte()) };
+    pub fn anonymous(
+        &mut self,
+        creation: Node<'t>,
+        body: Node<'t>,
+        level: usize,
+        kind: &'static str,
+        named: Option<Node<'t>>,
+    ) {
+        let at = if kind == "ENUM" {
+            named.map(|name| name.start_byte())
+        } else {
+            Some(body.start_byte())
+        };
         self.push(level, kind, at, Some(body));
         self.push(level + 1, "MODIFIERS", None, None);
         match named {
             Some(name) => self.push(level + 1, "IDENTIFIER", Some(name.start_byte()), Some(name)),
             None => {
-                let Some(written) = creation.child_by_field_name("type") else { return };
+                let Some(written) = creation.child_by_field_name("type") else {
+                    return;
+                };
                 if self.is_interface(written) {
                     self.null(level + 1);
                 }
@@ -88,12 +117,16 @@ impl<'c, 't> Build<'c, 't> {
             return;
         }
         let inner = level + 1;
-        let named = method.child_by_field_name("name").map_or(method.end_byte(), |name| name.start_byte());
+        let named = method
+            .child_by_field_name("name")
+            .map_or(method.end_byte(), |name| name.start_byte());
         let loose: Vec<Node<'t>> = code_children(method)
             .into_iter()
             .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation") && part.end_byte() <= named)
             .collect();
-        let fallback = method.child_by_field_name("type_parameters").map(|list| list.start_byte());
+        let fallback = method
+            .child_by_field_name("type_parameters")
+            .map(|list| list.start_byte());
         self.modifiers(method, inner, fallback, &loose);
         match method.child_by_field_name("type") {
             Some(returned) => {
@@ -107,7 +140,10 @@ impl<'c, 't> Build<'c, 't> {
                 self.type_parameter(parameter, inner);
             }
         }
-        let parameters = method.child_by_field_name("parameters").map(code_children).unwrap_or_default();
+        let parameters = method
+            .child_by_field_name("parameters")
+            .map(code_children)
+            .unwrap_or_default();
         for parameter in parameters.iter().filter(|part| part.kind() != "receiver_parameter") {
             self.parameter(*parameter, inner);
         }
@@ -115,7 +151,11 @@ impl<'c, 't> Build<'c, 't> {
             Some(receiver) => self.receiver(*receiver, inner),
             None => self.null(inner),
         }
-        for thrown in children(method).into_iter().filter(|part| part.kind() == "throws").flat_map(code_children) {
+        for thrown in children(method)
+            .into_iter()
+            .filter(|part| part.kind() == "throws")
+            .flat_map(code_children)
+        {
             self.ty(thrown, inner);
         }
         match method.child_by_field_name("body") {
@@ -131,11 +171,31 @@ impl<'c, 't> Build<'c, 't> {
 
     pub fn receiver(&mut self, receiver: Node<'t>, level: usize) {
         let this = children(receiver).into_iter().find(|part| part.kind() == "this");
-        let qualifier = code_children(receiver).into_iter().find(|part| part.kind() == "identifier");
-        self.push(level, "VARIABLE", qualifier.or(this).map(|name| name.start_byte()), Some(receiver));
-        let annotations: Vec<Node<'t>> = code_children(receiver).into_iter().filter(|part| part.kind().ends_with("annotation")).collect();
-        self.modifiers(receiver, level + 1, annotations.first().map(|first| first.start_byte()), &annotations);
-        let written = code_children(receiver).into_iter().find(|part| !matches!(part.kind(), "identifier" | "this" | "annotation" | "marker_annotation" | "modifiers"));
+        let qualifier = code_children(receiver)
+            .into_iter()
+            .find(|part| part.kind() == "identifier");
+        self.push(
+            level,
+            "VARIABLE",
+            qualifier.or(this).map(|name| name.start_byte()),
+            Some(receiver),
+        );
+        let annotations: Vec<Node<'t>> = code_children(receiver)
+            .into_iter()
+            .filter(|part| part.kind().ends_with("annotation"))
+            .collect();
+        self.modifiers(
+            receiver,
+            level + 1,
+            annotations.first().map(|first| first.start_byte()),
+            &annotations,
+        );
+        let written = code_children(receiver).into_iter().find(|part| {
+            !matches!(
+                part.kind(),
+                "identifier" | "this" | "annotation" | "marker_annotation" | "modifiers"
+            )
+        });
         match written {
             Some(written) => self.ty(written, level + 1),
             None => self.give_up(line!()),
@@ -156,11 +216,19 @@ impl<'c, 't> Build<'c, 't> {
             self.give_up(line!());
             return;
         };
-        let declarator = code_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator");
-        let name = parameter.child_by_field_name("name").or_else(|| declarator.and_then(|found| found.child_by_field_name("name")));
+        let declarator = code_children(parameter)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator");
+        let name = parameter
+            .child_by_field_name("name")
+            .or_else(|| declarator.and_then(|found| found.child_by_field_name("name")));
         let ellipsis = children(parameter).into_iter().find(|part| part.kind() == "...");
         let groups: Vec<Node<'t>> = parameter.child_by_field_name("dimensions").into_iter().collect();
-        let typed = if self.text(written) == "var" { self.lambda_type(parameter) } else { Typed::Written(written, groups, ellipsis) };
+        let typed = if self.text(written) == "var" {
+            self.lambda_type(parameter)
+        } else {
+            Typed::Written(written, groups, ellipsis)
+        };
         self.variable(parameter, name.map(|name| name.start_byte()), level, typed, None);
     }
 

@@ -17,8 +17,10 @@ const CONFLICTS: &[&str] = &[
     "org/hibernate/StaleObjectStateException",
     "org/hibernate/StaleStateException",
 ];
-const RETRYABLE: &[&str] =
-    &["Lorg/springframework/retry/annotation/Retryable;", "Lorg/springframework/resilience/annotation/Retryable;"];
+const RETRYABLE: &[&str] = &[
+    "Lorg/springframework/retry/annotation/Retryable;",
+    "Lorg/springframework/resilience/annotation/Retryable;",
+];
 const EXCEPTIONS: &[&str] = &["retryFor", "include", "includes", "value"];
 
 pub struct Conflicts<'a> {
@@ -60,11 +62,12 @@ impl<'a> Conflicts<'a> {
             }
             let made = |lambda: &&crate::java::effects::flow::lambdas::Use| lambda.consumer == Some(at);
             let lambdas = self.program.lambdas(flow);
-            if lambdas
-                .iter()
-                .filter(made)
-                .any(|lambda| lambda.bodies.iter().any(|body| self.mentions_conflict(Some(body), depth + 1)))
-            {
+            if lambdas.iter().filter(made).any(|lambda| {
+                lambda
+                    .bodies
+                    .iter()
+                    .any(|body| self.mentions_conflict(Some(body), depth + 1))
+            }) {
                 return true;
             }
             let receiver = flow.receiver(at).filter(|_| !flow.is(at, INVOKESTATIC));
@@ -107,7 +110,12 @@ impl<'a> Conflicts<'a> {
             return true;
         }
         let lambdas = self.program.lambdas(flow);
-        lambdas.iter().any(|lambda| lambda.bodies.iter().any(|body| self.mentions_conflict(Some(body), depth + 1)))
+        lambdas.iter().any(|lambda| {
+            lambda
+                .bodies
+                .iter()
+                .any(|body| self.mentions_conflict(Some(body), depth + 1))
+        })
     }
 
     /// The project method a call runs, when it has a body.
@@ -126,7 +134,11 @@ impl<'a> Conflicts<'a> {
             flow.owner.class.any_annotation(RETRYABLE)
         };
         let Some(annotation) = annotation else { return false };
-        let listed = |name: &&str| annotations::strings(Some(annotation), name).iter().any(|kind| self.conflict(kind));
+        let listed = |name: &&str| {
+            annotations::strings(Some(annotation), name)
+                .iter()
+                .any(|kind| self.conflict(kind))
+        };
         EXCEPTIONS.iter().any(listed)
     }
 }

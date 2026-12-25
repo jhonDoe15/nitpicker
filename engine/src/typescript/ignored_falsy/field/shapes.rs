@@ -1,10 +1,8 @@
 use super::built;
-use super::limits::{is_zero, decorated, schema_fields};
+use super::limits::{decorated, is_zero, schema_fields};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, Expression, ObjectExpression, PropertyKey, TSSignature, TSType,
-};
+use oxc_ast::ast::{Argument, Expression, ObjectExpression, PropertyKey, TSSignature, TSType};
 use oxc_span::GetSpan;
 use std::collections::HashMap;
 
@@ -46,7 +44,11 @@ impl Shapes {
             if let AstKind::TSEnumDeclaration(found) = node.kind() {
                 let text = nodes.text(found.span);
                 let zero = text.contains("= 0") || !text.contains('=');
-                let kind = if zero && !text.contains(['\'', '"']) { Type::Number } else { Type::Other };
+                let kind = if zero && !text.contains(['\'', '"']) {
+                    Type::Number
+                } else {
+                    Type::Other
+                };
                 self.enums.insert(found.id.name.to_string(), kind);
             }
         }
@@ -109,9 +111,10 @@ impl Shapes {
     fn typed(&self, annotation: Option<&TSType>) -> Decl {
         let annotation = annotation.map(|annotation| match annotation {
             TSType::TSUnionType(union) => {
-                let mut given = union.types.iter().filter(|each| {
-                    !matches!(each, TSType::TSNullKeyword(_) | TSType::TSUndefinedKeyword(_))
-                });
+                let mut given = union
+                    .types
+                    .iter()
+                    .filter(|each| !matches!(each, TSType::TSNullKeyword(_) | TSType::TSUndefinedKeyword(_)));
                 match (given.next(), given.next()) {
                     (Some(only), None) => only,
                     _ => annotation,
@@ -134,18 +137,24 @@ impl Shapes {
         let shows_zero = matches!(annotation, Some(TSType::TSTypeReference(found))
             if matches!(&found.type_name, oxc_ast::ast::TSTypeName::IdentifierReference(name)
                 if self.enums.get(name.name.as_str()) == Some(&Type::Number)));
-        Decl { kind, shows_zero, ..Decl::default() }
+        Decl {
+            kind,
+            shows_zero,
+            ..Decl::default()
+        }
     }
 
     fn value(&mut self, name: &str, init: &Expression) {
         let init = init.get_inner_expression();
         if let Some((base, added)) = built::chained(init) {
-            let own = added.iter().filter_map(|argument| argument.as_expression()).filter_map(|argument| {
-                match argument.without_parentheses() {
-                    Expression::ObjectExpression(object) => Some(schema_fields(object)),
-                    _ => None,
-                }
-            });
+            let own =
+                added
+                    .iter()
+                    .filter_map(|argument| argument.as_expression())
+                    .filter_map(|argument| match argument.without_parentheses() {
+                        Expression::ObjectExpression(object) => Some(schema_fields(object)),
+                        _ => None,
+                    });
             self.built(name, &[base], own.flatten().collect());
         }
         if let Some(object) = object_of(init) {
@@ -184,7 +193,9 @@ fn object_of<'b>(expression: &'b Expression<'b>) -> Option<&'b ObjectExpression<
 }
 
 fn exported_model<'b>(expression: &'b Expression<'b>) -> Option<&'b Expression<'b>> {
-    let Expression::CallExpression(call) = expression.without_parentheses() else { return None };
+    let Expression::CallExpression(call) = expression.without_parentheses() else {
+        return None;
+    };
     call.arguments.get(1)?.as_expression()
 }
 

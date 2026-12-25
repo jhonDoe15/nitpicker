@@ -64,7 +64,11 @@ impl Value {
     }
 
     pub fn ways(&self) -> &[Value] {
-        if let Value::Any(ways) = self { ways } else { std::slice::from_ref(self) }
+        if let Value::Any(ways) = self {
+            ways
+        } else {
+            std::slice::from_ref(self)
+        }
     }
 
     pub fn field(&self, name: &str) -> Value {
@@ -72,7 +76,11 @@ impl Value {
     }
 
     fn unless_too_large(self) -> Value {
-        if self.parts_left(MOST_PARTS).is_some() { self } else { Value::Unknown }
+        if self.parts_left(MOST_PARTS).is_some() {
+            self
+        } else {
+            Value::Unknown
+        }
     }
 
     fn parts_left(&self, most: usize) -> Option<usize> {
@@ -99,7 +107,13 @@ impl Value {
         if steps > MOST_STEPS {
             return Value::Unknown;
         }
-        Value::Math(Rc::new(Math { step, left, right, frame, steps }))
+        Value::Math(Rc::new(Math {
+            step,
+            left,
+            right,
+            frame,
+            steps,
+        }))
     }
 
     fn steps(&self) -> usize {
@@ -115,7 +129,10 @@ impl Value {
     }
 
     pub fn is_key(&self) -> bool {
-        !matches!(self, Value::Unknown | Value::Nothing | Value::Any(_) | Value::Function(_))
+        !matches!(
+            self,
+            Value::Unknown | Value::Nothing | Value::Any(_) | Value::Function(_)
+        )
     }
 
     pub fn meets(&self, other: &Value) -> bool {

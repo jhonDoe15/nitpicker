@@ -14,8 +14,9 @@ async function bootstrap() {
 fn subjects(case: &str, files: &[(&str, &str)]) -> Vec<String> {
     let output = answered(case, files);
     let rows = output["findings"].as_array().expect("findings").iter();
-    let mut subjects: Vec<String> =
-        rows.map(|row| row["data"]["subject"].as_str().expect("subject").to_string()).collect();
+    let mut subjects: Vec<String> = rows
+        .map(|row| row["data"]["subject"].as_str().expect("subject").to_string())
+        .collect();
     subjects.sort();
     subjects
 }
@@ -36,13 +37,24 @@ fn of_field(case: &str, main: &str, field: &str, line: &str) -> Vec<String> {
 fn of_parameter(case: &str, parameter: &str) -> Vec<String> {
     let controller = controller(parameter);
     let order = order("@IsString() name: string;");
-    subjects(case, &[MAIN, LINE, ("src/orders.controller.ts", &controller), ("src/order.ts", &order)])
+    subjects(
+        case,
+        &[
+            MAIN,
+            LINE,
+            ("src/orders.controller.ts", &controller),
+            ("src/order.ts", &order),
+        ],
+    )
 }
 
 #[test]
 fn a_field_is_named_by_its_class_and_its_own_name() {
     let both = "@IsArray() lines: Line[];\n  @ValidateNested() first: Line;";
-    assert_eq!(of_field("subject-field", MAIN.1, both, LINE.1), ["Order.first", "Order.lines"]);
+    assert_eq!(
+        of_field("subject-field", MAIN.1, both, LINE.1),
+        ["Order.first", "Order.lines"]
+    );
 }
 
 #[test]
@@ -74,8 +86,14 @@ fn another_name_for_the_nested_class_leaves_the_same_finding() {
 
 #[test]
 fn a_parameter_is_named_by_its_handler_and_its_position() {
-    assert_eq!(of_parameter("subject-list", "@Body() lines: Line[]"), ["OrdersController.create.0"]);
-    assert_eq!(of_parameter("subject-list-named", "@Body('rows') rows: Line[]"), ["OrdersController.create.0"]);
+    assert_eq!(
+        of_parameter("subject-list", "@Body() lines: Line[]"),
+        ["OrdersController.create.0"]
+    );
+    assert_eq!(
+        of_parameter("subject-list-named", "@Body('rows') rows: Line[]"),
+        ["OrdersController.create.0"]
+    );
     let second = "@Query('page') page: string, @Body() changes: Partial<Order>";
     assert_eq!(of_parameter("subject-second", second), ["OrdersController.create.1"]);
 }
@@ -87,11 +105,19 @@ fn an_application_stays_the_same_finding_when_it_takes_more_classes() {
         let controller = controller(parameter).replace("UsePipes, ParseArrayPipe, ", "");
         subjects(
             case,
-            &[("src/main.ts", START), LINE, ("src/orders.controller.ts", &controller), ("src/order.ts", &order)],
+            &[
+                ("src/main.ts", START),
+                LINE,
+                ("src/orders.controller.ts", &controller),
+                ("src/order.ts", &order),
+            ],
         )
     };
     assert_eq!(of("subject-one", "@Body() order: Order"), ["application"]);
-    assert_eq!(of("subject-more", "@Body() order: Order, @Query() line: Line"), ["application"]);
+    assert_eq!(
+        of("subject-more", "@Body() order: Order, @Query() line: Line"),
+        ["application"]
+    );
 }
 
 #[test]
@@ -105,6 +131,10 @@ export class LinesController {
   @MessagePattern('add') add(@Payload() line: Line) {}
 }
 ";
-    let files = [("src/main.ts", main.as_str()), LINE, ("src/lines.controller.ts", controller)];
+    let files = [
+        ("src/main.ts", main.as_str()),
+        LINE,
+        ("src/lines.controller.ts", controller),
+    ];
     assert_eq!(subjects("subject-messages", &files), ["messages"]);
 }

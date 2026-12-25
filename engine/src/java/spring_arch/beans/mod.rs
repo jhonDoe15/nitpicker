@@ -9,12 +9,12 @@ mod scope;
 
 use super::web::declared_methods;
 use super::world::ACC_ANNOTATION;
-use super::{add, utf16_order, Classes, Found};
+use super::{Classes, Found, add, utf16_order};
 use crate::java::types::compiled::{Annotation, CompiledClass, CompiledMethod, Value};
-pub(super) use injected::{descriptor_name, INJECTION_MARKERS};
-use injected::{captured_types, Injected};
+pub(super) use injected::{INJECTION_MARKERS, descriptor_name};
+use injected::{Injected, captured_types};
 pub(super) use lifetimes::{per_use_beans, singletons};
-use scope::{enum_name, BeanScope, Lifetime, Scopes, UNRESOLVED_PROXY};
+use scope::{BeanScope, Lifetime, Scopes, UNRESOLVED_PROXY, enum_name};
 use std::collections::{BTreeSet, HashMap};
 
 const SCOPE_CAPTURE: &str = "spring-scope-capture";
@@ -39,10 +39,16 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
     let mut beans = Vec::new();
     for (name, class) in &classes.main {
         if is_component(classes, class) {
-            beans.push(Bean { kind: name.clone(), scope: scopes.of(&class.annotation_values, &scan_proxy) });
+            beans.push(Bean {
+                kind: name.clone(),
+                scope: scopes.of(&class.annotation_values, &scan_proxy),
+            });
         }
         for method in bean_methods(classes, class) {
-            beans.push(Bean { kind: raw_return(&method.descriptor), scope: scopes.of(&method.annotation_values, NO_PROXY) });
+            beans.push(Bean {
+                kind: raw_return(&method.descriptor),
+                scope: scopes.of(&method.annotation_values, NO_PROXY),
+            });
         }
     }
     let mut verdicts = HashMap::new();
@@ -68,7 +74,8 @@ fn bean_methods<'a>(classes: &'a Classes, class: &'a CompiledClass) -> impl Iter
 }
 
 fn is_component(classes: &Classes, class: &CompiledClass) -> bool {
-    classes.meta_in(&class.annotations, COMPONENT) && class.access & (ACC_INTERFACE | ACC_ANNOTATION | ACC_ABSTRACT) == 0
+    classes.meta_in(&class.annotations, COMPONENT)
+        && class.access & (ACC_INTERFACE | ACC_ANNOTATION | ACC_ABSTRACT) == 0
 }
 
 /// `componentScanProxy`: the one `scopedProxy` the project's component scans set, `NO` when none sets one, and
@@ -97,10 +104,21 @@ fn component_scans(annotation: &Annotation) -> Vec<&Annotation> {
     if annotation.name != COMPONENT_SCANS {
         return Vec::new();
     }
-    match annotation.elements.iter().find(|(name, _)| name == "value").map(|(_, value)| value) {
+    match annotation
+        .elements
+        .iter()
+        .find(|(name, _)| name == "value")
+        .map(|(_, value)| value)
+    {
         Some(Value::Array(values)) => values
             .iter()
-            .filter_map(|value| if let Value::Annotation(nested) = value { Some(&**nested) } else { None })
+            .filter_map(|value| {
+                if let Value::Annotation(nested) = value {
+                    Some(&**nested)
+                } else {
+                    None
+                }
+            })
             .collect(),
         _ => Vec::new(),
     }
@@ -126,19 +144,39 @@ fn report(
     sink: &mut Vec<Found>,
 ) {
     for wanted in captured_types(classes, found) {
-        let verdict = verdicts.entry(wanted.clone()).or_insert_with(|| short_candidates(classes, beans, &wanted));
+        let verdict = verdicts
+            .entry(wanted.clone())
+            .or_insert_with(|| short_candidates(classes, beans, &wanted));
         let Some(candidates) = verdict else { continue };
         if candidates.iter().all(|(kind, _)| kind != consumer) {
-            let scope = candidates.iter().map(|(_, scope)| scope.as_str()).min_by(|a, b| utf16_order(a, b)).unwrap_or_default();
-            add(sink, classes, SCOPE_CAPTURE, consumer, &format!("{prefix}{scope}:{wanted}"));
+            let scope = candidates
+                .iter()
+                .map(|(_, scope)| scope.as_str())
+                .min_by(|a, b| utf16_order(a, b))
+                .unwrap_or_default();
+            add(
+                sink,
+                classes,
+                SCOPE_CAPTURE,
+                consumer,
+                &format!("{prefix}{scope}:{wanted}"),
+            );
         }
     }
 }
 
 fn short_candidates(classes: &Classes, beans: &[Bean], wanted: &str) -> Option<Vec<(String, String)>> {
-    let candidates: Vec<&Bean> = beans.iter().filter(|bean| is_assignable(classes, &bean.kind, wanted)).collect();
+    let candidates: Vec<&Bean> = beans
+        .iter()
+        .filter(|bean| is_assignable(classes, &bean.kind, wanted))
+        .collect();
     let short = !candidates.is_empty() && candidates.iter().all(|bean| bean.scope.lifetime == Lifetime::Short);
-    short.then(|| candidates.iter().map(|bean| (bean.kind.clone(), bean.scope.name.clone())).collect())
+    short.then(|| {
+        candidates
+            .iter()
+            .map(|bean| (bean.kind.clone(), bean.scope.name.clone()))
+            .collect()
+    })
 }
 
 /// `isAssignableTo`: an interface reaches `Object` only through a generic superclass, which ArchUnit gives an

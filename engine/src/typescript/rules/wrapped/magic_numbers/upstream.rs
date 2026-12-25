@@ -22,7 +22,12 @@ pub enum Report<'v> {
 
 /// The unary `-` or `+` the literal is the operand of.
 fn sign_of<'v>(node: Node<'v>, operators: &[&str]) -> Option<Node<'v>> {
-    node.parent().filter(|parent| parent.is("UnaryExpression") && parent.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref())))
+    node.parent().filter(|parent| {
+        parent.is("UnaryExpression")
+            && parent
+                .text("operator")
+                .is_some_and(|operator| operators.contains(&operator.as_ref()))
+    })
 }
 
 fn kind_of<'v>(node: Option<Node<'v>>) -> &'v str {
@@ -35,15 +40,21 @@ fn literal_parent<'v>(node: Node<'v>) -> Option<Node<'v>> {
 
 fn is_ts_numeric_literal_type(node: Node) -> bool {
     let node = sign_of(node, &["-"]).unwrap_or(node);
-    let Some(literal_type) = node.up().filter(|parent| parent.is("TSLiteralType")) else { return false };
+    let Some(literal_type) = node.up().filter(|parent| parent.is("TSLiteralType")) else {
+        return false;
+    };
     let grandparent = literal_type.up();
     kind_of(grandparent) == "TSTypeAliasDeclaration"
-        || (kind_of(grandparent) == "TSUnionType" && kind_of(grandparent.and_then(|union| union.up())) == "TSTypeAliasDeclaration")
+        || (kind_of(grandparent) == "TSUnionType"
+            && kind_of(grandparent.and_then(|union| union.up())) == "TSTypeAliasDeclaration")
 }
 
 fn is_indexed_access_ancestor(start: Option<Node>) -> bool {
     let mut ancestor = start;
-    while matches!(kind_of(ancestor.and_then(|node| node.up())), "TSUnionType" | "TSIntersectionType") {
+    while matches!(
+        kind_of(ancestor.and_then(|node| node.up())),
+        "TSUnionType" | "TSIntersectionType"
+    ) {
         ancestor = ancestor.and_then(|node| node.up());
     }
     kind_of(ancestor.and_then(|node| node.up())) == "TSIndexedAccessType"
@@ -55,7 +66,11 @@ fn is_readonly_property(parent: Option<Node>) -> bool {
 
 /// The typescript-eslint rule's own answer: `Some(true)` allowed, `Some(false)` reported, `None` for the core rule.
 fn typescript_answer(node: Node, value: &Number, options: &Options) -> Option<bool> {
-    let normalized = if sign_of(node, &["-"]).is_some() { value.negated() } else { value.clone() };
+    let normalized = if sign_of(node, &["-"]).is_some() {
+        value.negated()
+    } else {
+        value.clone()
+    };
     let parent = literal_parent(node);
     if options.ignores(&normalized) {
         Some(true)
@@ -130,19 +145,33 @@ fn is_parse_int(callee: Node) -> bool {
     if callee.is("Identifier") {
         return callee.name().as_deref() == Some("parseInt");
     }
-    let member = if callee.is("ChainExpression") { callee.node("expression") } else { Some(callee) };
-    let Some(member) = member.filter(|member| member.is("MemberExpression")) else { return false };
+    let member = if callee.is("ChainExpression") {
+        callee.node("expression")
+    } else {
+        Some(callee)
+    };
+    let Some(member) = member.filter(|member| member.is("MemberExpression")) else {
+        return false;
+    };
     let object = member.node("object");
     if !object.is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Number")) {
         return false;
     }
-    let Some(property) = member.node("property") else { return false };
-    let name = if property.is("Identifier") && !member.flag("computed") { property.name().map(|name| name.into_owned()) } else { static_text(property) };
+    let Some(property) = member.node("property") else {
+        return false;
+    };
+    let name = if property.is("Identifier") && !member.flag("computed") {
+        property.name().map(|name| name.into_owned())
+    } else {
+        static_text(property)
+    };
     name.as_deref() == Some("parseInt")
 }
 
 fn is_parse_int_radix(full: Node, parent: Node) -> bool {
-    parent.is("CallExpression") && parent.list("arguments").get(1).copied().flatten() == Some(full) && parent.node("callee").is_some_and(is_parse_int)
+    parent.is("CallExpression")
+        && parent.list("arguments").get(1).copied().flatten() == Some(full)
+        && parent.node("callee").is_some_and(is_parse_int)
 }
 
 fn is_array_index(full: Node, parent: Node, value: &Number) -> bool {
@@ -153,7 +182,11 @@ fn core_report<'v>(node: Node<'v>, value: &Number, options: &Options) -> Option<
     let (full, value, raw) = match sign_of(node, &["-", "+"]) {
         Some(sign) => {
             let operator = sign.text("operator").unwrap_or_default().into_owned();
-            let value = if operator == "-" { value.negated() } else { value.clone() };
+            let value = if operator == "-" {
+                value.negated()
+            } else {
+                value.clone()
+            };
             (sign, value, format!("{operator}{}", raw(node)))
         }
         None => (node, value.clone(), raw(node)),
@@ -161,7 +194,9 @@ fn core_report<'v>(node: Node<'v>, value: &Number, options: &Options) -> Option<
     let parent = full.up()?;
     let skipped = options.ignores(&value)
         || (options.ignore_default_values && parent.is("AssignmentPattern") && parent.node("right") == Some(full))
-        || (options.ignore_class_field_initial_values && parent.is("PropertyDefinition") && parent.node("value") == Some(full))
+        || (options.ignore_class_field_initial_values
+            && parent.is("PropertyDefinition")
+            && parent.node("value") == Some(full))
         || (options.ignore_enums && parent.is("TSEnumMember"))
         || (options.ignore_numeric_literal_types && core_numeric_literal_type(full))
         || (options.ignore_type_indexes && is_indexed_access_ancestor(Some(parent)))
@@ -176,7 +211,9 @@ fn core_report<'v>(node: Node<'v>, value: &Number, options: &Options) -> Option<
         let constant = parent.up().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
         return (options.enforce_const && !constant).then_some(Report::UseConst(full));
     }
-    let ok_type = !options.detect_objects && matches!(parent.kind(), "ObjectExpression" | "Property" | "AssignmentExpression");
-    let identifier_target = parent.is("AssignmentExpression") && parent.node("left").is_some_and(|left| left.is("Identifier"));
+    let ok_type =
+        !options.detect_objects && matches!(parent.kind(), "ObjectExpression" | "Property" | "AssignmentExpression");
+    let identifier_target =
+        parent.is("AssignmentExpression") && parent.node("left").is_some_and(|left| left.is("Identifier"));
     (!ok_type || identifier_target).then(|| Report::NoMagic(full, raw))
 }

@@ -7,11 +7,28 @@ const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "request"];
 const GETS: &[&str] = &["reqwest::get", "reqwest::blocking::get"];
 
 const PASSES: &[&str] = &[
-    "unwrap", "expect", "map_err", "context", "with_context", "wrap_err", "wrap_err_with", "change_context",
-    "attach_printable", "attach_printable_lazy", "into_diagnostic", "inspect_err",
+    "unwrap",
+    "expect",
+    "map_err",
+    "context",
+    "with_context",
+    "wrap_err",
+    "wrap_err_with",
+    "change_context",
+    "attach_printable",
+    "attach_printable_lazy",
+    "into_diagnostic",
+    "inspect_err",
 ];
 
-const OTHER_CLIENTS: &[&str] = &["reqwest-middleware", "gloo-net", "awc", "worker", "opensearch", "elasticsearch"];
+const OTHER_CLIENTS: &[&str] = &[
+    "reqwest-middleware",
+    "gloo-net",
+    "awc",
+    "worker",
+    "opensearch",
+    "elasticsearch",
+];
 
 pub fn passes(view: &View, node: u32) -> bool {
     view.kind(node) == "call_expression" && callee(view, node).is_some_and(|name| PASSES.contains(&name))
@@ -38,7 +55,10 @@ pub fn unchecked(view: &View, response: u32) -> bool {
                 Some(inner) => inner,
                 None => return false,
             },
-            "identifier" => match bindings.resolve(at).and_then(|binding| only_value(view, &bindings, binding)) {
+            "identifier" => match bindings
+                .resolve(at)
+                .and_then(|binding| only_value(view, &bindings, binding))
+            {
                 Some(value) => value,
                 None => return false,
             },
@@ -58,7 +78,9 @@ fn unpacked(view: &View, choice: u32) -> Option<u32> {
     let answers: Vec<&u32> = arms.filter(|arm| !pattern(view, **arm).starts_with("Err")).collect();
     let [answer] = answers.as_slice() else { return None };
     let kept = view.field(**answer, "value").map(|value| view.text(value))?;
-    (pattern(view, **answer) == format!("Ok({kept})")).then(|| view.field(choice, "value")).flatten()
+    (pattern(view, **answer) == format!("Ok({kept})"))
+        .then(|| view.field(choice, "value"))
+        .flatten()
 }
 
 fn pattern<'f>(view: &View<'f>, arm: u32) -> &'f str {
@@ -74,14 +96,19 @@ fn only_value(view: &View, bindings: &Bindings, binding: &Binding) -> Option<u32
         .below(outer_function(view, binding.node)?)
         .filter(|node| *node != binding.node && bindings.resolve(*node).is_some_and(|read| read.node == binding.node));
     let once = uses.take(2).count() == 1;
-    (plain && once && !answered_elsewhere(view, binding.holder)).then(|| holder_value(view, binding.holder)).flatten()
+    (plain && once && !answered_elsewhere(view, binding.holder))
+        .then(|| holder_value(view, binding.holder))
+        .flatten()
 }
 
 fn answered_elsewhere(view: &View, holder: u32) -> bool {
     if view.kind(holder) != "match_arm" {
         return false;
     }
-    let arms = view.parent(holder).map(|block| view.children(block)).unwrap_or_default();
+    let arms = view
+        .parent(holder)
+        .map(|block| view.children(block))
+        .unwrap_or_default();
     arms.iter().filter(|arm| pattern(view, **arm).starts_with("Ok")).count() > 1
 }
 
@@ -100,7 +127,9 @@ fn built(view: &View, bindings: &Bindings, request: u32) -> bool {
     let mut at = request;
     loop {
         if view.kind(at) == "identifier" {
-            let Some(binding) = bindings.resolve(at) else { return false };
+            let Some(binding) = bindings.resolve(at) else {
+                return false;
+            };
             if let Hint::Written(written) = &binding.hint {
                 return written.contains("RequestBuilder") && !foreign(view, written);
             }
@@ -111,7 +140,9 @@ fn built(view: &View, bindings: &Bindings, request: u32) -> bool {
             continue;
         }
         if matches!(view.kind(at), "try_expression" | "parenthesized_expression") {
-            let Some(inner) = view.children(at).first() else { return false };
+            let Some(inner) = view.children(at).first() else {
+                return false;
+            };
             at = *inner;
             continue;
         }
@@ -137,7 +168,11 @@ fn returns_builder(view: &View, bindings: &Bindings, call: u32) -> bool {
 }
 
 fn hint(view: &View, bindings: &Bindings, node: u32) -> Option<String> {
-    let known = |read: u32| bindings.resolve(read).map_or(Hint::Unknown, |binding| binding.hint.clone());
+    let known = |read: u32| {
+        bindings
+            .resolve(read)
+            .map_or(Hint::Unknown, |binding| binding.hint.clone())
+    };
     match Typer::new(view).value(node, &known) {
         Hint::Written(written) => Some(written),
         _ => None,

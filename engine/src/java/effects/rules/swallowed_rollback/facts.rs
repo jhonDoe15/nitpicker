@@ -26,7 +26,12 @@ pub enum Kind {
     /// A `TransactionTemplate` runs a callback.
     Template(Option<Template>),
     /// A body of the project. `proxied` when a proxy is on the way that does something.
-    Body { body: Rc<MethodFlow>, proxied: bool, proxy: Proxy, handed: Vec<(usize, Work)> },
+    Body {
+        body: Rc<MethodFlow>,
+        proxied: bool,
+        proxy: Proxy,
+        handed: Vec<(usize, Work)>,
+    },
     /// Library code, with the function objects it runs before it returns.
     Library(Vec<(usize, Work)>),
     /// The code does not show what runs, or on which thread or in which transaction.
@@ -59,7 +64,18 @@ impl<'a> Facts<'a> {
         let (sites, proxies) = (RefCell::default(), RefCell::default());
         let (live, apart) = (RefCell::default(), RefCell::default());
         let bodies = Rc::new(Bodies::new(program, callers.clone()));
-        Facts { program, managers, templates, library, sites, proxies, live, apart, callers, bodies }
+        Facts {
+            program,
+            managers,
+            templates,
+            library,
+            sites,
+            proxies,
+            live,
+            apart,
+            callers,
+            bodies,
+        }
     }
 
     /// What the proxy of an object of the class does when the method is called.
@@ -74,7 +90,9 @@ impl<'a> Facts<'a> {
     }
 
     pub fn manager(&self, proxy: &Proxy) -> Manager {
-        proxy.attribute().map_or(Manager::Unknown, |one| self.managers.named(&one.manager))
+        proxy
+            .attribute()
+            .map_or(Manager::Unknown, |one| self.managers.named(&one.manager))
     }
 
     pub fn template(&self, flow: &MethodFlow, at: usize) -> Option<Template> {
@@ -85,7 +103,12 @@ impl<'a> Facts<'a> {
         if let Some(known) = self.sites.borrow().get(&(flow.id, at)) {
             return known.clone();
         }
-        let found = flow.call(at).map(|call| Rc::new(Site { call: call.clone(), kind: self.kind(flow, at, call) }));
+        let found = flow.call(at).map(|call| {
+            Rc::new(Site {
+                call: call.clone(),
+                kind: self.kind(flow, at, call),
+            })
+        });
         self.sites.borrow_mut().insert((flow.id, at), found.clone());
         found
     }
@@ -99,16 +122,29 @@ impl<'a> Facts<'a> {
             Target::Unclear => return Kind::Unclear,
             Target::One(body) => body,
         };
-        let site = || Call { flow: flow.clone(), index: at, target: call.clone() };
+        let site = || Call {
+            flow: flow.clone(),
+            index: at,
+            target: call.clone(),
+        };
         let around = || self.proxy(body.owner_name(), &call.name, &call.desc);
-        let written = if targets::direct(flow, at) { Proxy::Nothing } else { around() };
+        let written = if targets::direct(flow, at) {
+            Proxy::Nothing
+        } else {
+            around()
+        };
         let adds = !matches!(written, Proxy::Nothing) || targets::annotated(&body, targets::REPOSITORY);
         let proxied = adds && !targets::direct(flow, at) && starts::proxied(self.program, &site());
         let proxy = if proxied { written } else { Proxy::Nothing };
         if self.apart(&body) || matches!(proxy, Proxy::Unclear) || targets::elsewhere(self.program, flow, at) {
             return Kind::Unclear;
         }
-        Kind::Body { body, proxied, proxy, handed: targets::handed_over(self.program, flow, at) }
+        Kind::Body {
+            body,
+            proxied,
+            proxy,
+            handed: targets::handed_over(self.program, flow, at),
+        }
     }
 
     /// Whether the method runs on another thread or in a transaction that it opens by hand.

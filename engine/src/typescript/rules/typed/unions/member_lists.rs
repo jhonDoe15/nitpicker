@@ -20,7 +20,8 @@ impl Types {
     /// `getAliasSymbolOfType`: the alias a type was written as.
     pub fn alias_symbol(&mut self, kind: &Type) -> Option<Symbol> {
         kind.alias_symbol?;
-        let found: Result<Option<Symbol>, String> = self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
+        let found: Result<Option<Symbol>, String> =
+            self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
         self.answered(found)
     }
 
@@ -32,7 +33,9 @@ impl Types {
         let symbol = self.symbol_or_alias(&kind);
         Some(symbol.is_some_and(|symbol| {
             MEMBER_LIST_TYPES.contains(&symbol.name.as_str())
-                && symbol.declarations.iter().any(|declaration| parse_handle(declaration).is_some_and(|(_, _, path)| path.contains(COMPILER_PACKAGE)))
+                && symbol.declarations.iter().any(|declaration| {
+                    parse_handle(declaration).is_some_and(|(_, _, path)| path.contains(COMPILER_PACKAGE))
+                })
         }))
     }
 }

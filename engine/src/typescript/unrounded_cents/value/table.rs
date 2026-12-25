@@ -46,7 +46,9 @@ impl<'b> Values<'_, 'b> {
                 fields(owners, None)
             }
             Expression::CallExpression(call) => {
-                let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+                let Expression::StaticMemberExpression(member) = &call.callee else {
+                    return None;
+                };
                 if member.property.name != "find" {
                     return None;
                 }
@@ -79,8 +81,12 @@ impl<'b> Values<'_, 'b> {
                     return taken(&parameter.pattern, symbol, elements);
                 }
                 AstKind::VariableDeclarator(declarator) => {
-                    let (above, AstKind::VariableDeclaration(_)) = self.nodes.above(id) else { return None };
-                    let (_, AstKind::ForOfStatement(each)) = self.nodes.above(above) else { return None };
+                    let (above, AstKind::VariableDeclaration(_)) = self.nodes.above(id) else {
+                        return None;
+                    };
+                    let (_, AstKind::ForOfStatement(each)) = self.nodes.above(above) else {
+                        return None;
+                    };
                     let elements = fields(self.table(&each.right, depth + 1)?, None)?;
                     return taken(&declarator.id, symbol, elements);
                 }
@@ -92,8 +98,12 @@ impl<'b> Values<'_, 'b> {
     }
 
     fn items(&self, function: NodeId, depth: usize) -> Option<Vec<Data>> {
-        let (_, AstKind::CallExpression(call)) = self.nodes.above(function) else { return None };
-        let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+        let (_, AstKind::CallExpression(call)) = self.nodes.above(function) else {
+            return None;
+        };
+        let Expression::StaticMemberExpression(member) = &call.callee else {
+            return None;
+        };
         if !callee(&call.callee).is_some_and(|(_, method)| ITEMS.contains(&method)) {
             return None;
         }
@@ -102,15 +112,18 @@ impl<'b> Values<'_, 'b> {
 }
 
 fn is_named(pattern: &BindingPattern, symbol: SymbolId) -> bool {
-    pattern.get_binding_identifier().is_some_and(|name| name.symbol_id.get() == Some(symbol))
+    pattern
+        .get_binding_identifier()
+        .is_some_and(|name| name.symbol_id.get() == Some(symbol))
 }
 
 fn taken(pattern: &BindingPattern, symbol: SymbolId, found: Vec<Data>) -> Option<Vec<Data>> {
     match pattern {
         BindingPattern::ArrayPattern(array) => {
-            let at = array.elements.iter().position(|element| {
-                element.as_ref().is_some_and(|element| is_named(element, symbol))
-            })?;
+            let at = array
+                .elements
+                .iter()
+                .position(|element| element.as_ref().is_some_and(|element| is_named(element, symbol)))?;
             let each = found.into_iter().map(|owner| match owner {
                 Data::List(items) => items.into_iter().nth(at),
                 _ => None,
@@ -118,7 +131,10 @@ fn taken(pattern: &BindingPattern, symbol: SymbolId, found: Vec<Data>) -> Option
             each.collect()
         }
         BindingPattern::ObjectPattern(object) => {
-            let property = object.properties.iter().find(|property| is_named(&property.value, symbol))?;
+            let property = object
+                .properties
+                .iter()
+                .find(|property| is_named(&property.value, symbol))?;
             fields(found, Some(property.key.static_name()?.as_str()?))
         }
         _ => is_named(pattern, symbol).then_some(found),

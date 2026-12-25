@@ -7,10 +7,36 @@ use crate::typescript::rules::support::view::Node;
 
 const PARSING_METHODS: &[&str] = &["exec", "match", "matchAll", "replace", "replaceAll", "split"];
 const TEXT_METHODS: &[&str] = &[
-    "at", "charAt", "endsWith", "filter", "flatMap", "includes", "indexOf", "join", "lastIndexOf", "map", "padEnd", "padStart", "slice",
-    "startsWith", "substring", "test", "toLowerCase", "toUpperCase", "trim", "trimEnd", "trimStart",
+    "at",
+    "charAt",
+    "endsWith",
+    "filter",
+    "flatMap",
+    "includes",
+    "indexOf",
+    "join",
+    "lastIndexOf",
+    "map",
+    "padEnd",
+    "padStart",
+    "slice",
+    "startsWith",
+    "substring",
+    "test",
+    "toLowerCase",
+    "toUpperCase",
+    "trim",
+    "trimEnd",
+    "trimStart",
 ];
-const EFFECTS: &[&str] = &["AssignmentExpression", "AwaitExpression", "NewExpression", "ThisExpression", "UpdateExpression", "YieldExpression"];
+const EFFECTS: &[&str] = &[
+    "AssignmentExpression",
+    "AwaitExpression",
+    "NewExpression",
+    "ThisExpression",
+    "UpdateExpression",
+    "YieldExpression",
+];
 
 pub struct Verdict {
     pub pure: bool,
@@ -32,39 +58,61 @@ pub fn local_function<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<N
     if node.is("FunctionDeclaration") {
         return Some(node);
     }
-    node.node("init").filter(|init| is_const_declarator(node) && is_function(*init))
+    node.node("init")
+        .filter(|init| is_const_declarator(node) && is_function(*init))
 }
 
 fn reads_outer_state(scopes: &Scopes, function: Node, node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
     }
-    let Some(definition) = first_def(scopes, node) else { return false };
+    let Some(definition) = first_def(scopes, node) else {
+        return false;
+    };
     let inside = function.contains(definition.name);
-    let fixed = definition.kind == DefKind::FunctionName || (definition.kind == DefKind::Variable && is_const_declarator(definition.node));
+    let fixed = definition.kind == DefKind::FunctionName
+        || (definition.kind == DefKind::Variable && is_const_declarator(definition.node));
     !(inside || fixed)
 }
 
 fn call_step<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Step<'s> {
     let callee = call.node("callee");
     if callee.is_some_and(|callee| is_json_parse(scopes, plain(callee))) {
-        return Step { pure: true, parses: true, local: None };
+        return Step {
+            pure: true,
+            parses: true,
+            local: None,
+        };
     }
     if let Some(member) = called_member(call) {
         let name = member_name(member).unwrap_or_default();
         let name = name.as_str();
-        return Step { pure: PARSING_METHODS.contains(&name) || TEXT_METHODS.contains(&name), parses: PARSING_METHODS.contains(&name), local: None };
+        return Step {
+            pure: PARSING_METHODS.contains(&name) || TEXT_METHODS.contains(&name),
+            parses: PARSING_METHODS.contains(&name),
+            local: None,
+        };
     }
     let local = callee.and_then(|callee| local_function(scopes, callee));
-    Step { pure: local.is_some(), parses: false, local }
+    Step {
+        pure: local.is_some(),
+        parses: false,
+        local,
+    }
 }
 
 fn body_steps<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> Vec<Step<'s>> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     let mut steps = Vec::new();
     for node in code_nodes(body) {
         if EFFECTS.contains(&node.kind()) || reads_outer_state(scopes, function, node) {
-            steps.push(Step { pure: false, parses: false, local: None });
+            steps.push(Step {
+                pure: false,
+                parses: false,
+                local: None,
+            });
         } else if node.is("CallExpression") {
             steps.push(call_step(scopes, node));
         }
@@ -88,5 +136,8 @@ pub fn parser_verdict(scopes: &Scopes, function: Node) -> Verdict {
         }
         index += 1;
     }
-    Verdict { pure, parses: pure && parses }
+    Verdict {
+        pure,
+        parses: pure && parses,
+    }
 }

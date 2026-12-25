@@ -9,13 +9,23 @@ fn manifest() -> &'static Path {
 }
 
 fn rule(name: &str, properties: &[(&str, &str)]) -> serde_json::Value {
-    let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle/spring-ruleset.xml")).expect("ruleset");
-    let found = regex::Regex::new(&format!(r#"(?s)<rule name="{name}" [^>]*?message="([^"]*)".*?<value><!\[CDATA\[(.*?)\]\]></value>"#))
-        .expect("pattern")
-        .captures(&ruleset)
-        .unwrap_or_else(|| panic!("no rule {name}"));
-    let properties: serde_json::Map<String, serde_json::Value> =
-        properties.iter().map(|(key, value)| (key.to_string(), serde_json::json!({"type": "List[String]", "value": value}))).collect();
+    let ruleset =
+        std::fs::read_to_string(manifest().join("../languages/java/gradle/spring-ruleset.xml")).expect("ruleset");
+    let found = regex::Regex::new(&format!(
+        r#"(?s)<rule name="{name}" [^>]*?message="([^"]*)".*?<value><!\[CDATA\[(.*?)\]\]></value>"#
+    ))
+    .expect("pattern")
+    .captures(&ruleset)
+    .unwrap_or_else(|| panic!("no rule {name}"));
+    let properties: serde_json::Map<String, serde_json::Value> = properties
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.to_string(),
+                serde_json::json!({"type": "List[String]", "value": value}),
+            )
+        })
+        .collect();
     serde_json::json!({"name": name, "file": "spring-ruleset.xml", "message": &found[1], "xpath": &found[2], "suppress": "", "properties": properties})
 }
 
@@ -25,7 +35,11 @@ fn reported(fixture: &str, name: &str, properties: &[(&str, &str)]) -> Vec<Strin
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let (out, rules) = (dir.join("out.json"), dir.join("rules.json"));
-    std::fs::write(&rules, serde_json::Value::Array(vec![rule(name, properties)]).to_string()).expect("write rules");
+    std::fs::write(
+        &rules,
+        serde_json::Value::Array(vec![rule(name, properties)]).to_string(),
+    )
+    .expect("write rules");
     let sources = manifest().join("tests/fixtures/spring-false-positives").join(fixture);
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&sources)
@@ -35,8 +49,13 @@ fn reported(fixture: &str, name: &str, properties: &[(&str, &str)]) -> Vec<Strin
         .arg(&rules)
         .output()
         .expect("run nitpicker-engine");
-    assert!(output.status.success(), "engine failed: {}", String::from_utf8_lossy(&output.stderr));
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    assert!(
+        output.status.success(),
+        "engine failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<String> = report["findings"]
         .as_array()
@@ -54,13 +73,17 @@ fn reported(fixture: &str, name: &str, properties: &[(&str, &str)]) -> Vec<Strin
 }
 
 fn marked(fixture: &str) -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(manifest().join("tests/fixtures/spring-false-positives").join(fixture))
-        .expect("fixture")
-        .flat_map(|entry| {
-            let text = std::fs::read_to_string(entry.expect("entry").path()).expect("source");
-            text.lines().filter(|line| line.contains("// reported")).map(|line| line.trim().to_string()).collect::<Vec<_>>()
-        })
-        .collect();
+    let mut found: Vec<String> =
+        std::fs::read_dir(manifest().join("tests/fixtures/spring-false-positives").join(fixture))
+            .expect("fixture")
+            .flat_map(|entry| {
+                let text = std::fs::read_to_string(entry.expect("entry").path()).expect("source");
+                text.lines()
+                    .filter(|line| line.contains("// reported"))
+                    .map(|line| line.trim().to_string())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
     found.sort();
     assert!(!found.is_empty(), "{fixture} marks nothing that stays reported");
     found
@@ -82,7 +105,11 @@ fn a_configuration_without_bean_methods_needs_no_lite_mode() {
 
 #[test]
 fn a_self_call_is_matched_to_the_overload_it_runs() {
-    check("self-call", "SpringProxySelfCall", &[("projectProxyAnnotations", ""), ("projectConstraintAnnotations", "")]);
+    check(
+        "self-call",
+        "SpringProxySelfCall",
+        &[("projectProxyAnnotations", ""), ("projectConstraintAnnotations", "")],
+    );
 }
 
 #[test]
@@ -92,14 +119,25 @@ fn a_bearer_token_chain_needs_no_csrf_protection() {
 
 #[test]
 fn a_fixed_rate_overlaps_only_where_runs_start_concurrently() {
-    check("fixed-rate", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "false")]);
-    check("fixed-rate-concurrent", "SpringScheduledFixedDelay", &[("projectConcurrentSchedules", "true")]);
+    check(
+        "fixed-rate",
+        "SpringScheduledFixedDelay",
+        &[("projectConcurrentSchedules", "false")],
+    );
+    check(
+        "fixed-rate-concurrent",
+        "SpringScheduledFixedDelay",
+        &[("projectConcurrentSchedules", "true")],
+    );
 }
 
 #[test]
 fn the_async_message_says_where_a_void_failure_goes() {
     let message = rule("SpringAsyncExecutor", &[])["message"].to_string();
-    assert!(message.contains("AsyncUncaughtExceptionHandler, which logs it by default"), "{message}");
+    assert!(
+        message.contains("AsyncUncaughtExceptionHandler, which logs it by default"),
+        "{message}"
+    );
 }
 
 #[test]

@@ -80,7 +80,10 @@ fn below(world: &dyn World, bound: &Bound, lower: &str, arguments: &[Type]) -> O
         Bound::Class(name) if world.inherits(name, lower) => plain.then_some((true, false)),
         Bound::Class(_) => Some((false, false)),
         Bound::Generic(name, _) => (name != lower && !world.inherits(name, lower)).then_some((false, false)),
-        Bound::Intersection(names, _) => names.iter().all(|name| name != lower && !world.inherits(name, lower)).then_some((false, false)),
+        Bound::Intersection(names, _) => names
+            .iter()
+            .all(|name| name != lower && !world.inherits(name, lower))
+            .then_some((false, false)),
         Bound::Variable(_, inner) => below(world, inner, lower, arguments).map(|(sub, _)| (sub, false)),
     }
 }
@@ -99,11 +102,19 @@ fn decide(world: &dyn World, bound: &Bound, lower: &Type) -> Option<Decision> {
         Type::Variable(name) => {
             // A variable bounded by `Object` only is a subtype of no bound but `Object`; one with another bound is a
             // supertype of no class.
-            Some(if world.plain_variable(name)? { Decision::Breaks("") } else { Decision::Keeps })
+            Some(if world.plain_variable(name)? {
+                Decision::Breaks("")
+            } else {
+                Decision::Keeps
+            })
         }
         Type::Class(name, arguments) => {
             let (sub, same) = below(world, bound, name, arguments)?;
-            Some(if sub && !same { Decision::Breaks("impossible ") } else { Decision::Keeps })
+            Some(if sub && !same {
+                Decision::Breaks("impossible ")
+            } else {
+                Decision::Keeps
+            })
         }
         Type::Array(_) => Some(Decision::Keeps),
         _ => None,
@@ -116,7 +127,9 @@ pub fn check(world: &dyn World, header: &str, target: &Type) -> Verdict {
     while let Type::Array(element) = kind {
         kind = element;
     }
-    let Type::Class(name, arguments) = kind else { return Verdict::NoRow };
+    let Type::Class(name, arguments) = kind else {
+        return Verdict::NoRow;
+    };
     if name.contains('&') {
         return Verdict::Unsure;
     }
@@ -128,13 +141,19 @@ pub fn check(world: &dyn World, header: &str, target: &Type) -> Verdict {
                 if bounds.is_none() {
                     bounds = world.bounds(name);
                 }
-                let Some(bound) = bounds.as_ref().and_then(|bounds| bounds.get(position)) else { return Verdict::Unsure };
+                let Some(bound) = bounds.as_ref().and_then(|bounds| bounds.get(position)) else {
+                    return Verdict::Unsure;
+                };
                 match decide(world, bound, lower) {
                     None => return Verdict::Unsure,
                     Some(Decision::Breaks(impossible)) => {
-                        let Some(shown) = printed(kind) else { return Verdict::Unsure };
+                        let Some(shown) = printed(kind) else {
+                            return Verdict::Unsure;
+                        };
                         let upper = bound.printed();
-                        return Verdict::Row(format!("{header}{shown} because of {impossible}type argument {position} with implicit upper bound {upper}"));
+                        return Verdict::Row(format!(
+                            "{header}{shown} because of {impossible}type argument {position} with implicit upper bound {upper}"
+                        ));
                     }
                     Some(Decision::Keeps) => check(world, &nested, lower),
                 }
@@ -169,8 +188,14 @@ mod tests {
         fn bounds(&self, class: &str) -> Option<Vec<Bound>> {
             match class {
                 "w.Box" => Some(vec![Bound::Class("java.lang.Number".into())]),
-                "w.Two" => Some(vec![Bound::Object, Bound::Variable("A".into(), Box::new(Bound::Object))]),
-                "w.Gen" => Some(vec![Bound::Generic("java.lang.Comparable".into(), "java.lang.Comparable<T>".into())]),
+                "w.Two" => Some(vec![
+                    Bound::Object,
+                    Bound::Variable("A".into(), Box::new(Bound::Object)),
+                ]),
+                "w.Gen" => Some(vec![Bound::Generic(
+                    "java.lang.Comparable".into(),
+                    "java.lang.Comparable<T>".into(),
+                )]),
                 "java.util.List" | "java.util.Map" => Some(vec![Bound::Object, Bound::Object]),
                 _ => None,
             }
@@ -183,7 +208,8 @@ mod tests {
             }
         }
         fn inherits(&self, class: &str, of: &str) -> bool {
-            class == "java.lang.Integer" && of == "java.lang.Number" || class == "java.lang.Number" && of == "java.io.Serializable"
+            class == "java.lang.Integer" && of == "java.lang.Number"
+                || class == "java.lang.Number" && of == "java.io.Serializable"
         }
     }
 
@@ -198,7 +224,12 @@ mod tests {
     #[test]
     fn a_plain_variable_below_a_bounded_parameter_breaks_it() {
         let target = class("w.Box", vec![lower(Type::Variable("U".into()))]);
-        assert_eq!(check(&Fixed, "H: ", &target), Verdict::Row("H: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number".into()));
+        assert_eq!(
+            check(&Fixed, "H: ", &target),
+            Verdict::Row(
+                "H: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number".into()
+            )
+        );
         let bounded = class("w.Box", vec![lower(Type::Variable("N".into()))]);
         assert_eq!(check(&Fixed, "H: ", &bounded), Verdict::NoRow);
     }
@@ -210,19 +241,40 @@ mod tests {
         let serializable = class("w.Box", vec![lower(Type::class("java.io.Serializable"))]);
         assert!(matches!(check(&Fixed, "", &serializable), Verdict::Row(_)));
         for keeps in ["java.lang.Number", "java.lang.Integer", "java.lang.String"] {
-            assert_eq!(check(&Fixed, "", &class("w.Box", vec![lower(Type::class(keeps))])), Verdict::NoRow, "{keeps}");
+            assert_eq!(
+                check(&Fixed, "", &class("w.Box", vec![lower(Type::class(keeps))])),
+                Verdict::NoRow,
+                "{keeps}"
+            );
         }
     }
 
     #[test]
     fn nesting_arrays_and_variable_bounds_follow_error_prone() {
         let inner = class("w.Box", vec![lower(Type::Variable("U".into()))]);
-        let map = class("java.util.Map", vec![Type::class("java.lang.String"), Type::Array(Box::new(inner))]);
-        assert_eq!(check(&Fixed, "", &map), Verdict::Row("1 nested: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number".into()));
-        let two = class("w.Two", vec![Type::Variable("U".into()), lower(Type::Variable("U".into()))]);
-        assert_eq!(check(&Fixed, "", &two), Verdict::Row("w.Two<U,? super U> because of type argument 1 with implicit upper bound A".into()));
+        let map = class(
+            "java.util.Map",
+            vec![Type::class("java.lang.String"), Type::Array(Box::new(inner))],
+        );
+        assert_eq!(
+            check(&Fixed, "", &map),
+            Verdict::Row(
+                "1 nested: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"
+                    .into()
+            )
+        );
+        let two = class(
+            "w.Two",
+            vec![Type::Variable("U".into()), lower(Type::Variable("U".into()))],
+        );
+        assert_eq!(
+            check(&Fixed, "", &two),
+            Verdict::Row("w.Two<U,? super U> because of type argument 1 with implicit upper bound A".into())
+        );
         let two_object = class("w.Two", vec![Type::class(OBJECT), lower(Type::class(OBJECT))]);
-        assert!(matches!(check(&Fixed, "", &two_object), Verdict::Row(message) if message.contains("impossible type argument 1 with implicit upper bound A")));
+        assert!(
+            matches!(check(&Fixed, "", &two_object), Verdict::Row(message) if message.contains("impossible type argument 1 with implicit upper bound A"))
+        );
         let generic = class("w.Gen", vec![lower(Type::class("java.lang.Comparable"))]);
         assert_eq!(check(&Fixed, "", &generic), Verdict::Unsure);
         let unknown = class("w.Gone", vec![lower(Type::Variable("U".into()))]);

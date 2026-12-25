@@ -35,7 +35,10 @@ fn method_name(callee: Node) -> Option<String> {
 
 fn regex_argument<'v>(call: Node<'v>, method: &str) -> Option<Node<'v>> {
     match method {
-        "test" | "exec" => call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object")),
+        "test" | "exec" => call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object")),
         "match" | "replace" => call.list("arguments").first().copied().flatten(),
         _ => None,
     }
@@ -46,7 +49,11 @@ fn is_shared(uses: &[Use], index: usize) -> bool {
     enclosing_scope(current.held.creation) != current.scope
         || is_in_loop_without(current.node, current.scope, current.held.creation)
         || uses.iter().enumerate().any(|(at, other)| {
-            at != index && other.key == current.key && other.scope == current.scope && other.node.end() <= current.node.start() && !are_exclusive(other.node, current.node)
+            at != index
+                && other.key == current.key
+                && other.scope == current.scope
+                && other.node.end() <= current.node.start()
+                && !are_exclusive(other.node, current.node)
         })
 }
 
@@ -63,27 +70,54 @@ pub fn no_shared_stateful_regex(context: &mut Context) {
     let mut resets: Vec<Reset> = Vec::new();
     for node in view.nodes() {
         if node.is("CallExpression") {
-            let Some(method) = node.node("callee").and_then(method_name) else { continue };
-            let Some(target) = regex_argument(node, &method) else { continue };
-            let Some(held) = held_regex(scopes, target) else { continue };
+            let Some(method) = node.node("callee").and_then(method_name) else {
+                continue;
+            };
+            let Some(target) = regex_argument(node, &method) else {
+                continue;
+            };
+            let Some(held) = held_regex(scopes, target) else {
+                continue;
+            };
             if matches!(method.as_str(), "match" | "replace") && held.flag != 'y' {
                 continue;
             }
-            uses.push(Use { node, method, target, key: held.creation, held, scope: enclosing_scope(node) });
+            uses.push(Use {
+                node,
+                method,
+                target,
+                key: held.creation,
+                held,
+                scope: enclosing_scope(node),
+            });
         } else if node.is("AssignmentExpression") {
-            let Some(left) = node.node("left").filter(|left| left.is("MemberExpression") && method_name(*left).as_deref() == Some("lastIndex")) else { continue };
+            let Some(left) = node
+                .node("left")
+                .filter(|left| left.is("MemberExpression") && method_name(*left).as_deref() == Some("lastIndex"))
+            else {
+                continue;
+            };
             if let Some(held) = left.node("object").and_then(|object| held_regex(scopes, object)) {
-                resets.push(Reset { key: held.creation, scope: enclosing_scope(node) });
+                resets.push(Reset {
+                    key: held.creation,
+                    scope: enclosing_scope(node),
+                });
             }
         }
     }
     let mut found = Vec::new();
     for (index, current) in uses.iter().enumerate() {
-        let reset = resets.iter().any(|reset| reset.key == current.key && reset.scope == current.scope);
+        let reset = resets
+            .iter()
+            .any(|reset| reset.key == current.key && reset.scope == current.scope);
         if !is_loop_condition(current.node) && !reset && is_shared(&uses, index) {
             let target = unwrapped(current.target);
             let name = &text[target.start() as usize..target.end() as usize];
-            found.push((current.node.start(), current.node.end(), message(name, &current.method, current.held.flag)));
+            found.push((
+                current.node.start(),
+                current.node.end(),
+                message(name, &current.method, current.held.flag),
+            ));
         }
     }
     for (start, end, message) in found {

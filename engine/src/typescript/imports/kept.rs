@@ -7,13 +7,13 @@
 use super::extract::{first_argument, literal_text};
 use super::factories::{Factories, JsxImports};
 use super::transpile::{Transpile, late_class_start, refusal};
-use oxc_span::GetSpan;
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{ArrayExpressionElement, CallExpression, Class, Expression, ExpressionStatement, Function};
+use oxc_ast::ast::{Declaration, TSImportEqualsDeclaration, TSModuleReference};
 use oxc_ast::ast::{ImportExpression, PropertyDefinition, Statement, TSEnumDeclaration, TSExportAssignment};
 use oxc_ast::ast::{TSExternalModuleDeclaration, TSGlobalDeclaration, TSNamespaceDeclaration, VariableDeclaration};
-use oxc_ast::ast::{Declaration, TSImportEqualsDeclaration, TSModuleReference};
 use oxc_ast_visit::{Visit, walk};
+use oxc_span::GetSpan;
 use oxc_syntax::scope::ScopeFlags;
 use serde_json::{Value, json};
 
@@ -22,19 +22,30 @@ type Kept = Vec<(String, bool)>;
 const CARRY: &str = "a module name the engine cannot carry";
 
 fn out(kept: Kept) -> Vec<Value> {
-    kept.into_iter().map(|(module, dynamic)| json!([module, dynamic])).collect()
+    kept.into_iter()
+        .map(|(module, dynamic)| json!([module, dynamic]))
+        .collect()
 }
 
 /// A JavaScript source, read as it is: every import, re-export, `import()`, `require()` and AMD dependency list.
 pub(super) fn read_as_is(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
-    let mut calls = Calls { kept: Vec::new(), failed: false, cjs: false, latest: 0 };
+    let mut calls = Calls {
+        kept: Vec::new(),
+        failed: false,
+        cjs: false,
+        latest: 0,
+    };
     for statement in &parsed.program.body {
         if let Some(module) = declared_source(statement) {
             push_named(&mut calls.kept, module)?;
         }
     }
     calls.visit_program(parsed.program);
-    if calls.failed { Err(CARRY.to_string()) } else { Ok(out(calls.kept)) }
+    if calls.failed {
+        Err(CARRY.to_string())
+    } else {
+        Ok(out(calls.kept))
+    }
 }
 
 /// A TypeScript source after the compiler's transpile, set up as `transpile` says.
@@ -54,7 +65,12 @@ pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str)
     if let Some(reason) = factories.jsx_refusal().filter(|_| !transpile.verbatim) {
         return Err(reason.to_string());
     }
-    let mut calls = Calls { kept: Vec::new(), failed: false, cjs: transpile.cjs, latest: 0 };
+    let mut calls = Calls {
+        kept: Vec::new(),
+        failed: false,
+        cjs: transpile.cjs,
+        latest: 0,
+    };
     for statement in &parsed.program.body {
         let before = calls.kept.len();
         let emitted = match statement {
@@ -62,7 +78,10 @@ pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str)
             Statement::ImportDeclaration(import) => factories.emits(import),
             Statement::ExportAllDeclaration(export) => !export.export_kind.is_type(),
             Statement::ExportFromDeclaration(export) => {
-                let named = export.specifiers.iter().any(|specifier| !specifier.export_kind.is_type());
+                let named = export
+                    .specifiers
+                    .iter()
+                    .any(|specifier| !specifier.export_kind.is_type());
                 !export.export_kind.is_type() && (transpile.verbatim || named)
             }
             _ => false,
@@ -84,10 +103,16 @@ pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str)
     }
     if let Some((runtime, source)) = &transpile.automatic {
         let jsx = JsxImports::of(parsed.program);
-        let added = [(runtime, jsx.runtime), (source, jsx.source)].into_iter().filter(|(_, used)| *used);
+        let added = [(runtime, jsx.runtime), (source, jsx.source)]
+            .into_iter()
+            .filter(|(_, used)| *used);
         calls.kept.extend(added.map(|(module, _)| (module.clone(), false)));
     }
-    if calls.failed { Err(CARRY.to_string()) } else { Ok(out(calls.kept)) }
+    if calls.failed {
+        Err(CARRY.to_string())
+    } else {
+        Ok(out(calls.kept))
+    }
 }
 
 /// The module of an `import x = require()` the compiler writes as a `require()` call: only for CommonJS, always when
@@ -101,7 +126,9 @@ fn required<'a>(statement: &'a Statement<'a>, transpile: &Transpile, factories: 
         },
         _ => return None,
     };
-    let TSModuleReference::ExternalModuleReference(reference) = &equals.module_reference else { return None };
+    let TSModuleReference::ExternalModuleReference(reference) = &equals.module_reference else {
+        return None;
+    };
     let written = transpile.cjs
         && !equals.import_kind.is_type()
         && (exported || transpile.verbatim || binding_used(equals, factories));
@@ -174,7 +201,9 @@ impl<'a> Visit<'a> for Calls {
             && is_amd(&call.callee)
         {
             for argument in &call.arguments {
-                let Some(Expression::ArrayExpression(list)) = argument.as_expression() else { continue };
+                let Some(Expression::ArrayExpression(list)) = argument.as_expression() else {
+                    continue;
+                };
                 for element in &list.elements {
                     if let ArrayExpressionElement::StringLiteral(literal) = element {
                         self.push(Some(literal.value.as_str()), false, literal.span.start);
@@ -187,7 +216,11 @@ impl<'a> Visit<'a> for Calls {
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if matches!(it.callee.without_parentheses(), Expression::Identifier(callee) if callee.name == "require") {
-            self.push(literal_text(first_argument(it).map(Expression::without_parentheses)), false, it.span.start);
+            self.push(
+                literal_text(first_argument(it).map(Expression::without_parentheses)),
+                false,
+                it.span.start,
+            );
         }
         walk::walk_call_expression(self, it);
     }

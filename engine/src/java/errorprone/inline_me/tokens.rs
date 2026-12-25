@@ -2,17 +2,67 @@
 //! the same kinds, and the same names, literal values and radixes, whatever the spacing and comments.
 
 const KEYWORDS: &[&str] = &[
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double",
-    "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
-    "interface", "long", "native", "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super",
-    "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "_",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "_",
 ];
 
 /// Operators and separators, longest first so the longest match wins.
 const OPERATORS: &[&str] = &[
-    ">>>=", "<<=", ">>=", ">>>", "...", "->", "::", "==", "<=", ">=", "!=", "&&", "||", "++", "--", "<<", ">>", "+=", "-=", "*=", "/=",
-    "&=", "|=", "^=", "%=", "(", ")", "{", "}", "[", "]", ";", ",", ".", "@", "=", ">", "<", "!", "~", "?", ":", "+", "-", "*", "/",
-    "&", "|", "^", "%",
+    ">>>=", "<<=", ">>=", ">>>", "...", "->", "::", "==", "<=", ">=", "!=", "&&", "||", "++", "--", "<<", ">>", "+=",
+    "-=", "*=", "/=", "&=", "|=", "^=", "%=", "(", ")", "{", "}", "[", "]", ";", ",", ".", "@", "=", ">", "<", "!",
+    "~", "?", ":", "+", "-", "*", "/", "&", "|", "^", "%",
 ];
 
 #[derive(PartialEq, Eq, Debug)]
@@ -25,7 +75,12 @@ struct Token {
 
 impl Token {
     fn plain(kind: &str) -> Token {
-        Token { kind: kind.to_string(), name: None, value: None, radix: None }
+        Token {
+            kind: kind.to_string(),
+            name: None,
+            value: None,
+            radix: None,
+        }
     }
 }
 
@@ -82,8 +137,14 @@ fn number(text: &[char], start: usize) -> (Token, usize) {
     let mut float = false;
     while end < text.len() {
         let character = text[end];
-        let exponent = if radix == 16 { matches!(character, 'p' | 'P') } else { matches!(character, 'e' | 'E') };
-        if character.is_ascii_alphanumeric() && !exponent && !matches!(character.to_ascii_lowercase(), 'l' | 'f' | 'd') || character == '_' {
+        let exponent = if radix == 16 {
+            matches!(character, 'p' | 'P')
+        } else {
+            matches!(character, 'e' | 'E')
+        };
+        if character.is_ascii_alphanumeric() && !exponent && !matches!(character.to_ascii_lowercase(), 'l' | 'f' | 'd')
+            || character == '_'
+        {
             end += 1;
         } else if radix == 16 && matches!(character.to_ascii_lowercase(), 'd' | 'f') {
             end += 1;
@@ -108,14 +169,25 @@ fn number(text: &[char], start: usize) -> (Token, usize) {
         _ if float => "DOUBLELITERAL",
         _ => "INTLITERAL",
     };
-    let mut digits: String = text[start + if radix == 16 || radix == 2 { 2 } else { 0 }..end].iter().filter(|c| **c != '_').collect();
+    let mut digits: String = text[start + if radix == 16 || radix == 2 { 2 } else { 0 }..end]
+        .iter()
+        .filter(|c| **c != '_')
+        .collect();
     if matches!(suffix, Some('l' | 'f' | 'd')) {
         if suffix != Some('l') {
             digits.push(text[end]);
         }
         end += 1;
     }
-    (Token { kind: kind.to_string(), name: None, value: Some(digits), radix: Some(radix) }, end)
+    (
+        Token {
+            kind: kind.to_string(),
+            name: None,
+            value: Some(digits),
+            radix: Some(radix),
+        },
+        end,
+    )
 }
 
 fn quoted(text: &[char], start: usize, quote: char) -> (Token, usize) {
@@ -138,7 +210,9 @@ fn quoted(text: &[char], start: usize, quote: char) -> (Token, usize) {
     let escapes_valid = body.iter().enumerate().all(|(place, character)| {
         *character != '\\'
             || body[..place].iter().rev().take_while(|c| **c == '\\').count() % 2 == 1
-            || body.get(place + 1).is_some_and(|next| "btnfrs\"'\\01234567".contains(*next) || block && *next == '\n')
+            || body
+                .get(place + 1)
+                .is_some_and(|next| "btnfrs\"'\\01234567".contains(*next) || block && *next == '\n')
     });
     if !closed || !escapes_valid {
         return (Token::plain("ERROR"), end);
@@ -150,7 +224,15 @@ fn quoted(text: &[char], start: usize, quote: char) -> (Token, usize) {
     } else {
         unescaped(body)
     };
-    (Token { kind: kind.to_string(), name: None, value: Some(value), radix: None }, end)
+    (
+        Token {
+            kind: kind.to_string(),
+            name: None,
+            value: Some(value),
+            radix: None,
+        },
+        end,
+    )
 }
 
 /// The text with its unicode escapes translated, as javac reads source: `\\uXXXX` after an even run of backslashes.
@@ -207,7 +289,14 @@ fn tokens(source: &str) -> Vec<Token> {
                 at += 1;
             }
             let word: String = text[start..at].iter().collect();
-            found.push(if KEYWORDS.contains(&word.as_str()) { Token::plain(&word) } else { Token { name: Some(word), ..Token::plain("IDENTIFIER") } });
+            found.push(if KEYWORDS.contains(&word.as_str()) {
+                Token::plain(&word)
+            } else {
+                Token {
+                    name: Some(word),
+                    ..Token::plain("IDENTIFIER")
+                }
+            });
         } else if character.is_ascii_digit() || character == '.' && text.get(at + 1).is_some_and(char::is_ascii_digit) {
             let (token, end) = number(&text, at);
             found.push(token);
@@ -251,7 +340,10 @@ mod tests {
 
     #[test]
     fn spacing_and_comments_do_not_matter() {
-        assert!(equivalent("this.f(16,   1000L , 'a', \"A\")  /* c */", "this.f(16, 1000L, 'a', \"\\u0041\")"));
+        assert!(equivalent(
+            "this.f(16,   1000L , 'a', \"A\")  /* c */",
+            "this.f(16, 1000L, 'a', \"\\u0041\")"
+        ));
         assert!(!equivalent("this.f(0x10)", "this.f(16)"));
         assert!(!equivalent("a >> b", "a > > b"));
         assert!(!equivalent("\"\\x\"", "\"x\""));

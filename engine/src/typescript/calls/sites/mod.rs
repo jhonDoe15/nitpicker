@@ -51,8 +51,13 @@ impl<'a> Site<'_, 'a> {
     }
 
     pub fn symbol(&self, expression: &Expression<'a>) -> Option<SymbolId> {
-        let Expression::Identifier(id) = expression.get_inner_expression() else { return None };
-        self.semantic.scoping().get_reference(id.reference_id.get()?).symbol_id()
+        let Expression::Identifier(id) = expression.get_inner_expression() else {
+            return None;
+        };
+        self.semantic
+            .scoping()
+            .get_reference(id.reference_id.get()?)
+            .symbol_id()
     }
 
     fn derived(&self, expression: &Expression<'a>, others: &[Option<SymbolId>]) -> Option<Argument> {
@@ -74,7 +79,10 @@ impl<'a> Site<'_, 'a> {
             .iter()
             .map(|argument| argument.as_expression().and_then(|value| self.symbol(value)))
             .collect();
-        let spread = call.arguments.iter().position(|argument| argument.as_expression().is_none());
+        let spread = call
+            .arguments
+            .iter()
+            .position(|argument| argument.as_expression().is_none());
         call.arguments
             .iter()
             .enumerate()
@@ -100,7 +108,10 @@ impl<'a> Site<'_, 'a> {
                 AstKind::VariableDeclarator(declarator) => {
                     let callable = declarator.init.as_ref().is_some_and(|value| {
                         let value = value.get_inner_expression();
-                        matches!(value, Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_))
+                        matches!(
+                            value,
+                            Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+                        )
                     });
                     if let (true, BindingPattern::BindingIdentifier(id)) = (callable, &declarator.id) {
                         return id.name.to_string();

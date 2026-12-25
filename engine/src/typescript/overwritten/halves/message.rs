@@ -22,7 +22,11 @@ fn written(inputs: &Inputs, condition: &Expression, positive: bool) -> String {
             Expression::LogicalExpression(logical) => logical.operator != LogicalOperator::And,
             _ => false,
         };
-        return if loose { format!("({})", text(inner)) } else { text(condition) };
+        return if loose {
+            format!("({})", text(inner))
+        } else {
+            text(condition)
+        };
     }
     match inner {
         Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => text(&not.argument),
@@ -44,15 +48,33 @@ fn written(inputs: &Inputs, condition: &Expression, positive: bool) -> String {
 }
 
 fn condition(inputs: &Inputs, setter: &Setter) -> String {
-    let parts = setter.conditions.iter().map(|(condition, positive)| written(inputs, condition, *positive));
+    let parts = setter
+        .conditions
+        .iter()
+        .map(|(condition, positive)| written(inputs, condition, *positive));
     parts.collect::<Vec<_>>().join(" && ")
 }
 
 pub fn of(inputs: &Inputs, first: &Setter, second: &Setter, asked: [&Term; 2]) -> String {
-    let (key, from, to) = (first.written_key.trim_matches(['\'', '"']), &asked[0].shown, &asked[1].shown);
+    let (key, from, to) = (
+        first.written_key.trim_matches(['\'', '"']),
+        &asked[0].shown,
+        &asked[1].shown,
+    );
     let when = format!("when both `{from}` and `{to}` are given");
     match (&first.half, &second.half) {
-        (Half::Operator { name: lost, written: one, .. }, Half::Operator { name: kept, written: other, .. }) => {
+        (
+            Half::Operator {
+                name: lost,
+                written: one,
+                ..
+            },
+            Half::Operator {
+                name: kept,
+                written: other,
+                ..
+            },
+        ) => {
             let (a, b) = (condition(inputs, first), condition(inputs, second));
             if ORDERS.contains(&key) {
                 return format!(

@@ -10,29 +10,85 @@ use crate::typescript::rules::support::view::Node;
 
 /// The methods that are known to leave a list, a map or a text as it is.
 const READING: &[&str] = &[
-    "at", "charAt", "concat", "endsWith", "entries", "every", "filter", "find", "findIndex", "findLast",
-    "findLastIndex", "flat", "flatMap", "forEach", "format", "get", "getTime", "has", "includes", "indexOf", "join",
-    "keys", "lastIndexOf", "localeCompare", "map", "match", "matchAll", "padEnd", "padStart", "reduce",
-    "reduceRight", "replace", "replaceAll", "slice", "some", "split", "startsWith", "substring", "test",
-    "toLowerCase", "toReversed", "toSorted", "toSpliced", "toString", "toUpperCase", "trim", "trimEnd", "trimStart",
-    "valueOf", "values", "with",
+    "at",
+    "charAt",
+    "concat",
+    "endsWith",
+    "entries",
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "format",
+    "get",
+    "getTime",
+    "has",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "localeCompare",
+    "map",
+    "match",
+    "matchAll",
+    "padEnd",
+    "padStart",
+    "reduce",
+    "reduceRight",
+    "replace",
+    "replaceAll",
+    "slice",
+    "some",
+    "split",
+    "startsWith",
+    "substring",
+    "test",
+    "toLowerCase",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "toString",
+    "toUpperCase",
+    "trim",
+    "trimEnd",
+    "trimStart",
+    "valueOf",
+    "values",
+    "with",
 ];
 const WRITING: &[&str] = &["assign", "defineProperty"];
 
 fn is_statement(call: Node) -> bool {
-    outer_of(call).parent().is_some_and(|parent| parent.is("ExpressionStatement") || (parent.is("AwaitExpression") && is_statement(parent)))
+    outer_of(call).parent().is_some_and(|parent| {
+        parent.is("ExpressionStatement") || (parent.is("AwaitExpression") && is_statement(parent))
+    })
 }
 
 fn writes_first(callee: Node) -> bool {
-    let object = callee.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
-    object.as_deref() == Some("Object") && !callee.flag("computed") && member_name(callee).is_some_and(|name| WRITING.contains(&name.as_str()))
+    let object = callee
+        .node("object")
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| object.name());
+    object.as_deref() == Some("Object")
+        && !callee.flag("computed")
+        && member_name(callee).is_some_and(|name| WRITING.contains(&name.as_str()))
 }
 
 /// Whether the part is given to code that may write to it: a function of another file that is called for its effect.
 fn is_handed_over<'v>(scopes: &Scopes<'_, 'v>, part: Node<'v>) -> bool {
     let outer = outer_of(part);
-    let Some(call) = outer.parent().filter(|call| call.is("CallExpression")) else { return false };
-    let Some(callee) = call.node("callee").filter(|callee| *callee != outer) else { return false };
+    let Some(call) = outer.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    let Some(callee) = call.node("callee").filter(|callee| *callee != outer) else {
+        return false;
+    };
     if writes_first(callee) {
         return call.nodes("arguments").first() == Some(&outer);
     }
@@ -49,5 +105,6 @@ fn changes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 
 /// `changesWithin`: looks at the uses of the name in the given code, and at every use of the names it is handed on to.
 pub fn changes_within<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>, code: Option<Node<'v>>) -> bool {
-    variable_of(scopes, name).is_some_and(|start| is_changed_through_names(scopes, start, code, |part| changes(scopes, part)))
+    variable_of(scopes, name)
+        .is_some_and(|start| is_changed_through_names(scopes, start, code, |part| changes(scopes, part)))
 }

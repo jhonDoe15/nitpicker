@@ -30,7 +30,11 @@ impl Called {
         let parameters =
             super::signature::simple_types(descriptor.split(')').next().unwrap_or_default().trim_start_matches('('));
         let takes_more = parameters.last().is_some_and(|last| last.ends_with("[]"));
-        Called { name: name.to_string(), parameters: parameters.len(), takes_more }
+        Called {
+            name: name.to_string(),
+            parameters: parameters.len(),
+            takes_more,
+        }
     }
 }
 
@@ -40,7 +44,9 @@ pub fn classes_by_source(view: &View) -> HashMap<PathBuf, Vec<PathBuf>> {
     let mut found: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
     for class in view.index.modules.values().flat_map(|module| &module.types) {
         if let Some(source) = &class.source {
-            let file = class.folder.join(format!("{}.class", view.index.names.text(class.name)));
+            let file = class
+                .folder
+                .join(format!("{}.class", view.index.names.text(class.name)));
             found.entry(source.clone()).or_default().push(file);
         }
     }
@@ -57,13 +63,28 @@ pub fn compiled_calls(classes: &[PathBuf]) -> Option<CompiledCalls> {
 
 fn read(file: &Path, found: &mut CompiledCalls) -> Option<()> {
     let bytes = std::fs::read(file).ok()?;
-    let class = ClassFile::read(&bytes, Options { skip_frames: true, ..Options::default() }).ok()?;
-    let is_unnamed = class.name.split('$').skip(1).any(|part| part.starts_with(|letter: char| letter.is_ascii_digit()));
+    let class = ClassFile::read(
+        &bytes,
+        Options {
+            skip_frames: true,
+            ..Options::default()
+        },
+    )
+    .ok()?;
+    let is_unnamed = class
+        .name
+        .split('$')
+        .skip(1)
+        .any(|part| part.starts_with(|letter: char| letter.is_ascii_digit()));
     let owner = if is_unnamed { UNNAMED } else { &class.name };
     for method in &class.methods {
         let Some(code) = &method.code else { continue };
-        let calls =
-            found.entry(Place { owner: owner.to_string(), method: declared_in(&method.name).to_string() }).or_default();
+        let calls = found
+            .entry(Place {
+                owner: owner.to_string(),
+                method: declared_in(&method.name).to_string(),
+            })
+            .or_default();
         for insn in code.nodes.iter().filter_map(|node| node.insn()) {
             match &insn.operand {
                 Operand::Method(member) => calls.push(Called::of(&member.name, &member.desc)),

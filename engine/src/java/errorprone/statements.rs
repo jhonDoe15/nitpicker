@@ -1,17 +1,18 @@
 //! Checks on the shape of declarations and statements.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{delete_with_leading_whitespace, remove_modifiers};
 use super::fixes::Fix;
-use super::members::printed_type;
 use super::hierarchy::{declared_method, super_methods};
+use super::members::printed_type;
 use super::members::{BODIES, is_method};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use tree_sitter::Node;
 
 fn name_start(node: Node) -> usize {
-    node.child_by_field_name("name").map_or(node.start_byte(), |name| name.start_byte())
+    node.child_by_field_name("name")
+        .map_or(node.start_byte(), |name| name.start_byte())
 }
 
 pub fn multi_variable_declaration(context: &Context, node: Node) {
@@ -20,24 +21,56 @@ pub fn multi_variable_declaration(context: &Context, node: Node) {
         return;
     }
     let Some(holder) = parent(node) else { return };
-    let listed = if local { matches!(holder.kind(), "block" | "constructor_body") } else { BODIES.contains(&holder.kind()) || holder.kind() == "enum_body_declarations" };
+    let listed = if local {
+        matches!(holder.kind(), "block" | "constructor_body")
+    } else {
+        BODIES.contains(&holder.kind()) || holder.kind() == "enum_body_declarations"
+    };
     let names = declarators(node);
     if !listed || names.len() < 2 {
         return;
     }
-    let around = if local { holder } else { parent(holder).filter(|_| holder.kind() == "enum_body_declarations").unwrap_or(holder) };
-    let fix = Fix::replace(node.start_byte(), node.end_byte(), names.iter().map(|name| pretty_variable(context, node, *name)).collect::<String>());
-    context.report_fixed("MultiVariableDeclaration", around, name_start(names[0]), "Variable declarations should declare only one variable", &[fix]);
+    let around = if local {
+        holder
+    } else {
+        parent(holder)
+            .filter(|_| holder.kind() == "enum_body_declarations")
+            .unwrap_or(holder)
+    };
+    let fix = Fix::replace(
+        node.start_byte(),
+        node.end_byte(),
+        names
+            .iter()
+            .map(|name| pretty_variable(context, node, *name))
+            .collect::<String>(),
+    );
+    context.report_fixed(
+        "MultiVariableDeclaration",
+        around,
+        name_start(names[0]),
+        "Variable declarations should declare only one variable",
+        &[fix],
+    );
 }
 
 /// One variable of a declaration printed on its own, as javac prints a variable tree: annotations on lines of their own.
 fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> String {
     let mut text = String::new();
     let mut flags = Vec::new();
-    for part in crate::java::helpers::modifiers(declaration).map(children).unwrap_or_default() {
+    for part in crate::java::helpers::modifiers(declaration)
+        .map(children)
+        .unwrap_or_default()
+    {
         if matches!(part.kind(), "annotation" | "marker_annotation") {
-            let name = part.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-            let arguments = part.child_by_field_name("arguments").map(|list| context.text(list).to_string()).unwrap_or_default();
+            let name = part
+                .child_by_field_name("name")
+                .map(|name| context.text(name))
+                .unwrap_or_default();
+            let arguments = part
+                .child_by_field_name("arguments")
+                .map(|list| context.text(list).to_string())
+                .unwrap_or_default();
             text.push_str(&format!("@{name}{arguments}\n"));
         } else {
             flags.push(part.kind());
@@ -46,9 +79,20 @@ fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> St
     for flag in flags {
         text.push_str(&format!("{flag} "));
     }
-    let extra = declarator.child_by_field_name("dimensions").map_or(0, |dimensions| context.text(dimensions).matches('[').count());
-    let kind = declaration.child_by_field_name("type").map(|kind| printed_type(context, kind)).unwrap_or_default();
-    text.push_str(&format!("{kind}{} {}", "[]".repeat(extra), declarator.child_by_field_name("name").map_or("", |name| context.text(name))));
+    let extra = declarator
+        .child_by_field_name("dimensions")
+        .map_or(0, |dimensions| context.text(dimensions).matches('[').count());
+    let kind = declaration
+        .child_by_field_name("type")
+        .map(|kind| printed_type(context, kind))
+        .unwrap_or_default();
+    text.push_str(&format!(
+        "{kind}{} {}",
+        "[]".repeat(extra),
+        declarator
+            .child_by_field_name("name")
+            .map_or("", |name| context.text(name))
+    ));
     if let Some(value) = declarator.child_by_field_name("value") {
         text.push_str(&format!(" = {}", printed_value(context, value)));
     }
@@ -88,31 +132,57 @@ pub fn array_record_component(context: &Context, node: Node) {
     if node.tag() != "record_declaration" {
         return;
     }
-    for component in node.child_by_field_name("parameters").map(named_children).unwrap_or_default() {
+    for component in node
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default()
+    {
         let array = component.kind() == "spread_parameter"
-            || component.child_by_field_name("type").is_some_and(|kind| kind.kind() == "array_type")
+            || component
+                .child_by_field_name("type")
+                .is_some_and(|kind| kind.kind() == "array_type")
             || component.child_by_field_name("dimensions").is_some();
         if array && matches!(component.kind(), "formal_parameter" | "spread_parameter") {
             let at = match component.kind() {
-                "spread_parameter" => declarators(component).first().map_or(component.start_byte(), |name| name_start(*name)),
+                "spread_parameter" => declarators(component)
+                    .first()
+                    .map_or(component.start_byte(), |name| name_start(*name)),
                 _ => name_start(component),
             };
-            context.report("ArrayRecordComponent", component, at, "Record components should not be arrays.");
+            context.report(
+                "ArrayRecordComponent",
+                component,
+                at,
+                "Record components should not be arrays.",
+            );
         }
     }
 }
 
 pub fn return_at_the_end_of_void_function(context: &Context, node: Node) {
     let void = match node.tag() {
-        "method_declaration" => node.child_by_field_name("type").is_some_and(|kind| kind.kind() == "void_type"),
+        "method_declaration" => node
+            .child_by_field_name("type")
+            .is_some_and(|kind| kind.kind() == "void_type"),
         "constructor_declaration" => true,
         _ => false,
     };
-    let Some(body) = node.child_by_field_name("body").filter(|_| void) else { return };
-    let last = named_children(body).into_iter().filter(|part| !part.kind().ends_with("comment")).next_back();
+    let Some(body) = node.child_by_field_name("body").filter(|_| void) else {
+        return;
+    };
+    let last = named_children(body)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .next_back();
     if let Some(last) = last.filter(|last| last.kind() == "return_statement") {
         let fix = Fix::replace(last.start_byte(), last.end_byte(), "");
-        context.report_fixed("ReturnAtTheEndOfVoidFunction", node, name_start(node), "`return;` is unnecessary at the end of void methods and constructors.", &[fix]);
+        context.report_fixed(
+            "ReturnAtTheEndOfVoidFunction",
+            node,
+            name_start(node),
+            "`return;` is unnecessary at the end of void methods and constructors.",
+            &[fix],
+        );
     }
 }
 
@@ -120,17 +190,35 @@ pub fn assignment_expression(context: &Context, node: Node) {
     if node.tag() != "assignment_expression" {
         return;
     }
-    let Some(operator) = node.child_by_field_name("operator").filter(|operator| operator.kind() == "=") else { return };
+    let Some(operator) = node
+        .child_by_field_name("operator")
+        .filter(|operator| operator.kind() == "=")
+    else {
+        return;
+    };
     let Some(holder) = parent(node) else { return };
-    let plain = |assignment: Node| assignment.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=");
-    let own = node.child_by_field_name("left").filter(|left| left.kind() == "identifier").map(|left| context.text(left));
-    let variable = |name: &str| node.child_by_field_name("left").is_some_and(|left| context.resolver.is_variable(left, name));
+    let plain = |assignment: Node| {
+        assignment
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "=")
+    };
+    let own = node
+        .child_by_field_name("left")
+        .filter(|left| left.kind() == "identifier")
+        .map(|left| context.text(left));
+    let variable = |name: &str| {
+        node.child_by_field_name("left")
+            .is_some_and(|left| context.resolver.is_variable(left, name))
+    };
     let allowed = match holder.kind() {
         "expression_statement" | "lambda_expression" => true,
         "for_statement" => holder.child_by_field_name("condition") != Some(node),
         "parenthesized_expression" => parent(holder).is_some_and(|outer| outer.kind() == "binary_expression"),
         "assignment_expression" if plain(holder) => {
-            let outer = holder.child_by_field_name("left").filter(|left| left.kind() == "identifier").map(|left| context.text(left));
+            let outer = holder
+                .child_by_field_name("left")
+                .filter(|left| left.kind() == "identifier")
+                .map(|left| context.text(left));
             !(own.is_some() && own == outer && own.is_some_and(variable))
         }
         "variable_declarator" => false,
@@ -150,10 +238,15 @@ pub fn protected_members_in_final_class(context: &Context, node: Node) {
     const NAME: &str = "ProtectedMembersInFinalClass";
     // javac makes the class of an enum constant's body final, and writes that into the tree's modifiers.
     let constant_body = node.tag() == "enum_constant";
-    if !(constant_body || node.tag() == "record_declaration" || (node.tag() == "class_declaration" && has_modifier(node, "final"))) {
+    if !(constant_body
+        || node.tag() == "record_declaration"
+        || (node.tag() == "class_declaration" && has_modifier(node, "final")))
+    {
         return;
     }
-    let Some(body) = node.child_by_field_name("body") else { return };
+    let Some(body) = node.child_by_field_name("body") else {
+        return;
+    };
     let mut names: Vec<&str> = Vec::new();
     let mut first = None;
     let mut fix = Fix::new();
@@ -170,19 +263,25 @@ pub fn protected_members_in_final_class(context: &Context, node: Node) {
             }
             continue;
         }
-        let overrides = declared_method(context, member).is_some_and(|(origin, method)| !super_methods(context.resolver.index, origin, method).is_empty());
+        let overrides = declared_method(context, member)
+            .is_some_and(|(origin, method)| !super_methods(context.resolver.index, origin, method).is_empty());
         if !overrides {
             first.get_or_insert(name_start(member));
             names.extend(member.child_by_field_name("name").map(|name| context.text(name)));
         }
     }
     if let Some(at) = first {
-        context.report_fixed(NAME, node, at, &format!("Make members of final classes package-private: {}", names.join(", ")), &[fix]);
+        context.report_fixed(
+            NAME,
+            node,
+            at,
+            &format!("Make members of final classes package-private: {}", names.join(", ")),
+            &[fix],
+        );
     }
 }
 
-const SEMICOLON: &str =
-    "Unnecessary semicolons should be omitted. For empty block statements, prefer {}.";
+const SEMICOLON: &str = "Unnecessary semicolons should be omitted. For empty block statements, prefer {}.";
 
 fn member_place(member: Node) -> usize {
     match member.kind() {
@@ -206,8 +305,7 @@ fn semicolons_between_members(context: &Context, body: Node) {
     let component = record
         .and_then(|record| record.child_by_field_name("parameters"))
         .and_then(|list| named_children(list).into_iter().next_back());
-    let mut current: Option<(usize, bool)> =
-        component.map(|component| (name_start(component), false));
+    let mut current: Option<(usize, bool)> = component.map(|component| (name_start(component), false));
     let mut waiting: Vec<usize> = Vec::new();
     let mut parts = Vec::new();
     for child in children(body) {
@@ -284,12 +382,12 @@ pub fn unnecessary_semicolon(context: &Context, node: Node) {
         }
         _ => return,
     };
-    for statement in empty
-        .into_iter()
-        .filter(|statement| statement.kind() == ";")
-    {
+    for statement in empty.into_iter().filter(|statement| statement.kind() == ";") {
         let (start, end) = (statement.start_byte(), statement.end_byte());
-        let fix = if matches!(node.kind(), "block" | "constructor_body" | "switch_block_statement_group" | "program") {
+        let fix = if matches!(
+            node.kind(),
+            "block" | "constructor_body" | "switch_block_statement_group" | "program"
+        ) {
             delete_with_leading_whitespace(&context.file.text, start, end)
         } else {
             Fix::replace(start, end, "{}")
@@ -316,16 +414,10 @@ fn join(on: &str, pieces: &[String]) -> String {
 }
 
 pub fn redundant_throws(context: &Context, node: Node) {
-    if !matches!(
-        node.tag(),
-        "method_declaration" | "constructor_declaration"
-    ) {
+    if !matches!(node.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
-    let Some(clause) = children(node)
-        .into_iter()
-        .find(|part| part.kind() == "throws")
-    else {
+    let Some(clause) = children(node).into_iter().find(|part| part.kind() == "throws") else {
         return;
     };
     let index = context.resolver.index;
@@ -336,11 +428,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
             let variable = Some(written)
                 .filter(|written| written.kind() == "type_identifier")
                 .and_then(|written| {
-                    crate::java::types::scope::type_parameter(
-                        context.file,
-                        written,
-                        context.text(written),
-                    )
+                    crate::java::types::scope::type_parameter(context.file, written, context.text(written))
                 });
             if let Some(parameter) = variable {
                 let bound = children(parameter)
@@ -355,9 +443,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
                 return (
                     written,
                     None,
-                    bound
-                        .map(|bound| index.superclasses(&bound))
-                        .unwrap_or_default(),
+                    bound.map(|bound| index.superclasses(&bound)).unwrap_or_default(),
                 );
             }
             match context.resolver.type_node(written) {
@@ -413,17 +499,34 @@ pub fn redundant_throws(context: &Context, node: Node) {
             .map_or(first.start_byte(), |dot| dot.start_byte()),
         _ => first.start_byte(),
     };
-    let fix = delete_exceptions(context, clause, &thrown.iter().map(|(written, _, _)| *written).collect::<Vec<_>>(), &removed);
-    context.report_fixed("RedundantThrows", node, at, &format!("Redundant throws clause: {}", join("; ", &messages)), &[fix]);
+    let fix = delete_exceptions(
+        context,
+        clause,
+        &thrown.iter().map(|(written, _, _)| *written).collect::<Vec<_>>(),
+        &removed,
+    );
+    context.report_fixed(
+        "RedundantThrows",
+        node,
+        at,
+        &format!("Redundant throws clause: {}", join("; ", &messages)),
+        &[fix],
+    );
 }
 
 /// Error Prone's `deleteExceptions`: the whole clause when every exception goes, else the clause rewritten without them.
 fn delete_exceptions(context: &Context, clause: Node, listed: &[Node], removed: &[usize]) -> Fix {
     let end = listed[listed.len() - 1].end_byte();
     if (0..listed.len()).all(|place| removed.contains(&place)) {
-        let keyword = children(clause).into_iter().find(|part| part.kind() == "throws").map_or(clause.start_byte(), |word| word.start_byte());
+        let keyword = children(clause)
+            .into_iter()
+            .find(|part| part.kind() == "throws")
+            .map_or(clause.start_byte(), |word| word.start_byte());
         return Fix::replace(keyword - 1, end, "");
     }
-    let kept: Vec<&str> = (0..listed.len()).filter(|place| !removed.contains(place)).map(|place| context.text(listed[place])).collect();
+    let kept: Vec<&str> = (0..listed.len())
+        .filter(|place| !removed.contains(place))
+        .map(|place| context.text(listed[place]))
+        .collect();
     Fix::replace(listed[0].start_byte(), end, kept.join(", "))
 }

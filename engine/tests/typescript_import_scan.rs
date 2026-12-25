@@ -49,7 +49,10 @@ fn the_engine_scans_imports_as_the_node_sibling_scan_does() {
         }
         let found = json!({"imports": line["imports"], "reexports": line["reexports"]});
         assert_eq!(found, expected[name], "case {name}");
-        assert!(line["size"].is_u64() && line["mtime"].is_string(), "case {name} has a stamp");
+        assert!(
+            line["size"].is_u64() && line["mtime"].is_string(),
+            "case {name} has a stamp"
+        );
     }
     assert_eq!(lines.len(), cases.len() + 2);
 }

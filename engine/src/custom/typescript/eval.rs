@@ -45,8 +45,15 @@ impl<'r> Eval<'r, '_> {
             return None;
         }
         for (name, constraint) in &self.rule.constraints {
-            let taken = env.iter().find(|(seen, _)| seen == name).map(|(_, nodes)| nodes.clone()).unwrap_or_default();
-            if !taken.iter().all(|index| self.matches(constraint, node.view.at(*index), &mut env.clone())) {
+            let taken = env
+                .iter()
+                .find(|(seen, _)| seen == name)
+                .map(|(_, nodes)| nodes.clone())
+                .unwrap_or_default();
+            if !taken
+                .iter()
+                .all(|index| self.matches(constraint, node.view.at(*index), &mut env.clone()))
+            {
                 return None;
             }
         }
@@ -56,7 +63,11 @@ impl<'r> Eval<'r, '_> {
     /// Where the finding of the rule on this node starts and ends, and its message, if the node matches.
     pub fn report(&self, node: Node) -> Option<(u32, u32, String)> {
         let env = self.matched(node)?;
-        let nodes = |name: &str| env.iter().find(|(seen, _)| *seen == name).map(|(_, nodes)| nodes.as_slice());
+        let nodes = |name: &str| {
+            env.iter()
+                .find(|(seen, _)| *seen == name)
+                .map(|(_, nodes)| nodes.as_slice())
+        };
         let (start, end) = match self.rule.report.as_deref().and_then(nodes) {
             Some([first, .., last]) => (node.view.at(*first).start(), node.view.at(*last).end()),
             Some([only]) => (node.view.at(*only).start(), node.view.at(*only).end()),
@@ -73,12 +84,18 @@ impl<'r> Eval<'r, '_> {
                 let text = match given.iter().find(|(name, _)| *name == found[1]) {
                     Some((_, text)) => text.clone(),
                     None => {
-                        let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else { return found[0].to_string() };
+                        let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else {
+                            return found[0].to_string();
+                        };
                         self.taken(view, nodes)
                     }
                 };
                 let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line }
+                if line.chars().count() > LONGEST {
+                    line.chars().take(LONGEST - 1).collect::<String>() + "…"
+                } else {
+                    line
+                }
             })
             .into_owned()
     }
@@ -108,9 +125,13 @@ impl<'r> Eval<'r, '_> {
                 !found
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
-            M::Type(name, exact) => self.types.is_some_and(|types| super::types::matches(types, node, name, *exact)),
+            M::Type(name, exact) => self
+                .types
+                .is_some_and(|types| super::types::matches(types, node, name, *exact)),
             M::Imports(module, name) => super::imports::matches(self.scopes, node, module, name.as_deref()),
-            M::Relation(relation, inner, stop, field) => self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env),
+            M::Relation(relation, inner, stop, field) => {
+                self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env)
+            }
         };
         if !found {
             env.truncate(mark);
@@ -118,7 +139,15 @@ impl<'r> Eval<'r, '_> {
         found
     }
 
-    fn related<'p>(&self, relation: Relation, inner: Option<&'p M>, stop: &'p Stop, field: Option<&str>, node: Node, env: &mut Env<'p>) -> bool
+    fn related<'p>(
+        &self,
+        relation: Relation,
+        inner: Option<&'p M>,
+        stop: &'p Stop,
+        field: Option<&str>,
+        node: Node,
+        env: &mut Env<'p>,
+    ) -> bool
     where
         'r: 'p,
     {
@@ -142,7 +171,9 @@ impl<'r> Eval<'r, '_> {
                 }
             },
             (Relation::Inside, _) => {
-                let within = |ancestor: Node| field.is_none_or(|field| in_field(ancestor, field).iter().any(|child| child.contains(node)));
+                let within = |ancestor: Node| {
+                    field.is_none_or(|field| in_field(ancestor, field).iter().any(|child| child.contains(node)))
+                };
                 for ancestor in node.ancestors().filter(|ancestor| !ancestor.kind().is_empty()) {
                     if within(ancestor) && test(ancestor, env) {
                         return true;
@@ -161,7 +192,9 @@ impl<'r> Eval<'r, '_> {
             (Relation::Precedes | Relation::Follows, _) => {
                 let Some(parent) = node.parent() else { return false };
                 let siblings = self.siblings.of(parent);
-                let Ok(at) = siblings.binary_search(&(node.start(), node.index)) else { return false };
+                let Ok(at) = siblings.binary_search(&(node.start(), node.index)) else {
+                    return false;
+                };
                 let order: Box<dyn Iterator<Item = &(u32, u32)>> = match relation {
                     Relation::Precedes => Box::new(siblings[at + 1..].iter()),
                     _ => Box::new(siblings[..at].iter().rev()),

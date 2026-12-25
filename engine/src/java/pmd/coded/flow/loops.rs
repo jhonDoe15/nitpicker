@@ -49,7 +49,9 @@ impl Pass<'_, '_, '_, '_> {
         if let Some(sym) = sym {
             self.delete_var(result, sym);
         }
-        self.spans[result].targets.retain(|target| *target != break_target && *target != continue_target);
+        self.spans[result]
+            .targets
+            .retain(|target| *target != break_target && *target != continue_target);
         result
     }
 

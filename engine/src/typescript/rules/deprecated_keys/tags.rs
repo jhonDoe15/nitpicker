@@ -20,7 +20,10 @@ fn has_tag(types: &mut Types, symbol: &Symbol) -> bool {
 /// The types the class or interface around a declaration extends or implements.
 fn heritage_of(table: &NodeTable, declaration: u32, path: &str) -> Vec<String> {
     let clauses = table.listed(table.owner(declaration), "heritageClauses").into_iter();
-    clauses.flat_map(|clause| table.listed(clause, "types")).map(|above| table.handle(above, path)).collect()
+    clauses
+        .flat_map(|clause| table.listed(clause, "types"))
+        .map(|above| table.handle(above, path))
+        .collect()
 }
 
 /// Whether a type above the one that declares the property deprecates it. The answer is kept before it is worked
@@ -31,9 +34,13 @@ fn is_inherited(types: &mut Types, declaration: &str, name: &str) -> bool {
         return *known;
     }
     types.kept.insert(question.clone(), false);
-    let Some((index, _, path)) = parse_handle(declaration) else { return false };
+    let Some((index, _, path)) = parse_handle(declaration) else {
+        return false;
+    };
     let table = types.session.table(path);
-    let Some(table) = types.answered(table.map(Some)) else { return false };
+    let Some(table) = types.answered(table.map(Some)) else {
+        return false;
+    };
     let found = heritage_of(&table, index, path).iter().any(|above| {
         let above = types.session.type_at(above);
         let above: Option<Type> = types.answered(above);
@@ -49,14 +56,20 @@ fn is_inherited(types: &mut Types, declaration: &str, name: &str) -> bool {
 fn is_tagged_everywhere(types: &mut Types, symbol: &Symbol) -> bool {
     symbol.declarations.len() < 2
         || symbol.declarations.iter().all(|declaration| {
-            let found: Result<Option<Symbol>, String> = types.session.ask("getSymbolOfNode", json!({ "location": declaration }));
-            types.answered(found).is_none_or(|own| has_tag(types, &own)) || is_inherited(types, declaration, &symbol.name)
+            let found: Result<Option<Symbol>, String> =
+                types.session.ask("getSymbolOfNode", json!({ "location": declaration }));
+            types.answered(found).is_none_or(|own| has_tag(types, &own))
+                || is_inherited(types, declaration, &symbol.name)
         })
 }
 
 /// Whether the symbol or something it stands for is deprecated.
 pub fn is_marked(types: &mut Types, symbol: &Symbol) -> bool {
-    has_tag(types, symbol) || symbol.declarations.iter().any(|declaration| is_inherited(types, declaration, &symbol.name))
+    has_tag(types, symbol)
+        || symbol
+            .declarations
+            .iter()
+            .any(|declaration| is_inherited(types, declaration, &symbol.name))
 }
 
 pub fn is_deprecated(types: &mut Types, symbol: &Symbol) -> bool {

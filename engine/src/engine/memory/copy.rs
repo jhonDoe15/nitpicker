@@ -6,7 +6,10 @@ const WIDE: usize = size_of::<u128>();
 unsafe fn ends<T: Copy>(to: *mut u8, from: *const u8, count: usize) {
     unsafe {
         let last = count - size_of::<T>();
-        let (head, tail) = (from.cast::<T>().read_unaligned(), from.add(last).cast::<T>().read_unaligned());
+        let (head, tail) = (
+            from.cast::<T>().read_unaligned(),
+            from.add(last).cast::<T>().read_unaligned(),
+        );
         to.cast::<T>().write_unaligned(head);
         to.add(last).cast::<T>().write_unaligned(tail);
     }
@@ -94,8 +97,18 @@ mod tests {
                 let source = numbered(count + shift);
                 let mut target = vec![0xAA; count + shift + 8];
                 unsafe { forward(target.as_mut_ptr().add(shift), source.as_ptr().add(shift), count) }
-                assert_eq!(target[shift..shift + count], source[shift..], "{count} bytes at {shift}");
-                assert!(target[..shift].iter().chain(&target[shift + count..]).all(|byte| *byte == 0xAA), "{count} bytes at {shift}");
+                assert_eq!(
+                    target[shift..shift + count],
+                    source[shift..],
+                    "{count} bytes at {shift}"
+                );
+                assert!(
+                    target[..shift]
+                        .iter()
+                        .chain(&target[shift + count..])
+                        .all(|byte| *byte == 0xAA),
+                    "{count} bytes at {shift}"
+                );
             }
         }
     }

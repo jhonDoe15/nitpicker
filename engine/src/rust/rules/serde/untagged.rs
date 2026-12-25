@@ -64,8 +64,14 @@ fn slots(view: &View, fields: &[Field], rule: Option<&str>, defaulted: bool) -> 
             return None;
         }
         let key = match attributes.value("rename") {
-            Some(name) => Key { name: name.to_string(), rule: None },
-            None => Key { name: field.name.clone(), rule: rule.map(str::to_string) },
+            Some(name) => Key {
+                name: name.to_string(),
+                rule: None,
+            },
+            None => Key {
+                name: field.name.clone(),
+                rule: rule.map(str::to_string),
+            },
         };
         let optional = defaulted || attributes.has(DEFAULT) || is_option(view, field.ty);
         let ty = view.text(field.ty).split_whitespace().collect();
@@ -86,19 +92,27 @@ fn object(view: &View, serde: &Serde, owner: &Container, variant: &Variant) -> O
             let own = variant.attributes.value(RENAME_ALL);
             let rule = own.or(owner.attributes.value("rename_all_fields"));
             let slots = slots(view, fields, rule, false)?;
-            Some(Object { slots, denies: owner.attributes.has(DENIES) })
+            Some(Object {
+                slots,
+                denies: owner.attributes.has(DENIES),
+            })
         }
         Shape::Tuple(fields) if fields.len() == 1 => {
             let wrapped = Some(fields[0].ty).filter(|ty| view.kind(*ty) == "type_identifier");
             let inner = serde.named(view.text(wrapped?))?;
-            let Body::Struct(Shape::Named(fields)) = &inner.body else { return None };
+            let Body::Struct(Shape::Named(fields)) = &inner.body else {
+                return None;
+            };
             let attributes = &inner.attributes;
             if !inner.reads_itself() || inner.generic {
                 return None;
             }
             let rule = attributes.value(RENAME_ALL);
             let slots = slots(view, fields, rule, attributes.has(DEFAULT))?;
-            Some(Object { slots, denies: attributes.has(DENIES) })
+            Some(Object {
+                slots,
+                denies: attributes.has(DENIES),
+            })
         }
         _ => None,
     }
@@ -108,16 +122,20 @@ fn object(view: &View, serde: &Serde, owner: &Container, variant: &Variant) -> O
 /// each of its fields is a field of `later` with the same key and type, required in `later` where
 /// it is required in `earlier`.
 fn covers(earlier: &Object, later: &Object) -> bool {
-    let matched = |slot: &Slot, other: &Slot| {
-        other.key == slot.key && other.ty == slot.ty && (slot.optional || !other.optional)
-    };
-    let all = earlier.slots.iter().all(|slot| later.slots.iter().any(|other| matched(slot, other)));
+    let matched =
+        |slot: &Slot, other: &Slot| other.key == slot.key && other.ty == slot.ty && (slot.optional || !other.optional);
+    let all = earlier
+        .slots
+        .iter()
+        .all(|slot| later.slots.iter().any(|other| matched(slot, other)));
     !earlier.denies && all
 }
 
 /// Whether a variant wraps one type that reads any input.
 fn catch_all(view: &View, serde: &Serde, variant: &Variant) -> bool {
-    let Shape::Tuple(fields) = &variant.shape else { return false };
+    let Shape::Tuple(fields) = &variant.shape else {
+        return false;
+    };
     if fields.len() != 1 || has_any(&variant.attributes, OPAQUE) {
         return false;
     }
@@ -147,18 +165,21 @@ fn report_catch_all(view: &View, variant: &Variant, after: &[&Variant], out: &mu
 /// Reports the variants of one untagged enum that serde never produces.
 fn check_enum(view: &View, serde: &Serde, owner: &Container, out: &mut Vec<Finding>) {
     let Body::Enum(variants) = &owner.body else { return };
-    let tried: Vec<&Variant> =
-        variants.iter().filter(|variant| !has_any(&variant.attributes, SKIPPED)).collect();
-    let objects: Vec<Option<Object>> =
-        tried.iter().map(|variant| object(view, serde, owner, variant)).collect();
+    let tried: Vec<&Variant> = variants
+        .iter()
+        .filter(|variant| !has_any(&variant.attributes, SKIPPED))
+        .collect();
+    let objects: Vec<Option<Object>> = tried
+        .iter()
+        .map(|variant| object(view, serde, owner, variant))
+        .collect();
     for (at, variant) in tried.iter().enumerate() {
         if catch_all(view, serde, variant) {
             report_catch_all(view, variant, &tried[at + 1..], out);
             return;
         }
         let Some(object) = &objects[at] else { continue };
-        let covered =
-            |before: &usize| objects[*before].as_ref().is_some_and(|it| covers(it, object));
+        let covered = |before: &usize| objects[*before].as_ref().is_some_and(|it| covers(it, object));
         let Some(before) = (0..at).find(covered) else { continue };
         let (later, first) = (&variant.name, &tried[before].name);
         let message = format!(
@@ -177,8 +198,7 @@ impl crate::engine::FileRule for ShadowedUntaggedVariant {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let serde = Serde::of(&view);
-        let untagged =
-            |owner: &&Container| owner.reads_itself() && owner.attributes.has("untagged");
+        let untagged = |owner: &&Container| owner.reads_itself() && owner.attributes.has("untagged");
         for owner in serde.containers.iter().filter(untagged) {
             if !in_test(&view, owner.node) {
                 check_enum(&view, &serde, owner, out);

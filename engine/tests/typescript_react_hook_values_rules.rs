@@ -29,15 +29,26 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 fn the_dependency_rule_reports_what_the_eslint_rule_reports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let fixtures = root.join("fixtures").join("typescript-react-hook-values");
-    let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-hook-values-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", RULE, "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected_file = root.join("expected").join("typescript-react-hook-values.json");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json");
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json");
     assert!(found.iter().all(|row| row[7][0][0] == "without-react-compiler"));
-    assert_eq!(sorted(found.iter().map(|row| row[..7].to_vec()).collect()), sorted(expected));
+    assert_eq!(
+        sorted(found.iter().map(|row| row[..7].to_vec()).collect()),
+        sorted(expected)
+    );
 }

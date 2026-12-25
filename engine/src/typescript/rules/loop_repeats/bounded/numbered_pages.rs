@@ -17,7 +17,10 @@ use std::collections::HashSet;
 
 fn measured_root(length: Node) -> Node {
     let found = member_root(length);
-    found.node("left").filter(|_| found.is("LogicalExpression")).map_or(found, member_root)
+    found
+        .node("left")
+        .filter(|_| found.is("LogicalExpression"))
+        .map_or(found, member_root)
 }
 
 fn measures(value: Node, names: &[String]) -> bool {
@@ -34,17 +37,25 @@ fn assigns_flag(node: Node, flags: &HashSet<String>) -> bool {
 /// `withParts`: the names of the page, and those declared from it.
 fn with_parts(page: &[String], nodes: &[Node]) -> Vec<String> {
     let parts = nodes.iter().filter(|node| {
-        let read = node.node("init").filter(|_| node.is("VariableDeclarator")).map(names_in);
+        let read = node
+            .node("init")
+            .filter(|_| node.is("VariableDeclarator"))
+            .map(names_in);
         read.is_some_and(|read| page.iter().any(|name| read.contains(name)))
     });
-    page.iter().cloned().chain(parts.flat_map(|declarator| pattern_names(declarator.node("id")))).collect()
+    page.iter()
+        .cloned()
+        .chain(parts.flat_map(|declarator| pattern_names(declarator.node("id"))))
+        .collect()
 }
 
 fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
     let measured = nodes
         .iter()
         .filter(|node| node.is("VariableDeclarator") && node.node("init").is_some_and(|init| measures(init, names)));
-    let sizes: Vec<String> = measured.flat_map(|declarator| pattern_names(declarator.node("id"))).collect();
+    let sizes: Vec<String> = measured
+        .flat_map(|declarator| pattern_names(declarator.node("id")))
+        .collect();
     let reads_size = |value: Node| {
         let read = referenced_names(value);
         measures(value, names) || sizes.iter().any(|size| read.contains(size))
@@ -52,7 +63,10 @@ fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
     let test = lp.node("test");
     let flags = test.map(referenced_names).unwrap_or_default();
     let ends_loop = |branch: Node| {
-        exits_loop(branch) || descendants(branch, is_function).into_iter().any(|node| assigns_flag(node, &flags))
+        exits_loop(branch)
+            || descendants(branch, is_function)
+                .into_iter()
+                .any(|node| assigns_flag(node, &flags))
     };
     test.is_some_and(reads_size)
         || nodes.iter().any(|node| {
@@ -75,7 +89,9 @@ fn advanced_by(node: Node, rows: &[String], sizes: &[Node]) -> Option<String> {
         right
     } else {
         let sum = right.is("BinaryExpression") && has_operator(right, &["+"]);
-        right.node("right").filter(|_| sum && identifier_name(right.node("left")).as_ref() == Some(&name))?
+        right
+            .node("right")
+            .filter(|_| sum && identifier_name(right.node("left")).as_ref() == Some(&name))?
     };
     let measured = step.is("MemberExpression")
         && callee_name(Some(step)) == "length"
@@ -85,12 +101,17 @@ fn advanced_by(node: Node, rows: &[String], sizes: &[Node]) -> Option<String> {
 
 fn advanced_names(call: Node, rows: &[String], nodes: &[Node]) -> HashSet<String> {
     let sizes = page_sizes(call);
-    nodes.iter().filter_map(|node| advanced_by(*node, rows, &sizes)).collect()
+    nodes
+        .iter()
+        .filter_map(|node| advanced_by(*node, rows, &sizes))
+        .collect()
 }
 
 /// `numberedPageNames`: the names the page is bound to, none when the call does not read a numbered page.
 pub fn numbered_page_names(call: Node, lp: Node) -> Vec<String> {
-    let Some(target) = result_target(call) else { return Vec::new() };
+    let Some(target) = result_target(call) else {
+        return Vec::new();
+    };
     let (offsets, sizes) = (page_offsets(call), page_sizes(call));
     if offsets.is_empty() && sizes.is_empty() {
         return Vec::new();

@@ -4,7 +4,7 @@
 use super::super::super::ast::{Kind, Pattern, parse};
 use super::super::super::source::values::{dereference, is_regex_literal, plugin_static, regex_parts, string_literal};
 use super::super::super::usage::types::Tracker;
-use super::super::super::{huge_count, nesting, MAX_NESTING};
+use super::super::super::{MAX_NESTING, huge_count, nesting};
 use super::{DOLLARS, Span, known_method};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::coerce::{primitive, string_of};
@@ -26,7 +26,10 @@ fn unit(character: char) -> Vec<u16> {
 fn tokens(text: &str, literal: Node) -> Option<Vec<Token>> {
     let (from, to) = (literal.start() as usize, literal.end() as usize);
     let quote = text[from..].chars().next()?;
-    let characters: Vec<(usize, char)> = text[from + quote.len_utf8()..to].char_indices().map(|(at, character)| (from + quote.len_utf8() + at, character)).collect();
+    let characters: Vec<(usize, char)> = text[from + quote.len_utf8()..to]
+        .char_indices()
+        .map(|(at, character)| (from + quote.len_utf8() + at, character))
+        .collect();
     let mut found = Vec::new();
     let mut index = 0;
     while index < characters.len() {
@@ -42,7 +45,11 @@ fn tokens(text: &str, literal: Node) -> Option<Vec<Token>> {
         };
         let end = characters.get(index).map_or(to, |(at, _)| *at);
         if !value.is_empty() {
-            found.push(Token { value, start: start as u32, end: end as u32 });
+            found.push(Token {
+                value,
+                start: start as u32,
+                end: end as u32,
+            });
         }
     }
     Some(found)
@@ -95,7 +102,9 @@ fn escape(characters: &[(usize, char)], index: &mut usize) -> Option<Vec<u16>> {
         }
         'u' => code_point(hex(characters, index, 4)?),
         '0'..='7' => {
-            let mut digits: String = std::iter::once(character).chain((0..2).map_while(|offset| next(*index + offset).filter(|digit| ('0'..='7').contains(digit)))).collect();
+            let mut digits: String = std::iter::once(character)
+                .chain((0..2).map_while(|offset| next(*index + offset).filter(|digit| ('0'..='7').contains(digit))))
+                .collect();
             if u32::from_str_radix(&digits, 8).ok()? > 255 {
                 digits.pop();
             }
@@ -114,8 +123,13 @@ enum Reference {
 
 /// `baseParseReplacements`, keeping only the references.
 fn references(tokens: &[Token]) -> Vec<Reference> {
-    let is = |token: Option<&Token>, text: &str| token.is_some_and(|token| token.value.iter().copied().eq(text.encode_utf16()));
-    let digit = |token: &Token| (token.value.len() == 1 && (u16::from(b'0')..=u16::from(b'9')).contains(&token.value[0])).then(|| u32::from(token.value[0] - u16::from(b'0')));
+    let is = |token: Option<&Token>, text: &str| {
+        token.is_some_and(|token| token.value.iter().copied().eq(text.encode_utf16()))
+    };
+    let digit = |token: &Token| {
+        (token.value.len() == 1 && (u16::from(b'0')..=u16::from(b'9')).contains(&token.value[0]))
+            .then(|| u32::from(token.value[0] - u16::from(b'0')))
+    };
     let mut found = Vec::new();
     let mut index = 0;
     while index < tokens.len() {
@@ -136,14 +150,21 @@ fn references(tokens: &[Token]) -> Vec<Reference> {
                 continue;
             }
             if let Some(second) = tokens.get(index + 1).and_then(digit).filter(|second| *second != 0) {
-                found.push(Reference::Number(second, format!("0{second}"), (dollar.start, tokens[index + 1].end)));
+                found.push(Reference::Number(
+                    second,
+                    format!("0{second}"),
+                    (dollar.start, tokens[index + 1].end),
+                ));
                 index += 2;
                 continue;
             }
         } else if is(Some(next), "<")
             && let Some(close) = (index + 1..tokens.len()).find(|at| is(tokens.get(*at), ">"))
         {
-            let name: Vec<u16> = tokens[index + 1..close].iter().flat_map(|token| token.value.iter().copied()).collect();
+            let name: Vec<u16> = tokens[index + 1..close]
+                .iter()
+                .flat_map(|token| token.value.iter().copied())
+                .collect();
             found.push(Reference::Named(name, (dollar.start, tokens[close].end)));
             index = close + 1;
             continue;
@@ -156,22 +177,33 @@ fn references(tokens: &[Token]) -> Vec<Reference> {
 /// may part ways.
 fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
     let (source, flags) = if is_regex_literal(node) {
-        let Value::Node(at) = node.get("regex") else { return Ok(None) };
+        let Value::Node(at) = node.get("regex") else {
+            return Ok(None);
+        };
         let regex = node.view.at(at);
-        (regex.text("pattern").ok_or(())?.into_owned(), regex.text("flags").ok_or(())?.into_owned())
+        (
+            regex.text("pattern").ok_or(())?.into_owned(),
+            regex.text("flags").ok_or(())?.into_owned(),
+        )
     } else if node.is("Literal") {
         return Ok(None);
     } else if let Some(constructed) = constructed(scopes, dereferenced(scopes, node)) {
-        let Some((source, flags)) = constructed? else { return Ok(None) };
+        let Some((source, flags)) = constructed? else {
+            return Ok(None);
+        };
         if runtime_dependent(&source) {
             return Err(());
         }
         return match parse(&source, flags.contains('u'), flags.contains('v')) {
-            Some(pattern) if nesting(&source, flags.contains('v')) <= MAX_NESTING && !node.view.halves.any(&source) => Ok(Some(pattern)),
+            Some(pattern) if nesting(&source, flags.contains('v')) <= MAX_NESTING && !node.view.halves.any(&source) => {
+                Ok(Some(pattern))
+            }
             _ => Err(()),
         };
     } else {
-        let Some(Js::Regex(raw)) = plugin_static(scopes, node) else { return Ok(None) };
+        let Some(Js::Regex(raw)) = plugin_static(scopes, node) else {
+            return Ok(None);
+        };
         let (source, flags) = regex_parts(&raw).ok_or(())?;
         if runtime_dependent(source) {
             return Err(());
@@ -195,7 +227,10 @@ fn runtime_dependent(source: &str) -> bool {
     let mut names: Vec<&str> = Vec::new();
     for (at, _) in source.match_indices("(?") {
         let rest = &source[at + 2..];
-        let modifier = rest.bytes().take_while(|byte| byte.is_ascii_alphabetic() || *byte == b'-').count();
+        let modifier = rest
+            .bytes()
+            .take_while(|byte| byte.is_ascii_alphabetic() || *byte == b'-')
+            .count();
         if modifier > 0 && rest.as_bytes().get(modifier) == Some(&b':') {
             return true;
         }
@@ -226,8 +261,11 @@ fn dereferenced<'v>(scopes: &Scopes<'_, 'v>, mut node: Node<'v>) -> Node<'v> {
 /// expression, `Ok(None)` when an argument has no static value, `Err` where building it throws or the engine can't
 /// follow it.
 fn constructed(scopes: &Scopes, node: Node) -> Option<Result<Option<(String, String)>, ()>> {
-    let callee = node.node("callee").filter(|_| matches!(node.kind(), "NewExpression" | "CallExpression"))?;
-    if !callee.is("Identifier") || callee.name().as_deref() != Some("RegExp") || scopes.declared_named(callee).is_some() {
+    let callee = node
+        .node("callee")
+        .filter(|_| matches!(node.kind(), "NewExpression" | "CallExpression"))?;
+    if !callee.is("Identifier") || callee.name().as_deref() != Some("RegExp") || scopes.declared_named(callee).is_some()
+    {
         return None;
     }
     let arguments = node.nodes("arguments");
@@ -274,9 +312,17 @@ fn constructed(scopes: &Scopes, node: Node) -> Option<Result<Option<(String, Str
 }
 
 /// Runs the rule on every call; false when the file goes back to ESLint.
-pub fn check<'v>(text: &str, scopes: &Scopes<'_, 'v>, tracker: &Tracker<'_, '_, 'v>, view: &'v View, reports: &mut Vec<(&'static str, Span, String)>) -> bool {
+pub fn check<'v>(
+    text: &str,
+    scopes: &Scopes<'_, 'v>,
+    tracker: &Tracker<'_, '_, 'v>,
+    view: &'v View,
+    reports: &mut Vec<(&'static str, Span, String)>,
+) -> bool {
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((object, _)) = known_method(call, &[("replace", 2), ("replaceAll", 2)]) else { continue };
+        let Some((object, _)) = known_method(call, &[("replace", 2), ("replaceAll", 2)]) else {
+            continue;
+        };
         let arguments = call.nodes("arguments");
         let replacement = arguments[1];
         if string_literal(replacement).is_none() {
@@ -290,28 +336,44 @@ pub fn check<'v>(text: &str, scopes: &Scopes<'_, 'v>, tracker: &Tracker<'_, '_, 
         if !tracker.is_string(object) {
             continue;
         }
-        let groups: Vec<&super::super::super::ast::Node> = pattern.nodes.iter().filter(|node| node.kind == Kind::CapturingGroup).collect();
+        let groups: Vec<&super::super::super::ast::Node> = pattern
+            .nodes
+            .iter()
+            .filter(|node| node.kind == Kind::CapturingGroup)
+            .collect();
         let names: Vec<&str> = groups.iter().filter_map(|group| group.name.as_deref()).collect();
-        let Some(tokens) = tokens(text, replacement) else { return false };
+        let Some(tokens) = tokens(text, replacement) else {
+            return false;
+        };
         for reference in references(&tokens) {
             match reference {
                 Reference::Number(number, written, span) if (groups.len() as u32) < number => {
                     let message = if groups.is_empty() {
-                        format!("'${written}' replacement will insert '${written}' because capturing group is not found. Use '$$' if you want to escape '$'.")
+                        format!(
+                            "'${written}' replacement will insert '${written}' because capturing group is not found. Use '$$' if you want to escape '$'."
+                        )
                     } else {
-                        format!("'${written}' replacement will insert '${written}' because there are less than {number} capturing groups. Use '$$' if you want to escape '$'.")
+                        format!(
+                            "'${written}' replacement will insert '${written}' because there are less than {number} capturing groups. Use '$$' if you want to escape '$'."
+                        )
                     };
                     reports.push((DOLLARS, span, message));
                 }
                 Reference::Named(name, span) => {
-                    let Ok(name) = String::from_utf16(&name) else { return false };
+                    let Ok(name) = String::from_utf16(&name) else {
+                        return false;
+                    };
                     if names.contains(&name.as_str()) {
                         continue;
                     }
                     let message = if names.is_empty() {
-                        format!("'$<{name}>' replacement will insert '$<{name}>' because named capturing group is not found. Use '$$' if you want to escape '$'.")
+                        format!(
+                            "'$<{name}>' replacement will insert '$<{name}>' because named capturing group is not found. Use '$$' if you want to escape '$'."
+                        )
                     } else {
-                        format!("'$<{name}>' replacement will be ignored because the named capturing group is not found. Use '$$' if you want to escape '$'.")
+                        format!(
+                            "'$<{name}>' replacement will be ignored because the named capturing group is not found. Use '$$' if you want to escape '$'."
+                        )
                     };
                     reports.push((DOLLARS, span, message));
                 }

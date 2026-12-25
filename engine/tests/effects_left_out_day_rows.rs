@@ -33,7 +33,11 @@ List<Ride> second(LocalDate from, LocalDate to) { return rides.findByC0Between(f
 @CreationTimestamp private LocalDateTime c0;";
 const RULE: &str = "LastDayLeftOut";
 const FOLDER: &str = "left_out_day";
-const YARD: Cases = Cases { folder: FOLDER, package: "yard", name: "yard" };
+const YARD: Cases = Cases {
+    folder: FOLDER,
+    package: "yard",
+    name: "yard",
+};
 
 #[test]
 fn conditions_on_other_rows_are_not_one_range() {
@@ -43,7 +47,10 @@ fn conditions_on_other_rows_are_not_one_range() {
 #[test]
 fn a_module_that_another_module_uses_is_silent() {
     let root = work_folder(FOLDER, "yard-used");
-    let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/left_out_day/cases/yard"));
+    let files = std::fs::read_dir(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/left_out_day/cases/yard"
+    ));
     let sources: Vec<_> = files.expect("cases").map(|file| file.expect("case").path()).collect();
     assert!(!places(&timed(&root, FOLDER, &sources, &[]).0, RULE).is_empty());
 
@@ -54,9 +61,15 @@ fn a_module_that_another_module_uses_is_silent() {
     };
     let web = module("web", "resources", &[&yard, &stubs], &[&yard]);
     let request = root.join("request.json");
-    std::fs::write(&request, json!({ "modules": [web, module("yard", "cases", &[&stubs], &[])] }).to_string())
-        .expect("request");
-    let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("effects").arg(&request).output();
+    std::fs::write(
+        &request,
+        json!({ "modules": [web, module("yard", "cases", &[&stubs], &[])] }).to_string(),
+    )
+    .expect("request");
+    let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("effects")
+        .arg(&request)
+        .output();
     assert!(run.expect("engine runs").status.success());
     let report = std::fs::read_to_string(root.join("yard.json")).expect("report");
     let report: Value = serde_json::from_str(&report).expect("json");
@@ -81,10 +94,15 @@ fn a_day_that_is_made_again_from_its_parts_does_not_double_the_work() {
 fn found_with_a_chain_of(columns: usize, last: &str) -> usize {
     let root = work_folder(FOLDER, &format!("chain-{columns}"));
     let source = root.join("Ride.java");
-    let fields: String = (1..=columns).map(|at| format!("private LocalDateTime c{at};\n")).collect();
+    let fields: String = (1..=columns)
+        .map(|at| format!("private LocalDateTime c{at};\n"))
+        .collect();
     let copies: String = (0..columns).map(|at| format!("c{at} = c{};\n", at + 1)).collect();
-    std::fs::write(&source, format!("{RIDE}\n{fields}void copy() {{\n{copies}c{columns} = {last};\n}}\n}}\n"))
-        .expect("source");
+    std::fs::write(
+        &source,
+        format!("{RIDE}\n{fields}void copy() {{\n{copies}c{columns} = {last};\n}}\n}}\n"),
+    )
+    .expect("source");
     places(&timed(&root, FOLDER, &[source], &[]).0, RULE).len()
 }
 

@@ -33,7 +33,9 @@ fn is_one_word(pattern: &str) -> bool {
     let inside = inside.strip_prefix("\\b").unwrap_or(inside);
     let inside = inside.strip_suffix('$').unwrap_or(inside);
     let inside = inside.strip_suffix("\\b").unwrap_or(inside);
-    inside.chars().all(|character| character.is_alphanumeric() || " _-".contains(character))
+    inside
+        .chars()
+        .all(|character| character.is_alphanumeric() || " _-".contains(character))
 }
 
 fn states_a_format(format: &Format) -> bool {
@@ -53,8 +55,17 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
     let mut groups: BTreeMap<(Family, &str, &str, &str), BTreeMap<&str, &Format>> = BTreeMap::new();
     for stated in files {
         for format in stated.formats.iter().filter(|format| states_a_format(format)) {
-            let key = (stated.family, stated.package.as_str(), format.pattern.as_str(), format.flags.as_str());
-            let copy = groups.entry(key).or_default().entry(stated.file.as_str()).or_insert(format);
+            let key = (
+                stated.family,
+                stated.package.as_str(),
+                format.pattern.as_str(),
+                format.flags.as_str(),
+            );
+            let copy = groups
+                .entry(key)
+                .or_default()
+                .entry(stated.file.as_str())
+                .or_insert(format);
             if (format.line, format.column) < (copy.line, copy.column) {
                 *copy = format;
             }
@@ -70,7 +81,13 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
                 others(&names, file)
             );
             let subject = format!("/{}/{}", format.pattern, format.flags);
-            found.push(super::finding(file, (format.line, format.column), RULE, subject, message));
+            found.push(super::finding(
+                file,
+                (format.line, format.column),
+                RULE,
+                subject,
+                message,
+            ));
         }
     }
     found

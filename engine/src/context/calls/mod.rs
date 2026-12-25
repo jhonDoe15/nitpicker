@@ -21,11 +21,26 @@ pub enum Argument {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Use {
     Returned,
-    Field { name: String },
-    Method { name: String, constants: Vec<Option<Constant>> },
-    Default { operator: String, value: Option<Constant> },
-    Check { against: Option<Constant> },
-    Passed { into: String, file: Option<String>, position: usize, others: Vec<Option<Constant>> },
+    Field {
+        name: String,
+    },
+    Method {
+        name: String,
+        constants: Vec<Option<Constant>>,
+    },
+    Default {
+        operator: String,
+        value: Option<Constant>,
+    },
+    Check {
+        against: Option<Constant>,
+    },
+    Passed {
+        into: String,
+        file: Option<String>,
+        position: usize,
+        others: Vec<Option<Constant>>,
+    },
     Opaque,
 }
 

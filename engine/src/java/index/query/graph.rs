@@ -7,7 +7,9 @@ type Slots = HashMap<String, Vec<(Symbol, Symbol, bool)>>;
 
 impl View<'_> {
     pub(super) fn above(&self, name: Symbol) -> Vec<Symbol> {
-        walk(name, |name| self.type_of(name).map_or(&[][..], |found| &found.supertypes))
+        walk(name, |name| {
+            self.type_of(name).map_or(&[][..], |found| &found.supertypes)
+        })
     }
 
     pub(super) fn below(&self, name: Symbol) -> Vec<Symbol> {
@@ -18,7 +20,10 @@ impl View<'_> {
         let (mut chain, mut seen) = (vec![name], HashSet::from([name]));
         while let Some(found) = self.type_of(chain[chain.len() - 1]) {
             let parent = found.supertypes.first().copied().filter(|parent| {
-                found.access & INTERFACE == 0 && self.type_of(*parent).is_some_and(|parent| parent.access & INTERFACE == 0)
+                found.access & INTERFACE == 0
+                    && self
+                        .type_of(*parent)
+                        .is_some_and(|parent| parent.access & INTERFACE == 0)
             });
             match parent.filter(|parent| seen.insert(*parent)) {
                 Some(parent) => chain.push(parent),
@@ -34,7 +39,9 @@ impl View<'_> {
         if let Some(element) = signature.strip_suffix("()") {
             let prefix = format!("{}#{element}()", names.text(owner));
             let members = self.type_of(owner)?.members.iter();
-            return members.map(|member| member.name).find(|name| names.text(*name).starts_with(&prefix));
+            return members
+                .map(|member| member.name)
+                .find(|name| names.text(*name).starts_with(&prefix));
         }
         let found = names.find(&spelled)?;
         (self.members.contains_key(&found) || self.bridges.contains_key(&found)).then_some(found)
@@ -43,15 +50,23 @@ impl View<'_> {
     fn declared(&self, target: Symbol) -> Symbol {
         let mut at = target;
         for _ in 0..16 {
-            let Some((owner, signature)) = self.index.names.text(at).split_once('#') else { return at };
-            let Some(owner) = self.index.names.find(owner) else { return at };
+            let Some((owner, signature)) = self.index.names.text(at).split_once('#') else {
+                return at;
+            };
+            let Some(owner) = self.index.names.find(owner) else {
+                return at;
+            };
             let found = if signature.starts_with('<') {
                 self.member_of(owner, signature)
             } else if signature.contains(':') {
-                self.field_owners(owner).into_iter().find_map(|owner| self.member_of(owner, signature))
+                self.field_owners(owner)
+                    .into_iter()
+                    .find_map(|owner| self.member_of(owner, signature))
             } else {
                 let chain = self.class_chain(owner).into_iter();
-                chain.chain(self.above(owner)).find_map(|owner| self.member_of(owner, signature))
+                chain
+                    .chain(self.above(owner))
+                    .find_map(|owner| self.member_of(owner, signature))
             };
             let Some(found) = found else { return at };
             match self.bridges.get(&found) {
@@ -67,7 +82,11 @@ impl View<'_> {
         while let Some(at) = pending.pop() {
             if seen.insert(at) {
                 order.push(at);
-                pending.extend(self.type_of(at).into_iter().flat_map(|found| found.supertypes.iter().copied()));
+                pending.extend(
+                    self.type_of(at)
+                        .into_iter()
+                        .flat_map(|found| found.supertypes.iter().copied()),
+                );
             }
         }
         order
@@ -78,12 +97,19 @@ impl View<'_> {
         let Some(found) = self.type_of(name) else { return slots };
         let names = &self.index.names;
         let mut put = |spelled: Symbol, method: Symbol| {
-            let Some((_, signature)) = names.text(spelled).split_once('#') else { return };
+            let Some((_, signature)) = names.text(spelled).split_once('#') else {
+                return;
+            };
             let Some(end) = signature.find(')') else { return };
-            let Some(member) = self.members.get(&method) else { return };
+            let Some(member) = self.members.get(&method) else {
+                return;
+            };
             if !signature.starts_with('<') && member.access & (PRIVATE | STATIC) == 0 {
                 let package_private = member.access & PUBLIC_OR_PROTECTED == 0;
-                slots.entry(signature[..=end].to_string()).or_default().push((name, method, package_private));
+                slots
+                    .entry(signature[..=end].to_string())
+                    .or_default()
+                    .push((name, method, package_private));
             }
         };
         for member in &found.members {
@@ -108,8 +134,12 @@ impl View<'_> {
             }
             let chain = self.class_chain(name);
             for declarations in merged.values() {
-                let nearest = chain.iter().find_map(|at| declarations.iter().find(|(owner, ..)| owner == at));
-                let Some((_, implementation, _)) = nearest else { continue };
+                let nearest = chain
+                    .iter()
+                    .find_map(|at| declarations.iter().find(|(owner, ..)| owner == at));
+                let Some((_, implementation, _)) = nearest else {
+                    continue;
+                };
                 for (owner, method, package_private) in declarations {
                     if method != implementation && (!package_private || self.same_package(*owner, *implementation)) {
                         pairs.push((*implementation, *method));
@@ -141,16 +171,25 @@ impl View<'_> {
                 .types
                 .iter()
                 .map(|found| {
-                    let file = found.source.as_ref().and_then(|path| self.index.names.find(&path.to_string_lossy()));
+                    let file = found
+                        .source
+                        .as_ref()
+                        .and_then(|path| self.index.names.find(&path.to_string_lossy()));
                     (found.name, (found.role, file))
                 })
                 .collect();
             for Reference { target, from, kind } in &module.references {
                 let owner = self.owner_of(*from);
-                let Some((role, file)) = owner.and_then(|owner| types.get(&owner).copied()) else { continue };
+                let Some((role, file)) = owner.and_then(|owner| types.get(&owner).copied()) else {
+                    continue;
+                };
                 let target = *resolved.entry(*target).or_insert_with(|| self.declared(*target));
                 if owner != Some(target) {
-                    users.entry(target).or_default().push(User { from: *from, kind: *kind, role });
+                    users.entry(target).or_default().push(User {
+                        from: *from,
+                        kind: *kind,
+                        role,
+                    });
                     if let Some(file) = file {
                         referring.entry(target).or_default().insert(file);
                     }
@@ -172,7 +211,10 @@ impl View<'_> {
             .iter()
             .map(|(implementation, methods)| {
                 let calls = methods.iter().filter_map(|method| users.get(method)).flatten();
-                (*implementation, calls.filter(|user| user.kind == Kind::Call).copied().collect())
+                (
+                    *implementation,
+                    calls.filter(|user| user.kind == Kind::Call).copied().collect(),
+                )
             })
             .collect();
         for (implementation, calls) in dispatched {
@@ -196,10 +238,16 @@ fn walk<'a>(from: Symbol, next: impl Fn(Symbol) -> &'a [Symbol]) -> Vec<Symbol> 
 pub(super) fn blind(index: &Index, plan: &[Planned]) -> HashMap<String, String> {
     let mut needs: HashMap<&str, BTreeSet<&str>> = HashMap::new();
     for module in plan {
-        needs.entry(&module.id).or_default().extend(module.needs.iter().map(String::as_str));
+        needs
+            .entry(&module.id)
+            .or_default()
+            .extend(module.needs.iter().map(String::as_str));
     }
     for (id, module) in &index.modules {
-        needs.entry(id).or_default().extend(module.needs.iter().map(String::as_str));
+        needs
+            .entry(id)
+            .or_default()
+            .extend(module.needs.iter().map(String::as_str));
     }
     let listed: HashSet<&str> = plan.iter().map(|module| module.id.as_str()).collect();
     let mut blind: HashMap<String, String> = index

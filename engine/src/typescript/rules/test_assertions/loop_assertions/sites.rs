@@ -32,12 +32,22 @@ pub struct LoopEnv<'e, 'a, 's> {
 
 impl<'e, 'a, 's> LoopEnv<'e, 'a, 's> {
     pub fn new(scopes: &'e Scopes<'a, 's>, bindings: &'e FileBindings) -> Self {
-        LoopEnv { scopes, bindings, facts: HashMap::new(), helpers: HashMap::new(), analyzed: HashSet::new() }
+        LoopEnv {
+            scopes,
+            bindings,
+            facts: HashMap::new(),
+            helpers: HashMap::new(),
+            analyzed: HashSet::new(),
+        }
     }
 }
 
 fn called_function<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
-    if node.is("CallExpression") { resolved_function(scopes, node.node("callee")) } else { None }
+    if node.is("CallExpression") {
+        resolved_function(scopes, node.node("callee"))
+    } else {
+        None
+    }
 }
 
 fn referenced_function<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
@@ -49,7 +59,9 @@ fn referenced_function<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<No
 
 fn collect_facts<'s>(env: &LoopEnv<'_, '_, 's>, function: Node<'s>) -> Facts<'s> {
     let scopes = env.scopes;
-    let nodes = nodes_in(function.node("body"), |child| !(is_test_boundary(scopes, child) || (is_function_node(child) && !is_inline(child))));
+    let nodes = nodes_in(function.node("body"), |child| {
+        !(is_test_boundary(scopes, child) || (is_function_node(child) && !is_inline(child)))
+    });
     let mut callees: Vec<Node> = Vec::new();
     for callee in nodes.iter().filter_map(|node| referenced_function(scopes, *node)) {
         if !callees.contains(&callee) {
@@ -75,8 +87,17 @@ fn holds_assertion<'s>(env: &mut LoopEnv<'_, '_, 's>, start: Node<'s>) -> bool {
     while index < via.len() {
         let function = via[index].0;
         let facts = facts_of(env, function);
-        let callees: Vec<Node> = facts.callees.iter().copied().filter(|callee| !via.iter().any(|(seen, _)| seen == callee)).collect();
-        if facts.direct || callees.iter().any(|callee| env.helpers.get(&callee.index) == Some(&true)) {
+        let callees: Vec<Node> = facts
+            .callees
+            .iter()
+            .copied()
+            .filter(|callee| !via.iter().any(|(seen, _)| seen == callee))
+            .collect();
+        if facts.direct
+            || callees
+                .iter()
+                .any(|callee| env.helpers.get(&callee.index) == Some(&true))
+        {
             let mut current = Some(function);
             while let Some(step) = current {
                 env.helpers.insert(step.index, true);
@@ -84,7 +105,10 @@ fn holds_assertion<'s>(env: &mut LoopEnv<'_, '_, 's>, start: Node<'s>) -> bool {
             }
             return true;
         }
-        for callee in callees.into_iter().filter(|callee| !env.helpers.contains_key(&callee.index)) {
+        for callee in callees
+            .into_iter()
+            .filter(|callee| !env.helpers.contains_key(&callee.index))
+        {
             via.push((callee, Some(function)));
         }
         index += 1;

@@ -69,14 +69,23 @@ impl Functions<'_> {
     fn around(&mut self, view: &View, node: u32) -> Function {
         let item = outer_function(view, node);
         let known = &self.known;
-        self.seen.entry(item).or_insert_with(|| function(view, known, item)).clone()
+        self.seen
+            .entry(item)
+            .or_insert_with(|| function(view, known, item))
+            .clone()
     }
 }
 
 fn function(view: &View, known: &Known, item: Option<u32>) -> Function {
     let Some(item) = item else {
         let (keys, name, holder) = (Vec::new(), String::new(), String::new());
-        return Function { keys, name, method: false, plain: false, holder };
+        return Function {
+            keys,
+            name,
+            method: false,
+            plain: false,
+            holder,
+        };
     };
     Function {
         keys: context::keys(view, known, item),
@@ -112,7 +121,10 @@ fn site(view: &View, functions: &mut Functions, creation: &Creation) -> Site {
 
 fn read(view: &View, found: &mut PerFile) {
     let bindings = view.bindings();
-    let mut functions = Functions { known: Known::of(view), seen: HashMap::new() };
+    let mut functions = Functions {
+        known: Known::of(view),
+        seen: HashMap::new(),
+    };
     found.commands = functions.known.commands.clone();
     for node in view.all() {
         if view.kind(node) == "function_item" {
@@ -130,28 +142,50 @@ fn read(view: &View, found: &mut PerFile) {
         found.handlers.extend(context::registered(view, &functions.known, node));
         if let Some(name) = callers::method_name(view, node) {
             let from = functions.around(view, node);
-            found.methods.push(MethodCall { name, repeats: context::repeated(view, node).is_some(), from });
+            found.methods.push(MethodCall {
+                name,
+                repeats: context::repeated(view, node).is_some(),
+                from,
+            });
         }
         if let Some(creation) =
             site::creation(view, &bindings, node).filter(|_| !once(view, node) && !idle::made_on_a_miss(view, node))
         {
             found.sites.push(site(view, &mut functions, &creation));
         }
-        if let Some(target) = functions.known.namesakes.called(view, node).or_else(|| called(view, node)) {
+        if let Some(target) = functions
+            .known
+            .namesakes
+            .called(view, node)
+            .or_else(|| called(view, node))
+        {
             let (fate, binding) = site::fate(view, &bindings, node);
             let used = fate == Fate::Used && !binding.is_some_and(|binding| serves_a_loop(view, binding));
             let from = functions.around(view, node);
-            found.calls.push(Call { target, repeat: context::repeated(view, node), from, used });
+            found.calls.push(Call {
+                target,
+                repeat: context::repeated(view, node),
+                from,
+                used,
+            });
         }
     }
 }
 
 fn kept_apart(path: &str) -> &'static str {
-    if path.starts_with("ureq::") { "a `ureq::Agent`" } else { "a `reqwest::Client`" }
+    if path.starts_with("ureq::") {
+        "a `ureq::Agent`"
+    } else {
+        "a `reqwest::Client`"
+    }
 }
 
 fn message(site: &Site, reason: &str) -> String {
-    let build = if site.shortcut { kept_apart(&site.path) } else { "the client" };
+    let build = if site.shortcut {
+        kept_apart(&site.path)
+    } else {
+        "the client"
+    };
     format!(
         "`{}` builds a client {reason}, so every request opens a new connection and repeats the TLS handshake. Build \
          {build} once, keep it in a field, the application state or a `LazyLock`, and use that one.",
@@ -184,16 +218,26 @@ impl FileRule for HttpClientPerCall {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
         let functions: HashSet<(&String, &String)> = files
             .iter()
             .flat_map(|(path, file)| {
-                file.functions.iter().flat_map(move |one| one.keys.iter().map(move |key| (key, path)))
+                file.functions
+                    .iter()
+                    .flat_map(move |one| one.keys.iter().map(move |key| (key, path)))
             })
             .collect();
         let twice = declared_twice(functions.iter().map(|(key, _)| *key));
         let mut calls: HashMap<&String, Vec<&Call>> = HashMap::new();
-        for call in files.values().flat_map(|file| &file.calls).filter(|call| !twice.contains(&call.target)) {
+        for call in files
+            .values()
+            .flat_map(|file| &file.calls)
+            .filter(|call| !twice.contains(&call.target))
+        {
             calls.entry(&call.target).or_default().push(call);
         }
         let mut methods: HashMap<&str, Vec<&MethodCall>> = HashMap::new();

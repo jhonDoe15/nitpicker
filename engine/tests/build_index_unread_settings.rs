@@ -59,7 +59,12 @@ struct Case<'a> {
 
 impl<'a> Case<'a> {
     fn new(settings: &'a str, user: &'a str) -> Case<'a> {
-        Case { settings, user, resource: None, published: Some(false) }
+        Case {
+            settings,
+            user,
+            resource: None,
+            published: Some(false),
+        }
     }
 
     fn run(&self, name: &str) -> Vec<Value> {
@@ -79,15 +84,25 @@ impl<'a> Case<'a> {
             json!({ "id": "web", "needs": ["core"], "published": false, "resources": [resources], "sets": [set(&root,
                 "main", "web")] }),
         ];
-        let built = build(&root, "inbox", &requests, json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]));
+        let built = build(
+            &root,
+            "inbox",
+            &requests,
+            json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let rows = built.report["findings"].as_array().expect("rows");
-        rows.iter().filter(|row| row["rule"] == "structure/unread-setting").cloned().collect()
+        rows.iter()
+            .filter(|row| row["rule"] == "structure/unread-setting")
+            .cloned()
+            .collect()
     }
 }
 
 fn keys(rows: &[Value]) -> Vec<&str> {
-    rows.iter().map(|row| row["values"]["key"].as_str().expect("key")).collect()
+    rows.iter()
+        .map(|row| row["values"]["key"].as_str().expect("key"))
+        .collect()
 }
 
 fn reported(name: &str, settings: &str, user: &str, expected: &[&str]) {
@@ -102,7 +117,12 @@ fn a_setting_no_module_reads_is_reported_where_it_is_declared() {
     assert_eq!(rows[0]["rule"], "structure/unread-setting");
     assert_eq!(rows[0]["symbol"], "app.Shop#retryLimit");
     assert_eq!(rows[0]["line"], 4);
-    assert!(rows[0]["source"].as_str().expect("source").ends_with("core/src/app/Shop.java"));
+    assert!(
+        rows[0]["source"]
+            .as_str()
+            .expect("source")
+            .ends_with("core/src/app/Shop.java")
+    );
 }
 
 #[test]
@@ -116,8 +136,10 @@ fn records_nested_groups_lists_and_bean_methods_are_followed() {
         shop.spares()) { all += one.size(); } return all; } }";
     reported("nested", nested, read, &["shop.pool.idle-time"]);
     let plain = SHOP.replace("@ConfigurationProperties(\"shop\") ", "");
-    let bean = format!("{READER} class Setup {{ @Bean @ConfigurationProperties(\"store\") Shop shop() {{ return new \
-        Shop(); }} }}");
+    let bean = format!(
+        "{READER} class Setup {{ @Bean @ConfigurationProperties(\"store\") Shop shop() {{ return new \
+        Shop(); }} }}"
+    );
     reported("bean", &plain, &bean, &["store.retry-limit"]);
     let compact = "@ConfigurationProperties(\"shop\") public record Shop(String currency, String region) {\n\
         public Shop { region = region != null ? region : \"eu\"; } }";
@@ -127,8 +149,11 @@ fn records_nested_groups_lists_and_bean_methods_are_followed() {
 
 #[test]
 fn a_null_check_and_an_own_description_do_not_read_a_setting() {
-    let described = SHOP.replace("public int getRetryLimit()", "public String toString() { return currency + \
-        retryLimit; }\npublic int getRetryLimit()");
+    let described = SHOP.replace(
+        "public int getRetryLimit()",
+        "public String toString() { return currency + \
+        retryLimit; }\npublic int getRetryLimit()",
+    );
     let user = "class Prices { private final Shop shop; Prices(Shop shop) { this.shop = Objects.requireNonNull(shop); \
         } \
         String money() { Shop own = shop; return own == null ? null : own.getCurrency(); } }";
@@ -165,7 +190,12 @@ fn a_setting_read_in_any_way_is_not_reported() {
         "static final String RULE = \"#{shop.getRetryLimit()}\";",
     ];
     for (at, user) in users.into_iter().enumerate() {
-        reported(&format!("read{at}"), SHOP, &format!("{READER} class Limits {{ {user} }}"), &[]);
+        reported(
+            &format!("read{at}"),
+            SHOP,
+            &format!("{READER} class Limits {{ {user} }}"),
+            &[],
+        );
     }
 }
 
@@ -185,7 +215,12 @@ fn settings_passed_on_whole_are_not_reported() {
         "Class<?> all(Shop shop) { return shop.getClass(); }",
     ];
     for (at, user) in users.into_iter().enumerate() {
-        reported(&format!("whole{at}"), SHOP, &format!("{READER} class Whole {{ {user} }}"), &[]);
+        reported(
+            &format!("whole{at}"),
+            SHOP,
+            &format!("{READER} class Whole {{ {user} }}"),
+            &[],
+        );
     }
 }
 
@@ -212,10 +247,16 @@ fn settings_the_class_itself_uses_or_marks_are_not_reported() {
     let changed = [
         SHOP.replace("private int retryLimit", "@Deprecated private int retryLimit"),
         SHOP.replace("public int getRetryLimit()", "@Deprecated public int getRetryLimit()"),
-        SHOP.replace("public int getRetryLimit()", "public boolean retries() { return retryLimit > 0; }\npublic int \
-            getRetryLimit()"),
-        SHOP.replace("this.retryLimit = retryLimit;", "this.retryLimit = retryLimit; System.setProperty(\"limit\", \
-            \"\" + retryLimit);"),
+        SHOP.replace(
+            "public int getRetryLimit()",
+            "public boolean retries() { return retryLimit > 0; }\npublic int \
+            getRetryLimit()",
+        ),
+        SHOP.replace(
+            "this.retryLimit = retryLimit;",
+            "this.retryLimit = retryLimit; System.setProperty(\"limit\", \
+            \"\" + retryLimit);",
+        ),
         SHOP.replace("public void setRetryLimit", "void applyRetryLimit"),
         SHOP.replace("class Shop", "class Shop extends java.util.Observable"),
         SHOP.replace("@ConfigurationProperties(\"shop\") ", ""),
@@ -231,27 +272,88 @@ fn settings_the_class_itself_uses_or_marks_are_not_reported() {
 #[test]
 fn names_in_resources_count_only_where_they_are_read() {
     let run = |name: &str, file: &str, text: &str| {
-        Case { resource: Some((file, text)), ..Case::new(SHOP, READER) }.run(name).len()
+        Case {
+            resource: Some((file, text)),
+            ..Case::new(SHOP, READER)
+        }
+        .run(name)
+        .len()
     };
-    assert_eq!(run("written", "application.yml", "shop:\n  retry-limit: 3\nother: a.b\n"), 1);
+    assert_eq!(
+        run("written", "application.yml", "shop:\n  retry-limit: 3\nother: a.b\n"),
+        1
+    );
     assert_eq!(run("properties", "application.properties", "shop.retry-limit=3\n"), 1);
-    assert_eq!(run("metadata", "additional-spring-configuration-metadata.json", "{\"name\": \"shop.retry-limit\"}"), 1);
-    assert_eq!(run("placeholder", "application.properties", "worker.limit=${shop.retry-limit:3}\n"), 0);
-    assert_eq!(run("xml", "logback-spring.xml", "<springProperty source=\"shop.retry-limit\"/>"), 0);
+    assert_eq!(
+        run(
+            "metadata",
+            "additional-spring-configuration-metadata.json",
+            "{\"name\": \"shop.retry-limit\"}"
+        ),
+        1
+    );
+    assert_eq!(
+        run(
+            "placeholder",
+            "application.properties",
+            "worker.limit=${shop.retry-limit:3}\n"
+        ),
+        0
+    );
+    assert_eq!(
+        run(
+            "xml",
+            "logback-spring.xml",
+            "<springProperty source=\"shop.retry-limit\"/>"
+        ),
+        0
+    );
 }
 
 #[test]
 fn a_published_or_unseen_module_keeps_the_rule_silent() {
-    assert_eq!(Case { published: Some(true), ..Case::new(SHOP, READER) }.run("published"), Vec::<Value>::new());
-    assert_eq!(Case { published: None, ..Case::new(SHOP, READER) }.run("unsaid"), Vec::<Value>::new());
+    assert_eq!(
+        Case {
+            published: Some(true),
+            ..Case::new(SHOP, READER)
+        }
+        .run("published"),
+        Vec::<Value>::new()
+    );
+    assert_eq!(
+        Case {
+            published: None,
+            ..Case::new(SHOP, READER)
+        }
+        .run("unsaid"),
+        Vec::<Value>::new()
+    );
     let root = scratch("unseen-settings");
     compile(&root, "spring", &SPRING, &[]);
-    let (settings, reader) = (format!("package app; {IMPORTS}\n{SHOP}"), format!("package app;\n{READER}"));
-    compile(&root, "core", &[("app/Shop.java", &settings), ("app/Prices.java", &reader)], &["spring"]);
+    let (settings, reader) = (
+        format!("package app; {IMPORTS}\n{SHOP}"),
+        format!("package app;\n{READER}"),
+    );
+    compile(
+        &root,
+        "core",
+        &[("app/Shop.java", &settings), ("app/Prices.java", &reader)],
+        &["spring"],
+    );
     let request = [json!({ "id": "core", "published": false, "sets": [set(&root, "main", "core")] })];
     let whole = build(&root, "whole", &request, json!([{ "id": "core" }]));
-    let partial = build(&root, "partial", &request, json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]));
-    let unrelated = build(&root, "unrelated", &request, json!([{ "id": "core" }, { "id": "other" }]));
+    let partial = build(
+        &root,
+        "partial",
+        &request,
+        json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+    );
+    let unrelated = build(
+        &root,
+        "unrelated",
+        &request,
+        json!([{ "id": "core" }, { "id": "other" }]),
+    );
     let _ = std::fs::remove_dir_all(root);
     assert_eq!(whole.report["findings"].as_array().map(Vec::len), Some(1));
     assert_eq!(partial.report["findings"], json!([]));
@@ -267,9 +369,14 @@ fn a_method_that_applies_a_setting_is_no_log() {
         "public long getRetryLimit(int factor) { return retryLimit * factor; }",
     ];
     for (at, method) in applied.into_iter().enumerate() {
-        let settings = SHOP.replace("public int getRetryLimit()", &format!("{method}\npublic int getRetryLimit()"));
-        let user = format!("{READER} class Limits {{ long limit(Shop shop) {{ return {}; }} }}", if at == 2 {
-            "shop.getRetryLimit(2)" } else { "1" });
+        let settings = SHOP.replace(
+            "public int getRetryLimit()",
+            &format!("{method}\npublic int getRetryLimit()"),
+        );
+        let user = format!(
+            "{READER} class Limits {{ long limit(Shop shop) {{ return {}; }} }}",
+            if at == 2 { "shop.getRetryLimit(2)" } else { "1" }
+        );
         reported(&format!("applied{at}"), &settings, &user, &[]);
     }
     let logged = SHOP.replace(
@@ -317,7 +424,12 @@ fn the_items_of_a_list_are_followed_to_where_they_are_used() {
         "List<Shop.Server> kept; void all(Shop shop) { kept = shop.getServers(); }",
     ];
     for (at, user) in whole.into_iter().enumerate() {
-        reported(&format!("item-whole{at}"), SERVERS, &format!("{read} class Whole {{ {user} }}"), &[]);
+        reported(
+            &format!("item-whole{at}"),
+            SERVERS,
+            &format!("{read} class Whole {{ {user} }}"),
+            &[],
+        );
     }
 }
 
@@ -341,7 +453,12 @@ fn a_key_another_type_binds_as_well_is_not_reported() {
         public void setRetryLimit(int retryLimit) { this.retryLimit = retryLimit; } \
         public String getRegion() { return region; } public void setRegion(String region) { this.region = region; } } \
         class Regions { String region(Client client) { return client.getRegion(); } }";
-    reported("shared-unread", SHOP, &format!("{READER} {twice}"), &["shop.retry-limit", "shop.retry-limit"]);
+    reported(
+        "shared-unread",
+        SHOP,
+        &format!("{READER} {twice}"),
+        &["shop.retry-limit", "shop.retry-limit"],
+    );
     for (at, other) in others.into_iter().enumerate() {
         reported(&format!("shared{at}"), SHOP, &format!("{READER} {other}"), &[]);
     }
@@ -352,16 +469,37 @@ fn a_graph_of_services_behind_a_settings_type_is_not_walked() {
     let services: String = (0..60)
         .map(|at| {
             let fields = (1..7).map(|step| format!("Service{} f{step}; ", (at * step + step) % 60));
-            let getters = (1..7).map(|step| format!("public Service{} getF{step}() {{ return f{step}; }} ",
-                (at * step + step) % 60));
-            format!("class Service{at} {{ {}{} }} ", fields.collect::<String>(), getters.collect::<String>())
+            let getters = (1..7).map(|step| {
+                format!(
+                    "public Service{} getF{step}() {{ return f{step}; }} ",
+                    (at * step + step) % 60
+                )
+            });
+            format!(
+                "class Service{at} {{ {}{} }} ",
+                fields.collect::<String>(),
+                getters.collect::<String>()
+            )
         })
         .collect();
-    let settings = SHOP.replace("private String currency;", "private Service0 service; private String currency;");
+    let settings = SHOP.replace(
+        "private String currency;",
+        "private Service0 service; private String currency;",
+    );
     let getter = "public Service0 getService() { return service; } public String getCurrency()";
     let open = settings.replace("public String getCurrency()", getter);
     let started = std::time::Instant::now();
-    reported("services", &format!("{settings} {services}"), READER, &["shop.retry-limit"]);
-    reported("open-services", &format!("{open} {services}"), READER, &["shop.retry-limit"]);
+    reported(
+        "services",
+        &format!("{settings} {services}"),
+        READER,
+        &["shop.retry-limit"],
+    );
+    reported(
+        "open-services",
+        &format!("{open} {services}"),
+        READER,
+        &["shop.retry-limit"],
+    );
     assert!(started.elapsed().as_secs() < 60);
 }

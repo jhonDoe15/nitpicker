@@ -27,11 +27,7 @@ pub fn breadth_first<T: Clone>(root: T, children: impl Fn(&T) -> Vec<T>) -> Vec<
 }
 
 /// The highest node reached from `node` by climbing to the parent while `keep(parent, child)` holds.
-pub fn highest<T: Clone>(
-    node: T,
-    parent: impl Fn(&T) -> Option<T>,
-    keep: impl Fn(&T, &T) -> bool,
-) -> T {
+pub fn highest<T: Clone>(node: T, parent: impl Fn(&T) -> Option<T>, keep: impl Fn(&T, &T) -> bool) -> T {
     let mut current = node;
     while let Some(above) = parent(&current).filter(|above| keep(above, &current)) {
         current = above;

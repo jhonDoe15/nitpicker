@@ -1,7 +1,10 @@
 use super::{hand_back, issues, none};
 use serde_json::json;
 
-const PRIVATE: (&str, &str) = ("package.json", r#"{"name":"fixture","private":true,"main":"src/index.ts"}"#);
+const PRIVATE: (&str, &str) = (
+    "package.json",
+    r#"{"name":"fixture","private":true,"main":"src/index.ts"}"#,
+);
 
 fn of_source(name: &str, source: &str) -> Vec<String> {
     issues(name, &none(), &[PRIVATE, ("src/index.ts", source)])
@@ -13,7 +16,10 @@ fn of_source(name: &str, source: &str) -> Vec<String> {
 fn a_package_no_list_names_is_unlisted_once_per_file() {
     let source = "import a from 'ghost/sub';\nimport 'ghost';\nimport 'node:fs';\nimport '_http_agent';\n\
 import 'virtual:x';\nimport 'bun';\nimport 'fixture';\nexport * from '@scope/pkg/deep';\n";
-    let wanted = ["src/index.ts unlisted ghost:1:15:14", "src/index.ts unlisted @scope/pkg:8:15:149"];
+    let wanted = [
+        "src/index.ts unlisted ghost:1:15:14",
+        "src/index.ts unlisted @scope/pkg:8:15:149",
+    ];
     assert_eq!(of_source("unlisted", source), wanted);
 }
 
@@ -41,8 +47,16 @@ fn loaders_queries_and_protocols_are_cut_from_a_name() {
 fn only_missing_script_files_are_unresolved() {
     let source = "import './nope';\nimport './nope.js';\nimport './nope.css';\nimport './nope.json';\n\
 import './here.txt';\nimport '../gen/a';\nimport '../made.js';\n";
-    let files = [PRIVATE, ("src/index.ts", source), ("src/here.txt", "x"), (".gitignore", "gen\n/made.ts\n")];
-    let wanted = ["src/index.ts unresolved ./nope:1:8:7", "src/index.ts unresolved ./nope.js:2:8:24"];
+    let files = [
+        PRIVATE,
+        ("src/index.ts", source),
+        ("src/here.txt", "x"),
+        (".gitignore", "gen\n/made.ts\n"),
+    ];
+    let wanted = [
+        "src/index.ts unresolved ./nope:1:8:7",
+        "src/index.ts unresolved ./nope.js:2:8:24",
+    ];
     assert_eq!(issues("unresolved", &none(), &files), wanted);
     let config = json!({ "ignoreUnresolved": ["\\.js$"] });
     assert_eq!(issues("unresolved-ignored", &config, &files), wanted[..1]);
@@ -53,10 +67,16 @@ import './here.txt';\nimport '../gen/a';\nimport '../made.js';\n";
 fn peers_of_listed_packages_and_engines_cover_a_name() {
     let manifest =
         r#"{"name":"fixture","private":true,"main":"src/index.ts","dependencies":{"ui":"1"},"engines":{"vscode":"1"}}"#;
-    let ui = ("node_modules/ui/package.json", r#"{"main":"i.js","peerDependencies":{"react":"*","gone":"*"}}"#);
+    let ui = (
+        "node_modules/ui/package.json",
+        r#"{"main":"i.js","peerDependencies":{"react":"*","gone":"*"}}"#,
+    );
     let files = [
         ("package.json", manifest),
-        ("src/index.ts", "import 'ui';\nimport 'react';\nimport 'gone';\nimport 'vscode';\n"),
+        (
+            "src/index.ts",
+            "import 'ui';\nimport 'react';\nimport 'gone';\nimport 'vscode';\n",
+        ),
         ui,
         ("node_modules/ui/i.js", ""),
         ("node_modules/react/package.json", r#"{"main":"i.js"}"#),
@@ -73,10 +93,20 @@ fn a_types_package_covers_type_imports_only() {
     let manifest = r#"{"private":true,"main":"src/index.ts","devDependencies":{"@types/x":"1","@types/s__y":"1"}}"#;
     let types = "import type { a } from 'x';\nexport { a };\n";
     let unused = ["package.json devDependencies @types/s__y"];
-    assert_eq!(issues("types", &none(), &[("package.json", manifest), ("src/index.ts", types)]), unused);
+    assert_eq!(
+        issues("types", &none(), &[("package.json", manifest), ("src/index.ts", types)]),
+        unused
+    );
     let value = "import type { a } from 'x';\nimport { b } from '@s/y';\nexport { a, b };\n";
     let wanted = ["src/index.ts unlisted @s/y:2:19:46"];
-    assert_eq!(issues("types-value", &none(), &[("package.json", manifest), ("src/index.ts", value)]), wanted);
+    assert_eq!(
+        issues(
+            "types-value",
+            &none(),
+            &[("package.json", manifest), ("src/index.ts", value)]
+        ),
+        wanted
+    );
 }
 
 // A package installed under another name is named by where the import finds it.
@@ -113,21 +143,38 @@ fn constructs_that_name_more_go_back() {
 fn tsconfig_paths_hold_in_every_file() {
     let files = [
         PRIVATE,
-        ("tsconfig.json", r#"{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}"#),
-        ("src/index.ts", "import '../test/a';\nimport '@app/nope';\nimport '@app/x';\n"),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}"#,
+        ),
+        (
+            "src/index.ts",
+            "import '../test/a';\nimport '@app/nope';\nimport '@app/x';\n",
+        ),
         ("test/tsconfig.json", r#"{"compilerOptions":{}}"#),
         ("test/a.ts", "import '@app/x';\n"),
         ("src/x.ts", ""),
     ];
-    assert_eq!(issues("mapped", &none(), &files), ["src/index.ts unlisted @app/nope:2:8:27"]);
+    assert_eq!(
+        issues("mapped", &none(), &files),
+        ["src/index.ts unlisted @app/nope:2:8:27"]
+    );
 }
 
 // knip also tries a relative name in each of the `rootDirs`.
 #[test]
 fn root_dirs_go_back() {
     let tsconfig = ("tsconfig.json", r#"{"compilerOptions":{"rootDirs":["src","gen"]}}"#);
-    let files = [PRIVATE, tsconfig, ("src/index.ts", "import './nope';\n"), ("gen/b.ts", "")];
-    assert_eq!(hand_back("roots", &none(), &files), "tsconfig that may map output folders to sources");
+    let files = [
+        PRIVATE,
+        tsconfig,
+        ("src/index.ts", "import './nope';\n"),
+        ("gen/b.ts", ""),
+    ];
+    assert_eq!(
+        hand_back("roots", &none(), &files),
+        "tsconfig that may map output folders to sources"
+    );
 }
 
 // knip parses a .js file without JSX, which leaves it only some of the imports.
@@ -144,7 +191,11 @@ fn jsx_in_a_js_file_goes_back() {
 fn a_listed_package_that_is_a_project_file_is_used() {
     let manifest = r#"{"name":"fixture","private":true,"main":"src/index.ts","dependencies":{"core":"1"}}"#;
     let tsconfig = r#"{"compilerOptions":{"paths":{"core":["./src/core.ts"]}}}"#;
-    let files = [("package.json", manifest), ("tsconfig.json", tsconfig), ("src/index.ts", "import 'core';\n")];
+    let files = [
+        ("package.json", manifest),
+        ("tsconfig.json", tsconfig),
+        ("src/index.ts", "import 'core';\n"),
+    ];
     let files: Vec<_> = files.into_iter().chain([("src/core.ts", "")]).collect();
     assert!(issues("local", &none(), &files).is_empty());
 }
@@ -158,6 +209,10 @@ fn a_name_through_the_own_exports_map_goes_back() {
 
 #[test]
 fn a_file_imported_with_a_query_is_read() {
-    let files = [PRIVATE, ("src/index.ts", "import './b?raw';\n"), ("src/b.ts", "import 'ghost';\n")];
+    let files = [
+        PRIVATE,
+        ("src/index.ts", "import './b?raw';\n"),
+        ("src/b.ts", "import 'ghost';\n"),
+    ];
     assert_eq!(issues("query", &none(), &files), ["src/b.ts unlisted ghost:1:8:7"]);
 }

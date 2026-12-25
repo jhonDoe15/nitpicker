@@ -15,7 +15,11 @@ const DECLARES_NO_GETTER: [&str; 9] = [
 
 impl<'a> View<'a> {
     pub fn module_of(&self, symbol: Symbol) -> Option<&'a str> {
-        self.types.get(&self.owner_of(symbol)?).copied().flatten().map(|(module, _)| module)
+        self.types
+            .get(&self.owner_of(symbol)?)
+            .copied()
+            .flatten()
+            .map(|(module, _)| module)
     }
 
     pub fn type_around(&self, symbol: Symbol) -> Option<&'a Type> {
@@ -24,7 +28,11 @@ impl<'a> View<'a> {
 
     pub fn files_naming(&self, word: &str) -> Vec<&'a str> {
         let files = self.index.names.find(word).and_then(|word| self.mentions.get(&word));
-        files.into_iter().flatten().map(|(file, _)| self.index.names.text(*file)).collect()
+        files
+            .into_iter()
+            .flatten()
+            .map(|(file, _)| self.index.names.text(*file))
+            .collect()
     }
 
     pub fn whole(&self) -> bool {
@@ -47,7 +55,9 @@ impl<'a> View<'a> {
     }
 
     pub fn getter_users(&self, getter: Symbol) -> Answer<&[User]> {
-        let Some(owner) = self.owner_of(getter) else { return self.users(getter) };
+        let Some(owner) = self.owner_of(getter) else {
+            return self.users(getter);
+        };
         if !self.only_known_parents(owner) {
             return Answer::Unknown("it may override a method outside the build".into());
         }

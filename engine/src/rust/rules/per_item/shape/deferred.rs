@@ -4,27 +4,42 @@ use std::collections::HashMap;
 use std::path::Path;
 
 const ONCE: &[&str] = &[
-    "LazyLock", "OnceLock", "Lazy", "OnceCell", "get_or_init", "get_or_try_init", "get_or_insert_with",
-    "or_insert_with", "or_insert_with_key", "lazy_static",
+    "LazyLock",
+    "OnceLock",
+    "Lazy",
+    "OnceCell",
+    "get_or_init",
+    "get_or_try_init",
+    "get_or_insert_with",
+    "or_insert_with",
+    "or_insert_with_key",
+    "lazy_static",
 ];
 const KEPT: &[&str] = &["cached", "memoize", "once"];
 const APART: &[&str] = &["tests", "benches", "examples"];
 
 pub fn in_package(file: &SourceFile) -> (Option<&Path>, &Path) {
     let path = Path::new(&file.path);
-    let root = path.ancestors().skip(1).find(|folder| folder.join("Cargo.toml").is_file());
+    let root = path
+        .ancestors()
+        .skip(1)
+        .find(|folder| folder.join("Cargo.toml").is_file());
     (root, root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path))
 }
 
 pub fn skipped_file(file: &SourceFile) -> bool {
     let (_, within) = in_package(file);
-    within.components().next().is_some_and(|first| APART.iter().any(|apart| first.as_os_str() == *apart))
+    within
+        .components()
+        .next()
+        .is_some_and(|first| APART.iter().any(|apart| first.as_os_str() == *apart))
 }
 
 pub fn spawned_here(view: &View, node: u32) -> bool {
-    view.parent(node).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list)).is_some_and(
-        |call| callee(view, call).is_some_and(|name| name.starts_with("spawn")),
-    )
+    view.parent(node)
+        .filter(|list| view.kind(*list) == "arguments")
+        .and_then(|list| view.parent(list))
+        .is_some_and(|call| callee(view, call).is_some_and(|name| name.starts_with("spawn")))
 }
 
 pub fn once(view: &View, node: u32) -> bool {
@@ -61,7 +76,9 @@ pub struct Memo(HashMap<u32, (bool, bool, Option<u32>)>);
 
 impl Memo {
     pub fn covers(&mut self, view: &View, call: u32) -> bool {
-        let Some(function) = outer_function(view, call) else { return false };
+        let Some(function) = outer_function(view, call) else {
+            return false;
+        };
         let (always, after_return, returned) = *self.0.entry(function).or_insert_with(|| read(view, function));
         let start = view.nodes[call as usize].start;
         always || after_return && returned.is_some_and(|node| view.nodes[node as usize].end < start)
@@ -70,7 +87,11 @@ impl Memo {
 
 fn read(view: &View, function: u32) -> (bool, bool, Option<u32>) {
     let annotated = attributes(view, function).iter().any(|attribute| {
-        let name = attribute.trim_start_matches("#[").split(['(', ']']).next().unwrap_or_default();
+        let name = attribute
+            .trim_start_matches("#[")
+            .split(['(', ']'])
+            .next()
+            .unwrap_or_default();
         name.split("::").any(|part| KEPT.contains(&part))
     });
     let returned = view
@@ -78,7 +99,10 @@ fn read(view: &View, function: u32) -> (bool, bool, Option<u32>) {
         .filter(|node| view.kind(*node) == "return_expression")
         .min_by_key(|node| view.nodes[*node as usize].end);
     let text = view.text(function).to_ascii_lowercase();
-    let always = annotated || ["get_or_init", "get_or_try_init", "get_with"].iter().any(|name| text.contains(name));
+    let always = annotated
+        || ["get_or_init", "get_or_try_init", "get_with"]
+            .iter()
+            .any(|name| text.contains(name));
     (always, text.contains("cache") || text.contains("memo"), returned)
 }
 

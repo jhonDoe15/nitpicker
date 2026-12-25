@@ -15,8 +15,8 @@ use request::{Command, Family, ModuleRequest};
 use std::time::Instant;
 
 pub mod request;
-pub mod unit;
 mod shared;
+pub mod unit;
 
 pub fn run(rest: &[String]) {
     let mut arguments = args::Args::new("java-module", rest);
@@ -44,7 +44,8 @@ pub fn run(rest: &[String]) {
 
 /// Serves the module request in the file `path`: every family writes its files and the hand-back file is written.
 pub fn serve(path: &str) -> Served {
-    let module = request::read(&args::read(path)).unwrap_or_else(|problem| args::fail(&format!("java-module: {path}: {problem}")));
+    let module = request::read(&args::read(path))
+        .unwrap_or_else(|problem| args::fail(&format!("java-module: {path}: {problem}")));
     let started = Instant::now();
     crate::java::types::index::entries::keep();
     let mut served = Served::default();
@@ -65,7 +66,11 @@ pub fn serve(path: &str) -> Served {
     let count = handed.len();
     let written = report::facts("java-module", Vec::new(), serde_json::json!({ "families": handed }));
     args::write(&module.hand_back, &format!("{written}\n"));
-    served.line = format!("java-module: {} families, {count} handed back; {:.0} ms", module.families.len(), started.elapsed().as_secs_f64() * 1e3);
+    served.line = format!(
+        "java-module: {} families, {count} handed back; {:.0} ms",
+        module.families.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
     served
 }
 
@@ -73,14 +78,21 @@ pub fn serve(path: &str) -> Served {
 fn timed<R>(served: &mut Served, name: &str, work: impl FnOnce() -> R) -> R {
     let started = Instant::now();
     let result = work();
-    served.parts.push((name.to_string(), started.elapsed().as_millis() as u64));
+    served
+        .parts
+        .push((name.to_string(), started.elapsed().as_millis() as u64));
     result
 }
 
 /// Each family as its own command, one after another.
 fn separate(module: &ModuleRequest, served: &mut Served) -> Vec<Option<Stop>> {
-    let alone = |family: &Family| stop::family(|| family.command.run_alone(&family.arguments, family.request.clone())).err();
-    module.families.iter().map(|family| timed(served, &family.name, || alone(family))).collect()
+    let alone =
+        |family: &Family| stop::family(|| family.command.run_alone(&family.arguments, family.request.clone())).err();
+    module
+        .families
+        .iter()
+        .map(|family| timed(served, &family.name, || alone(family)))
+        .collect()
 }
 
 /// The `java` families and the first `java-structure` family in shared visits, one per character set, then the
@@ -91,7 +103,9 @@ fn together(module: &ModuleRequest, served: &mut Served) -> Vec<Option<Stop>> {
     let (mut java, mut structure, mut alone) = (Vec::new(), None, Vec::new());
     for (at, family) in families.iter().enumerate() {
         match family.command {
-            Command::Java => match timed(served, &format!("{} setup", family.name), || stop::family(|| java_lens(family))) {
+            Command::Java => match timed(served, &format!("{} setup", family.name), || {
+                stop::family(|| java_lens(family))
+            }) {
                 Ok(Some(lens)) => java.push((at, lens)),
                 Ok(None) => {}
                 Err(stopped) => stops[at] = Some(stopped),
@@ -113,26 +127,45 @@ fn together(module: &ModuleRequest, served: &mut Served) -> Vec<Option<Stop>> {
         encodings.push(None);
     }
     for encoding in encodings {
-        let lenses: Vec<&(usize, shared::JavaLens)> = java.iter().filter(|(_, lens)| lens.call.options.encoding == encoding).collect();
+        let lenses: Vec<&(usize, shared::JavaLens)> = java
+            .iter()
+            .filter(|(_, lens)| lens.call.options.encoding == encoding)
+            .collect();
         let joined = if encoding.is_none() { structure.take() } else { None };
         let calls: Vec<&shared::JavaLens> = lenses.iter().map(|(_, lens)| lens).collect();
-        served.files = served.files.max(calls.iter().map(|lens| lens.files.len()).max().unwrap_or(0));
+        served.files = served
+            .files
+            .max(calls.iter().map(|lens| lens.files.len()).max().unwrap_or(0));
         let visit_started = Instant::now();
         let answers = shared::visit(&calls, joined.as_ref().map(|(_, call)| call), encoding);
         for ((at, lens), result) in lenses.into_iter().zip(answers.java) {
             let written = |result: crate::engine::runner::RunResult| {
-                stop::family(|| crate::cli::java::write_report(&lens.call, &result, report::Format::given(), (lens.started, lens.listed)))
+                stop::family(|| {
+                    crate::cli::java::write_report(
+                        &lens.call,
+                        &result,
+                        report::Format::given(),
+                        (lens.started, lens.listed),
+                    )
+                })
             };
             stops[*at] = result.and_then(written).err();
         }
         if let (Some((at, call)), Some(described)) = (joined, answers.structure) {
-            stops[at] = described.and_then(|described| stop::family(|| call.write(described))).err();
+            stops[at] = described
+                .and_then(|described| stop::family(|| call.write(described)))
+                .err();
         }
-        served.parts.push(("shared visit".to_string(), visit_started.elapsed().as_millis() as u64));
+        served
+            .parts
+            .push(("shared visit".to_string(), visit_started.elapsed().as_millis() as u64));
     }
     for at in alone {
         let family: &Family = &families[at];
-        stops[at] = timed(served, &family.name, || stop::family(|| family.command.run_alone(&family.arguments, family.request.clone()))).err();
+        stops[at] = timed(served, &family.name, || {
+            stop::family(|| family.command.run_alone(&family.arguments, family.request.clone()))
+        })
+        .err();
     }
     stops
 }
@@ -142,5 +175,11 @@ fn java_lens(family: &Family) -> Option<shared::JavaLens> {
     let started = Instant::now();
     let (call, only) = crate::cli::java::prepare(&family.arguments, family.request.clone())?;
     let files = crate::cli::java::files_of(&call);
-    Some(shared::JavaLens { call, only, files, started, listed: started.elapsed() })
+    Some(shared::JavaLens {
+        call,
+        only,
+        files,
+        started,
+        listed: started.elapsed(),
+    })
 }

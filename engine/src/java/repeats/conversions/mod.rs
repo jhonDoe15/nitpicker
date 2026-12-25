@@ -21,8 +21,16 @@ fn read(run: &Run, unit: &Unit) -> Read {
     let _parents = ParentTable::of(unit.file.tree.root_node());
     let scope = FileScope::of(&unit.file);
     let resolver = Resolver::new(&run.project.index, &unit.file, &scope);
-    let shapes = Shapes { run, unit, scope: &scope, resolver };
-    let mut found = Read { converters: Vec::new(), sites: Vec::new() };
+    let shapes = Shapes {
+        run,
+        unit,
+        scope: &scope,
+        resolver,
+    };
+    let mut found = Read {
+        converters: Vec::new(),
+        sites: Vec::new(),
+    };
     walk(unit.file.tree.root_node(), |node| {
         found.converters.extend(shapes.converter(node));
         found.sites.extend(shapes.construction(node));
@@ -51,7 +59,10 @@ fn visible(site: &Construction, converter: &Converter) -> bool {
 }
 
 fn advice(site: &Construction, converter: &Converter, second: Option<&Converter>, source: &str) -> String {
-    let (name, at) = (format!("{}.{}", simple_name(&converter.owner), converter.method), &converter.file);
+    let (name, at) = (
+        format!("{}.{}", simple_name(&converter.owner), converter.method),
+        &converter.file,
+    );
     if second.is_some() {
         return format!("`{name}` in {at} is a second converter that does the same; keep one");
     }
@@ -77,7 +88,9 @@ fn finding(site: &Construction, converters: &[Converter]) -> Option<Finding> {
         .collect();
     matches.sort_by_key(|(converter, _)| !(converter.is_static && visible(site, converter)));
     let (converter, source) = matches.first()?;
-    let second = converters.iter().find(|own| own.file == site.file && own.start == site.start);
+    let second = converters
+        .iter()
+        .find(|own| own.file == site.file && own.start == site.start);
     if second.is_some_and(|own| own.overrides || converter.overrides) {
         return None;
     }
@@ -103,8 +116,10 @@ pub fn run(run: &Run) -> Vec<Finding> {
     let all: Vec<Read> = run
         .checked()
         .map(|unit| {
-            crate::engine::guard::file(super::COMMAND, &unit.relative, || read(run, unit))
-                .unwrap_or_else(|_| Read { converters: Vec::new(), sites: Vec::new() })
+            crate::engine::guard::file(super::COMMAND, &unit.relative, || read(run, unit)).unwrap_or_else(|_| Read {
+                converters: Vec::new(),
+                sites: Vec::new(),
+            })
         })
         .collect();
     let (mut converters, mut sites) = (Vec::new(), Vec::new());

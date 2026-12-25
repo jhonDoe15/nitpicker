@@ -41,7 +41,12 @@ impl Walk<'_> {
             let mut files = Vec::new();
             self.walk(root, "", &mut files)?;
             files.sort_by(|left, right| utf16_order(left, right));
-            found.extend(files.into_iter().map(|file| format!("{root}/{file}")).filter(|file| is_code_file(file)));
+            found.extend(
+                files
+                    .into_iter()
+                    .map(|file| format!("{root}/{file}"))
+                    .filter(|file| is_code_file(file)),
+            );
         }
         Ok(found)
     }
@@ -50,10 +55,19 @@ impl Walk<'_> {
         let entries = std::fs::read_dir(directory).map_err(|problem| format!("cannot list {directory}: {problem}"))?;
         for entry in entries {
             let entry = entry.map_err(|problem| format!("cannot list {directory}: {problem}"))?;
-            let name = entry.file_name().into_string().map_err(|_| format!("a name in {directory} is not UTF-8"))?;
-            let kind = entry.file_type().map_err(|problem| format!("cannot read {directory}/{name}: {problem}"))?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| format!("a name in {directory} is not UTF-8"))?;
+            let kind = entry
+                .file_type()
+                .map_err(|problem| format!("cannot read {directory}/{name}: {problem}"))?;
             let absolute = format!("{directory}/{name}");
-            let inner = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+            let inner = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
             if kind.is_dir() {
                 if name == REPOSITORY_MARKER || self.is_skipped(&absolute, &name) {
                     continue;

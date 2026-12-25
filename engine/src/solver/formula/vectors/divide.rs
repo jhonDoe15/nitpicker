@@ -1,8 +1,8 @@
 //! Division, remainder and shifts of fixed-width values, as the SMT-LIB bit-vector operations define them: signed
 //! division rounds toward zero, a zero divisor gives -1 or 1 (unsigned: all ones) and leaves the remainder as the
 //! dividend, and a shift count is taken modulo the width.
-use super::ranged::{choice, constant, difference, product, sum, Ranged};
-use super::{bitwise, compared, index_of, wrapped, Derived, Vector, Width};
+use super::ranged::{Ranged, choice, constant, difference, product, sum};
+use super::{Derived, Vector, Width, bitwise, compared, index_of, wrapped};
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::{Arith, Bool, Compare};
 use num_bigint::BigInt;
@@ -28,9 +28,17 @@ fn holds(compare: Compare, left: &Ranged, right: &Ranged) -> Rc<Bool> {
 pub fn floored(encoding: &mut Encoding, value: &Ranged, divisor: &BigInt) -> (Ranged, Ranged) {
     let mark = encoding.facts.len();
     let (first, last) = (value.least.div_floor(divisor), value.most.div_floor(divisor));
-    let quotient = if first == last { constant(&first) } else { fresh(encoding, first, last) };
+    let quotient = if first == last {
+        constant(&first)
+    } else {
+        fresh(encoding, first, last)
+    };
     if quotient.known().is_none() {
-        encoding.derived.push(Derived::Floor { quotient: index_of(&quotient), value: value.value.clone(), divisor: divisor.clone() });
+        encoding.derived.push(Derived::Floor {
+            quotient: index_of(&quotient),
+            value: value.value.clone(),
+            divisor: divisor.clone(),
+        });
     }
     let taken = product(&constant(divisor), &quotient);
     let left = difference(value, &taken);
@@ -42,12 +50,20 @@ pub fn floored(encoding: &mut Encoding, value: &Ranged, divisor: &BigInt) -> (Ra
             encoding.follows_from(mark);
         }
     }
-    let remainder = Ranged { value: left.value, least: left.least.max(BigInt::zero()), most: left.most.min(divisor - 1) };
+    let remainder = Ranged {
+        value: left.value,
+        least: left.least.max(BigInt::zero()),
+        most: left.most.min(divisor - 1),
+    };
     (quotient, remainder)
 }
 
 fn mirrored(value: &Ranged) -> Ranged {
-    Ranged { value: Rc::new(Arith::Negated(value.value.clone())), least: -&value.most, most: -&value.least }
+    Ranged {
+        value: Rc::new(Arith::Negated(value.value.clone())),
+        least: -&value.most,
+        most: -&value.least,
+    }
 }
 
 fn bound(value: &Ranged) -> BigInt {
@@ -67,7 +83,11 @@ fn truncated(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &B
             let flipped = value.most.is_positive();
             let magnitude = if flipped { value.clone() } else { mirrored(value) };
             let (quotient, remainder) = floored(encoding, &magnitude, &known.abs());
-            let quotient = if flipped == known.is_positive() { quotient } else { mirrored(&quotient) };
+            let quotient = if flipped == known.is_positive() {
+                quotient
+            } else {
+                mirrored(&quotient)
+            };
             return (quotient, if flipped { remainder } else { mirrored(&remainder) });
         }
     }
@@ -75,48 +95,112 @@ fn truncated(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &B
     let quotient = fresh(encoding, -&most_quotient, most_quotient);
     let remainder = fresh(encoding, -&most_remainder, most_remainder);
     let made = (index_of(&quotient), index_of(&remainder));
-    encoding.derived.push(Derived::Division { quotient: made.0, remainder: made.1, value: value.value.clone(), divisor: divisor.value.clone(), signed: true });
+    encoding.derived.push(Derived::Division {
+        quotient: made.0,
+        remainder: made.1,
+        value: value.value.clone(),
+        divisor: divisor.value.clone(),
+        signed: true,
+    });
     let rebuilt = sum(&product(divisor, &quotient), &remainder);
     let toward_zero = Rc::new(Bool::Any(vec![
-        Rc::new(Bool::All(vec![holds(Compare::AtMost, &zero(), value), holds(Compare::AtMost, &zero(), &remainder)])),
-        Rc::new(Bool::All(vec![below_zero.clone(), holds(Compare::AtMost, &remainder, &zero())])),
+        Rc::new(Bool::All(vec![
+            holds(Compare::AtMost, &zero(), value),
+            holds(Compare::AtMost, &zero(), &remainder),
+        ])),
+        Rc::new(Bool::All(vec![
+            below_zero.clone(),
+            holds(Compare::AtMost, &remainder, &zero()),
+        ])),
     ]));
-    let (positive, negative) = (holds(Compare::Below, &zero(), divisor), holds(Compare::Below, divisor, &zero()));
-    let inside = |low: &Ranged, high: &Ranged| vec![holds(Compare::Below, low, &remainder), holds(Compare::Below, &remainder, high)];
+    let (positive, negative) = (
+        holds(Compare::Below, &zero(), divisor),
+        holds(Compare::Below, divisor, &zero()),
+    );
+    let inside = |low: &Ranged, high: &Ranged| {
+        vec![
+            holds(Compare::Below, low, &remainder),
+            holds(Compare::Below, &remainder, high),
+        ]
+    };
     let smaller = Rc::new(Bool::Any(vec![
-        Rc::new(Bool::All([vec![positive], inside(&mirrored(divisor), divisor)].concat())),
-        Rc::new(Bool::All([vec![negative], inside(divisor, &mirrored(divisor))].concat())),
+        Rc::new(Bool::All(
+            [vec![positive], inside(&mirrored(divisor), divisor)].concat(),
+        )),
+        Rc::new(Bool::All(
+            [vec![negative], inside(divisor, &mirrored(divisor))].concat(),
+        )),
     ]));
-    let defined = Rc::new(Bool::All(vec![holds(Compare::Equal, value, &rebuilt), toward_zero, smaller]));
-    encoding.facts.push(Rc::new(Bool::Any(vec![zero_divisor.clone(), defined])));
-    (choice(&zero_divisor, &by_zero, &quotient), choice(&zero_divisor, value, &remainder))
+    let defined = Rc::new(Bool::All(vec![
+        holds(Compare::Equal, value, &rebuilt),
+        toward_zero,
+        smaller,
+    ]));
+    encoding
+        .facts
+        .push(Rc::new(Bool::Any(vec![zero_divisor.clone(), defined])));
+    (
+        choice(&zero_divisor, &by_zero, &quotient),
+        choice(&zero_divisor, value, &remainder),
+    )
 }
 
 /// Quotient and remainder of unsigned `value / divisor`, for any divisor, zero included.
 fn unsigned(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &BigInt) -> (Ranged, Ranged) {
     if let Some(known) = divisor.known() {
-        return if known.is_zero() { (constant(ones), value.clone()) } else { floored(encoding, value, known) };
+        return if known.is_zero() {
+            (constant(ones), value.clone())
+        } else {
+            floored(encoding, value, known)
+        };
     }
     let zero_divisor = holds(Compare::Equal, divisor, &zero());
     let quotient = fresh(encoding, BigInt::zero(), value.most.clone().max(BigInt::zero()));
-    let remainder = fresh(encoding, BigInt::zero(), (&divisor.most - BigInt::one()).max(BigInt::zero()));
+    let remainder = fresh(
+        encoding,
+        BigInt::zero(),
+        (&divisor.most - BigInt::one()).max(BigInt::zero()),
+    );
     let made = (index_of(&quotient), index_of(&remainder));
-    encoding.derived.push(Derived::Division { quotient: made.0, remainder: made.1, value: value.value.clone(), divisor: divisor.value.clone(), signed: false });
+    encoding.derived.push(Derived::Division {
+        quotient: made.0,
+        remainder: made.1,
+        value: value.value.clone(),
+        divisor: divisor.value.clone(),
+        signed: false,
+    });
     let rebuilt = sum(&product(divisor, &quotient), &remainder);
-    let defined = Rc::new(Bool::All(vec![holds(Compare::Equal, value, &rebuilt), holds(Compare::Below, &remainder, divisor)]));
-    encoding.facts.push(Rc::new(Bool::Any(vec![zero_divisor.clone(), defined])));
-    (choice(&zero_divisor, &constant(ones), &quotient), choice(&zero_divisor, value, &remainder))
+    let defined = Rc::new(Bool::All(vec![
+        holds(Compare::Equal, value, &rebuilt),
+        holds(Compare::Below, &remainder, divisor),
+    ]));
+    encoding
+        .facts
+        .push(Rc::new(Bool::Any(vec![zero_divisor.clone(), defined])));
+    (
+        choice(&zero_divisor, &constant(ones), &quotient),
+        choice(&zero_divisor, value, &remainder),
+    )
 }
 
 /// `sdiv`/`srem` for a signed node, `udiv`/`urem` for an unsigned one; with `nonZeroDivisors` the divisor is not zero.
 pub fn divided(encoding: &mut Encoding, operator: &str, left: &Vector, right: &Vector, width: Width) -> Vector {
     let (value, divisor) = (left.read_as(encoding, width), right.read_as(encoding, width));
     if encoding.non_zero_divisors() {
-        encoding.facts.push(Rc::new(Bool::Not(holds(Compare::Equal, &divisor, &zero()))));
+        encoding
+            .facts
+            .push(Rc::new(Bool::Not(holds(Compare::Equal, &divisor, &zero()))));
     }
-    let ones = if width.signed { BigInt::from(-1) } else { width.span() - 1 };
-    let (quotient, remainder) =
-        if width.signed { truncated(encoding, &value, &divisor, &ones) } else { unsigned(encoding, &value, &divisor, &ones) };
+    let ones = if width.signed {
+        BigInt::from(-1)
+    } else {
+        width.span() - 1
+    };
+    let (quotient, remainder) = if width.signed {
+        truncated(encoding, &value, &divisor, &ones)
+    } else {
+        unsigned(encoding, &value, &divisor, &ones)
+    };
     wrapped(encoding, if operator == "/" { &quotient } else { &remainder }, width)
 }
 

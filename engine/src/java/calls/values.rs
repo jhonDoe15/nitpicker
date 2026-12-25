@@ -9,7 +9,10 @@ use crate::java::types::model::flag;
 use tree_sitter::Node;
 
 pub fn listed(arguments: Node) -> Vec<Node> {
-    named_children(arguments).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+    named_children(arguments)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 const LITERALS: &[&str] = &[
@@ -56,7 +59,10 @@ fn enum_constant(site: &Site, expression: Node) -> Option<calls::Constant> {
         },
     };
     let info = site.project.index.get(&owner)?;
-    let listed = info.fields.iter().any(|field| field.name == last && field.flags & flag::ENUM != 0)
+    let listed = info
+        .fields
+        .iter()
+        .any(|field| field.name == last && field.flags & flag::ENUM != 0)
         || site.table.enum_constant(&owner, last);
     listed.then(|| calls::Constant::member(format!("{}.{last}", simple_name(&owner)), owner.clone()))
 }
@@ -120,7 +126,9 @@ fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
     if current.kind() != "identifier" || path.is_empty() {
         return None;
     }
-    let from = others.iter().position(|other| other.kind() == "identifier" && text(*other) == text(current))?;
+    let from = others
+        .iter()
+        .position(|other| other.kind() == "identifier" && text(*other) == text(current))?;
     path.reverse();
     Some(Argument::Derived { from, path })
 }

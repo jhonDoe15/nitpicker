@@ -1,8 +1,8 @@
 //! `no-incomplete-escaping`: a `replace` chain that puts a backslash before a quote without escaping the backslash
 //! itself, or that unescapes one sequence at a time with `\\` handled in a separate step.
 use super::chains::{
-    Replacement, chain_of, chain_root, handles_backslash, inserts_backslash, is_escape_pair, is_escape_sequence, is_outermost,
-    replacement_of,
+    Replacement, chain_of, chain_root, handles_backslash, inserts_backslash, is_escape_pair, is_escape_sequence,
+    is_outermost, replacement_of,
 };
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -13,7 +13,9 @@ const UNESCAPE_ORDER: &str = "This chain unescapes one sequence at a time and ha
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 fn outermost_function(node: Node) -> Option<Node> {
-    node.ancestors().filter(|ancestor| FUNCTIONS.contains(&ancestor.kind())).last()
+    node.ancestors()
+        .filter(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
+        .last()
 }
 
 fn opaque_root(root: Option<Node>) -> bool {
@@ -40,7 +42,9 @@ pub fn check(context: &mut Context) {
     let mut handlers = Vec::new();
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(step) = replacement_of(scopes, node) else { continue };
+        let Some(step) = replacement_of(scopes, node) else {
+            continue;
+        };
         if handles_backslash(&step) {
             handlers.push(node);
         }
@@ -56,7 +60,9 @@ pub fn check(context: &mut Context) {
         }
     }
     for (call, scope) in candidates {
-        let covered = handlers.iter().any(|handler| outermost_function(*handler) == scope && !overlaps(*handler, call));
+        let covered = handlers
+            .iter()
+            .any(|handler| outermost_function(*handler) == scope && !overlaps(*handler, call));
         if !covered {
             found.push((call, ESCAPE_BACKSLASH));
         }

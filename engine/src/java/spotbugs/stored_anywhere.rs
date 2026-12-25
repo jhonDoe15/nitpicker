@@ -15,10 +15,20 @@ use tree_sitter::Node;
 type Key = (String, String);
 
 const MEMBERS: &[&str] = &[
-    "method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "static_initializer",
-    "field_declaration", "block",
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+    "static_initializer",
+    "field_declaration",
+    "block",
 ];
-const BUILDING: &[&str] = &["constructor_declaration", "compact_constructor_declaration", "field_declaration", "block"];
+const BUILDING: &[&str] = &[
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "field_declaration",
+    "block",
+];
 
 struct Stored {
     path: String,
@@ -30,7 +40,10 @@ struct Stored {
 fn asks(selected: Option<Vec<String>>) -> bool {
     let asking = |name: &String| {
         let name = name.as_str();
-        name.starts_with("NP_") || name.starts_with("RCN_") || conditions::PATTERNS.contains(&name) || ranges::PATTERNS.contains(&name)
+        name.starts_with("NP_")
+            || name.starts_with("RCN_")
+            || conditions::PATTERNS.contains(&name)
+            || ranges::PATTERNS.contains(&name)
     };
     selected.is_none_or(|names| names.iter().any(asking))
 }
@@ -53,8 +66,19 @@ static ASKED: std::sync::Mutex<Vec<(String, bool)>> = std::sync::Mutex::new(Vec:
 
 pub fn stores<'a>(project: &'a JavaProject, elsewhere: &nulls::Elsewhere) -> &'a FieldStores {
     #[cfg(test)]
-    ASKED.lock().unwrap().extend(paths(project).first().map(|path| (path.to_string(), project.stores.get().is_some())));
-    project.stores.get_or_init(|| merged(paths(project).into_iter().filter_map(|path| in_file(path, project, elsewhere)).collect()))
+    ASKED.lock().unwrap().extend(
+        paths(project)
+            .first()
+            .map(|path| (path.to_string(), project.stores.get().is_some())),
+    );
+    project.stores.get_or_init(|| {
+        merged(
+            paths(project)
+                .into_iter()
+                .filter_map(|path| in_file(path, project, elsewhere))
+                .collect(),
+        )
+    })
 }
 
 fn paths(project: &JavaProject) -> Vec<&String> {
@@ -91,7 +115,13 @@ fn in_file(path: &str, project: &JavaProject, elsewhere: &nulls::Elsewhere) -> O
             }
             "update_expression" => {
                 let parts = named_children(node);
-                (parts.iter().copied().find(|part| matches!(part.kind(), "identifier" | "field_access")), parts.first().copied())
+                (
+                    parts
+                        .iter()
+                        .copied()
+                        .find(|part| matches!(part.kind(), "identifier" | "field_access")),
+                    parts.first().copied(),
+                )
             }
             _ => return,
         };
@@ -100,13 +130,19 @@ fn in_file(path: &str, project: &JavaProject, elsewhere: &nulls::Elsewhere) -> O
             rewritten.extend(any.and_then(|target| stored_key(&context, target)));
         }
     });
-    Some(Stored { path: file.path.clone(), written, rewritten })
+    Some(Stored {
+        path: file.path.clone(),
+        written,
+        rewritten,
+    })
 }
 
 fn stored_key(context: &Context, target: Node) -> Option<Key> {
     let target = unwrap(target);
     fields::field_key(context, target).or_else(|| {
-        let field = target.child_by_field_name("field").filter(|_| target.kind() == "field_access")?;
+        let field = target
+            .child_by_field_name("field")
+            .filter(|_| target.kind() == "field_access")?;
         Some(("?".to_string(), context.text(field).to_string()))
     })
 }
@@ -115,7 +151,8 @@ fn stored_key(context: &Context, target: Node) -> Option<Key> {
 fn member(node: Node) -> Option<Node> {
     let mut at = parent(node);
     while let Some(holder) = at {
-        let initializer = holder.kind() != "block" || parent(holder).is_some_and(|around| around.kind() == "class_body");
+        let initializer =
+            holder.kind() != "block" || parent(holder).is_some_and(|around| around.kind() == "class_body");
         if MEMBERS.contains(&holder.kind()) && initializer {
             return Some(holder);
         }

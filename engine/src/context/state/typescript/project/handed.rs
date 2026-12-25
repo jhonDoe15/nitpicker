@@ -12,7 +12,9 @@ fn mentioned(classes: &Classes, bindings: &Bindings, argument: Node) -> Vec<usiz
         "Identifier" => Some(value).filter(|it| free(*it)).and_then(|it| it.text("name")),
         "MemberExpression" => {
             let space = value.node("object").filter(|it| it.is("Identifier") && free(*it));
-            space.and_then(|_| value.node("property")).and_then(|it| it.text("name"))
+            space
+                .and_then(|_| value.node("property"))
+                .and_then(|it| it.text("name"))
         }
         _ => None,
     };
@@ -24,14 +26,20 @@ fn keys(source: Node) -> Vec<String> {
         if property.is("SpreadElement") {
             return property.node("argument").map_or_else(Vec::new, keys);
         }
-        let name = property.node("key").and_then(|it| it.text("name").or_else(|| it.text("value")));
+        let name = property
+            .node("key")
+            .and_then(|it| it.text("name").or_else(|| it.text("value")));
         name.map(|it| it.into_owned()).into_iter().collect()
     };
     source.nodes("properties").into_iter().flat_map(key).collect()
 }
 
 fn named_keys(method: &str, sources: &[Node]) -> Vec<String> {
-    let literal = |node: &Node| node.text("value").filter(|_| node.is("Literal")).map(|it| it.into_owned());
+    let literal = |node: &Node| {
+        node.text("value")
+            .filter(|_| node.is("Literal"))
+            .map(|it| it.into_owned())
+    };
     match method {
         "Object.assign" => sources.iter().flat_map(|it| keys(*it)).collect(),
         "Reflect.set" | "Object.defineProperty" => sources.first().and_then(literal).into_iter().collect(),
@@ -47,8 +55,12 @@ pub fn handed(classes: &Classes, bindings: &Bindings, call: Node, read: &mut Rea
     let callee = call.node("callee");
     let method = callee.and_then(|it| Some(format!("{}.{}", text(it, "object")?, text(it, "property")?)));
     let writers = ["Object.assign", "Reflect.set", "Object.defineProperty"];
-    let Some(method) = method.filter(|it| writers.contains(&it.as_str())) else { return };
-    let Some((target, sources)) = arguments.split_first() else { return };
+    let Some(method) = method.filter(|it| writers.contains(&it.as_str())) else {
+        return;
+    };
+    let Some((target, sources)) = arguments.split_first() else {
+        return;
+    };
     match bindings.of_object(*target) {
         Receiver::This(class) | Receiver::Exact(class) | Receiver::Typed(class) => {
             read.reflected.insert(class);
@@ -72,7 +84,9 @@ fn taken<'v>(node: Node<'v>) -> Option<(Node<'v>, Option<Node<'v>>)> {
         "Identifier" => (None, None),
         _ => (Some(node), None),
     };
-    pattern.filter(|it| it.is("ObjectPattern")).map(|pattern| (pattern, source))
+    pattern
+        .filter(|it| it.is("ObjectPattern"))
+        .map(|pattern| (pattern, source))
 }
 
 pub fn destructured(classes: &Classes, bindings: &Bindings, node: Node, read: &mut Read) {

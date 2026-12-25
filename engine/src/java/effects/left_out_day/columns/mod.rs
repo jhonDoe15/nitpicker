@@ -18,7 +18,11 @@ pub fn simple(class: &str) -> &str {
 impl Column {
     pub fn of(class: &Arc<str>, name: &Arc<str>) -> Column {
         let shown = format!("{}.{name}", simple(class));
-        Column { class: class.clone(), name: name.clone(), shown }
+        Column {
+            class: class.clone(),
+            name: name.clone(),
+            shown,
+        }
     }
 
     pub fn same(&self, other: &Column) -> bool {

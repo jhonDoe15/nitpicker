@@ -5,13 +5,17 @@ use super::vectors::{self, Vector, Width};
 use super::{Arith, Bool, Refusal};
 use crate::solver::numbers::Rational;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
-use crate::typescript::rules::logic_terms::{key, Term};
+use crate::typescript::rules::logic_terms::{Term, key};
 use std::rc::Rc;
 
 impl Encoding {
     fn atom_id(&self, sort: &str, node: &Term) -> String {
         let stable = node.kind != "opaque" && (self.options.same_calls || is_side_effect_free(node, false));
-        if stable { format!("{sort}:{}", key(node)) } else { format!("{sort}:occurrence {}", self.atoms.len()) }
+        if stable {
+            format!("{sort}:{}", key(node))
+        } else {
+            format!("{sort}:occurrence {}", self.atoms.len())
+        }
     }
 
     /// `vectorAtom`: the leaf's unknown, made in the first width it is read in; a leaf first read as a plain number
@@ -75,7 +79,9 @@ impl Encoding {
             return Ok(found.clone());
         }
         let made = match exact {
-            Some(exact) if self.options.integers && !exact.is_integer() => return Err(Refusal::FractionAmongWholeNumbers),
+            Some(exact) if self.options.integers && !exact.is_integer() => {
+                return Err(Refusal::FractionAmongWholeNumbers);
+            }
             Some(exact) => Rc::new(Arith::Constant(exact)),
             None => Rc::new(Arith::Unknown(self.number())),
         };

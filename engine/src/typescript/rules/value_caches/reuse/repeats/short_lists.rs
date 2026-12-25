@@ -24,7 +24,12 @@ fn property_value<'v>(node: Node<'v>, key: &str) -> Option<Node<'v>> {
     node.nodes("properties")
         .into_iter()
         .filter(|_| node.is("ObjectExpression"))
-        .find(|entry| entry.is("Property") && entry.node("key").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some(key)))?
+        .find(|entry| {
+            entry.is("Property")
+                && entry
+                    .node("key")
+                    .is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some(key))
+        })?
         .node("value")
 }
 
@@ -37,7 +42,13 @@ fn has_short_elements<'v>(scopes: &Scopes<'_, 'v>, list: Node<'v>) -> bool {
         .list("elements")
         .into_iter()
         .map(|element| match element.filter(|element| element.is("SpreadElement")) {
-            Some(spread) if !spread.node("argument").is_some_and(|argument| is_short_list(scopes, argument)) => SHORT + 1.0,
+            Some(spread)
+                if !spread
+                    .node("argument")
+                    .is_some_and(|argument| is_short_list(scopes, argument)) =>
+            {
+                SHORT + 1.0
+            }
             _ => 1.0,
         })
         .sum();
@@ -46,13 +57,19 @@ fn has_short_elements<'v>(scopes: &Scopes<'_, 'v>, list: Node<'v>) -> bool {
 
 fn is_short_slice<'v>(scopes: &Scopes<'_, 'v>, arguments: &[Option<Node<'v>>]) -> bool {
     let from = arguments.first().copied().flatten();
-    let start = if from.is_none() { Some(0.0) } else { number_of(scopes, from) };
+    let start = if from.is_none() {
+        Some(0.0)
+    } else {
+        number_of(scopes, from)
+    };
     let end = number_of(scopes, arguments.get(1).copied().flatten());
     matches!((start, end), (Some(start), Some(end)) if start >= 0.0 && end - start <= SHORT)
 }
 
 fn is_short_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten();
     if is_array_name(Some(callee)) {
@@ -68,7 +85,9 @@ fn is_short_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
         return OBJECT_LISTS.contains(&method.as_str())
             && value.is_some_and(|value| {
                 let entries = value.nodes("properties");
-                value.is("ObjectExpression") && entries.len() as f64 <= SHORT && entries.iter().all(|entry| entry.is("Property"))
+                value.is("ObjectExpression")
+                    && entries.len() as f64 <= SHORT
+                    && entries.iter().all(|entry| entry.is("Property"))
             });
     }
     if method == "from" && is_array_name(object) {
@@ -82,7 +101,8 @@ fn is_short_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
     if method == "slice" && is_short_slice(scopes, &arguments) {
         return true;
     }
-    (SAME_LENGTH.contains(&method.as_str()) || method == "slice") && object.is_some_and(|object| is_short_list(scopes, object))
+    (SAME_LENGTH.contains(&method.as_str()) || method == "slice")
+        && object.is_some_and(|object| is_short_list(scopes, object))
 }
 
 pub fn is_short_list<'v>(scopes: &Scopes<'_, 'v>, list: Node<'v>) -> bool {
@@ -99,12 +119,19 @@ pub fn is_short_list<'v>(scopes: &Scopes<'_, 'v>, list: Node<'v>) -> bool {
 }
 
 pub fn is_short_count<'v>(scopes: &Scopes<'_, 'v>, counted: Node<'v>) -> bool {
-    let declarator = counted.node("init").filter(|init| init.is("VariableDeclaration")).and_then(|init| init.nodes("declarations").into_iter().next());
+    let declarator = counted
+        .node("init")
+        .filter(|init| init.is("VariableDeclaration"))
+        .and_then(|init| init.nodes("declarations").into_iter().next());
     let test = counted.node("test").filter(|test| test.is("BinaryExpression"));
-    let (Some(declarator), Some(test)) = (declarator, test) else { return false };
+    let (Some(declarator), Some(test)) = (declarator, test) else {
+        return false;
+    };
     let start = number_of(scopes, declarator.node("init"));
     let end = number_of(scopes, test.node("right"));
-    let (Some(start), Some(end)) = (start, end) else { return false };
+    let (Some(start), Some(end)) = (start, end) else {
+        return false;
+    };
     match test.text("operator").as_deref() {
         Some("<" | "<=") => end - start <= SHORT,
         Some(">" | ">=") => start - end <= SHORT,

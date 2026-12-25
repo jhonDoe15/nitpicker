@@ -2,10 +2,10 @@
 //! instance (singleton components, servlet components, singleton `@Import`ed classes, singleton `@Bean` products
 //! with the run's classes their method builds that are of the product's type, and the products' subclasses) and the
 //! beans made per use. A class the method builds of another type (a per-request value its lambda makes) is not one.
-use super::super::web::Code;
 use super::super::Classes;
+use super::super::web::Code;
 use super::scope::Scopes;
-use super::{bean_methods, component_scan_proxy, is_component, raw_return, NO_PROXY};
+use super::{NO_PROXY, bean_methods, component_scan_proxy, is_component, raw_return};
 use crate::java::types::compiled::Value;
 use std::collections::{BTreeSet, HashMap};
 
@@ -54,13 +54,31 @@ pub fn singletons(classes: &Classes) -> BTreeSet<String> {
         if is_component(classes, class) && scopes.of(&class.annotation_values, &scan_proxy).is_singleton() {
             found.insert(name.clone());
         }
-        if SERVLET_COMPONENTS.iter().any(|servlet| class.annotations.iter().any(|found| found == servlet)) {
+        if SERVLET_COMPONENTS
+            .iter()
+            .any(|servlet| class.annotations.iter().any(|found| found == servlet))
+        {
             found.insert(name.clone());
         }
-        for import in class.annotation_values.iter().filter(|annotation| annotation.name == IMPORT) {
-            let Some((_, Value::Array(imported))) = import.elements.iter().find(|(element, _)| element == "value") else { continue };
-            for bean in imported.iter().filter_map(|value| if let Value::Class(bean) = value { Some(bean) } else { None }) {
-                let Some(imported) = classes.main.get(bean) else { continue };
+        for import in class
+            .annotation_values
+            .iter()
+            .filter(|annotation| annotation.name == IMPORT)
+        {
+            let Some((_, Value::Array(imported))) = import.elements.iter().find(|(element, _)| element == "value")
+            else {
+                continue;
+            };
+            for bean in imported.iter().filter_map(|value| {
+                if let Value::Class(bean) = value {
+                    Some(bean)
+                } else {
+                    None
+                }
+            }) {
+                let Some(imported) = classes.main.get(bean) else {
+                    continue;
+                };
                 if !is_component(classes, imported) && scopes.of(&imported.annotation_values, NO_PROXY).is_singleton() {
                     found.insert(bean.clone());
                 }
@@ -74,14 +92,26 @@ pub fn singletons(classes: &Classes) -> BTreeSet<String> {
             found.insert(made.clone());
             let code = code.get_or_insert_with(|| Code::read(classes));
             let key = (name.clone(), method.name.clone(), method.descriptor.clone());
-            for call in code.unit(&key).map_or(&[][..], |unit| unit.constructor_calls.as_slice()) {
-                if classes.main.get(&call.owner).is_some_and(|built| !is_component(classes, built)) && classes.assignable(&call.owner, &made) {
+            for call in code
+                .unit(&key)
+                .map_or(&[][..], |unit| unit.constructor_calls.as_slice())
+            {
+                if classes
+                    .main
+                    .get(&call.owner)
+                    .is_some_and(|built| !is_component(classes, built))
+                    && classes.assignable(&call.owner, &made)
+                {
                     found.insert(call.owner.clone());
                 }
             }
             if classes.main.contains_key(&made) {
                 for subclass in subclasses(&children, &made) {
-                    if classes.main.get(subclass).is_some_and(|class| !is_component(classes, class)) {
+                    if classes
+                        .main
+                        .get(subclass)
+                        .is_some_and(|class| !is_component(classes, class))
+                    {
                         found.insert(subclass.to_string());
                     }
                 }

@@ -99,7 +99,12 @@ impl Gitignores {
         } else {
             None
         };
-        Some(Gitignores { unignores: reader.unignores, per_dir: reader.per_dir, matcher, unmatcher })
+        Some(Gitignores {
+            unignores: reader.unignores,
+            per_dir: reader.per_dir,
+            matcher,
+            unmatcher,
+        })
     }
 
     /// knip's `isGitIgnored` for an absolute path.

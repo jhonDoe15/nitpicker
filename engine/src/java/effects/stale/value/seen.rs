@@ -38,14 +38,20 @@ impl Seen {
     pub fn through(&mut self, fields: &Fields, copy: &Seen) {
         let carried = || fields.difference(&copy.writes);
         let whole = |all: bool, some: &Fields| -> Vec<String> {
-            carried().filter(|field| all || some.contains(*field)).cloned().collect()
+            carried()
+                .filter(|field| all || some.contains(*field))
+                .cloned()
+                .collect()
         };
         self.reads.extend(whole(copy.escapes, &copy.reads));
         self.carries.extend(whole(copy.returned, &copy.carries));
     }
 
     pub fn unknown() -> Seen {
-        Seen { escapes: true, ..Seen::default() }
+        Seen {
+            escapes: true,
+            ..Seen::default()
+        }
     }
 }
 
@@ -59,7 +65,10 @@ mod tests {
 
     #[test]
     fn a_copy_tells_only_the_fields_it_holds() {
-        let copy = Seen { reads: fields(&["title", "text"]), ..Seen::default() };
+        let copy = Seen {
+            reads: fields(&["title", "text"]),
+            ..Seen::default()
+        };
         let mut seen = Seen::default();
         seen.through(&fields(&["title", "owner"]), &copy);
         assert_eq!((seen.reads, seen.carries), (fields(&["title"]), fields(&[])));
@@ -67,7 +76,11 @@ mod tests {
 
     #[test]
     fn a_returned_copy_carries_what_was_not_set_again() {
-        let copy = Seen { returned: true, writes: fields(&["title"]), ..Seen::default() };
+        let copy = Seen {
+            returned: true,
+            writes: fields(&["title"]),
+            ..Seen::default()
+        };
         let mut seen = Seen::default();
         seen.through(&fields(&["title", "owner"]), &copy);
         assert_eq!((seen.reads, seen.carries), (fields(&[]), fields(&["owner"])));

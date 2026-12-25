@@ -59,7 +59,9 @@ fn works(flow: &MethodFlow, at: usize) -> bool {
     let leaves = |index: usize| flow.insn(index).is_some_and(|after| matches!(after.opcode, POP | POP2));
     match insn.opcode {
         ISTORE..=ASTORE | IINC | PUTFIELD | PUTSTATIC | ATHROW => true,
-        _ => flow.call(at).is_some_and(|call| returns(&call.desc) == "V" || next(flow, at).is_some_and(leaves)),
+        _ => flow
+            .call(at)
+            .is_some_and(|call| returns(&call.desc) == "V" || next(flow, at).is_some_and(leaves)),
     }
 }
 
@@ -72,7 +74,13 @@ fn way(flow: &MethodFlow, start: usize, other: usize, head: Option<usize>) -> Wa
         };
     }
     let Some(head) = head else { return Way::Unclear };
-    let within = |start: usize| if start == head { vec![false; flow.len()] } else { reach::until(flow, start, head) };
+    let within = |start: usize| {
+        if start == head {
+            vec![false; flow.len()]
+        } else {
+            reach::until(flow, start, head)
+        }
+    };
     let (own, others) = (within(start), within(other));
     let does = |mine: &[bool], other: &[bool]| (0..flow.len()).any(|at| mine[at] && !other[at] && works(flow, at));
     match (does(&own, &others), does(&others, &own)) {
@@ -91,7 +99,9 @@ impl Queries<'_> {
     pub fn compared(&self, flow: &Rc<MethodFlow>) -> Vec<Limit> {
         let mut found = Vec::new();
         for index in 0..flow.len() {
-            let Some(call) = flow.call(index).filter(|call| COMPARISONS.contains(&&*call.name)) else { continue };
+            let Some(call) = flow.call(index).filter(|call| COMPARISONS.contains(&&*call.name)) else {
+                continue;
+            };
             if !TIMES.iter().any(|start| call.owner.starts_with(start)) {
                 continue;
             }
@@ -103,7 +113,9 @@ impl Queries<'_> {
                 (None, Some((column, row))) => (column, left, !after, row.0 as usize),
                 _ => continue,
             };
-            let Some((when, otherwise)) = ways(flow, index) else { continue };
+            let Some((when, otherwise)) = ways(flow, index) else {
+                continue;
+            };
             let head = loop_around(flow, index);
             let outcome = (way(flow, when, otherwise, head), way(flow, otherwise, when, head));
             let bound = match (after, outcome) {
@@ -112,15 +124,24 @@ impl Queries<'_> {
                 (false, (Way::Dropped, _)) | (true, (_, Way::Dropped)) => Bound::First,
                 _ => continue,
             };
-            found.push(Limit { column, bound, value, index, group });
+            found.push(Limit {
+                column,
+                bound,
+                value,
+                index,
+                group,
+            });
         }
         found
     }
 
     fn row_column(&self, value: Id) -> Option<(Column, Id)> {
-        let Expr::Field { of, class, name } = self.eval.exprs.get(value) else { return None };
-        let field =
-            self.eval.ask_field(&class, &name, |_, field| super::super::columns::types::holds_moments(&field.desc));
+        let Expr::Field { of, class, name } = self.eval.exprs.get(value) else {
+            return None;
+        };
+        let field = self.eval.ask_field(&class, &name, |_, field| {
+            super::super::columns::types::holds_moments(&field.desc)
+        });
         field.filter(|holds| *holds).map(|_| (Column::of(&class, &name), of))
     }
 }

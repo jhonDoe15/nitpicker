@@ -22,7 +22,9 @@ fn look_of(run: &Run, id: Id) -> Look {
 }
 
 fn contains_assertion(run: &Run, id: Id) -> bool {
-    run.pattern.descendants(id).any(|at| matches!(run.pattern.node(at).kind, Kind::Assertion(_)))
+    run.pattern
+        .descendants(id)
+        .any(|at| matches!(run.pattern.node(at).kind, Kind::Assertion(_)))
 }
 
 /// `isSingleCharacterAssertion`: the assertion looks at exactly one character in the direction.
@@ -94,7 +96,10 @@ impl Useless {
         let analysis = &run.analysis;
         let mut result = analysis.first_char_after(id, backward);
         let pattern = run.pattern;
-        let Some(parent) = pattern.parent(id).filter(|parent| pattern.node(*parent).kind == Kind::Alternative) else {
+        let Some(parent) = pattern
+            .parent(id)
+            .filter(|parent| pattern.node(*parent).kind == Kind::Alternative)
+        else {
             return result;
         };
         if !reorder {
@@ -102,18 +107,28 @@ impl Useless {
         }
         let elements = pattern.children(parent);
         let index = elements.iter().position(|at| *at == id).unwrap_or(0);
-        let before: Vec<Id> =
-            if backward { elements[index + 1..].to_vec() } else { elements[..index].iter().rev().copied().collect() };
+        let before: Vec<Id> = if backward {
+            elements[index + 1..].to_vec()
+        } else {
+            elements[..index].iter().rev().copied().collect()
+        };
         for other in before {
             if !is_zero_length(pattern, other, run.flags)
-                || self.reported.iter().any(|reported| pattern.descendants(other).contains(reported))
+                || self
+                    .reported
+                    .iter()
+                    .any(|reported| pattern.descendants(other).contains(reported))
             {
                 break;
             }
             let looked = analysis.first_consumed(other, backward).to_look();
             let char = result.char.intersect(&looked.char);
             let exact = (result.exact && looked.exact) || char.is_empty();
-            result = FirstLook { char, exact, edge: result.edge && looked.edge };
+            result = FirstLook {
+                char,
+                exact,
+                edge: result.edge && looked.edge,
+            };
         }
         result
     }
@@ -139,7 +154,9 @@ impl Useless {
         let multiline = run.flags.multiline;
         let message: Option<String> = if next.edge {
             if !multiline {
-                next.char.is_empty().then(|| format!("will always accept because it is never {side} by a character."))
+                next.char
+                    .is_empty()
+                    .then(|| format!("will always accept because it is never {side} by a character."))
             } else if next.char.is_subset_of(line) {
                 let end = if look == Look::End { "end" } else { "start" };
                 Some(format!(
@@ -152,9 +169,13 @@ impl Useless {
         } else if !multiline {
             Some(format!("will always reject because it is {side} by a character."))
         } else if next.char.is_disjoint_with(line) {
-            Some(format!("will always reject because it is {side} by a non-line-terminator character."))
+            Some(format!(
+                "will always reject because it is {side} by a non-line-terminator character."
+            ))
         } else if next.char.is_subset_of(line) {
-            Some(format!("will always accept because it is {side} by a line-terminator character."))
+            Some(format!(
+                "will always accept because it is {side} by a line-terminator character."
+            ))
         } else {
             None
         };
@@ -172,11 +193,17 @@ impl Useless {
         let next_non_word = next.char.is_disjoint_with(&word);
         let prev_non_word = prev.char.is_disjoint_with(&word);
         let negate = run.pattern.node(id).negate;
-        let (accept, reject) = if negate { ("reject", "accept") } else { ("accept", "reject") };
+        let (accept, reject) = if negate {
+            ("reject", "accept")
+        } else {
+            ("accept", "reject")
+        };
         let mut say = |this: &mut Useless, result: &str, before: &str, after: &str| {
             this.report(run, id, |assertion| {
-                format!("{assertion} will always {result} because it is preceded by a {before} character and \
-                followed by a {after} character.")
+                format!(
+                    "{assertion} will always {result} because it is preceded by a {before} character and \
+                followed by a {after} character."
+                )
             });
         };
         if prev_non_word {
@@ -206,15 +233,27 @@ impl Useless {
         let alternatives = run.pattern.children(id).to_vec();
         let first = run.analysis.first_consumed_of(&alternatives, backward).to_look();
         let negate = run.pattern.node(id).negate;
-        let (accept, reject) = if negate { ("reject", "accept") } else { ("accept", "reject") };
-        let kind = if look == Look::Lookahead { "lookahead" } else { "lookbehind" };
+        let (accept, reject) = if negate {
+            ("reject", "accept")
+        } else {
+            ("accept", "reject")
+        };
+        let kind = if look == Look::Lookahead {
+            "lookahead"
+        } else {
+            "lookbehind"
+        };
         let negative = if negate { "negative " } else { "" };
         if after.char.is_disjoint_with(&first.char) && !(after.edge && first.edge) {
-            self.report(run, id, |assertion| format!("The {negative}{kind} {assertion} will always {reject}."));
+            self.report(run, id, |assertion| {
+                format!("The {negative}{kind} {assertion} will always {reject}.")
+            });
         }
         let edge_subset = first.edge || !after.edge;
         if first.exact && edge_subset && after.char.is_subset_of(&first.char) && single_character(run, id, backward) {
-            self.report(run, id, |assertion| format!("The {negative}{kind} {assertion} will always {accept}."));
+            self.report(run, id, |assertion| {
+                format!("The {negative}{kind} {assertion} will always {accept}.")
+            });
         }
     }
 }

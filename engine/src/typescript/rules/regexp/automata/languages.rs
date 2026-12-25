@@ -25,14 +25,17 @@ pub struct Made {
 }
 
 fn contains(alternatives: &[Concat], unknowns: bool) -> bool {
-    alternatives.iter().flat_map(|concat| &concat.elements).any(|element| match element {
-        Element::Assertion { .. } => true,
-        Element::Unknown { .. } => unknowns,
-        Element::Alternation { alternatives, .. } | Element::Quantifier { alternatives, .. } => {
-            contains(alternatives, unknowns)
-        }
-        Element::Class { .. } => false,
-    })
+    alternatives
+        .iter()
+        .flat_map(|concat| &concat.elements)
+        .any(|element| match element {
+            Element::Assertion { .. } => true,
+            Element::Unknown { .. } => unknowns,
+            Element::Alternation { alternatives, .. } | Element::Quantifier { alternatives, .. } => {
+                contains(alternatives, unknowns)
+            }
+            Element::Class { .. } => false,
+        })
 }
 
 /// `toNFA`: where refa throws, the empty NFA, partial.
@@ -45,10 +48,16 @@ pub fn to_nfa(graph: &mut Graph, parser: &mut Parser, id: Id) -> Result<Made, Fa
         let mut factory = Factory::new(10_000);
         let unsupported = (Unsupported::Disable, Unsupported::Disable);
         let nfa = nfa::from_regex(graph, &expression.alternatives, parser.max, unsupported, &mut factory)?;
-        Ok(Made { nfa, partial: contains(&expression.alternatives, true) })
+        Ok(Made {
+            nfa,
+            partial: contains(&expression.alternatives, true),
+        })
     })();
     match attempt {
-        Err(Fail::Thrown) => Ok(Made { nfa: nfa::empty(graph, parser.max), partial: true }),
+        Err(Fail::Thrown) => Ok(Made {
+            nfa: nfa::empty(graph, parser.max),
+            partial: true,
+        }),
         other => other,
     }
 }
@@ -56,12 +65,20 @@ pub fn to_nfa(graph: &mut Graph, parser: &mut Parser, id: Id) -> Result<Made, Fa
 /// `NFA.fromRegex` of already parsed alternatives, as the partial NFAs are made.
 pub fn from_alternatives(graph: &mut Graph, alternatives: &[Concat], max: u32) -> Result<Nfa, Fail> {
     let mut factory = Factory::new(10_000);
-    nfa::from_regex(graph, alternatives, max, (Unsupported::Throw, Unsupported::Throw), &mut factory)
+    nfa::from_regex(
+        graph,
+        alternatives,
+        max,
+        (Unsupported::Throw, Unsupported::Throw),
+        &mut factory,
+    )
 }
 
 /// `unionAll`: the only NFA itself, or a copy of the first with copies of the others unioned in.
 pub fn union_all(graph: &mut Graph, nfas: &[&Nfa]) -> Result<Nfa, Fail> {
-    let Some((first, rest)) = nfas.split_first() else { return Err(Fail::Refused) };
+    let Some((first, rest)) = nfas.split_first() else {
+        return Err(Fail::Refused);
+    };
     if rest.is_empty() {
         return Ok((*first).clone());
     }

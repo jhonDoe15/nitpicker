@@ -75,7 +75,10 @@ impl Repeated {
 
     fn message(&self, helper: &Helper) -> String {
         let (name, inner) = (&self.site.text, &helper.site.text);
-        format!("`{name}` is called on every pass of the loop and runs `{inner}`, {}", helper.statement.advice())
+        format!(
+            "`{name}` is called on every pass of the loop and runs `{inner}`, {}",
+            helper.statement.advice()
+        )
     }
 }
 
@@ -101,7 +104,10 @@ pub struct IoInLoop(Mutex<BTreeMap<String, Found>>);
 fn per_target(view: &View, around: u32, call: u32) -> bool {
     arguments(view, call).iter().any(|argument| {
         chain(view, *argument).last().is_some_and(|base| {
-            let text = view.text(*base).trim_start_matches(['&', '*']).trim_start_matches("mut ");
+            let text = view
+                .text(*base)
+                .trim_start_matches(['&', '*'])
+                .trim_start_matches("mut ");
             loop_bound(view, around, text) && TARGETS.iter().any(|target| text.contains(target))
         })
     })
@@ -127,12 +133,19 @@ fn only_queries(view: &View, call: u32, names: &mut Names) -> Option<(String, Ta
         return None;
     }
     let (writes, reads) = (written_tables(view, function), read_tables(view, function));
-    let tables = Tables { writes, reads, inserts: inserted_tables(view, function) };
+    let tables = Tables {
+        writes,
+        reads,
+        inserts: inserted_tables(view, function),
+    };
     Some((names.holders.of(view, call)?, tables))
 }
 
 fn functions_called(view: &View, around: u32) -> Vec<String> {
-    calls(view, around).into_iter().filter_map(|call| called(view, call)).collect()
+    calls(view, around)
+        .into_iter()
+        .filter_map(|call| called(view, call))
+        .collect()
 }
 
 fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
@@ -159,7 +172,9 @@ fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
 
 fn repeated(view: &View, call: u32) -> Option<Repeated> {
     let around = looped(view, call, false).filter(|around| worth_it(view, *around, call))?;
-    let given = arguments(view, call).into_iter().flat_map(|argument| view.below(argument));
+    let given = arguments(view, call)
+        .into_iter()
+        .flat_map(|argument| view.below(argument));
     let given: Vec<u32> = given.filter(|inner| view.kind(*inner) == "identifier").collect();
     if feeds_the_next_pass(view, around, &given) {
         return None;
@@ -193,7 +208,10 @@ impl crate::engine::FileRule for IoInLoop {
         }
         let mut facts = Facts::default();
         facts.declare(&view);
-        let mut found = Found { declared: facts.declared, ..Found::default() };
+        let mut found = Found {
+            declared: facts.declared,
+            ..Found::default()
+        };
         let mut names = Names::default();
         let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
         for call in calls.filter(|call| !in_test(&view, *call)) {
@@ -212,29 +230,51 @@ impl crate::engine::FileRule for IoInLoop {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
         let (mut seen, mut twice) = (HashSet::new(), HashSet::new());
         for name in files.values().flat_map(|found| &found.declared) {
             if !seen.insert(name) {
                 twice.insert(name);
             }
         }
-        let helpers: HashMap<&String, &Helper> =
-            files.values().flat_map(|found| &found.helpers).map(|(name, helper)| (name, helper)).collect();
-        let querying: HashMap<&String, &Tables> =
-            files.values().flat_map(|found| &found.querying).map(|(name, tables)| (name, tables)).collect();
+        let helpers: HashMap<&String, &Helper> = files
+            .values()
+            .flat_map(|found| &found.helpers)
+            .map(|(name, helper)| (name, helper))
+            .collect();
+        let querying: HashMap<&String, &Tables> = files
+            .values()
+            .flat_map(|found| &found.querying)
+            .map(|(name, tables)| (name, tables))
+            .collect();
         let touches =
             |tables: &[String], table: &Option<String>| table.as_ref().is_some_and(|one| tables.contains(one));
         let read_back = |calls: &[String], writes: &Option<String>| {
-            let known = calls.iter().filter(|name| !twice.contains(name)).filter_map(|name| querying.get(name));
+            let known = calls
+                .iter()
+                .filter(|name| !twice.contains(name))
+                .filter_map(|name| querying.get(name));
             known.into_iter().any(|other| touches(&other.reads, writes))
         };
         let twice_inserted = |calls: &[String], inserts: &[String], table: &Option<String>| {
-            let known = calls.iter().filter(|name| !twice.contains(name)).filter_map(|name| querying.get(name));
+            let known = calls
+                .iter()
+                .filter(|name| !twice.contains(name))
+                .filter_map(|name| querying.get(name));
             let all = known.flat_map(|other| &other.inserts).chain(inserts);
-            table.as_ref().is_some_and(|table| all.filter(|one| *one == table).count() > 1)
+            table
+                .as_ref()
+                .is_some_and(|table| all.filter(|one| *one == table).count() > 1)
         };
-        let queries = |names: &[String]| names.iter().any(|name| !twice.contains(name) && querying.contains_key(name));
+        let queries = |names: &[String]| {
+            names
+                .iter()
+                .any(|name| !twice.contains(name) && querying.contains_key(name))
+        };
         let alone = |beside: &[Option<String>], reads: &Option<String>| {
             beside.iter().all(|other| {
                 let known = other.as_ref().filter(|name| !twice.contains(name));

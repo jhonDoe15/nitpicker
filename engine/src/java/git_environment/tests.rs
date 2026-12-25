@@ -10,7 +10,8 @@ fn lines(path: &str, text: &str) -> Vec<usize> {
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        above: Default::default(), patterns: Default::default(),
+        above: Default::default(),
+        patterns: Default::default(),
     };
     let mut out = Vec::new();
     GitWithInheritedEnvironmentInTest.check(&file, &mut out);
@@ -92,7 +93,12 @@ class Repo {
 "#;
     assert_eq!(lines(TEST, helper), vec![8]);
     assert_eq!(
-        lines(TEST, &helper.replace("\"init\", \"-q\"", "\"status\"").replace("\"add\", \".\"", "\"log\"")),
+        lines(
+            TEST,
+            &helper
+                .replace("\"init\", \"-q\"", "\"status\"")
+                .replace("\"add\", \".\"", "\"log\"")
+        ),
         Vec::<usize>::new()
     );
 }

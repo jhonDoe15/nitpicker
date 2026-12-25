@@ -19,7 +19,9 @@ enum Lookup<'v> {
 }
 
 fn is_nothing(node: Option<Node>) -> bool {
-    node.is_none_or(|node| is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined")))
+    node.is_none_or(|node| {
+        is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+    })
 }
 
 fn option_value<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &str) -> Lookup<'v> {
@@ -30,7 +32,9 @@ fn option_value<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &str) 
     if is_nothing(resolved) {
         return Lookup::Known(None);
     }
-    let Some(object) = resolved.filter(|resolved| resolved.is("ObjectExpression")) else { return Lookup::Unknown };
+    let Some(object) = resolved.filter(|resolved| resolved.is("ObjectExpression")) else {
+        return Lookup::Unknown;
+    };
     let mut found = Lookup::Known(None);
     for property in object.nodes("properties") {
         if property.is("SpreadElement") {
@@ -65,7 +69,9 @@ fn object_env_keys(env: Node) -> EnvKeys {
             }
             return EnvKeys::Unknown;
         }
-        let Some(name) = property_key_name(property) else { return EnvKeys::Unknown };
+        let Some(name) = property_key_name(property) else {
+            return EnvKeys::Unknown;
+        };
         let Some(value) = property.node("value") else { continue };
         if name_of(Some(value)).as_deref() != Some("undefined") {
             keys.insert(name, value);
@@ -76,11 +82,15 @@ fn object_env_keys(env: Node) -> EnvKeys {
 
 /// `envKeys`: the names the `env` option gives, with their values, or `Unknown` when it is not a plain object.
 pub fn env_keys<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>) -> EnvKeys<'v> {
-    let Lookup::Known(value) = option_value(env, options, "env") else { return EnvKeys::Unknown };
+    let Lookup::Known(value) = option_value(env, options, "env") else {
+        return EnvKeys::Unknown;
+    };
     let resolved = env.resolve_constant(value);
     match resolved {
         None => EnvKeys::Keys(HashMap::new()),
-        Some(resolved) if is_process_env(resolved) || name_of(Some(resolved)).as_deref() == Some("undefined") => EnvKeys::Keys(HashMap::new()),
+        Some(resolved) if is_process_env(resolved) || name_of(Some(resolved)).as_deref() == Some("undefined") => {
+            EnvKeys::Keys(HashMap::new())
+        }
         Some(resolved) if resolved.is("ObjectExpression") => object_env_keys(resolved),
         Some(_) => EnvKeys::Unknown,
     }

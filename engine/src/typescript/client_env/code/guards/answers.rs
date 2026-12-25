@@ -32,7 +32,10 @@ fn in_block(module: &Module, statements: &[Statement], span: Span) -> bool {
         _ => false,
     };
     statements[..at].iter().any(|statement| answers(module, statement))
-        || is_passed && statements[at + 1..].iter().any(|each| answers(module, each) || returned(each))
+        || is_passed
+            && statements[at + 1..]
+                .iter()
+                .any(|each| answers(module, each) || returned(each))
 }
 
 pub fn has_answer(module: &Module, span: Span) -> bool {

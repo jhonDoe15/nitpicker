@@ -1,8 +1,12 @@
 //! What one file of the ambient graph can change in a program that does not import it.
-use crate::typescript::typed::global_types::{decoded, declares_using, holds_source};
+use crate::typescript::typed::global_types::{declares_using, decoded, holds_source};
 use crate::typescript::{ParsedFile, with_parsed};
-use oxc_ast::ast::{ExportAllDeclaration, ExportDefaultDeclaration, ExportFromDeclaration, ExportNamedDeclaration, Expression};
-use oxc_ast::ast::{ImportDeclaration, ImportExpression, Program, Statement, TSExportAssignment, TSImportEqualsDeclaration};
+use oxc_ast::ast::{
+    ExportAllDeclaration, ExportDefaultDeclaration, ExportFromDeclaration, ExportNamedDeclaration, Expression,
+};
+use oxc_ast::ast::{
+    ImportDeclaration, ImportExpression, Program, Statement, TSExportAssignment, TSImportEqualsDeclaration,
+};
 use oxc_ast::ast::{TSImportType, TSModuleReference, TSTypeName};
 use oxc_ast_visit::{Visit, walk};
 use regex::Regex;
@@ -10,8 +14,9 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// The compiler reads the names of a reference in any case, and also behind another comment on the line.
-static REFERENCES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)///\s*<reference\s[^>]*?\b(lib|types|path)\s*=\s*["']([^"']+)["']"#).expect("pattern"));
+static REFERENCES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)///\s*<reference\s[^>]*?\b(lib|types|path)\s*=\s*["']([^"']+)["']"#).expect("pattern")
+});
 
 /// What the compiler imports by itself into a file with JSX, unless its options name another library.
 const JSX_RUNTIME: &str = "react/jsx-runtime";
@@ -93,11 +98,13 @@ impl<'a> Visit<'a> for Passing<'_, 'a> {
     }
 
     fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
-        self.exported.extend(it.specifiers.iter().map(|specifier| specifier.local.name().to_string()));
+        self.exported
+            .extend(it.specifiers.iter().map(|specifier| specifier.local.name().to_string()));
     }
 
     fn visit_export_default_declaration(&mut self, it: &ExportDefaultDeclaration<'a>) {
-        self.exported.extend(it.declaration.as_expression().and_then(first_object));
+        self.exported
+            .extend(it.declaration.as_expression().and_then(first_object));
         walk::walk_export_default_declaration(self, it);
     }
 
@@ -119,10 +126,23 @@ impl<'a> Visit<'a> for Passing<'_, 'a> {
 }
 
 fn read_modules(parsed: &ParsedFile, file: &str, text: &str, facts: &mut Facts) {
-    let (imported, exported, passes, loads) = <(HashMap<String, String>, Vec<String>, Vec<String>, Vec<String>)>::default();
-    let mut passing = Passing { parsed, imported, exported, passes, loads };
+    let (imported, exported, passes, loads) =
+        <(HashMap<String, String>, Vec<String>, Vec<String>, Vec<String>)>::default();
+    let mut passing = Passing {
+        parsed,
+        imported,
+        exported,
+        passes,
+        loads,
+    };
     passing.visit_program(parsed.program);
-    let Passing { imported, exported, mut passes, loads, .. } = passing;
+    let Passing {
+        imported,
+        exported,
+        mut passes,
+        loads,
+        ..
+    } = passing;
     facts.loads.extend(loads.into_iter().chain(passes.iter().cloned()));
     if file.ends_with(".tsx") || file.ends_with(".jsx") {
         facts.loads.push(JSX_RUNTIME.to_string());
@@ -141,7 +161,9 @@ fn read_modules(parsed: &ParsedFile, file: &str, text: &str, facts: &mut Facts) 
 
 fn is_module(program: &Program) -> bool {
     program.body.iter().any(|statement| match statement {
-        Statement::TSImportEqualsDeclaration(import) => matches!(import.module_reference, TSModuleReference::ExternalModuleReference(_)),
+        Statement::TSImportEqualsDeclaration(import) => {
+            matches!(import.module_reference, TSModuleReference::ExternalModuleReference(_))
+        }
         Statement::TSNamespaceExportDeclaration(_) | Statement::TSExportAssignment(_) => true,
         other => other.is_module_declaration(),
     })
@@ -155,7 +177,9 @@ fn read_program(parsed: &ParsedFile, facts: &mut Facts) {
     for statement in &parsed.program.body {
         match statement {
             Statement::TSGlobalDeclaration(_) | Statement::TSNamespaceExportDeclaration(_) => facts.global = true,
-            Statement::TSExternalModuleDeclaration(module) => facts.augments.push(parsed.halves.string(module.id.value)),
+            Statement::TSExternalModuleDeclaration(module) => {
+                facts.augments.push(parsed.halves.string(module.id.value))
+            }
             _ => {}
         }
     }
@@ -192,7 +216,12 @@ fn of_text(file: &str, text: &str) -> Facts {
 /// A file that cannot be read counts as one that declares globals, and so does a source with a `using`, which makes
 /// the compiler ask for global types.
 pub(super) fn of(file: &str) -> Facts {
-    let Ok(bytes) = std::fs::read(file) else { return Facts { global: true, ..Facts::default() } };
+    let Ok(bytes) = std::fs::read(file) else {
+        return Facts {
+            global: true,
+            ..Facts::default()
+        };
+    };
     let mut facts = of_text(file, &decoded(&bytes));
     facts.global = facts.global || (holds_source(file) && declares_using(file));
     facts

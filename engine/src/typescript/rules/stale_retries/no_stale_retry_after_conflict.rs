@@ -43,9 +43,14 @@ impl Check<'_, '_, '_> {
     }
 
     fn mentions_conflict(&self, call: Node) -> bool {
-        let policy = call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+        let policy = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"));
         let named = policy.into_iter().chain(call.nodes("arguments"));
-        let initializers = named.filter(|node| node.is("Identifier")).filter_map(|node| constant_initializer(self.scopes, node));
+        let initializers = named
+            .filter(|node| node.is("Identifier"))
+            .filter_map(|node| constant_initializer(self.scopes, node));
         self.text(call).contains(CONFLICT) || initializers.into_iter().any(|init| self.text(init).contains(CONFLICT))
     }
 
@@ -57,11 +62,14 @@ impl Check<'_, '_, '_> {
                 None => return,
             },
         };
-        self.found.push((call.start(), call.end(), interpolate(message, &[("entity", &entity)])));
+        self.found
+            .push((call.start(), call.end(), interpolate(message, &[("entity", &entity)])));
     }
 
     fn check_wrapper(&mut self, call: Node, retried: Option<Node>) {
-        let Some(retried) = retried.filter(|retried| is_callback(*retried)) else { return };
+        let Some(retried) = retried.filter(|retried| is_callback(*retried)) else {
+            return;
+        };
         if !self.mentions_conflict(call) {
             return;
         }
@@ -80,7 +88,9 @@ impl Check<'_, '_, '_> {
         if !self.is_save(call) {
             return;
         }
-        let Some(Some(Site::Loop(lp))) = enclosing_loop(call, self.types) else { return };
+        let Some(Some(Site::Loop(lp))) = enclosing_loop(call, self.types) else {
+            return;
+        };
         if is_retry_attempt(call, Some(lp)) && self.text(lp).contains(CONFLICT) {
             self.check(call, lp);
         }
@@ -96,7 +106,9 @@ impl Check<'_, '_, '_> {
 }
 
 pub fn no_stale_retry_after_conflict(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if !uses_typeorm(view.program()) {
         return;
     }
@@ -109,7 +121,14 @@ pub fn no_stale_retry_after_conflict(context: &mut Context) {
         borrowed.take_store()
     };
     state.with_tests(setting.as_deref());
-    let mut check = Check { types, state, scopes, bindings: imported_bindings(view.program()), source: context.file.text, found: Vec::new() };
+    let mut check = Check {
+        types,
+        state,
+        scopes,
+        bindings: imported_bindings(view.program()),
+        source: context.file.text,
+        found: Vec::new(),
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         if check.refused() {
             break;
@@ -118,7 +137,9 @@ pub fn no_stale_retry_after_conflict(context: &mut Context) {
     }
     let refused = check.refused();
     let Check { state, found, .. } = check;
-    types.borrow_mut().put_store(if refused { state.after_refusal() } else { state });
+    types
+        .borrow_mut()
+        .put_store(if refused { state.after_refusal() } else { state });
     if refused {
         return;
     }

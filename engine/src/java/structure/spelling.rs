@@ -12,7 +12,10 @@ use tree_sitter::Node;
 pub type Variables<'t> = HashMap<String, Option<Node<'t>>>;
 
 pub fn named_parts<'t>(node: Node<'t>) -> Vec<Node<'t>> {
-    named_children(node).into_iter().filter(|child| !is_comment(*child)).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|child| !is_comment(*child))
+        .collect()
 }
 
 fn is_annotation(node: Node) -> bool {
@@ -21,7 +24,11 @@ fn is_annotation(node: Node) -> bool {
 
 /// The annotations among the nodes, each as javac prints it and followed by a blank.
 fn annotations(file: &SourceFile, nodes: &[Node]) -> String {
-    nodes.iter().filter(|node| is_annotation(**node)).map(|node| annotation_printed(file, *node) + " ").collect()
+    nodes
+        .iter()
+        .filter(|node| is_annotation(**node))
+        .map(|node| annotation_printed(file, *node) + " ")
+        .collect()
 }
 
 /// The arrays a parameter declares around its written type: `inner` for the `[]` after its name, which javac puts
@@ -34,7 +41,10 @@ pub struct Arrays<'t> {
 
 impl<'t> Arrays<'t> {
     pub fn of(parameter: Node<'t>) -> Arrays<'t> {
-        Arrays { inner: parameter.child_by_field_name("dimensions"), spread: None }
+        Arrays {
+            inner: parameter.child_by_field_name("dimensions"),
+            spread: None,
+        }
     }
 
     pub fn of_spread(file: &SourceFile, parameter: Node<'t>, written: Node) -> Arrays<'t> {
@@ -49,11 +59,19 @@ impl<'t> Arrays<'t> {
 
     pub fn printed(&self, file: &SourceFile, node: Node) -> String {
         let (element, own) = match node.kind() {
-            "array_type" => (node.child_by_field_name("element").expect("element"), node.child_by_field_name("dimensions")),
+            "array_type" => (
+                node.child_by_field_name("element").expect("element"),
+                node.child_by_field_name("dimensions"),
+            ),
             _ => (node, None),
         };
         let spread = self.spread.as_deref().unwrap_or_default();
-        format!("{}{}{}{spread}", print_type(file, element), dimensions(file, self.inner), dimensions(file, own))
+        format!(
+            "{}{}{}{spread}",
+            print_type(file, element),
+            dimensions(file, self.inner),
+            dimensions(file, own)
+        )
     }
 
     pub fn erased(&self, file: &SourceFile, node: Node, variables: &Variables) -> String {
@@ -63,11 +81,17 @@ impl<'t> Arrays<'t> {
 }
 
 fn count(dimensions: Option<Node>) -> usize {
-    dimensions.map_or(0, |list| children(list).iter().filter(|part| part.kind() == "[").count())
+    dimensions.map_or(0, |list| {
+        children(list).iter().filter(|part| part.kind() == "[").count()
+    })
 }
 
 fn dimension(annotations: &str) -> String {
-    if annotations.is_empty() { "[]".to_string() } else { format!(" {annotations}[]") }
+    if annotations.is_empty() {
+        "[]".to_string()
+    } else {
+        format!(" {annotations}[]")
+    }
 }
 
 fn dimensions(file: &SourceFile, node: Option<Node>) -> String {
@@ -86,8 +110,18 @@ fn spread_dimension(before: &str) -> String {
         return dimension("");
     }
     let text = format!("class A {{ void a(A {before} [] a) {{}} }}");
-    let Some(tree) = parse_text(&text, &Java) else { return dimension("") };
-    let file = SourceFile { path: String::new(), text, tree, names: Names::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
+    let Some(tree) = parse_text(&text, &Java) else {
+        return dimension("");
+    };
+    let file = SourceFile {
+        path: String::new(),
+        text,
+        tree,
+        names: Names::default(),
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    };
     let mut printed = String::new();
     walk(file.tree.root_node(), |node| {
         if node.kind() == "dimensions" && printed.is_empty() {
@@ -108,8 +142,16 @@ pub fn print_type(file: &SourceFile, node: Node) -> String {
         }
         "generic_type" => {
             let parts = named_parts(node);
-            let arguments = parts.iter().skip(1).flat_map(|list| named_parts(*list)).map(|argument| print_type(file, argument));
-            format!("{}<{}>", print_type(file, parts[0]), arguments.collect::<Vec<_>>().join(", "))
+            let arguments = parts
+                .iter()
+                .skip(1)
+                .flat_map(|list| named_parts(*list))
+                .map(|argument| print_type(file, argument));
+            format!(
+                "{}<{}>",
+                print_type(file, parts[0]),
+                arguments.collect::<Vec<_>>().join(", ")
+            )
         }
         "array_type" => Arrays::default().printed(file, node),
         "annotated_type" => {
@@ -118,8 +160,13 @@ pub fn print_type(file: &SourceFile, node: Node) -> String {
         }
         "wildcard" => {
             let parts = children(node);
-            let kind = parts.iter().map(|part| part.kind()).find(|kind| matches!(*kind, "extends" | "super"));
-            let bound = parts.iter().rfind(|part| part.is_named() && !is_comment(**part) && !is_annotation(**part) && part.kind() != "super");
+            let kind = parts
+                .iter()
+                .map(|part| part.kind())
+                .find(|kind| matches!(*kind, "extends" | "super"));
+            let bound = parts.iter().rfind(|part| {
+                part.is_named() && !is_comment(**part) && !is_annotation(**part) && part.kind() != "super"
+            });
             let bounds = match (kind, bound) {
                 (Some(kind), Some(bound)) => format!(" {kind} {}", print_type(file, *bound)),
                 _ => String::new(),
@@ -136,7 +183,11 @@ pub fn erased_name(file: &SourceFile, node: Node, variables: &Variables) -> Stri
         "generic_type" => erased_name(file, named_parts(node)[0], variables),
         "array_type" => {
             let element = node.child_by_field_name("element").expect("element");
-            format!("{}{}", erased_name(file, element, variables), "[]".repeat(count(node.child_by_field_name("dimensions"))))
+            format!(
+                "{}{}",
+                erased_name(file, element, variables),
+                "[]".repeat(count(node.child_by_field_name("dimensions")))
+            )
         }
         "annotated_type" => erased_name(file, *named_parts(node).last().expect("type"), variables),
         "scoped_type_identifier" => file.text_of(*named_parts(node).last().expect("name")).to_string(),
@@ -157,7 +208,9 @@ pub fn erased_name(file: &SourceFile, node: Node, variables: &Variables) -> Stri
 
 /// The variables a `type_parameters` node declares.
 pub fn declared<'t>(file: &SourceFile, parameters: Option<Node<'t>>) -> Vec<(String, Option<Node<'t>>)> {
-    let Some(parameters) = parameters else { return Vec::new() };
+    let Some(parameters) = parameters else {
+        return Vec::new();
+    };
     named_parts(parameters)
         .into_iter()
         .filter(|parameter| parameter.kind() == "type_parameter")

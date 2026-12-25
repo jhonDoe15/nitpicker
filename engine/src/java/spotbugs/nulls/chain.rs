@@ -16,7 +16,9 @@ struct Chain<'c, 'a> {
 }
 
 fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
-    node.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default()
+    node.child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default()
 }
 
 /// The `if` statements of the chain that leads to `at`, each with whether its condition holds there.
@@ -25,7 +27,11 @@ fn links(at: Node) -> Vec<(Node, bool)> {
     let mut inner = at;
     while let Some(around) = parent(inner) {
         if around.kind() == "if_statement" {
-            let arm = |field: &str| around.child_by_field_name(field).is_some_and(|arm| arm.id() == inner.id());
+            let arm = |field: &str| {
+                around
+                    .child_by_field_name(field)
+                    .is_some_and(|arm| arm.id() == inner.id())
+            };
             let held = arm("consequence");
             if held || arm("alternative") {
                 if found.is_empty() || inner.kind() == "if_statement" {
@@ -67,17 +73,35 @@ pub(super) fn assigned(context: &Context, text: &str, scope: Node) -> bool {
 
 /// Whether a call without arguments gives the same answer twice in a row.
 fn stable(context: &Context, call: Node, scope: Node) -> bool {
-    let bare = call.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0);
+    let bare = call
+        .child_by_field_name("arguments")
+        .is_some_and(|list| list.named_child_count() == 0);
     let receiver = call.child_by_field_name("object").map(unwrap);
     let fixed = receiver.is_some_and(|receiver| receiver.kind() == "identifier" && kept(context, receiver, scope));
-    let Some(resolved) = context.resolver.resolve_call(call).filter(|_| bare && fixed) else { return false };
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
+    let Some(resolved) = context.resolver.resolve_call(call).filter(|_| bare && fixed) else {
+        return false;
+    };
+    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
+        return false;
+    };
     let index = context.resolver.index;
-    let generated = name.strip_prefix("has").is_some_and(|rest| rest.starts_with(char::is_uppercase)) && !index.from_source(&resolved.declaring) && !resolved.declaring.starts_with("java.");
+    let generated = name
+        .strip_prefix("has")
+        .is_some_and(|rest| rest.starts_with(char::is_uppercase))
+        && !index.from_source(&resolved.declaring)
+        && !resolved.declaring.starts_with("java.");
     let accessor = index.get(&resolved.declaring).is_some_and(|class| {
-        let component = class.fields.iter().any(|field| field.name == name && field.flags & flag::STATIC == 0);
+        let component = class
+            .fields
+            .iter()
+            .any(|field| field.name == name && field.flags & flag::STATIC == 0);
         // The index lists a written accessor next to the one the record gets by itself.
-        let written = class.methods.iter().filter(|method| method.name == name && method.parameters.is_empty()).count() > 1;
+        let written = class
+            .methods
+            .iter()
+            .filter(|method| method.name == name && method.parameters.is_empty())
+            .count()
+            > 1;
         class.superclass.as_deref() == Some("java.lang.Record") && component && !written
     });
     generated || accessor
@@ -97,7 +121,9 @@ impl Chain<'_, '_> {
         let node = unwrap(node);
         let read = |atom: usize| atom < MOST_ATOMS && bits & 1 << atom != 0;
         match node.kind() {
-            "unary_expression" if operator(context, node) == "!" => Some(!self.value(node.child_by_field_name("operand")?, scope, bits)?),
+            "unary_expression" if operator(context, node) == "!" => {
+                Some(!self.value(node.child_by_field_name("operand")?, scope, bits)?)
+            }
             "binary_expression" => {
                 let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
                 match operator(context, node) {
@@ -118,7 +144,10 @@ impl Chain<'_, '_> {
                     _ => None,
                 }
             }
-            "identifier" if kept(context, node, scope) && matches!(context.resolver.type_of(node), Some(Type::Primitive("boolean"))) => {
+            "identifier"
+                if kept(context, node, scope)
+                    && matches!(context.resolver.type_of(node), Some(Type::Primitive("boolean"))) =>
+            {
                 let atom = self.atom(context.text(node).to_string());
                 Some(read(atom))
             }
@@ -135,10 +164,25 @@ impl Chain<'_, '_> {
 /// Whether the chain around `at` rules out that the local or parameter `name` is null there.
 pub fn excluded(context: &Context, at: Node, name: &str) -> bool {
     let links = links(at);
-    let Some(&(outermost, _)) = links.last() else { return false };
-    let mut chain = Chain { context, atoms: Vec::new() };
+    let Some(&(outermost, _)) = links.last() else {
+        return false;
+    };
+    let mut chain = Chain {
+        context,
+        atoms: Vec::new(),
+    };
     let null = chain.atom(format!("{name} == null"));
-    let tests: Vec<(Node, bool)> = links.iter().filter_map(|(link, held)| Some((named_children(link.child_by_field_name("condition")?).into_iter().next()?, *held))).collect();
+    let tests: Vec<(Node, bool)> = links
+        .iter()
+        .filter_map(|(link, held)| {
+            Some((
+                named_children(link.child_by_field_name("condition")?)
+                    .into_iter()
+                    .next()?,
+                *held,
+            ))
+        })
+        .collect();
     let mut tested = false;
     walk(outermost, |part| {
         if part.kind() == "identifier" && context.text(part) == name && !tested {
@@ -155,7 +199,9 @@ pub fn excluded(context: &Context, at: Node, name: &str) -> bool {
         }
         let mut all = true;
         for (test, held) in &tests {
-            let Some(value) = chain.value(*test, outermost, bits) else { return false };
+            let Some(value) = chain.value(*test, outermost, bits) else {
+                return false;
+            };
             all &= value == *held;
         }
         possible |= all;

@@ -23,12 +23,18 @@ pub struct Binding<'s> {
 }
 
 pub fn variables_in(scopes: &Scopes, root: Node) -> Vec<SymbolId> {
-    let names = root.descendants().into_iter().filter(|node| node.is("Identifier") && !is_property_name(*node));
+    let names = root
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("Identifier") && !is_property_name(*node));
     names.filter_map(|name| variable_of(scopes, name)).collect()
 }
 
 pub fn mentions(scopes: &Scopes, root: Node, values: &Values) -> bool {
-    !values.is_empty() && variables_in(scopes, root).iter().any(|variable| values.contains(variable))
+    !values.is_empty()
+        && variables_in(scopes, root)
+            .iter()
+            .any(|variable| values.contains(variable))
 }
 
 /// The value names one of the variables somewhere else than in what an `await` in it waits for.
@@ -48,16 +54,29 @@ pub fn mentions_outside_awaits(scopes: &Scopes, root: Node, values: &Values) -> 
 
 fn binding_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Binding<'s>> {
     if node.is("VariableDeclarator") {
-        return Some(Binding { value: node.node("init")?, names: declared_variables(scopes, node) });
+        return Some(Binding {
+            value: node.node("init")?,
+            names: declared_variables(scopes, node),
+        });
     }
     let left = node.node("left").filter(|_| node.is("AssignmentExpression"))?;
-    let names = if left.is("MemberExpression") { Vec::new() } else { variables_in(scopes, left) };
-    Some(Binding { names, value: node.node("right")? })
+    let names = if left.is("MemberExpression") {
+        Vec::new()
+    } else {
+        variables_in(scopes, left)
+    };
+    Some(Binding {
+        names,
+        value: node.node("right")?,
+    })
 }
 
 /// The declarations and assignments of a function, as written.
 pub fn bindings_in<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> Vec<Binding<'s>> {
-    let mut found: Vec<Binding> = own_nodes(function).into_iter().filter_map(|node| binding_of(scopes, node)).collect();
+    let mut found: Vec<Binding> = own_nodes(function)
+        .into_iter()
+        .filter_map(|node| binding_of(scopes, node))
+        .collect();
     found.sort_by_key(|binding| binding.value.start());
     found
 }

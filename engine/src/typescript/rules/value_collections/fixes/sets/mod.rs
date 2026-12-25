@@ -15,11 +15,21 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
 use crate::typescript::rules::value_collections::costly_forms::runs::{eslint_references, method_call_on};
 use guards::is_guarded_push;
-use membership::{membership_of, Membership};
+use membership::{Membership, membership_of};
 
 const SAFE_PARENTS: &[&str] = &[
-    "IfStatement", "WhileStatement", "DoWhileStatement", "ConditionalExpression", "LogicalExpression", "UnaryExpression", "ReturnStatement",
-    "ExpressionStatement", "VariableDeclarator", "ArrowFunctionExpression", "CallExpression", "ArrayExpression",
+    "IfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "ConditionalExpression",
+    "LogicalExpression",
+    "UnaryExpression",
+    "ReturnStatement",
+    "ExpressionStatement",
+    "VariableDeclarator",
+    "ArrowFunctionExpression",
+    "CallExpression",
+    "ArrayExpression",
 ];
 
 /// One replacement, and whether it compares strictly.
@@ -32,17 +42,33 @@ struct Change {
 
 impl Change {
     fn of(node: Node, text: String, strict: bool) -> Change {
-        Change { start: node.start(), end: node.end(), text, strict }
+        Change {
+            start: node.start(),
+            end: node.end(),
+            text,
+            strict,
+        }
     }
 }
 
 fn element_type_text<'a>(context: &Context<'a, '_>, id: Node) -> Option<&'a str> {
-    let annotation = unparenthesized_type(id.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"))?);
+    let annotation = unparenthesized_type(
+        id.node("typeAnnotation")
+            .and_then(|annotation| annotation.node("typeAnnotation"))?,
+    );
     if annotation.is("TSArrayType") {
-        return annotation.node("elementType").map(|element| text_of(context, unparenthesized_type(element)));
+        return annotation
+            .node("elementType")
+            .map(|element| text_of(context, unparenthesized_type(element)));
     }
-    let array = annotation.is("TSTypeReference") && annotation.node("typeName").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("Array"));
-    let parameters = annotation.node("typeArguments").map(|arguments| arguments.nodes("params")).unwrap_or_default();
+    let array = annotation.is("TSTypeReference")
+        && annotation
+            .node("typeName")
+            .is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("Array"));
+    let parameters = annotation
+        .node("typeArguments")
+        .map(|arguments| arguments.nodes("params"))
+        .unwrap_or_default();
     match parameters.as_slice() {
         [only] if array => Some(text_of(context, unparenthesized_type(*only))),
         _ => None,
@@ -73,7 +99,11 @@ fn membership_change(context: &Context, name: &str, membership: &Membership) -> 
 
 fn method_change(context: &Context, name: &str, reference: Node, references: &[Node]) -> Option<Change> {
     let method = method_call_on(reference);
-    if let Some(call) = method.as_ref().filter(|method| method.name.as_deref() == Some("push")).and_then(|method| method.call) {
+    if let Some(call) = method
+        .as_ref()
+        .filter(|method| method.name.as_deref() == Some("push"))
+        .and_then(|method| method.call)
+    {
         let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
         let guarded = call.list("arguments").len() == 1 && is_guarded_push(context, call, references);
         let property = callee.node("property").filter(|_| guarded)?;
@@ -82,7 +112,9 @@ fn method_change(context: &Context, name: &str, reference: Node, references: &[N
     if let Some(membership) = membership_of(reference) {
         return Some(membership_change(context, name, &membership));
     }
-    let member = method.filter(|method| method.name.as_deref() == Some("length")).and_then(|method| method.member)?;
+    let member = method
+        .filter(|method| method.name.as_deref() == Some("length"))
+        .and_then(|method| method.member)?;
     let property = member.node("property").filter(|_| !is_assignment_target(member))?;
     Some(Change::of(property, "size".to_string(), false))
 }
@@ -136,26 +168,52 @@ fn references_of<'v>(scopes: &Scopes<'_, 'v>, id: Node<'v>) -> Option<Vec<Node<'
     let symbol = variable_of(scopes, id)?;
     let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
     let references = eslint_references(scopes, symbol);
-    Some(references.into_iter().map(|reference| reference.identifier).filter(|identifier| !names.contains(identifier) && identifier.is("Identifier")).collect())
+    Some(
+        references
+            .into_iter()
+            .map(|reference| reference.identifier)
+            .filter(|identifier| !names.contains(identifier) && identifier.is("Identifier"))
+            .collect(),
+    )
 }
 
 /// `setFix`: the edits of the `useSet` suggestion for the array the declarator declares.
 pub fn set_fix(context: &Context, declarator: Node) -> Option<Vec<Edit>> {
     let (_, scopes) = context.estree?;
     let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
-    let init = declarator.node("init").filter(|init| init.is("ArrayExpression") && init.list("elements").is_empty())?;
+    let init = declarator
+        .node("init")
+        .filter(|init| init.is("ArrayExpression") && init.list("elements").is_empty())?;
     let declaration = declarator.parent()?;
-    if declaration.text("kind").as_deref() != Some("const") || declaration.flag("declare") || is_declared(scopes, declarator, "Set") {
+    if declaration.text("kind").as_deref() != Some("const")
+        || declaration.flag("declare")
+        || is_declared(scopes, declarator, "Set")
+    {
         return None;
     }
     let element = element_type_text(context, id)?;
     let name = id.name()?.into_owned();
     let references = references_of(scopes, id)?;
     let mut changes = changes_of(context, declarator, &name, &references)?;
-    changes.insert(0, Change { start: id.start(), end: init.end(), text: format!("{name} = new Set<{element}>()"), strict: false });
-    let commented = changes.iter().any(|change| has_comment_in(context, change.start, change.end));
+    changes.insert(
+        0,
+        Change {
+            start: id.start(),
+            end: init.end(),
+            text: format!("{name} = new Set<{element}>()"),
+            strict: false,
+        },
+    );
+    let commented = changes
+        .iter()
+        .any(|change| has_comment_in(context, change.start, change.end));
     if overlap(&changes[1..]) || changes.iter().any(|change| change.strict) || commented {
         return None;
     }
-    Some(changes.into_iter().map(|change| Edit::replace(change.start, change.end, change.text)).collect())
+    Some(
+        changes
+            .into_iter()
+            .map(|change| Edit::replace(change.start, change.end, change.text))
+            .collect(),
+    )
 }

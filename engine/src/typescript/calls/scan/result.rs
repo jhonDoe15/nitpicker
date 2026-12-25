@@ -73,7 +73,9 @@ fn members(value: &Expression) -> Vec<String> {
 
 /// The fields of an object written out; none when a spread or a computed name adds others.
 fn keys(value: &Expression) -> Option<Vec<String>> {
-    let Expression::ObjectExpression(object) = value.get_inner_expression() else { return None };
+    let Expression::ObjectExpression(object) = value.get_inner_expression() else {
+        return None;
+    };
     let listed = members(value);
     (listed.len() == object.properties.len()).then_some(listed)
 }
@@ -201,9 +203,13 @@ fn declared_types(semantic: &Semantic) -> HashMap<String, Written> {
 /// The offsets of the objects with a method or getter that reads its own object through `this`.
 fn reading_themselves(semantic: &Semantic) -> HashSet<u32> {
     let nodes = semantic.nodes();
-    let readers = nodes.iter().filter(|node| matches!(node.kind(), AstKind::ThisExpression(_)));
+    let readers = nodes
+        .iter()
+        .filter(|node| matches!(node.kind(), AstKind::ThisExpression(_)));
     let objects = readers.filter_map(|node| {
-        let method = nodes.ancestor_ids(node.id()).find(|id| matches!(nodes.kind(*id), AstKind::Function(_)))?;
+        let method = nodes
+            .ancestor_ids(node.id())
+            .find(|id| matches!(nodes.kind(*id), AstKind::Function(_)))?;
         let object = nodes.ancestor_kinds(method).nth(1)?;
         matches!(object, AstKind::ObjectExpression(_)).then(|| object.span().start)
     });
@@ -266,7 +272,9 @@ impl Returns {
             },
             None => returned.plain,
         };
-        let failure = FAILURES.iter().find(|failure| listed.iter().any(|name| name == *failure));
+        let failure = FAILURES
+            .iter()
+            .find(|failure| listed.iter().any(|name| name == *failure));
         let chained = listed.iter().any(|name| name == "then" || name == "catch");
         (valued && !chained).then(|| Built {
             failure: failure.map(ToString::to_string),

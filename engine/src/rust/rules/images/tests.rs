@@ -82,7 +82,11 @@ async fn start_vault() {
     let vault = GenericImage::new("hashicorp/vault", "latest").start().await;
 }
 "#;
-    for path in ["tests/common/vault.rs", "crates/a/benches/load.rs", "src/crates/a/tests/kms.rs"] {
+    for path in [
+        "tests/common/vault.rs",
+        "crates/a/benches/load.rs",
+        "src/crates/a/tests/kms.rs",
+    ] {
         assert_eq!(lines(&MovingImage, path, helper), [3], "{path}");
     }
     for path in ["src/vault.rs", "/home/tests/app/src/vault.rs"] {

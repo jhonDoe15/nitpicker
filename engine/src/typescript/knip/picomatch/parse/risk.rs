@@ -8,13 +8,21 @@ pub struct Analysis {
 }
 
 pub fn analyze(body: &str) -> Option<Analysis> {
-    let branches: Vec<String> = split_top_level(body).iter().map(|branch| js_trim(branch).to_string()).collect();
+    let branches: Vec<String> = split_top_level(body)
+        .iter()
+        .map(|branch| js_trim(branch).to_string())
+        .collect();
     if branches.len() > 1
         && (branches.iter().any(String::is_empty)
-            || branches.iter().any(|branch| branch.chars().all(|c| c == '*' || c == '?'))
+            || branches
+                .iter()
+                .any(|branch| branch.chars().all(|c| c == '*' || c == '?'))
             || repeated_prefix_overlap(&branches))
     {
-        return Some(Analysis { risky: true, safe: None });
+        return Some(Analysis {
+            risky: true,
+            safe: None,
+        });
     }
     let mut safe_chars: Vec<String> = Vec::new();
     let (mut saw_star_sequence, mut combinable) = (false, true);
@@ -30,12 +38,18 @@ pub fn analyze(body: &str) -> Option<Analysis> {
         }
         combinable = false;
         if recursion(branch) > 0 {
-            return Some(Analysis { risky: true, safe: None });
+            return Some(Analysis {
+                risky: true,
+                safe: None,
+            });
         }
     }
     if saw_star_sequence {
         if !combinable {
-            return Some(Analysis { risky: true, safe: None });
+            return Some(Analysis {
+                risky: true,
+                safe: None,
+            });
         }
         let mut unique: Vec<String> = Vec::new();
         for char in safe_chars {
@@ -46,11 +60,20 @@ pub fn analyze(body: &str) -> Option<Analysis> {
         let source = if unique.len() == 1 {
             chars::escape_regex(&unique[0])
         } else {
-            format!("[{}]", unique.iter().map(|c| chars::escape_regex(c)).collect::<String>())
+            format!(
+                "[{}]",
+                unique.iter().map(|c| chars::escape_regex(c)).collect::<String>()
+            )
         };
-        return Some(Analysis { risky: true, safe: Some(format!("{source}*")) });
+        return Some(Analysis {
+            risky: true,
+            safe: Some(format!("{source}*")),
+        });
     }
-    Some(Analysis { risky: false, safe: None })
+    Some(Analysis {
+        risky: false,
+        safe: None,
+    })
 }
 
 pub fn js_trim(text: &str) -> &str {
@@ -132,7 +155,11 @@ fn simple_branch(branch: &str) -> Option<String> {
     let mut out = String::new();
     let mut chars = value.chars().peekable();
     while let Some(ch) = chars.next() {
-        if ch == '\\' && chars.peek().is_some_and(|next| !matches!(next, '\n' | '\r' | '\u{2028}' | '\u{2029}')) {
+        if ch == '\\'
+            && chars
+                .peek()
+                .is_some_and(|next| !matches!(next, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
+        {
             out.push(chars.next()?);
         } else {
             out.push(ch);

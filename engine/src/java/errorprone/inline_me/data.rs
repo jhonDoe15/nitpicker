@@ -20,7 +20,9 @@ pub struct Data {
 }
 
 fn simple_name<'t>(context: &'t Context, annotation: Node) -> &'t str {
-    let name = annotation.child_by_field_name("name").map_or("", |name| context.text(name));
+    let name = annotation
+        .child_by_field_name("name")
+        .map_or("", |name| context.text(name));
     name.rsplit('.').next().unwrap_or(name).trim()
 }
 
@@ -39,7 +41,12 @@ pub fn element<'t>(context: &Context, annotation: Node<'t>, key: &str) -> Option
     let arguments = annotation.child_by_field_name("arguments")?;
     let pairs = named_children(arguments);
     if key == "value" {
-        if let [only] = pairs.iter().filter(|part| !part.kind().ends_with("comment")).collect::<Vec<_>>().as_slice() {
+        if let [only] = pairs
+            .iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
             if only.kind() != "element_value_pair" {
                 return Some(**only);
             }
@@ -48,14 +55,21 @@ pub fn element<'t>(context: &Context, annotation: Node<'t>, key: &str) -> Option
     pairs
         .into_iter()
         .filter(|pair| pair.kind() == "element_value_pair")
-        .find(|pair| pair.child_by_field_name("key").is_some_and(|written| context.text(written) == key))
+        .find(|pair| {
+            pair.child_by_field_name("key")
+                .is_some_and(|written| context.text(written) == key)
+        })
         .and_then(|pair| pair.child_by_field_name("value"))
 }
 
 /// `MoreAnnotations.asStrings`: the string constants of an element, one or an array of them.
 pub fn strings(context: &Context, value: Option<Node>) -> Vec<String> {
     let Some(value) = value else { return Vec::new() };
-    let listed = if value.kind() == "element_value_array_initializer" { named_children(value) } else { vec![value] };
+    let listed = if value.kind() == "element_value_array_initializer" {
+        named_children(value)
+    } else {
+        vec![value]
+    };
     let mut found: Vec<String> = Vec::new();
     for item in listed.into_iter().filter(|part| !part.kind().ends_with("comment")) {
         if let Some(text) = context.resolver.constant_string(item) {
@@ -72,15 +86,28 @@ pub fn strings(context: &Context, value: Option<Node>) -> Vec<String> {
 pub fn from_declaration<'t>(context: &Context, declaration: Node<'t>) -> Option<(Node<'t>, Data)> {
     let found = annotations_named(context, declaration, "InlineMe");
     let [annotation] = found.as_slice() else { return None };
-    let replacement = context.resolver.constant_string(element(context, *annotation, "replacement")?)?;
+    let replacement = context
+        .resolver
+        .constant_string(element(context, *annotation, "replacement")?)?;
     let imports = strings(context, element(context, *annotation, "imports"));
     let static_imports = strings(context, element(context, *annotation, "staticImports"));
-    Some((*annotation, Data { replacement, imports, static_imports }))
+    Some((
+        *annotation,
+        Data {
+            replacement,
+            imports,
+            static_imports,
+        },
+    ))
 }
 
 fn listed(names: &[String]) -> String {
     let quoted = format!("\"{}\"", names.join("\", \""));
-    if names.len() == 1 { quoted } else { format!("{{{quoted}}}") }
+    if names.len() == 1 {
+        quoted
+    } else {
+        format!("{{{quoted}}}")
+    }
 }
 
 impl Data {
@@ -106,7 +133,10 @@ fn add_import(imports: &mut BTreeSet<String>, name: &str) {
 }
 
 fn no_qualification(parent: Parent) -> bool {
-    matches!(parent, Parent::NewClass | Parent::MemberReference | Parent::TypeCast | Parent::NewArray)
+    matches!(
+        parent,
+        Parent::NewClass | Parent::MemberReference | Parent::TypeCast | Parent::NewArray
+    )
 }
 
 /// `buildExpectedInlineMeAnnotation`: the replacement and imports Error Prone expects for the method's body.
@@ -130,12 +160,21 @@ pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) ->
                 }
             }
             Event::Ident(node) => {
-                let Some(found) = (context.text(node) != "this").then(|| sym::ident(context, scopes, node)).flatten() else { return true };
+                let Some(found) = (context.text(node) != "this")
+                    .then(|| sym::ident(context, scopes, node))
+                    .flatten()
+                else {
+                    return true;
+                };
                 let parent = ident_parent(node);
                 if found.kind == Kind::Local || parent == Parent::MemberSelect {
                     return true;
                 }
-                let member = found.owner.as_deref().is_some_and(|owner| index.is_subtype(&class, owner)) && parent != Parent::NewClass;
+                let member = found
+                    .owner
+                    .as_deref()
+                    .is_some_and(|owner| index.is_subtype(&class, owner))
+                    && parent != Parent::NewClass;
                 let plain = no_qualification(parent);
                 if found.is_static {
                     if member {
@@ -143,7 +182,10 @@ pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) ->
                         if !plain {
                             qualified.insert(node.id(), simple.clone());
                         }
-                    } else if parent == Parent::NewClass && crate::engine::source::parent(node).and_then(|up| up.child_by_field_name("type")) == Some(node) {
+                    } else if parent == Parent::NewClass
+                        && crate::engine::source::parent(node).and_then(|up| up.child_by_field_name("type"))
+                            == Some(node)
+                    {
                         add_import(&mut imports, &found.qualified);
                     } else {
                         let owner = found.owner.as_deref().map(sym::javac_name).unwrap_or_default();
@@ -161,5 +203,9 @@ pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) ->
         }
         true
     });
-    Data { replacement: printed_google(context.file, body, &qualified), imports: imports.into_iter().collect(), static_imports: static_imports.into_iter().collect() }
+    Data {
+        replacement: printed_google(context.file, body, &qualified),
+        imports: imports.into_iter().collect(),
+        static_imports: static_imports.into_iter().collect(),
+    }
 }

@@ -42,8 +42,10 @@ pub fn findings(project: &Path, files: &[String]) -> Vec<Finding> {
     if schemas.is_empty() || !repository.is_whole() {
         return Vec::new();
     }
-    let keys: HashSet<&str> =
-        schemas.iter().flat_map(|schema| schema.keys.iter().map(|key| key.name.as_str())).collect();
+    let keys: HashSet<&str> = schemas
+        .iter()
+        .flat_map(|schema| schema.keys.iter().map(|key| key.name.as_str()))
+        .collect();
     let mentions = Mentions::read(&repository, &keys);
     let mut found = Vec::new();
     for schema in &schemas {
@@ -58,7 +60,13 @@ pub fn findings(project: &Path, files: &[String]) -> Vec<Finding> {
                  it does nothing. Use it where it was meant to apply, or delete it.",
                 key.name
             );
-            found.push(finding(&schema.shown, (key.line, key.column), RULE, key.name.clone(), message));
+            found.push(finding(
+                &schema.shown,
+                (key.line, key.column),
+                RULE,
+                key.name.clone(),
+                message,
+            ));
         }
     }
     found

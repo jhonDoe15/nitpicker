@@ -49,7 +49,13 @@ fn parse(args: &[String]) -> Result<Call, String> {
         }
     }
     match (compiler, project) {
-        (Some(compiler), Some(project)) => Ok(Call { compiler, project, scoped, reported, ambient }),
+        (Some(compiler), Some(project)) => Ok(Call {
+            compiler,
+            project,
+            scoped,
+            reported,
+            ambient,
+        }),
         _ => Err("a served typescript-typecheck call needs --compiler and --project".to_string()),
     }
 }
@@ -68,7 +74,11 @@ fn listed(method: &str, answer: Value) -> Answered {
 
 /// The tsconfig as the compiler names its project: absolute, with forward slashes.
 fn compiler_path(tsconfig: &str) -> String {
-    std::path::absolute(tsconfig).ok().and_then(|path| path.to_str().map(String::from)).unwrap_or_else(|| tsconfig.to_string()).replace('\\', "/")
+    std::path::absolute(tsconfig)
+        .ok()
+        .and_then(|path| path.to_str().map(String::from))
+        .unwrap_or_else(|| tsconfig.to_string())
+        .replace('\\', "/")
 }
 
 fn asked(server: &mut Server, project: &Project, method: &str) -> Answered {
@@ -127,16 +137,29 @@ fn diagnosed(server: &mut Server, call: &Call, opened: &Opened, config_errors: V
         diagnostics.extend(asked_of(server, project, method, files)?);
     }
     let asks = emits_declarations(project);
-    let declarations = if asks { asked_of(server, project, DECLARATIONS, reported.as_deref())? } else { Vec::new() };
-    Ok(Checked { config_errors, program, diagnostics, declarations })
+    let declarations = if asks {
+        asked_of(server, project, DECLARATIONS, reported.as_deref())?
+    } else {
+        Vec::new()
+    };
+    Ok(Checked {
+        config_errors,
+        program,
+        diagnostics,
+        declarations,
+    })
 }
 
 /// The check without the ambient files that change nothing in the package, or none when the caller did not name them,
 /// or the answer could differ from the whole program's: the text of a config error names the config, and whether a
 /// declaration can name a type depends on every file that is loaded.
 fn narrowed(server: &mut Server, call: &Call) -> Result<Option<(Opened, Checked)>, String> {
-    let Some(ambient) = call.ambient.as_ref().filter(|_| call.reported.is_some()) else { return Ok(None) };
-    let Some(opened) = ambient::narrowed(server, &call.compiler, &call.project, ambient)? else { return Ok(None) };
+    let Some(ambient) = call.ambient.as_ref().filter(|_| call.reported.is_some()) else {
+        return Ok(None);
+    };
+    let Some(opened) = ambient::narrowed(server, &call.compiler, &call.project, ambient)? else {
+        return Ok(None);
+    };
     let errors = asked(server, &opened.project, CONFIG_ERRORS)?;
     if !errors.is_empty() {
         return Ok(None);
@@ -155,15 +178,30 @@ fn whole(server: &mut Server, call: &Call) -> Result<(Opened, Checked), String> 
 }
 
 fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
-    let (Opened { project, files: complete }, checked) = match narrowed(server, call)? {
+    let (
+        Opened {
+            project,
+            files: complete,
+        },
+        checked,
+    ) = match narrowed(server, call)? {
         Some(found) => found,
         None => whole(server, call)?,
     };
-    let Checked { config_errors, program, mut diagnostics, declarations } = checked;
+    let Checked {
+        config_errors,
+        program,
+        mut diagnostics,
+        declarations,
+    } = checked;
     diagnostics.extend(declarations);
     let files = files(server, complete, call.scoped.as_deref())?;
-    let root_files = project.root_files.ok_or_else(|| format!("{} came back without its root files", call.project))?;
-    Ok(json!({ "rootFiles": root_files, "configErrors": config_errors, "program": program, "diagnostics": diagnostics, "files": files }))
+    let root_files = project
+        .root_files
+        .ok_or_else(|| format!("{} came back without its root files", call.project))?;
+    Ok(
+        json!({ "rootFiles": root_files, "configErrors": config_errors, "program": program, "diagnostics": diagnostics, "files": files }),
+    )
 }
 
 /// Type checks a forwarded tsconfig on the kept server, which is kept again afterwards when the check went through
@@ -187,8 +225,17 @@ pub fn answer(args: &[String], kept: &mut Option<Kept>) -> Answer {
     match result {
         Ok(result) => {
             let count = result["diagnostics"].as_array().map_or(0, Vec::len);
-            let stderr = format!("type check: {count} diagnostics; {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
-            Answer { status: 0, stderr, report: None, findings: Some(result), id: None }
+            let stderr = format!(
+                "type check: {count} diagnostics; {:.0} ms",
+                started.elapsed().as_secs_f64() * 1e3
+            );
+            Answer {
+                status: 0,
+                stderr,
+                report: None,
+                findings: Some(result),
+                id: None,
+            }
         }
         Err(error) => Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     }

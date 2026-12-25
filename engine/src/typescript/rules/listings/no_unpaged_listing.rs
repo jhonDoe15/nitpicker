@@ -1,21 +1,35 @@
 //! `no-unpaged-listing`: an S3 listing (`ListObjectsV2Command`, `listObjectsV2`) whose scope never follows the page
 //! marker, and a RediSearch `ft.search` without `LIMIT`.
+use crate::engine::nodes::highest;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::is_function;
+use crate::typescript::rules::support::nodes::{is_identifier_in, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::{HashMap, HashSet};
-use crate::typescript::rules::support::nodes::{is_identifier_in, unwrap};
-use crate::engine::nodes::highest;
 
 const RULE: &str = "no-unpaged-listing";
 const LISTING: &str = "An object-store listing returns one page (1000 keys) and the rest is ignored. Use the paginator (`paginateListObjectsV2`), or loop on `NextContinuationToken` and `IsTruncated`. An existence check passes `MaxKeys: 1`.";
 const SEARCH: &str = "RediSearch `FT.SEARCH` returns 10 documents by default, so the rest is ignored. Pass `LIMIT: { from: 0, size: n }` and loop on the offset until a page comes back short.";
-const COMMANDS: [&str; 3] = ["ListObjectsV2Command", "ListObjectsCommand", "ListObjectVersionsCommand"];
+const COMMANDS: [&str; 3] = [
+    "ListObjectsV2Command",
+    "ListObjectsCommand",
+    "ListObjectVersionsCommand",
+];
 const CLIENT_CALLS: [&str; 3] = ["listObjectsV2", "listObjects", "listObjectVersions"];
 const MARKERS: [&str; 12] = [
-    "NextContinuationToken", "ContinuationToken", "IsTruncated", "NextMarker", "Marker", "KeyMarker", "NextKeyMarker",
-    "NextVersionIdMarker", "StartAfter", "paginateListObjectsV2", "paginateListObjects", "paginateListObjectVersions",
+    "NextContinuationToken",
+    "ContinuationToken",
+    "IsTruncated",
+    "NextMarker",
+    "Marker",
+    "KeyMarker",
+    "NextKeyMarker",
+    "NextVersionIdMarker",
+    "StartAfter",
+    "paginateListObjectsV2",
+    "paginateListObjects",
+    "paginateListObjectVersions",
 ];
 const SEARCH_LIMITS: [&str; 2] = ["LIMIT", "limit"];
 const RESULT_PARTS: [&str; 4] = ["promise", "KeyCount", "Contents", "length"];
@@ -34,7 +48,11 @@ struct Check<'c, 'a, 's> {
 impl<'s> Check<'_, '_, 's> {
     /// `namesIn(scopeOf(node))` holds a page marker: every identifier and string literal of the enclosing function.
     fn scope_marks(&mut self, node: Node<'s>) -> bool {
-        let scope = node.ancestors().find(|each| is_function(*each)).or_else(|| node.ancestors().last()).unwrap_or(node);
+        let scope = node
+            .ancestors()
+            .find(|each| is_function(*each))
+            .or_else(|| node.ancestors().last())
+            .unwrap_or(node);
         if let Some(known) = self.marked.get(&scope.index) {
             return *known;
         }
@@ -54,7 +72,9 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn declared_symbols(&self, declarator: Node<'s>) -> Vec<oxc_semantic::SymbolId> {
-        let Some(id) = declarator.node("id") else { return Vec::new() };
+        let Some(id) = declarator.node("id") else {
+            return Vec::new();
+        };
         let mut found = Vec::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
@@ -62,8 +82,16 @@ impl<'s> Check<'_, '_, 's> {
             if !current.is("Identifier") {
                 continue;
             }
-            let Some(symbol) = self.scopes.variable_named(current) else { continue };
-            if !found.contains(&symbol) && self.scopes.defs(symbol).iter().any(|definition| definition.node == declarator) {
+            let Some(symbol) = self.scopes.variable_named(current) else {
+                continue;
+            };
+            if !found.contains(&symbol)
+                && self
+                    .scopes
+                    .defs(symbol)
+                    .iter()
+                    .any(|definition| definition.node == declarator)
+            {
                 found.push(symbol);
             }
         }
@@ -75,7 +103,12 @@ impl<'s> Check<'_, '_, 's> {
         if is_presence_test(result) {
             return true;
         }
-        let Some(parent) = result.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(result)) else { return false };
+        let Some(parent) = result
+            .parent()
+            .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(result))
+        else {
+            return false;
+        };
         let id = parent.node("id");
         let uses: Vec<Node> = self
             .declared_symbols(parent)
@@ -84,7 +117,10 @@ impl<'s> Check<'_, '_, 's> {
             .map(|reference| reference.identifier)
             .filter(|identifier| Some(*identifier) != id)
             .collect();
-        !uses.is_empty() && uses.into_iter().all(|identifier| is_presence_test(climb_result(identifier)))
+        !uses.is_empty()
+            && uses
+                .into_iter()
+                .all(|identifier| is_presence_test(climb_result(identifier)))
     }
 
     fn is_unpaged(&mut self, node: Node<'s>, input: Option<Node<'s>>) -> bool {
@@ -124,7 +160,9 @@ fn passes_result(parent: Node, current: Node) -> bool {
         "AwaitExpression" | "ChainExpression" | "TSNonNullExpression" => true,
         "CallExpression" => parent.node("callee") == Some(current),
         "MemberExpression" => {
-            parent.node("object") == Some(current) && !parent.flag("computed") && is_identifier_in(parent.node("property"), &RESULT_PARTS)
+            parent.node("object") == Some(current)
+                && !parent.flag("computed")
+                && is_identifier_in(parent.node("property"), &RESULT_PARTS)
         }
         _ => false,
     }
@@ -139,7 +177,9 @@ fn is_presence_test(node: Node) -> bool {
         return parent.text("operator").as_deref() == Some("!");
     }
     parent.is("BinaryExpression")
-        && parent.text("operator").is_some_and(|operator| TEST_OPERATORS.contains(&operator.as_ref()))
+        && parent
+            .text("operator")
+            .is_some_and(|operator| TEST_OPERATORS.contains(&operator.as_ref()))
         && [parent.node("left"), parent.node("right")]
             .into_iter()
             .flatten()
@@ -150,12 +190,17 @@ fn is_search_call(callee: Node) -> bool {
     callee.is("MemberExpression")
         && !callee.flag("computed")
         && is_identifier_in(callee.node("property"), &["search"])
-        && callee.node("object").is_some_and(|object| object.is("MemberExpression") && is_identifier_in(object.node("property"), &["ft"]))
+        && callee
+            .node("object")
+            .is_some_and(|object| object.is("MemberExpression") && is_identifier_in(object.node("property"), &["ft"]))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let mut check = Check { scopes, marked: HashMap::new() };
+    let mut check = Check {
+        scopes,
+        marked: HashMap::new(),
+    };
     let mut found: Vec<(Node, &str)> = Vec::new();
     for node in view.nodes() {
         if node.is("NewExpression") {
@@ -168,7 +213,9 @@ pub fn check(context: &mut Context) {
         if !node.is("CallExpression") {
             continue;
         }
-        let Some(callee) = node.node("callee").map(unwrapped) else { continue };
+        let Some(callee) = node.node("callee").map(unwrapped) else {
+            continue;
+        };
         let arguments = node.list("arguments");
         let argument = |at: usize| arguments.get(at).copied().flatten();
         let client = callee.is("MemberExpression")
@@ -183,12 +230,17 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let options = object_keys(argument(2));
-        let limited = SEARCH_LIMITS.iter().any(|limit| options.as_ref().is_some_and(|keys| keys.contains(*limit)));
+        let limited = SEARCH_LIMITS
+            .iter()
+            .any(|limit| options.as_ref().is_some_and(|keys| keys.contains(*limit)));
         if !limited && (argument(2).is_none() || options.is_some()) {
             found.push((node, SEARCH));
         }
     }
-    let found: Vec<(u32, u32, &str)> = found.into_iter().map(|(node, message)| (node.start(), node.end(), message)).collect();
+    let found: Vec<(u32, u32, &str)> = found
+        .into_iter()
+        .map(|(node, message)| (node.start(), node.end(), message))
+        .collect();
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message.to_string());
     }

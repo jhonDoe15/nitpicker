@@ -71,20 +71,30 @@ pub fn classify(words: &[Option<String>]) -> GitCommand {
             let rest = &words[index + 1..];
             let changes = writes(word, rest) && (!own_repository || uses_index(word));
             let verdict = if changes { Verdict::Writes } else { Verdict::Reads };
-            return GitCommand { verdict, moved: moved || names_a_folder(word, rest) };
+            return GitCommand {
+                verdict,
+                moved: moved || names_a_folder(word, rest),
+            };
         }
         moved |= word == "-C" && words.get(index + 1).is_none_or(|folder| folder.as_deref() != Some("."));
         own_repository |= word.starts_with("--git-dir");
         index += if VALUE_OPTIONS.contains(&word.as_str()) { 2 } else { 1 };
     }
-    let verdict = if index < words.len() { Verdict::Unknown } else { Verdict::Reads };
+    let verdict = if index < words.len() {
+        Verdict::Unknown
+    } else {
+        Verdict::Reads
+    };
     GitCommand { verdict, moved }
 }
 
 /// The git commands of a shell line: whether any writes, and whether a writing one runs in another folder.
 pub fn of_line(line: &str) -> Option<GitCommand> {
-    let words: Vec<&str> =
-        SHELL_WORDS.find_iter(line).map(|word| word.as_str()).filter(|word| !word.contains(['<', '>'])).collect();
+    let words: Vec<&str> = SHELL_WORDS
+        .find_iter(line)
+        .map(|word| word.as_str())
+        .filter(|word| !word.contains(['<', '>']))
+        .collect();
     let mut changed_folder = false;
     let mut found: Option<GitCommand> = None;
     for segment in words.split(|word| SEPARATORS.contains(word)) {
@@ -98,9 +108,10 @@ pub fn of_line(line: &str) -> Option<GitCommand> {
                     Some(earlier) if earlier.verdict == Verdict::Writes && command.verdict != Verdict::Writes => {
                         earlier
                     }
-                    Some(earlier) if earlier.verdict == command.verdict => {
-                        GitCommand { moved: earlier.moved || command.moved, ..command }
-                    }
+                    Some(earlier) if earlier.verdict == command.verdict => GitCommand {
+                        moved: earlier.moved || command.moved,
+                        ..command
+                    },
                     _ => command,
                 });
             }
@@ -125,8 +136,11 @@ fn of_program(words: &[Option<String>]) -> Option<GitCommand> {
 /// the call itself sets another folder, `temporary` whether the file makes temporary folders, which is what makes a
 /// command that the file never spells out count.
 pub fn changes_elsewhere(lines: &[Vec<Option<String>>], directory: bool, temporary: bool) -> bool {
-    let commands: Vec<GitCommand> =
-        lines.iter().filter_map(|words| of_program(words)).filter(|command| directory || command.moved).collect();
+    let commands: Vec<GitCommand> = lines
+        .iter()
+        .filter_map(|words| of_program(words))
+        .filter(|command| directory || command.moved)
+        .collect();
     let unknown = !commands.is_empty() && commands.iter().all(|command| command.verdict == Verdict::Unknown);
     commands.iter().any(|command| command.verdict == Verdict::Writes) || (temporary && unknown)
 }

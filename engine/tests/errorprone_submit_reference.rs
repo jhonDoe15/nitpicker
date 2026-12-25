@@ -7,12 +7,23 @@ fn check_return_value_lines(source: &str) -> Vec<u64> {
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join("Jobs.java"), source).expect("source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
-    let mut lines: Vec<u64> =
-        report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == "CheckReturnValue").map(|finding| finding["line"].as_u64().expect("line")).collect();
+    let mut lines: Vec<u64> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] == "CheckReturnValue")
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
     lines.sort();
     lines
 }

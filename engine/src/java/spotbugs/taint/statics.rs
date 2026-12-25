@@ -20,7 +20,10 @@ pub fn value(flow: &Flow, class: &str, field: &str) -> Value {
         None => {
             shared.statics.borrow_mut().insert(class.to_string(), None);
             let fields = Rc::new(work(shared, flow.own));
-            shared.statics.borrow_mut().insert(class.to_string(), Some(fields.clone()));
+            shared
+                .statics
+                .borrow_mut()
+                .insert(class.to_string(), Some(fields.clone()));
             fields
         }
     };
@@ -28,23 +31,40 @@ pub fn value(flow: &Flow, class: &str, field: &str) -> Value {
 }
 
 fn members(class: Node) -> Vec<Node> {
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
     let Some(body) = body else { return Vec::new() };
     let mut found = children(body);
-    found.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    found.extend(
+        children(body)
+            .into_iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(children),
+    );
     found
 }
 
 fn work<'c>(shared: &Shared<'c, '_>, own: &'c str) -> HashMap<String, Value> {
     let context = shared.context;
-    let Some(class) = context.classes.get(own) else { return HashMap::new() };
+    let Some(class) = context.classes.get(own) else {
+        return HashMap::new();
+    };
     let mut initial: HashMap<String, Value> = HashMap::new();
     let mut later: HashMap<String, Value> = HashMap::new();
     for member in members(*class) {
         match member.kind() {
             "field_declaration" if has_modifier(member, "static") => {
-                for declarator in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
-                    let (Some(name), Some(given)) = (declarator.child_by_field_name("name"), declarator.child_by_field_name("value")) else { continue };
+                for declarator in children(member)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                {
+                    let (Some(name), Some(given)) = (
+                        declarator.child_by_field_name("name"),
+                        declarator.child_by_field_name("value"),
+                    ) else {
+                        continue;
+                    };
                     let flow = Flow::new(shared, own, given, None, Mode::Report).run();
                     let held = initial.entry(context.text(name).to_string()).or_default();
                     *held = held.merge(flow.value(given));
@@ -59,11 +79,20 @@ fn work<'c>(shared: &Shared<'c, '_>, own: &'c str) -> HashMap<String, Value> {
                 }
             }
             "method_declaration" | "constructor_declaration" => {
-                let Some(body) = member.child_by_field_name("body") else { continue };
+                let Some(body) = member.child_by_field_name("body") else {
+                    continue;
+                };
                 if !context.text(body).contains('=') {
                     continue;
                 }
-                let flow = Flow::new(shared, own, body, member.child_by_field_name("parameters"), Mode::Report).run();
+                let flow = Flow::new(
+                    shared,
+                    own,
+                    body,
+                    member.child_by_field_name("parameters"),
+                    Mode::Report,
+                )
+                .run();
                 for (name, given) in flow.stores {
                     let held = later.entry(name).or_default();
                     *held = held.merge(given);
@@ -73,7 +102,14 @@ fn work<'c>(shared: &Shared<'c, '_>, own: &'c str) -> HashMap<String, Value> {
         }
     }
     for (name, given) in later {
-        initial.entry(name).or_insert(if given.level == Level::Tainted { Value::TAINTED } else { Value::UNKNOWN });
+        initial.entry(name).or_insert(if given.level == Level::Tainted {
+            Value::TAINTED
+        } else {
+            Value::UNKNOWN
+        });
     }
-    initial.into_iter().map(|(name, value)| (name, Value { params: 0, ..value })).collect()
+    initial
+        .into_iter()
+        .map(|(name, value)| (name, Value { params: 0, ..value }))
+        .collect()
 }

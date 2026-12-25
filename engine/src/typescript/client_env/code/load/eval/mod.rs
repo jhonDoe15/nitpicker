@@ -73,7 +73,13 @@ impl<'m, 'b> Eval<'m, 'b> {
         let (source, name) = self.module.imported(symbol)?;
         let file = Modules::shared().followed(source, &self.file)?;
         let (depth, process) = (self.depth + 1, self.module.asks_process);
-        let question = Question { file, name, given: given.map(<[Val]>::to_vec), depth, process };
+        let question = Question {
+            file,
+            name,
+            given: given.map(<[Val]>::to_vec),
+            depth,
+            process,
+        };
         self.memo.answer(question, |question| {
             let text = crate::engine::source::read_text(&question.file)?;
             with_side_parsed(&question.file.to_string_lossy(), &text, |parsed| {
@@ -94,7 +100,10 @@ impl<'m, 'b> Eval<'m, 'b> {
             return Ok(known.clone());
         }
         if self.module.is_import(symbol) {
-            let value = self.elsewhere(symbol, None).and_then(Result::ok).unwrap_or_else(Val::unknown);
+            let value = self
+                .elsewhere(symbol, None)
+                .and_then(Result::ok)
+                .unwrap_or_else(Val::unknown);
             return Ok(self.unchanged(symbol, value));
         }
         let mutated = self.module.semantic.scoping().symbol_is_mutated(symbol);
@@ -112,12 +121,20 @@ impl<'m, 'b> Eval<'m, 'b> {
     }
 
     fn unchanged(&self, symbol: SymbolId, value: Val) -> Val {
-        if self.kept(symbol, &value) == Kept::Same { value } else { Val::unknown() }
+        if self.kept(symbol, &value) == Kept::Same {
+            value
+        } else {
+            Val::unknown()
+        }
     }
 
     /// Runs code that is reached because of `causes`.
     pub fn given<T>(&mut self, causes: &[Cause], run: impl FnOnce(&mut Self) -> T) -> T {
-        let nearer = if causes.is_empty() { self.conditions.clone() } else { causes.to_vec() };
+        let nearer = if causes.is_empty() {
+            self.conditions.clone()
+        } else {
+            causes.to_vec()
+        };
         let outer = std::mem::replace(&mut self.conditions, nearer);
         let found = run(self);
         self.conditions = outer;

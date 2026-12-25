@@ -83,7 +83,10 @@ pub fn of(view: &View) -> Vec<Item> {
         *lists.entry(list).or_default() += 1;
     }
     let listed = |node: u32| list_of(view, node).is_some_and(|list| lists[&list] >= SHORTEST_LIST);
-    view.all().filter(|node| !listed(*node)).filter_map(|node| item(view, node)).collect()
+    view.all()
+        .filter(|node| !listed(*node))
+        .filter_map(|node| item(view, node))
+        .collect()
 }
 
 /// The module and the type of a constant. Three or more of one type in a module, such as claims or scopes, are the
@@ -97,7 +100,9 @@ fn list_of<'v>(view: &'v View, node: u32) -> Option<(u32, &'v str)> {
 fn item(view: &View, node: u32) -> Option<Item> {
     let (_, what) = KINDS.iter().find(|(kind, _)| *kind == view.kind(node))?;
     let children = view.children(node);
-    let public = children.iter().any(|child| view.kind(*child) == "visibility_modifier" && view.text(*child) == "pub");
+    let public = children
+        .iter()
+        .any(|child| view.kind(*child) == "visibility_modifier" && view.text(*child) == "pub");
     if !public || !only_used_by_name(view, node) || in_test(view, node) {
         return None;
     }
@@ -122,7 +127,11 @@ fn item(view: &View, node: u32) -> Option<Item> {
         arguments: None,
         end: None,
     };
-    Some(Item { own: names::count(view.text(node), &name), name, finding })
+    Some(Item {
+        own: names::count(view.text(node), &name),
+        name,
+        finding,
+    })
 }
 
 /// Whether the item stands in modules and plain `impl` blocks only, and no attribute on the way may use it.
@@ -149,17 +158,26 @@ fn only_used_by_name(view: &View, node: u32) -> bool {
 
 /// Whether no macro acts on the type of the `impl`, as far as the module shows: a derive may call its methods.
 fn is_for_plain_type(view: &View, block: u32) -> bool {
-    let (Some(written), Some(holder)) = (view.field(block, "type"), view.parent(block)) else { return true };
+    let (Some(written), Some(holder)) = (view.field(block, "type"), view.parent(block)) else {
+        return true;
+    };
     let name = view.text(written).split('<').next().unwrap_or_default();
     let is_it = |item: &u32| {
         matches!(view.kind(*item), "struct_item" | "enum_item" | "union_item")
             && view.field(*item, "name").is_some_and(|at| view.text(at) == name)
     };
-    view.children(holder).iter().copied().filter(is_it).all(|item| has_plain_attributes(view, item))
+    view.children(holder)
+        .iter()
+        .copied()
+        .filter(is_it)
+        .all(|item| has_plain_attributes(view, item))
 }
 
 fn is_foreign(view: &View, node: u32) -> bool {
-    let modifiers = view.children(node).iter().find(|child| view.kind(**child) == "function_modifiers");
+    let modifiers = view
+        .children(node)
+        .iter()
+        .find(|child| view.kind(**child) == "function_modifiers");
     modifiers.is_some_and(|written| view.text(*written).contains("extern"))
 }
 

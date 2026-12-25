@@ -9,9 +9,24 @@ pub enum Library {
     Postgres,
 }
 
-const SQLX: &[&str] = &["execute", "execute_many", "fetch", "fetch_all", "fetch_one", "fetch_optional", "fetch_many"];
+const SQLX: &[&str] = &[
+    "execute",
+    "execute_many",
+    "fetch",
+    "fetch_all",
+    "fetch_one",
+    "fetch_optional",
+    "fetch_many",
+];
 const DIESEL: &[&str] = &["execute", "load", "first", "get_result", "get_results", "load_stream"];
-const POSTGRES: &[&str] = &["query", "query_one", "query_opt", "query_raw", "execute", "batch_execute"];
+const POSTGRES: &[&str] = &[
+    "query",
+    "query_one",
+    "query_opt",
+    "query_raw",
+    "execute",
+    "batch_execute",
+];
 const CONNECTIONS: &[&str] = &["conn", "con", "connection", "db", "tx", "trx"];
 
 const CHANNELS: &[&str] = &["std::", "tokio::sync::", "flume::", "crossbeam"];
@@ -25,7 +40,9 @@ pub fn behind_locals(view: &View, node: u32) -> Vec<u32> {
             break;
         }
         let held = declaration(view, base, view.text(base)).filter(|held| view.kind(*held) == "let_declaration");
-        let Some(value) = held.and_then(|held| view.field(held, "value")) else { break };
+        let Some(value) = held.and_then(|held| view.field(held, "value")) else {
+            break;
+        };
         links.extend(chain(view, value));
     }
     links
@@ -69,7 +86,9 @@ fn declared_type(view: &View, node: u32) -> Option<String> {
 
 fn made_by(view: &View, value: u32) -> Option<String> {
     chain(view, value).iter().find_map(|link| {
-        (view.kind(*link) == "call_expression").then(|| resolved(view, *link)).flatten()
+        (view.kind(*link) == "call_expression")
+            .then(|| resolved(view, *link))
+            .flatten()
     })
 }
 
@@ -94,10 +113,11 @@ pub fn connection(view: &View, argument: u32) -> bool {
 
 pub fn queried(view: &View, link: u32) -> bool {
     let head = view.field(link, "function").or_else(|| view.field(link, "macro"));
-    head.filter(|head| view.kind(*head) != "field_expression").is_some_and(|head| {
-        view.text(head).starts_with("sqlx::query")
-            || resolved(view, link).is_some_and(|path| path.starts_with("sqlx::query"))
-    })
+    head.filter(|head| view.kind(*head) != "field_expression")
+        .is_some_and(|head| {
+            view.text(head).starts_with("sqlx::query")
+                || resolved(view, link).is_some_and(|path| path.starts_with("sqlx::query"))
+        })
 }
 
 pub fn library(view: &View, call: u32) -> Option<Library> {
@@ -115,6 +135,9 @@ pub fn library(view: &View, call: u32) -> Option<Library> {
         return None;
     }
     let links = behind_locals(view, on);
-    let held = links.into_iter().find_map(|link| declared_type(view, link)).unwrap_or_default();
+    let held = links
+        .into_iter()
+        .find_map(|link| declared_type(view, link))
+        .unwrap_or_default();
     (held.starts_with("tokio_postgres::") || held.starts_with("postgres::")).then_some(Library::Postgres)
 }

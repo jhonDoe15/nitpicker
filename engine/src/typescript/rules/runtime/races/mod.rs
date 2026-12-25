@@ -2,5 +2,5 @@
 pub mod entries;
 mod lifetime;
 mod syntax;
-mod timers;
 pub mod timeout_abandons_operation;
+mod timers;

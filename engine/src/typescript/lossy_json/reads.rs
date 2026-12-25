@@ -60,11 +60,16 @@ impl<'b> Reads<'_, 'b> {
             let member = matches!(owner.get_inner_expression(), Expression::StaticMemberExpression(_));
             return cloned || member || matches!(owner.get_inner_expression(), Expression::AwaitExpression(_));
         };
-        let Some(symbol) = self.nodes.symbol(name) else { return true };
+        let Some(symbol) = self.nodes.symbol(name) else {
+            return true;
+        };
         let nodes = self.nodes.semantic.nodes();
         let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
-        let written =
-            nodes.ancestor_kinds(declared).take(2).chain([nodes.kind(declared)]).find_map(|kind| match kind {
+        let written = nodes
+            .ancestor_kinds(declared)
+            .take(2)
+            .chain([nodes.kind(declared)])
+            .find_map(|kind| match kind {
                 AstKind::FormalParameter(parameter) => parameter.type_annotation.as_deref(),
                 AstKind::VariableDeclarator(declarator) => declarator.type_annotation.as_deref(),
                 _ => None,
@@ -85,7 +90,9 @@ impl<'b> Reads<'_, 'b> {
 
     /// `(response) => response.json()`.
     fn unpacks(&self, step: &'b Argument<'b>) -> bool {
-        let Argument::ArrowFunctionExpression(arrow) = step else { return false };
+        let Argument::ArrowFunctionExpression(arrow) = step else {
+            return false;
+        };
         matches!(arrow.get_expression().map(Expression::get_inner_expression), Some(Expression::CallExpression(call))
             if self.is_unpacked(call))
     }
@@ -108,9 +115,10 @@ impl<'b> Reads<'_, 'b> {
         match expression.get_inner_expression() {
             Expression::AwaitExpression(waited) => self.json(&waited.argument, depth),
             Expression::LogicalExpression(logical) => self.json(&logical.left, depth),
-            Expression::Identifier(name) if depth < MAX_DEPTH => {
-                self.nodes.initializer(name).is_some_and(|init| self.json(init, depth + 1))
-            }
+            Expression::Identifier(name) if depth < MAX_DEPTH => self
+                .nodes
+                .initializer(name)
+                .is_some_and(|init| self.json(init, depth + 1)),
             Expression::ChainExpression(chain) => match &chain.expression {
                 ChainElement::CallExpression(call) => read(call),
                 _ => false,
@@ -123,7 +131,9 @@ impl<'b> Reads<'_, 'b> {
     /// Every name in the type is one that the file declares or imports at its top level.
     fn is_followed(&self, written: &TSType) -> bool {
         let scoping = self.nodes.semantic.scoping();
-        self.nodes.names(written.span()).all(|name| scoping.symbol_scope_id(name) == scoping.root_scope_id())
+        self.nodes
+            .names(written.span())
+            .all(|name| scoping.symbol_scope_id(name) == scoping.root_scope_id())
     }
 
     /// The names of the members that are taken from the value, when it goes nowhere as a whole.
@@ -131,7 +141,9 @@ impl<'b> Reads<'_, 'b> {
         match self.nodes.above(id).1 {
             AstKind::StaticMemberExpression(member) => Some(vec![member.property.name.as_str()]),
             AstKind::VariableDeclarator(declarator) => {
-                let BindingPattern::ObjectPattern(pattern) = &declarator.id else { return None };
+                let BindingPattern::ObjectPattern(pattern) = &declarator.id else {
+                    return None;
+                };
                 let names = pattern.properties.iter().map(|property| match &property.key {
                     PropertyKey::StaticIdentifier(key) => Some(key.name.as_str()),
                     _ => None,
@@ -185,7 +197,12 @@ impl<'b> Reads<'_, 'b> {
         let found =
             (cast || !self.is_cast(value, 0)) && is_typed(written) && self.json(value, 0) && self.is_followed(written);
         let taken = if cast { self.taken(id) } else { None };
-        found.then(|| Read { at: value.span().merge(at), written, region: self.region(id), taken })
+        found.then(|| Read {
+            at: value.span().merge(at),
+            written,
+            region: self.region(id),
+            taken,
+        })
     }
 
     /// The value got its type before, where it is reported.
@@ -206,7 +223,10 @@ impl<'b> Reads<'_, 'b> {
     }
 
     pub fn all(&self) -> Vec<Read<'b>> {
-        self.nodes.within(self.module.program.span).filter_map(|(id, kind)| self.read(id, kind)).collect()
+        self.nodes
+            .within(self.module.program.span)
+            .filter_map(|(id, kind)| self.read(id, kind))
+            .collect()
     }
 
     /// Every call in a piece of code, by the words of its name.
@@ -221,5 +241,8 @@ impl<'b> Reads<'_, 'b> {
 }
 
 pub fn argument_text<'b>(module: Module<'b, 'b>, arguments: &[Argument<'b>]) -> Vec<&'b str> {
-    arguments.iter().map(|argument| argument.span().source_text(module.text)).collect()
+    arguments
+        .iter()
+        .map(|argument| argument.span().source_text(module.text))
+        .collect()
 }

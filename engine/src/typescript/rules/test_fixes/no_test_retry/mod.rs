@@ -6,8 +6,8 @@ mod values;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Fixes;
-use crate::typescript::rules::test_assertions::unowned_async::nodes::module_bindings;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::test_assertions::unowned_async::nodes::module_bindings;
 use sites::retry_nodes;
 use values::is_off_everywhere;
 

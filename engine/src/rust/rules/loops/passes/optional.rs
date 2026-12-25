@@ -63,10 +63,15 @@ const STEPS: usize = 40;
 fn optional_type(view: &View, written: u32) -> bool {
     let mut at = written;
     while view.kind(at) == "reference_type" {
-        let Some(inner) = view.field(at, "type") else { return false };
+        let Some(inner) = view.field(at, "type") else {
+            return false;
+        };
         at = inner;
     }
-    let name = view.field(at, "type").filter(|_| view.kind(at) == "generic_type").unwrap_or(at);
+    let name = view
+        .field(at, "type")
+        .filter(|_| view.kind(at) == "generic_type")
+        .unwrap_or(at);
     matches!(view.text(name).rsplit("::").next(), Some("Option" | "Result"))
 }
 
@@ -78,7 +83,9 @@ enum Source {
 }
 
 fn source(view: &View, name: u32) -> Source {
-    let Some(holder) = declaration(view, name, view.text(name)) else { return Source::Unknown };
+    let Some(holder) = declaration(view, name, view.text(name)) else {
+        return Source::Unknown;
+    };
     let whole = view.field(holder, "pattern").is_some_and(|pattern| {
         let kind = view.kind(pattern);
         kind == "identifier" || kind == "mut_pattern" || view.text(pattern) == view.text(name)
@@ -94,21 +101,32 @@ fn source(view: &View, name: u32) -> Source {
 
 /// Whether every field of this name in the file is declared as optional.
 fn optional_field(view: &View, access: u32) -> bool {
-    let Some(name) = view.field(access, "field").map(|field| view.text(field)) else { return false };
-    let mut declared = view.all().filter(|node| view.kind(*node) == "field_declaration").filter(|field| {
-        view.field(*field, "name").is_some_and(|other| view.text(other) == name)
-    });
-    let is_optional = |field: u32| view.field(field, "type").is_some_and(|written| optional_type(view, written));
+    let Some(name) = view.field(access, "field").map(|field| view.text(field)) else {
+        return false;
+    };
+    let mut declared = view
+        .all()
+        .filter(|node| view.kind(*node) == "field_declaration")
+        .filter(|field| view.field(*field, "name").is_some_and(|other| view.text(other) == name));
+    let is_optional = |field: u32| {
+        view.field(field, "type")
+            .is_some_and(|written| optional_type(view, written))
+    };
     declared.next().is_some_and(is_optional) && declared.all(is_optional)
 }
 
 /// Whether the function of the file that a call names returns an `Option` or a `Result`.
 fn returns_optional(view: &View, call: u32) -> bool {
-    let called = view.field(call, "function").filter(|function| view.kind(*function) == "identifier");
-    let Some(name) = called.map(|function| view.text(function)) else { return false };
+    let called = view
+        .field(call, "function")
+        .filter(|function| view.kind(*function) == "identifier");
+    let Some(name) = called.map(|function| view.text(function)) else {
+        return false;
+    };
     let mut named = view.all().filter(|node| view.kind(*node) == "function_item");
     let item = named.find(|item| view.field(*item, "name").is_some_and(|other| view.text(other) == name));
-    item.and_then(|item| view.field(item, "return_type")).is_some_and(|written| optional_type(view, written))
+    item.and_then(|item| view.field(item, "return_type"))
+        .is_some_and(|written| optional_type(view, written))
 }
 
 /// Whether the value holds one element at most.
@@ -127,7 +145,9 @@ pub fn holds_one(view: &View, value: u32) -> bool {
             },
             "field_expression" => return optional_field(view, at),
             "call_expression" => {
-                let Some(on) = receiver(view, at) else { return returns_optional(view, at) };
+                let Some(on) = receiver(view, at) else {
+                    return returns_optional(view, at);
+                };
                 let name = callee(view, at).unwrap_or_default();
                 if PICKS.contains(&name) {
                     return true;

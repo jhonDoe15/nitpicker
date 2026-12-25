@@ -3,7 +3,10 @@ use crate::typescript::rules::support::view::{Node, Value};
 
 pub fn unwrapped(node: Node) -> Node {
     let mut node = node;
-    while matches!(node.kind(), "ChainExpression" | "TSNonNullExpression" | "TSAsExpression") {
+    while matches!(
+        node.kind(),
+        "ChainExpression" | "TSNonNullExpression" | "TSAsExpression"
+    ) {
         match node.node("expression") {
             Some(inner) => node = inner,
             None => break,
@@ -46,7 +49,11 @@ pub fn checked_operand(test: Node) -> Option<Node> {
         return inner.node("argument");
     }
     if inner.is("BinaryExpression") && matches!(inner.text("operator").as_deref(), Some("==" | "===" | "<=" | "<")) {
-        return if is_null_literal(inner.node("right")?) { inner.node("left") } else { None };
+        return if is_null_literal(inner.node("right")?) {
+            inner.node("left")
+        } else {
+            None
+        };
     }
     None
 }
@@ -63,22 +70,35 @@ pub fn asserted_operand(test: Node) -> Option<Node> {
 pub fn message_of(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned()).filter(|_| matches!(node.get("value"), Value::Text(..)));
+        return node
+            .text("value")
+            .map(|text| text.into_owned())
+            .filter(|_| matches!(node.get("value"), Value::Text(..)));
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         let quasi = node.nodes("quasis").into_iter().next()?;
-        let Value::Node(value) = quasi.get("value") else { return None };
+        let Value::Node(value) = quasi.get("value") else {
+            return None;
+        };
         return node.view.at(value).text("cooked").map(|text| text.into_owned());
     }
     None
 }
 
 pub fn thrown_message(statement: Node) -> Option<String> {
-    let body = if statement.is("BlockStatement") { statement.nodes("body") } else { vec![statement] };
+    let body = if statement.is("BlockStatement") {
+        statement.nodes("body")
+    } else {
+        vec![statement]
+    };
     let [only] = body[..] else { return None };
     if !only.is("ThrowStatement") {
         return None;
     }
     let thrown = only.node("argument")?;
-    if thrown.is("NewExpression") { message_of(thrown.list("arguments").into_iter().next().flatten()) } else { None }
+    if thrown.is("NewExpression") {
+        message_of(thrown.list("arguments").into_iter().next().flatten())
+    } else {
+        None
+    }
 }

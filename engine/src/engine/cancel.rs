@@ -13,7 +13,10 @@ thread_local! {
 
 impl Wanted {
     pub fn until(caller_gone: impl Fn() -> bool + Send + 'static) -> Arc<Wanted> {
-        Arc::new(Wanted { ended: AtomicBool::new(false), caller_gone: Mutex::new(Box::new(caller_gone)) })
+        Arc::new(Wanted {
+            ended: AtomicBool::new(false),
+            caller_gone: Mutex::new(Box::new(caller_gone)),
+        })
     }
 
     pub fn ended(&self) -> bool {
@@ -21,7 +24,10 @@ impl Wanted {
     }
 
     pub fn ask(&self) -> bool {
-        let caller_gone = self.caller_gone.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let caller_gone = self
+            .caller_gone
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !self.ended() && caller_gone() {
             self.ended.store(true, Ordering::Relaxed);
         }

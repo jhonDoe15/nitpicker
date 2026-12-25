@@ -28,7 +28,10 @@ impl LineTable {
             }
             index += 1;
         }
-        LineTable { starts, wide: std::sync::OnceLock::new() }
+        LineTable {
+            starts,
+            wide: std::sync::OnceLock::new(),
+        }
     }
     /// 1-based line of a byte offset.
     pub fn line(&self, offset: u32) -> u32 {
@@ -45,9 +48,16 @@ impl LineTable {
 
     /// The UTF-16 index of a byte offset of `text`, the text the table was made of.
     pub fn utf16_index(&self, text: &str, offset: u32) -> u32 {
-        assert!(text.is_char_boundary(offset as usize), "offset {offset} is not at a character");
+        assert!(
+            text.is_char_boundary(offset as usize),
+            "offset {offset} is not at a character"
+        );
         let wide = self.wide.get_or_init(|| wide_characters(text));
-        offset - wide.partition_point(|(end, _)| *end <= offset).checked_sub(1).map_or(0, |found| wide[found].1)
+        offset
+            - wide
+                .partition_point(|(end, _)| *end <= offset)
+                .checked_sub(1)
+                .map_or(0, |found| wide[found].1)
     }
 }
 
@@ -75,9 +85,16 @@ mod tests {
         let text = "a\u{e9}b\r\n\u{1f600}x\u{2028}\u{4e2d}y\u{f0000}z\n\u{e9}\u{e9}q";
         let lines = LineTable::of(text);
         for (offset, _) in text.char_indices() {
-            assert_eq!(lines.column_utf16(text, offset as u32), counted(&lines, text, offset), "{offset}");
+            assert_eq!(
+                lines.column_utf16(text, offset as u32),
+                counted(&lines, text, offset),
+                "{offset}"
+            );
         }
-        assert_eq!(lines.column_utf16(text, text.len() as u32), counted(&lines, text, text.len()));
+        assert_eq!(
+            lines.column_utf16(text, text.len() as u32),
+            counted(&lines, text, text.len())
+        );
     }
 
     #[test]

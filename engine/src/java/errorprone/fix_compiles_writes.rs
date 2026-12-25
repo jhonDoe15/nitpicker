@@ -14,10 +14,16 @@ fn own_field(context: &Context, target: Node, name: &str) -> bool {
                 && !context.resolver.surely_pattern(target, name)
         }
         "field_access" => {
-            target.child_by_field_name("object").is_some_and(|object| object.kind() == "this")
-                && target.child_by_field_name("field").is_some_and(|field| context.text(field) == name)
+            target
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "this")
+                && target
+                    .child_by_field_name("field")
+                    .is_some_and(|field| context.text(field) == name)
         }
-        "parenthesized_expression" => target.named_child(0).is_some_and(|inner| own_field(context, inner, name)),
+        "parenthesized_expression" => target
+            .named_child(0)
+            .is_some_and(|inner| own_field(context, inner, name)),
         _ => false,
     }
 }
@@ -29,10 +35,21 @@ pub fn refers(context: &Context, identifier: Node, name: &str) -> bool {
         return false;
     }
     match crate::engine::source::parent(identifier) {
-        Some(up) if up.kind() == "field_access" && up.child_by_field_name("field").is_some_and(|field| field.id() == identifier.id()) => {
+        Some(up)
+            if up.kind() == "field_access"
+                && up
+                    .child_by_field_name("field")
+                    .is_some_and(|field| field.id() == identifier.id()) =>
+        {
             own_field(context, up, name)
         }
-        Some(up) if up.child_by_field_name("name").is_some_and(|named| named.id() == identifier.id()) => false,
+        Some(up)
+            if up
+                .child_by_field_name("name")
+                .is_some_and(|named| named.id() == identifier.id()) =>
+        {
+            false
+        }
         _ => own_field(context, identifier, name),
     }
 }
@@ -42,8 +59,12 @@ pub fn assigns(context: &Context, statement: Node, name: &str) -> bool {
     statement.kind() == "expression_statement"
         && statement.named_child(0).is_some_and(|expression| {
             expression.kind() == "assignment_expression"
-                && expression.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=")
-                && expression.child_by_field_name("left").is_some_and(|left| own_field(context, left, name))
+                && expression
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=")
+                && expression
+                    .child_by_field_name("left")
+                    .is_some_and(|left| own_field(context, left, name))
         })
 }
 
@@ -53,7 +74,9 @@ pub fn writes(context: &Context, node: Node, name: &str) -> bool {
     let mut found = false;
     let mut nested = Vec::new();
     walk(node, |part| {
-        if part.id() != node.id() && (part.kind() == "class_body" || crate::java::types::scope::TYPE_DECLARATIONS.contains(&part.kind())) {
+        if part.id() != node.id()
+            && (part.kind() == "class_body" || crate::java::types::scope::TYPE_DECLARATIONS.contains(&part.kind()))
+        {
             nested.push(part.byte_range());
         }
         let target = match part.kind() {
@@ -89,7 +112,9 @@ pub fn mentioned_directly(context: &Context, node: Node, name: &str) -> bool {
 /// `WellKnownMutability` knows to be mutable.
 pub fn known_mutable(context: &Context, field: Node, declarator: Node) -> Option<String> {
     let kind = context.resolver.declared_type(field, Some(declarator))?;
-    let crate::java::types::model::Type::Class(name, _) = &kind else { return None };
+    let crate::java::types::model::Type::Class(name, _) = &kind else {
+        return None;
+    };
     if !MUTABLE.contains(&name.as_str()) {
         return None;
     }

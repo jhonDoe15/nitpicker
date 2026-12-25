@@ -30,20 +30,36 @@ impl Walk<'_, '_> {
     fn of_tuple(&mut self, node: u32, tuple: u32, is_answer: bool) -> Value {
         let view = self.view;
         let parts = self.each(tuple);
-        if parts.iter().any(|part| matches!(part.what, What::Failed | What::Reason | What::Raised) && part.due) {
+        if parts
+            .iter()
+            .any(|part| matches!(part.what, What::Failed | What::Reason | What::Raised) && part.due)
+        {
             self.keeps();
         }
         if self.state.is_over {
             return OTHER;
         }
-        let arms = view.field(node, "body").map(|body| view.children(body).to_vec()).unwrap_or_default();
-        let (left, open): (Vec<u32>, Vec<u32>) = arms
-            .into_iter()
-            .partition(|arm| view.field(*arm, "pattern").is_some_and(|pattern| excludes(view, pattern, &parts)));
-        let because = if open.len() == 1 && !left.is_empty() { Some(node) } else { self.state.because };
-        left.iter().filter_map(|arm| view.field(*arm, "value")).for_each(|side| self.skips(side));
+        let arms = view
+            .field(node, "body")
+            .map(|body| view.children(body).to_vec())
+            .unwrap_or_default();
+        let (left, open): (Vec<u32>, Vec<u32>) = arms.into_iter().partition(|arm| {
+            view.field(*arm, "pattern")
+                .is_some_and(|pattern| excludes(view, pattern, &parts))
+        });
+        let because = if open.len() == 1 && !left.is_empty() {
+            Some(node)
+        } else {
+            self.state.because
+        };
+        left.iter()
+            .filter_map(|arm| view.field(*arm, "value"))
+            .for_each(|side| self.skips(side));
         let of = |arm: u32| {
-            let names = view.field(arm, "pattern").map(|pattern| given(view, pattern, OTHER)).unwrap_or_default();
+            let names = view
+                .field(arm, "pattern")
+                .map(|pattern| given(view, pattern, OTHER))
+                .unwrap_or_default();
             (view.field(arm, "value"), because, names)
         };
         self.fork(open.into_iter().map(of).collect(), is_answer)
@@ -63,14 +79,19 @@ impl Walk<'_, '_> {
             self.keeps();
             return OTHER;
         }
-        let arms = view.field(node, "body").map(|body| view.children(body).to_vec()).unwrap_or_default();
+        let arms = view
+            .field(node, "body")
+            .map(|body| view.children(body).to_vec())
+            .unwrap_or_default();
         if value.is(What::Failed) && self.tells_failures_apart(&arms) {
             self.keeps();
             return OTHER;
         }
         let (mut sides, mut left, mut is_settled) = (Vec::new(), Vec::new(), false);
         for arm in arms {
-            let Some(pattern) = view.field(arm, "pattern") else { continue };
+            let Some(pattern) = view.field(arm, "pattern") else {
+                continue;
+            };
             let names = given(view, pattern, value);
             let is_asked = view.field(pattern, "condition").is_some_and(|guard| {
                 let reason = |(name, held): &(String, Value)| {
@@ -83,7 +104,11 @@ impl Walk<'_, '_> {
                 self.keeps();
                 return OTHER;
             }
-            let found = if is_settled { Fits::No } else { fits(view, pattern, value) };
+            let found = if is_settled {
+                Fits::No
+            } else {
+                fits(view, pattern, value)
+            };
             if found == Fits::No {
                 left.extend(view.field(arm, "value"));
                 continue;

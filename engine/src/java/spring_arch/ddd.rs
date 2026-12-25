@@ -3,7 +3,7 @@
 //! entity of another aggregate) and `ddd-value-object-reference` (a value object holds an identifiable type).
 use super::signature::JType;
 use super::world::{self, ACC_ANNOTATION, ACC_STATIC, ACC_SYNTHETIC};
-use super::{add, Classes, Found};
+use super::{Classes, Found, add};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 const AGGREGATE_REFERENCE: &str = "ddd-aggregate-reference";
@@ -30,19 +30,25 @@ struct Model<'a> {
 
 impl Model<'_> {
     fn is_root(&self, name: &str) -> bool {
-        (self.classes.assignable(name, ROOT_TYPE) && name != ROOT_TYPE) || self.classes.meta_annotated(name, ROOT_ANNOTATION)
+        (self.classes.assignable(name, ROOT_TYPE) && name != ROOT_TYPE)
+            || self.classes.meta_annotated(name, ROOT_ANNOTATION)
     }
 
     fn is_identifiable(&self, name: &str) -> bool {
-        self.is_root(name) || (self.classes.assignable(name, ENTITY_TYPE) && name != ENTITY_TYPE) || self.classes.meta_annotated(name, ENTITY_ANNOTATION)
+        self.is_root(name)
+            || (self.classes.assignable(name, ENTITY_TYPE) && name != ENTITY_TYPE)
+            || self.classes.meta_annotated(name, ENTITY_ANNOTATION)
     }
 
     fn same_aggregate(&self, aggregates: &BTreeSet<String>, root: &str) -> bool {
-        aggregates.iter().any(|aggregate| self.classes.assignable(root, aggregate) || self.classes.assignable(aggregate, root))
+        aggregates
+            .iter()
+            .any(|aggregate| self.classes.assignable(root, aggregate) || self.classes.assignable(aggregate, root))
     }
 
     fn held_types(&self, name: &str) -> Vec<String> {
-        let own = |found: &str| self.roots.contains(found) || self.owners.contains_key(found) || self.values.contains(found);
+        let own =
+            |found: &str| self.roots.contains(found) || self.owners.contains_key(found) || self.values.contains(found);
         held_types(self.classes, name, &own)
     }
 
@@ -63,7 +69,13 @@ impl Model<'_> {
 }
 
 pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
-    let mut model = Model { classes, roots: BTreeSet::new(), owners: HashMap::new(), annotated: HashSet::new(), values: BTreeSet::new() };
+    let mut model = Model {
+        classes,
+        roots: BTreeSet::new(),
+        owners: HashMap::new(),
+        annotated: HashSet::new(),
+        values: BTreeSet::new(),
+    };
     for (name, class) in &classes.main {
         if class.access & ACC_ANNOTATION != 0 {
             continue;
@@ -86,8 +98,17 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
         model.collect_held(&root, &root, &mut HashSet::new());
     }
     model.owners.retain(|_, owners| !owners.is_empty());
-    let mut members: Vec<(String, BTreeSet<String>)> = model.roots.iter().map(|root| (root.clone(), BTreeSet::from([root.clone()]))).collect();
-    members.extend(model.owners.iter().map(|(entity, owners)| (entity.clone(), owners.clone())));
+    let mut members: Vec<(String, BTreeSet<String>)> = model
+        .roots
+        .iter()
+        .map(|root| (root.clone(), BTreeSet::from([root.clone()])))
+        .collect();
+    members.extend(
+        model
+            .owners
+            .iter()
+            .map(|(entity, owners)| (entity.clone(), owners.clone())),
+    );
     for (member, aggregates) in &members {
         for held in model.held_types(member).iter().filter(|held| *held != member) {
             if model.is_root(held) {
@@ -96,13 +117,23 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
                 }
                 continue;
             }
-            for owner in model.owners.get(held).into_iter().flatten().filter(|owner| !model.same_aggregate(aggregates, owner)) {
+            for owner in model
+                .owners
+                .get(held)
+                .into_iter()
+                .flatten()
+                .filter(|owner| !model.same_aggregate(aggregates, owner))
+            {
                 add(sink, classes, FOREIGN_ENTITY, member, &format!("{owner}:{held}"));
             }
         }
     }
     for value in &model.values {
-        for target in model.held_types(value).into_iter().filter(|target| model.is_identifiable(target)) {
+        for target in model
+            .held_types(value)
+            .into_iter()
+            .filter(|target| model.is_identifiable(target))
+        {
             add(sink, classes, VALUE_REFERENCE, value, &target);
         }
     }
@@ -110,13 +141,24 @@ pub fn check(classes: &Classes, sink: &mut Vec<Found>) {
 
 /// `DddModel.argumentOf`: the class a type gives as the first type argument of `target` along its supertypes
 /// (interfaces first), following type variables bound on the way. None for a wildcard or an unbound variable.
-fn argument_of(classes: &Classes, name: &str, target: &str, bindings: &HashMap<String, JType>, visited: &mut HashSet<String>) -> Option<String> {
+fn argument_of(
+    classes: &Classes,
+    name: &str,
+    target: &str,
+    bindings: &HashMap<String, JType>,
+    visited: &mut HashSet<String>,
+) -> Option<String> {
     if !visited.insert(name.to_string()) {
         return None;
     }
-    let supertypes = classes.generic_interfaces(name).into_iter().chain(classes.generic_superclass(name));
+    let supertypes = classes
+        .generic_interfaces(name)
+        .into_iter()
+        .chain(classes.generic_superclass(name));
     for supertype in supertypes {
-        let JType::Class(raw, written) = &supertype else { continue };
+        let JType::Class(raw, written) = &supertype else {
+            continue;
+        };
         let arguments: Vec<Option<JType>> = written
             .iter()
             .map(|argument| match argument {
@@ -132,8 +174,11 @@ fn argument_of(classes: &Classes, name: &str, target: &str, bindings: &HashMap<S
             };
         }
         let parameters = classes.type_parameters(raw);
-        let next: HashMap<String, JType> =
-            parameters.iter().zip(&arguments).filter_map(|((parameter, _), argument)| Some((parameter.clone(), argument.clone()?))).collect();
+        let next: HashMap<String, JType> = parameters
+            .iter()
+            .zip(&arguments)
+            .filter_map(|((parameter, _), argument)| Some((parameter.clone(), argument.clone()?)))
+            .collect();
         if let Some(found) = argument_of(classes, raw, target, &next, visited) {
             return Some(found);
         }
@@ -151,19 +196,33 @@ fn held_types(classes: &Classes, name: &str, checked_on_its_own: &dyn Fn(&str) -
     while visited.insert(current.clone()) && (current == name || !checked_on_its_own(&current)) {
         if let Some(class) = classes.class(&current) {
             for field in &class.fields {
-                if field.access & (ACC_STATIC | ACC_SYNTHETIC) == 0 && !classes.meta_in(&field.annotations, ASSOCIATION_ANNOTATION) {
-                    collect(classes, &current, &world::field_type(field), &bindings, &mut held, &mut HashSet::new());
+                if field.access & (ACC_STATIC | ACC_SYNTHETIC) == 0
+                    && !classes.meta_in(&field.annotations, ASSOCIATION_ANNOTATION)
+                {
+                    collect(
+                        classes,
+                        &current,
+                        &world::field_type(field),
+                        &bindings,
+                        &mut held,
+                        &mut HashSet::new(),
+                    );
                 }
             }
         }
-        let Some(JType::Class(raw, arguments)) = classes.generic_superclass(&current) else { break };
+        let Some(JType::Class(raw, arguments)) = classes.generic_superclass(&current) else {
+            break;
+        };
         let parameters = classes.type_parameters(&raw);
         bindings = parameters
             .iter()
             .zip(arguments)
             .map(|((parameter, _), argument)| {
                 let bound = match &argument {
-                    JType::Variable(variable) => bindings.get(variable).cloned().unwrap_or_else(|| tagged(&argument, &current)),
+                    JType::Variable(variable) => bindings
+                        .get(variable)
+                        .cloned()
+                        .unwrap_or_else(|| tagged(&argument, &current)),
                     _ => tagged(&argument, &current),
                 };
                 (parameter.clone(), bound)
@@ -180,7 +239,10 @@ fn held_types(classes: &Classes, name: &str, checked_on_its_own: &dyn Fn(&str) -
 fn tagged(kind: &JType, declaring: &str) -> JType {
     match kind {
         JType::Variable(variable) if !variable.contains('@') => JType::Variable(format!("{variable}@{declaring}")),
-        JType::Class(name, arguments) => JType::Class(name.clone(), arguments.iter().map(|argument| tagged(argument, declaring)).collect()),
+        JType::Class(name, arguments) => JType::Class(
+            name.clone(),
+            arguments.iter().map(|argument| tagged(argument, declaring)).collect(),
+        ),
         JType::Array(component) => JType::Array(Box::new(tagged(component, declaring))),
         JType::Wildcard(upper, lower) => JType::Wildcard(
             upper.iter().map(|bound| tagged(bound, declaring)).collect(),
@@ -192,7 +254,14 @@ fn tagged(kind: &JType, declaring: &str) -> JType {
 
 /// `HeldTypes.collect`. Variables are looked up by name, as ArchUnit does; one that a subclass passed on unbound
 /// keeps its declaring class after an `@` for its bounds.
-fn collect(classes: &Classes, declaring: &str, kind: &JType, bindings: &HashMap<String, JType>, sink: &mut Vec<String>, seen: &mut HashSet<String>) {
+fn collect(
+    classes: &Classes,
+    declaring: &str,
+    kind: &JType,
+    bindings: &HashMap<String, JType>,
+    sink: &mut Vec<String>,
+    seen: &mut HashSet<String>,
+) {
     match kind {
         JType::Primitive(_) => {}
         JType::Wildcard(upper, lower) => {

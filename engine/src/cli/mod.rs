@@ -18,7 +18,10 @@ pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
             std::process::exit(args::USAGE);
         }
         Some("--help" | "-h" | "help") => {
-            match args.get(1).map(|name| help::command(name).unwrap_or_else(|| unknown_command(name))) {
+            match args
+                .get(1)
+                .map(|name| help::command(name).unwrap_or_else(|| unknown_command(name)))
+            {
                 Some(command) => print!("{}", help::of(command)),
                 None => print!("{}", help::overview()),
             }
@@ -47,7 +50,10 @@ pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
 fn leading_settings(args: &[String]) -> usize {
     let mut at = 0;
     while let Some(arg) = args.get(at) {
-        let takes_value = match crate::engine::settings::SETTINGS.iter().find(|setting| setting.flag == arg) {
+        let takes_value = match crate::engine::settings::SETTINGS
+            .iter()
+            .find(|setting| setting.flag == arg)
+        {
             Some(setting) => setting.value.is_some(),
             None if arg == "--debug" || arg == "--run" => true,
             None => return at,
@@ -64,5 +70,7 @@ fn looks_like_command(word: &str) -> bool {
 }
 
 fn unknown_command(name: &str) -> ! {
-    fail(&format!("unknown command {name} (`nitpicker-engine --help` lists the commands)"))
+    fail(&format!(
+        "unknown command {name} (`nitpicker-engine --help` lists the commands)"
+    ))
 }

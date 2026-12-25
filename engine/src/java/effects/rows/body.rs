@@ -68,7 +68,9 @@ pub fn inspect(
         if index >= flow.len() {
             break;
         }
-        let Some(call) = flow.call(index).filter(|call| !tolerated(program, call)) else { continue };
+        let Some(call) = flow.call(index).filter(|call| !tolerated(program, call)) else {
+            continue;
+        };
         let receiver = flow.receiver(index);
         let setter = accessor(&call.name, &["set"])
             && receiver.is_some()

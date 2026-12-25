@@ -65,7 +65,10 @@ impl<'b> Run<'_, 'b> {
                     Some(init) => drop(init.as_expression().map(|init| self.value(init))),
                     None => {}
                 }
-                let test = looped.test.as_ref().map_or_else(Value::unknown, |test| self.value(test));
+                let test = looped
+                    .test
+                    .as_ref()
+                    .map_or_else(Value::unknown, |test| self.value(test));
                 if test.own && test.truth() == Some(false) {
                     self.skip(looped.span, looped.span);
                     return Flow::Next;
@@ -98,7 +101,10 @@ impl<'b> Run<'_, 'b> {
             self.note(What::Claimed, start);
         }
         let stands_in = value.own || self.because || self.is_clause || (self.is_after_clause && self.ways.is_empty());
-        let value = Value { own: stands_in, ..value };
+        let value = Value {
+            own: stands_in,
+            ..value
+        };
         if let Some(empty) = value.own_empty().cloned() {
             self.note(What::Returned(empty), start);
         }
@@ -184,12 +190,20 @@ impl<'b> Run<'_, 'b> {
     fn written(&self, block: Span) -> impl Iterator<Item = (SymbolId, u32)> {
         let nodes = self.nodes;
         nodes.within(block).filter_map(|(id, kind)| {
-            let AstKind::IdentifierReference(name) = kind else { return None };
+            let AstKind::IdentifierReference(name) = kind else {
+                return None;
+            };
             let scoping = nodes.semantic.scoping();
-            let is_set = name.reference_id.get().is_some_and(|id| scoping.get_reference(id).is_write());
+            let is_set = name
+                .reference_id
+                .get()
+                .is_some_and(|id| scoping.get_reference(id).is_write());
             let mut above = nodes.semantic.nodes().ancestors(id).map(|above| above.kind());
             let line = above.find(|kind| matches!(kind, AstKind::ExpressionStatement(_)))?;
-            nodes.symbol(name).filter(|_| is_set).map(|symbol| (symbol, line.span().end))
+            nodes
+                .symbol(name)
+                .filter(|_| is_set)
+                .map(|symbol| (symbol, line.span().end))
         })
     }
 
@@ -197,16 +211,25 @@ impl<'b> Run<'_, 'b> {
     /// What it has set before that read keeps its value.
     fn fails(&mut self, block: Span, read: Span) {
         self.has_failed = true;
-        let done: Vec<SymbolId> =
-            self.written(block).filter(|(_, end)| *end <= read.start).map(|(name, _)| name).collect();
+        let done: Vec<SymbolId> = self
+            .written(block)
+            .filter(|(_, end)| *end <= read.start)
+            .map(|(name, _)| name)
+            .collect();
         let filled: Vec<SymbolId> = self
             .nodes
             .within(block)
             .filter_map(|(_, kind)| match kind {
                 AstKind::IdentifierReference(name) => {
                     let scoping = self.nodes.semantic.scoping();
-                    let is_set = name.reference_id.get().is_some_and(|id| scoping.get_reference(id).is_write());
-                    let is_filled = self.nodes.text(Span::new(name.span.end, block.end)).starts_with(".push(");
+                    let is_set = name
+                        .reference_id
+                        .get()
+                        .is_some_and(|id| scoping.get_reference(id).is_write());
+                    let is_filled = self
+                        .nodes
+                        .text(Span::new(name.span.end, block.end))
+                        .starts_with(".push(");
                     self.nodes.symbol(name).filter(|_| is_set || is_filled)
                 }
                 _ => None,

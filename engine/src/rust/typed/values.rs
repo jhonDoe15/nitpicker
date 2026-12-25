@@ -6,8 +6,17 @@ use crate::rust::crates::Model;
 use tree_sitter::Node;
 
 const OPENS: &[&str] = &["unwrap", "expect", "unwrap_or_default"];
-const KEEPS: &[&str] =
-    &["as_ref", "as_mut", "as_deref", "as_deref_mut", "clone", "cloned", "copied", "borrow", "to_owned"];
+const KEEPS: &[&str] = &[
+    "as_ref",
+    "as_mut",
+    "as_deref",
+    "as_deref_mut",
+    "clone",
+    "cloned",
+    "copied",
+    "borrow",
+    "to_owned",
+];
 const STEPS: usize = 64;
 
 pub struct Values<'r, 'f> {
@@ -28,7 +37,12 @@ pub fn first(node: Node) -> Option<Node> {
 
 impl<'r, 'f> Values<'r, 'f> {
     pub fn new(file: &'f SourceFile, model: &'r Model<'f>, project: &'r Project) -> Self {
-        Values { file, model, project, scopes: Scopes::default() }
+        Values {
+            file,
+            model,
+            project,
+            scopes: Scopes::default(),
+        }
     }
 
     pub fn of(&self, node: Node<'f>) -> Option<Held> {
@@ -55,11 +69,19 @@ impl<'r, 'f> Values<'r, 'f> {
     }
 
     pub fn path(&self, node: Node<'f>) -> Option<String> {
-        if self.declared_nearby(node) { None } else { self.model.resolve(node) }
+        if self.declared_nearby(node) {
+            None
+        } else {
+            self.model.resolve(node)
+        }
     }
 
     pub fn kind(&self, node: Node<'f>) -> Option<String> {
-        if self.declared_nearby(node) { None } else { self.model.resolve_type(node, self.file.text_of(node)) }
+        if self.declared_nearby(node) {
+            None
+        } else {
+            self.model.resolve_type(node, self.file.text_of(node))
+        }
     }
 
     fn read(&self, node: Node<'f>, steps: usize) -> Option<Held> {
@@ -75,9 +97,9 @@ impl<'r, 'f> Values<'r, 'f> {
             "reference_expression" => self.read(node.child_by_field_name("value")?, steps),
             "try_expression" => open(self.read(first(node)?, steps)?),
             "parenthesized_expression" | "await_expression" => self.read(first(node)?, steps),
-            "unary_expression" if self.file.text_of(node).starts_with('*') => {
-                self.read(first(node)?, steps).filter(|held| !self.project.reads_through(held))
-            }
+            "unary_expression" if self.file.text_of(node).starts_with('*') => self
+                .read(first(node)?, steps)
+                .filter(|held| !self.project.reads_through(held)),
             "struct_expression" => self.typed(node.child_by_field_name("name")?),
             _ => None,
         }

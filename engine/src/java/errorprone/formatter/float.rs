@@ -55,6 +55,12 @@ pub fn general_two_digits(power: i32) -> String {
         0 => format!("{}.{}", &text[..1], &text[1..]),
         1 => text,
         -4..=-1 => format!("0.{}{text}", "0".repeat((-exponent - 1) as usize)),
-        _ => format!("{}.{}e{}{:02}", &text[..1], &text[1..], if exponent < 0 { '-' } else { '+' }, exponent.abs()),
+        _ => format!(
+            "{}.{}e{}{:02}",
+            &text[..1],
+            &text[1..],
+            if exponent < 0 { '-' } else { '+' },
+            exponent.abs()
+        ),
     }
 }

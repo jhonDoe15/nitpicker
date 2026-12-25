@@ -22,7 +22,11 @@ impl Reader<'_> {
                 break;
             }
             let (body, comment) = plain_body(line.text, true)?;
-            folded += &if blanks == 0 { " ".to_string() } else { "\n".repeat(blanks) };
+            folded += &if blanks == 0 {
+                " ".to_string()
+            } else {
+                "\n".repeat(blanks)
+            };
             folded += body;
             blanks = 0;
             ended = comment;

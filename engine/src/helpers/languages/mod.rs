@@ -17,7 +17,11 @@ pub struct Listing<'a> {
 type Read = Result<Source, String>;
 
 pub fn sources(project: &Path, language: &str, names: &[String], modules: &Modules) -> Index {
-    let listing = Listing { project, files: names.iter().map(String::as_str).collect(), modules };
+    let listing = Listing {
+        project,
+        files: names.iter().map(String::as_str).collect(),
+        modules,
+    };
     let read: Vec<(&String, Read)> = names
         .par_iter()
         .map(|name| {
@@ -33,11 +37,17 @@ pub fn sources(project: &Path, language: &str, names: &[String], modules: &Modul
             (name, source)
         })
         .collect();
-    let mut index = Index { language: language.to_string(), sources: Vec::new(), hand_backs: Vec::new() };
+    let mut index = Index {
+        language: language.to_string(),
+        sources: Vec::new(),
+        hand_backs: Vec::new(),
+    };
     for (name, source) in read {
         match source {
             Ok(source) => index.sources.push(source),
-            Err(reason) => index.hand_backs.push(report::fact_hand_back(name, Reason::Unparsed, Some(&reason))),
+            Err(reason) => index
+                .hand_backs
+                .push(report::fact_hand_back(name, Reason::Unparsed, Some(&reason))),
         }
     }
     if language == "java" {

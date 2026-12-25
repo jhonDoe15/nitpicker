@@ -43,8 +43,11 @@ pub(super) fn issues_in(dir: &Path, analysed: &Analysed, config: &Value) -> Resu
         }
         let imports = reader.imports(path, &found.named)?;
         for import in &imports.packages {
-            let reference =
-                Reference { specifier: &import.specifier, type_only: import.type_only, resolved: import.resolved };
+            let reference = Reference {
+                specifier: &import.specifier,
+                type_only: import.type_only,
+                resolved: import.resolved,
+            };
             if !deputy.is_listed(&import.package, &reference) {
                 issues.add(Issue::at(Kind::Unlisted, &file, &import.package, import.place))?;
             }

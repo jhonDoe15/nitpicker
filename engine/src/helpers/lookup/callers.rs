@@ -11,7 +11,11 @@ fn joins(letter: char) -> bool {
 }
 
 fn word_before(text: &str) -> &str {
-    let start = text.char_indices().rev().take_while(|(_, letter)| joins(*letter)).last();
+    let start = text
+        .char_indices()
+        .rev()
+        .take_while(|(_, letter)| joins(*letter))
+        .last();
     start.map_or("", |(at, _)| &text[at..])
 }
 
@@ -28,7 +32,8 @@ fn calls(text: &str, qualified: bool) -> impl Iterator<Item = String> {
 }
 
 fn mentions(text: &str, call: &str) -> bool {
-    text.match_indices(call).any(|(at, _)| !text[..at].chars().next_back().is_some_and(joins))
+    text.match_indices(call)
+        .any(|(at, _)| !text[..at].chars().next_back().is_some_and(joins))
 }
 
 impl<'i> Callers<'i> {
@@ -39,14 +44,20 @@ impl<'i> Callers<'i> {
                 "typescript" => source.origins.values().cloned().collect(),
                 language => calls(&source.text, language == "java").collect(),
             };
-            found.into_iter().for_each(|one| spelled.entry(one).or_default().push(at));
+            found
+                .into_iter()
+                .for_each(|one| spelled.entry(one).or_default().push(at));
         }
         Callers { index, spelled }
     }
 
     fn spellings(&self, row: &Row) -> Vec<String> {
         match (self.index.language.as_str(), &row.owner) {
-            ("typescript", _) => row.exported_as.iter().map(|name| format!("{}#{name}", row.file)).collect(),
+            ("typescript", _) => row
+                .exported_as
+                .iter()
+                .map(|name| format!("{}#{name}", row.file))
+                .collect(),
             ("java", Some(owner)) => vec![format!("{}.{}", owner.rsplit('.').next().unwrap_or(owner), row.name)],
             _ => vec![row.name.clone()],
         }
@@ -59,11 +70,17 @@ impl<'i> Callers<'i> {
         }
         let call = format!("{spelled}(");
         let sources = self.index.sources.iter().enumerate();
-        sources.filter(|(_, source)| mentions(&source.text, &call)).map(|(at, _)| at).collect()
+        sources
+            .filter(|(_, source)| mentions(&source.text, &call))
+            .map(|(at, _)| at)
+            .collect()
     }
 
     pub fn of(&self, row: &Row) -> usize {
         let found: HashSet<usize> = self.spellings(row).iter().flat_map(|one| self.holding(one)).collect();
-        found.into_iter().filter(|at| self.index.sources[*at].file != row.file).count()
+        found
+            .into_iter()
+            .filter(|at| self.index.sources[*at].file != row.file)
+            .count()
     }
 }

@@ -81,7 +81,13 @@ impl Tree {
     pub fn open(&mut self, kind: Kind, span: Range<usize>) {
         let at = self.parts.len();
         let parent = self.open.last().copied().unwrap_or(at);
-        self.parts.push(Part { kind, from: span.start, to: span.end, parent, after: at + 1 });
+        self.parts.push(Part {
+            kind,
+            from: span.start,
+            to: span.end,
+            parent,
+            after: at + 1,
+        });
         self.open.push(at);
     }
 
@@ -123,7 +129,9 @@ impl Tree {
     pub fn children(&self, at: At) -> impl Iterator<Item = At> + '_ {
         let end = self.parts[at].after;
         let first = Some(at + 1).filter(|next| *next < end);
-        std::iter::successors(first, move |next| Some(self.parts[*next].after).filter(|next| *next < end))
+        std::iter::successors(first, move |next| {
+            Some(self.parts[*next].after).filter(|next| *next < end)
+        })
     }
 
     pub fn child(&self, at: At, number: usize) -> Option<At> {

@@ -27,20 +27,28 @@ pub fn of(unit: &Unit, flow: &Flow, site: &Site) -> u8 {
         let handed = site.how == How::Parameter;
         origin.kind != Kind::Field || handed || origin.node != strip(site.of).id() || !right_away(unit, site.of)
     };
-    if high && !caught(unit, site.at) && !super::ends::thrown_only(unit, site.at) { 1 } else { 2 }
+    if high && !caught(unit, site.at) && !super::ends::thrown_only(unit, site.at) {
+        1
+    } else {
+        2
+    }
 }
 
 /// Whether the dereference of a value comes right after the value is read.
 fn right_away(unit: &Unit, of: Node) -> bool {
     let mut value = of;
-    while let Some(above) = parent(value).filter(|above| matches!(above.kind(), "parenthesized_expression" | "cast_expression")) {
+    while let Some(above) =
+        parent(value).filter(|above| matches!(above.kind(), "parenthesized_expression" | "cast_expression"))
+    {
         value = above;
     }
     let Some(above) = parent(value) else { return true };
     match above.kind() {
-        "method_invocation" => above
-            .child_by_field_name("arguments")
-            .is_none_or(|arguments| !children(arguments).iter().any(|part| part.is_named() && !part.kind().ends_with("comment"))),
+        "method_invocation" => above.child_by_field_name("arguments").is_none_or(|arguments| {
+            !children(arguments)
+                .iter()
+                .any(|part| part.is_named() && !part.kind().ends_with("comment"))
+        }),
         "field_access" => !parent(above).is_some_and(|holder| {
             holder.kind() == "assignment_expression" && holder.child_by_field_name("left") == Some(above)
         }),
@@ -54,16 +62,22 @@ fn right_away(unit: &Unit, of: Node) -> bool {
 /// innermost `try` is one with resources or one with only a `finally`.
 pub fn caught(unit: &Unit, node: Node) -> bool {
     let finally = |statement: Node| {
-        let clause = children(statement).into_iter().find(|part| part.kind() == "finally_clause");
+        let clause = children(statement)
+            .into_iter()
+            .find(|part| part.kind() == "finally_clause");
         let mut calls = false;
         if let Some(clause) = clause {
-            crate::engine::source::walk(clause, |part| calls |= matches!(part.kind(), "method_invocation" | "object_creation_expression"));
+            crate::engine::source::walk(clause, |part| {
+                calls |= matches!(part.kind(), "method_invocation" | "object_creation_expression")
+            });
         }
         calls
     };
     let tested = super::ends::tested(node);
     for (index, (statement, clauses)) in tries(node).into_iter().enumerate() {
-        if clauses.iter().any(|clause| catches(unit, *clause, CATCHING)) || statement.kind() == "try_with_resources_statement" {
+        if clauses.iter().any(|clause| catches(unit, *clause, CATCHING))
+            || statement.kind() == "try_with_resources_statement"
+        {
             return true;
         }
         if index == 0 && clauses.is_empty() && !tested && finally(statement) {
@@ -88,7 +102,11 @@ fn in_finally(node: Node) -> bool {
 
 /// Whether the node runs in the body of a `try` with a `catch` of `NullPointerException` itself.
 pub fn swallowed(unit: &Unit, node: Node) -> bool {
-    tries(node).iter().any(|(_, clauses)| clauses.iter().any(|clause| catches(unit, *clause, &["NullPointerException"])))
+    tries(node).iter().any(|(_, clauses)| {
+        clauses
+            .iter()
+            .any(|clause| catches(unit, *clause, &["NullPointerException"]))
+    })
 }
 
 /// The `try` statements whose body the node runs in, innermost first, with their `catch` clauses.
@@ -96,10 +114,21 @@ fn tries(node: Node) -> Vec<(Node, Vec<Node>)> {
     let mut found = Vec::new();
     let mut inner = node;
     while let Some(above) = parent(inner) {
-        if matches!(above.kind(), "try_statement" | "try_with_resources_statement") && above.child_by_field_name("body") == Some(inner) {
-            found.push((above, children(above).into_iter().filter(|part| part.kind() == "catch_clause").collect()));
+        if matches!(above.kind(), "try_statement" | "try_with_resources_statement")
+            && above.child_by_field_name("body") == Some(inner)
+        {
+            found.push((
+                above,
+                children(above)
+                    .into_iter()
+                    .filter(|part| part.kind() == "catch_clause")
+                    .collect(),
+            ));
         }
-        if matches!(above.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+        if matches!(
+            above.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body"
+        ) {
             break;
         }
         inner = above;

@@ -37,7 +37,9 @@ impl Table {
     }
 
     pub fn members(&self, class: &str, method: &str) -> &[usize] {
-        self.members.get(&(class.to_string(), method.to_string())).map_or(&[], Vec::as_slice)
+        self.members
+            .get(&(class.to_string(), method.to_string()))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn of_class(&self, class: &str) -> &[usize] {
@@ -50,7 +52,9 @@ impl Table {
 
     pub fn find(&self, class: &str, method: &str, erased: &[String]) -> Option<usize> {
         let members = self.members(class, method).iter().copied();
-        let same: Vec<usize> = members.filter(|at| self.list[*at].erased.len() == erased.len()).collect();
+        let same: Vec<usize> = members
+            .filter(|at| self.list[*at].erased.len() == erased.len())
+            .collect();
         match same.as_slice() {
             [one] => Some(*one),
             several => several.iter().copied().find(|at| self.list[*at].erased == erased),
@@ -91,8 +95,12 @@ fn one(
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .map(|part| {
-            let declarator = children(part).into_iter().find(|child| child.kind() == "variable_declarator");
-            let written = part.field("name").or_else(|| declarator.and_then(|found| found.field("name")));
+            let declarator = children(part)
+                .into_iter()
+                .find(|child| child.kind() == "variable_declarator");
+            let written = part
+                .field("name")
+                .or_else(|| declarator.and_then(|found| found.field("name")));
             let rest = part.kind() == "spread_parameter";
             Parameter {
                 tested: false,
@@ -107,7 +115,10 @@ fn one(
     let return_type = returned.map(|kind| {
         let text = file.text_of(kind).to_string();
         let bare = simple_name(text.split('<').next().unwrap_or_default()).to_string();
-        let named = matches!(kind.kind(), "type_identifier" | "scoped_type_identifier" | "generic_type");
+        let named = matches!(
+            kind.kind(),
+            "type_identifier" | "scoped_type_identifier" | "generic_type"
+        );
         let shared = types.get(&bare).is_some_and(|times| *times > 1);
         ReturnType { text, named, shared }
     });
@@ -115,14 +126,24 @@ fn one(
         let bare = simple_name(kind.text.split('<').next().unwrap_or_default());
         matches!(bare, "CompletableFuture" | "CompletionStage" | "Future")
     });
-    let shown = class.strip_prefix(&format!("{}.", unit.scope.package)).unwrap_or(&class);
-    let method = refuse::Method { node, info, name: &name, parameters: erased.len() };
+    let shown = class
+        .strip_prefix(&format!("{}.", unit.scope.package))
+        .unwrap_or(&class);
+    let method = refuse::Method {
+        node,
+        info,
+        name: &name,
+        parameters: erased.len(),
+    };
     let found = refuse::declaration(project, request, unit, resolver, subclasses, &method);
     let exported = refuse::visible(node, info.is_interface);
     Some(Declared {
         erased: erased.iter().map(|kind| kind.name()).collect(),
         varargs,
-        generic: generic.iter().map(|kind| kind.contains(&|part| matches!(part, Type::Variable(_)))).collect(),
+        generic: generic
+            .iter()
+            .map(|kind| kind.contains(&|part| matches!(part, Type::Variable(_))))
+            .collect(),
         dynamic: !has_modifier(node, "static") && !has_modifier(node, "private"),
         function: Function {
             result: None,
@@ -174,10 +195,18 @@ pub fn of(project: &JavaProject, request: &Request, units: &[Unit]) -> Table {
         })
         .collect();
     let list: Vec<Declared> = found.into_iter().flatten().collect();
-    let mut table = Table { list: Vec::new(), constants: constants(units), ..Table::default() };
+    let mut table = Table {
+        list: Vec::new(),
+        constants: constants(units),
+        ..Table::default()
+    };
     for (at, declared) in list.iter().enumerate() {
         table.named.entry(declared.method.clone()).or_default().push(at);
-        table.members.entry((declared.class.clone(), declared.method.clone())).or_default().push(at);
+        table
+            .members
+            .entry((declared.class.clone(), declared.method.clone()))
+            .or_default()
+            .push(at);
         table.classes.entry(declared.class.clone()).or_default().push(at);
     }
     let members = |class: &str, method: &str| table.members(class, method).to_vec();

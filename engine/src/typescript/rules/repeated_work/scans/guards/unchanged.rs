@@ -12,7 +12,9 @@ const WRAPPERS: &[&str] = &["TSAsExpression", "TSNonNullExpression", "TSSatisfie
 fn written(member: Node) -> bool {
     member.parent().is_some_and(|user| {
         let assigned = user.is("AssignmentExpression") && user.node("left") == Some(member);
-        assigned || user.is("UpdateExpression") || user.is("UnaryExpression") && user.text("operator").as_deref() == Some("delete")
+        assigned
+            || user.is("UpdateExpression")
+            || user.is("UnaryExpression") && user.text("operator").as_deref() == Some("delete")
     })
 }
 
@@ -20,13 +22,21 @@ fn reads_member(member: Node) -> bool {
     if written(member) {
         return false;
     }
-    let by_key = member.node("property").is_some_and(|property| property.is("Literal") && matches!(property.get("value"), Value::Text(..)));
+    let by_key = member
+        .node("property")
+        .is_some_and(|property| property.is("Literal") && matches!(property.get("value"), Value::Text(..)));
     if member.flag("computed") && !by_key {
         return true;
     }
     let name = member_name(member).unwrap_or_default();
-    let called = member.parent().is_some_and(|user| user.is("CallExpression") && user.node("callee") == Some(member));
-    if called { READING_STEPS.split_whitespace().any(|step| step == name) } else { name == "length" }
+    let called = member
+        .parent()
+        .is_some_and(|user| user.is("CallExpression") && user.node("callee") == Some(member));
+    if called {
+        READING_STEPS.split_whitespace().any(|step| step == name)
+    } else {
+        name == "length"
+    }
 }
 
 pub fn only_reads(node: Node) -> bool {

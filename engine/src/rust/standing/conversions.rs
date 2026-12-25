@@ -22,17 +22,34 @@ impl Read<'_> {
     }
 
     fn named(&self) -> Named {
-        let spelled = self.words.iter().map(|word| word.spelled.as_str()).collect::<Vec<_>>().join(" ");
-        Named { value: spelled, item: Some(rendered(&self.words)) }
+        let spelled = self
+            .words
+            .iter()
+            .map(|word| word.spelled.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        Named {
+            value: spelled,
+            item: Some(rendered(&self.words)),
+        }
     }
 }
 
 pub fn conversion<'f>(reader: &Reader<'f>, function: Node<'f>) -> Option<Conversion> {
     let holder = parent(parent(function)?).filter(|holder| holder.kind() == "impl_item")?;
-    let implemented = holder.child_by_field_name("trait").filter(|found| found.kind() == "generic_type")?;
-    let name = reader.file.text_of(implemented.child_by_field_name("type")?).rsplit("::").next()?;
+    let implemented = holder
+        .child_by_field_name("trait")
+        .filter(|found| found.kind() == "generic_type")?;
+    let name = reader
+        .file
+        .text_of(implemented.child_by_field_name("type")?)
+        .rsplit("::")
+        .next()?;
     let list = implemented.child_by_field_name("type_arguments")?;
-    let read = |node: Node<'f>| Read { node, words: reader.words(node, &|_, _| false) };
+    let read = |node: Node<'f>| Read {
+        node,
+        words: reader.words(node, &|_, _| false),
+    };
     let argument = read(crate::engine::source::named_children(list).into_iter().next()?);
     let itself = read(holder.child_by_field_name("type")?);
     let (from, to) = match name {
@@ -40,5 +57,9 @@ pub fn conversion<'f>(reader: &Reader<'f>, function: Node<'f>) -> Option<Convers
         name if INTO_ITS_ARGUMENT.contains(&name) => (itself, argument),
         _ => return None,
     };
-    Some(Conversion { from: from.named(), to: to.named(), foreign: to.declared_elsewhere(reader) })
+    Some(Conversion {
+        from: from.named(),
+        to: to.named(),
+        foreign: to.declared_elsewhere(reader),
+    })
 }

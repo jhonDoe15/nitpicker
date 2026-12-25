@@ -24,7 +24,11 @@ fn name(node: Option<Node>) -> Option<String> {
 
 fn owner_name(member: Node) -> Option<String> {
     let object = unwrapped(member.node("object")?);
-    if object.is("Identifier") { name(Some(object)).map(|name| name.to_lowercase()) } else { None }
+    if object.is("Identifier") {
+        name(Some(object)).map(|name| name.to_lowercase())
+    } else {
+        None
+    }
 }
 
 /// `String(key.value)` of a literal key.
@@ -35,7 +39,11 @@ fn literal_text(key: Node) -> Option<String> {
     if let Value::Node(at) = key.get("regex") {
         let regex = key.view.at(at);
         let (pattern, flags) = (regex.text("pattern")?, regex.text("flags")?);
-        return Some(if is_valid_regex(&pattern, &flags) { format!("/{pattern}/{flags}") } else { "null".to_string() });
+        return Some(if is_valid_regex(&pattern, &flags) {
+            format!("/{pattern}/{flags}")
+        } else {
+            "null".to_string()
+        });
     }
     if key.get("bigint") != Value::Null {
         return key.text("bigint").map(|text| text.into_owned());
@@ -53,7 +61,11 @@ fn property_key_name(property: Node) -> Option<String> {
     if property.flag("computed") {
         return literal_text(key);
     }
-    if key.is("Identifier") { name(Some(key)) } else { literal_text(key) }
+    if key.is("Identifier") {
+        name(Some(key))
+    } else {
+        literal_text(key)
+    }
 }
 
 fn is_plain_value(value: Node) -> bool {
@@ -68,7 +80,11 @@ fn named_property(property: Node) -> bool {
 fn call_target(call: Node) -> Option<Node> {
     let callee = unwrapped(call.node("callee")?);
     let member = callee.is("MemberExpression");
-    let object = if member { callee.node("object").map(unwrapped) } else { None };
+    let object = if member {
+        callee.node("object").map(unwrapped)
+    } else {
+        None
+    };
     let method = if member { member_name(callee) } else { None };
     let qualified = match (object.filter(|object| object.is("Identifier")), &method) {
         (Some(object), Some(method)) => Some(format!("{}.{method}", name(Some(object)).unwrap_or_default())),
@@ -79,7 +95,11 @@ fn call_target(call: Node) -> Option<Node> {
     if qualified.is_some_and(|qualified| TEXT_CALLS.contains(&qualified.as_str())) && !arguments.is_empty() {
         return arguments.first().copied();
     }
-    if member && method.as_deref() == Some("toString") { callee.node("object") } else { None }
+    if member && method.as_deref() == Some("toString") {
+        callee.node("object")
+    } else {
+        None
+    }
 }
 
 fn operand_children(inner: Node) -> Vec<Node> {
@@ -91,7 +111,11 @@ fn operand_children(inner: Node) -> Vec<Node> {
         "BinaryExpression" if operator.as_deref() == Some("+") => left.into_iter().chain(right).collect(),
         "LogicalExpression" if operator.as_deref() == Some("&&") => right.into_iter().collect(),
         "LogicalExpression" => left.into_iter().chain(right).collect(),
-        "ConditionalExpression" => inner.node("consequent").into_iter().chain(inner.node("alternate")).collect(),
+        "ConditionalExpression" => inner
+            .node("consequent")
+            .into_iter()
+            .chain(inner.node("alternate"))
+            .collect(),
         "ArrayExpression" => inner.nodes("elements"),
         "CallExpression" => call_target(inner).into_iter().collect(),
         _ => Vec::new(),
@@ -122,9 +146,18 @@ pub fn secret_operands(node: Node) -> Vec<Node> {
             "MemberExpression" if member_operand(inner) => found.push(inner),
             "MemberExpression" => {}
             "ObjectExpression" => {
-                let properties = inner.nodes("properties").into_iter().filter(|property| !property.is("SpreadElement"));
+                let properties = inner
+                    .nodes("properties")
+                    .into_iter()
+                    .filter(|property| !property.is("SpreadElement"));
                 let entries: Vec<(Node, bool)> = properties
-                    .filter_map(|property| if named_property(property) { Some((property, true)) } else { property.node("value").map(|value| (value, false)) })
+                    .filter_map(|property| {
+                        if named_property(property) {
+                            Some((property, true))
+                        } else {
+                            property.node("value").map(|value| (value, false))
+                        }
+                    })
                     .collect();
                 pending.extend(entries.into_iter().rev());
             }

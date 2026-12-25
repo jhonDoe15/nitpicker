@@ -3,8 +3,8 @@
 use super::{Id, Kind, Look, Node, Pattern, SetKind};
 use oxc_allocator::Allocator;
 use oxc_regular_expression::ast::{
-    BoundaryAssertionKind, CharacterClass, CharacterClassContents, CharacterClassContentsKind, CharacterClassEscapeKind,
-    Disjunction, LookAroundAssertionKind, Term,
+    BoundaryAssertionKind, CharacterClass, CharacterClassContents, CharacterClassContentsKind,
+    CharacterClassEscapeKind, Disjunction, LookAroundAssertionKind, Term,
 };
 use oxc_regular_expression::{LiteralParser, Options};
 use oxc_span::Span;
@@ -15,18 +15,33 @@ pub fn parse(source: &str, unicode: bool, unicode_sets: bool) -> Option<Pattern>
         return None;
     }
     let units: Vec<u16> = source.encode_utf16().collect();
-    let mut tree = Tree { nodes: Vec::new(), offsets: utf16_offsets(source), unicode_sets };
+    let mut tree = Tree {
+        nodes: Vec::new(),
+        offsets: utf16_offsets(source),
+        unicode_sets,
+    };
     if source.is_empty() {
         let pattern = tree.push(Node::new(Kind::Pattern, 0, 0), None);
         tree.push(Node::new(Kind::Alternative, 0, 0), Some(pattern));
     } else {
         let allocator = Allocator::default();
-        let flags = if unicode_sets { "v" } else if unicode { "u" } else { "" };
-        let parsed = LiteralParser::new(&allocator, source, Some(flags), Options::default()).parse().ok()?;
+        let flags = if unicode_sets {
+            "v"
+        } else if unicode {
+            "u"
+        } else {
+            ""
+        };
+        let parsed = LiteralParser::new(&allocator, source, Some(flags), Options::default())
+            .parse()
+            .ok()?;
         let pattern = tree.push(Node::new(Kind::Pattern, 0, units.len() as u32), None);
         tree.disjunction(&parsed.body, pattern)?;
     }
-    let mut pattern = Pattern { nodes: tree.nodes, units };
+    let mut pattern = Pattern {
+        nodes: tree.nodes,
+        units,
+    };
     super::groups::resolve(&mut pattern)?;
     Some(pattern)
 }
@@ -190,7 +205,11 @@ impl Tree {
             CharacterClassContentsKind::Intersection => Some(Kind::ClassIntersection),
             CharacterClassContentsKind::Subtraction => Some(Kind::ClassSubtraction),
         };
-        let kind = if operation.is_some() { Kind::ExpressionCharacterClass } else { Kind::CharacterClass };
+        let kind = if operation.is_some() {
+            Kind::ExpressionCharacterClass
+        } else {
+            Kind::CharacterClass
+        };
         let at = self.node(kind, class.span, parent);
         self.nodes[at].negate = class.negative;
         self.nodes[at].unicode_sets = self.unicode_sets && operation.is_none();

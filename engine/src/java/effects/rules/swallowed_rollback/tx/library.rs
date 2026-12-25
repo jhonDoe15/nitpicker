@@ -26,7 +26,12 @@ impl Library {
         let parser = index.library(JTA);
         let class = parser.as_ref().and_then(|header| header.class());
         let jta = class.map(|class| class.methods.iter().map(|method| method.desc.to_string()).collect());
-        Library { non_public, jta, written: RefCell::default(), involved: RefCell::default() }
+        Library {
+            non_public,
+            jta,
+            written: RefCell::default(),
+            involved: RefCell::default(),
+        }
     }
 
     /// Whether Spring reads this `@Transactional`: its own always, that of JTA in the package it was built for.
