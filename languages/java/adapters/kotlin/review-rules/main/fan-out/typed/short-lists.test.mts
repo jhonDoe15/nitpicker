@@ -41,7 +41,11 @@ const LISTS = source('Lists.kt', {
     { name: 'MIRRORS', ...builder },
     { name: 'SPREAD', ...builder, spread: true },
   ],
-  properties: [member('ALL', 'Hosts'), member('OWN', 'Config.Companion')],
+  properties: [
+    member('ALL', 'Hosts'),
+    member('OWN', 'Config.Companion'),
+    { name: 'LOADED', line: 1, owner: 'Hosts', var: false, delegated: false },
+  ],
 });
 
 const BARE_FILE = source('Bare.kt', { package: 'bare', globals: [global('BARE')] });
@@ -114,6 +118,7 @@ describe('statedShort on a list declared once', () => {
     expect(short({ collection: over('Hosts', 'ALL') })).toBe(false);
     expect(short({ collection: over('Hosts', 'ALL', 'flatMap') }, ALL_OF('lists'))).toBe(false);
     expect(short({ collection: over('Hosts', 'all') }, ALL_OF('lists'))).toBe(false);
+    expect(short({ collection: over('Hosts', 'LOADED') }, ALL_OF('lists'))).toBe(false);
     expect(short({ collection: over('Hosts') }, ALL_OF('lists'))).toBe(false);
   });
 });
