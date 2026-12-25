@@ -3,19 +3,23 @@
 //! `mod a { .. }` (nested too) lives in the same file. A module file is read once, the first time a lookup walks into
 //! it, from the parse the run holds when the file is one of its own; the file a rule checks is placed by its path and
 //! checked against its parent's declaration only.
+use super::normal;
 use super::scope::{self, Scope};
-use super::{DEPTH, normal};
 use crate::engine::source::{SourceFile, named_children};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use tree_sitter::Node;
+
+mod places;
 
 pub struct Crate {
     /// The root file: `src/lib.rs`, `src/main.rs`, a binary, test, example, bench or the build script.
     pub root: PathBuf,
     /// Each module asked for so far by its path in the crate; `None` when the tree does not reach it.
     modules: Mutex<HashMap<Vec<String>, Option<Arc<Module>>>>,
+    /// Where each file of the tree is, found when a file is first asked for that is not where its folders say.
+    places: OnceLock<places::Places>,
 }
 
 pub struct Module {
@@ -41,6 +45,7 @@ impl Crate {
         Crate {
             root,
             modules: Mutex::default(),
+            places: OnceLock::new(),
         }
     }
 
@@ -64,7 +69,7 @@ impl Crate {
     }
 
     /// The module path of a file of the crate: the one its place in the folders gives (`a/b.rs` and `a/b/mod.rs` are
-    /// `a::b`) when its parent module declares it there, else a search of the whole tree (for `#[path]`).
+    /// `a::b`) when its parent module declares it there, else the one the whole tree has for it (for `#[path]`).
     pub fn locate(&self, file: &Path) -> Option<Vec<String>> {
         if file == self.root {
             return Some(Vec::new());
@@ -81,8 +86,7 @@ impl Crate {
         if self.declares(&path, file) {
             return Some(path);
         }
-        let mut searched = Vec::new();
-        self.search(&mut searched, file, 0).then_some(searched)
+        self.searched(file)
     }
 
     /// Whether the module above `path` declares its last part as the file.
@@ -93,22 +97,6 @@ impl Crate {
         self.module(outer).is_some_and(
             |module| matches!(module.children.get(name), Some(Child::File { file: declared, .. }) if declared == file),
         )
-    }
-
-    /// Depth-first through the declared modules for the one whose file is `file`; `path` ends as its module path.
-    fn search(&self, path: &mut Vec<String>, file: &Path, depth: usize) -> bool {
-        let Some(module) = self.module(path).filter(|_| depth < DEPTH) else {
-            return false;
-        };
-        for (name, child) in &module.children {
-            path.push(name.clone());
-            let declared = matches!(child, Child::File { file: declared, .. } if declared == file);
-            if declared || self.search(path, file, depth + 1) {
-                return true;
-            }
-            path.pop();
-        }
-        false
     }
 }
 

@@ -350,3 +350,31 @@ fn the_module_tree_is_read_from_the_files_the_run_holds() {
     let (_, module) = crate::rust::crates::Model::of(files[2]).place().expect("a place");
     assert_eq!(module, ["a", "b"]);
 }
+
+#[test]
+fn files_outside_a_tree_that_loops_or_behind_a_path_are_placed_in_time() {
+    let project = Project(std::env::temp_dir().join(format!("nitpicker-loop-{}", std::process::id())));
+    std::fs::create_dir_all(project.0.join("src")).expect("folder");
+    std::fs::write(project.0.join("Cargo.toml"), MANIFEST).expect("manifest");
+    let again = "#[path = \"again.rs\"]\nmod x;\n#[path = \"again.rs\"]\nmod y;\n";
+    let files = [
+        (
+            "src/lib.rs",
+            "#[path = \"again.rs\"]\nmod again;\n#[path = \"far.rs\"]\nmod near;\n",
+        ),
+        ("src/again.rs", again),
+        ("src/far.rs", ""),
+        ("src/outside.rs", ""),
+    ];
+    let place = |name: &str| {
+        let file = crate::engine::runner::parse(&project.0.join(name), &crate::rust::Rust).expect("a file");
+        let place = crate::rust::crates::Model::of(&file).place();
+        place.map(|(_, module)| module.join("::"))
+    };
+    for (name, text) in files {
+        std::fs::write(project.0.join(name), text).expect("source");
+    }
+    assert_eq!(place("src/outside.rs"), None);
+    assert_eq!(place("src/far.rs").as_deref(), Some("near"));
+    assert_eq!(place("src/again.rs").as_deref(), Some("again"));
+}
