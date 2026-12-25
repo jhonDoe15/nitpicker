@@ -92,6 +92,27 @@ class SecondSource {
         }
     }
 
+    private static final int FAILED_STATUS = 2;
+    private static final int NO_ERROR = 0;
+
+    int returnsAFailureConstant(String id) {
+        try {
+            return store.load(id).length();
+        } catch (Exception e) {
+            LOG.error("failed", e);
+            return FAILED_STATUS;
+        }
+    }
+
+    int returnsNoError(String id) {
+        try {
+            return store.load(id).length();
+        } catch (Exception e) { // swallowed
+            LOG.error("failed", e);
+            return NO_ERROR;
+        }
+    }
+
     private String getName() {
         return name;
     }

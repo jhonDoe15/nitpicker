@@ -7,6 +7,9 @@ use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
 
+static FAILURE_CONSTANT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:[A-Z0-9]+_)*(?:FAIL|FAILED|FAILURE|ERROR|ERRORED)(?:_[A-Z0-9]+)*$").expect("failure constant")
+});
 const RESPONSE_METHODS: [&str; 8] = ["status", "sendStatus", "setFailed", "setStatus", "setStatusCode", "serverError", "throw", "reject"];
 static FAILURE_RESULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:err|error|fail\w*|failure|left|reject\w*)$").unwrap());
 
@@ -37,8 +40,14 @@ pub fn is_failure_return(statement: Node) -> bool {
         "CallExpression" => value.node("callee").and_then(last_name).is_some_and(|name| FAILURE_RESULT.is_match(&name)),
         "NewExpression" => !is_empty_collection(value),
         "ObjectExpression" => !is_empty_object(value),
+        "Identifier" => value.name().is_some_and(|name| names_failure(&name)),
+        "MemberExpression" => value.node("property").and_then(|property| property.name()).is_some_and(|name| names_failure(&name)),
         _ => false,
     }
+}
+
+fn names_failure(constant: &str) -> bool {
+    FAILURE_CONSTANT.is_match(constant) && !constant.starts_with("NO_") && !constant.contains("_NO_")
 }
 
 pub fn pattern_names(pattern: Option<Node>) -> Vec<String> {

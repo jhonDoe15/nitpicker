@@ -57,6 +57,9 @@ export function passesNewError(call: TSESTree.CallExpression): boolean {
   );
 }
 
+const FAILURE_CONSTANT = /^(?:[A-Z0-9]+_)*(?:FAIL|FAILED|FAILURE|ERROR|ERRORED)(?:_[A-Z0-9]+)*$/u;
+const NO_FAILURE = /(?:^|_)NO_/u;
+
 export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   const value =
     statement.argument === null ? undefined : unwrapOf(statement.argument, TYPE_WRAPPERS);
@@ -69,7 +72,14 @@ export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   if (value.type === AST_NODE_TYPES.NewExpression) {
     return !isEmptyCollection(value);
   }
-  return value.type === AST_NODE_TYPES.ObjectExpression && !isEmptyObject(value);
+  return value.type === AST_NODE_TYPES.ObjectExpression
+    ? !isEmptyObject(value)
+    : namesFailure(value);
+}
+
+function namesFailure(value: TSESTree.Node): boolean {
+  const name = lastName(value) ?? '';
+  return FAILURE_CONSTANT.test(name) && !NO_FAILURE.test(name);
 }
 
 function memberRoot(node: TSESTree.Node): TSESTree.Node {

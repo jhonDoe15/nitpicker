@@ -83,6 +83,12 @@ fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
     assert_marked("retry-loops.ts");
 }
 
+/// A constant named for a failure is a failure result. One that says there was none is a default.
+#[test]
+fn a_returned_failure_constant_is_silent() {
+    assert_marked("failure-constants.ts");
+}
+
 /// The caught value may go through locals, conversions and checks of its shape: when all of it ends in a log, it is
 /// swallowed. Returned, stored, sent on or told apart by kind, it is not.
 #[test]

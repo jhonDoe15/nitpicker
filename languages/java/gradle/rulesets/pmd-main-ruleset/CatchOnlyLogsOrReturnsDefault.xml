@@ -348,6 +348,9 @@
      and empty(Block//AssignmentExpression[ancestor::CatchClause[1] is $catch][@Operator = '=']
            [*[1][self::VariableAccess or self::FieldAccess][not(@Name = $catch/Block//VariableId/@Name)]]
            /*[2][self::MethodCall][$source(.)])
+     and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/(FieldAccess | VariableAccess)
+           [matches(@Name, '^([A-Z0-9]+_)*(FAIL|FAILED|FAILURE|ERROR|ERRORED)(_[A-Z0-9]+)*$')]
+           [not(matches(@Name, '(^|_)NO_'))])
      and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/VariableAccess[@Name =
            $catch/Block//VariableDeclarator[*[2][self::MethodCall][not($reports(.))]
              [not(*[1][self::VariableAccess][@Name = $caught])][not($sink(.))][$source(.)]]/VariableId/@Name])
