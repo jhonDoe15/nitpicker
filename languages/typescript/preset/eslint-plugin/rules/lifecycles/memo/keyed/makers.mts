@@ -80,7 +80,7 @@ function servesOneOperation(maker: FunctionNode | undefined): boolean {
   return (maker?.params ?? []).some((parameter) => {
     const named =
       parameter.type === AST_NODE_TYPES.TSParameterProperty ? parameter.parameter : parameter;
-    return ONE_OPERATION.test(nameOf(named) ?? '');
+    return ONE_OPERATION.test(String(nameOf(named)));
   });
 }
 
@@ -96,6 +96,24 @@ function constructorOf(body: TSESTree.ClassBody): FunctionNode | undefined {
     : undefined;
 }
 
+function handsOutAround(at: TSESTree.Node, maker: FunctionNode): boolean {
+  const around = ancestorsOf(at).filter(isFunctionNode);
+  const handed = around.at(-2);
+  return (
+    handed !== undefined &&
+    around.at(-1) === maker &&
+    returnedFrom(maker).some((value) => handsOut(value, handed))
+  );
+}
+
+function isLastingMaker(sourceCode: SourceCode, maker: FunctionNode): boolean {
+  return (
+    !HOOK_NAME.test(String(nameOf(functionBinding(maker)))) &&
+    !servesOneOperation(maker) &&
+    !isMadeInCalls(sourceCode, maker)
+  );
+}
+
 export function outlivesItsMaker(
   sourceCode: SourceCode,
   at: TSESTree.Node,
@@ -106,17 +124,7 @@ export function outlivesItsMaker(
       !servesOneOperation(constructorOf(container)) && !isMadeInCalls(sourceCode, container.parent)
     );
   }
-  if (!isFunctionNode(container)) {
-    return container.type === AST_NODE_TYPES.Program;
-  }
-  const around = ancestorsOf(at).filter(isFunctionNode);
-  const handed = around[around.indexOf(container) - 1];
-  return (
-    handed !== undefined &&
-    around.at(-1) === container &&
-    !HOOK_NAME.test(nameOf(functionBinding(container)) ?? '') &&
-    returnedFrom(container).some((value) => handsOut(value, handed)) &&
-    !servesOneOperation(container) &&
-    !isMadeInCalls(sourceCode, container)
-  );
+  return isFunctionNode(container)
+    ? handsOutAround(at, container) && isLastingMaker(sourceCode, container)
+    : container.type === AST_NODE_TYPES.Program;
 }

@@ -43,8 +43,8 @@ const READING = new Set<string | undefined>([
 const TEST_RESET = /for_?tests?(?:ing)?$/iu;
 const KEPT_FAILURES = /fail|error|reject|negative/iu;
 
-function isNewMap(value: TSESTree.Node | undefined): boolean {
-  const made = value && unwrapExpression(value);
+function isNewMap(value: TSESTree.Node | null): boolean {
+  const made = value === null ? undefined : unwrapExpression(value);
   return made?.type === AST_NODE_TYPES.NewExpression && nameOf(made.callee) === 'Map';
 }
 
@@ -54,7 +54,7 @@ function variableMap(sourceCode: SourceCode, receiver: TSESTree.Identifier): Fou
   if (
     variable === undefined ||
     node?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    !isNewMap(node.init ?? undefined)
+    !isNewMap(node.init)
   ) {
     return undefined;
   }
@@ -120,8 +120,7 @@ function keepsEntries(use: NonRoot): boolean {
 }
 
 function isPrivateField(container: TSESTree.Node, name: string | undefined): boolean {
-  const members = container.type === AST_NODE_TYPES.ClassBody ? container.body : [];
-  return members.some(
+  return astChildren(container).some(
     (member) =>
       member.type === AST_NODE_TYPES.PropertyDefinition &&
       nameOf(member.key) === name &&
@@ -158,7 +157,7 @@ export function isKeptMap(sourceCode: SourceCode, call: TSESTree.CallExpression)
   const map = receiver && mapOf(sourceCode, unwrapExpression(receiver));
   return (
     map !== undefined &&
-    !KEPT_FAILURES.test(map.binding.name ?? '') &&
+    !KEPT_FAILURES.test(String(map.binding.name)) &&
     isOwn(map) &&
     map.uses.every(keepsEntries) &&
     outlivesItsMaker(sourceCode, call, map.container)

@@ -1,26 +1,17 @@
 import { namedErrorProject } from '../../../../test-support/projects/typed-ts-project.mts';
+import {
+  PRELUDE,
+  STORE,
+  HIT,
+  inModule,
+  inAsync,
+  inFactory,
+  inClass,
+} from '../../../../test-support/promises/kept-promise-cases.mts';
 import { rule } from '../no-cached-rejection.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-keyed-rejection-', 'keptPerKey');
 
-const PRELUDE = `type User = { id: string };
-declare function fetchUser(id: string): Promise<User>;
-declare function readName(id: string): string;
-declare function report(error: unknown): void;
-`;
-const MODULE_MAP = `${PRELUDE}const users = new Map<string, Promise<User>>();\n`;
-
-const STORE = 'const user = fetchUser(id); users.set(id, user); return user;';
-const HIT = 'const cached = users.get(id); if (cached !== undefined) { return cached; }';
-
-const inModule = (body: string, before = '') =>
-  `${MODULE_MAP}${before}\nexport function load(id: string): Promise<User | undefined> { ${body} }`;
-const inAsync = (body: string, before = '') =>
-  `${MODULE_MAP}${before}\nexport async function load(id: string): Promise<User | undefined> { ${body} }`;
-const inFactory = (body: string, parameters = '') =>
-  `${PRELUDE}export function createLoader(${parameters}) { const users = new Map<string, Promise<User>>(); ${body} }`;
-const inClass = (field: string, name: string, extra = '') =>
-  `${PRELUDE}export class Users { ${field} = new Map<string, Promise<User>>(); load(id: string) { const cached = this.${name}.get(id); if (cached) { return cached; } const user = fetchUser(id); this.${name}.set(id, user); return user; } ${extra} }`;
 const storing = (value: string, before = '') =>
   inModule(`${HIT} const user = ${value}; users.set(id, user); return user;`, before);
 

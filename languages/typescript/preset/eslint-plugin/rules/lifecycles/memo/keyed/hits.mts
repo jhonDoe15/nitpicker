@@ -4,7 +4,6 @@ import {
   blockTail,
   nameOf,
   staticMethod,
-  unwrapAwait,
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import { unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
@@ -20,8 +19,12 @@ type Reads = Lookup & { readonly names: ReadonlySet<string | undefined> };
 type Presence = 'present' | 'absent' | undefined;
 
 const OPPOSITE = { present: 'absent', absent: 'present' } as const;
-const DIFFERENT = new Set<string>(['!==', '!=']);
-const SAME = new Set<string>(['===', '==']);
+const COMPARED = new Map<string, Presence>([
+  ['!==', 'present'],
+  ['!=', 'present'],
+  ['===', 'absent'],
+  ['==', 'absent'],
+]);
 const EXITS = new Set<string | undefined>([
   AST_NODE_TYPES.ReturnStatement,
   AST_NODE_TYPES.ThrowStatement,
@@ -43,7 +46,7 @@ function asks(lookup: Lookup, node: TSESTree.Node, method: string): boolean {
 
 function valueOf(node: TSESTree.Node): TSESTree.Node {
   const inner = unwrapExpression(node);
-  return unwrapExpression(unwrapAwait(inner) ?? inner);
+  return inner.type === AST_NODE_TYPES.AwaitExpression ? unwrapExpression(inner.argument) : inner;
 }
 
 function readNames(lookup: Lookup): Set<string | undefined> {
@@ -74,17 +77,8 @@ function isNothing(node: TSESTree.Node): boolean {
   );
 }
 
-function comparedPresence(reads: Reads, test: TSESTree.BinaryExpression): Presence {
-  const compared =
-    (isRead(reads, test.left) && isNothing(test.right)) ||
-    (isRead(reads, test.right) && isNothing(test.left));
-  if (!compared) {
-    return undefined;
-  }
-  if (DIFFERENT.has(test.operator)) {
-    return 'present';
-  }
-  return SAME.has(test.operator) ? 'absent' : undefined;
+function comparesRead(reads: Reads, { left, right }: TSESTree.BinaryExpression): boolean {
+  return (isRead(reads, left) && isNothing(right)) || (isRead(reads, right) && isNothing(left));
 }
 
 function presenceIn(reads: Reads, written: TSESTree.Node): Presence {
@@ -94,7 +88,7 @@ function presenceIn(reads: Reads, written: TSESTree.Node): Presence {
     return inner && OPPOSITE[inner];
   }
   if (test.type === AST_NODE_TYPES.BinaryExpression) {
-    return comparedPresence(reads, test);
+    return comparesRead(reads, test) ? COMPARED.get(test.operator) : undefined;
   }
   return isRead(reads, test) || asks(reads, test, 'has') ? 'present' : undefined;
 }
@@ -111,23 +105,37 @@ function logicalMiss(reads: Reads, node: TSESTree.LogicalExpression): boolean {
   return presenceIn(reads, node.left) === (node.operator === '&&' ? 'absent' : 'present');
 }
 
+function followsHitExit(
+  reads: Reads,
+  block: TSESTree.BlockStatement,
+  inner: TSESTree.Node,
+): boolean {
+  const before = block.body.slice(
+    0,
+    block.body.findIndex((statement) => statement === inner),
+  );
+  return before.some((statement) => leavesOnHit(reads, statement));
+}
+
+function isMissArm(
+  reads: Reads,
+  { test, consequent }: TSESTree.IfStatement | TSESTree.ConditionalExpression,
+  inner: TSESTree.Node,
+): boolean {
+  return (
+    test !== inner && presenceIn(reads, test) === (consequent === inner ? 'absent' : 'present')
+  );
+}
+
 function isMissStep(reads: Reads, holder: TSESTree.Node, inner: TSESTree.Node): boolean {
   switch (holder.type) {
     case AST_NODE_TYPES.IfStatement:
     case AST_NODE_TYPES.ConditionalExpression:
-      return (
-        holder.test !== inner &&
-        presenceIn(reads, holder.test) === (holder.consequent === inner ? 'absent' : 'present')
-      );
+      return isMissArm(reads, holder, inner);
     case AST_NODE_TYPES.LogicalExpression:
       return holder.right === inner && logicalMiss(reads, holder);
     case AST_NODE_TYPES.BlockStatement:
-      return holder.body
-        .slice(
-          0,
-          holder.body.findIndex((statement) => statement === inner),
-        )
-        .some((statement) => leavesOnHit(reads, statement));
+      return followsHitExit(reads, holder, inner);
     default:
       return false;
   }
@@ -142,20 +150,24 @@ function isStoredOnMiss(reads: Reads, call: TSESTree.Node): boolean {
   });
 }
 
-function isServed(reads: Reads, value: TSESTree.Node): boolean {
-  const inner = valueOf(value);
-  switch (inner.type) {
+function servedParts(value: TSESTree.Node): TSESTree.Node[] {
+  switch (value.type) {
     case AST_NODE_TYPES.LogicalExpression:
-      return isServed(reads, inner.left) || isServed(reads, inner.right);
+      return [value.left, value.right];
     case AST_NODE_TYPES.ConditionalExpression:
-      return isServed(reads, inner.consequent) || isServed(reads, inner.alternate);
+      return [value.consequent, value.alternate];
     case AST_NODE_TYPES.CallExpression: {
-      const called = staticMethod(inner);
-      return called?.name === 'then' ? isServed(reads, called.receiver) : isRead(reads, inner);
+      const called = staticMethod(value);
+      return called?.name === 'then' ? [called.receiver] : [];
     }
     default:
-      return isRead(reads, inner);
+      return [];
   }
+}
+
+function isServed(reads: Reads, value: TSESTree.Node): boolean {
+  const inner = valueOf(value);
+  return isRead(reads, inner) || servedParts(inner).some((part) => isServed(reads, part));
 }
 
 function servesHits(reads: Reads): boolean {

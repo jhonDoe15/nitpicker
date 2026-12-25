@@ -17,24 +17,37 @@ function holdsPromise(scope: FailureScope, value: TSESTree.Node): boolean {
   return [value, ...attempts].some((node) => isThenable(scope.checker, scope.nodeMap.get(node)));
 }
 
+type Store = {
+  readonly receiver: TSESTree.Node;
+  readonly key: TSESTree.Node;
+  readonly value: TSESTree.Node;
+};
+
+function storeOf(call: TSESTree.CallExpression): Store | undefined {
+  const called = staticMethod(call);
+  const [key, value] = call.arguments;
+  return called?.name === 'set' && key !== undefined && value !== undefined
+    ? { receiver: called.receiver, key, value }
+    : undefined;
+}
+
 export function keptFailureOf(
   scope: Omit<FailureScope, 'map'>,
   call: TSESTree.CallExpression,
 ): string | undefined {
   const { sourceCode } = scope;
-  const called = staticMethod(call);
-  const [key, value] = call.arguments;
+  const store = storeOf(call);
   const fn = ancestorsOf(call).find(isFunctionNode);
-  if (called?.name !== 'set' || value === undefined || key === undefined || fn === undefined) {
+  if (store === undefined || fn === undefined) {
     return undefined;
   }
-  const map = sourceCode.getText(unwrapExpression(called.receiver));
-  const lookup = { sourceCode, fn, map, key: sourceCode.getText(unwrapExpression(key)) };
+  const map = sourceCode.getText(unwrapExpression(store.receiver));
+  const lookup = { sourceCode, fn, map, key: sourceCode.getText(unwrapExpression(store.key)) };
   return isStoredOnceAndServed(lookup, call) &&
     isKeptMap(sourceCode, call) &&
-    !isFailureHandledApart(fn, value) &&
-    holdsPromise({ ...scope, map }, value) &&
-    canStoreFailure({ ...scope, map }, value)
+    !isFailureHandledApart(fn, store.value) &&
+    holdsPromise({ ...scope, map }, store.value) &&
+    canStoreFailure({ ...scope, map }, store.value)
     ? map
     : undefined;
 }

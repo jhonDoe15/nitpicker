@@ -31,13 +31,15 @@ export type FailureScope = {
 };
 type Asked = FailureScope & { readonly seen: Set<TSESTree.Node> };
 
+type Method = { readonly name: string; readonly receiver: TSESTree.Node };
+
 const WEB_CRYPTO = /\bsubtle(?:\(\))?$/u;
 const HOLDING = new Set<string>(['all', 'race', 'any', 'try']);
 
-function assignedValue(name: TSESTree.Node): TSESTree.Node | undefined {
+function assignedValue(name: TSESTree.Node): TSESTree.Node | null | undefined {
   const { parent } = name;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.id === name) {
-    return parent.init ?? undefined;
+    return parent.init;
   }
   return parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === name
     ? parent.right
@@ -52,8 +54,7 @@ function isStoredRead({ sourceCode, map }: FailureScope, value: TSESTree.Node): 
 
 export function attemptsOf(scope: FailureScope, name: TSESTree.Identifier): TSESTree.Node[] {
   return (variableNamed(scope.sourceCode, name)?.references ?? [])
-    .map(({ identifier }) => assignedValue(identifier))
-    .filter((value) => value !== undefined)
+    .flatMap(({ identifier }) => assignedValue(identifier) ?? [])
     .filter((value) => !isStoredRead(scope, value));
 }
 
@@ -156,16 +157,37 @@ function togetherCanReject(asked: Asked, list: TSESTree.Node | undefined): boole
   );
 }
 
+function failsTheSameAgain(
+  asked: Asked,
+  { name, receiver }: Method,
+  first: TSESTree.Node | undefined,
+): boolean {
+  return (
+    WEB_CRYPTO.test(asked.sourceCode.getText(receiver)) ||
+    (name === 'then' && readsDefaultExport(first))
+  );
+}
+
+function thenCanReject(
+  asked: Asked,
+  before: () => boolean,
+  [first, second]: readonly TSESTree.Node[],
+): boolean {
+  if (second !== undefined) {
+    return rethrows(second) && before();
+  }
+  return (
+    before() || (first !== undefined && isFunctionNode(first) && functionCanFail(asked, first))
+  );
+}
+
 function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: boolean) {
   const called = staticMethod(call);
-  const [first, second] = call.arguments;
+  const [first] = call.arguments;
   if (called === undefined) {
     return undefined;
   }
-  if (
-    WEB_CRYPTO.test(asked.sourceCode.getText(called.receiver)) ||
-    (called.name === 'then' && readsDefaultExport(first))
-  ) {
+  if (failsTheSameAgain(asked, called, first)) {
     return false;
   }
   const before = () => canReject(asked, called.receiver, unknown);
@@ -173,10 +195,7 @@ function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: 
     case 'catch':
       return rethrows(first) && before();
     case 'then':
-      return second === undefined
-        ? before() ||
-            (first !== undefined && isFunctionNode(first) && functionCanFail(asked, first))
-        : rethrows(second) && before();
+      return thenCanReject(asked, before, call.arguments);
     case 'finally':
       return before();
     default:
@@ -215,8 +234,25 @@ function nameCanReject(asked: Asked, name: TSESTree.Identifier, unknown: boolean
   return values.length === 0 ? unknown : values.some((value) => canReject(asked, value, false));
 }
 
+function choicesOf(value: TSESTree.Node): TSESTree.Node[] {
+  switch (value.type) {
+    case AST_NODE_TYPES.AssignmentExpression:
+      return [value.right];
+    case AST_NODE_TYPES.LogicalExpression:
+      return [value.left, value.right];
+    case AST_NODE_TYPES.ConditionalExpression:
+      return [value.consequent, value.alternate];
+    default:
+      return [];
+  }
+}
+
 function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): boolean {
   const value = unwrapExpression(written);
+  const choices = choicesOf(value);
+  if (choices.length > 0) {
+    return choices.some((choice) => canReject(asked, choice, unknown));
+  }
   switch (value.type) {
     case AST_NODE_TYPES.CallExpression:
       return callCanReject(asked, value, unknown);
@@ -226,14 +262,6 @@ function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): bool
       return executorCanReject(value);
     case AST_NODE_TYPES.Identifier:
       return nameCanReject(asked, value, unknown);
-    case AST_NODE_TYPES.AssignmentExpression:
-      return canReject(asked, value.right, unknown);
-    case AST_NODE_TYPES.LogicalExpression:
-      return canReject(asked, value.left, unknown) || canReject(asked, value.right, unknown);
-    case AST_NODE_TYPES.ConditionalExpression:
-      return (
-        canReject(asked, value.consequent, unknown) || canReject(asked, value.alternate, unknown)
-      );
     default:
       return unknown;
   }
