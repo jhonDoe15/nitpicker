@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
@@ -109,7 +109,10 @@ function reportContents(xml: string): string | undefined {
 }
 
 export function hasCheckstyleReport(file: string): boolean {
-  return existsSync(file) && reportContents(readFileSync(file, 'utf8')) !== undefined;
+  return (
+    statSync(file, { throwIfNoEntry: false })?.isFile() === true &&
+    reportContents(readFileSync(file, 'utf8')) !== undefined
+  );
 }
 
 export function reportBody(xml: string): string {
