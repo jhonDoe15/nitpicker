@@ -1,5 +1,6 @@
 import { addToGroup } from '../../../lists/lists.mts';
 import { compareText } from '../../../near-duplicates/tree/keys.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { NearMatch, NearSide } from '../near-types.mts';
 import { unitIdOf } from '../unit-id.mts';
 import { BY_VERSION, isOtherVersion } from './version-folders.mts';
@@ -46,7 +47,7 @@ export function withoutOlderVersions(
     addToGroup(byPlaces, placesOf(match), match);
   }
   return matches.filter((match) => {
-    const twins = (byPlaces.get(placesOf(match)) ?? []).map(({ pair }) => pair);
+    const twins = present(byPlaces.get(placesOf(match))).map(({ pair }) => pair);
     return !twins.some(
       ([here, other]) =>
         isRepeatedBy(match.pair, [here, other], isWholeCopy) ||
