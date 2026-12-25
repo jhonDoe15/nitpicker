@@ -65,23 +65,28 @@ fn all(view: &View, branches: impl Iterator<Item = Option<u32>>) -> Option<Leave
     found
 }
 
-/// Whether a call never comes back: `exit(..)`, or a function of the file that returns `!`.
+/// Whether a call never comes back: a function of the file that returns `!`, or `exit(..)` when the file has no own.
 fn never_returns(view: &View, call: u32) -> bool {
     let name = callee(view, call).unwrap_or_default();
     if receiver(view, call).is_some_and(|on| view.text(on) != "self") {
         return false;
     }
-    EXITS.contains(&name)
-        || view.file.text.contains("-> !")
-            && view
-                .all()
-                .filter(|node| view.kind(*node) == "function_item")
-                .any(|item| {
-                    view.field(item, "name").is_some_and(|other| view.text(other) == name)
-                        && view
-                            .field(item, "return_type")
-                            .is_some_and(|written| view.text(written) == "!")
-                })
+    if !EXITS.contains(&name) && !view.file.text.contains("-> !") {
+        return false;
+    }
+    let mut own = view.all().filter(|item| {
+        view.kind(*item) == "function_item" && view.field(*item, "name").is_some_and(|other| view.text(other) == name)
+    });
+    let is_qualified = view
+        .field(call, "function")
+        .is_some_and(|written| view.kind(written) == "scoped_identifier");
+    match own.next().filter(|_| !is_qualified) {
+        Some(item) => {
+            let gives = view.field(item, "return_type");
+            gives.is_some_and(|written| view.text(written) == "!")
+        }
+        None => EXITS.contains(&name),
+    }
 }
 
 /// How a statement or expression leaves on every path through it; nothing when a path goes on.

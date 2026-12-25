@@ -264,3 +264,74 @@ fn searched(s: &str, mark: u8) {
         ]
     );
 }
+
+#[test]
+fn the_common_ways_to_find_and_test_an_offset_are_known() {
+    let source = r#"
+fn neg_ends(s: &str) { if !s.ends_with('/') { return; } drop(&s[..s.len() - 1]); }
+fn while_ends(mut s: &str) { while s.ends_with('/') { s = &s[..s.len() - 1]; } }
+fn ends_len(s: &str) { if s.ends_with(".rs") { drop(&s[..s.len() - 3]); } }
+fn ends_const(s: &str, x: &str) { if s.ends_with(x) { drop(&s[..s.len() - x.len()]); } }
+fn slash(p: &str) -> bool { p.ends_with('/') }
+fn two_idx(s: &str, k: usize) { let b = s.as_bytes(); if b[k] == b'/' && b[k + 1] == b'/' { drop(&s[k + 2..]); } }
+fn arm_get(s: &str, k: usize) { let b = s.as_bytes(); match b.get(k) { Some(b'/') => drop(&s[k + 1..]), _ => {} } }
+fn let_get(s: &str, k: usize) { let b = s.as_bytes(); if let Some(b'/') = b.get(k) { drop(&s[k + 1..]); } }
+fn copied(s: &str, k: usize) { let b = s.as_bytes(); if b.get(k).copied() == Some(b'/') { drop(&s[k + 1..]); } }
+fn matches_get(s: &str, k: usize) { let b = s.as_bytes(); if matches!(b.get(k), Some(b'/' | b'.')) { drop(&s[k + 1..]); } }
+fn matches_neg(s: &str, k: usize) { let b = s.as_bytes(); if !matches!(b[k], b'/' | b'.') { return; } drop(&s[k + 1..]); }
+fn neg_and(s: &str, k: usize) { let b = s.as_bytes(); if b[k] != b'/' && b[k] != b'.' { return; } drop(&s[k + 1..]); }
+fn is_digit(s: &str, k: usize) { let b = s.as_bytes(); if b[k].is_ascii_digit() { drop(&s[k + 1..]); } }
+fn else_branch(s: &str, k: usize) { let b = s.as_bytes(); if b[k] != b'/' { drop(0); } else { drop(&s[k + 1..]); } }
+fn right_and(s: &str, k: usize) -> bool { let b = s.as_bytes(); b[k] == b'/' && s[k + 1..].is_empty() }
+fn from_step(s: &str) { let Some(a) = s.find('(') else { return }; let Some(b) = s[a + 1..].find(')') else { return }; drop(&s[a + 1..a + 1 + b]); drop(&s[a + 1 + b + 1..]); }
+fn from_step2(s: &str) { let a = s.find('(').unwrap(); let b = s[a..].find(')').unwrap(); drop(&s[a + b + 1..]); }
+fn from_step3(s: &str) { let a = s.find('(').unwrap() + 1; let b = a + s[a..].find(')').unwrap(); drop(&s[a..b]); drop(&s[b + 1..]); }
+fn from_len(s: &str) { let a = s.find("::").unwrap(); let b = s[a + 2..].find("::").map(|i| i + a + 2).unwrap(); drop(&s[b + 2..]); }
+fn or_else(s: &str) { let a = s.find('/').or_else(|| s.find('.')).unwrap(); drop(&s[a + 1..]); }
+fn or(s: &str) { let a = s.find('/').or(s.find('.')).unwrap(); drop(&s[a + 1..]); }
+fn some_if(s: &str) { let a = if s.len() > 3 { Some(s.find('/').unwrap()) } else { None }; a.map(|a| &s[a + 1..]); }
+fn some_and(s: &str) -> bool { s.find('/').is_some_and(|a| s[a + 1..].is_empty()) }
+fn is_ascii_arr(s: &str) { let a = s.find(['/', '.']).unwrap(); drop(&s[a + 1..]); }
+fn while_let(s: &str) { let mut i = 0; while let Some(r) = s[i..].find('/') { let a = i + r; drop(&s[i..a]); i = a + 1; drop(&s[i..]); } }
+fn while_let_inline(s: &str) { let mut i = 0; while let Some(r) = s[i..].find('/') { drop(&s[i + r + 1..]); i += r + 1; } }
+fn filter_ch(s: &str) { for (a, _) in s.char_indices().filter(|(_, c)| *c == '/') { drop(&s[a + 1..]); } }
+fn cl_eq(s: &str) { let a = s.find(|c| c == '/' || c == '.').unwrap(); drop(&s[a + 1..]); }
+fn turned(text: &str) {
+    let mut rest = text;
+    loop {
+        let Some(at) = rest.find("::: ") else { break };
+        if at > 0 && rest.as_bytes()[at - 1] == b':' {
+            rest = &rest[at + 4..];
+            continue;
+        }
+        rest = &rest[at + 4..];
+    }
+}
+fn arms(text: &str, mut at: usize) {
+    let bytes = text.as_bytes();
+    while at < bytes.len() {
+        match bytes[at] {
+            b'x' => at += 2,
+            b'.' => drop(&text[at + 1..]),
+            _ => {}
+        }
+        if bytes[at] != b'/' { at += 5; } else { drop(&text[at + 1..]); }
+        at += 1;
+    }
+}
+"#;
+    assert_eq!(reported(source), [""; 0]);
+}
+
+#[test]
+fn many_earlier_checks_are_read_in_a_moment() {
+    let checks: String = (0..100)
+        .map(|at| format!("if bytes[at] != b'a' {{ work({at}); }}\nif x{at} {{ continue; }}\ndrop(&text[at + 1..]);\n"))
+        .collect();
+    let source = format!(
+        "fn run(text: &str, mut at: usize) {{ let bytes = text.as_bytes(); for pass in 0..9 {{\n{checks}}} }}\n"
+    );
+    let started = std::time::Instant::now();
+    assert_eq!(reported(&source).len(), 100);
+    assert!(started.elapsed().as_secs() < 3, "took {:?}", started.elapsed());
+}

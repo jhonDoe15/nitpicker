@@ -1,4 +1,5 @@
 use super::anchors::compared::Offset;
+use super::anchors::steady::{is_same, last_of, paths};
 use super::{ascii, bound_value, is_base, is_bytes_of, names};
 use crate::rust::rules::loops::passes::leaving::leaves;
 use crate::rust::rules::support::{View, callee, declaration, receiver};
@@ -57,7 +58,8 @@ pub fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Optio
         let (method, on) = (callee(view, chain)?, receiver(view, chain)?);
         match method {
             "char_indices" => {
-                return (view.text(offset) == name && is_base(view, on, base)).then(|| view.text(element));
+                let is_walked = view.text(offset) == name && is_base(view, on, base) && is_same(view, base, on, at);
+                return is_walked.then(|| view.text(element));
             }
             "enumerate" => enumerated = true,
             "bytes" if enumerated && is_base(view, on, base) => return Some(view.text(element)),
@@ -83,93 +85,54 @@ fn indexes(view: &View, condition: u32, base: &str, name: &str, step: usize) -> 
         })
 }
 
-/// Whether `value` is `bytes[at]`, the byte of `base` right before `at + 1`.
-fn is_byte_before(view: &View, value: u32, base: &str, name: &str, step: usize) -> bool {
-    let [bytes, offset] = view.children(value)[..] else {
-        return false;
-    };
-    view.kind(value) == "index_expression"
-        && split(view, offset).is_some_and(|(found, at)| found == name && at + 1 == step)
-        && is_bytes_of(view, bytes, base)
-}
-
-/// Whether a matched value holds the character that the offset stands behind, at the same place as the pattern does.
+/// Whether a matched value holds the bytes around the offset, at the same place as the pattern does.
 fn is_matched(view: &View, value: u32, pattern: u32, offset: &Offset) -> bool {
-    let Some((name, step)) = offset.named else { return false };
-    let is_read = |value: u32| {
-        offset.element == Some(view.text(value).trim_start_matches('*'))
-            || is_byte_before(view, value, offset.base, name, step)
-    };
+    let pattern = ascii::unguarded(view, pattern);
     if view.kind(value) != "tuple_expression" {
-        return is_read(value) && ascii::alternatives(ascii::unguarded(view, pattern));
+        return offset.is_read_by(view, value, pattern);
     }
-    let whole = view
-        .children(pattern)
-        .first()
-        .copied()
-        .filter(|whole| view.kind(*whole) == "tuple_pattern");
-    let values = view.children(value).iter();
-    whole.is_some_and(|whole| {
-        let mut both = values.zip(view.children(whole));
-        both.any(|(value, part)| is_read(*value) && ascii::alternatives(view.text(*part)))
-    })
-}
-
-/// Whether the variable is given another value between the node `from` and the slice, or later in a loop around the
-/// slice that began after `from`.
-fn moved_since(view: &View, scope: u32, from: u32, name: &str, slice: u32) -> bool {
-    let (from, slice) = (view.nodes[from as usize].start, &view.nodes[slice as usize]);
-    let repeats = |node: u32| {
-        let mut at = node;
-        while let Some(outer) = view.parent(at).filter(|outer| *outer != scope) {
-            let around = &view.nodes[outer as usize];
-            let is_loop = matches!(
-                view.kind(outer),
-                "loop_expression" | "while_expression" | "for_expression"
-            );
-            if is_loop && around.start >= from && around.start <= slice.start && around.end >= slice.end {
-                return true;
-            }
-            at = outer;
-        }
-        false
-    };
-    view.below(scope).any(|node| {
-        let writes = matches!(view.kind(node), "assignment_expression" | "compound_assignment_expr");
-        let target = writes.then(|| view.field(node, "left")).flatten();
-        let (start, end) = (view.nodes[node as usize].start, view.nodes[node as usize].end);
-        let between = start >= from && end <= slice.start;
-        target.is_some_and(|left| view.text(left) == name) && (between || (start >= from && repeats(node)))
-    })
-}
-
-/// Whether the name that is read at `node` was bound after the guard, so that the guard was about another value.
-fn is_bound_after(view: &View, guard: u32, name: &str, node: u32) -> bool {
-    declaration(view, node, name)
-        .is_some_and(|holder| view.nodes[holder as usize].start >= view.nodes[guard as usize].end)
+    let parts = pattern.strip_prefix('(').and_then(|rest| rest.strip_suffix(')'));
+    let parts = parts.map(|parts| ascii::split(parts, ',')).unwrap_or_default();
+    let values = view.children(value);
+    values.len() == parts.len()
+        && values
+            .iter()
+            .zip(parts)
+            .any(|(value, part)| offset.is_read_by(view, *value, part))
 }
 
 /// Whether the code after a block never runs when the block does: it ends the function, the loop or the pass.
 pub fn ends_here(view: &View, block: u32) -> bool {
-    let last = view.children(block).last().copied();
-    let last = last.map(|last| match view.kind(last) {
-        "expression_statement" => view.children(last).first().copied().unwrap_or(last),
-        _ => last,
-    });
+    let last = last_of(view, block);
     last.is_some_and(|last| view.kind(last) == "continue_expression") || leaves(view, block).is_some()
 }
 
-/// The earlier `if` of a block that leaves unless the bytes around the offset are ASCII ones.
+/// The condition of the last `if` before `at` that leaves unless the bytes around the offset are ASCII ones.
 fn left_before(view: &View, block: u32, at: u32, offset: &Offset) -> Option<u32> {
-    let earlier = view.children(block).iter().take_while(|part| **part != at);
-    earlier
-        .filter_map(|part| view.children(*part).first().copied())
-        .find(|check| {
-            let field = |name: &str| view.field(*check, name);
-            view.kind(*check) == "if_expression"
-                && field("condition").is_some_and(|condition| offset.is_settled(view, condition, false))
-                && field("consequence").is_some_and(|block| ends_here(view, block))
-        })
+    let parts = view.children(block);
+    let here = parts.iter().position(|part| *part == at)?;
+    let earlier = parts[..here].iter().rev();
+    let mut checks = earlier.filter_map(|part| view.children(*part).first().copied());
+    checks.find_map(|check| {
+        let is_check = view.kind(check) == "if_expression" && ends_here(view, view.field(check, "consequence")?);
+        let condition = view.field(check, "condition").filter(|_| is_check)?;
+        offset.is_settled(view, condition, false).then_some(condition)
+    })
+}
+
+/// Whether all that a guard was about holds the same value where the offset is read: the offset, the string, and the
+/// character that was bound with the offset.
+fn is_current(view: &View, guard: u32, offset: &Offset) -> bool {
+    let read = |path: &str| {
+        let root = path.split('.').next();
+        let mut names = view.below(guard).filter(|node| Some(view.text(*node)) == root);
+        names.next_back().unwrap_or(guard)
+    };
+    let kept = |text: &str| paths(text).all(|path| is_same(view, path, read(path), offset.node));
+    let is_own = offset.element.zip(offset.named).is_none_or(|(element, (name, _))| {
+        declaration(view, read(element), element) == declaration(view, offset.node, name)
+    });
+    kept(view.text(offset.node)) && kept(offset.base) && is_own
 }
 
 pub fn guarded(view: &View, slice: u32, offset: u32, base: &str) -> bool {
@@ -189,20 +152,24 @@ fn settled(view: &View, slice: u32, node: u32, named: Option<(&str, usize)>, bas
         named,
         element,
     };
-    let holds = |condition: u32| {
-        let read = named.is_some_and(|(name, step)| indexes(view, condition, base, name, step));
-        read || element.is_some_and(|element| ascii::tests(view, condition, element))
-            || offset.is_settled(view, condition, true)
+    let holds = |condition: &u32| {
+        let read = named.is_some_and(|(name, step)| indexes(view, *condition, base, name, step));
+        read || element.is_some_and(|element| ascii::tests(view, *condition, element))
+            || offset.is_settled(view, *condition, true)
     };
     let mut at = slice;
-    while let Some(outer) = view.parent(at) {
+    while let Some(outer) = view.parent(at).filter(|outer| view.kind(*outer) != "function_item") {
+        let is_part = |name: &str| view.field(outer, name) == Some(at);
+        let condition = view.field(outer, "condition");
         let guard = match view.kind(outer) {
-            "if_expression" if view.field(outer, "consequence") == Some(at) => {
-                view.field(outer, "condition").filter(|condition| holds(*condition))
+            "if_expression" if is_part("consequence") => condition.filter(holds),
+            "binary_expression" if is_part("right") && view.marks(outer) == "&&" => {
+                view.field(outer, "left").filter(holds)
             }
-            "while_expression" if view.field(outer, "body") == Some(at) => {
-                view.field(outer, "condition").filter(|condition| holds(*condition))
+            "if_expression" if is_part("alternative") => {
+                condition.filter(|condition| offset.is_settled(view, *condition, false))
             }
+            "while_expression" if is_part("body") => condition.filter(holds),
             "match_arm" => {
                 let matched = view.parent(outer).and_then(|block| view.parent(block));
                 let value = matched.and_then(|matched| view.field(matched, "value"));
@@ -210,17 +177,13 @@ fn settled(view: &View, slice: u32, node: u32, named: Option<(&str, usize)>, bas
                 let held = value
                     .zip(pattern)
                     .filter(|(value, pattern)| is_matched(view, *value, *pattern, &offset));
-                held.map(|(_, pattern)| pattern)
+                held.map(|(value, _)| value)
             }
             "block" => left_before(view, outer, at, &offset),
             _ => None,
         };
-        if let Some(guard) = guard {
-            let read = view.below(node).filter(|part| view.kind(*part) == "identifier");
-            let names = read.map(|part| view.text(part)).chain(element);
-            return !names
-                .chain([base])
-                .any(|name| moved_since(view, outer, guard, name, slice) || is_bound_after(view, guard, name, node));
+        if guard.is_some_and(|guard| is_current(view, guard, &offset)) {
+            return true;
         }
         at = outer;
     }

@@ -1,8 +1,8 @@
 //! Tests of the last character of a string: `text.chars().last() == Some('/')`, `text.ends_with('/')`, or a helper of
 //! the file that is only such a test.
-use super::super::assigned;
 use super::super::lengths::compact;
 use super::ascii;
+use super::steady::is_same;
 use crate::rust::rules::support::{View, arguments, callee, declaration, receiver};
 
 pub const LAST: &[&str] = &[
@@ -72,8 +72,16 @@ fn asks_helper(view: &View, call: u32, base: &str) -> bool {
     let Some(asked) = asked.filter(|_| view.text(given).trim_start_matches('&') == base) else {
         return false;
     };
+    if declaration(view, call, view.text(asked)).is_some() {
+        return false;
+    }
+    let of_type = |function: u32| {
+        let holder = view.parent(function).and_then(|list| view.parent(list));
+        holder.is_some_and(|holder| matches!(view.kind(holder), "impl_item" | "trait_item"))
+    };
     let named = |function: &u32| {
         view.kind(*function) == "function_item"
+            && !of_type(*function)
             && view
                 .field(*function, "name")
                 .is_some_and(|name| view.text(name) == view.text(asked))
@@ -99,29 +107,25 @@ fn only_ends_with(view: &View, test: u32, name: &str) -> bool {
     }
 }
 
-/// Whether the code around `at` only runs when the last character of `base` is an ASCII one that it names.
+/// Whether the code around the slice only runs when the last character of `base` is an ASCII one that it names.
 pub fn after_last(view: &View, slice: u32, base: &str) -> bool {
     let mut at = slice;
-    while let Some(outer) = view.parent(at) {
+    while let Some(outer) = view.parent(at).filter(|outer| view.kind(*outer) != "function_item") {
         let held = match view.kind(outer) {
             "if_expression" if view.field(outer, "consequence") == Some(at) => view
                 .field(outer, "condition")
-                .is_some_and(|condition| tests_last(view, condition, base)),
+                .filter(|condition| tests_last(view, *condition, base)),
             "match_arm" => {
                 let matched = view.parent(outer).and_then(|block| view.parent(block));
-                matched
-                    .and_then(|matched| view.field(matched, "value"))
-                    .is_some_and(|value| reads_last(view.text(value), base))
-                    && view
-                        .field(outer, "pattern")
-                        .is_some_and(|pattern| is_ascii(ascii::unguarded(view, pattern)))
+                let value = matched.and_then(|matched| view.field(matched, "value"));
+                let pattern = view.field(outer, "pattern");
+                let is_ending = pattern.is_some_and(|pattern| is_ascii(ascii::unguarded(view, pattern)));
+                value.filter(|value| is_ending && reads_last(view.text(*value), base))
             }
-            "function_item" => return false,
-            _ => false,
+            _ => None,
         };
-        if held {
-            let anew = declaration(view, slice, base).is_some_and(|holder| view.below(at).contains(&holder));
-            return !anew && !assigned(view, outer, base, view.nodes[slice as usize].start);
+        if let Some(test) = held {
+            return is_same(view, base, test, slice);
         }
         at = outer;
     }

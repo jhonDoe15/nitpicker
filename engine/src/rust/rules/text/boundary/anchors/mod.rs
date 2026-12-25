@@ -4,11 +4,14 @@ pub mod ascii;
 mod bytes;
 pub mod compared;
 pub mod endings;
+pub mod steady;
 
-use super::{assignments, closure_of, is_base, is_length, names, reassigned};
-use crate::rust::rules::support::{Origin, View, arguments, callee, declaration, origin, receiver};
+use super::{closure_of, is_base, is_length, names};
+use crate::rust::rules::support::{View, arguments, callee, declaration, holder_value, receiver};
 use bytes::{Skipped, asks_each_place, byte_iterator, restores_skip, searches_memory};
+use compared::is_sum;
 use std::cell::Cell;
+use steady::{is_changed, is_same};
 
 const SEARCHES: &[&str] = &["find", "rfind", "match_indices", "rmatch_indices"];
 const BYTE_SEARCHES: &[&str] = &["position", "rposition"];
@@ -28,6 +31,8 @@ const HANDS_ON: &[&str] = &[
     "take",
 ];
 const KEEPS_ITEMS: &[&str] = &["filter", "rev", "skip", "take", "take_while", "skip_while", "peekable"];
+/// Methods whose closure takes something else than an item first.
+const CARRIES: &[&str] = &["fold", "rfold", "scan", "try_fold", "try_rfold"];
 const DIVERGES: &[&str] = &["return_expression", "break_expression", "continue_expression"];
 /// Values that are followed for one offset. Past it nothing is known about the offset.
 const LIMIT: usize = 500;
@@ -52,6 +57,8 @@ fn keeps_offset(view: &View, call: u32) -> bool {
 struct Search<'v, 'f> {
     view: &'v View<'f>,
     base: &'v str,
+    /// Where the offset is used.
+    used: u32,
     steps: Cell<usize>,
 }
 
@@ -78,10 +85,10 @@ impl Search<'_, '_> {
         let mut kept = false;
         for arm in view.children(block) {
             let (pattern, value) = (view.field(*arm, "pattern")?, view.field(*arm, "value")?);
-            if names(view, pattern)
-                .iter()
-                .any(|name| view.text(*name) == view.text(value))
-            {
+            let guard = view.field(pattern, "condition");
+            let bound = names(view, pattern).into_iter();
+            let mut bound = bound.filter(|name| guard.is_none_or(|guard| !view.below(guard).contains(name)));
+            if bound.any(|name| view.text(name) == view.text(value)) {
                 kept = true;
             } else {
                 width = width.min(self.fallback(value, width)?);
@@ -152,11 +159,20 @@ impl Search<'_, '_> {
     }
 
     fn named(&self, name: u32) -> Option<usize> {
-        let text = self.view.text(name);
-        match origin(self.view, name, text) {
-            Origin::Value(value) if !reassigned(self.view, name, text) => self.anchor(value),
-            _ => None,
+        let (view, text) = (self.view, self.view.text(name));
+        let holder = declaration(view, name, text)?;
+        let carried = || {
+            let call = view
+                .parent(holder)
+                .and_then(|closure| view.parent(closure))
+                .and_then(|list| view.parent(list));
+            call.and_then(|call| callee(view, call))
+                .is_some_and(|method| CARRIES.contains(&method))
+        };
+        if (view.kind(holder) == "closure_parameters" && carried()) || is_changed(view, name, text) {
+            return None;
         }
+        self.anchor(holder_value(view, holder)?)
     }
 
     /// `from + at`, where `at` was found in `base[from..]`.
@@ -164,32 +180,25 @@ impl Search<'_, '_> {
         let view = self.view;
         let (left, right) = (view.field(sum, "left")?, view.field(sum, "right")?);
         [(left, right), (right, left)].into_iter().find_map(|(from, at)| {
-            let rest = format!("{}[{}..]", self.base, view.text(from));
+            if !is_sum(view, from) {
+                return None;
+            }
+            let base = format!("{}[{}..]", self.base, view.text(from));
             let steps = Cell::new(self.steps.get().checked_sub(1)?);
-            let search = Search {
+            let rest = Search {
                 view,
-                base: &rest,
+                base: &base,
+                used: sum,
                 steps,
             };
-            let found = search.anchor(at);
-            self.steps.set(search.steps.get());
-            let is_named = view.kind(from) == "identifier";
-            found.filter(|_| is_named && !self.moves_between(from, at))
+            let found = rest.anchor(at);
+            self.steps.set(rest.steps.get());
+            found.filter(|_| is_same(view, self.base, sum, self.used))
         })
     }
 
-    /// Whether the variable `from` may be given another value after the search that `at` reads the result of.
-    fn moves_between(&self, from: u32, at: u32) -> bool {
-        let view = self.view;
-        let Some(holder) = declaration(view, at, view.text(at)) else {
-            return false;
-        };
-        let span = view.nodes[holder as usize].start..view.nodes[at as usize].start;
-        let mut moves = assignments(view, from, view.text(from)).into_iter();
-        moves.any(|node| span.contains(&view.nodes[node as usize].start))
-    }
-
-    fn called(&self, call: u32) -> Option<usize> {
+    /// The width that a call finds in `base` itself, which has to be the same string where the offset is used.
+    fn searched(&self, call: u32) -> Option<usize> {
         let (view, base) = (self.view, self.base);
         if let Some(width) = searches_memory(view, call, base) {
             return Some(width);
@@ -208,9 +217,29 @@ impl Search<'_, '_> {
                 let found = byte_iterator(view, on, base)? == Skipped::No && ascii_closure(view, call);
                 found.then_some(1)
             }
+            _ => None,
+        }
+    }
+
+    fn called(&self, call: u32) -> Option<usize> {
+        let view = self.view;
+        if let Some(width) = self.searched(call) {
+            return is_same(view, self.base, call, self.used).then_some(width);
+        }
+        let first = || arguments(view, call).first().copied();
+        if view
+            .field(call, "function")
+            .is_some_and(|function| view.text(function) == "Some")
+        {
+            return self.anchor(first()?);
+        }
+        let (name, on) = (callee(view, call)?, receiver(view, call)?);
+        match name {
             "map" => self.mapped(call, on),
             "map_or" | "map_or_else" => self.fallback(first()?, self.mapped(call, on)?),
             "and_then" => self.anchor(closure_of(view, call)?.1),
+            "or" => Some(self.anchor(on)?.min(self.anchor(first()?)?)),
+            "or_else" => Some(self.anchor(on)?.min(self.anchor(view.field(first()?, "body")?)?)),
             "unwrap_or" | "unwrap_or_else" => self.fallback(first()?, self.anchor(on)?),
             "unwrap_or_default" => self.anchor(on),
             _ if HANDS_ON.contains(&name) => self.anchor(on),
@@ -219,25 +248,39 @@ impl Search<'_, '_> {
     }
 
     fn mapped(&self, map: u32, on: u32) -> Option<usize> {
-        if let Some(width) = rebased(self.view, map, on, self.base) {
+        let found = rebased(self.view, map, on, self.base);
+        if let Some(width) = found.filter(|_| is_same(self.view, self.base, on, self.used)) {
             return Some(width);
         }
         if keeps_offset(self.view, map) {
             return self.anchor(on);
         }
-        restores_skip(self.view, map, on, self.base).then_some(1)
+        let is_restored = restores_skip(self.view, map, on, self.base);
+        (is_restored && is_same(self.view, self.base, on, self.used)).then_some(1)
     }
 }
 
 /// How many ASCII bytes of `base` stand at the offset that a value gives, or nothing where it may be no boundary.
 pub fn anchor(view: &View, value: u32, base: &str) -> Option<usize> {
-    let steps = Cell::new(LIMIT);
-    Search { view, base, steps }.anchor(value)
+    let (used, steps) = (value, Cell::new(LIMIT));
+    Search {
+        view,
+        base,
+        used,
+        steps,
+    }
+    .anchor(value)
 }
 
 pub fn of_name(view: &View, name: u32, base: &str) -> Option<usize> {
-    let steps = Cell::new(LIMIT);
-    Search { view, base, steps }.named(name)
+    let (used, steps) = (name, Cell::new(LIMIT));
+    Search {
+        view,
+        base,
+        used,
+        steps,
+    }
+    .named(name)
 }
 
 fn rebased(view: &View, map: u32, search: u32, base: &str) -> Option<usize> {

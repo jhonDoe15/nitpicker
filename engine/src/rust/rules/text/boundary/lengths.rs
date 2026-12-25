@@ -1,6 +1,7 @@
 //! Counts that lead from one char boundary of a string to another: the width of the character there, the length of a
 //! prefix that the string was tested for, or what was trimmed off its end.
 use super::anchors::endings::{LAST, after_last};
+use super::anchors::steady::{is_changed, is_same};
 use super::guard::{element_of, ends_here, guarded_step};
 use super::{assignments, bound_value};
 use crate::rust::rules::support::{
@@ -201,26 +202,34 @@ pub fn moves_on(view: &View, node: u32, left: u32, right: u32, base: &str) -> bo
         || step.is_some_and(|step| guarded_step(view, node, left, (view.text(left), step), base))
 }
 
-/// Whether `left - right` is where the line of a syntax node starts: its byte offset less its column, which counts
-/// bytes too.
+/// The call behind an expression: itself, or the value of a name that nothing changes later.
+fn call_behind(view: &View, node: u32) -> Option<u32> {
+    match view.kind(node) {
+        "identifier" => match origin(view, node, view.text(node)) {
+            Origin::Value(value) if !is_changed(view, node, view.text(node)) => Some(value),
+            _ => None,
+        },
+        _ => Some(node),
+    }
+}
+
+/// Whether `left - right` is where the line of a place in the text starts: the byte offset of a syntax node's start
+/// or end, less the column there, which counts bytes too.
 pub fn is_line_start(view: &View, left: u32, right: u32) -> bool {
-    let read = |node: u32| match view.kind(node) {
-        "identifier" => value_text(view, node).unwrap_or_default(),
-        _ => compact(view.text(node)),
-    };
     let column = view.field(right, "field").filter(|field| view.text(*field) == "column");
-    let point = column
-        .and_then(|_| view.field(right, "value"))
-        .map(read)
-        .unwrap_or_default();
-    let byte = read(left);
-    let pairs = [
-        (".start_byte()", ".start_position()"),
-        (".end_byte()", ".end_position()"),
-    ];
-    pairs.into_iter().any(|(byte_of, point_of)| {
-        let node = byte.strip_suffix(byte_of);
-        node.is_some() && node == point.strip_suffix(point_of)
+    let point = column.and_then(|_| call_behind(view, view.field(right, "value")?));
+    let Some((byte, point)) = call_behind(view, left).zip(point) else {
+        return false;
+    };
+    let pair = (callee(view, byte), callee(view, point));
+    let same_end = matches!(
+        pair,
+        (Some("start_byte"), Some("start_position")) | (Some("end_byte"), Some("end_position"))
+    );
+    let nodes = receiver(view, byte).zip(receiver(view, point)).filter(|_| same_end);
+    nodes.is_some_and(|(one, other)| {
+        let (first, last) = if one < other { (one, other) } else { (other, one) };
+        view.text(one) == view.text(other) && is_same(view, view.text(one), first, last)
     })
 }
 

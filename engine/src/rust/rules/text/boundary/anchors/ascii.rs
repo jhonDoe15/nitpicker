@@ -10,14 +10,19 @@ fn character(text: &str) -> bool {
     literal.is_some_and(|inner| escaped(inner) || (inner.len() == 1 && inner.is_ascii()))
 }
 
-fn split(text: &str, separator: char) -> Vec<&str> {
-    let (mut parts, mut start, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
+/// The parts between the separators that stand in no quotes and no brackets.
+pub fn split(text: &str, separator: char) -> Vec<&str> {
+    let (mut parts, mut start, mut depth) = (Vec::new(), 0, 0);
+    let (mut quoted, mut escaped) = (false, false);
     for (at, letter) in text.char_indices() {
         match letter {
             _ if escaped => escaped = false,
             '\\' => escaped = true,
             '\'' => quoted = !quoted,
-            _ if letter == separator && !quoted => {
+            _ if quoted => {}
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ if letter == separator && depth == 0 => {
                 parts.push(text[start..at].trim());
                 start = at + 1;
             }
@@ -26,6 +31,13 @@ fn split(text: &str, separator: char) -> Vec<&str> {
     }
     parts.push(text[start..].trim());
     parts
+}
+
+/// How many ASCII bytes a literal or a pattern of characters stands for, inside `Some(..)` too.
+pub fn matched_width(written: &str) -> Option<usize> {
+    let inner = written.strip_prefix("Some(").and_then(|rest| rest.strip_suffix(')'));
+    let plain = inner.unwrap_or(written).trim();
+    if alternatives(plain) { Some(1) } else { width(plain) }
 }
 
 /// How many ASCII characters the inside of a string literal stands for.
