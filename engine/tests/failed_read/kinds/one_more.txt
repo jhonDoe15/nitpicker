@@ -1,0 +1,335 @@
+=== guest user
+--- src/a.ts
+import { db } from './lib';
+export async function me(t: string) {
+  const user = await db.user.findFirst({ where: { t } }).catch(() => null);
+  return user ?? (await createGuestUser());
+}
+=== anonymous
+--- src/a.ts
+export async function me(t: string) {
+  const user = await getUser(t).catch(() => null);
+  if (!user) return createAnonymousUser();
+  return user;
+}
+=== firestore merge option
+--- src/a.ts
+export async function f(ref, theme) {
+  const old = await getDoc(ref).catch(() => ({}));
+  await setDoc(ref, { ...old, theme }, { merge: true });
+}
+=== typeorm save of filtered list
+--- src/a.ts
+export async function f() {
+  const users = await userRepository.find().catch(() => []);
+  const dirty = users.filter((u) => u.dirty);
+  await userRepository.save(dirty);
+}
+=== made once: createIfNotExists
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await createCustomerIfNotExists({ email });
+}
+=== made once: createIfMissing
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await createCustomerIfMissing({ email });
+}
+=== made once: ignoreDuplicates
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await db.customer.create({ email }, { ignoreDuplicates: true });
+}
+=== made once: orIgnore
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await db.customer.insert().values({ email }).orIgnore().execute();
+}
+=== made once: INSERT IGNORE
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await db.query('INSERT IGNORE INTO customers (email) VALUES (?)', [email]);
+}
+=== made once: onDuplicateKeyUpdate
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await db.insert(customer).values({ email }).onDuplicateKeyUpdate({ set: { email } });
+}
+=== made once: WHERE NOT EXISTS
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!customer) await db.query('INSERT INTO customers (email) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM customers WHERE email = $1)', [email]);
+}
+=== second source
+--- src/a.ts
+export async function f(email, phone) {
+  let user = await findUserByEmail(email).catch(() => null);
+  if (!user) user = await findUserByPhone(phone);
+  if (!user) user = await createUser({ email });
+  return user;
+}
+=== polling
+--- src/a.ts
+export async function f(id) {
+  let ready = false;
+  while (!ready) {
+    ready = await isExportReady(id).catch(() => false);
+    await sleep(100);
+  }
+  await sendExport(id);
+}
+=== access denied mail
+--- src/a.ts
+export async function f(id) {
+  const order = await getOrder(id).catch(() => null);
+  if (!order) {
+    await sendOrderNotFoundMail(id);
+    return { success: false };
+  }
+  return { success: true };
+}
+=== prefetch for undo
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const before = await getTheme(id).catch(() => null);
+  await saveTheme(id, { name: 'dark' });
+  await db.audit.create({ data: { before } });
+  return { success: true };
+}
+=== feature default when settings missing
+--- src/a.ts
+export async function f(id) {
+  const settings = await getSettings(id).catch(() => ({}));
+  await sendMail(id, { ...settings, subject: 'x' });
+}
+=== copy into other store
+--- src/a.ts
+export async function f(id) {
+  const profile = await getProfile(id).catch(() => ({}));
+  await saveExport(id, { ...profile, at: 1 });
+}
+=== history entry
+--- src/a.ts
+export async function f(id) {
+  const last = await getLastRun(id).catch(() => null);
+  await createRun({ id, number: (last?.number ?? 0) + 1 });
+}
+=== update with id from existing or create via upsert
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const existing = await getUser(id).catch(() => null);
+  await db.user.upsert({ where: { id }, create: { id, tags: [...(existing?.tags ?? []), 'a'] }, update: { seen: 1 } });
+}
+=== put keyed by url creates
+--- src/a.ts
+import { api } from './lib';
+export async function f(id) {
+  const existing = await api.get(`/things/${id}`).catch(() => null);
+  if (!existing) await api.put(`/things/${id}`, { id });
+}
+=== set add is idempotent (role)
+--- src/a.ts
+export async function f(member, role) {
+  const existing = await member.roles.fetch(role).catch(() => null);
+  if (!existing) await member.roles.add(role);
+}
+=== register service worker
+--- src/a.ts
+export async function f(id) {
+  const existing = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+  if (!existing) await navigator.serviceWorker.register('/sw.js');
+}
+=== push subscription (browser gives the same)
+--- src/a.ts
+export async function f(id) {
+  const existing = await reg.pushManager.getSubscription().catch(() => null);
+  if (!existing) await reg.pushManager.subscribe({});
+}
+=== postgres user
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const role = await db.query('SELECT 1 FROM roles WHERE name = $1', [id]).catch(() => null);
+  if (!role) await db.query(`CREATE ROLE ${id}`);
+}
+=== verification code again
+--- src/a.ts
+export async function f(id) {
+  const code = await getVerificationCode(id).catch(() => null);
+  if (!code) await sendVerificationCode(id, 'a');
+}
+=== sign in when no user
+--- src/a.ts
+export async function f(id) {
+  const user = await getCurrentUser().catch(() => null);
+  if (!user) return createLoginRedirect(id);
+  return user;
+}
+=== expired checkout
+--- src/a.ts
+import { stripe } from './lib';
+export async function f(id) {
+  const checkout = await stripe.checkout.sessions.retrieve(id).catch(() => null);
+  if (!checkout) return stripe.checkout.sessions.create({ mode: 'payment' });
+  return checkout;
+}
+=== add line to local list object
+--- src/a.ts
+export async function f(id) {
+  const item = await getItem(id).catch(() => null);
+  if (!item) await list.addItem({ id });
+}
+=== factory whose object is then read
+--- src/a.ts
+import { client, createVerificationStore } from './lib';
+export async function f(key) {
+  const verifications = await client.listVerifications().catch(() => []);
+  if (verifications.some((v) => v.pending)) return 'pending';
+  const value = await createVerificationStore({ dir: 'x' }).lookup(key);
+  return value;
+}
+=== file service of an editor
+--- src/a.ts
+import { settingsUri } from './lib';
+export class Index {
+  constructor(private fileService: any) {}
+  async loadIndex() {
+    try {
+      const exists = await this.fileService.exists(settingsUri);
+      if (!exists) return {};
+      return JSON.parse((await this.fileService.readFile(settingsUri)).value);
+    } catch {
+      return {};
+    }
+  }
+  async add(key: string) {
+    const index = await this.loadIndex();
+    index[key] = 1;
+    await this.saveIndex(index);
+  }
+  async saveIndex(index: object) {
+    await this.fileService.writeFile(settingsUri, JSON.stringify(index));
+  }
+}
+=== create catch refind
+--- src/a.ts
+export async function f(id) {
+  const a = await getRoom(id).catch(() => null);
+  if (a) return a;
+  return createRoom(id).catch(() => getRoom(id));
+}
+=== file fsService.read
+--- src/a.ts
+export async function f(p, x) {
+  const cfg = await fsService.read(p).catch(() => ({}));
+  await saveSettings({ ...cfg, x });
+}
+=== file this.files.fileManager.load
+--- src/a.ts
+export async function f(p, x) {
+  const cfg = await fileManager.load(p).catch(() => ({}));
+  await saveSettings({ ...cfg, x });
+}
+=== once db.customer.create({ email }).onConflict
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await db.customer.create({ email }).onConflict('email').ignore();
+}
+=== once db.customer.createMany({ data: [{ email
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await db.customer.createMany({ data: [{ email }], skipDuplicates: true });
+}
+=== once db.query('INSERT INTO customers (email)
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await db.query('INSERT INTO customers (email) VALUES ($1) ON CONFLICT DO NOTHING', [email]);
+}
+=== once ensureCustomerIfAbsent({ email })
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await ensureCustomerIfAbsent({ email });
+}
+=== once findOrCreateCustomer({ email })
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await findOrCreateCustomer({ email });
+}
+=== once insertCustomerOrIgnore({ email })
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => null);
+  if (!found) await insertCustomerOrIgnore({ email });
+}
+=== bulkCreate
+--- src/a.ts
+export async function f() {
+  const rows = await itemRepository.findAll().catch(() => []);
+  await itemRepository.saveAll(rows.filter((r) => r.on));
+}
+=== mergeFields
+--- src/a.ts
+export async function f(ref, a) {
+  const old = await getDoc(ref).catch(() => ({}));
+  await setDoc(ref, { ...old, a }, { mergeFields: ['a'] });
+}
+=== setOnInsert
+--- src/a.ts
+import { db } from './lib';
+export async function f(id, a) {
+  const old = await db.prefs.findOne({ id }).catch(() => ({}));
+  await db.prefs.updateOne({ id }, { $set: { a }, $setOnInsert: { ...old } }, { upsert: true });
+}
+=== made createDemoUser()
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const found = await db.user.findFirst({ where: { t: id } }).catch(() => null);
+  if (!found) await createDemoUser();
+}
+=== made createTemporaryUser()
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const found = await db.user.findFirst({ where: { t: id } }).catch(() => null);
+  if (!found) await createTemporaryUser();
+}
+=== notify text
+--- src/a.ts
+export async function f(id) {
+  const found = await getEmail(id).catch(() => null);
+  if (!found) await sendEmail('gone');
+}
+=== magic link
+--- src/a.ts
+export async function f(id) {
+  const found = await getLoginToken(id).catch(() => null);
+  if (!found) await createLoginToken(id);
+}
