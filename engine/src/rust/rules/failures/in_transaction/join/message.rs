@@ -27,7 +27,9 @@ pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, at: &Plac
     };
     let included = match lost {
         Lost::OtherPasses => "those of the other passes".to_string(),
-        Lost::At(write) if write.file == at.file && write.file == commit.file => format!("the one on line {}", write.line),
+        Lost::At(write) if write.file == at.file && write.file == commit.file => {
+            format!("the one on line {}", write.line)
+        }
         Lost::At(write) => format!("the one on line {} of `{}`", write.line, shown(&write.file)),
     };
     format!(

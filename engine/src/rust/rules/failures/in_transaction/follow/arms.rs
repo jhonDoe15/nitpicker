@@ -66,6 +66,10 @@ fn failure(view: &View, inner: u32) -> Side {
 }
 
 pub fn side_of(view: &View, pattern: u32, value: Value) -> Side {
+    if view.kind(pattern) == "captured_pattern" {
+        let narrowed = view.children(pattern).iter().skip(1).last();
+        return narrowed.map_or(Side::Either, |narrowed| side_of(view, *narrowed, value));
+    }
     if view.kind(pattern) == "or_pattern" {
         let sides: Vec<Side> = view.children(pattern).iter().map(|one| side_of(view, *one, value)).collect();
         let has = |side: Side| sides.contains(&side);
@@ -114,9 +118,19 @@ pub fn side_of(view: &View, pattern: u32, value: Value) -> Side {
     }
 }
 
+fn name_of(view: &View, pattern: u32) -> Option<u32> {
+    let name = match view.kind(pattern) {
+        "captured_pattern" => view.children(pattern).first().copied()?,
+        "identifier" => pattern,
+        _ => return None,
+    };
+    view.text(name).starts_with(|first: char| first.is_ascii_lowercase()).then_some(name)
+}
+
 pub struct Arm {
     pub side: Side,
     pub value: Option<u32>,
+    pub name: Option<u32>,
 }
 
 pub fn arms(file: &File, matched: u32, value: Value) -> Vec<Arm> {
@@ -136,7 +150,8 @@ pub fn arms(file: &File, matched: u32, value: Value) -> Vec<Arm> {
             side = Side::Worked;
         }
         is_failure_taken |= fails && guard.is_none();
-        found.push(Arm { side, value: view.field(*arm, "value") });
+        let name = inner.filter(|_| side != Side::Worked).and_then(|inner| name_of(view, inner));
+        found.push(Arm { side, value: view.field(*arm, "value"), name });
     }
     found
 }

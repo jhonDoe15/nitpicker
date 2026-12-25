@@ -51,8 +51,8 @@ impl Join<'_> {
 
     fn check(&mut self, rule: &str, transaction: &Transaction) {
         let statements = &transaction.statements;
-        let saved = self.helpers.saved(statements, DEPTH);
-        for (at, one) in statements.iter().enumerate().filter(|(at, _)| !saved[*at]) {
+        let left_out = self.helpers.left_out(statements, DEPTH);
+        for (at, one) in statements.iter().enumerate().filter(|(at, _)| !left_out[*at]) {
             let lost = self.lost(statements, at);
             let drops_it = match &one.act {
                 Act::Run { .. } => true,

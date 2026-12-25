@@ -194,6 +194,24 @@ fn changed(file: &File, branch: u32) -> Vec<u32> {
     found
 }
 
+fn lists_the_failure(file: &File, branch: u32) -> bool {
+    let view = &file.view;
+    let is_given_back = |read: &u32| {
+        let call = view.parent(*read).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list));
+        call.is_some_and(|call| callee(view, call) == Some("Ok"))
+    };
+    view.below(branch).any(|node| {
+        let list =
+            receiver(view, node).filter(|_| view.kind(node) == "call_expression" && callee(view, node) == Some("push"));
+        let list = list.and_then(|list| file.bindings.resolve(list));
+        list.is_some_and(|list| {
+            let holds_it =
+                arguments(view, node).iter().any(|given| view.below(*given).any(|one| is_the_failure(file, one)));
+            holds_it && file.reads_of(list.node).iter().any(is_given_back)
+        })
+    })
+}
+
 pub fn flags<'a, 'f>(file: &'a File<'f>, home: u32, call: u32, found: &Followed) -> Follower<'a, 'f> {
     let mut follower = Follower::new(file, home, call);
     let branches = found.choices.values().flat_map(|choice| choice.failed.iter().chain(&choice.worked)).flatten();
@@ -203,5 +221,7 @@ pub fn flags<'a, 'f>(file: &'a File<'f>, home: u32, call: u32, found: &Followed)
     for name in names {
         follower.read_again(name, Value::Flag);
     }
+    let failures = found.choices.values().flat_map(|choice| choice.failed.iter().flatten());
+    follower.found.is_told |= failures.into_iter().any(|branch| lists_the_failure(file, *branch));
     follower
 }

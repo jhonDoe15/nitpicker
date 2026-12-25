@@ -159,12 +159,14 @@ impl Reading<'_, '_> {
             let holds = |sides: Vec<Option<u32>>| sides.iter().flatten().any(|side| self.file.covers(*side, node));
             holds(sides) && !holds(against)
         };
+        let is_after_failure_of = |other: &Followings| {
+            let mut choices = other.found.choices.values();
+            choices.any(|choice| is_ruled_out(choice.failed.clone(), choice.worked.clone(), one.call))
+        };
         let worked_first = |other: &Followings| {
             let choices = &other.found.choices;
-            let is_after_its_failure =
-                choices.values().any(|choice| is_ruled_out(choice.failed.clone(), choice.worked.clone(), one.call));
             let taken = |node: u32| choices.get(&node).map(|choice| choice.worked.clone()).unwrap_or_default();
-            !is_after_its_failure && onward.comes_to(other.call, one.call, taken)
+            !is_after_failure_of(other) && onward.comes_to(other.call, one.call, taken)
         };
         let failed_first = |other: &Followings| {
             let choices = &one.found.choices;
@@ -178,8 +180,8 @@ impl Reading<'_, '_> {
             let is_after = end(one.call) < self.file.start(other.call);
             is_before && worked_first(other) || is_after && failed_first(other)
         };
-        let indices = (0..read.len()).filter(|other| *other != at);
-        let others = indices.filter(|other| is_lost(&read[*other])).collect();
+        let indices = || (0..read.len()).filter(|other| *other != at);
+        let others = indices().filter(|other| is_lost(&read[*other])).collect();
         let loops = self.loops_around(one.call);
         let in_a_loop = |other: &usize| {
             let is_around = loops.iter().any(|around| self.file.covers(*around, read[*other].call));
@@ -194,6 +196,7 @@ impl Reading<'_, '_> {
             failed: self.reach(&one.failed),
             worked: self.reach(&one.worked),
             others,
+            after_failure_of: indices().filter(|other| is_after_failure_of(&read[*other])).collect(),
             passes: (0..read.len()).filter(in_a_loop).collect(),
         }
     }

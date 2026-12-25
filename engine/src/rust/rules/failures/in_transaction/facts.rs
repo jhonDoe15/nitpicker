@@ -81,6 +81,7 @@ pub struct Statement {
     pub failed: Reach,
     pub worked: Reach,
     pub others: Vec<usize>,
+    pub after_failure_of: Vec<usize>,
     pub passes: Vec<usize>,
 }
 
