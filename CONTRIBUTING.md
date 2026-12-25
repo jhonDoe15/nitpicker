@@ -332,7 +332,9 @@ an engine notice instead of their findings, and the tests that expect those find
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
 finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `engine` workflow
-fails on any compiler warning, such as unused code. The `typescript`
+fails on any compiler warning, such as unused code, and on a file that `cargo fmt` would change: run `cargo fmt` in
+`engine/` before you commit (`engine/rustfmt.toml` sets the 120 characters). To leave the commit that first formatted
+the engine out of `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. The `typescript`
 workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
 `.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
 builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
