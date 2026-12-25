@@ -9,6 +9,7 @@ const functionTypes = new Set<string>([
 ]);
 const listMethods = new Set(['filter', 'map', 'flatMap', 'toSorted', 'toReversed']);
 const objectListings = new Set(['keys', 'values', 'entries', 'fromEntries']);
+const orderings = new Set(['sort', 'reverse']);
 
 export function plainExpression(node: TSESTree.Node): TSESTree.Node {
   return unwrapOf(node, TYPE_WRAPPERS);
@@ -35,7 +36,11 @@ function freshResult(object: TSESTree.Node, method: string): string | undefined 
     const shape = method === 'fromEntries' ? 'object' : 'array';
     return `the new ${shape} from \`Object.${method}(...)\``;
   }
-  return listMethods.has(method) ? `the new array from \`.${method}(...)\`` : undefined;
+  const reorderedCopy =
+    orderings.has(method) && plainExpression(object).type === AST_NODE_TYPES.ArrayExpression;
+  return listMethods.has(method) || reorderedCopy
+    ? `the new array from \`.${method}(...)\``
+    : undefined;
 }
 
 export function freshValue(node: TSESTree.Node): string | undefined {
@@ -49,7 +54,7 @@ export function freshValue(node: TSESTree.Node): string | undefined {
   return plain.type === AST_NODE_TYPES.CallExpression ? freshCall(plain) : undefined;
 }
 
-function returnedExpressions(fn: FunctionNode): TSESTree.Node[] {
+export function returnedExpressions(fn: FunctionNode): TSESTree.Node[] {
   if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {
     return [fn.body];
   }

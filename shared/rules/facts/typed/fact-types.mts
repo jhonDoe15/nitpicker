@@ -65,6 +65,12 @@ export type FactDocComment = {
   readonly kind?: 'type' | 'member' | undefined;
 };
 
+export type UnitConversion = {
+  readonly from: Pick<TreeNode, 'value' | 'item'>;
+  readonly to: Pick<TreeNode, 'value' | 'item'>;
+  readonly foreign: boolean;
+};
+
 export type FactUnit = {
   readonly file: string;
   readonly name: string;
@@ -73,6 +79,7 @@ export type FactUnit = {
   readonly tokens: number;
   readonly final: boolean;
   readonly tree: TreeNode;
+  readonly converts?: UnitConversion;
 };
 
 export type Facts = {

@@ -1,0 +1,319 @@
+## foreach variable hides the field
+    private final Queue<Node> queue = new ArrayDeque<>();
+    void f(List<TreeSet<Node>> all) {
+        for (TreeSet<Node> queue : all) {
+            while (!queue.isEmpty()) {
+                Node node = queue.pollFirst();
+                for (Node next : node.next) {
+                    if (!queue.contains(next)) queue.add(next);
+                }
+            }
+        }
+    }
+## pattern variable hides the field
+    private final Queue<Node> queue = new ArrayDeque<>();
+    void f(Object o) {
+        if (o instanceof TreeSet<?> queue) {
+            while (!queue.isEmpty()) {
+                Node node = (Node) queue.pollFirst();
+                for (Node next : node.next) {
+                    if (!queue.contains(next)) queue.add(null);
+                }
+            }
+        }
+    }
+## search only when debugging
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                queue.add(next);
+            }
+            if (start.open) {
+                throw new IllegalStateException("again " + queue.contains(start));
+            }
+        }
+    }
+## limit through Math.min
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            int room = Math.max(0, 20 - queue.size());
+            for (Node next : node.next.subList(0, Math.min(room, node.next.size()))) {
+                if (!queue.contains(next)) queue.add(next);
+            }
+        }
+    }
+## limit through stream limit
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            node.next.stream().limit(20 - queue.size()).forEach(next -> {
+                if (!queue.contains(next)) queue.add(next);
+            });
+        }
+    }
+## fixed handful on the inner loop, one stays
+    void f(List<Node> all) {
+        for (Node one : all) {
+            Deque<Node> queue = new ArrayDeque<>();
+            for (int i = 0; i < 3; i++) queue.add(one);
+            while (!queue.isEmpty()) {
+                Node n = queue.poll();
+                use(queue.contains(n));
+            }
+        }
+    }
+## sliding window refilled by inner loop and drained by inner loop
+    void f(Iterator<Node> all) {
+        Deque<Node> window = new ArrayDeque<>();
+        while (all.hasNext()) {
+            for (int i = 0; i < 5 && all.hasNext(); i++) window.add(all.next());
+            for (int i = 0; i < 5; i++) window.poll();
+            use(window.contains(null));
+        }
+    }
+## first occurrence of the head
+    void f(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            queue.addAll(queue.poll().next);
+            queue.removeFirstOccurrence(queue.peekFirst());
+        }
+    }
+## iterated by snapshot, first element of iterator
+    void f(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            queue.addAll(queue.poll().next);
+            Node head = queue.iterator().next();
+            queue.remove(head);
+        }
+    }
+## head assigned, not declared
+    void f(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        Node head;
+        while ((head = queue.peek()) != null) {
+            queue.addAll(head.next);
+            queue.remove(head);
+            queue.poll();
+        }
+    }
+## executor task posted
+    void f(ExecutorService pool, BlockingQueue<Node> given) throws Exception {
+        LinkedBlockingQueue<Node> queue = new LinkedBlockingQueue<>();
+        while (true) {
+            Node node = queue.take();
+            for (Node next : node.next) queue.put(next);
+            pool.submit(() -> { queue.remove(node); });
+        }
+    }
+## enum constant values
+    enum Phase { A, B, C }
+    void f() {
+        Queue<Phase> queue = new ArrayDeque<>();
+        queue.add(Phase.A);
+        while (!queue.isEmpty()) {
+            Phase p = queue.poll();
+            for (Phase next : Phase.values()) {
+                if (next.ordinal() > p.ordinal() && !queue.contains(next)) queue.add(next);
+            }
+        }
+    }
+## class queue
+    void f(Class<?> type) {
+        Queue<Class<?>> queue = new ArrayDeque<>();
+        queue.add(type);
+        while (!queue.isEmpty()) {
+            Class<?> one = queue.poll();
+            for (Class<?> next : one.getInterfaces()) {
+                if (!queue.contains(next)) queue.add(next);
+            }
+        }
+    }
+## retainAll limited via removeIf
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) if (!queue.contains(next)) queue.add(next);
+            queue.removeIf(one -> one.cost > node.cost + 5);
+        }
+    }
+## worklist while contains
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.remove();
+            for (Node next : node.next) {
+                if (queue.contains(next)) continue; // reported
+                queue.add(next);
+            }
+        }
+    }
+## var
+    void f(Node start) {
+        var queue = new PriorityQueue<Node>(BY_COST);
+        queue.add(start);
+        do {
+            Node node = queue.poll();
+            for (Edge e : node.edges) {
+                if (queue.remove(e.to())) { // reported
+                    e.to().cost--;
+                }
+                queue.add(e.to());
+            }
+        } while (!queue.isEmpty());
+    }
+## field assigned in constructor
+    private final Deque<Node> queue;
+    Case() { queue = new ArrayDeque<>(); }
+    void f() {
+        while (!queue.isEmpty()) {
+            Node node = this.queue.pollFirst();
+            for (Node next : node.next) {
+                if (!this.queue.contains(next)) this.queue.addLast(next); // reported
+            }
+        }
+    }
+## size logged only
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (queue.size() > 0) {
+            Node node = queue.poll();
+            use("left " + queue.size());
+            for (Node next : node.next) {
+                if (!queue.contains(next)) queue.add(next); // reported
+            }
+        }
+    }
+## level by level
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            int level = queue.size();
+            for (int i = 0; i < level; i++) {
+                Node node = queue.poll();
+                for (Node next : node.next) {
+                    if (!queue.contains(next)) queue.add(next); // reported
+                }
+            }
+        }
+    }
+## left and right adds
+    Node left, right;
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) queue.add(next);
+            if (queue.contains(node)) { // reported
+                use(node);
+            }
+        }
+    }
+## max size tracked
+    void f(Node start) {
+        int most = 0;
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            most = Math.max(most, queue.size());
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                if (!queue.contains(next)) queue.add(next); // reported
+            }
+        }
+    }
+## guava style factory local type
+    void f(Node start) {
+        PriorityQueue<Node> queue = new PriorityQueue<>();
+        PriorityQueue<Node> second = new PriorityQueue<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Edge e : node.edges) {
+                if (second.contains(e.to())) continue;
+                queue.remove(e.to()); // reported
+                queue.add(e.to());
+            }
+        }
+    }
+## for init hides the field
+    private final Queue<Node> queue = new ArrayDeque<>();
+    void f(Node start) {
+        for (TreeSet<Node> queue = new TreeSet<>(); !queue.isEmpty();) {
+            for (Node next : queue.pollFirst().next) {
+                if (!queue.contains(next)) queue.add(next);
+            }
+        }
+    }
+## lambda parameter hides the field
+    private final Queue<Node> queue = new ArrayDeque<>();
+    void f(List<TreeSet<Node>> all) {
+        all.forEach(queue -> {
+            while (!queue.isEmpty()) {
+                for (Node next : queue.pollFirst().next) {
+                    if (!queue.contains(next)) queue.add(next);
+                }
+            }
+        });
+    }
+## inherited name in an inner class with its own field
+    private final Queue<Node> queue = new ArrayDeque<>();
+    class Inner {
+        TreeSet<Node> queue = new TreeSet<>();
+        void f() {
+            while (!queue.isEmpty()) {
+                for (Node next : queue.pollFirst().next) {
+                    if (!queue.contains(next)) queue.add(next);
+                }
+            }
+        }
+    }
+## room is computed from the size
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (int i = 0, room = 20 - queue.size(); i < room; i++) {
+                if (!queue.contains(node.next.get(i))) queue.add(node.next.get(i));
+            }
+        }
+    }
+## size in a switch or ternary
+    void f(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : queue.size() > 20 ? List.<Node>of() : node.next) {
+                if (!queue.contains(next)) queue.add(next);
+            }
+        }
+    }
+## removeAll shortens the queue in the loop
+    void f(Node start, List<Node> done) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) if (!queue.contains(next)) queue.add(next);
+            queue.removeAll(done);
+        }
+    }

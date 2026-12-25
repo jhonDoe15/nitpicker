@@ -28,12 +28,28 @@ pub struct Unit {
     /// Names whose value can differ between two reads, for the rules that decide conditions.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub changing: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub converts: Option<Conversion>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Named {
+    pub value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Conversion {
+    pub from: Named,
+    pub to: Named,
+    pub foreign: bool,
 }
 
 impl Unit {
     /// The unit of `tree`, called `name` in the file shown as `display`.
     pub fn of(display: &str, name: String, tokens: usize, is_final: bool, tree: TreeNode) -> Unit {
-        Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens, is_final, tree, changing: Vec::new() }
+        Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens, is_final, tree, changing: Vec::new(), converts: None }
     }
 }
 

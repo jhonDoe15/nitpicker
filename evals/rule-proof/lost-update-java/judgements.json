@@ -1,0 +1,50 @@
+{
+  "e5ee1ef28ae3": {
+    "verdict": "true",
+    "reason": "Two transfers from one account both read the old balance and the later commit overwrites the other; the fix locks both rows while reading them."
+  },
+  "57e92a37e58a": {
+    "verdict": "true",
+    "reason": "Same method, the receiving account: a parallel credit is overwritten; the fix locks this row too."
+  },
+  "c53b0dddb19b": {
+    "verdict": "true",
+    "reason": "withdraw() on the entity subtracts from a balance read without a lock at the default level of PostgreSQL; the fix reads both accounts with a write lock."
+  },
+  "c2c2b0826dec": {
+    "verdict": "true",
+    "reason": "deposit() on the receiving account has the same gap and got the same lock."
+  },
+  "42a08be12e82": {
+    "verdict": "true",
+    "reason": "The credit adds to a balance read without a lock; the fix reads the wallet for update."
+  },
+  "e73142f073d9": {
+    "verdict": "true",
+    "reason": "The debit checks and subtracts from a balance read without a lock, so two debits can spend it twice; the fix reads the wallet for update."
+  },
+  "645d8c547d90": {
+    "verdict": "true",
+    "reason": "Points of two parallel orders are added to the same old balance; the fix reads the account with a write lock."
+  },
+  "ca4da021e3e1": {
+    "verdict": "true",
+    "reason": "The lifetime total next to it is added to in the same way and is lost with it."
+  },
+  "dfe759d3e968": {
+    "verdict": "true",
+    "reason": "Two redemptions can both pass the balance check and store the same result; the fix reads the account with a write lock."
+  },
+  "76486edbfe10": {
+    "verdict": "true",
+    "reason": "Read, add and save with no transaction, lock or version: a parallel deposit is lost."
+  },
+  "fa942e2d575a": {
+    "verdict": "true",
+    "reason": "Read, check, subtract and save with no transaction, lock or version: two withdrawals can both succeed."
+  },
+  "b4a17e9b8cc2": {
+    "verdict": "true",
+    "reason": "The whole document is loaded, its balance is added to in Java and the document is saved; it has no version field and nothing locks it."
+  }
+}

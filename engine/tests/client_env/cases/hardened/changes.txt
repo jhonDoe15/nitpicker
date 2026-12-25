@@ -1,0 +1,398 @@
+=== object_changed_in_a_branch
+--- lib/a.ts
+import { isLocal } from './b';
+const settings = { url: process.env.API_URL, mode: 'a' };
+if (isLocal()) settings.url = 'https://a.example.com';
+else Object.assign(settings, { url: 'https://b.example.com' });
+if (!settings.url) throw new Error('no url');
+export const size = 20;
+--- lib/b.ts
+export const isLocal = () => Math.random() > 1;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== object_filled_by_a_function
+--- lib/a.ts
+const settings: { url?: string } = { url: process.env.API_URL };
+function fill() { settings.url = settings.url ?? '/api'; }
+fill();
+if (!settings.url) throw new Error('no url');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== object_filled_by_assign
+--- lib/a.ts
+const settings: { url?: string } = { url: process.env.API_URL };
+Object.assign(settings, { url: '/api' });
+if (!settings.url) throw new Error('no url');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== list_that_grows
+--- lib/a.ts
+const sources: string[] = [];
+sources.push('https://a.example.com');
+if (!sources.length && !process.env.API_URL) throw new Error('no source');
+const urls = [process.env.API_URL];
+urls.unshift('https://b.example.com');
+if (!urls[0]) throw new Error('no url');
+if (!urls.some(Boolean)) throw new Error('no url at all');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== missing_names_are_collected
+--- lib/a.ts
+const missing: string[] = [];
+for (const name of ['DATABASE_URL', 'AUTH_SECRET']) {
+  if (!process.env[name]) missing.push(name); //~ DATABASE_URL
+}
+if (missing.length > 0) throw new Error(missing.join());
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== private_package_with_a_config_for_tests_and_no_entry
+--- packages/ui/package.json
+{ "name": "@acme/ui", "private": true, "devDependencies": { "vite": "8.0.0", "vitest": "4.0.0" } }
+--- packages/ui/vite.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { environment: 'jsdom' } });
+--- packages/ui/src/index.ts
+export const base = import.meta.env.SHOP_BASE;
+=== an_app_with_a_server_main
+--- package.json
+{ "name": "shop", "main": "server/index.js", "scripts": { "dev": "vite", "build": "vite build" }, "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+fetch(import.meta.env.API_URL); //~ API_URL
+=== an_app_behind_a_backend_without_a_page
+--- package.json
+{ "private": true, "scripts": { "build": "vite build" }, "devDependencies": { "vite": "8.0.0", "laravel-vite-plugin": "2.0.0" } }
+--- vite.config.js
+import laravel from 'laravel-vite-plugin';
+export default { plugins: [laravel({ input: ['resources/js/app.js'] })] };
+--- resources/js/app.js
+fetch(import.meta.env.API_URL); //~ API_URL
+=== side_effect_modules_that_need_nothing
+--- lib/one.ts
+import { config } from './settings';
+if (process.env.DEBUG_KEY) console.log(process.env.DEBUG_KEY);
+process.env.OTHER_KEY && console.log('on');
+config({ level: process.env.LEVEL_NAME ?? 'info' });
+if (typeof window === 'undefined') config({ secret: process.env.SECRET_KEY });
+export const hidden = () => process.env.HIDDEN_KEY;
+--- lib/settings.ts
+export const config = (options: object) => options;
+--- lib/types.ts
+declare global { interface Window { a: string } }
+export {};
+--- app/view.tsx
+'use client';
+import '../lib/one';
+import '../lib/types';
+export const View = () => <p>a</p>;
+=== side_effects_behind_a_function_and_a_barrel
+--- lib/index.ts
+import './monitor';
+export const size = 1;
+--- lib/monitor.ts
+import { start } from './start';
+start();
+--- lib/start.ts
+export function start() { fetch(process.env.MONITOR_URL!); } //~ MONITOR_URL
+export function stop() { fetch(process.env.STOP_URL!); }
+--- app/view.tsx
+'use client';
+import { size } from '../lib';
+export const View = () => <p>{size}</p>;
+=== verbatim_module_syntax_keeps_the_import
+--- tsconfig.json
+{ "compilerOptions": { "verbatimModuleSyntax": true } }
+--- lib/a.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL'); //~ DATABASE_URL
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>a</p>;
+=== unused_import_in_javascript
+--- lib/a.js
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL'); //~ DATABASE_URL
+export const size = 20;
+--- app/view.jsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>a</p>;
+=== words_use_client_as_a_later_string
+--- lib/a.ts
+import { x } from './b';
+const hint = 'use client';
+export const url = process.env.API_URL + hint + x;
+--- lib/b.ts
+export const x = process.env.B_URL!.trim();
+--- app/view.tsx
+'use client';
+export const View = () => <p>a</p>;
+=== lazy_client_whose_module_checks_first
+--- lib/db.ts
+let client: unknown = null;
+export function db() {
+  if (typeof window !== 'undefined') throw new Error('server only');
+  if (!client) client = connect(process.env.DATABASE_URL);
+  return client;
+}
+--- app/view.tsx
+'use client';
+import { db } from '../lib/db';
+export const View = () => <button onClick={() => db()}>a</button>;
+=== switch_with_continue_in_a_loop
+--- lib/a.ts
+const modes = ['A_KEY', 'B_KEY'];
+for (const mode of modes) {
+  switch (mode) { case 'A_KEY': case 'B_KEY': continue; }
+  if (!process.env[mode]) throw new Error(mode);
+}
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== server_flags_from_props_and_config
+--- lib/a.ts
+export const make = ({ isServer }: { isServer: boolean }) => (isServer ? process.env.INNER_URL : '/api');
+export const client = { get: (path: string) => fetch(path) };
+export const load = () => client.get(process.env.LOAD_URL + '/a'); //~ LOAD_URL
+--- app/view.tsx
+'use client';
+import { make, load } from '../lib/a';
+export const View = () => <button onClick={load}>{make({ isServer: false })}</button>;
+=== shared_answer_is_wrong_for_the_browser
+--- lib/a.ts
+export function base() {
+  if (process.env.API_URL) return process.env.API_URL; //~ API_URL
+  return 'http://localhost:3000';
+}
+--- app/view.tsx
+'use client';
+import { base } from '../lib/a';
+export const View = () => <a href={base()}>a</a>;
+=== custom_error_then_default_class
+--- lib/a.ts
+class MissingError extends Error {}
+const need = (name: string, fallback?: string) => {
+  const value = process.env[name] ?? fallback;
+  if (value === undefined) { throw new MissingError(name); }
+  return value;
+};
+export const a = need('A_KEY', 'x');
+export const b = need('B_KEY', '');
+export const c = need('C_KEY'); //~ C_KEY
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== create_env_with_client_side_skip
+--- env.ts
+import { z } from 'zod';
+const server = z.object({ DATABASE_URL: z.string() });
+const isServer = typeof window === 'undefined';
+export const env = isServer ? server.parse(process.env) : ({} as z.infer<typeof server>);
+export const all = (isServer ? server : server.partial()).parse(process.env);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../env';
+export const View = () => <p>{size}</p>;
+=== shared_instance_on_the_class
+--- lib/cart.ts
+class Cart {
+  static shared = new Cart();
+  sync() { return this.send(); }
+  drop() { return fetch(process.env.DROP_URL!); }
+  private send() { return fetch(process.env.SYNC_URL!); } //~ SYNC_URL
+}
+export const cart = Cart.shared;
+--- app/view.tsx
+'use client';
+import { cart } from '../lib/cart';
+export const View = () => <button onClick={() => cart.sync()}>a</button>;
+=== get_instance
+--- lib/cart.ts
+export class Cart {
+  private static one: Cart;
+  static getInstance() { if (!Cart.one) Cart.one = new Cart(); return Cart.one; }
+  sync() { return fetch(process.env.SYNC_URL!); } //~ SYNC_URL
+  drop() { return fetch(process.env.DROP_URL!); }
+}
+--- app/view.tsx
+'use client';
+import { Cart } from '../lib/cart';
+export const View = () => <button onClick={() => Cart.getInstance().sync()}>a</button>;
+=== factory_then_method
+--- lib/cart.ts
+export class Cart {
+  static create() { return new Cart(); }
+  sync() { return fetch(process.env.SYNC_URL!); } //~ SYNC_URL
+  drop() { return fetch(process.env.DROP_URL!); }
+}
+--- app/view.tsx
+'use client';
+import { Cart } from '../lib/cart';
+export const View = () => <button onClick={() => Cart.create().sync()}>a</button>;
+=== static_that_reads
+--- lib/cart.ts
+export class Cart {
+  static base = process.env.CART_BASE; //~ CART_BASE
+  static url() { return `${Cart.base}/a`; }
+}
+--- app/view.tsx
+'use client';
+import { Cart } from '../lib/cart';
+export const View = () => <a href={Cart.url()}>a</a>;
+=== an_instance_that_a_static_method_hands_out
+--- lib/cart.ts
+class Cart {
+  private static one = new Cart();
+  static get() { return Cart.one; }
+  sync() { return fetch(process.env.SYNC_URL!); } //~ SYNC_URL
+  drop() { return fetch(process.env.DROP_URL!); }
+}
+export const cart = Cart.get();
+--- app/view.tsx
+'use client';
+import { cart } from '../lib/cart';
+export const View = () => <button onClick={() => cart.sync()}>a</button>;
+=== an_object_that_code_only_reads_keeps_its_value
+--- lib/a.ts
+const settings = { url: process.env.API_URL, list: [process.env.LIST_URL] }; //~ API_URL LIST_URL
+const text = JSON.stringify(settings);
+for (const key of Object.keys(settings)) console.log(key, settings);
+if (!settings.url) throw new Error('no url' + text);
+if (!settings.list.every(Boolean)) throw new Error('no list');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_object_that_is_changed_by_another_name
+--- lib/a.ts
+const settings: { url?: string } = { url: process.env.API_URL };
+const same = settings;
+same.url = '/api';
+if (!settings.url) throw new Error('no url');
+const outer = { inner: { url: process.env.API_URL } };
+const inner = outer.inner;
+inner.url = '/api';
+if (!outer.inner.url) throw new Error('no url');
+const both = [{ url: process.env.API_URL }];
+for (const each of both) each.url = '/api';
+both.forEach((each) => { each.url = '/api'; });
+if (!both.every((each) => each.url)) throw new Error('no url');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_object_that_a_helper_fills
+--- lib/a.ts
+import { fill } from './fill';
+const one: { url?: string } = { url: process.env.API_URL };
+fill(one);
+if (!one.url) throw new Error('no url');
+const two: { url?: string } = { url: process.env.API_URL };
+const own = (target: { url?: string }) => { target.url = '/api'; };
+own(two);
+if (!two.url) throw new Error('no url');
+const three = { url: process.env.API_URL, init() { this.url = '/api'; } };
+three.init();
+if (!three.url) throw new Error('no url');
+const { a = 1 } = { a: 2 };
+[one.url] = ['/api'];
+export const size = a;
+--- lib/fill.ts
+export const fill = (target: { url?: string }) => { target.url = '/api'; };
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== names_that_are_collected_in_a_function
+--- lib/a.ts
+const missing: string[] = [];
+['A_KEY', 'NODE_ENV', 'B_KEY'].forEach((name) => { if (!process.env[name]) missing.push(name); }); //~ A_KEY
+if (missing.length !== 0) throw new Error(missing.join());
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_collected_list_that_says_nothing_of_the_variable
+--- lib/a.ts
+const notes: string[] = [];
+notes.push('start');
+if (!process.env.A_KEY) notes.push('A_KEY');
+if (notes.length > 1) throw new Error(notes.join());
+const later: string[] = [];
+async function check() { await null; if (!process.env.B_KEY) later.push('B_KEY'); }
+check();
+if (later.length) throw new Error(later.join());
+const emptied: string[] = [];
+if (!process.env.C_KEY) emptied.push('C_KEY');
+emptied.pop();
+if (emptied.length) throw new Error(emptied.join());
+const some: string[] = [];
+if (Math.random() > 1) some.push('x');
+if (some.length === 0 && !process.env.D_KEY) throw new Error('none');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_continue_with_the_name_of_the_outer_loop
+--- lib/a.ts
+outer: for (const mode of ['A_KEY']) {
+  for (const other of ['x']) { if (Math.random() > 1) continue outer; }
+  if (!process.env[mode]) throw new Error(mode);
+}
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_schema_shape_that_loses_a_key
+--- lib/a.ts
+import { z } from 'zod';
+const shape: Record<string, z.ZodTypeAny> = { API_URL: z.string() };
+delete shape.API_URL;
+z.object(shape).parse(process.env);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== only_a_schema_is_known_to_leave_what_it_parses
+--- lib/a.ts
+import { z } from 'zod';
+const schema = z.object({ url: z.string() }).strict();
+const raw = { url: process.env.API_URL }; //~ API_URL
+schema.parse(raw);
+const loader = { parse(target: { url?: string }) { target.url = '/api'; } };
+const settings: { url?: string } = { url: process.env.OTHER_URL };
+loader.parse(settings);
+if (!settings.url) throw new Error('no url');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;

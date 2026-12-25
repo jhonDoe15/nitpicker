@@ -7,7 +7,7 @@ import type { ClassFact, FunctionFact } from '../../test-support/facts.mts';
 import { routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
-import { forward, params } from './forwarding-support.mts';
+import { forward, params } from './test-support/forwarding-support.mts';
 import { forwardingWrapperFindings } from './forwarding-wrappers.mts';
 
 const target = (name = 'scaled', overrides: Loose = {}) =>

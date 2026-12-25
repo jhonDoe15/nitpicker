@@ -244,7 +244,8 @@ fn parameter_mutation(resolver: &Resolver, node: Node, id: &'static str, out: &m
 
 const POSITIONAL: &[&str] = &[
     "get", "set", "indexOf", "lastIndexOf", "subList", "listIterator", "sort", "replaceAll", "getFirst", "getLast",
-    "addFirst", "addLast", "removeFirst", "removeLast", "reversed",
+    "addFirst", "addLast", "removeFirst", "removeLast", "reversed", "poll", "pollFirst", "pollLast", "peek", "peekFirst",
+    "peekLast", "element", "pop", "push", "offer", "offerFirst", "offerLast",
 ];
 const LOOPS: &[&str] = &["enhanced_for_statement", "for_statement", "while_statement", "do_statement"];
 const ITERATING: &[&str] = &[
@@ -294,7 +295,8 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
         call_name(file, *call) == "remove"
             && arguments(*call).first().is_some_and(|first| resolver.type_of(*first) == Some(Type::Primitive("int")))
     });
-    if !adds(1) || adds(2) || by_index || uses.iter().any(|call| POSITIONAL.contains(&call_name(file, *call))) {
+    let takes_head = uses.iter().any(|call| call_name(file, *call) == "remove" && arguments(*call).is_empty());
+    if !adds(1) || adds(2) || by_index || takes_head || uses.iter().any(|call| POSITIONAL.contains(&call_name(file, *call))) {
         return;
     }
     let mut repeated = false;

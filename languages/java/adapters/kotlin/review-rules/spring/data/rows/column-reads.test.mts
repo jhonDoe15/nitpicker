@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { factsView } from '../../spring-test-facts.mts';
+import { factsView } from '../../test-support/spring-test-facts.mts';
 import { comparatorReadsColumns, keyReadsColumns } from './column-reads.mts';
 import type {
   Annotation,
