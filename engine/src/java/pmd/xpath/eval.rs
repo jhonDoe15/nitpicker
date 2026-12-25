@@ -235,6 +235,11 @@ impl<'a, 't> Machine<'a, 't> {
                 }
             }
         }
+        if let (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf, Test::Any | Test::Wild) = (from, axis, test) {
+            let first = if axis == Axis::Descendant { *id + 1 } else { *id };
+            out.extend((first..=tree.last[*id as usize]).map(Item::Node));
+            return;
+        }
         let direct = self.visit(from, axis, test, |id| {
             out.push(Item::Node(id));
             ControlFlow::Continue(())

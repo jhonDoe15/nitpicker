@@ -975,7 +975,8 @@ requests so far.
   `compare.rs` compares an attribute with literals where the tree keeps it, and `names.rs` numbers node names so that a
   node test compares two integers. A predicate that may read `position()` or `last()`, or that may give a number, goes
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
-  complete. A query that would fail on a node after its first hit no longer fails.
+  complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
+  fail another one may be named.
 
 ## Context facts for XPath rules
 

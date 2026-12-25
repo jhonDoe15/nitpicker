@@ -76,7 +76,8 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     pub fn reach_in_turn(&self, from: &Item, axis: Axis, test: &Test, predicates: &Predicates, env: &mut Env, out: &mut Vec<Item>) -> bool {
-        self.in_turn(predicates)
+        !predicates.is_empty()
+            && self.in_turn(predicates)
             && self
                 .visit(from, axis, test, |id| {
                     if self.kept(id, predicates, env) {
