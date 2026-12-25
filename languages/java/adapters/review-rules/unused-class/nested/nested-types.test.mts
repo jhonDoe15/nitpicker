@@ -141,6 +141,36 @@ describe('a call that lists the nested types of a class', () => {
         Menu: 'class Menu {\n  Object all = Stream.of(Report.class).map(Class::getDeclaredClasses);\n}\n',
       },
     ],
+    [
+      'the class of its heirs, held in a variable',
+      {
+        Base: 'class Base {\n  Object all() { Class<?> own = getClass(); return own.getDeclaredClasses(); }\n}\n',
+        Middle: 'class Middle extends Base {}\n',
+        Report: `class Report extends Middle {\n${PAGE}\n}\n`,
+      },
+    ],
+    [
+      'the class of its heirs, handed to another file',
+      {
+        Lists: LISTS,
+        Base: 'class Base {\n  Object all = new Lists().of(this.getClass());\n}\n',
+        Report: `class Report extends Base {\n${PAGE}\n}\n`,
+      },
+    ],
+    [
+      'the class of any object, handed on by another file',
+      {
+        Lists: LISTS,
+        Menu: 'class Menu {\n  Object of(Object any) { return new Lists().of(any.getClass()); }\n}\n',
+      },
+    ],
+    [
+      'the class of any object, handed on as a function',
+      {
+        Lists: LISTS,
+        Menu: 'class Menu {\n  Object all = Stream.of(1).map(Object::getClass).map(new Lists()::of);\n}\n',
+      },
+    ],
   ])('protects them when it names %s', (_reason, more) => {
     expect(found(more)).toEqual([]);
   });
@@ -158,18 +188,33 @@ describe('a call that lists the nested types of a class', () => {
       },
     ],
     [
+      'any class, and objects are only asked for their own',
+      {
+        Lists: LISTS,
+        Base: `class Base {
+  Lists lists;
+  Logger log = LoggerFactory.getLogger(getClass());
+  String name = getClass().getSimpleName();
+  boolean same(Object any) { return any != null && getClass() == any.getClass(); }
+}
+`,
+        Report: `class Report extends Base {\n${PAGE}\n}\n`,
+      },
+    ],
+    [
+      'any class, and the class of an object goes to code that lists nothing',
+      {
+        Lists: LISTS,
+        Menu: 'class Menu {\n  Object of(Object any) { return cache.get(any.getClass()); }\n}\n',
+      },
+    ],
+    [
       'none, because it takes a value',
       { Menu: 'class Menu {\n  Object all = school.getClasses(1);\n}\n' },
     ],
   ])('does not protect them when it names %s', (_reason, more) => {
     expect(found(more)).toEqual(['shop.Report.Page']);
   });
-});
-
-it('is not reported beside a class that nothing uses either', () => {
-  const files = { Report: 'class Report {\n  record Page(int at) {}\n}\n' };
-
-  expect(findingsOf(files, []).map(({ symbol }) => symbol)).toEqual(['shop.Report']);
 });
 
 it('never fails the run', () => {

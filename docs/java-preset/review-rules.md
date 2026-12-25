@@ -918,11 +918,15 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
     or is a type's name plus `Impl`;
   - it has a supertype and the build loads classes by a computed name (`Class.forName(name)`, `loadClass`, class
     names in JSON);
-  - for a nested type: its name ends in `Builder` or is `Fields` or `DefaultImpls`, which tools generate or fill,
-    a type inside it is used, or code may list the nested types of the class around it (`getDeclaredClasses`,
-    `getClasses`). That is the case when the file with such a call names that class, when code passes on its class
-    literal other than to a logger, or, for every class, when the call reads the class of an object
-    (`any.getClass().getClasses()`).
+  - for a nested type: one of the cases above holds for it or for the class around it (a string with the name of
+    the outer class is enough), its name ends in `Builder` or is `Fields` or `DefaultImpls`, which tools generate
+    or fill, or a type inside it is used. A type inside a reported nested type gets no finding of its own;
+  - for a nested type: code may list the nested types of the class around it (`getDeclaredClasses`, `getClasses`,
+    `getPermittedSubclasses`, `getNestMembers`, Kotlin's `nestedClasses`). When the project has such a call, that is
+    the case for the classes that the calling file names, for the classes whose literal is passed on other than to a
+    logger, and for a class that passes on its own `getClass()`. A class that inherits the nested types counts
+    like the one that declares them. Every class counts when a file that names the calling class passes on the class
+    of another object (`lists.of(any.getClass())`); through a file in between it is not seen.
 - `unused-method` (`engine/src/java/index/unused_methods/`, Java sources, report-only) asks the build index (see
   "The build index" in `engine/README.md`), so it runs in a Gradle or Maven run of the whole build. It reports a
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and

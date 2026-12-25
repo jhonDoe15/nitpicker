@@ -1,3 +1,4 @@
+import { outerClass } from '../../../../ingest/class-names.mts';
 import { blankLiterals } from '../../java-sources.mts';
 import {
   PRIVATE,
@@ -17,7 +18,8 @@ import {
   unnamed,
   type Texts,
 } from '../named-anywhere.mts';
-import { outersPutTogether, reachedByReflection, reachedThrough } from './outer-names.mts';
+import { outersPutTogether, reachedThrough } from './outer-names.mts';
+import { reachedByReflection } from './reflection.mts';
 
 export type Nested = Declaration & {
   readonly binaryName: string;
@@ -75,14 +77,12 @@ function nestedIn(outer: Declaration): Nested[] {
   });
 }
 
-function outerOf(binaryName: string): string {
-  return binaryName.split('$', 1).join('');
-}
-
 function usedNames(edges: readonly Edge[]): Set<string> {
   return new Set(
     edges
-      .filter(({ source, target }) => target.includes('$') && outerOf(source) !== outerOf(target))
+      .filter(
+        ({ source, target }) => target.includes('$') && outerClass(source) !== outerClass(target),
+      )
       .flatMap(({ target }) => {
         const parts = target.split('$');
         return parts.map((_, index) => parts.slice(0, index + 1).join('$'));
@@ -129,7 +129,7 @@ export function nestedCandidates(build: WholeBuild, outers: readonly Declaration
 export function unnamedNested(candidates: readonly Nested[], build: WholeBuild): Nested[] {
   const texts = build.texts();
   const outersOf = reachedThrough(texts);
-  const isReflected = reachedByReflection(texts);
+  const isReflected = reachedByReflection(texts, outersOf);
   const putTogether = outersPutTogether(texts);
   function isNamed(named: Texts, nested: Nested): boolean {
     const heirs = outersOf(nested.outer.simpleName);
