@@ -9,6 +9,8 @@ import type {
 } from './project-files-types.mts';
 import { cachedTree, storeFreshListing } from './listing-cache.mts';
 import { ignoredFolders, listFolders, loadTree } from './repository-listing.mts';
+import { withFrozenListings } from './scope/frozen-checks.mts';
+import { WHOLE_TREE } from './scope/scoped-paths.mts';
 import { filesUnderFolder } from './folders/files-under.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
@@ -19,12 +21,10 @@ function repositoryTop(directory: string): string | undefined {
   return ancestorDirectories(directory).find(hasRepositoryMarker);
 }
 
-type RepositoryLookup = (directory: string) => Repository | undefined;
-
 const GIT_SOURCES: TreeSources = { load: loadTree, relist: listFolders, ignored: ignoredFolders };
 
-function repositoryAt(top: string): Repository | undefined {
-  const tree = cachedTree(top, GIT_SOURCES);
+function repositoryAt(top: string, scope?: string): Repository | undefined {
+  const tree = cachedTree(top, GIT_SOURCES, scope);
   return tree === undefined ? undefined : { top, tree };
 }
 
@@ -33,18 +33,11 @@ function repositoryOf(directory: string): Repository | undefined {
   return top === undefined ? undefined : repositoryAt(top);
 }
 
-function batchRepositoryLookup(): RepositoryLookup {
-  const found = new Map<string, Repository | undefined>();
-  return (directory) => {
-    const top = repositoryTop(directory);
-    if (top === undefined) {
-      return undefined;
-    }
-    if (!found.has(top)) {
-      found.set(top, repositoryAt(top));
-    }
-    return found.get(top);
-  };
+function repositoryAround(directory: string): Repository | undefined {
+  const top = repositoryTop(directory);
+  return top === undefined
+    ? undefined
+    : repositoryAt(top, posixRelative(top, directory) || WHOLE_TREE);
 }
 
 function listedPaths(
@@ -79,11 +72,7 @@ export function seedRepositoryTree(directory: string, file: string): Record<stri
   return repository === undefined ? {} : writeTreeSeed(repository.top, repository.tree, file);
 }
 
-function filePathsIn(
-  directory: string,
-  options: ListingOptions,
-  lookup: RepositoryLookup,
-): string[] {
+function filePathsIn(directory: string, options: ListingOptions): string[] {
   const {
     skipDirectory = () => false,
     keepFile = () => true,
@@ -93,7 +82,7 @@ function filePathsIn(
   if (statSync(directory, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return [];
   }
-  const repository = lookup(directory);
+  const repository = repositoryAround(directory);
   if (includeIgnored || repository === undefined) {
     return walkedPaths(directory, {
       skipDirectory,
@@ -107,7 +96,7 @@ function filePathsIn(
 }
 
 export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
-  return filePathsIn(path.resolve(root), options, repositoryOf);
+  return filePathsIn(path.resolve(root), options);
 }
 
 function absoluteFilesIn(directory: string, files: readonly string[]): string[] {
@@ -119,16 +108,12 @@ export function projectFilesUnder(root: string, options?: ListingOptions): strin
   return absoluteFilesIn(directory, projectFilePaths(directory, options));
 }
 
-/** `projectFilesUnder` of each root in turn, checking each repository's cached listing once for the batch. */
+/** `projectFilesUnder` of each root in turn, checking each folder's cached listing once for the batch. */
 export function projectFilesUnderEach(
   roots: readonly string[],
   options: ListingOptions = {},
 ): string[] {
-  const lookup = batchRepositoryLookup();
-  return roots.flatMap((root) => {
-    const directory = path.resolve(root);
-    return absoluteFilesIn(directory, filePathsIn(directory, options, lookup));
-  });
+  return withFrozenListings(() => roots.flatMap((root) => projectFilesUnder(root, options)));
 }
 
 function realDirectory(directory: string): string {
@@ -159,6 +144,6 @@ export function countListedFiles(
   matches: (name: string) => boolean,
 ): number | undefined {
   const directory = realDirectory(path.resolve(root));
-  const repository = repositoryOf(directory);
+  const repository = repositoryAround(directory);
   return repository === undefined ? undefined : countUnder(repository, directory, matches);
 }
