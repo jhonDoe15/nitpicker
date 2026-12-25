@@ -1,0 +1,52 @@
+=== a_builder_chain
+    Mail mail = Mail.builder().from(request.sender()).to(request.target()).kind("plain").retries(3).build();
+=== the_same_as_four_setters
+    Mail mail = new Mail();
+    mail.setFrom(request.sender());
+    mail.setTarget(request.target());
+    mail.setKind("plain");
+=== entries_put_into_a_map
+    Map<String, Object> values = new HashMap<>();
+    values.put("name", request.name());
+    values.put("size", request.size());
+=== arithmetic_with_a_fixed_number_still_only_passes_on
+    store.set(Keys.POWER, request.nextInt() / 100.0);
+    store.set(Keys.INPUT + 1, request.nextInt() * 2);
+=== checks_of_single_values
+    Check.that(request.name() != null, "a name is required");
+    Check.that(request.page() >= 1, "a page starts at one");
+=== three_calls_are_no_logic_in_java
+    Team team = store.team(request.id(), store.owner(request.user()));
+    store.keep(team.members());
+=== a_guard_that_only_throws
+    if (request == null || request.user() == null || request.user().name() == null || rows == null) {
+      throw new IllegalArgumentException("a request of a known user is required");
+    }
+=== a_guard_that_logs_and_returns
+    if (rows == null || rows.isEmpty()) {
+      log.warn("nothing to show for {}", request.user().name());
+      return null;
+    }
+    store.show(rows);
+=== a_log_line_under_a_condition
+    if (log.isDebugEnabled() && !rows.isEmpty()) {
+      log.debug("read {} rows for {}", rows.size(), request.user().name());
+    }
+=== two_results_do_not_fit_one_function
+    int start = request.start() == null ? 0 : request.start();
+    int count = Math.max(request.count(), 1);
+    store.NAME(start, count);
+=== a_method_of_the_own_class
+    if (weight(request.total()) > weight(request.limit())) store.refuse(request.user());
+=== a_method_of_the_parent_class
+    if (!super.closed(request.user())) store.refuse(request.user(), super.reason(request.user()));
+=== a_field_of_this
+    if (this.total > request.limit() && !this.closed) {
+      store.refuse(request.user(), this.total - request.limit());
+    }
+=== a_variable_without_a_written_type
+    var found = request.NAME();
+    if (found.total() > request.limit() && !found.closed()) store.refuse(found.user());
+=== statements_that_have_nothing_to_do_with_each_other
+    if (request.first() != null) request.first().close();
+    if (store.second() != null) store.second().close();

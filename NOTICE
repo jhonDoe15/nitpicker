@@ -125,6 +125,13 @@ engine/licenses/ts-declaration-location-BSD.txt.
   node matching and default overrides, and ts-declaration-location 1.0.7's check that a type comes from the
   default library, rewritten in Rust over the TypeScript compiler's answers.
 
+typescript-eslint (https://github.com/typescript-eslint/typescript-eslint)
+Copyright (c) 2019 typescript-eslint and other contributors
+Licensed under the MIT License; a copy is in engine/licenses/typescript-eslint-MIT.txt.
+
+  engine/src/typescript/rules/typescript_eslint/class_members/ is a port of typescript-eslint 8.68.0's
+  no-unused-private-class-members and its classScopeAnalyzer, rewritten in Rust, and its message is that rule's.
+
 ts-api-utils (https://github.com/JoshuaKGoldberg/ts-api-utils)
 Licensed under the MIT License; a copy is in engine/licenses/ts-api-utils-MIT.txt.
 

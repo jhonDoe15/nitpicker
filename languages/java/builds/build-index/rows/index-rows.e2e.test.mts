@@ -8,6 +8,7 @@ const maven = process.env['NITPICKER_MAVEN'];
 const projectWith = useTempProjects('nitpicker-index-rows-e2e-');
 
 const SHOP = 'lib/src/main/java/demo/Shop.java';
+const RATE = 'lib/src/main/java/demo/Rate.java';
 const RATES = 'lib/src/main/java/demo/Rates.java';
 const SOURCES = {
   'lib/src/main/java/org/springframework/boot/context/properties/ConfigurationProperties.java':
@@ -22,11 +23,19 @@ const SOURCES = {
   'app/src/main/java/app/Prices.java':
     'package app;\npublic class Prices {\n' +
     '    public String currency(demo.Shop shop) { return shop.currency() + demo.Rates.vat(); }\n}\n',
+  [RATE]: 'package demo;\npublic interface Rate {\n    int quote(int weight, String channel);\n}\n',
+  'app/src/main/java/app/AirRate.java':
+    'package app;\npublic class AirRate implements demo.Rate {\n' +
+    '    public int quote(int weight, String channel) { return weight * new Prices().hashCode(); }\n' +
+    '    public int twice(demo.Rate rate) { return rate.quote(2, "web"); }\n}\n',
+  'app/src/main/java/app/Desk.java':
+    'package app;\npublic class Desk {\n' +
+    '    public static void main(String[] args) { System.out.println(new AirRate().twice(new AirRate())); }\n}\n',
   [RATES]:
     'package demo;\npublic class Rates {\n    public static int vat() { return 19; }\n' +
     '    public static int reducedVat() { return 7; }\n}\n',
 };
-const RULES = new Set(['unread-setting', 'unused-method']);
+const RULES = new Set(['unread-setting', 'unused-method', 'unread-parameter']);
 const PARENT = '<groupId>demo</groupId><artifactId>demo</artifactId><version>1</version>';
 
 function pom(body: string): string {
@@ -74,6 +83,7 @@ describe.skipIf(!enabled)('the findings of the build index', () => {
 
       expect(whole.map(({ symbol, path, location }) => [symbol, path, location])).toEqual([
         ['demo.Shop#retryLimit', SHOP, { line: 6 }],
+        ['demo.Rate#quote(int, String):channel', RATE, { line: 3 }],
         ['demo.Rates#reducedVat()', RATES, { line: 4 }],
       ]);
     },

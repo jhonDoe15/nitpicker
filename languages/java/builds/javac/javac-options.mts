@@ -81,16 +81,19 @@ function hasOption(args: readonly string[], names: readonly string[]): boolean {
   return args.some((arg) => names.some((name) => arg === name || arg.startsWith(`${name}=`)));
 }
 
+type Argument = { readonly arg: string; readonly next: readonly string[] };
+
+function givenValues({ arg, next }: Argument, name: string): readonly string[] {
+  if (arg === name) {
+    return next;
+  }
+  return arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : [];
+}
+
 function optionValue(args: readonly string[], names: readonly string[]): string | undefined {
   return args
-    .flatMap((arg, index) =>
-      names.flatMap((name) => {
-        if (arg === name) {
-          return args.slice(index + 1, index + 2);
-        }
-        return arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : [];
-      }),
-    )
+    .map((arg, index) => ({ arg, next: args.slice(index + 1, index + 2) }))
+    .flatMap((argument) => names.flatMap((name) => givenValues(argument, name)))
     .at(-1);
 }
 

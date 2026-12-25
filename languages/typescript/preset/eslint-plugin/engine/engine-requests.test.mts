@@ -19,6 +19,7 @@ import {
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
+  ENGINE_TYPESCRIPT_ESLINT_RULES,
   ENGINE_VITEST_RULES,
   conditionsHold,
   engineRuleName,
@@ -33,6 +34,7 @@ import {
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
+  isTypescriptEslintRuleOnEngine,
   jestRulesOnEngine,
   jestSettings,
   regexpSettings,
@@ -65,6 +67,22 @@ describe('requests for plugin rules on the engine', () => {
     expect([...ENGINE_TESTING_LIBRARY_RULES]).toEqual(engineRules);
     expect(isTestingLibraryRuleOnEngine('testing-library/no-debugging-utils')).toBe(true);
     expect(isTestingLibraryRuleOnEngine('testing-library/no-container')).toBe(false);
+  });
+
+  it('knows the typescript-eslint rules the engine has', () => {
+    const rules = '../../../../../engine/src/typescript/rules/typescript_eslint/';
+    const listed = readFileSync(new URL(`${rules}mod.rs`, import.meta.url), 'utf8');
+    const engineRules = [...listed.matchAll(/\((\w+)::RULE, \w+::check\)/gu)].map(
+      ([, folder = '']) => {
+        const source = readFileSync(new URL(`${rules}${folder}/mod.rs`, import.meta.url), 'utf8');
+        return /^pub const RULE: &str = "([^"]+)";$/mu.exec(source)?.[1];
+      },
+    );
+
+    expect([...ENGINE_TYPESCRIPT_ESLINT_RULES]).toEqual(engineRules);
+    expect(isTypescriptEslintRuleOnEngine(['no-unused-private-class-members', 'error'])).toBe(
+      false,
+    );
   });
 
   it('knows the React rules the engine has, typed or not', () => {

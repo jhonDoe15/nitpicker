@@ -30,6 +30,14 @@ function isWrapperShape(type: DesignType, index: DesignIndex): boolean {
   );
 }
 
+function isShared({ exported, packaged }: DesignCallable): boolean {
+  return exported || packaged === true;
+}
+
+function isReachedLike(target: DesignCallable, member: DesignCallable): boolean {
+  return target.exported || (target.packaged === true && !member.exported);
+}
+
 function receiverOf(member: DesignCallable, target: string): string | undefined {
   return member.calls?.find((call) => call.target === target)?.receiver;
 }
@@ -41,7 +49,8 @@ function hopOf(member: DesignCallable, index: DesignIndex): Hop | undefined {
   }
   const target = index.callable(forward.target);
   const answered = { ...forward, returned: forward.returned || member.returns === 'void' };
-  return target?.exported === true &&
+  return target !== undefined &&
+    isReachedLike(target, member) &&
     target.generics === member.generics &&
     sameContract(member, answered, target)
     ? { target, receiver: receiverOf(member, forward.target) }
@@ -107,12 +116,16 @@ function isNeeded(
   );
 }
 
+function kindOf(members: readonly DesignCallable[]): string {
+  return members.every(({ exported }) => exported) ? 'public functions' : 'non-private methods';
+}
+
 function typeFindings(
   type: DesignType,
   { index, finding }: { readonly index: DesignIndex; readonly finding: DesignFinding },
 ): Finding[] {
   const members = index.members(type.id).filter(({ kind }) => kind !== 'constructor');
-  if (members.length < MIN_MEMBERS || !members.every(({ exported }) => exported)) {
+  if (members.length < MIN_MEMBERS || !members.every(isShared)) {
     return [];
   }
   const hops = members.flatMap((member) => hopOf(member, index) ?? []);
@@ -132,7 +145,7 @@ function typeFindings(
     symbol: type.name,
     line: type.line,
     message: [
-      `${type.name} only forwards: each of its ${String(members.length)} public functions passes`,
+      `${type.name} only forwards: each of its ${String(members.length)} ${kindOf(members)} passes`,
       `its parameters unchanged to ${collaborator.name} (${collaborator.file}) and returns the result,`,
       `and other code already calls ${collaborator.name} directly.`,
       `Use ${collaborator.name} where ${type.name} is used,`,

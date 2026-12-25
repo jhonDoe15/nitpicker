@@ -3,6 +3,7 @@ import type { ReplayDecoration } from '../../../../../preset/eslint-plugin/repla
 const OWN_RULE_PREFIX = 'nitpicker/';
 const UNWRAPPED_RULE_PREFIXES = [
   OWN_RULE_PREFIX,
+  '@typescript-eslint/',
   'regexp/',
   'vitest/',
   'jest/',

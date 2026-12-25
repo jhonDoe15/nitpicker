@@ -226,8 +226,14 @@ function specifier(statement: ImportStatement, name: string): string {
   return `${'.'.repeat(statement.level)}${name}`;
 }
 
+type NamedImport = {
+  readonly file: string;
+  readonly statement: ImportStatement;
+  readonly name: string;
+};
+
 function finding(
-  { file, statement, name }: { file: string; statement: ImportStatement; name: string },
+  { file, statement, name }: NamedImport,
   manifest: DeclaredNames['manifest'],
 ): IngestedFinding {
   const spec = specifier(statement, name);
@@ -246,6 +252,18 @@ function finding(
   };
 }
 
+function namedImports(
+  { file, kind }: { readonly file: string; readonly kind?: string },
+  statements: readonly ImportStatement[],
+): NamedImport[] {
+  return statements
+    .filter(
+      (statement) =>
+        isChecked(statement) && !(kind === 'test' && fieldOf(statement, 'local') === true),
+    )
+    .flatMap((statement) => dottedNames(statement).map((name) => ({ file, statement, name })));
+}
+
 export function unresolvedImportFindings({
   projectRoot,
   imports,
@@ -257,20 +275,16 @@ export function unresolvedImportFindings({
     return [];
   }
   const resolves = resolverOf({ projectRoot, imports, scan, declared, importable });
-  return checkedFiles(imports).flatMap(({ file, kind }) => {
-    const seen = new Set<string>();
-    function checked(statement: ImportStatement): boolean {
-      return isChecked(statement) && !(kind === 'test' && fieldOf(statement, 'local') === true);
-    }
-    return (imports.imports[file] ?? []).filter(checked).flatMap((statement) =>
-      dottedNames(statement).flatMap((name) => {
-        const spec = specifier(statement, name);
-        if (seen.has(spec) || resolves(file, statement, name)) {
-          return [];
-        }
-        seen.add(spec);
-        return [finding({ file, statement, name }, declared.manifest)];
-      }),
-    );
-  });
+  const seen = new Set<string>();
+  return checkedFiles(imports)
+    .flatMap((checked) => namedImports(checked, imports.imports[checked.file] ?? []))
+    .flatMap((named) => {
+      const { file, statement, name } = named;
+      const key = `${file}\0${specifier(statement, name)}`;
+      if (seen.has(key) || resolves(file, statement, name)) {
+        return [];
+      }
+      seen.add(key);
+      return [finding(named, declared.manifest)];
+    });
 }

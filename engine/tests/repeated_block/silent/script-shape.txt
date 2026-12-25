@@ -1,0 +1,46 @@
+=== two_results_do_not_fit_one_function
+  const limit = Math.min(data.limit || 20, 50);
+  const offset = data.offset || page.offset || 0;
+  store.NAME(limit, offset);
+=== a_result_and_a_changed_variable_are_two_results
+  let seen = page.NAME;
+  const open = data.rows.flat();
+  if (open.length > 0) seen = open[0].id;
+  store.NAME(open, seen);
+=== a_return_on_one_way_only
+  const answer = await store.send(data, page.number);
+  if (!answer.ok) { notify(answer.text ?? 'failed'); return; }
+  store.keep(answer);
+=== a_guard_that_logs_and_returns
+  if (!data || data.rows.length === 0) {
+    console.warn('nothing to show', page.number, page.name);
+    return;
+  }
+  store.show(data);
+=== statements_that_have_nothing_to_do_with_each_other
+  store.next = data.links.find((link) => link.next);
+  notify.show(page.rows.filter((row) => row.open));
+=== the_same_with_two_conditions
+  if (page.first) store.first(page.first ?? 1);
+  if (data.open) notify.open(data.open || 2);
+=== a_copy_large_enough_for_the_clone_check
+  const open = data.filter((row) => row.state === 'open' && !row.archived);
+  const sorted = open.toSorted((left, right) => right.total - left.total);
+  const shown = sorted.slice(0, page.limit).map((row) => row.id);
+  store.keep(shown, sorted.length > page.limit);
+  store.close(shown.length);
+  return { shown, more: sorted.length > page.limit };
+=== a_part_of_a_copy_that_goes_on_outside_the_braces
+  for (const row of data.rows) {
+    if (row.open) {
+      row.total = round(row.price * page.count) + round(row.fee ?? 0) - store.discount(row, page);
+    }
+  }
+=== this_is_another_object_in_every_file
+  if (!this.rows.get(data.id).open) this.rows.get(data.id).open = page.open ?? true;
+=== a_lookup_with_a_guard_that_only_throws
+  const team = await store.team(page.id, page.site, data.user.id);
+  if (!team) throw new Error(`No team for ${page.id}`);
+=== a_guard_and_a_last_return_of_plain_names
+  if (!data.team || data.team.closed) return { name: 'none', open: false, page: 1 };
+  return { name: data.team.name, open: true, page: page.number };
