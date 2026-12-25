@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createProjects, interpreter, rowsOf } from './run-project.mts';
+import { createProjects, interpreter, rowsOf } from './test-support/run-project.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 const { cleanup, python, script } = createProjects();
