@@ -1,7 +1,8 @@
 use crate::rust::rules::crates::{model_of, resolved, resolved_type, resolved_type_name};
+use crate::rust::rules::methods;
 use crate::rust::rules::support::{View, callee, in_test, outer_function, receiver};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Clone)]
 pub struct Site {
@@ -25,6 +26,7 @@ pub struct Facts {
     pub in_loops: Vec<(String, Site)>,
     pub marked: Vec<(String, Site)>,
     pub declared: Vec<String>,
+    pub methods: Arc<methods::Facts>,
 }
 
 impl Facts {
@@ -37,6 +39,21 @@ impl Facts {
 pub fn declared_twice<'n>(names: impl Iterator<Item = &'n String>) -> HashSet<String> {
     let mut seen = HashSet::new();
     names.filter(|name| !seen.insert(*name)).cloned().collect()
+}
+
+fn follow_methods(files: &mut BTreeMap<String, Facts>) {
+    let known: Vec<_> = files.values().map(|facts| facts.methods.clone()).collect();
+    let index = methods::Index::of(known.iter());
+    let settle = |name: &mut String| {
+        let runs = index.resolve(name);
+        let certain = runs.is_some();
+        *name = runs.unwrap_or_default();
+        certain
+    };
+    for facts in files.values_mut() {
+        facts.calls.retain_mut(|(_, called)| settle(called));
+        facts.in_loops.retain_mut(|(called, _)| settle(called));
+    }
 }
 
 fn unambiguous(mut files: BTreeMap<String, Facts>) -> BTreeMap<String, Facts> {
@@ -59,7 +76,9 @@ impl Graph {
     }
 
     pub fn take(&self) -> BTreeMap<String, Facts> {
-        unambiguous(self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default())
+        let mut files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        follow_methods(&mut files);
+        unambiguous(files)
     }
 }
 

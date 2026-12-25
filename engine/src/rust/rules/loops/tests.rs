@@ -66,8 +66,8 @@ fn owners(files: &[File], people: &[Person]) -> Vec<String> {
 
 #[test]
 fn scans_by_a_key_of_the_element_are_reported() {
-    assert_eq!(lines(&RepeatedKeyedScan, "src/a.rs", SCANS), [5, 11]);
-    assert!(messages(&RepeatedKeyedScan, SCANS)[0].contains("`people` is scanned for every element of `files`"));
+    assert_eq!(lines(&RepeatedKeyedScan::default(), "src/a.rs", SCANS), [5, 11]);
+    assert!(messages(&RepeatedKeyedScan::default(), SCANS)[0].contains("`people` is scanned for every element of `files`"));
 }
 
 const PAIRS: &str = r#"
@@ -222,7 +222,7 @@ fn bounded(files: &[File], people: &[Person]) {
 
 #[test]
 fn scans_in_short_loops_are_left_alone() {
-    assert!(lines(&RepeatedKeyedScan, "src/a.rs", BOUNDED).is_empty());
+    assert!(lines(&RepeatedKeyedScan::default(), "src/a.rs", BOUNDED).is_empty());
 }
 
 const IN_MACROS: &str = r#"
@@ -247,7 +247,7 @@ fn pairs(names: Vec<String>, sizes: Vec<u64>) {
 #[test]
 fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&WorkBeforeEarlyExit, IN_MACROS), [(4, 22)]);
-    assert_eq!(places(&RepeatedKeyedScan, IN_MACROS), [(11, 26)]);
+    assert_eq!(places(&RepeatedKeyedScan::default(), IN_MACROS), [(11, 26)]);
     assert_eq!(places(&FilteredPositionalPairing, IN_MACROS), [(16, 22)]);
 }
 

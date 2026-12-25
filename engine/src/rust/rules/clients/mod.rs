@@ -8,14 +8,15 @@ mod tests;
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{called, declared_twice};
+use crate::rust::rules::methods;
+use crate::rust::rules::per_item::graph::declared_twice;
 use crate::rust::rules::per_item::shape::deferred::{once, skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test, outer_function};
 use callers::{MethodCall, Project};
 use context::{Known, Repeat};
 use site::{Creation, Fate};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 pub const ID: &str = "no-http-client-per-call";
 
@@ -25,6 +26,7 @@ struct Function {
     name: String,
     method: bool,
     plain: bool,
+    gives_up_self: bool,
     holder: String,
 }
 
@@ -33,6 +35,7 @@ struct Call {
     repeat: Option<Repeat>,
     from: Function,
     used: bool,
+    followed: bool,
 }
 
 struct Site {
@@ -49,6 +52,7 @@ struct Site {
 
 #[derive(Default)]
 struct PerFile {
+    facts: Arc<methods::Facts>,
     sites: Vec<Site>,
     calls: Vec<Call>,
     handlers: Vec<String>,
@@ -76,13 +80,14 @@ impl Functions<'_> {
 fn function(view: &View, known: &Known, item: Option<u32>) -> Function {
     let Some(item) = item else {
         let (keys, name, holder) = (Vec::new(), String::new(), String::new());
-        return Function { keys, name, method: false, plain: false, holder };
+        return Function { keys, name, method: false, plain: false, gives_up_self: false, holder };
     };
     Function {
         keys: context::keys(view, known, item),
         name: context::name_of(view, item).to_string(),
         method: context::serving_method(view, known, item),
         plain: !context::set_up(view, known, item) && !context::borrows_self(view, item),
+        gives_up_self: context::gives_up_self(view, item),
         holder: context::holder_of(view, item).to_string(),
     }
 }
@@ -137,11 +142,11 @@ fn read(view: &View, found: &mut PerFile) {
         {
             found.sites.push(site(view, &mut functions, &creation));
         }
-        if let Some(target) = functions.known.namesakes.called(view, node).or_else(|| called(view, node)) {
+        if let Some(target) = functions.known.namesakes.called(view, node).or_else(|| methods::called(view, node)) {
             let (fate, binding) = site::fate(view, &bindings, node);
             let used = fate == Fate::Used && !binding.is_some_and(|binding| serves_a_loop(view, binding));
             let from = functions.around(view, node);
-            found.calls.push(Call { target, repeat: context::repeated(view, node), from, used });
+            found.calls.push(Call { target, repeat: context::repeated(view, node), from, used, followed: false });
         }
     }
 }
@@ -166,6 +171,20 @@ fn looping(repeat: Repeat) -> &'static str {
     }
 }
 
+fn follow_methods(files: &mut BTreeMap<String, PerFile>) {
+    let known: Vec<_> = files.values().map(|file| file.facts.clone()).collect();
+    let index = methods::Index::of(known.iter());
+    for file in files.values_mut() {
+        file.calls.retain_mut(|call| {
+            let runs = index.resolve(&call.target);
+            let certain = runs.is_some();
+            call.followed = runs.as_ref() != Some(&call.target);
+            call.target = runs.unwrap_or_default();
+            certain
+        });
+    }
+}
+
 impl FileRule for HttpClientPerCall {
     fn id(&self) -> &'static str {
         ID
@@ -176,7 +195,7 @@ impl FileRule for HttpClientPerCall {
             return;
         }
         let view = View::of(file);
-        let mut found = PerFile::default();
+        let mut found = PerFile { facts: methods::Facts::of(file), ..PerFile::default() };
         read(&view, &mut found);
         if let Ok(mut files) = self.0.lock() {
             files.insert(file.path.clone(), found);
@@ -184,7 +203,8 @@ impl FileRule for HttpClientPerCall {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let mut files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        follow_methods(&mut files);
         let functions: HashSet<(&String, &String)> = files
             .iter()
             .flat_map(|(path, file)| {

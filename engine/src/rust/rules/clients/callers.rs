@@ -63,6 +63,7 @@ impl Project<'_> {
 
     fn caller(&self, site: &Site) -> Option<String> {
         let calls = site.within.keys.iter().flat_map(|key| self.calls.get(key)).flatten();
+        let calls = calls.filter(|call| !(call.followed && site.within.gives_up_self));
         let mut reasons = calls.filter(|call| site.fate == Fate::Used || call.used).filter_map(|call| {
             let by = match call.repeat {
                 Some(_) => Some("a loop".to_string()),

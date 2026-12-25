@@ -148,6 +148,12 @@ pub fn borrows_self(view: &View, function: u32) -> bool {
         .any(|part| view.kind(*part) == "self_parameter" && view.text(*part).starts_with('&'))
 }
 
+pub fn gives_up_self(view: &View, function: u32) -> bool {
+    let parameters = view.field(function, "parameters").map(|list| view.children(list)).unwrap_or_default();
+    let own = parameters.iter().find(|part| view.kind(**part) == "self_parameter");
+    own.is_some_and(|own| !view.text(*own).contains('&'))
+}
+
 pub fn serving_method(view: &View, known: &Known, function: u32) -> bool {
     borrows_self(view, function) && !set_up(view, known, function) && !given_a_client(view, known, function)
 }

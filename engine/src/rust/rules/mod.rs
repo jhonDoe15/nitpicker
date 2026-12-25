@@ -14,6 +14,7 @@ pub mod loops;
 #[cfg(test)]
 mod marked;
 pub mod memory;
+pub mod methods;
 pub mod order;
 pub mod per_item;
 pub mod repository;
@@ -41,7 +42,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(text::pools::SkippedPoolSettings),
         Box::new(text::pools::IgnoredGlobalInit),
         Box::new(loops::early_exit::WorkBeforeEarlyExit),
-        Box::new(loops::keyed_scan::RepeatedKeyedScan),
+        Box::new(loops::keyed_scan::RepeatedKeyedScan::default()),
         Box::new(loops::pairing::FilteredPositionalPairing),
         Box::new(state::merge::ReplacingCollectionMerge),
         Box::new(state::worklist::ShrinkingWorklistJoin),

@@ -60,3 +60,25 @@ fn count(lines: &[String]) {
     let found = run(&rule, "regex", "regex = \"1\"\n", &sources);
     assert_eq!(found, vec![("b.rs".to_string(), 3), ("b.rs".to_string(), 4)]);
 }
+
+#[test]
+fn reports_a_pattern_compiled_by_a_method_called_in_a_loop() {
+    let cleaner = "
+use regex::Regex;
+pub struct Cleaner { pub mark: char }
+impl Cleaner {
+    pub fn clean(&self, line: &str) -> usize { Regex::new(\"a+\").unwrap().find_iter(line).count() }
+    pub fn first(&self, line: &str) -> bool { Regex::new(\"a\").unwrap().is_match(line) }
+}
+";
+    let caller = "
+use crate::b::Cleaner;
+fn count(cleaner: &Cleaner, lines: &[String]) {
+    for line in lines { cleaner.clean(line); }
+    cleaner.first(\"x\");
+}
+";
+    let sources = [("src/lib.rs", "mod a;\nmod b;\n"), ("src/a.rs", caller), ("src/b.rs", cleaner)];
+    let found = run(&RegexPerCall::default(), "regex-method", "regex = \"1\"\n", &sources);
+    assert_eq!(found, vec![("b.rs".to_string(), 5)]);
+}
