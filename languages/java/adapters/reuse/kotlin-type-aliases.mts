@@ -1,5 +1,5 @@
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import type { BoundEntry, Definition, ProjectIndex, Reexport, Token } from './jvm-reuse-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -102,12 +102,10 @@ export function aliasEntryFields(
 }
 
 export function kotlinEntryPointFindings(facts: unknown, exceptions: unknown): JavaFinding[] {
-  return findingsOf(
-    callUntyped(sharedFactFindings, facts, {
-      language: 'kotlin',
-      analyzerName: ENTRY_POINTS_TOOL,
-      rules: ENTRY_POINT_RULES,
-      policy: { exceptions },
-    }),
-  ).filter(({ path: file }) => file.endsWith('.kt'));
+  return sharedFactFindings(facts, {
+    language: 'kotlin',
+    analyzerName: ENTRY_POINTS_TOOL,
+    rules: ENTRY_POINT_RULES,
+    policy: { exceptions },
+  }).filter(({ path: file }) => file.endsWith('.kt'));
 }

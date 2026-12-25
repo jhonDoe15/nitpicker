@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-function isWholeFolder(root: string): boolean {
+export function isWholeFolder(root: string): boolean {
   return root === '' || root === '.';
 }
 

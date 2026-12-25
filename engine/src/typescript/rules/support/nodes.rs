@@ -137,3 +137,12 @@ pub fn is_inside_try(node: Node) -> bool {
             && scope.is_none_or(|scope| scope.contains(ancestor))
     })
 }
+
+/// `functionBinding`: the name a function is called by in its file.
+pub fn function_binding(function: Node) -> Option<Node> {
+    if function.is("FunctionDeclaration") {
+        return function.node("id");
+    }
+    let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
+    declarator.node("id").filter(|id| id.is("Identifier"))
+}

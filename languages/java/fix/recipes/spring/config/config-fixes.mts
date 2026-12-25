@@ -3,21 +3,11 @@ import { stripBracketsAndQuotes } from '../../../../adapters/spring/spring-confi
 import { relaxKey } from '../../../../adapters/spring/spring-config-parser.mts';
 import {
   isLiteralSecret,
-  placeholderDefault as untypedPlaceholderDefault,
-  resolveDefaults as untypedResolveDefaults,
+  placeholderDefault,
+  resolveDefaults,
   secretVariable,
 } from '../../../../adapters/spring/spring-secrets.mts';
-import { callUntyped } from '../../../../adapters/typed/java-values.mts';
-import { textOf } from '../../../../../../shared/values/readers.mts';
 import type { ConfigTarget, Operation, SpringEntry } from './config-types.mts';
-
-function placeholderDefault(value: string): string {
-  return textOf(callUntyped(untypedPlaceholderDefault, value));
-}
-
-function resolveDefaults(value: string): string {
-  return textOf(callUntyped(untypedResolveDefaults, value));
-}
 
 const DISABLED = 'false';
 const GENERATE_DDL = relaxKey('spring.jpa.generate-ddl');

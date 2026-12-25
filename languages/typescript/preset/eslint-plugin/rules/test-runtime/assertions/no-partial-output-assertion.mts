@@ -1,4 +1,4 @@
-import { isDeclaredArray } from '../../analysis/imported/declared-arrays.mts';
+import { isDeclaredArray } from '../../analysis/imported/arrays/declared-arrays.mts';
 import { containedValues, isKnownArray } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall, memberName } from '../../analysis/test-code-analysis.mts';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { toolVersions } from './tool-versions.mts';
 import { createFakeProjects } from '../test-support/fake-project.mts';
-import { jscpdVersion } from '../test-support/views/tools-test-views.mts';
+import { jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
 
 const fakes = createFakeProjects();
 

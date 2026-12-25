@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { EditorconfigEntry } from './editorconfig-mirror.mts';
 import path from 'node:path';
-import { kotlinEditorconfigValues } from '../../../conventions/editorconfig-values.mts';
+import { kotlinEditorconfigValues } from '../../../catalog/conventions/editorconfig-values.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,

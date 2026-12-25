@@ -10,7 +10,7 @@ type DesignReport = { readonly error?: unknown; readonly facts?: unknown };
 type FactsRequest = { readonly reportRoot: string };
 type FindingsRequest = FactsRequest & {
   readonly analyzerName: string;
-  readonly headPolicy?: Readonly<Record<string, unknown>>;
+  readonly headPolicy?: Readonly<Record<string, unknown>> | undefined;
 };
 
 export const DESIGN_REPORT = 'design-facts.json';

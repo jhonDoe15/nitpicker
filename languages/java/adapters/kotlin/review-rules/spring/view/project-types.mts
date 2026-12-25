@@ -6,7 +6,7 @@ import {
   javaSupers,
   isJavaEnum,
   readConverted,
-  readJavaSource,
+  javaSourceReader,
 } from '../typed/java-source.mts';
 import { memoized, once } from '../../../../../../../shared/values/caching/memoized.mts';
 import { nameResolver, resolvesTo, typeName } from '../spring-names.mts';
@@ -117,7 +117,7 @@ export function projectContext({
     declared,
     projectRoot,
     javaRoots,
-    javaSource: memoized((qualified: string) => readJavaSource(roots, qualified)),
+    javaSource: memoized(javaSourceReader(roots)),
     converted: once(() => readConverted(roots)),
     advised: once(() => adviceSet(context)),
     reachCache: memoized(() => new Map<string, boolean>()),

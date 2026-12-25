@@ -9,7 +9,6 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { usesJpa } from './spring-config-files.mts';
 import {
   MAIN_PROPERTIES,
@@ -54,7 +53,7 @@ describe('readSpringConfigFindings', () => {
     const findings = read({ [resource('application.properties')]: 'spring.jpa.open-in-view=true' });
 
     expect(
-      callUntyped(applyFindingPolicy, findings, {
+      applyFindingPolicy(findings, {
         exceptions: [{ rule: 'spring/open-in-view', paths: ['src/main/resources/**'] }],
       }),
     ).toEqual([]);

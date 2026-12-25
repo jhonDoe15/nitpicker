@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import type { HintData } from '../hints/hint-types.mts';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 const CASES_FILE = 'cases.json';
@@ -10,7 +11,7 @@ export type RuleCaseInput = {
   readonly fixture: string;
   readonly subject?: string;
   readonly alongside?: readonly string[];
-  readonly data?: object;
+  readonly data?: HintData;
   readonly name?: string;
 };
 export type RuleCase = RuleCaseInput & { readonly name: string };

@@ -1,8 +1,7 @@
 import { withoutGradleComments } from '../../../builds/narrowing/gradle-script.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { readInside } from '../../../../../shared/conventions/read-inside.mts';
-import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
-import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { ConventionSource } from '../../../../../core/conventions/typed/convention-types.mts';
 import type { Conventions } from './kotlin-style-files.mts';
 import { KOTLIN_INDENTATION } from '../../../catalog/conventions/kotlin-conventions.mts';
@@ -28,7 +27,7 @@ const SPOTLESS_SCRIPT_BLOCK = 'kotlinGradle';
 const BRACE_DELTA: Readonly<Record<string, number>> = { '{': 1, '}': -1 };
 
 function readIfExists(projectRoot: string, relative: string): string {
-  return optionalText(callUntyped(readInside, projectRoot, relative, 'utf8')) ?? '';
+  return readInside(projectRoot, relative, 'utf8') ?? '';
 }
 
 function blockEnd(text: string, from: number): number {

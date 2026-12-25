@@ -27,7 +27,7 @@ import {
 } from '../../../../../core/tooling/temporary-files.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
-import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
+import { residualRulesOf, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
 import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
 import { type TypesSource, typesSource } from './typed-sessions/types-source.mts';
@@ -131,7 +131,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     pass.environment[TYPED_SWITCH],
     new Set(plugin.filter(requests.isTypedOnEngine)),
   );
-  const wanted = new Set(groups.flatMap((group) => residualRules(plan, group)));
+  const wanted = new Set(groups.flatMap(residualRulesOf(plan)));
   const keyed = pass.next === 'oxlint' ? filesToNarrow(plan, pass.environment) : new Set<string>();
   const types = wanted.size + keyed.size > 0 ? typesSource(pass) : undefined;
   const usable = plugin.filter(

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-values.mts';
+import { type JavaFinding } from '../../../typed/java-values.mts';
 import {
   PMD_LOG,
   pmdLogRuleCrashes,
@@ -14,15 +14,15 @@ const ROOT = '/work/halo';
 const directories: string[] = [];
 
 function notes(log: string): JavaFinding[] {
-  return findingsOf(callUntyped(pmdRuleCrashNotes, log, ROOT));
+  return pmdRuleCrashNotes(log, ROOT);
 }
 
 function loggedNotes(reportRoot: string): JavaFinding[] {
-  return findingsOf(callUntyped(pmdLogRuleCrashes, reportRoot, ROOT));
+  return pmdLogRuleCrashes(reportRoot, ROOT);
 }
 
 function loggedFiles(reportRoot: string): unknown[] {
-  const files: unknown = callUntyped(pmdLoggedCrashFiles, reportRoot, ROOT);
+  const files: unknown = pmdLoggedCrashFiles(reportRoot, ROOT);
   return files instanceof Set ? [...files] : [];
 }
 

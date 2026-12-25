@@ -107,7 +107,7 @@ fn tests_small_bodies_and_unchecked_guards_are_left_alone() {
                 ("src/b.ts", "export const grams = (kg: number) => kg * 1000;\n".to_string()),
             ],
         ),
-        ("guard", [("src/a.ts", guard("isDate")), ("src/b.ts", guard("isDay"))]),
+        ("unchecked-guard", [("src/a.ts", guard("isDate")), ("src/b.ts", guard("isDay"))]),
     ];
     for (name, files) in cases {
         assert_eq!(reported(name, &files), Vec::<String>::new(), "{name}");

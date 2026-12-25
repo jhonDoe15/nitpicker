@@ -1,6 +1,6 @@
 import { outputRootFor } from '../../diff/reporting/reporters.mts';
 import { enclosingMember } from '../plan/enclosing.mts';
-import { undeclaredHint, writeUndeclaredProjects } from '../messages/messages.mts';
+import { uncheckedHint, undeclaredHint, writeUndeclaredProjects } from '../messages/messages.mts';
 import type { Inspection, MonorepoCli, MonorepoPlan, PlanProject } from '../project-types.mts';
 
 type Enclosing = {
@@ -31,7 +31,11 @@ export function singleMode(
     cli.options.all ? 'snapshot' : 'diff',
   );
   const listFile = writeUndeclaredProjects(outputRoot, undeclared, currentProjectRoot);
-  for (const notice of undeclaredHint(undeclared, ['.'], { listFile })) {
+  const notices = [
+    ...undeclaredHint(undeclared, ['.'], { listFile }),
+    ...uncheckedHint(inspection.unchecked),
+  ];
+  for (const notice of notices) {
     cli.stderr.write(`nitpicker: ${notice}\n`);
   }
   return { extraCli: {} };
