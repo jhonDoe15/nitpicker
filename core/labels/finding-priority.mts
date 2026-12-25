@@ -19,8 +19,6 @@ const TARGETED = 0;
 const BROAD = 1;
 const LAST = 2;
 
-export const PRIORITY_KINDS: readonly string[] = KIND_ORDER;
-
 export function primaryKind(labels: readonly string[]): string | undefined {
   return labels.find(isKind);
 }

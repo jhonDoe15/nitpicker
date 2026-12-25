@@ -7,7 +7,7 @@ import {
   resolveHeadPolicy,
   withHeadPolicyFile,
 } from '../../test-runners/typed/head-policy-views.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import { runDuplicates } from './duplicates/duplicates.mts';
 

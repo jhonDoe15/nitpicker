@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { normalizeStructure } from '../../../../adapters/quality-areas/reporting/repository.mts';
-import { withJavascriptOracle } from '../../../../../../shared/engine/notices/javascript-oracle.mts';
-import { analyzeProductionFiles } from '../../analyze.mts';
+import { normalizeStructure } from '../../../../../adapters/quality-areas/reporting/repository.mts';
+import { withJavascriptOracle } from '../../../../../../../shared/engine/notices/javascript-oracle.mts';
+import { analyzeProductionFiles } from '../../../analyze.mts';
 
 export type Reader = 'engine' | 'node';
 type Marked = Readonly<Record<string, readonly string[]>>;
@@ -11,7 +11,7 @@ const MARK = /\/\/ reported (?<figure>\d+)$/u;
 const FIGURE = / (?:has|nests control flow) (?<figure>\d+)/u;
 
 export function casesOf(name: string): Map<string, string> {
-  const text = readFileSync(path.join(import.meta.dirname, 'cases', `${name}.txt`), 'utf8');
+  const text = readFileSync(path.join(import.meta.dirname, '../cases', `${name}.txt`), 'utf8');
   const sections = text.split(/^## /mu).slice(1);
   return new Map(
     sections.map((section) => {

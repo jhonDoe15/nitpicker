@@ -19,7 +19,7 @@ var Analyzer = &analysis.Analyzer{
 	Name:     "untrimmed_request_text",
 	Doc:      "reports request text that reaches a lookup without strings.TrimSpace",
 	Requires: support.Requires,
-	Run:      run,
+	Run:      support.RunOnBodies(checkBody),
 }
 
 var identifierName = regexp.MustCompile(
@@ -49,27 +49,6 @@ var requestReaders = map[string][]string{
 type read struct {
 	name string
 	node ast.Node
-}
-
-func run(pass *analysis.Pass) (any, error) {
-	for cursor := range support.Root(pass).Preorder((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
-		body := bodyOf(cursor.Node())
-		if body == nil || support.InTestFile(pass, cursor.Node()) {
-			continue
-		}
-		checkBody(pass, body)
-	}
-	return nil, nil
-}
-
-func bodyOf(node ast.Node) *ast.BlockStmt {
-	switch function := node.(type) {
-	case *ast.FuncDecl:
-		return function.Body
-	case *ast.FuncLit:
-		return function.Body
-	}
-	return nil
 }
 
 type scan struct {

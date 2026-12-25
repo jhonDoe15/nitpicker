@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { runDuplicates } from './duplicates.mts';
 
 const tree = scratchTrees('duplicates-runner-');

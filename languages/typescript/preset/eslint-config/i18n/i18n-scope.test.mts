@@ -11,10 +11,22 @@ import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/config-types.mts';
 import { resolveHeadPolicy } from '../typed/policy-views.mts';
-import { i18nOffRules, i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
+import { i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { i18nScopeConfigFor, isI18nProject } from './i18n-scope.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
+
+const i18nOffRules = [
+  'blocklist-elements',
+  'enforce-id',
+  'enforce-message-types',
+  'enforce-plural-rules',
+  'no-camel-case',
+  'no-emoji',
+  'no-id',
+  'no-literal-string-in-object',
+  'prefer-formatted-message',
+];
 
 const resolveLayout: (layout?: { readonly sourceRoots?: string[] }) => ResolvedLayout =
   untypedResolveLayout;

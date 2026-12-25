@@ -45,6 +45,7 @@ export type GlobalFact = PropertyFact & { view: SpringView };
 
 export type ProjectIndex = {
   global: (view: SpringView, name: string) => GlobalFact | undefined;
+  views: SpringView[];
   viewOf: (file: SourceFile) => SpringView | undefined;
   topLevel: (view: SpringView, name: string) => Located[];
 };

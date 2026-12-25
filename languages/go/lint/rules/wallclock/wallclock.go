@@ -14,7 +14,7 @@ var Analyzer = &analysis.Analyzer{
 	Name:     "wall_clock_elapsed",
 	Doc:      "reports elapsed time measured as a difference of wall-clock Unix timestamps",
 	Requires: support.Requires,
-	Run:      run,
+	Run:      support.RunOnBodies(check),
 }
 
 const message = "`%s` is a wall-clock Unix timestamp that is only used to measure elapsed time, but the wall clock " +
@@ -22,20 +22,6 @@ const message = "`%s` is a wall-clock Unix timestamp that is only used to measur
 	"negative: keep the `time.Time` and use `time.Since(%s)`, which reads the monotonic clock"
 
 var recorders = regexp.MustCompile(`^(Observe|Record|Timing|Histogram)`)
-
-func run(pass *analysis.Pass) (any, error) {
-	for cursor := range support.Root(pass).Preorder((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
-		if support.InTestFile(pass, cursor.Node()) {
-			continue
-		}
-		if declaration, ok := cursor.Node().(*ast.FuncDecl); ok && declaration.Body != nil {
-			check(pass, declaration.Body)
-		} else if literal, ok := cursor.Node().(*ast.FuncLit); ok {
-			check(pass, literal.Body)
-		}
-	}
-	return nil, nil
-}
 
 func isUnixRead(pass *analysis.Pass, expression ast.Expr) bool {
 	call, ok := ast.Unparen(expression).(*ast.CallExpr)

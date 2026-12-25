@@ -7,7 +7,7 @@ import { parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
-import { recordingLedger } from './size/recording-ledger.mts';
+import { recordingLedger } from './test-support/recording-ledger.mts';
 import { type Answer, answerOf, exchange, NO_ANSWER } from './test-support/exchange.mts';
 import { FAKE_ENGINE } from './test-support/fake-engine.mts';
 
