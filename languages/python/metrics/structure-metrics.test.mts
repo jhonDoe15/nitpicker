@@ -465,7 +465,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
           rule: 'function-control-nesting-limit',
           symbol: 'deep',
           message:
-            'deep nests control flow 3 deep (limit 2). Return early instead of nesting. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["sample.py"],"function":"deep","reason":"..."} to "exceptions" in nitpicker.config.json.',
+            'deep nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["sample.py"],"function":"deep","reason":"..."} to "exceptions" in nitpicker.config.json.',
         },
       ]);
     });

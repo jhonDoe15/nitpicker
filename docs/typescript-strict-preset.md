@@ -6,8 +6,8 @@ message says to write `limit ?? DEFAULT_LIMIT`. React code gets [rules of its ow
 
 Strict is the only mode; there is no lax rule set. Existing code that breaks a rule is recorded and left
 alone, and new and edited code must comply. An exception lives only in the nitpicker config file, with a
-reason, and appears in the report. [Decisions](typescript-strict-preset/decisions.md) has the
-reasoning on zod, upgrades and how edited code is detected.
+reason, and appears in the report. [Edited code](typescript-strict-preset/edited-code.md) says
+which lines count as edited.
 
 Every rule the preset can report has an entry in the [rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md): [nitpicker's ESLint rules](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/typescript-nitpicker.md), [ESLint core and typescript-eslint](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/typescript-eslint.md), [the plugin rules](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/typescript-plugins.md) and [the static checks](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/typescript-static.md), with the allowed form and the `exceptions` entry of each. `nitpicker explain <tool/rule>` prints an entry.
 
@@ -46,6 +46,5 @@ Each topic has its own page, so two changes to different topics never edit the s
 - [How it is enforced](typescript-strict-preset/how-it-is-enforced.md)
 - [Narrowed third-party rules](typescript-strict-preset/narrowed-third-party-rules.md)
 - [Enforcement sources](typescript-strict-preset/enforcement-sources.md)
-- [Open points](typescript-strict-preset/open-points.md)
-- [Decisions](typescript-strict-preset/decisions.md)
+- [Edited code](typescript-strict-preset/edited-code.md)
 - [Troubleshooting](typescript-strict-preset/troubleshooting.md)

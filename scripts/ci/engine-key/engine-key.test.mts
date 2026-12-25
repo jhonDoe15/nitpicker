@@ -24,6 +24,13 @@ function embeddedFiles(): string[] {
   });
 }
 
+const RUST_TEXT =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\br(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\\n]|\\[^\n][^'\n]*)'/g;
+
+function embedsByComputedPath(source: string): boolean {
+  return /\binclude(?:_str|_bytes|_dir)?!\(\s*[^"\s]/.test(source.replaceAll(RUST_TEXT, '""'));
+}
+
 const EMBEDDED_BY_TESTS = [
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/gradle/errorprone/engine-checks.json',
@@ -61,12 +68,22 @@ describe('the key the engine binary is stored under', () => {
 
   it('embeds files only by a literal path, so the check above sees them all', () => {
     const unread = globSync('engine/src/**/*.rs', { cwd: root }).filter((source) =>
-      /\binclude(?:_str|_bytes|_dir)?!\(\s*[^"\s]/.test(
-        readFileSync(path.join(root, source), 'utf8'),
-      ),
+      embedsByComputedPath(readFileSync(path.join(root, source), 'utf8')),
     );
 
     expect(unread).toEqual([]);
+  });
+
+  it.each([
+    ['include_str!(concat!("a", ".json"))', true],
+    [`let quote = '"'; include_bytes!(NAME); let other = "";`, true],
+    ["fn f<'a>(text: &'a str) { include!(PATH) }", true],
+    ['include_str!("a.json")', false],
+    [String.raw`"wrap! { include!(r\"shared.rs\"); }"`, false],
+    ['r#"include!(NAME) "quoted""#', false],
+    ['// include!(NAME)', false],
+  ])('takes %s for a computed path: %s', (source, computed) => {
+    expect(embedsByComputedPath(source)).toBe(computed);
   });
 });
 

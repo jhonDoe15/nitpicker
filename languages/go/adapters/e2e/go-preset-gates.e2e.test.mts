@@ -105,7 +105,7 @@ describe.skipIf(!goE2eEnabled)('Go preset gates end to end', () => {
     const result = await gate(project, 'nested');
     expect(newFindings(result)).toEqual(['structure/function-control-nesting-limit shop/grade.go']);
     expect(newMessages(result)).toEqual([
-      'Grade nests control flow 3 deep (limit 2). Return early instead of nesting. An else-if chain counts as one level; return early, use a switch, or move what nests inside a branch into a helper function. If this is intended, add {"rule":"function-control-nesting-limit","paths":["shop/grade.go"],"function":"Grade","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      'Grade nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. An else-if chain counts as one level; return early, use a switch, or move what nests inside a branch into a helper function. If this is intended, add {"rule":"function-control-nesting-limit","paths":["shop/grade.go"],"function":"Grade","reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 

@@ -17,11 +17,15 @@ function withLoadedFiles(config: KnipConfig, folders: readonly LoadedFolder[]): 
   return loaded.size === 0 ? config : { ...config, entry: [...listOf(config['entry']), ...loaded] };
 }
 
-function usedLoaders(normal: KnipReport, folders: readonly LoadedFolder[]): LoadedFolder[] {
+export function unusedFilesOf(normal: KnipReport): Set<unknown> {
   const listed = listOf(fieldOf(normal, 'issues')).flatMap((issue) =>
     listOf(fieldOf(issue, 'files')).map((entry) => fieldOf(entry, 'name')),
   );
-  const unused = new Set([...listOf(fieldOf(normal, 'files')), ...listed]);
+  return new Set([...listOf(fieldOf(normal, 'files')), ...listed]);
+}
+
+function usedLoaders(normal: KnipReport, folders: readonly LoadedFolder[]): LoadedFolder[] {
+  const unused = unusedFilesOf(normal);
   return folders.filter(({ by }) => !unused.has(by));
 }
 

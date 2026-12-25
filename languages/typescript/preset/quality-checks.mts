@@ -271,6 +271,7 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.production,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 4,
+      colocatedWith: [ESLINT_LINT],
       configurationFiles: STRUCTURE_CHECK_FILES,
     },
   ];

@@ -1088,7 +1088,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   passes). Run over nitpicker's own sources and several open-source TypeScript and JavaScript
   packages, the rule reported nothing; that measures false positives only, and the classes above
   come from probes written for them.
-- Parity with the other presets ([the matrix](../spec/checks.md#updates-across-a-suspension)): a
+- Parity with the other presets ([the matrix](../../spec/checks.md#updates-across-a-suspension)): a
   saved local is followed, `this` is not, and no lock or semaphore is recognized. The Python rule
   follows `self` and recognizes a proven shared lock and a one-slot semaphore; the Kotlin rule
   recognizes `Mutex.withLock` and a one-permit `Semaphore`.
@@ -1208,7 +1208,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`), after a `continue`
   until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
   an array or object literal, or an `enum`, exported by another file of the project; a list whose length
-  is checked first (`if (parts.length > MAX) throw ...`, or `return`); the rows of a
+  is checked first (`if (parts.length > MAX) throw ...`, or `return`), unless `MAX` is a written number
+  above 100; the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A
@@ -1337,18 +1338,30 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
   the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
   `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk, and so does a page of
-  `for await (const page of octokit.paginate.iterator(...))`. The items
+  `for await (const page of octokit.paginate.iterator(...))`. A part may also be picked from its
+  list: `parts[i]` in a `for` loop that counts from 0 to `parts.length`, `[index, part]` over
+  `parts.entries()`, `parts.shift()` or `parts.pop()` in a loop whose test reads `parts.length`, and
+  the parameter of a `_.map` or `_.forEach` callback over the parts. Two lists made from a part count
+  as the part: a list declared empty in the pass that an inner `for...of` or `forEach` over the part
+  pushes values of its items onto, and the awaited result of a call that takes the part, such as the
+  rows of one query that the next query takes all of. The items
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
   is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
-  and the length of the result ends the loop. The same goes for pages that start after the last row of
+  and the length of the result ends the loop. A page number compared with a count that does not change
+  in the loop (`page < pages`, where `pages` may be `Math.ceil(total / size)`) may end it instead,
+  when the offset is the page number times the page size and the number is used nowhere else in the
+  call. The offset may also rise by the length of the page or by the page size (`offset += list.length`),
+  and a write that takes the whole page is then not reported. The same goes for pages that start after the last row of
   the page before (`.gt('id', last).limit(500)` with `last = rows[rows.length - 1].id`). A query that
   takes one row of the page, or an item that the page number picks from a list
   (`const row = rows[page]`), is reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
-  either: it ends on an abort signal or a stop flag only,
+  either: it ends on an abort signal or a stop flag only, in its test or, in a `while (true)` or
+  `for (;;)` loop, in a statement of the body such as `if (signal.aborted) return;`,
   and the call takes the same input on every pass, or the task that such a call returned
-  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
+  (`const task = await claimNext(db)`), or a field of that task, converted or not (`String(task.id)`,
+  `task.id.toString()`). An item taken from a list in memory (`ids.pop()`) is reported.
   Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not

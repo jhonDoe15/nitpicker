@@ -13,18 +13,25 @@ function stemOf(file: string): string {
 export function createResolver(
   modules: readonly PythonModule[],
   files: readonly string[],
+  scriptFolders: readonly string[] = [],
 ): Resolver {
   const stemToFile = new Map(files.map((file): [string, string] => [stemOf(file), file]));
   const moduleToStem = new Map(
     modules.map(({ file, module }): [string, string] => [module, stemOf(file)]),
   );
-  function moduleStem(name: string): string | undefined {
+  function besideScript(name: string, importer: string): string | undefined {
+    return scriptFolders
+      .filter((folder) => folder === '.' || importer.startsWith(`${folder}/`))
+      .map((folder) => path.posix.join(folder, name.replaceAll('.', '/')))
+      .find((stem) => stemToFile.has(stem) || filesUnder(stem).length > 0);
+  }
+  function moduleStem(name: string, importer: string): string | undefined {
     if (moduleToStem.has(name)) {
       return moduleToStem.get(name);
     }
     const child = [...moduleToStem.keys()].find((module) => module.startsWith(`${name}.`));
     if (child === undefined) {
-      return undefined;
+      return besideScript(name, importer);
     }
     const extra = child.split('.').length - name.split('.').length;
     return moduleToStem.get(child)?.split('/').slice(0, -extra).join('/');
@@ -34,7 +41,7 @@ export function createResolver(
     { level, module }: { level: number; module: string | JsonNull },
   ): string | undefined {
     if (level === 0) {
-      return module === null ? undefined : moduleStem(module);
+      return module === null ? undefined : moduleStem(module, file);
     }
     const directory = Array.from({ length: level - 1 }).reduce<string>(
       (current) => path.posix.dirname(current),

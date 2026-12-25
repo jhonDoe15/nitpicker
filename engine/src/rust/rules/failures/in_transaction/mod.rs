@@ -14,11 +14,13 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::declared;
 use crate::rust::rules::per_item::shape::deferred::{in_package, skipped_file};
 use crate::rust::rules::support::{View, callee, outer_function};
+pub use database::runs_on_postgres;
 use database::{Form, has_models, is_postgres, uses_a_library};
 use facts::{Facts, Helper, Place, Transaction};
 use read::{Reading, place};
 use scope::begun::{Begun, Lendable, begun_on, closures, function_name, named, parameters};
 use scope::statements::collect;
+pub use scope::is_test_code;
 use scope::{File, Kind};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
@@ -111,7 +113,7 @@ fn endless(view: &View) -> Vec<String> {
     functions.filter_map(|function| view.field(function, "name")).map(|name| view.text(name).to_string()).collect()
 }
 
-fn is_a_test_file(file: &SourceFile) -> bool {
+pub fn is_a_test_file(file: &SourceFile) -> bool {
     in_package(file).1.with_extension("").components().any(|part| part.as_os_str() == "tests")
 }
 

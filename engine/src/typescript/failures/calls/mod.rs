@@ -1,16 +1,14 @@
 //! What a call says by its names: what it does, and to which thing.
 mod given;
 mod nature;
-pub mod things;
-pub mod verbs;
 pub mod view;
 
 use crate::typescript::support::words::words;
 use given::{Given, given};
 use oxc_ast::ast::{CallExpression, Expression};
 use oxc_span::Span;
-use things::{names_transaction, of_path, table, things};
-pub use verbs::Act;
+use crate::wording::things::{names_transaction, of_path, table, things};
+pub use crate::wording::verbs::Act;
 use view::{View, argument, literal, member_name, method, options, property, view};
 
 /// How the thing of one call relates to that of another.

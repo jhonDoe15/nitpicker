@@ -3547,14 +3547,81 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
       [pmd-java:typeIs('java.lang.Iterable')],
     $elements := $pieces[parent::ArgumentList],
     $passes := $bodies[not((self::LambdaExpression | parent::*[not(self::ArgumentList)])[nitpicker:polling()])],
+    $numbered := //VariableDeclarator[*[2][self::NumericLiteral][@ValueAsInt > 1]]/VariableId/@Name,
+    $otherwise := (//VariableDeclarator[*[2][not(self::NumericLiteral[@ValueAsInt > 1])]]/VariableId/@Name
+      | //AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess]/@Name
+      | //(FormalParameter | LambdaParameter)/VariableId/@Name),
+    $big := //NumericLiteral[@ValueAsInt > 1]
+      | //(VariableAccess | FieldAccess)[@Name = $numbered][not(@Name = $otherwise)],
+    $partitions := //MethodCall[@MethodName = 'partition']
+      [*[1][self::TypeExpression][pmd-java:typeIsExactly('com.google.common.collect.Lists')
+        or pmd-java:typeIsExactly('com.google.common.collect.Iterables')
+        or pmd-java:typeIsExactly('org.apache.commons.collections4.ListUtils')]]
+      [exists(($big intersect ArgumentList/*[2]))],
+    $named := $partitions | //VariableAccess
+      [let $name := @Name
+       return exists(ancestor::MethodDeclaration[1]//VariableDeclarator[VariableId/@Name = $name]/*[2] intersect $partitions)],
+    $partitioned := $named | //MethodCall[@MethodName = ('stream', 'parallelStream')][exists(*[1] intersect $named)],
     $slices := //MethodCall[@MethodName = 'subList']
       [let $start := ArgumentList/*[1][self::VariableAccess]/@Name,
-           $loop := ancestor::*[self::ForStatement or self::WhileStatement or self::DoStatement][1]
+           $end := ArgumentList/*[2][self::VariableAccess]/@Name,
+           $loop := ancestor::*[self::ForStatement or self::WhileStatement or self::DoStatement][1],
+           $ends := ($loop//VariableDeclarator[VariableId/@Name = $end]/*[2]
+             | $loop//AssignmentExpression[@Operator = '='][*[1][self::VariableAccess][@Name = $end]]/*[2])
+             /(self::MethodCall[@MethodName = 'min']/ArgumentList/* | self::*)
        return exists($loop//AssignmentExpression[*[1][self::VariableAccess][@Name = $start]]
          [ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement][1] is $loop]
          [(@Operator = '+=' and not(*[2][@ConstValue = 1 or @ValueAsInt = 1]))
            or (@Operator = '=' and exists(*[2][self::InfixExpression][@Operator = '+'][VariableAccess/@Name = $start]
-             [not(*[@ConstValue = 1 or @ValueAsInt = 1])]))])],
+             [not(*[@ConstValue = 1 or @ValueAsInt = 1])]))
+           or (@Operator = '=' and exists(*[2][self::VariableAccess][@Name = $end])
+             and exists($ends[self::InfixExpression][@Operator = '+'][VariableAccess/@Name = $start]
+               [exists(*[exists(($big intersect .))])]))])]
+    | //MethodCall[@MethodName = 'subList']
+      [let $loop := ancestor::ForStatement[1],
+           $counters := $loop/ForInit//VariableId/@Name,
+           $resolved := function($value) {
+             if ($value[self::VariableAccess][not(@Name = $counters)])
+             then $loop//VariableDeclarator[VariableId/@Name = $value/@Name]/*[2] else $value
+           },
+           $start := $resolved(ArgumentList/*[1]),
+           $startName := ArgumentList/*[1][self::VariableAccess]/@Name,
+           $end := $resolved(ArgumentList/*[2]),
+           $ends := $end/(self::MethodCall[@MethodName = 'min']/ArgumentList/* ! $resolved(.) | self::*)
+       return exists(for $product in $start[self::InfixExpression][@Operator = '*'],
+                         $page in $product/VariableAccess[@Name = $counters],
+                         $size in $product/*[not(. is $page)][exists(($big intersect .))],
+                         $text in string(($size/@Image, $size/@Name)[1])
+         return $ends[self::InfixExpression]
+           [(@Operator = '*' and exists(*[(@Image, @Name) = $text])
+              and exists(*[self::InfixExpression][@Operator = '+'][VariableAccess/@Name = $page/@Name]
+                [NumericLiteral/@ValueAsInt = 1]))
+            or (@Operator = '+' and exists(*[(@Image, @Name) = $text])
+              and exists(*[(self::VariableAccess and @Name = $startName)
+                or (self::InfixExpression[@Operator = '*'][VariableAccess/@Name = $page/@Name][*/(@Image, @Name) = $text])]))])],
+    $indexed := //MethodCall[@MethodName = 'get'][count(ArgumentList/*) = 1]
+      [ArgumentList/VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name]
+      [exists($partitioned intersect *[1])],
+    $handed := //VariableAccess
+      [let $name := @Name
+       return exists(ancestor::ForeachStatement[exists($partitioned intersect *[2])]/LocalVariableDeclaration//VariableId[@Name = $name]
+         | ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall
+             [@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap')][exists($partitioned intersect *[1])]]
+           /LambdaParameterList//VariableId[@Name = $name])],
+    $buffered := for $guard in $bodies/descendant-or-self::IfStatement,
+        $size in $guard/*[1]/(self::InfixExpression | self::InfixExpression[@Operator = '&&']/InfixExpression)
+          [@Operator = ('>=', '==', '>')][*[1][self::MethodCall][@MethodName = 'size']][exists(($big intersect *[2]))]/*[1]
+      return
+        let $buffer := $size/*[1][self::VariableAccess]/@Name,
+            $pass := ($guard/ancestor::* intersect $bodies)[last()],
+            $sending := $guard/*[2]/descendant-or-self::*
+        return
+          if (exists($guard/*[2]//MethodCall[@MethodName = 'clear'][*[1]/@Name = $buffer])
+              and empty($pass/descendant-or-self::*//VariableId[@Name = $buffer]))
+          then $guard/*[2]//MethodCall[ArgumentList//VariableAccess/@Name = $buffer]
+            [empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+              or self::DoStatement or self::LambdaExpression] intersect $sending)]
+          else (),
     $built := (for $build in //MethodCall[@MethodName = 'build']
       return $build/descendant-or-self::MethodCall[empty(ancestor::ArgumentList intersect $build//ArgumentList)]),
     $carriers := ('stream', 'parallelStream', 'map', 'filter', 'distinct', 'sorted', 'boxed', 'mapToObj', 'mapToInt',
@@ -3572,10 +3639,41 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
             /*[1][self::VariableAccess][@Name = $pass//VariableDeclarator/VariableId/@Name])
     return $pass//VariableAccess[@Name = $holder/@Name][. >> $holder])
 },
-    $parts := $kept($kept($kept($pieces | $slices))),
-    $taking := (for $part in $parts
-      return $reached($part)[self::MethodCall][exists(ArgumentList intersect $part/ancestor::*)])
-      [count(ancestor::* intersect $passes) = 1],
+    $takers := function($parts) {
+  (for $part in $parts
+    return $reached($part)[self::MethodCall][exists(ArgumentList intersect $part/ancestor::*)])
+    [count(ancestor::* intersect $passes) = 1]
+},
+    $views := ('stream', 'entrySet', 'keySet', 'values'),
+    $gathered := function($parts) {
+  for $pass in $passes,
+      $holder in $pass//VariableDeclarator[*[2][self::ConstructorCall]
+        [empty(ArgumentList/*[pmd-java:typeIs('java.lang.Iterable') or pmd-java:typeIs('java.util.Map')])]]/VariableId
+  return
+    let $fills := $pass//MethodCall[@MethodName = ('add', 'addAll', 'put', 'putAll')]
+          [*[1][self::VariableAccess][@Name = $holder/@Name]],
+        $fed := $pass//ForeachStatement
+              [exists(*[2]/(self::node() | self::MethodCall[@MethodName = $views]/*[1]) intersect $parts)]/*[last()]
+          | $pass//MethodCall[@MethodName = 'forEach']
+              [exists(*[1]/(self::node() | self::MethodCall[@MethodName = $views]/*[1]) intersect $parts)]
+              /ArgumentList
+    return
+      if (exists($fills) and (every $fill in $fills satisfies exists($fill/ancestor::* intersect $fed)))
+      then $pass//VariableAccess[@Name = $holder/@Name][. >> $holder]
+      else ()
+},
+    $found := function($parts) {
+  for $call in $takers($parts),
+      $pass in ($call/ancestor::* intersect $passes)[last()],
+      $holder in $reached($call)/(self::VariableDeclarator/VariableId
+        | self::AssignmentExpression[@Operator = '=']/*[1][self::VariableAccess])
+  return $pass//VariableAccess[@Name = $holder/@Name][. >> $holder][pmd-java:typeIs('java.util.Collection')]
+},
+    $proven := $kept($kept($kept($handed | $slices | $indexed))),
+    $filled := $gathered($proven),
+    $parts := $kept($kept($kept($pieces | $handed | $slices | $indexed | $filled))),
+    $rows := $kept($found($proven | $filled)),
+    $taking := $takers($parts | $rows),
     $statements := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]],
     $flushes := $statements[@MethodName = ('executeBatch', 'executeLargeBatch')]
       [let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name,
@@ -3605,7 +3703,7 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
       [ArgumentList//VariableAccess[not((parent::ArrayAccess | parent::ArgumentList/parent::MethodCall[@MethodName = 'get'])
         [parent::FieldAccess[@Name = 'length'] or ancestor::MethodCall[ArgumentList/* or @MethodName = ('length', 'size')]
           [not(@MethodName = ('get', 'min', 'max', 'toIntExact'))][1][not(@MethodName = ('subList', 'partition'))]])]/@Name = ancestor::ForStatement/ForInit//VariableId/@Name],
-    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped | $taking,
+    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped | $taking | $buffered,
     $chunks := $bound | $bound/*[1]/descendant-or-self::MethodCall
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
     $polled := //(MethodCall | ConstructorCall)[ancestor::*[self::ForStatement or self::ForeachStatement
@@ -3647,6 +3745,7 @@ return
     /ArgumentList/MethodReference
     [*[1][@Name = $ioNames or pmd-java:typeIs('org.springframework.data.repository.Repository') or pmd-java:typeIs('java.sql.Statement') or pmd-java:typeIs('java.sql.Connection')]]
     [not(@MethodName = ('hashCode', 'toString', 'equals'))]
+    [not(exists($partitioned intersect ../../*[1]))]
 ) except ($springWrites | $springFlushes | $springRowWrites
   | $batchedWrites)
 ]]></value></property></properties>

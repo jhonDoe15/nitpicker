@@ -1,5 +1,5 @@
 //! Values that say "nothing found", and the handlers that answer a failure with one of them.
-use super::logs::{logs, only_logs};
+use super::logs::{Told, only_logs, told, told_by};
 use oxc_ast::ast::{
     ArrowFunctionBody, AssignmentTarget, Expression, FunctionBody, ObjectExpression, ObjectPropertyKind, Statement,
 };
@@ -52,7 +52,7 @@ pub struct Dropped {
     /// Where the empty value is written, or what stands for it.
     pub start: u32,
     pub empty: Empty,
-    pub logged: bool,
+    pub told: Option<Told>,
 }
 
 /// How a `catch` clause ends that does nothing but drop the failure.
@@ -62,7 +62,7 @@ pub enum Ending {
     /// It sets variables to an empty value.
     Sets(Dropped),
     /// It leaves everything as it was.
-    Leaves { logged: bool },
+    Leaves { told: Option<Told> },
 }
 
 fn set_empty(statement: &Statement) -> Option<(u32, Empty)> {
@@ -74,28 +74,26 @@ fn set_empty(statement: &Statement) -> Option<(u32, Empty)> {
 }
 
 pub fn ending(statements: &[Statement]) -> Option<Ending> {
+    let told = told_by(statements);
     if let Some((Statement::ReturnStatement(last), before)) = statements.split_last() {
-        let logged = !before.is_empty();
         let value = last.argument.as_ref().map(Expression::get_inner_expression);
         let empty = value.map_or(Some(Empty::Undefined), empty)?;
         let start = value.map_or(last.span.start, |value| value.span().start);
-        return before.iter().all(only_logs).then_some(Ending::Returns(Dropped { start, empty, logged }));
+        return before.iter().all(only_logs).then_some(Ending::Returns(Dropped { start, empty, told }));
     }
     let set: Vec<(u32, Empty)> = statements.iter().filter_map(set_empty).collect();
-    let rest = statements.iter().filter(|statement| set_empty(statement).is_none());
-    let (all_log, count) = rest.fold((true, 0), |(all, count), one| (all && only_logs(one), count + 1));
-    let logged = count > 0;
+    let all_log = statements.iter().all(|statement| set_empty(statement).is_some() || only_logs(statement));
     match set.into_iter().next() {
         _ if !all_log => None,
-        Some((start, empty)) => Some(Ending::Sets(Dropped { start, empty, logged })),
-        None => Some(Ending::Leaves { logged }),
+        Some((start, empty)) => Some(Ending::Sets(Dropped { start, empty, told })),
+        None => Some(Ending::Leaves { told }),
     }
 }
 
 fn of_block(body: &FunctionBody) -> Option<Dropped> {
     match ending(&body.statements)? {
         Ending::Returns(dropped) => Some(dropped),
-        Ending::Leaves { logged } => Some(Dropped { start: body.span.start, empty: Empty::Undefined, logged }),
+        Ending::Leaves { told } => Some(Dropped { start: body.span.start, empty: Empty::Undefined, told }),
         Ending::Sets(_) => None,
     }
 }
@@ -110,8 +108,8 @@ pub fn handler(handler: &Expression) -> Option<Dropped> {
                 let value = body.as_expression()?.get_inner_expression();
                 let start = value.span().start;
                 match empty(value) {
-                    Some(empty) => Some(Dropped { start, empty, logged: false }),
-                    None => logs(value).then_some(Dropped { start, empty: Empty::Undefined, logged: true }),
+                    Some(empty) => Some(Dropped { start, empty, told: None }),
+                    None => told(value).map(|told| Dropped { start, empty: Empty::Undefined, told: Some(told) }),
                 }
             }
         },

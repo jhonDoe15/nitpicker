@@ -100,6 +100,14 @@ describe('catchOnlyLogs', () => {
     expect(found(catchOnlyLogs, twice(none, wrong))).toEqual([]);
   });
 
+  it('flags a null check whose wrong type is caught by another try', () => {
+    const attempt = (type: string) =>
+      `    try {\n        return backing.contains(element)\n    } ${clause(type, 'return false')}\n    prepare()\n`;
+    const text = `fun holds(element: Any?): Boolean {\n${attempt('NullPointerException')}${attempt('ClassCastException')}}\n`;
+
+    expect(found(catchOnlyLogs, text)).toEqual([['CatchOnlyLogsOrReturnsDefault', 4]]);
+  });
+
   it('passes a log before a throw, and flags one the code goes on after', () => {
     const logged = (next: string) =>
       `fun load() {\n    try {\n        read()\n    } catch (e: IOException) {\n        log.warn("failed", e)\n    }\n    ${next}\n}\n`;
