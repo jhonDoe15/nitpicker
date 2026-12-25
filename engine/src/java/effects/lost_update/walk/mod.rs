@@ -2,6 +2,7 @@ mod calls;
 mod library;
 mod nodes;
 mod objects;
+pub mod owners;
 pub mod scopes;
 
 use super::data::entities::Tables;
@@ -15,10 +16,11 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::reach;
 use crate::java::effects::races::repositories::Repositories;
+use owners::{Owner, Owners};
+use rustc_hash::{FxHashMap, FxHashSet};
 use scopes::Transaction;
 use scopes::aspects::Guards;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -29,8 +31,9 @@ pub struct World<'a> {
     pub settings: Settings,
     pub levels_in_code: bool,
     pub guards: Guards,
+    pub owners: Owners,
     pub woven: bool,
-    pub after: RefCell<HashMap<(usize, usize), Rc<Vec<bool>>>>,
+    pub after: RefCell<FxHashMap<(usize, usize), Rc<Vec<bool>>>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,8 +46,8 @@ pub(super) struct Frame {
     pub flow: Rc<MethodFlow>,
     pub caller: Option<Site>,
     pub this: Value,
-    slots: HashMap<u32, Value>,
-    values: HashMap<u32, Value>,
+    slots: FxHashMap<u32, Value>,
+    values: FxHashMap<u32, Value>,
     returned: Vec<Value>,
 }
 
@@ -79,15 +82,15 @@ pub struct Walk<'a> {
     pub(super) holds: Vec<Hold>,
     pub(super) created: Vec<Created>,
     pub(super) changes: Vec<Change>,
-    heap: HashMap<(Value, Arc<str>), Vec<Kept>>,
-    lists: HashMap<Value, Vec<Value>>,
-    rewritten: HashSet<Value>,
+    heap: FxHashMap<(Value, Arc<str>), Vec<Kept>>,
+    lists: FxHashMap<Value, Vec<Value>>,
+    rewritten: FxHashSet<Value>,
     made: Vec<Option<Arc<str>>>,
     functions: Vec<Function>,
-    pub(super) builders: HashMap<Value, Builder>,
-    pub(super) templates: HashMap<Value, Level>,
+    pub(super) builders: FxHashMap<Value, Builder>,
+    pub(super) templates: FxHashMap<Value, Level>,
     pub found: Vec<Finding>,
-    pub written: HashSet<String>,
+    pub written: FxHashSet<String>,
     steps: usize,
 }
 
@@ -108,15 +111,15 @@ impl<'a> Walk<'a> {
             holds: Vec::new(),
             created: Vec::new(),
             changes: Vec::new(),
-            heap: HashMap::new(),
-            lists: HashMap::new(),
-            rewritten: HashSet::new(),
+            heap: FxHashMap::default(),
+            lists: FxHashMap::default(),
+            rewritten: FxHashSet::default(),
             made: Vec::new(),
             functions: Vec::new(),
-            builders: HashMap::new(),
-            templates: HashMap::new(),
+            builders: FxHashMap::default(),
+            templates: FxHashMap::default(),
             found: Vec::new(),
-            written: HashSet::new(),
+            written: FxHashSet::default(),
             steps: 0,
         };
         let parameters = (0..=root.parameter_slot(usize::MAX)).map(Value::Parameter);
@@ -130,6 +133,10 @@ impl<'a> Walk<'a> {
 
     pub(super) fn program(&self) -> &'a Program {
         self.world.program
+    }
+
+    pub(super) fn owner(&self, member: &Member) -> Owner {
+        self.world.owners.of(&self.program().index, &member.owner)
     }
 
     pub(super) fn guarded(&self) -> bool {

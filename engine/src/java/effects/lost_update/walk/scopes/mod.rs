@@ -15,7 +15,6 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::scopes::TRANSACTIONAL;
 
 const CONTAINERS: &[&str] = &["Stateless;", "Stateful;", "Singleton;", "MessageDriven;"];
-const OPERATIONS: &str = "org/springframework/transaction/support/TransactionOperations";
 const TEMPLATE: &str = "org/springframework/transaction/support/TransactionTemplate";
 const DEFINITION: &str = "org/springframework/transaction/support/DefaultTransactionDefinition";
 const DEEPEST: usize = 5;
@@ -164,9 +163,8 @@ impl Walk<'_> {
     }
 
     pub fn defined(&mut self, member: &Member, arguments: &[Value]) {
-        let index = &self.program().index;
         let Some((this, given)) = arguments.split_first() else { return };
-        if given.is_empty() || !index.is_subtype_of_any(&member.owner, &[TEMPLATE, DEFINITION]) {
+        if given.is_empty() || !self.owner(member).defines {
             return;
         }
         let level = if member.desc.contains("/TransactionDefinition;") {
@@ -183,9 +181,9 @@ impl Walk<'_> {
     }
 
     pub fn template(&mut self, at: Site, member: &Member, arguments: &[Value]) -> Option<Value> {
-        let index = &self.program().index;
         let this = arguments.first()?;
-        if index.is_subtype_of_any(&member.owner, &[TEMPLATE, DEFINITION]) && member.name.starts_with("set") {
+        let owner = self.owner(member);
+        if owner.defines && member.name.starts_with("set") {
             let level = match (&*member.name, arguments.get(1)) {
                 ("setIsolationLevel", Some(Value::Int(number))) => Level::numbered(*number),
                 ("setTimeout" | "setName", _) => return Some(Value::Unknown),
@@ -194,7 +192,7 @@ impl Walk<'_> {
             self.templates.insert(this.clone(), level);
             return Some(Value::Unknown);
         }
-        if !index.is_subtype_of_any(&member.owner, &[OPERATIONS, TEMPLATE]) || !member.name.starts_with("execute") {
+        if !owner.runs || !member.name.starts_with("execute") {
             return None;
         }
         let made = self.class_made(this).is_some();

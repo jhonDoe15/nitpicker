@@ -40,12 +40,15 @@ impl Walk<'_> {
         let guarded = self.guarded();
         let mut kept = std::mem::take(&mut self.changes);
         let replaced = |change: &Change| {
-            let same = change.object == *object && change.field == *name;
+            let same = change.field == *name && change.object == *object;
             let put_back = || *value == object.field(name) && self.always(change.at, at);
             same && (value.holds(&change.value) && self.leads(change.at, at) || put_back())
         };
         kept.retain(|change| !replaced(change));
         self.changes = kept;
+        if !value.has_a_sum() {
+            return;
+        }
         self.changes.push(Change {
             object: object.clone(),
             owner: Arc::from(owner),

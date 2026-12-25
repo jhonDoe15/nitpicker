@@ -1,4 +1,5 @@
 mod kinds;
+mod reach;
 
 use super::annotated::carried;
 use super::data::entities::Tables;
@@ -8,15 +9,14 @@ use super::walk::scopes::aspects::Guards;
 use crate::java::bytecode::class::ClassFile;
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::NEW;
-use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::{Annotated, enum_value};
 use crate::java::effects::flow::method::MethodFlow;
-use crate::java::effects::flow::program::{Program, is_abstract};
+use crate::java::effects::flow::program::Program;
 use crate::java::effects::races::repositories::Repositories;
 use crate::java::spotbugs::words;
 pub use kinds::Kind;
 use kinds::{has, is_entry, kind};
-use std::collections::{HashMap, HashSet};
+use reach::{Calls, Reached};
 use std::rc::Rc;
 
 const SPRING: &str = "org/springframework/transaction/annotation/Transactional";
@@ -53,33 +53,7 @@ const POOL_LEVELS: &[&str] = &["setTransactionIsolation", "setDefaultTransaction
 pub struct Root {
     pub flow: Rc<MethodFlow>,
     pub kind: Kind,
-}
-
-fn targets(program: &Program, call: &Member) -> Vec<usize> {
-    let below = program.index.implementations(&call.owner);
-    let classes = std::iter::once(&*call.owner).chain(below.iter().map(|loaded| &*loaded.class.name));
-    let found = classes.filter_map(|class| program.declaration(class, &call.name, &call.desc));
-    found
-        .filter(|(owner, method)| !is_abstract(owner.method(*method)))
-        .filter_map(|(owner, method)| program.body(&owner, method))
-        .map(|body| body.id)
-        .collect()
-}
-
-fn called(program: &Program) -> HashSet<usize> {
-    let mut found = HashSet::new();
-    let mut known = HashMap::new();
-    for flow in program.all() {
-        let uses = program.lambdas(&flow);
-        let references = uses.iter().filter_map(|made| made.reference.clone());
-        let calls = (0..flow.len()).filter_map(|index| flow.call(index).cloned());
-        for call in calls.chain(references) {
-            let name = (call.owner.clone(), call.name.clone(), call.desc.clone());
-            let bodies: &Vec<usize> = known.entry(name).or_insert_with(|| targets(program, &call));
-            found.extend(bodies.iter().filter(|id| **id != flow.id));
-        }
-    }
-    found
+    pub reached: Reached,
 }
 
 fn runs_once(program: &Program, flow: &MethodFlow, carried: &[String]) -> bool {
@@ -98,13 +72,14 @@ fn runs_once(program: &Program, flow: &MethodFlow, carried: &[String]) -> bool {
     by_name || start || ready || listener || program.index.is_subtype_of_any(&class.name, AT_THE_START)
 }
 
-pub fn find(program: &Program, tables: &Tables) -> Vec<Root> {
-    let called = called(program);
+pub fn find(world: &World) -> Vec<Root> {
+    let (program, tables) = (world.program, &world.tables);
+    let calls = Calls::of(program, &world.owners);
     let mut found = Vec::new();
     for flow in program.entries() {
         let own = carried(&program.index, flow.def().annotations());
         let made = flow.def().name.starts_with('<') || flow.external || program.imported(&flow);
-        if made || !is_entry(&own) && called.contains(&flow.id) || !flow.analyzed() {
+        if made || !is_entry(&own) && calls.called.contains(&flow.id) || !flow.analyzed() {
             continue;
         }
         if tables.library(flow.owner_name()).is_some() || runs_once(program, &flow, &own) {
@@ -112,7 +87,8 @@ pub fn find(program: &Program, tables: &Tables) -> Vec<Root> {
         }
         let of_the_class = carried(&program.index, flow.owner.class.annotations());
         let kind = kind(program, &flow, &own, &of_the_class);
-        found.push(Root { flow, kind });
+        let reached = calls.reached(flow.id);
+        found.push(Root { flow, kind, reached });
     }
     found
 }
@@ -143,11 +119,12 @@ pub fn world<'a>(program: &'a Program, roots: &[String]) -> World<'a> {
     let woven = index.project_classes().iter().any(|loaded| mode(&loaded.class));
     World {
         program,
-        tables: Tables { index },
+        tables: Tables { index, ids: Default::default() },
         repositories: Repositories::new(program),
         settings: Settings::read(index, roots, flows.iter().any(|flow| builds_a_pool(flow))),
         levels_in_code: flows.iter().any(|flow| sets_a_level(flow)),
         guards: Guards::of(program),
+        owners: Default::default(),
         woven: woven || index.library(SPRING).is_none(),
         after: Default::default(),
     }

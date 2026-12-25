@@ -1,20 +1,9 @@
 use super::super::values::{Value, names};
+use super::super::walk::owners::Data;
 use super::super::walk::{Site, Walk};
 use super::repositories::lock_mode;
 use super::{Hold, Library, Lock, Source, entities};
 use crate::java::bytecode::pool::Member;
-
-const MANAGERS: &[&str] = &[
-    "jakarta/persistence/EntityManager",
-    "javax/persistence/EntityManager",
-    "org/hibernate/Session",
-    "org/hibernate/SharedSessionContract",
-];
-const JDBC: &[&str] = &["org/springframework/jdbc/core/JdbcOperations", "org/springframework/jdbc/core/JdbcTemplate"];
-const NAMED_JDBC: &str = "org/springframework/jdbc/core/namedparam/";
-const JDBC_CLIENT: &str = "org/springframework/jdbc/core/simple/";
-const DOCUMENTS: &str = "org/springframework/data/mongodb/core/MongoOperations";
-const DOCUMENT_TEMPLATE: &str = "org/springframework/data/mongodb/core/MongoTemplate";
 
 fn mode(value: Option<&Value>) -> Lock {
     match value {
@@ -25,31 +14,18 @@ fn mode(value: Option<&Value>) -> Lock {
 }
 
 impl Walk<'_> {
-    pub fn reads_rows(&self, member: &Member) -> bool {
-        let program = self.program();
-        program.kinds.is_repository(&member.owner) || self.is_mapper(&member.owner)
-    }
-
     pub fn data_call(&mut self, at: Site, member: &Member, arguments: &[Value], fixed: bool) -> Option<Value> {
-        let index = &self.program().index;
-        let owner = &*member.owner;
-        if self.program().kinds.is_repository(owner) {
-            return self.repository_call(at, member, arguments);
+        match self.owner(member).data {
+            Data::Repository => self.repository_call(at, member, arguments),
+            Data::Manager => self.manager_call(at, member, arguments),
+            Data::Jdbc => self.jdbc_call(at, member, arguments),
+            Data::UnseenJdbc => {
+                self.unseen_sql(arguments);
+                None
+            }
+            Data::Documents => self.document_call(at, member, arguments),
+            Data::Mapper | Data::None => self.mapper_call(at, member, arguments, fixed),
         }
-        if index.is_subtype_of_any(owner, MANAGERS) {
-            return self.manager_call(at, member, arguments);
-        }
-        if index.is_subtype_of_any(owner, JDBC) {
-            return self.jdbc_call(at, member, arguments);
-        }
-        if owner.starts_with(NAMED_JDBC) || owner.starts_with(JDBC_CLIENT) || owner == "java/sql/Connection" {
-            self.unseen_sql(arguments);
-            return None;
-        }
-        if index.is_subtype_of_any(owner, &[DOCUMENTS, DOCUMENT_TEMPLATE]) {
-            return self.document_call(at, member, arguments);
-        }
-        self.mapper_call(at, member, arguments, fixed)
     }
 
     fn unseen_sql(&mut self, arguments: &[Value]) {

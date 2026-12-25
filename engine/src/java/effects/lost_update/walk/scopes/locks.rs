@@ -1,4 +1,4 @@
-use super::super::super::values::{Value, names};
+use super::super::super::values::Value;
 use super::super::Walk;
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
@@ -26,24 +26,26 @@ pub fn simple(name: &str) -> &str {
 }
 
 pub fn manual_transaction(member: &Member) -> bool {
-    MANUAL.iter().any(|(owner, name)| simple(&member.owner) == *owner && &*member.name == *name)
+    MANUAL.iter().any(|(owner, name)| &*member.name == *name && simple(&member.owner) == *owner)
 }
 
 pub fn claims(member: &Member) -> bool {
     let (owner, name, desc) = (&*member.owner, &*member.name, &*member.desc);
     let of_a_flag = owner.starts_with("java/util/concurrent/atomic/")
         && CLAIMS_OF_A_FLAG.iter().any(|start| name.starts_with(start));
-    let package = owner.to_ascii_lowercase();
-    let of_redis = ["redis", "lettuce", "redisson"].iter().any(|library| package.contains(library));
+    let of_redis = || {
+        let package = owner.to_ascii_lowercase();
+        ["redis", "lettuce", "redisson"].iter().any(|library| package.contains(library))
+    };
     let conditional = name == "set"
         && (CONDITIONS_OF_REDIS.iter().any(|end| desc.contains(end)) || desc.matches("java/lang/String;").count() > 3);
     let script = SCRIPTS.contains(&name) || desc.contains("/RedisScript;");
-    CLAIMS.contains(&name) || of_a_flag || of_redis && (conditional || script)
+    CLAIMS.contains(&name) || of_a_flag || (conditional || script) && of_redis()
 }
 
 impl Walk<'_> {
     pub fn takes_a_lock(&self, member: &Member, arguments: &[Value], fixed: bool) -> bool {
-        if &*member.name == "<init>" || self.reads_rows(member) {
+        if &*member.name == "<init>" || self.owner(member).reads_rows() {
             return false;
         }
         if PERSISTENCE.iter().any(|package| member.owner.starts_with(package)) {
@@ -58,7 +60,7 @@ impl Walk<'_> {
             .filter(|_| !fixed)
             .is_some_and(|this| this.ways().iter().any(|way| self.entity_of(way).is_some()));
         let getter = descriptor::argument_count(&member.desc) == 0 && member.name.starts_with("get");
-        let by_type = names::lock_type(simple(&member.owner)) && !of_a_row;
-        !getter && !of_a_row && names::lock(&member.name) || by_type
+        let by_type = self.owner(member).locks && !of_a_row;
+        !getter && !of_a_row && self.world.owners.locks_by_name(&member.name) || by_type
     }
 }

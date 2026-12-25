@@ -93,6 +93,10 @@ impl Value {
         }
     }
 
+    pub fn has_a_sum(&self) -> bool {
+        self.steps() > 0
+    }
+
     pub fn is_key(&self) -> bool {
         !matches!(self, Value::Unknown | Value::Nothing | Value::Any(_) | Value::Function(_))
     }

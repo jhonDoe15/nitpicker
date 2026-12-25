@@ -9,7 +9,7 @@ use crate::java::effects::classes::annotations::Annotated;
 use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_SYNCHRONIZED};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::stale::value::{slot, target};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -113,7 +113,7 @@ impl Walk<'_> {
     pub(super) fn enter(
         &mut self,
         flow: &Rc<MethodFlow>,
-        slots: HashMap<u32, Value>,
+        slots: FxHashMap<u32, Value>,
         this: Value,
         caller: Option<Site>,
         proxied: bool,
@@ -123,7 +123,7 @@ impl Walk<'_> {
         }
         let before = self.context.clone();
         let frame = self.frames.len();
-        let (values, returned) = (HashMap::new(), Vec::new());
+        let (values, returned) = (FxHashMap::default(), Vec::new());
         self.frames.push(Frame { flow: flow.clone(), caller, this, slots, values, returned });
         let opened = self.transactional(flow, proxied);
         let lock = flow.def().access & ACC_SYNCHRONIZED != 0

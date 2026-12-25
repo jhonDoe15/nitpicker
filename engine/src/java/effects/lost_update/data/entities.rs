@@ -6,6 +6,8 @@ use crate::java::bytecode::descriptor::object_name;
 use crate::java::effects::classes::annotations::{self, Annotated, find_any};
 use crate::java::effects::classes::index::{ClassIndex, Header};
 use crate::java::effects::jpa::entities::element_type;
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
 
 const ACC_TRANSIENT: u32 = 0x0080;
 const ENTITY: &[&str] = &["Ljakarta/persistence/Entity;", "Ljavax/persistence/Entity;"];
@@ -79,6 +81,7 @@ pub struct Relation {
 
 pub struct Tables<'a> {
     pub index: &'a ClassIndex,
+    pub ids: RefCell<FxHashMap<String, Option<String>>>,
 }
 
 struct Property<'h> {
@@ -190,6 +193,15 @@ impl Tables<'_> {
     }
 
     pub fn id(&self, class: &str) -> Option<String> {
+        if let Some(known) = self.ids.borrow().get(class) {
+            return known.clone();
+        }
+        let found = self.find_id(class);
+        self.ids.borrow_mut().insert(class.to_string(), found.clone());
+        found
+    }
+
+    fn find_id(&self, class: &str) -> Option<String> {
         let mut found = Vec::new();
         for header in self.lineage(class).iter().flatten() {
             for field in header.class().map_or(&[][..], |class| &class.fields) {

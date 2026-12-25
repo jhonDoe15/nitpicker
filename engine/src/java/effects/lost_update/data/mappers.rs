@@ -1,4 +1,5 @@
 use super::super::values::{Value, names};
+use super::super::walk::owners::Data;
 use super::super::walk::{Function, Site, Walk};
 use super::{Library, Lock, Query, Source, entities};
 use crate::java::bytecode::class::Method;
@@ -8,9 +9,6 @@ use crate::java::effects::classes::annotations::{self, Annotated, find};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const BASE: &str = "com/baomidou/mybatisplus/core/mapper/BaseMapper";
-const SERVICE: &str = "com/baomidou/mybatisplus/extension/service/IService";
-const MAPPER: &str = "Lorg/apache/ibatis/annotations/Mapper;";
 const SELECT: &str = "Lorg/apache/ibatis/annotations/Select;";
 const UPDATE: &str = "Lorg/apache/ibatis/annotations/Update;";
 const PARAM: &str = "Lorg/apache/ibatis/annotations/Param;";
@@ -39,19 +37,6 @@ fn getter(name: &str) -> String {
 }
 
 impl Walk<'_> {
-    pub fn is_mapper(&self, class: &str) -> bool {
-        let index = &self.program().index;
-        index.is_subtype_of_any(class, &[BASE, SERVICE]) || index.annotated(class, MAPPER) || self.has_statements(class)
-    }
-
-    fn has_statements(&self, class: &str) -> bool {
-        let header = self.program().index.header(class);
-        header.is_interface()
-            && header.class().is_some_and(|class| {
-                class.methods.iter().any(|method| method.any_annotation(&[SELECT, UPDATE]).is_some())
-            })
-    }
-
     fn mapped_entity(&self, class: &str) -> Option<String> {
         let index = &self.program().index;
         let ancestors = index.ancestors(class);
@@ -72,7 +57,7 @@ impl Walk<'_> {
             self.builders.insert(made.clone(), Builder::default());
             return Some(made);
         }
-        if !self.is_mapper(&member.owner) {
+        if self.owner(member).data != Data::Mapper {
             return None;
         }
         let found = self.program().declaration(&member.owner, &member.name, &member.desc);
