@@ -80,7 +80,7 @@ let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatemen
       return exists($node/parent::ExpressionStatement/following-sibling::ExpressionStatement/AssignmentExpression
         [*[1]/@Name = $read]
         [*[2][self::BooleanLiteral or self::NumericLiteral or self::NullLiteral or self::StringLiteral
-              or (self::VariableAccess or self::FieldAccess)[@Name = $read or matches(@Name, '^[A-Z][A-Z0-9_]*$')]]])
+              or (self::VariableAccess | self::FieldAccess)[@Name = $read or matches(@Name, '^[A-Z][A-Z0-9_]*$')]]])
     },
     $cut := function($repeat, $name) {
       exists($repeat//AssignmentExpression[@Operator = '=']
