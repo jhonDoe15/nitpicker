@@ -30,12 +30,18 @@ impl FileRule for AxumPathSyntax {
             return;
         }
         let view = View::of(file);
-        let Some(version) = dependency(&view, "axum") else { return };
+        let Some(version) = dependency(&view, "axum") else {
+            return;
+        };
         let Some(minor) = major_minor(&version) else { return };
         let bindings = view.bindings();
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            let Some(name) = callee(&view, call).filter(|name| ROUTES.contains(name)) else { continue };
-            let Some(path) = arguments(&view, call).first().copied() else { continue };
+            let Some(name) = callee(&view, call).filter(|name| ROUTES.contains(name)) else {
+                continue;
+            };
+            let Some(path) = arguments(&view, call).first().copied() else {
+                continue;
+            };
             let Some(wrong) = literal(&view, path).and_then(|text| mismatch(text, minor >= BRACES_SINCE)) else {
                 continue;
             };
@@ -71,7 +77,10 @@ fn mismatch(path: &str, braces: bool) -> Option<Wrong<'_>> {
         let right = if braces {
             match segment.strip_prefix(':') {
                 Some(name) => named(name).then(|| format!("{{{name}}}")),
-                None => segment.strip_prefix('*').filter(|name| named(name)).map(|name| format!("{{*{name}}}")),
+                None => segment
+                    .strip_prefix('*')
+                    .filter(|name| named(name))
+                    .map(|name| format!("{{*{name}}}")),
             }
         } else {
             let inner = segment.strip_prefix('{')?.strip_suffix('}')?;
@@ -95,17 +104,23 @@ fn routes(view: &View, bindings: &Bindings, node: u32, steps: usize) -> bool {
     if view.kind(root) == "call_expression" {
         let made = resolved(view, root);
         return made.is_some_and(|path| {
-            path.rsplit_once("::").is_some_and(|(ty, name)| ROUTERS.contains(&ty) && matches!(name, "new" | "default"))
+            path.rsplit_once("::")
+                .is_some_and(|(ty, name)| ROUTERS.contains(&ty) && matches!(name, "new" | "default"))
         });
     }
-    let Some(binding) = bindings.resolve(root) else { return false };
+    let Some(binding) = bindings.resolve(root) else {
+        return false;
+    };
     if let Hint::Written(ty) = &binding.hint {
-        return ROUTERS
-            .iter()
-            .any(|router| ty.trim_start_matches(['&', ' ']).trim_start_matches("mut ").starts_with(router))
-            && base(ty) == "Router";
+        return ROUTERS.iter().any(|router| {
+            ty.trim_start_matches(['&', ' '])
+                .trim_start_matches("mut ")
+                .starts_with(router)
+        }) && base(ty) == "Router";
     }
-    let value = (view.kind(binding.holder) == "let_declaration").then(|| view.field(binding.holder, "value")).flatten();
+    let value = (view.kind(binding.holder) == "let_declaration")
+        .then(|| view.field(binding.holder, "value"))
+        .flatten();
     steps > 0 && value.is_some_and(|value| routes(view, bindings, value, steps - 1))
 }
 

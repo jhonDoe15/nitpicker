@@ -5,9 +5,9 @@ mod hits;
 mod kept_maps;
 mod makers;
 mod owners;
-use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -29,13 +29,33 @@ pub struct KeyedCaches<'c, 'a, 'v> {
 
 impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
     pub fn new(source: &'c str, scopes: &'c Scopes<'a, 'v>, types: &'c RefCell<Types>) -> Self {
-        KeyedCaches { source, scopes, types, reads: HashMap::new(), maps: KnownMaps::new() }
+        KeyedCaches {
+            source,
+            scopes,
+            types,
+            reads: HashMap::new(),
+            maps: KnownMaps::new(),
+        }
     }
 
-    fn is_stored_once_and_served(&mut self, call: Node<'v>, function: Node<'v>, (map, key): (Node<'v>, Node<'v>)) -> bool {
+    fn is_stored_once_and_served(
+        &mut self,
+        call: Node<'v>,
+        function: Node<'v>,
+        (map, key): (Node<'v>, Node<'v>),
+    ) -> bool {
         let source = self.source;
-        let reads = self.reads.entry(function.index).or_insert_with(|| FunctionReads::of(source, function));
-        Lookup { source, function, entry: entry_of(source, map, key), reads }.is_stored_once_and_served(call)
+        let reads = self
+            .reads
+            .entry(function.index)
+            .or_insert_with(|| FunctionReads::of(source, function));
+        Lookup {
+            source,
+            function,
+            entry: entry_of(source, map, key),
+            reads,
+        }
+        .is_stored_once_and_served(call)
     }
 
     fn is_kept(&mut self, call: Node<'v>, receiver: Node<'v>) -> bool {
@@ -43,7 +63,10 @@ impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
         let Some(place) = place_of(scopes, unwrap_expression(receiver)) else {
             return false;
         };
-        let found = self.maps.entry((place.container.index, place.name.clone())).or_insert_with(|| found_map(source, scopes, &place));
+        let found = self
+            .maps
+            .entry((place.container.index, place.name.clone()))
+            .or_insert_with(|| found_map(source, scopes, &place));
         found.kept && is_stored_after_return(call, place.container, &found.handed_out)
     }
 

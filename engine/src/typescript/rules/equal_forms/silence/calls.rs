@@ -33,13 +33,17 @@ const NUMBER_QUESTIONS: [&str; 4] = ["isFinite", "isInteger", "isNaN", "isSafeIn
 
 impl<'a> Reader<'a> {
     fn are_primitive(&self, arguments: &[Node<'a>]) -> bool {
-        arguments.iter().all(|argument| self.reads(*argument) && self.is_primitive(*argument))
+        arguments
+            .iter()
+            .all(|argument| self.reads(*argument) && self.is_primitive(*argument))
     }
 
     fn reads_global(&self, owner: &str, method: &str, arguments: &[Node<'a>]) -> bool {
         match (owner, method) {
             ("Math", "random") => false,
-            ("Math", _) => arguments.iter().all(|argument| self.reads(*argument) && self.is_number(*argument)),
+            ("Math", _) => arguments
+                .iter()
+                .all(|argument| self.reads(*argument) && self.is_number(*argument)),
             ("Number", method) => NUMBER_QUESTIONS.contains(&method) && self.are_primitive(arguments),
             ("Array", "isArray") => arguments.iter().all(|argument| self.reads(*argument)),
             ("Object", "hasOwn") => self.asks_own_key(arguments),
@@ -55,7 +59,9 @@ impl<'a> Reader<'a> {
 
     /// `/text/.test(value)` on a pattern written in place, without a flag that makes it remember its position.
     fn tests_pattern(&self, object: Node<'a>, method: &str, arguments: &[Node<'a>]) -> bool {
-        let Value::Node(regex) = object.get("regex") else { return false };
+        let Value::Node(regex) = object.get("regex") else {
+            return false;
+        };
         let flags = object.view.at(regex).text("flags").unwrap_or_default().into_owned();
         method == "test"
             && !flags.contains(['g', 'y'])
@@ -71,9 +77,13 @@ impl<'a> Reader<'a> {
     }
 
     fn reads_method(&self, callee: Node<'a>, arguments: &[Node<'a>]) -> bool {
-        let (Some(object), Some(method)) = (callee.node("object"), member_name(callee)) else { return false };
+        let (Some(object), Some(method)) = (callee.node("object"), member_name(callee)) else {
+            return false;
+        };
         if object.is("Identifier") && is_global(self.facts.scopes, object) {
-            return object.name().is_some_and(|name| self.reads_global(&name, &method, arguments));
+            return object
+                .name()
+                .is_some_and(|name| self.reads_global(&name, &method, arguments));
         }
         if object.is("Literal") && self.tests_pattern(object, &method, arguments) {
             return true;
@@ -81,7 +91,9 @@ impl<'a> Reader<'a> {
         if !self.is_present(callee, object) {
             return false;
         }
-        let Some(owners) = self.owners(object, callee.flag("optional")) else { return false };
+        let Some(owners) = self.owners(object, callee.flag("optional")) else {
+            return false;
+        };
         let is_text = owners.iter().all(|owner| owner.flags & type_flags::STRING_LIKE != 0);
         (is_text && TEXT_READS.contains(&method.as_str()) && self.are_primitive(arguments))
             || (is_array(self.facts, object) && self.asks_list(&method, arguments))
@@ -92,15 +104,22 @@ impl<'a> Reader<'a> {
 
     /// A function of this file, called with plain arguments.
     fn follows(&self, callee: Node<'a>, arguments: &[Node<'a>]) -> bool {
-        let Some(function) = declared_function(self.facts, callee).filter(|_| self.hops > 0) else { return false };
-        let inner = Reader { hops: self.hops - 1, ..*self };
+        let Some(function) = declared_function(self.facts, callee).filter(|_| self.hops > 0) else {
+            return false;
+        };
+        let inner = Reader {
+            hops: self.hops - 1,
+            ..*self
+        };
         let given =
             |argument: Node<'a>| self.reads(argument) && (self.may_throw || !hides_missing(self.facts, argument));
         arguments.iter().all(|argument| given(*argument)) && inner.runs_silently(function)
     }
 
     pub(super) fn reads_call(&self, call: Node<'a>) -> bool {
-        let Some(callee) = call.node("callee").filter(|_| !call.flag("optional")) else { return false };
+        let Some(callee) = call.node("callee").filter(|_| !call.flag("optional")) else {
+            return false;
+        };
         let arguments = call.nodes("arguments");
         if callee.is("MemberExpression") {
             return self.reads_method(callee, &arguments);

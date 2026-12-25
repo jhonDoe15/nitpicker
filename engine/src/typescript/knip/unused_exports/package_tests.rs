@@ -37,8 +37,14 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
 
 const INSTALLED: [(&str, &str); 4] = [
     ("package.json", r#"{"name":"fixture","main":"src/index.ts"}"#),
-    ("tsconfig.json", r#"{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["src"]}"#),
-    ("node_modules/lodash/package.json", r#"{"name":"lodash","main":"index.js"}"#),
+    (
+        "tsconfig.json",
+        r#"{"compilerOptions":{"module":"esnext","moduleResolution":"bundler"},"include":["src"]}"#,
+    ),
+    (
+        "node_modules/lodash/package.json",
+        r#"{"name":"lodash","main":"index.js"}"#,
+    ),
     ("node_modules/lodash/index.js", "module.exports = {};\n"),
 ];
 
@@ -49,7 +55,10 @@ fn imports_of(name: &str, source: &str) -> Vec<Value> {
     let found = packages(&dir, &json!({}));
     std::fs::remove_dir_all(&dir).expect("clean");
     let files = found["files"].as_array().cloned().unwrap_or_else(|| panic!("{found}"));
-    files.iter().flat_map(|file| file["imports"].as_array().cloned().unwrap_or_default()).collect()
+    files
+        .iter()
+        .flat_map(|file| file["imports"].as_array().cloned().unwrap_or_default())
+        .collect()
 }
 
 fn brief(item: &Value) -> String {
@@ -90,11 +99,19 @@ fn builtins_and_virtual_modules_are_not_imports() {
 // knip looks `#` names up in the manifest once more when its resolver finds nothing.
 #[test]
 fn a_name_of_the_own_import_map_goes_back() {
-    let manifest = ("package.json", r##"{"name":"fixture","main":"src/index.ts","imports":{"#a":"./gone.js"}}"##);
+    let manifest = (
+        "package.json",
+        r##"{"name":"fixture","main":"src/index.ts","imports":{"#a":"./gone.js"}}"##,
+    );
     let dir = workspace("own-imports", &[manifest, ("src/index.ts", "import '#internal';\n")]);
     let found = packages(&dir, &json!({}));
     std::fs::remove_dir_all(&dir).expect("clean");
-    assert!(found["handBack"][0].as_str().is_some_and(|reason| reason.contains("own map")), "{found}");
+    assert!(
+        found["handBack"][0]
+            .as_str()
+            .is_some_and(|reason| reason.contains("own map")),
+        "{found}"
+    );
 }
 
 fn unclassified_of(name: &str, source: &str) -> Value {
@@ -114,7 +131,10 @@ fn exports_of_imported_names_go_back() {
     assert_eq!(exported, json!(["an export of an imported package binding"]));
     let template = imports_of("template", "const x = require(`lodash`);\n");
     let found: Vec<String> = template.iter().map(brief).collect();
-    assert_eq!(found, ["1:19:18 \"lodash\" \"default\"", "1:19:18 \"lodash\" \"default\""]);
+    assert_eq!(
+        found,
+        ["1:19:18 \"lodash\" \"default\"", "1:19:18 \"lodash\" \"default\""]
+    );
     let dash: Vec<String> = imports_of("dash", "import '-lodash';\n").iter().map(brief).collect();
     assert_eq!(dash, ["1:8:7 \"-lodash\" \"__side-effects\""]);
 }
@@ -122,7 +142,10 @@ fn exports_of_imported_names_go_back() {
 #[test]
 fn a_package_with_only_its_types_installed_is_missing() {
     let mut files = INSTALLED.to_vec();
-    files.push(("node_modules/@types/only/package.json", r#"{"name":"@types/only","types":"index.d.ts"}"#));
+    files.push((
+        "node_modules/@types/only/package.json",
+        r#"{"name":"@types/only","types":"index.d.ts"}"#,
+    ));
     files.push(("node_modules/@types/only/index.d.ts", "export const a: number;\n"));
     files.push(("src/index.ts", "import { a } from 'only';\n"));
     let dir = workspace("only-types", &files);

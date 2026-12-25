@@ -49,7 +49,9 @@ impl<'b> Lines<'_, 'b> {
 
     /// `kept.slice(0, end)` or `kept.toString('utf8', 0, end)`, where `end` is where a line ends.
     fn cut_off(&self, call: &'b CallExpression<'b>) -> bool {
-        let Some((name, object)) = method(call) else { return false };
+        let Some((name, object)) = method(call) else {
+            return false;
+        };
         let from = match name {
             "slice" | "substring" | "subarray" => 0,
             "toString" => 1,
@@ -66,7 +68,9 @@ impl<'b> Lines<'_, 'b> {
             Expression::BinaryExpression(sum) => self.ends_a_line(sum.left.get_inner_expression()),
             Expression::Identifier(name) => self.values(name).into_iter().any(|value| self.finds_line_end(value)),
             Expression::StaticMemberExpression(member) if member.property.name == "index" => {
-                let Expression::Identifier(name) = &member.object else { return false };
+                let Expression::Identifier(name) = &member.object else {
+                    return false;
+                };
                 self.values(name).into_iter().any(|value| self.finds_line_end(value))
             }
             _ => false,
@@ -74,7 +78,9 @@ impl<'b> Lines<'_, 'b> {
     }
 
     fn finds_line_end(&self, value: &'b Expression<'b>) -> bool {
-        let Expression::CallExpression(call) = value.get_inner_expression() else { return false };
+        let Expression::CallExpression(call) = value.get_inner_expression() else {
+            return false;
+        };
         match method(call) {
             Some(("indexOf", object)) => {
                 self.sources.is_whole(object, self.place) && argument(call, 0).is_some_and(is_line_end)
@@ -89,8 +95,14 @@ impl<'b> Lines<'_, 'b> {
 
     /// What a variable is declared with and set to.
     fn values(&self, name: &IdentifierReference) -> Vec<&'b Expression<'b>> {
-        let Some(symbol) = self.sources.nodes.symbol(name) else { return Vec::new() };
-        let declared = self.sources.nodes.declarator(symbol).and_then(|declarator| declarator.init.as_ref());
+        let Some(symbol) = self.sources.nodes.symbol(name) else {
+            return Vec::new();
+        };
+        let declared = self
+            .sources
+            .nodes
+            .declarator(symbol)
+            .and_then(|declarator| declarator.init.as_ref());
         let set = self.sources.nodes.uses(symbol).filter_map(|id| {
             let nodes = self.sources.nodes.semantic.nodes();
             match nodes.parent_kind(id) {
@@ -107,7 +119,9 @@ impl<'b> Lines<'_, 'b> {
     }
 
     fn named(&self, name: &IdentifierReference, depth: usize, list: bool) -> bool {
-        let Some(symbol) = self.sources.nodes.symbol(name) else { return false };
+        let Some(symbol) = self.sources.nodes.symbol(name) else {
+            return false;
+        };
         let holds = |value: &'b Expression<'b>| match list {
             true => self.many(value, depth + 1),
             false => self.one(value, depth + 1),
@@ -122,21 +136,35 @@ impl<'b> Lines<'_, 'b> {
     fn is_item(&self, symbol: SymbolId, depth: usize) -> bool {
         let nodes = self.sources.nodes.semantic.nodes();
         let declared = self.sources.nodes.semantic.scoping().symbol_declaration(symbol);
-        nodes.ancestor_ids(declared).take(4).any(|above| match nodes.kind(above) {
-            AstKind::ForOfStatement(each) => self.many(&each.right, depth + 1),
-            AstKind::CallExpression(call) => method(call).is_some_and(|(name, list)| {
-                matches!(name, "forEach" | "map" | "flatMap") && self.many(list, depth + 1)
-            }),
-            _ => false,
-        })
+        nodes
+            .ancestor_ids(declared)
+            .take(4)
+            .any(|above| match nodes.kind(above) {
+                AstKind::ForOfStatement(each) => self.many(&each.right, depth + 1),
+                AstKind::CallExpression(call) => method(call).is_some_and(|(name, list)| {
+                    matches!(name, "forEach" | "map" | "flatMap") && self.many(list, depth + 1)
+                }),
+                _ => false,
+            })
     }
 
     /// A parameter that is handed a line by a call in the file.
     fn is_passed_one(&self, symbol: SymbolId, depth: usize) -> bool {
-        let Some((function, position)) = self.parameter(symbol) else { return false };
-        self.sources.index.calls_to.get(&function).into_iter().flatten().any(|call| {
-            call.arguments.get(position).and_then(Argument::as_expression).is_some_and(|line| self.one(line, depth + 1))
-        })
+        let Some((function, position)) = self.parameter(symbol) else {
+            return false;
+        };
+        self.sources
+            .index
+            .calls_to
+            .get(&function)
+            .into_iter()
+            .flatten()
+            .any(|call| {
+                call.arguments
+                    .get(position)
+                    .and_then(Argument::as_expression)
+                    .is_some_and(|line| self.one(line, depth + 1))
+            })
     }
 
     /// The function a parameter belongs to, and where it stands.
@@ -148,8 +176,13 @@ impl<'b> Lines<'_, 'b> {
             .chain(nodes.ancestor_ids(declared))
             .find(|id| matches!(nodes.kind(*id), AstKind::FormalParameter(_)))?;
         let list = nodes.parent_node(parameter);
-        let AstKind::FormalParameters(parameters) = list.kind() else { return None };
-        let position = parameters.items.iter().position(|each| each.span == nodes.kind(parameter).span())?;
+        let AstKind::FormalParameters(parameters) = list.kind() else {
+            return None;
+        };
+        let position = parameters
+            .items
+            .iter()
+            .position(|each| each.span == nodes.kind(parameter).span())?;
         Some((nodes.parent_node(list.id()).id(), position))
     }
 }

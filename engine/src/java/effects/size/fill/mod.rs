@@ -42,7 +42,9 @@ impl Sizes<'_> {
                     None
                 }
                 Use::Constructed(_) => {
-                    let arguments = flow.call(at).map_or_else(Vec::new, |call| descriptor::arguments(&call.desc));
+                    let arguments = flow
+                        .call(at)
+                        .map_or_else(Vec::new, |call| descriptor::arguments(&call.desc));
                     if arguments.first().is_some_and(|kind| kind.ends_with("/Collection;")) {
                         copied = Some(self.value(frame, flow.argument(at, 0), depth + 1));
                     }
@@ -79,7 +81,10 @@ impl Sizes<'_> {
     fn growth(&self, frame: &Frame<'_>, made: usize, at: usize, depth: usize) -> Option<Size> {
         let flow = &frame.flow;
         let loops = self.program.loops(flow);
-        let around: Vec<_> = loops.iter().filter(|found| found.contains(at) && !found.contains(made)).collect();
+        let around: Vec<_> = loops
+            .iter()
+            .filter(|found| found.contains(at) && !found.contains(made))
+            .collect();
         if !self.always(frame, at, depth) {
             return None;
         }
@@ -95,7 +100,9 @@ impl Sizes<'_> {
             }
         }
         if flow.calls_one_of(at, &["addAll"]) {
-            let last = flow.call(at).map_or(0, |call| descriptor::argument_count(&call.desc).saturating_sub(1));
+            let last = flow
+                .call(at)
+                .map_or(0, |call| descriptor::argument_count(&call.desc).saturating_sub(1));
             let added = self.value(frame, flow.argument(at, last), depth + 1);
             over = over.or(Some(added).filter(Size::is_data));
         }

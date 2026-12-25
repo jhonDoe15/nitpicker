@@ -11,7 +11,10 @@ const FACTORIES: &str = "java/util/concurrent/Executors";
 const POOL: &str = "java/util/concurrent/ThreadPoolExecutor";
 const SPRING_POOL: &str = "org/springframework/scheduling/concurrent/ThreadPoolTaskExecutor";
 const HANDOFF: &str = "java/util/concurrent/SynchronousQueue";
-const UNBOUNDED: &[&str] = &["java/util/concurrent/LinkedBlockingQueue", "java/util/concurrent/LinkedBlockingDeque"];
+const UNBOUNDED: &[&str] = &[
+    "java/util/concurrent/LinkedBlockingQueue",
+    "java/util/concurrent/LinkedBlockingDeque",
+];
 const SIMPLE: &str = "org/springframework/core/task/SimpleAsyncTaskExecutor";
 const SYNCHRONOUS: &str = "org/springframework/core/task/SyncTaskExecutor";
 
@@ -37,7 +40,9 @@ fn number(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<i32> {
 }
 
 fn threads(count: Option<i32>) -> Size {
-    count.and_then(|count| u32::try_from(count.max(1)).ok()).map_or(Size::Unknown, Size::Threads)
+    count
+        .and_then(|count| u32::try_from(count.max(1)).ok())
+        .map_or(Size::Unknown, Size::Threads)
 }
 
 fn class_of(flow: &MethodFlow, at: usize) -> Option<&str> {
@@ -86,18 +91,27 @@ fn uses(flow: &MethodFlow, at: usize) -> (Vec<usize>, bool) {
 
 /// The one constant a sizing call passes, or `default` without a call. A call on only some paths shows no size.
 fn set(flow: &MethodFlow, at: usize, calls: &[usize], name: &str, default: i32) -> Option<i32> {
-    let mut found = calls.iter().copied().filter(|index| flow.call(*index).is_some_and(|call| &*call.name == name));
-    let Some(index) = found.next() else { return Some(default) };
+    let mut found = calls
+        .iter()
+        .copied()
+        .filter(|index| flow.call(*index).is_some_and(|call| &*call.name == name));
+    let Some(index) = found.next() else {
+        return Some(default);
+    };
     let branches = (at..index).any(|between| flow.jump(between).is_some());
-    (found.next().is_none() && !branches).then(|| number(flow, flow.argument(index, 0))).flatten()
+    (found.next().is_none() && !branches)
+        .then(|| number(flow, flow.argument(index, 0)))
+        .flatten()
 }
 
 /// Whether the queue never fills, so that no thread beyond the core ones is ever started.
 fn endless(flow: &MethodFlow, queue: usize) -> bool {
     let unbounded = class_of(flow, queue).is_some_and(|class| UNBOUNDED.contains(&class));
     let (calls, _) = uses(flow, queue);
-    let no_capacity =
-        |index: &usize| flow.call(*index).is_some_and(|call| &*call.name == "<init>" && &*call.desc == "()V");
+    let no_capacity = |index: &usize| {
+        flow.call(*index)
+            .is_some_and(|call| &*call.name == "<init>" && &*call.desc == "()V")
+    };
     unbounded && calls.iter().any(no_capacity)
 }
 
@@ -110,7 +124,9 @@ fn pool(flow: &MethodFlow, at: usize) -> Size {
     if calls.iter().any(resized) {
         return Size::Unknown;
     }
-    let Some(constructor) = calls.iter().copied().find(|index| named(index, "<init>")) else { return Size::Unknown };
+    let Some(constructor) = calls.iter().copied().find(|index| named(index, "<init>")) else {
+        return Size::Unknown;
+    };
     let queue = Origins::new(flow).identity(flow.argument(constructor, 4)).terminals;
     let [queue] = queue.items() else { return Size::Unknown };
     let queue = *queue as usize;
@@ -125,7 +141,11 @@ fn pool(flow: &MethodFlow, at: usize) -> Size {
 /// A `ThreadPoolTaskExecutor`: one core thread, no maximum and an endless queue unless its setters say otherwise.
 fn spring(flow: &MethodFlow, at: usize) -> Size {
     let (calls, handed) = uses(flow, at);
-    if handed || calls.iter().any(|index| flow.call(*index).is_some_and(|call| &*call.name == "setVirtualThreads")) {
+    if handed
+        || calls
+            .iter()
+            .any(|index| flow.call(*index).is_some_and(|call| &*call.name == "setVirtualThreads"))
+    {
         return Size::Unknown;
     }
     let capacity = set(flow, at, &calls, "setQueueCapacity", i32::MAX);

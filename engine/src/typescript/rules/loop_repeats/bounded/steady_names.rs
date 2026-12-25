@@ -39,12 +39,16 @@ fn is_clock(node: Node) -> bool {
 
 fn awaited_calls(value: Node) -> Vec<Node> {
     let plain = unwrap(value, TYPE_WRAPPERS);
-    let Some(awaited) = plain.node("argument").filter(|_| plain.is("AwaitExpression")) else { return Vec::new() };
+    let Some(awaited) = plain.node("argument").filter(|_| plain.is("AwaitExpression")) else {
+        return Vec::new();
+    };
     let awaited = unwrap(awaited, TYPE_WRAPPERS);
     match awaited.kind() {
         "TaggedTemplateExpression" => vec![awaited],
         "CallExpression" => {
-            let inner = inner_calls(awaited).into_iter().filter(|call| !is_consuming_call(*call));
+            let inner = inner_calls(awaited)
+                .into_iter()
+                .filter(|call| !is_consuming_call(*call));
             [awaited].into_iter().chain(inner).collect()
         }
         _ => Vec::new(),
@@ -52,11 +56,15 @@ fn awaited_calls(value: Node) -> Vec<Node> {
 }
 
 fn is_conversion(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
     if callee.is("Identifier") {
         return callee.name().is_some_and(|name| CONVERSIONS.contains(&name.as_ref()));
     }
-    let field = callee.node("object").is_some_and(|object| object.is("MemberExpression"));
+    let field = callee
+        .node("object")
+        .is_some_and(|object| object.is("MemberExpression"));
     field && callee_name(Some(callee)) == "toString" && node.nodes("arguments").is_empty()
 }
 
@@ -81,25 +89,37 @@ pub fn reads_changing(node: Node, changing: &Changing) -> bool {
     if !changing.names.contains(&name) {
         return false;
     }
-    let called = node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
-    if node.is("Identifier") { is_reference(node) } else { !called && changing.properties.contains(&name) }
+    let called = node
+        .parent()
+        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
+    if node.is("Identifier") {
+        is_reference(node)
+    } else {
+        !called && changing.properties.contains(&name)
+    }
 }
 
 fn is_steady(write: &Write, changing: &Changing) -> bool {
     let Some(value) = write.value else { return false };
     let awaited = awaited_calls(value);
-    descendants(value, never).into_iter().all(|node| {
-        !reads_changing(node, changing) && (!is_work(node) || awaited.contains(&node) || is_clock(node))
-    })
+    descendants(value, never)
+        .into_iter()
+        .all(|node| !reads_changing(node, changing) && (!is_work(node) || awaited.contains(&node) || is_clock(node)))
 }
 
 fn write_of(node: Node) -> Option<Write> {
     if node.is("VariableDeclarator") {
         let value = node.node("init")?;
-        return Some(Write { target: node.node("id")?, value: Some(value) });
+        return Some(Write {
+            target: node.node("id")?,
+            value: Some(value),
+        });
     }
     let assigns = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
-    Some(Write { target: written_target(node)?, value: node.node("right").filter(|_| assigns) })
+    Some(Write {
+        target: written_target(node)?,
+        value: node.node("right").filter(|_| assigns),
+    })
 }
 
 fn names_of<'w, 'v: 'w>(writes: impl Iterator<Item = &'w Write<'v>>) -> impl Iterator<Item = String> {

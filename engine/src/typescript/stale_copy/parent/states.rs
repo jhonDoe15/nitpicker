@@ -34,7 +34,10 @@ pub struct States<'n, 'b> {
 impl<'n, 'b> States<'n, 'b> {
     pub fn of(nodes: &'n Nodes<'b>, statements: &'b [Statement<'b>]) -> States<'n, 'b> {
         let pairs = declarators(statements).filter_map(state_pair);
-        States { nodes, all: pairs.map(|(value, setter)| State { value, setter }).collect() }
+        States {
+            nodes,
+            all: pairs.map(|(value, setter)| State { value, setter }).collect(),
+        }
     }
 
     /// The state that picks which value the expression is, so that setting it hands on another value.
@@ -47,12 +50,21 @@ impl<'n, 'b> States<'n, 'b> {
             return None;
         }
         let deeper = |inner: &Expression<'b>| self.follow(inner, depth + 1);
-        let looked_up = |key: &Expression<'b>| Some(Followed { looked_up: true, ..deeper(key)? });
+        let looked_up = |key: &Expression<'b>| {
+            Some(Followed {
+                looked_up: true,
+                ..deeper(key)?
+            })
+        };
         match expression.get_inner_expression() {
             Expression::Identifier(name) => {
                 let symbol = self.nodes.symbol(name)?;
                 let own = self.all.iter().copied().find(|state| state.value == symbol);
-                own.map(|state| Followed { state, looked_up: false }).or_else(|| deeper(self.nodes.initializer(name)?))
+                own.map(|state| Followed {
+                    state,
+                    looked_up: false,
+                })
+                .or_else(|| deeper(self.nodes.initializer(name)?))
             }
             Expression::StaticMemberExpression(member) => deeper(&member.object),
             Expression::ComputedMemberExpression(member) => {
@@ -82,7 +94,9 @@ impl<'n, 'b> States<'n, 'b> {
         let name = callee_name(call)?;
         let first = call.arguments.first().and_then(Argument::as_expression)?;
         if name == "useMemo" {
-            let Expression::ArrowFunctionExpression(arrow) = first else { return None };
+            let Expression::ArrowFunctionExpression(arrow) = first else {
+                return None;
+            };
             return self.follow(arrow.get_expression()?, depth + 1);
         }
         if name.starts_with("use") {
@@ -92,13 +106,21 @@ impl<'n, 'b> States<'n, 'b> {
             let state = self.named(first.span()).first().copied()?;
             return Some(Followed { state, looked_up: true });
         }
-        call.arguments.iter().filter_map(Argument::as_expression).find_map(|argument| self.follow(argument, depth + 1))
+        call.arguments
+            .iter()
+            .filter_map(Argument::as_expression)
+            .find_map(|argument| self.follow(argument, depth + 1))
     }
 
     /// `useState(null)` or `useState()`.
     pub fn starts_empty(&self, state: State) -> bool {
-        let init = self.nodes.declarator(state.value).and_then(|declarator| declarator.init.as_ref());
-        let Some(Expression::CallExpression(call)) = init.map(Expression::get_inner_expression) else { return false };
+        let init = self
+            .nodes
+            .declarator(state.value)
+            .and_then(|declarator| declarator.init.as_ref());
+        let Some(Expression::CallExpression(call)) = init.map(Expression::get_inner_expression) else {
+            return false;
+        };
         call.arguments.first().is_none_or(|first| match first {
             Argument::NullLiteral(_) => true,
             Argument::Identifier(name) => name.name == "undefined",
@@ -108,7 +130,11 @@ impl<'n, 'b> States<'n, 'b> {
 
     fn named(&self, region: Span) -> Vec<State> {
         let names: Vec<SymbolId> = self.nodes.names(region).collect();
-        self.all.iter().copied().filter(|state| names.contains(&state.value)).collect()
+        self.all
+            .iter()
+            .copied()
+            .filter(|state| names.contains(&state.value))
+            .collect()
     }
 
     /// The name a function of the component goes by, straight or through `useCallback`.

@@ -7,7 +7,11 @@ pub fn function_binding(function: Node) -> Option<Node> {
     if matches!(function.kind(), "FunctionDeclaration" | "ClassDeclaration") {
         return function.node("id");
     }
-    function.parent().filter(|parent| parent.is("VariableDeclarator"))?.node("id").filter(|id| id.is("Identifier"))
+    function
+        .parent()
+        .filter(|parent| parent.is("VariableDeclarator"))?
+        .node("id")
+        .filter(|id| id.is("Identifier"))
 }
 
 fn named_creations<'v>(scopes: &Scopes<'_, 'v>, maker: Node<'v>) -> Vec<Node<'v>> {
@@ -16,7 +20,8 @@ fn named_creations<'v>(scopes: &Scopes<'_, 'v>, maker: Node<'v>) -> Vec<Node<'v>
     };
     let made = scopes.references(variable).into_iter().filter_map(|reference| {
         let parent = reference.identifier.parent()?;
-        let creates = matches!(parent.kind(), "CallExpression" | "NewExpression") && parent.node("callee") == Some(reference.identifier);
+        let creates = matches!(parent.kind(), "CallExpression" | "NewExpression")
+            && parent.node("callee") == Some(reference.identifier);
         creates.then_some(parent)
     });
     made.collect()
@@ -27,15 +32,21 @@ fn method_of(maker: Node) -> Option<Node> {
 }
 
 fn method_creations(method: Node) -> Vec<Node> {
-    let Some((key, body)) = method.node("key").zip(method.parent()) else { return Vec::new() };
+    let Some((key, body)) = method.node("key").zip(method.parent()) else {
+        return Vec::new();
+    };
     let class_name = body.parent().and_then(|class| name_of(class.node("id")));
-    let is_owner = |object: Node| object.is("ThisExpression") || (class_name.is_some() && name_of(Some(object)) == class_name);
+    let is_owner =
+        |object: Node| object.is("ThisExpression") || (class_name.is_some() && name_of(Some(object)) == class_name);
     let calls = body.descendants().into_iter().filter(|node| {
-        let callee =
-            node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"));
-        callee.and_then(|callee| callee.node("property").zip(callee.node("object"))).is_some_and(|(property, object)| {
-            property.kind() == key.kind() && name_of(Some(property)) == name_of(Some(key)) && is_owner(object)
-        })
+        let callee = node
+            .node("callee")
+            .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"));
+        callee
+            .and_then(|callee| callee.node("property").zip(callee.node("object")))
+            .is_some_and(|(property, object)| {
+                property.kind() == key.kind() && name_of(Some(property)) == name_of(Some(key)) && is_owner(object)
+            })
     });
     calls.collect()
 }
@@ -49,8 +60,14 @@ fn is_constructor(node: Node) -> bool {
 }
 
 fn class_holding(creation: Node) -> Option<Node> {
-    let member = creation.ancestors().find(|ancestor| ancestor.is("PropertyDefinition") || is_constructor(*ancestor))?;
-    if member.flag("static") { None } else { member.parent()?.parent() }
+    let member = creation
+        .ancestors()
+        .find(|ancestor| ancestor.is("PropertyDefinition") || is_constructor(*ancestor))?;
+    if member.flag("static") {
+        None
+    } else {
+        member.parent()?.parent()
+    }
 }
 
 fn is_per_call(creation: Node, maker: Node) -> bool {

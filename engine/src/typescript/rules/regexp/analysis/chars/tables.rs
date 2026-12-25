@@ -13,10 +13,16 @@ pub struct Folding {
 
 impl Folding {
     fn read(text: &str, max: u32) -> Folding {
-        let orbits: Vec<Vec<u32>> =
-            text.lines().filter(|line| !line.is_empty()).map(|line| line.split(',').map(hex).collect()).collect();
-        let of: HashMap<u32, usize> =
-            orbits.iter().enumerate().flat_map(|(at, orbit)| orbit.iter().map(move |code| (*code, at))).collect();
+        let orbits: Vec<Vec<u32>> = text
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(|line| line.split(',').map(hex).collect())
+            .collect();
+        let of: HashMap<u32, usize> = orbits
+            .iter()
+            .enumerate()
+            .flat_map(|(at, orbit)| orbit.iter().map(move |code| (*code, at)))
+            .collect();
         let varying = CharSet::of_chars(max, of.keys().copied());
         Folding { orbits, of, varying }
     }
@@ -39,7 +45,11 @@ impl Folding {
         if varying.is_empty() {
             return set.clone();
         }
-        let added = varying.chars().filter_map(|code| self.orbit(code)).flatten().map(|code| (*code, *code));
+        let added = varying
+            .chars()
+            .filter_map(|code| self.orbit(code))
+            .flatten()
+            .map(|code| (*code, *code));
         CharSet::of(set.max, set.ranges.iter().copied().chain(added))
     }
 }
@@ -58,7 +68,10 @@ struct Properties {
 }
 
 static PROPERTIES: LazyLock<Properties> = LazyLock::new(|| {
-    let mut properties = Properties { aliases: HashMap::new(), sets: HashMap::new() };
+    let mut properties = Properties {
+        aliases: HashMap::new(),
+        sets: HashMap::new(),
+    };
     for line in include_str!("data/properties.tsv").lines() {
         match line.split('\t').collect::<Vec<_>>().as_slice() {
             ["=", kind, alias, key] => {

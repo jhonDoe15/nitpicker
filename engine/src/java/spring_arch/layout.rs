@@ -1,7 +1,7 @@
 //! `Layout.java`: package-by-feature layout. Rules `spring-layout` (no layer package, no stray class at the root),
 //! `spring-feature-boundary` (a feature reaches another feature only through its top package) and
 //! `spring-shared-pure` (`shared` holds no component, no entity and no reference to a feature).
-use super::{add, is_generated, package_of, CONFIGURATION, Classes, Found};
+use super::{CONFIGURATION, Classes, Found, add, is_generated, package_of};
 
 const LAYOUT: &str = "spring-layout";
 const FEATURE_BOUNDARY: &str = "spring-feature-boundary";
@@ -12,10 +12,47 @@ const SERVLET_INITIALIZER: &str = "org.springframework.boot.web.servlet.support.
 const COMPONENT: &str = "org.springframework.stereotype.Component";
 const SHARED: &str = "shared";
 const LAYER_PACKAGES: &[&str] = &[
-    "controller", "controllers", "service", "services", "repository", "repositories", "entity", "entities", "model", "models", "dto",
-    "dtos", "dao", "daos", "util", "utils", "common", "web", "api", "rest", "resource", "resources", "persistence", "domain", "mapper",
-    "mappers", "exception", "exceptions", "adapter", "adapters", "application", "infrastructure", "infra", "port", "ports", "usecase",
-    "usecases", "helper", "helpers", "db", "database",
+    "controller",
+    "controllers",
+    "service",
+    "services",
+    "repository",
+    "repositories",
+    "entity",
+    "entities",
+    "model",
+    "models",
+    "dto",
+    "dtos",
+    "dao",
+    "daos",
+    "util",
+    "utils",
+    "common",
+    "web",
+    "api",
+    "rest",
+    "resource",
+    "resources",
+    "persistence",
+    "domain",
+    "mapper",
+    "mappers",
+    "exception",
+    "exceptions",
+    "adapter",
+    "adapters",
+    "application",
+    "infrastructure",
+    "infra",
+    "port",
+    "ports",
+    "usecase",
+    "usecases",
+    "helper",
+    "helpers",
+    "db",
+    "database",
 ];
 
 /// The longest package prefix the `@SpringBootApplication` classes share; none when there is no such class or
@@ -27,7 +64,12 @@ pub fn root_package(classes: &Classes) -> Option<String> {
             let segments: Vec<&str> = package_of(name).split('.').collect();
             common = Some(match common {
                 None => segments,
-                Some(so_far) => so_far.iter().zip(&segments).take_while(|(left, right)| left == right).map(|(left, _)| *left).collect(),
+                Some(so_far) => so_far
+                    .iter()
+                    .zip(&segments)
+                    .take_while(|(left, right)| left == right)
+                    .map(|(left, _)| *left)
+                    .collect(),
             });
         }
     }
@@ -55,7 +97,9 @@ fn relative_path<'a>(class: &'a str, root: &str) -> Option<Vec<&'a str>> {
 
 pub fn check(classes: &Classes, root: &str, sink: &mut Vec<Found>) {
     for name in classes.main.keys() {
-        let Some(path) = relative_path(name, root) else { continue };
+        let Some(path) = relative_path(name, root) else {
+            continue;
+        };
         if is_generated(name) {
             continue;
         }
@@ -74,20 +118,26 @@ pub fn check(classes: &Classes, root: &str, sink: &mut Vec<Found>) {
 
 fn root_class(classes: &Classes, name: &str, sink: &mut Vec<Found>) {
     let owner = classes.owner(name);
-    if !allowed_at_root(classes, owner) && !(classes.is_file_facade(owner) && shares_file_with_allowed(classes, owner)) {
+    if !allowed_at_root(classes, owner) && !(classes.is_file_facade(owner) && shares_file_with_allowed(classes, owner))
+    {
         add(sink, classes, LAYOUT, name, "");
     }
 }
 
 fn allowed_at_root(classes: &Classes, owner: &str) -> bool {
-    classes.meta_annotated(owner, CONFIGURATION) || classes.is_annotated_with(owner, PROPERTIES) || classes.is_assignable_to(owner, SERVLET_INITIALIZER)
+    classes.meta_annotated(owner, CONFIGURATION)
+        || classes.is_annotated_with(owner, PROPERTIES)
+        || classes.is_assignable_to(owner, SERVLET_INITIALIZER)
 }
 
 fn shares_file_with_allowed(classes: &Classes, facade: &str) -> bool {
     let file = classes.source_file(facade);
     !file.is_empty()
         && classes.main.keys().any(|other| {
-            other != facade && package_of(other) == package_of(facade) && classes.source_file(other) == file && allowed_at_root(classes, classes.owner(other))
+            other != facade
+                && package_of(other) == package_of(facade)
+                && classes.source_file(other) == file
+                && allowed_at_root(classes, classes.owner(other))
         })
 }
 

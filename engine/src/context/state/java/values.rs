@@ -3,11 +3,23 @@ use crate::context::state::facts::{How, Origin, Value};
 use crate::engine::source::named_children;
 use tree_sitter::Node;
 
-const COPIES: &[&str] = &["List", "Set", "Map", "ArrayList", "HashSet", "HashMap", "LinkedList", "ImmutableList"];
+const COPIES: &[&str] = &[
+    "List",
+    "Set",
+    "Map",
+    "ArrayList",
+    "HashSet",
+    "HashMap",
+    "LinkedList",
+    "ImmutableList",
+];
 const COMPARISONS: &[&str] = &["==", "!=", "<", ">", "<=", ">="];
 
 fn constant(name: &str) -> bool {
-    name.len() > 1 && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+    name.len() > 1
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 pub(super) fn capital(name: &str) -> bool {
@@ -61,7 +73,10 @@ impl Lower<'_> {
     fn call_value(&self, node: Node) -> Value {
         let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
         let object = node.child_by_field_name("object");
-        let arguments = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let arguments = node
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
         let read = match (object, arguments.as_slice()) {
             (Some(object), []) => {
                 let how = match name {
@@ -78,24 +93,35 @@ impl Lower<'_> {
         };
         read.unwrap_or_else(|| {
             let arguments = arguments.iter().map(|argument| self.value(*argument)).collect();
-            Value::Call { name: name.to_string(), arguments }
+            Value::Call {
+                name: name.to_string(),
+                arguments,
+            }
         })
     }
 
     fn comparison(&self, node: Node) -> Value {
         let parts = ["left", "right", "operator"].map(|field| node.child_by_field_name(field));
-        let [Some(left), Some(right), Some(operator)] = parts else { return Value::Opaque };
+        let [Some(left), Some(right), Some(operator)] = parts else {
+            return Value::Opaque;
+        };
         let operator = self.text(operator);
         let against = match self.value(right) {
             Value::Null | Value::Literal { .. } | Value::Constant { .. } => self.text(right),
             _ => return Value::Opaque,
         };
-        let compared = COMPARISONS.contains(&operator).then(|| How::Compare(format!("{operator} {against}")));
-        compared.and_then(|how| self.derived(left, how)).unwrap_or(Value::Opaque)
+        let compared = COMPARISONS
+            .contains(&operator)
+            .then(|| How::Compare(format!("{operator} {against}")));
+        compared
+            .and_then(|how| self.derived(left, how))
+            .unwrap_or(Value::Opaque)
     }
 
     pub(super) fn value(&self, node: Node) -> Value {
-        let literal = || Value::Literal { text: self.text(node).to_string() };
+        let literal = || Value::Literal {
+            text: self.text(node).to_string(),
+        };
         match node.kind() {
             "true" => Value::True,
             "false" => Value::False,
@@ -104,10 +130,16 @@ impl Lower<'_> {
             kind if kind.ends_with("_literal") => literal(),
             "unary_expression" if self.text(node).starts_with('-') => literal(),
             "object_creation_expression" => {
-                let arguments = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+                let arguments = node
+                    .child_by_field_name("arguments")
+                    .map(named_children)
+                    .unwrap_or_default();
                 let kind = node.child_by_field_name("type").map_or("", |it| self.text(it));
                 let copy = COPIES.contains(&kind.split('<').next().unwrap_or(kind));
-                let copied = arguments.first().filter(|_| copy).and_then(|first| self.derived(*first, How::Copy));
+                let copied = arguments
+                    .first()
+                    .filter(|_| copy)
+                    .and_then(|first| self.derived(*first, How::Copy));
                 copied.unwrap_or(Value::Present)
             }
             "array_creation_expression" | "array_initializer" | "lambda_expression" => Value::Present,
@@ -117,18 +149,33 @@ impl Lower<'_> {
             "field_access" => {
                 let name = node.child_by_field_name("field").map_or("", |it| self.text(it));
                 let object = node.child_by_field_name("object");
-                if self.field_of(node).is_some_and(|(_, object)| self.own_access(node, object)) {
+                if self
+                    .field_of(node)
+                    .is_some_and(|(_, object)| self.own_access(node, object))
+                {
                     self.derived(node, How::Same).unwrap_or(Value::Opaque)
                 } else if constant(name) || (capital(name) && object.is_some_and(|it| capital(self.text(it)))) {
-                    Value::Constant { text: self.text(node).to_string() }
+                    Value::Constant {
+                        text: self.text(node).to_string(),
+                    }
                 } else {
-                    let how = if name == "length" { How::Length } else { How::Member(name.to_string()) };
-                    object.and_then(|object| self.derived(object, how)).unwrap_or(Value::Opaque)
+                    let how = if name == "length" {
+                        How::Length
+                    } else {
+                        How::Member(name.to_string())
+                    };
+                    object
+                        .and_then(|object| self.derived(object, how))
+                        .unwrap_or(Value::Opaque)
                 }
             }
             "identifier" => self.derived(node, How::Same).unwrap_or_else(|| {
                 let name = self.text(node);
-                if constant(name) { Value::Constant { text: name.to_string() } } else { Value::Opaque }
+                if constant(name) {
+                    Value::Constant { text: name.to_string() }
+                } else {
+                    Value::Opaque
+                }
             }),
             _ => Value::Opaque,
         }

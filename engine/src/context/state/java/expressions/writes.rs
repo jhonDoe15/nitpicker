@@ -31,7 +31,12 @@ impl Lower<'_> {
                 if let Some(other_instance) = self.receiver(&field, current, object) {
                     let value = Value::Changed { by: "=".to_string() };
                     self.written.insert(field.clone());
-                    out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
+                    out.push(Step::Write {
+                        field,
+                        line: self.file.line(node),
+                        value,
+                        other_instance,
+                    });
                 }
                 return;
             }
@@ -40,12 +45,21 @@ impl Lower<'_> {
 
     pub(super) fn mutate(&mut self, node: Node, object: Option<Node>, name: &str, out: &mut Vec<Step>) {
         let Some(target) = object else { return };
-        let Some((field, object)) = self.field_of(target) else { return };
+        let Some((field, object)) = self.field_of(target) else {
+            return;
+        };
         self.accounted.insert(target.id());
-        let Some(other_instance) = self.receiver(&field, target, object) else { return };
+        let Some(other_instance) = self.receiver(&field, target, object) else {
+            return;
+        };
         let value = Value::Changed { by: name.to_string() };
         self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
+        out.push(Step::Write {
+            field,
+            line: self.file.line(node),
+            value,
+            other_instance,
+        });
     }
 
     pub(super) fn receiver(&mut self, field: &str, target: Node, object: Option<Node>) -> Option<bool> {
@@ -83,7 +97,10 @@ impl Lower<'_> {
             value.into_iter().for_each(|value| self.expression(value, out));
             return;
         };
-        let plain = value.is_some() && node.child_by_field_name("operator").is_none_or(|it| self.text(it) == "=");
+        let plain = value.is_some()
+            && node
+                .child_by_field_name("operator")
+                .is_none_or(|it| self.text(it) == "=");
         if !plain {
             out.push(Step::Read(field.clone()));
         }
@@ -95,6 +112,11 @@ impl Lower<'_> {
         self.accounted.insert(target.id());
         let value = value.filter(|_| plain).map_or(Value::Opaque, |value| self.value(value));
         self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
+        out.push(Step::Write {
+            field,
+            line: self.file.line(node),
+            value,
+            other_instance,
+        });
     }
 }

@@ -26,7 +26,11 @@ pub struct Options {
 
 impl Options {
     pub fn new(dot: bool, posix: bool) -> Options {
-        Options { dot, posix, fastpaths: true }
+        Options {
+            dot,
+            posix,
+            fastpaths: true,
+        }
     }
 }
 
@@ -70,15 +74,19 @@ impl Expression {
         if let Some(quick) = quick::Quick::new(&source) {
             return Some(Expression::Quick(quick, source, OnceCell::new()));
         }
-        if is_valid(&source, "") { JsRegex::new(&source, "").map(Expression::Full) } else { Some(Expression::Invalid) }
+        if is_valid(&source, "") {
+            JsRegex::new(&source, "").map(Expression::Full)
+        } else {
+            Some(Expression::Invalid)
+        }
     }
 
     fn is_match(&self, path: &str) -> Option<bool> {
         let full = |regex: &JsRegex| regex.test(&path.encode_utf16().collect::<Vec<u16>>());
         match self {
-            Expression::Quick(quick, source, regex) => {
-                quick.is_match(path).or_else(|| regex.get_or_init(|| JsRegex::new(source, "")).as_ref().and_then(full))
-            }
+            Expression::Quick(quick, source, regex) => quick
+                .is_match(path)
+                .or_else(|| regex.get_or_init(|| JsRegex::new(source, "")).as_ref().and_then(full)),
             Expression::Full(regex) => full(regex),
             Expression::Invalid => Some(false),
         }
@@ -97,7 +105,12 @@ impl Matcher {
             return known;
         }
         let regex = make_re(glob, opts).and_then(Expression::new);
-        let matcher = regex.map(|regex| Matcher(Rc::new(Compiled { glob: glob.to_string(), regex })));
+        let matcher = regex.map(|regex| {
+            Matcher(Rc::new(Compiled {
+                glob: glob.to_string(),
+                regex,
+            }))
+        });
         KNOWN.with_borrow_mut(|known| known.insert(key, matcher.clone()));
         matcher
     }
@@ -106,7 +119,11 @@ impl Matcher {
         if path.is_empty() {
             return Some(false);
         }
-        if path == self.0.glob { Some(true) } else { self.0.regex.is_match(path) }
+        if path == self.0.glob {
+            Some(true)
+        } else {
+            self.0.regex.is_match(path)
+        }
     }
 }
 
@@ -118,8 +135,15 @@ pub struct Set {
 
 impl Set {
     pub fn new<S: AsRef<str>>(globs: &[S], ignore: &[S], opts: Options) -> Option<Set> {
-        let build = |list: &[S]| list.iter().map(|glob| Matcher::new(glob.as_ref(), opts)).collect::<Option<Vec<_>>>();
-        Some(Set { globs: build(globs)?, ignore: build(ignore)? })
+        let build = |list: &[S]| {
+            list.iter()
+                .map(|glob| Matcher::new(glob.as_ref(), opts))
+                .collect::<Option<Vec<_>>>()
+        };
+        Some(Set {
+            globs: build(globs)?,
+            ignore: build(ignore)?,
+        })
     }
 
     pub fn is_match(&self, path: &str) -> Option<bool> {
@@ -162,7 +186,9 @@ pub(super) mod chars {
     pub fn escape_last(input: &str, char: char, last: Option<usize>) -> String {
         let chars: Vec<char> = input.chars().collect();
         let upto = last.map_or(chars.len(), |last| (last + 1).min(chars.len()));
-        let Some(index) = chars[..upto].iter().rposition(|c| *c == char) else { return input.to_string() };
+        let Some(index) = chars[..upto].iter().rposition(|c| *c == char) else {
+            return input.to_string();
+        };
         if index > 0 && chars[index - 1] == '\\' {
             return escape_last(input, char, Some(index - 1));
         }
@@ -180,7 +206,11 @@ pub(super) mod chars {
     /// `text = text.slice(0, -count)` with JavaScript's lengths (and `slice(0, -0)` empty).
     pub fn cut(text: &mut String, count: usize) {
         let units: Vec<u16> = text.encode_utf16().collect();
-        let keep = if count == 0 { 0 } else { units.len().saturating_sub(count) };
+        let keep = if count == 0 {
+            0
+        } else {
+            units.len().saturating_sub(count)
+        };
         *text = String::from_utf16_lossy(&units[..keep]);
     }
 

@@ -72,7 +72,9 @@ impl Site<'_> {
 pub fn binds(node: Node) -> bool {
     let mut current = node;
     while let Some(above) = parent(current) {
-        let pattern = above.child_by_field_name("pattern").is_some_and(|it| it.id() == current.id());
+        let pattern = above
+            .child_by_field_name("pattern")
+            .is_some_and(|it| it.id() == current.id());
         match above.kind() {
             "let_declaration" | "parameter" | "for_expression" | "let_condition" => return pattern,
             "closure_parameters" | "match_pattern" => return true,
@@ -90,7 +92,9 @@ pub fn callee(path: Node) -> Option<Node> {
         (current, above) = (above, parent(above)?);
     }
     let called = above.kind() == "call_expression"
-        && above.child_by_field_name("function").is_some_and(|it| it.id() == current.id());
+        && above
+            .child_by_field_name("function")
+            .is_some_and(|it| it.id() == current.id());
     called.then_some(above)
 }
 
@@ -111,7 +115,9 @@ fn names_something_else(path: Node) -> bool {
 }
 
 fn outside(site: &Site, path: &str) -> bool {
-    let Some((first, _)) = path.split_once("::") else { return false };
+    let Some((first, _)) = path.split_once("::") else {
+        return false;
+    };
     matches!(first, "std" | "core" | "alloc") || site.model.dependency(first).is_some_and(|found| found.path.is_none())
 }
 
@@ -123,20 +129,31 @@ pub enum Reached {
 
 pub fn reached(site: &Site, scope: Node, written: &str) -> Reached {
     let resolved = resolve(site, scope, written);
-    let found = resolved.as_deref().map(|path| site.table.at(path, root(site, scope, written))).unwrap_or_default();
+    let found = resolved
+        .as_deref()
+        .map(|path| site.table.at(path, root(site, scope, written)))
+        .unwrap_or_default();
     if !found.is_empty() {
         return Reached::Functions(found);
     }
     let path = resolved.as_deref().unwrap_or(written).trim_start_matches("::");
     let qualifier = path.rsplit("::").nth(1);
     let typed = qualifier.is_some_and(|it| it.starts_with(char::is_uppercase) || it.starts_with('<'));
-    let primitive = written.split_once("::").is_some_and(|(first, _)| PRIMITIVES.contains(&first));
-    if typed || primitive || outside(site, path) { Reached::Elsewhere } else { Reached::Unknown }
+    let primitive = written
+        .split_once("::")
+        .is_some_and(|(first, _)| PRIMITIVES.contains(&first));
+    if typed || primitive || outside(site, path) {
+        Reached::Elsewhere
+    } else {
+        Reached::Unknown
+    }
 }
 
 fn resolve(site: &Site, node: Node, written: &str) -> Option<String> {
     let found = site.model.resolve_type(node, written)?;
-    let Some((first, rest)) = written.split_once("::") else { return Some(found) };
+    let Some((first, rest)) = written.split_once("::") else {
+        return Some(found);
+    };
     let hit = !site.table.at(&found, site.unit.root.as_deref()).is_empty();
     if hit || !site.table.names.contains(first) {
         return Some(found);
@@ -198,7 +215,9 @@ fn mention(site: &Site, node: Node, found: &mut Found) {
                 match call.and_then(|call| Some((call, call.child_by_field_name("arguments")?))) {
                     Some((call, arguments)) => {
                         let args = values::arguments(site, arguments);
-                        found.calls.push((at, site.record(call, path.start_position().row + 1, args)));
+                        found
+                            .calls
+                            .push((at, site.record(call, path.start_position().row + 1, args)));
                     }
                     None => found.refused.push((at, "used as a value")),
                 }
@@ -210,30 +229,51 @@ fn mention(site: &Site, node: Node, found: &mut Found) {
 }
 
 fn library(site: &Site, call: Node, found: &mut Found) {
-    let Some(function) = call.child_by_field_name("function") else { return };
+    let Some(function) = call.child_by_field_name("function") else {
+        return;
+    };
     let function = match function.kind() {
         "generic_function" => function.child_by_field_name("function").unwrap_or(function),
         _ => function,
     };
-    let Some(arguments) = call.child_by_field_name("arguments") else { return };
+    let Some(arguments) = call.child_by_field_name("arguments") else {
+        return;
+    };
     if !matches!(function.kind(), "identifier" | "scoped_identifier") {
         return;
     }
-    let Some(resolved) = site.model.resolve(function) else { return };
-    let Some((package, member)) = resolved.split_once("::") else { return };
+    let Some(resolved) = site.model.resolve(function) else {
+        return;
+    };
+    let Some((package, member)) = resolved.split_once("::") else {
+        return;
+    };
     let inside = site.model.dependency(package).is_some_and(|found| found.path.is_some());
     let declared = !site.table.at(&resolved, site.unit.root.as_deref()).is_empty();
     if Some(package) == site.crate_name || inside || declared {
         return;
     }
-    let constructs = member.rsplit("::").next().is_some_and(|last| last.starts_with(char::is_uppercase));
+    let constructs = member
+        .rsplit("::")
+        .next()
+        .is_some_and(|last| last.starts_with(char::is_uppercase));
     let args = values::arguments(site, arguments);
     let call = site.record(call, function.start_position().row + 1, args);
-    found.library.push(LibraryCall { package: package.to_string(), member: member.to_string(), constructs, call });
+    found.library.push(LibraryCall {
+        package: package.to_string(),
+        member: member.to_string(),
+        constructs,
+        call,
+    });
 }
 
 fn string(site: &Site, node: Node, found: &mut Found) {
-    let value = site.file.text_of(node).trim_start_matches('r').trim_matches('#').trim_matches('"');
+    let value = site
+        .file
+        .text_of(node)
+        .trim_start_matches('r')
+        .trim_matches('#')
+        .trim_matches('"');
     let name = value.rsplit("::").next().unwrap_or_default();
     site.refuse(found, name, "named in a string");
 }
@@ -241,7 +281,13 @@ fn string(site: &Site, node: Node, found: &mut Found) {
 pub fn of(unit: &Unit, file: &SourceFile, table: &Table) -> Found {
     let _parents = ParentTable::of(file.tree.root_node());
     let crate_name = unit.module.as_deref().and_then(|module| module.split("::").next());
-    let site = Site { unit, file, model: Model::of(file), table, crate_name };
+    let site = Site {
+        unit,
+        file,
+        model: Model::of(file),
+        table,
+        crate_name,
+    };
     let mut found = Found::default();
     walk(file.tree.root_node(), |node| match node.kind() {
         "identifier" if ancestor(node, &["token_tree"]).is_none() => mention(&site, node, &mut found),

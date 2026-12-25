@@ -36,7 +36,11 @@ pub struct Wanted<'n> {
 impl<'n> Wanted<'n> {
     pub fn new(names: impl Iterator<Item = &'n str>) -> Wanted<'n> {
         let names: HashSet<&str> = names.collect();
-        let plain = names.iter().filter(|name| is_joined(name)).map(|name| plain(name)).collect();
+        let plain = names
+            .iter()
+            .filter(|name| is_joined(name))
+            .map(|name| plain(name))
+            .collect();
         Wanted { names, plain }
     }
 }
@@ -53,7 +57,9 @@ pub fn root_of(folder: &Path) -> PathBuf {
     if let Some(root) = roots.find(|root| !is_submodule(root)).or(nearest) {
         return root.to_path_buf();
     }
-    let packages = folder.ancestors().filter(|root| MANIFESTS.iter().any(|file| root.join(file).is_file()));
+    let packages = folder
+        .ancestors()
+        .filter(|root| MANIFESTS.iter().any(|file| root.join(file).is_file()));
     packages.last().map(Path::to_path_buf).unwrap_or(folder)
 }
 
@@ -65,7 +71,9 @@ fn is_letter(letter: char) -> bool {
 fn words(line: &str) -> impl Iterator<Item = &str> {
     line.split('\\').enumerate().flat_map(|(index, piece)| {
         let escaped = piece.chars().next().filter(|_| index > 0).map_or(0, char::len_utf8);
-        piece[escaped..].split(|letter| !is_letter(letter)).filter(|word| !word.is_empty())
+        piece[escaped..]
+            .split(|letter| !is_letter(letter))
+            .filter(|word| !word.is_empty())
     })
 }
 
@@ -94,7 +102,10 @@ pub fn count(text: &str, name: &str) -> usize {
 }
 
 fn may_read(path: &Path) -> bool {
-    let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default();
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default();
     !UNREAD.contains(&extension)
 }
 
@@ -112,10 +123,18 @@ fn read(file: &File, wanted: &Wanted) -> Names {
         for word in words(line).filter(|word| wanted.names.contains(word)) {
             *found.written.entry(word.to_string()).or_default() += 1;
         }
-        for word in line.split(|letter| !(is_letter(letter) || letter == '-')).filter(|word| is_joined(word)) {
+        for word in line
+            .split(|letter| !(is_letter(letter) || letter == '-'))
+            .filter(|word| is_joined(word))
+        {
             let plain = plain(word);
             if wanted.plain.contains(&plain) && !wanted.names.contains(word) {
-                if is_rust { &mut found.styled_in_rust } else { &mut found.styled }.insert(plain);
+                if is_rust {
+                    &mut found.styled_in_rust
+                } else {
+                    &mut found.styled
+                }
+                .insert(plain);
             }
         }
     };

@@ -19,12 +19,7 @@ fn only_middleware_that_cannot_take_effect_is_reported() {
         .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args([
-            "typescript-lint",
-            "--rules",
-            "no-misplaced-middleware",
-            "--files",
-        ])
+        .args(["typescript-lint", "--rules", "no-misplaced-middleware", "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");

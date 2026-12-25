@@ -8,10 +8,10 @@ mod position;
 mod report;
 mod tokens;
 
+use super::serial_fixtures;
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use super::serial_fixtures;
 use report::Report;
 
 /// The checks of the Checkstyle configuration a Java run writes. A file the engine cannot read the way Checkstyle

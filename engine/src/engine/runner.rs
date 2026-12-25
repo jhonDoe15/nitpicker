@@ -31,7 +31,12 @@ thread_local! {
 pub fn collect_files(roots: &[PathBuf], language: &dyn Language) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
-        .flat_map(|root| walkdir::WalkDir::new(root).follow_links(true).into_iter().filter_map(Result::ok))
+        .flat_map(|root| {
+            walkdir::WalkDir::new(root)
+                .follow_links(true)
+                .into_iter()
+                .filter_map(Result::ok)
+        })
         .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.into_path())
         .filter(|path| {
@@ -59,7 +64,9 @@ pub(crate) fn parse_text(text: &str, language: &dyn Language) -> Option<tree_sit
         if !tree.root_node().has_error() {
             return Some(tree);
         }
-        let second = language.second_text(text).and_then(|second| parser.parse(&second, None));
+        let second = language
+            .second_text(text)
+            .and_then(|second| parser.parse(&second, None));
         Some(second.filter(|second| !second.root_node().has_error()).unwrap_or(tree))
     })
 }
@@ -68,18 +75,40 @@ pub fn parse(path: &PathBuf, language: &dyn Language) -> Option<SourceFile> {
     parse_in(path, language, None)
 }
 
-pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option<super::encoding::Charset>) -> Option<SourceFile> {
+pub(crate) fn parse_in(
+    path: &PathBuf,
+    language: &dyn Language,
+    encoding: Option<super::encoding::Charset>,
+) -> Option<SourceFile> {
     let (text, lone_returns) = super::source::read_source(path, encoding)?;
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default(), patterns: Default::default() })
+    Some(SourceFile {
+        path: path.to_string_lossy().into_owned(),
+        text,
+        tree,
+        names,
+        lone_returns,
+        above: Default::default(),
+        patterns: Default::default(),
+    })
 }
 
 pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
-    let Some(text) = language.outline(&file) else { return Some(file) };
+    let Some(text) = language.outline(&file) else {
+        return Some(file);
+    };
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() })
+    Some(SourceFile {
+        path: file.path,
+        text,
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    })
 }
 
 /// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.
@@ -87,17 +116,36 @@ pub type Checked = (Vec<Finding>, FileFacts, usize, bool, String);
 
 /// The rules of a run: the language's, narrowed to `only`.
 pub fn rules_of(language: &dyn Language, options: &Options, only: Option<&[String]>) -> Vec<Box<dyn super::FileRule>> {
-    language.rules(options).into_iter().filter(|rule| rule.selected(only)).collect()
+    language
+        .rules(options)
+        .into_iter()
+        .filter(|rule| rule.selected(only))
+        .collect()
 }
 
 /// A file's outline for the project pass, or `None` when it cannot be read, parsed or walked.
 pub fn outline_of(path: &PathBuf, language: &dyn Language, options: &Options) -> Option<SourceFile> {
-    let outlined = || project_outline(parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?, language);
-    super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
+    let outlined = || {
+        project_outline(
+            parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?,
+            language,
+        )
+    };
+    super::guard::file("outline", &path.to_string_lossy(), outlined)
+        .ok()
+        .flatten()
 }
 
-pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {
-    run_read(files, language, only, min_tokens, options, |at| parse_in(&files[at], language, options.encoding))
+pub fn run(
+    files: &[PathBuf],
+    language: &dyn Language,
+    only: Option<&[String]>,
+    min_tokens: usize,
+    options: &Options,
+) -> RunResult {
+    run_read(files, language, only, min_tokens, options, |at| {
+        parse_in(&files[at], language, options.encoding)
+    })
 }
 
 /// `run` for a caller that may hold the files parsed: the rules check what `read` gives for the file at an index.
@@ -113,7 +161,14 @@ pub fn run_read<F: Borrow<SourceFile>>(
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
     // The project is built from outlines, which are dropped before the rules run: a full tree that `read` does not keep lives only while its rules run.
-    let outlines: Vec<SourceFile> = if needed { files.par_iter().filter_map(|path| outline_of(path, language, options)).collect() } else { Vec::new() };
+    let outlines: Vec<SourceFile> = if needed {
+        files
+            .par_iter()
+            .filter_map(|path| outline_of(path, language, options))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let parse_ms = started.elapsed().as_secs_f64() * 1e3;
     let project = language.project(&outlines, options, needed);
     drop(outlines);
@@ -141,10 +196,20 @@ pub fn lost(path: &str) -> Checked {
 }
 
 /// Runs the rules on one parsed file.
-pub fn check(file: &SourceFile, language: &dyn Language, rules: &[Box<dyn super::FileRule>], project: &super::Project, min_tokens: usize) -> Checked {
+pub fn check(
+    file: &SourceFile,
+    language: &dyn Language,
+    rules: &[Box<dyn super::FileRule>],
+    project: &super::Project,
+    min_tokens: usize,
+) -> Checked {
     let lines = file.text.lines().count();
     if !super::guard::within_limit(&file.tree) {
-        eprintln!("nitpicker-engine: {} is {}; left to the caller", file.path, super::guard::TOO_DEEP);
+        eprintln!(
+            "nitpicker-engine: {} is {}; left to the caller",
+            file.path,
+            super::guard::TOO_DEEP
+        );
         return (Vec::new(), FileFacts::default(), lines, true, file.path.clone());
     }
     let mut findings = Vec::new();
@@ -162,7 +227,12 @@ pub fn check(file: &SourceFile, language: &dyn Language, rules: &[Box<dyn super:
 }
 
 /// The result of a run from what each file gave, in the order of the files, after each rule's `finish`.
-pub fn assemble(per_file: Vec<Checked>, rules: &[Box<dyn super::FileRule>], project: &super::Project, min_tokens: usize) -> RunResult {
+pub fn assemble(
+    per_file: Vec<Checked>,
+    rules: &[Box<dyn super::FileRule>],
+    project: &super::Project,
+    min_tokens: usize,
+) -> RunResult {
     let mut result = RunResult {
         files: per_file.len(),
         lines: 0,
@@ -210,7 +280,10 @@ fn duplicates(files: &[(String, Vec<super::source::Token>)], window: usize) -> V
             for start in 1..=tokens.len() - window {
                 let gone = u64::from(tokens[start - 1].kind) + 1;
                 let come = u64::from(tokens[start + window - 1].kind) + 1;
-                hash = hash.wrapping_sub(gone.wrapping_mul(power)).wrapping_mul(BASE).wrapping_add(come);
+                hash = hash
+                    .wrapping_sub(gone.wrapping_mul(power))
+                    .wrapping_mul(BASE)
+                    .wrapping_add(come);
                 out.push((hash, start as u32));
             }
             out
@@ -236,8 +309,7 @@ fn duplicates(files: &[(String, Vec<super::source::Token>)], window: usize) -> V
                         continue;
                     }
                     let (a, b) = (&files[other as usize].1, &files[index].1);
-                    let same = (0..window)
-                        .all(|i| a[other_start as usize + i].kind == b[start as usize + i].kind);
+                    let same = (0..window).all(|i| a[other_start as usize + i].kind == b[start as usize + i].kind);
                     if !same {
                         continue;
                     }

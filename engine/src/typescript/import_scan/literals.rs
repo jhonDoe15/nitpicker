@@ -13,10 +13,13 @@ fn unit(ch: i32) -> u16 {
 
 /// `utf16EncodeAsString`.
 pub fn encoded(code: u32) -> Vec<u16> {
-    char::from_u32(code).map_or_else(|| vec![unit(i32::try_from(code).unwrap_or_default())], |ch| {
-        let mut buffer = [0; 2];
-        ch.encode_utf16(&mut buffer).to_vec()
-    })
+    char::from_u32(code).map_or_else(
+        || vec![unit(i32::try_from(code).unwrap_or_default())],
+        |ch| {
+            let mut buffer = [0; 2];
+            ch.encode_utf16(&mut buffer).to_vec()
+        },
+    )
 }
 
 impl Scanner<'_> {
@@ -63,13 +66,21 @@ impl Scanner<'_> {
             let pos = self.state.pos;
             if pos >= self.end {
                 contents.extend_from_slice(self.slice(start, pos));
-                break if backtick { NO_SUBSTITUTION_TEMPLATE } else { TEMPLATE_TAIL };
+                break if backtick {
+                    NO_SUBSTITUTION_TEMPLATE
+                } else {
+                    TEMPLATE_TAIL
+                };
             }
             let ch = self.at(pos);
             if ch == 96 {
                 contents.extend_from_slice(self.slice(start, pos));
                 self.state.pos += 1;
-                break if backtick { NO_SUBSTITUTION_TEMPLATE } else { TEMPLATE_TAIL };
+                break if backtick {
+                    NO_SUBSTITUTION_TEMPLATE
+                } else {
+                    TEMPLATE_TAIL
+                };
             }
             if ch == 36 && pos + 1 < self.end && self.at(pos + 1) == 123 {
                 contents.extend_from_slice(self.slice(start, pos));
@@ -111,7 +122,13 @@ impl Scanner<'_> {
         self.state.pos += 1;
         match ch {
             48..=55 => self.octal_escape(start, ch, report),
-            56 | 57 => if report { vec![unit(ch)] } else { self.slice(start, self.state.pos).to_vec() },
+            56 | 57 => {
+                if report {
+                    vec![unit(ch)]
+                } else {
+                    self.slice(start, self.state.pos).to_vec()
+                }
+            }
             98 => vec![8],
             116 => vec![9],
             110 => vec![10],
@@ -150,7 +167,9 @@ impl Scanner<'_> {
         }
         let written = self.slice(start + 1, self.state.pos);
         if report {
-            let code = written.iter().fold(0u32, |value, digit| value * 8 + u32::from(*digit - 48));
+            let code = written
+                .iter()
+                .fold(0u32, |value, digit| value * 8 + u32::from(*digit - 48));
             return vec![u16::try_from(code).unwrap_or_default()];
         }
         self.slice(start, self.state.pos).to_vec()
@@ -173,7 +192,12 @@ impl Scanner<'_> {
         let mut value: Option<u64> = None;
         while is_hex_digit(self.here()) {
             let digit = char::from_u32(u32::try_from(self.here()).unwrap_or_default()).and_then(|c| c.to_digit(16));
-            value = Some(value.unwrap_or(0).saturating_mul(16).saturating_add(u64::from(digit.unwrap_or_default())));
+            value = Some(
+                value
+                    .unwrap_or(0)
+                    .saturating_mul(16)
+                    .saturating_add(u64::from(digit.unwrap_or_default())),
+            );
             self.state.pos += 1;
         }
         value
@@ -252,7 +276,11 @@ impl Scanner<'_> {
     /// A token that starts with a digit: `0x`, `0b` and `0o` literals, else `scanNumber`.
     pub fn scan_numeric(&mut self) -> Kind {
         let pos = self.state.pos;
-        let prefix = if self.here() == 48 && pos + 2 < self.end { self.at(pos + 1) | 0x20 } else { 0 };
+        let prefix = if self.here() == 48 && pos + 2 < self.end {
+            self.at(pos + 1) | 0x20
+        } else {
+            0
+        };
         match prefix {
             120 => {
                 self.state.pos += 2;

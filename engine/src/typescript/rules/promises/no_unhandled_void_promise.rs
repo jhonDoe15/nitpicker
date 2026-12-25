@@ -20,7 +20,8 @@ const MESSAGE: &str = "`void` discards this promise, so nothing handles its reje
 static SETTLED_LIBRARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\\/]node_modules[\\/](?:@tanstack[\\/](?:query-core|react-query|vue-query|solid-query|svelte-query)|nuqs)[\\/]").expect("valid pattern")
 });
-static NUQS_PACKAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\\/]node_modules[\\/]nuqs[\\/]").expect("valid pattern"));
+static NUQS_PACKAGE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\\/]node_modules[\\/]nuqs[\\/]").expect("valid pattern"));
 const SETTLED_METHODS: [&str; 9] = [
     "invalidateQueries",
     "refetchQueries",
@@ -34,7 +35,10 @@ const SETTLED_METHODS: [&str; 9] = [
 ];
 
 fn unwrap(mut node: Node) -> Node {
-    while matches!(node.kind(), "ChainExpression" | "TSNonNullExpression" | "TSAsExpression") {
+    while matches!(
+        node.kind(),
+        "ChainExpression" | "TSNonNullExpression" | "TSAsExpression"
+    ) {
         let Some(inner) = node.node("expression") else { break };
         node = inner;
     }
@@ -48,18 +52,25 @@ fn callee_name(callee: Node) -> Option<String> {
     }
     let property = inner.node("property").filter(|property| property.is("Identifier"));
     let plain = inner.is("MemberExpression") && !inner.flag("computed");
-    property.filter(|_| plain).and_then(|property| property.name().map(|name| name.into_owned()))
+    property
+        .filter(|_| plain)
+        .and_then(|property| property.name().map(|name| name.into_owned()))
 }
 
 fn is_caught_chain(call: Node, callee: Node) -> bool {
     let arguments = call.nodes("arguments").len();
     let name = callee_name(callee);
-    unwrap(callee).is("MemberExpression") && ((name.as_deref() == Some("catch") && arguments > 0) || (name.as_deref() == Some("then") && arguments > 1))
+    unwrap(callee).is("MemberExpression")
+        && ((name.as_deref() == Some("catch") && arguments > 0) || (name.as_deref() == Some("then") && arguments > 1))
 }
 
 fn settles_in_library(types: &mut Types, call: Node, callee: Node) -> bool {
-    let Some(declaration) = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end()) else { return false };
-    let Some((_, _, file)) = parse_handle(&declaration) else { return false };
+    let Some(declaration) = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end()) else {
+        return false;
+    };
+    let Some((_, _, file)) = parse_handle(&declaration) else {
+        return false;
+    };
     let method = callee_name(callee).unwrap_or_default();
     SETTLED_LIBRARY.is_match(file) && (NUQS_PACKAGE.is_match(file) || SETTLED_METHODS.contains(&method.as_str()))
 }
@@ -69,14 +80,18 @@ fn is_handled(types: &mut Types, runners: &[String], argument: Node) -> bool {
     if !call.is("CallExpression") {
         return false;
     }
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     if runners.contains(&callee_name(callee).unwrap_or_default()) {
         return true;
     }
     if is_caught_chain(call, callee) || settles_in_library(types, call, callee) {
         return true;
     }
-    types.handle_at(None, callee.start(), callee.end()).is_some_and(|handle| cannot_reject(types, &handle))
+    types
+        .handle_at(None, callee.start(), callee.end())
+        .is_some_and(|handle| cannot_reject(types, &handle))
 }
 
 fn is_thenable(types: &mut Types, argument: Node) -> bool {
@@ -85,15 +100,24 @@ fn is_thenable(types: &mut Types, argument: Node) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
-    let runners: Option<Vec<String>> = context.setting(SETTING).map_or(Some(Vec::new()), |json| serde_json::from_str(json).ok());
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let runners: Option<Vec<String>> = context
+        .setting(SETTING)
+        .map_or(Some(Vec::new()), |json| serde_json::from_str(json).ok());
     let Some(runners) = runners else {
         types.borrow_mut().refuse("runners is not a list of names");
         return;
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void")) {
-        let Some(argument) = node.node("argument") else { continue };
+    for node in view
+        .nodes()
+        .filter(|node| node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
+    {
+        let Some(argument) = node.node("argument") else {
+            continue;
+        };
         let mut types = types.borrow_mut();
         let report = is_thenable(&mut types, argument) && !is_handled(&mut types, &runners, argument);
         if types.refused.is_some() {

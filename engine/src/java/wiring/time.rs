@@ -8,15 +8,30 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 const OPERATORS: &[&str] = &["-", "+", "<", ">", "<=", ">=", "==", "!="];
-const COMBINING_CALLS: &[&str] = &["addExact", "subtractExact", "max", "min", "compare", "compareTo", "after", "before", "between"];
+const COMBINING_CALLS: &[&str] = &[
+    "addExact",
+    "subtractExact",
+    "max",
+    "min",
+    "compare",
+    "compareTo",
+    "after",
+    "before",
+    "between",
+];
 const SPAN_CALLS: &[&str] = &["toMillis", "toNanos", "toSeconds", "toMicros", "getSeconds"];
 
 fn text_of_field<'f>(file: &'f SourceFile, node: Node, field: &str) -> &'f str {
-    node.child_by_field_name(field).map(|part| file.text_of(part)).unwrap_or_default()
+    node.child_by_field_name(field)
+        .map(|part| file.text_of(part))
+        .unwrap_or_default()
 }
 
 fn named(node: Node) -> Vec<Node> {
-    children(node).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()
+    children(node)
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        .collect()
 }
 
 fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
@@ -41,7 +56,10 @@ fn kept<'t, 'f>(file: &'f SourceFile, node: Node<'t>) -> Option<(&'f str, Node<'
         "variable_declarator" => (node.child_by_field_name("name")?, node.child_by_field_name("value")?),
         "assignment_expression" => {
             let left = node.child_by_field_name("left")?;
-            (left.child_by_field_name("field").unwrap_or(left), node.child_by_field_name("right")?)
+            (
+                left.child_by_field_name("field").unwrap_or(left),
+                node.child_by_field_name("right")?,
+            )
         }
         _ => return None,
     };
@@ -68,7 +86,9 @@ impl<'f> Times<'f> {
                     times.spans.insert(name);
                 }
             }
-            if node.kind() != "return_statement" || !named(node).first().is_some_and(|value| is_read(file, resolver, *value)) {
+            if node.kind() != "return_statement"
+                || !named(node).first().is_some_and(|value| is_read(file, resolver, *value))
+            {
                 return;
             }
             let mut at = node;
@@ -88,7 +108,10 @@ impl<'f> Times<'f> {
             kind if kind.ends_with("_literal") => true,
             "identifier" | "field_access" => {
                 let name = file.text_of(node).rsplit('.').next().unwrap_or_default();
-                self.spans.contains(name) || name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                self.spans.contains(name)
+                    || name
+                        .chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
             }
             "method_invocation" => SPAN_CALLS.contains(&text_of_field(file, node, "name")),
             "binary_expression" | "parenthesized_expression" | "unary_expression" | "cast_expression" => {
@@ -119,17 +142,29 @@ pub fn measures(file: &SourceFile, resolver: &Resolver, body: Node) -> bool {
     let mut found = false;
     walk(body, |node| {
         let operands: Vec<Node> = match node.kind() {
-            "binary_expression" if OPERATORS.contains(&text_of_field(file, node, "operator")) => {
-                ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).collect()
-            }
+            "binary_expression" if OPERATORS.contains(&text_of_field(file, node, "operator")) => ["left", "right"]
+                .iter()
+                .filter_map(|side| node.child_by_field_name(side))
+                .collect(),
             "method_invocation" if COMBINING_CALLS.contains(&text_of_field(file, node, "name")) => {
-                let object = node.child_by_field_name("object").filter(|object| times.holds(file, resolver, *object));
-                object.into_iter().chain(node.child_by_field_name("arguments").map(named).unwrap_or_default()).collect()
+                let object = node
+                    .child_by_field_name("object")
+                    .filter(|object| times.holds(file, resolver, *object));
+                object
+                    .into_iter()
+                    .chain(node.child_by_field_name("arguments").map(named).unwrap_or_default())
+                    .collect()
             }
             _ => return,
         };
-        let readings = operands.iter().filter(|part| times.holds(file, resolver, **part)).count();
-        let spans = operands.iter().filter(|part| !times.holds(file, resolver, **part) && times.is_span(file, **part)).count();
+        let readings = operands
+            .iter()
+            .filter(|part| times.holds(file, resolver, **part))
+            .count();
+        let spans = operands
+            .iter()
+            .filter(|part| !times.holds(file, resolver, **part) && times.is_span(file, **part))
+            .count();
         found |= readings > 0 && readings + spans < operands.len() || readings > 1;
     });
     found

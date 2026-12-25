@@ -19,7 +19,9 @@ impl Lower<'_> {
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
         let parts = ["left", "right", "operator"].map(|field| node.child_by_field_name(field));
-        let [Some(left), Some(right), Some(operator)] = parts else { return self.whole(node, holds) };
+        let [Some(left), Some(right), Some(operator)] = parts else {
+            return self.whole(node, holds);
+        };
         let operator = self.text(operator);
         if (operator == "&&" && holds) || (operator == "||" && !holds) {
             return [self.checks(left, holds), self.checks(right, holds)].concat();
@@ -33,10 +35,12 @@ impl Lower<'_> {
 
     pub(super) fn checks(&self, node: Node, holds: bool) -> Vec<Check> {
         match node.kind() {
-            "parenthesized_expression" => node.named_child(0).map_or_else(Vec::new, |inner| self.checks(inner, holds)),
-            "unary_expression" if self.text(node).starts_with('!') => {
-                node.named_child(0).map_or_else(Vec::new, |inner| self.checks(inner, !holds))
-            }
+            "parenthesized_expression" => node
+                .named_child(0)
+                .map_or_else(Vec::new, |inner| self.checks(inner, holds)),
+            "unary_expression" if self.text(node).starts_with('!') => node
+                .named_child(0)
+                .map_or_else(Vec::new, |inner| self.checks(inner, !holds)),
             "binary_expression" => self.binary(node, holds),
             _ => self.whole(node, holds),
         }

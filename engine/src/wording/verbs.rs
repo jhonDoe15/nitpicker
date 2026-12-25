@@ -46,7 +46,9 @@ impl Act {
         let known = |verbs: &[&str]| verbs.contains(&first);
         match () {
             () if known(READING) => {
-                let may_write = words.windows(2).any(|pair| pair[0] == "or" && MAKING.contains(&pair[1].as_str()));
+                let may_write = words
+                    .windows(2)
+                    .any(|pair| pair[0] == "or" && MAKING.contains(&pair[1].as_str()));
                 (!may_write).then_some(Act::Read)
             }
             () if known(REMOVING) => Some(Act::Remove),

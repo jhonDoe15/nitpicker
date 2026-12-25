@@ -13,14 +13,34 @@ pub enum Boundary {
 }
 
 const DECLARATIONS: [&str; 8] = [
-    "ClassDeclaration", "FunctionDeclaration", "TSDeclareFunction", "TSEnumDeclaration", "TSInterfaceDeclaration", "TSModuleDeclaration",
-    "TSTypeAliasDeclaration", "VariableDeclaration",
+    "ClassDeclaration",
+    "FunctionDeclaration",
+    "TSDeclareFunction",
+    "TSEnumDeclaration",
+    "TSInterfaceDeclaration",
+    "TSModuleDeclaration",
+    "TSTypeAliasDeclaration",
+    "VariableDeclaration",
 ];
 const CONTROL_FLOW: [&str; 9] = [
-    "DoWhileStatement", "ForInStatement", "ForOfStatement", "ForStatement", "IfStatement", "ReturnStatement", "SwitchStatement", "TryStatement",
+    "DoWhileStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "ForStatement",
+    "IfStatement",
+    "ReturnStatement",
+    "SwitchStatement",
+    "TryStatement",
     "WhileStatement",
 ];
-const BLOCK_ENDED: [&str; 6] = ["BlockStatement", "ClassDeclaration", "FunctionDeclaration", "TSEnumDeclaration", "TSInterfaceDeclaration", "TSModuleDeclaration"];
+const BLOCK_ENDED: [&str; 6] = [
+    "BlockStatement",
+    "ClassDeclaration",
+    "FunctionDeclaration",
+    "TSEnumDeclaration",
+    "TSInterfaceDeclaration",
+    "TSModuleDeclaration",
+];
 const COMPACT: [&str; 2] = ["TSTypeAliasDeclaration", "VariableDeclaration"];
 
 pub struct Kinds<'l> {
@@ -42,7 +62,10 @@ fn function_name(statement: Node) -> Option<String> {
     if !is_function {
         return None;
     }
-    declared.node("id").and_then(|id| id.name()).map(|name| name.into_owned())
+    declared
+        .node("id")
+        .and_then(|id| id.name())
+        .map(|name| name.into_owned())
 }
 
 fn is_overload_pair(previous: Node, next: Node) -> bool {
@@ -101,7 +124,11 @@ impl Kinds<'_> {
     }
 
     pub fn between(&self, previous: Node, next: Node, top_level: bool, commented: bool) -> Option<Boundary> {
-        let top = if top_level { self.top_level_boundary(previous, next, commented) } else { None };
+        let top = if top_level {
+            self.top_level_boundary(previous, next, commented)
+        } else {
+            None
+        };
         if top.is_some() || (top_level && is_import(previous)) {
             return top;
         }

@@ -37,12 +37,18 @@ impl<'a> Helpers<'a> {
             if let Some(path) = &helper.path {
                 by_path.entry((path, helper.position)).or_default().push(helper);
             }
-            by_name.entry((&helper.name, helper.position, helper.count)).or_default().push(helper);
+            by_name
+                .entry((&helper.name, helper.position, helper.count))
+                .or_default()
+                .push(helper);
         }
         Helpers {
             by_path,
             by_name,
-            endless: facts.iter().flat_map(|facts| facts.endless.iter().map(String::as_str)).collect(),
+            endless: facts
+                .iter()
+                .flat_map(|facts| facts.endless.iter().map(String::as_str))
+                .collect(),
             answers: RefCell::default(),
             opened: RefCell::default(),
             dropped: RefCell::default(),
@@ -50,7 +56,10 @@ impl<'a> Helpers<'a> {
     }
 
     fn get(&self, lent: &Lent) -> Option<&'a Helper> {
-        let by_path = lent.path.as_deref().and_then(|path| self.by_path.get(&(path, lent.position)));
+        let by_path = lent
+            .path
+            .as_deref()
+            .and_then(|path| self.by_path.get(&(path, lent.position)));
         let found = by_path.or_else(|| self.by_name.get(&(lent.name.as_str(), lent.position, lent.count)))?;
         match found.as_slice() {
             [only] => Some(only),
@@ -80,14 +89,18 @@ impl<'a> Helpers<'a> {
     }
 
     pub fn fails(&self, lent: &Lent, depth: usize) -> bool {
-        self.get(lent).filter(|helper| helper.gives_result).is_some_and(|helper| {
-            let is_passed_on = |inner: &Statement| match &inner.act {
-                Act::Run { .. } => inner.fate == Fate::Passed,
-                Act::Lent(lent) => inner.fate == Fate::Passed && depth > 0 && self.fails(lent, depth - 1),
-                Act::Opaque => false,
-            };
-            self.remembered(Question::Fails, helper, depth, || helper.statements.iter().any(is_passed_on))
-        })
+        self.get(lent)
+            .filter(|helper| helper.gives_result)
+            .is_some_and(|helper| {
+                let is_passed_on = |inner: &Statement| match &inner.act {
+                    Act::Run { .. } => inner.fate == Fate::Passed,
+                    Act::Lent(lent) => inner.fate == Fate::Passed && depth > 0 && self.fails(lent, depth - 1),
+                    Act::Opaque => false,
+                };
+                self.remembered(Question::Fails, helper, depth, || {
+                    helper.statements.iter().any(is_passed_on)
+                })
+            })
     }
 
     fn surfaces(&self, lent: &Lent, depth: usize) -> bool {
@@ -110,7 +123,9 @@ impl<'a> Helpers<'a> {
             _ => false,
         };
         helper.controls.contains(&Control::Undo)
-            || self.remembered(Question::Undoes, helper, depth, || helper.statements.iter().any(is_inside))
+            || self.remembered(Question::Undoes, helper, depth, || {
+                helper.statements.iter().any(is_inside)
+            })
     }
 
     pub fn ends(&self, statements: &[Statement], unless: &[Doubt<String>], depth: usize) -> bool {
@@ -149,7 +164,10 @@ impl<'a> Helpers<'a> {
         let mut open = 0usize;
         let mut found = Vec::with_capacity(statements.len());
         for one in statements {
-            let is_cancelled = one.after_failure_of.iter().any(|other| self.writes(&statements[*other], depth));
+            let is_cancelled = one
+                .after_failure_of
+                .iter()
+                .any(|other| self.writes(&statements[*other], depth));
             found.push(open > 0 || one.is_saved || is_cancelled);
             if let Act::Lent(lent) = &one.act {
                 let (opened, closed) = self.opens(lent, depth);
@@ -160,7 +178,9 @@ impl<'a> Helpers<'a> {
     }
 
     pub fn dropped_in(&self, lent: &Lent, is_ignored: bool, depth: usize) -> Rc<Vec<Inner>> {
-        let Some(helper) = self.get(lent).filter(|_| depth > 0) else { return Rc::default() };
+        let Some(helper) = self.get(lent).filter(|_| depth > 0) else {
+            return Rc::default();
+        };
         let key = (std::ptr::from_ref(helper), is_ignored, depth);
         if let Some(known) = self.dropped.borrow().get(&key) {
             return Rc::clone(known);
@@ -184,8 +204,14 @@ impl<'a> Helpers<'a> {
         for (one, _) in helper.statements.iter().zip(left_out).filter(|(_, is_out)| !is_out) {
             let own = || {
                 let writes = |other: &&usize| self.writes(&helper.statements[**other], depth);
-                let before = one.others.iter().find(writes).map(|other| helper.statements[*other].place.clone());
-                before.map(Lost::At).or_else(|| one.passes.iter().find(writes).map(|_| Lost::OtherPasses))
+                let before = one
+                    .others
+                    .iter()
+                    .find(writes)
+                    .map(|other| helper.statements[*other].place.clone());
+                before
+                    .map(Lost::At)
+                    .or_else(|| one.passes.iter().find(writes).map(|_| Lost::OtherPasses))
             };
             let ends = |unless: &[Doubt<String>]| self.ends(&helper.statements, unless, depth);
             let is_dropped = one.fate == Fate::Dropped && one.failed.returns || one.fate == Fate::Told && is_ignored;
@@ -195,13 +221,19 @@ impl<'a> Helpers<'a> {
                 Act::Opaque => false,
             };
             if is_dropped && is_statement && !ends(&one.failed.unless) {
-                add(Inner { place: one.place.clone(), lost: own() });
+                add(Inner {
+                    place: one.place.clone(),
+                    lost: own(),
+                });
             }
             let Act::Lent(next) = &one.act else { continue };
             if one.worked.returns && !ends(&one.worked.unless) {
                 let own = own();
                 for inner in self.dropped_in(next, one.ignored, depth - 1).iter() {
-                    add(Inner { place: inner.place.clone(), lost: inner.lost.clone().or_else(|| own.clone()) });
+                    add(Inner {
+                        place: inner.place.clone(),
+                        lost: inner.lost.clone().or_else(|| own.clone()),
+                    });
                 }
             }
         }

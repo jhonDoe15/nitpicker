@@ -15,29 +15,43 @@ const MAX_HANDS: usize = 4;
 pub fn closes_by_helper<'w>(world: &World<'w>, region: At<'w>, work: &Work<'w>, wait: &Wait<'w>) -> bool {
     static CLOSES: LazyLock<Regex> = LazyLock::new(|| {
         let verbs = CLOSING.map(|verb| verb.trim_start_matches('$')).join("|");
-        let named = verbs.split('|').map(|verb| format!("{}{}", verb[..1].to_uppercase(), &verb[1..]));
+        let named = verbs
+            .split('|')
+            .map(|verb| format!("{}{}", verb[..1].to_uppercase(), &verb[1..]));
         let inner = named.collect::<Vec<String>>().join("|");
-        Regex::new(&format!(r"^(?:{verbs}|discard)(?:[^a-z]|$)|[a-z](?:{inner}|Discard)(?:[^a-z]|$)")).expect("pattern")
+        Regex::new(&format!(
+            r"^(?:{verbs}|discard)(?:[^a-z]|$)|[a-z](?:{inner}|Discard)(?:[^a-z]|$)"
+        ))
+        .expect("pattern")
     });
     let mut used = work.body.unwrap_or(work.site).names();
     used.extend(work.kept);
-    region.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_))).any(|call| {
-        let is_given = |given: At<'w>| given.name().is_some_and(|given| used.contains(&given));
-        let is_read = || match world.callee(call) {
-            Callee::Own(function) => used.iter().any(|name| function.reads(*name)),
-            _ => false,
-        };
-        !is_left_out(call, wait)
-            && (CLOSES.is_match(call.called()) && (call.arguments().into_iter().any(is_given) || is_read())
-                || world.ends_given(call, &used, 0))
-    })
+    region
+        .all()
+        .filter(|at| matches!(at.kind(), AstKind::CallExpression(_)))
+        .any(|call| {
+            let is_given = |given: At<'w>| given.name().is_some_and(|given| used.contains(&given));
+            let is_read = || match world.callee(call) {
+                Callee::Own(function) => used.iter().any(|name| function.reads(*name)),
+                _ => false,
+            };
+            !is_left_out(call, wait)
+                && (CLOSES.is_match(call.called()) && (call.arguments().into_iter().any(is_given) || is_read())
+                    || world.ends_given(call, &used, 0))
+        })
 }
 
 /// `if (connected) client.close()`, where only a success of the wait sets `connected`.
 pub fn is_left_out(call: At, wait: &Wait) -> bool {
     call.ancestors().take_while(|above| !above.is_function()).any(|above| {
-        let AstKind::IfStatement(it) = above.kind() else { return false };
-        let Some(flag) = above.to(&it.test).name().filter(|_| above.to(&it.consequent).holds(call)) else {
+        let AstKind::IfStatement(it) = above.kind() else {
+            return false;
+        };
+        let Some(flag) = above
+            .to(&it.test)
+            .name()
+            .filter(|_| above.to(&it.consequent).holds(call))
+        else {
             return false;
         };
         let sets: Vec<At> = flag
@@ -46,8 +60,9 @@ pub fn is_left_out(call: At, wait: &Wait) -> bool {
             .map(At::parent)
             .filter(|set| matches!(set.kind(), AstKind::AssignmentExpression(_)))
             .collect();
-        let starts_empty =
-            [" = false", " = null", " = undefined"].iter().any(|none| flag.declaration().text().ends_with(none));
+        let starts_empty = [" = false", " = null", " = undefined"]
+            .iter()
+            .any(|none| flag.declaration().text().ends_with(none));
         starts_empty && !sets.is_empty() && sets.iter().all(|set| set.span().end > wait.at.span().end)
     })
 }
@@ -55,22 +70,28 @@ pub fn is_left_out(call: At, wait: &Wait) -> bool {
 impl<'w> World<'w> {
     /// `giveUp(client)`, whose body calls `client.destroy()`, whatever its name is. It may hand the client on.
     fn ends_given(&self, call: At<'w>, used: &[Name<'w>], hands: usize) -> bool {
-        let Callee::Own(function) = self.callee(call) else { return false };
+        let Callee::Own(function) = self.callee(call) else {
+            return false;
+        };
         if hands > MAX_HANDS || !self.step(1) {
             return false;
         }
         let mut names: Vec<Name<'w>> = used.iter().copied().filter(|name| function.reads(*name)).collect();
         for (parameter, given) in function.parameters().into_iter().zip(call.arguments()) {
             if given.names().iter().any(|name| used.contains(name)) {
-                let bound = parameter.all().filter(|at| matches!(at.kind(), AstKind::BindingIdentifier(_)));
+                let bound = parameter
+                    .all()
+                    .filter(|at| matches!(at.kind(), AstKind::BindingIdentifier(_)));
                 names.extend(bound.filter_map(At::name));
             }
         }
         if names.is_empty() {
             return false;
         }
-        let calls: Vec<At<'w>> =
-            function.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_)) && self.step(1)).collect();
+        let calls: Vec<At<'w>> = function
+            .all()
+            .filter(|at| matches!(at.kind(), AstKind::CallExpression(_)) && self.step(1))
+            .collect();
         let late: Vec<Name<'w>> = calls
             .iter()
             .filter(|chain| chain.called() == "then" && is_of(**chain, &names))

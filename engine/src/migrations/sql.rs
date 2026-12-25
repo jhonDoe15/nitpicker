@@ -97,11 +97,7 @@ impl Reader<'_> {
         loop {
             match ahead.next() {
                 Some('$') => break,
-                Some(next)
-                    if next == '_'
-                        || next.is_alphabetic()
-                        || (tag.len() > 1 && next.is_numeric()) =>
-                {
+                Some(next) if next == '_' || next.is_alphabetic() || (tag.len() > 1 && next.is_numeric()) => {
                     tag.push(next)
                 }
                 _ => return None,
@@ -175,14 +171,9 @@ pub fn up_section(source: &str) -> &str {
     let mut at = 0;
     for line in source.split_inclusive('\n') {
         let marker = line.trim().to_lowercase();
-        if [
-            "-- +goose down",
-            "-- migrate:down",
-            "-- +migrate down",
-            "--//@undo",
-        ]
-        .iter()
-        .any(|down| marker.starts_with(down))
+        if ["-- +goose down", "-- migrate:down", "-- +migrate down", "--//@undo"]
+            .iter()
+            .any(|down| marker.starts_with(down))
         {
             return &source[..at];
         }

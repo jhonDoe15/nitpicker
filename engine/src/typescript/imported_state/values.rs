@@ -9,7 +9,17 @@ use crate::typescript::row_fetches::find::Module;
 use oxc_ast::ast::{Expression, NewExpression, ObjectExpression, ObjectPropertyKind, PropertyKind};
 use std::path::{Path, PathBuf};
 
-const ARRAY: [&str; 9] = ["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
+const ARRAY: [&str; 9] = [
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+];
 const MAP: [&str; 3] = ["set", "delete", "clear"];
 const SET: [&str; 3] = ["add", "delete", "clear"];
 const MAX_DEPTH: usize = 16;
@@ -26,7 +36,12 @@ pub struct Rest<'r> {
 
 impl<'r> Rest<'r> {
     pub fn inside(self) -> Rest<'r> {
-        Rest { path: self.path.get(1..).unwrap_or_default(), nested: true, depth: self.depth + 1, ..self }
+        Rest {
+            path: self.path.get(1..).unwrap_or_default(),
+            nested: true,
+            depth: self.depth + 1,
+            ..self
+        }
     }
 
     fn calls(&self, methods: &[&str]) -> bool {
@@ -40,8 +55,12 @@ fn array(rest: Rest) -> bool {
 
 /// A literal made for others to write: an imported `let` cannot be assigned, its one property can.
 fn is_holder(literal: &ObjectExpression) -> bool {
-    let [ObjectPropertyKind::ObjectProperty(only)] = literal.properties.as_slice() else { return false };
-    only.key.static_name().and_then(|name| name.as_str().map(|name| name == "current" || name == "value"))
+    let [ObjectPropertyKind::ObjectProperty(only)] = literal.properties.as_slice() else {
+        return false;
+    };
+    only.key
+        .static_name()
+        .and_then(|name| name.as_str().map(|name| name == "current" || name == "value"))
         == Some(true)
 }
 
@@ -68,7 +87,9 @@ fn object(module: Module, literal: &ObjectExpression, rest: Rest, at: Key) -> Op
 }
 
 fn constructed(module: Module, made: &NewExpression, rest: Rest, at: Key) -> Option<Key> {
-    let Expression::Identifier(callee) = made.callee.get_inner_expression() else { return None };
+    let Expression::Identifier(callee) = made.callee.get_inner_expression() else {
+        return None;
+    };
     let name = callee.name.as_str();
     let mut known = false;
     let found = exports::local(module, name, 0, &mut |home, declared, _| {
@@ -104,7 +125,10 @@ pub fn value(module: Module, expression: &Expression, rest: Rest, at: Key) -> Op
         },
         Expression::NewExpression(made) => constructed(module, made, rest, at),
         Expression::Identifier(identifier) => {
-            let deeper = Rest { depth: rest.depth + 1, ..rest };
+            let deeper = Rest {
+                depth: rest.depth + 1,
+                ..rest
+            };
             exports::local(module, &identifier.name, deeper.depth, &mut |home, declared, start| {
                 reached(home, declared, start, deeper)
             })
@@ -115,8 +139,13 @@ pub fn value(module: Module, expression: &Expression, rest: Rest, at: Key) -> Op
 
 fn namespace(file: &Path, rest: Rest) -> Option<Key> {
     let name = rest.path.first()?.as_deref()?;
-    let inner = Rest { nested: rest.nested, ..rest.inside() };
-    exports::of(file, name, rest.depth, &mut |home, declared, start| reached(home, declared, start, inner))
+    let inner = Rest {
+        nested: rest.nested,
+        ..rest.inside()
+    };
+    exports::of(file, name, rest.depth, &mut |home, declared, start| {
+        reached(home, declared, start, inner)
+    })
 }
 
 fn reached(module: Module, declared: Declared, start: u32, rest: Rest) -> Option<Key> {
@@ -130,14 +159,22 @@ fn reached(module: Module, declared: Declared, start: u32, rest: Rest) -> Option
 
 /// The nearest folder with a manifest: a workspace package of its own.
 fn package(file: &Path) -> Option<PathBuf> {
-    file.ancestors().skip(1).find(|folder| folder.join("package.json").is_file()).map(Path::to_path_buf)
+    file.ancestors()
+        .skip(1)
+        .find(|folder| folder.join("package.json").is_file())
+        .map(Path::to_path_buf)
 }
 
 /// The object the write changes, when this package of the project exports it.
 pub fn changed(module: Module, origin: &Origin, change: &Change) -> Option<Key> {
     let writer = Path::new(module.path);
     let file = Modules::shared().followed(origin.source, writer)?;
-    let rest = Rest { path: &origin.path, change, nested: false, depth: 0 };
+    let rest = Rest {
+        path: &origin.path,
+        change,
+        nested: false,
+        depth: 0,
+    };
     let found = exports::of(&file, &origin.export, 0, &mut |home, declared, start| {
         reached(home, declared, start, rest)
     })?;

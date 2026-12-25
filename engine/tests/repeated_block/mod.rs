@@ -44,10 +44,18 @@ pub fn findings(files: &Files) -> Vec<String> {
     let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     assert_eq!(report["handBacks"], serde_json::json!([]));
     let told = |it: &serde_json::Value| {
-        let (file, message) = (it["file"].as_str().expect("file"), it["message"].as_str().expect("message"));
+        let (file, message) = (
+            it["file"].as_str().expect("file"),
+            it["message"].as_str().expect("message"),
+        );
         format!("{file}:{}:{} {message}", it["line"], it["column"])
     };
-    report["findings"].as_array().expect("findings").iter().map(told).collect()
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(told)
+        .collect()
 }
 
 fn own_step(name: &str) -> String {
@@ -67,7 +75,10 @@ pub fn script(name: &str, block: &str) -> (String, String) {
 pub fn class(name: &str, block: &str) -> (String, String) {
     let head = "package shop;\n\nimport java.util.*;\nimport java.util.stream.*;";
     let read = "Object read(Request request, List<Row> rows, Map<String, Integer> totals)";
-    let method = format!("  {read} throws {name}Problem {{\n    {}\n{block}\n  }}", own_step(name));
+    let method = format!(
+        "  {read} throws {name}Problem {{\n    {}\n{block}\n  }}",
+        own_step(name)
+    );
     let text = format!("{head}\n\nclass {name} {{\n  Store store;\n\n{method}\n}}\n");
     (format!("src/main/java/shop/{name}.java"), text)
 }
@@ -85,7 +96,11 @@ fn marked(files: &Files) -> Vec<String> {
     let mut places = Vec::new();
     for (file, text) in files {
         for (at, line) in text.lines().enumerate().filter(|(_, line)| line.ends_with(MARK)) {
-            places.push(format!("{file}:{}:{}", at + 1, line.len() - line.trim_start().len() + 1));
+            places.push(format!(
+                "{file}:{}:{}",
+                at + 1,
+                line.len() - line.trim_start().len() + 1
+            ));
         }
     }
     places.sort();
@@ -94,9 +109,14 @@ fn marked(files: &Files) -> Vec<String> {
 
 fn mismatch(name: &str, files: &Files) -> Option<String> {
     let expected = marked(files);
-    let plain = files.iter().map(|(file, text)| (file.clone(), text.replace(MARK, ""))).collect();
-    let mut found: Vec<String> =
-        findings(&plain).iter().map(|told| told.split(' ').next().expect("place").to_string()).collect();
+    let plain = files
+        .iter()
+        .map(|(file, text)| (file.clone(), text.replace(MARK, "")))
+        .collect();
+    let mut found: Vec<String> = findings(&plain)
+        .iter()
+        .map(|told| told.split(' ').next().expect("place").to_string())
+        .collect();
     found.sort();
     (found != expected).then(|| format!("{name}\n  expected {expected:?}\n  found    {found:?}"))
 }
@@ -107,8 +127,17 @@ fn settle(wrong: &[String]) {
 
 fn compare(text: &str, files: impl Fn(&str) -> Files) {
     let cases = sections(text, "===");
-    let wrong: Vec<String> = cases.iter().filter_map(|(name, body)| mismatch(name, &files(body))).collect();
-    assert!(wrong.is_empty(), "{} of {} cases differ:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(name, body)| mismatch(name, &files(body)))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {} cases differ:\n{}",
+        wrong.len(),
+        cases.len(),
+        wrong.join("\n")
+    );
 }
 
 pub fn blocks(text: &str, wrap: fn(&str, &str) -> (String, String), names: [&str; 3]) {

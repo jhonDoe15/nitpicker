@@ -33,7 +33,9 @@ impl Lookup<'_, '_> {
             return self.asks(value, "get");
         }
         let names = self.reads.names.get(&self.entry);
-        names.zip(value.name()).is_some_and(|(names, name)| names.contains(name.as_ref()))
+        names
+            .zip(value.name())
+            .is_some_and(|(names, name)| names.contains(name.as_ref()))
     }
 
     fn compared(&self, test: Node) -> Option<Presence> {
@@ -73,16 +75,26 @@ impl Lookup<'_, '_> {
         let presence = |key: &str| holder.node(key).and_then(|test| self.presence(test));
         match holder.kind() {
             "IfStatement" | "ConditionalExpression" => {
-                let wanted = if holder.node("consequent") == Some(inner) { Presence::Absent } else { Presence::Present };
+                let wanted = if holder.node("consequent") == Some(inner) {
+                    Presence::Absent
+                } else {
+                    Presence::Present
+                };
                 holder.node("test") != Some(inner) && presence("test") == Some(wanted)
             }
             "LogicalExpression" => {
-                let wanted = if holder.text("operator").as_deref() == Some("&&") { Presence::Absent } else { Presence::Present };
+                let wanted = if holder.text("operator").as_deref() == Some("&&") {
+                    Presence::Absent
+                } else {
+                    Presence::Present
+                };
                 holder.node("right") == Some(inner) && presence("left") == Some(wanted)
             }
-            "BlockStatement" => {
-                holder.nodes("body").into_iter().take_while(|statement| *statement != inner).any(|statement| self.leaves_on_hit(statement))
-            }
+            "BlockStatement" => holder
+                .nodes("body")
+                .into_iter()
+                .take_while(|statement| *statement != inner)
+                .any(|statement| self.leaves_on_hit(statement)),
             _ => false,
         }
     }
@@ -100,7 +112,8 @@ impl Lookup<'_, '_> {
 
     fn serves_hits(&self) -> bool {
         let named = self.reads.names.get(&self.entry);
-        self.reads.served_entries.contains(&self.entry) || named.is_some_and(|names| !names.is_disjoint(&self.reads.served_names))
+        self.reads.served_entries.contains(&self.entry)
+            || named.is_some_and(|names| !names.is_disjoint(&self.reads.served_names))
     }
 
     pub fn is_stored_once_and_served(&self, call: Node) -> bool {

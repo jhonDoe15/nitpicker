@@ -3,8 +3,14 @@ use crate::context::calls::{Argument, Constant};
 use crate::engine::source::{SourceFile, named_children, parent, walk};
 use tree_sitter::Node;
 
-const LITERALS: &[&str] =
-    &["integer_literal", "float_literal", "string_literal", "raw_string_literal", "char_literal", "boolean_literal"];
+const LITERALS: &[&str] = &[
+    "integer_literal",
+    "float_literal",
+    "string_literal",
+    "raw_string_literal",
+    "char_literal",
+    "boolean_literal",
+];
 
 pub fn literal(file: &SourceFile, expression: Node) -> Option<String> {
     let text = || file.text_of(expression).to_string();
@@ -19,7 +25,9 @@ pub fn literal(file: &SourceFile, expression: Node) -> Option<String> {
 
 pub fn listed(arguments: Node) -> Vec<Node> {
     let parts = named_children(arguments).into_iter();
-    parts.filter(|part| !part.kind().ends_with("comment") && part.kind() != "attribute_item").collect()
+    parts
+        .filter(|part| !part.kind().ends_with("comment") && part.kind() != "attribute_item")
+        .collect()
 }
 
 pub fn constant(site: &Site, expression: Node) -> Option<Constant> {
@@ -38,7 +46,15 @@ pub fn constant(site: &Site, expression: Node) -> Option<Constant> {
         return Some(value.clone().into());
     }
     let variant = site.table.variants.contains(&path);
-    let shown = || path.rsplit("::").take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("::");
+    let shown = || {
+        path.rsplit("::")
+            .take(2)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join("::")
+    };
     variant.then(|| Constant::member(shown(), path.clone()))
 }
 
@@ -57,7 +73,10 @@ fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
                 if function.kind() != "field_expression" {
                     return None;
                 }
-                path.push(format!("{}()", site.file.text_of(function.child_by_field_name("field")?)));
+                path.push(format!(
+                    "{}()",
+                    site.file.text_of(function.child_by_field_name("field")?)
+                ));
                 current = function.child_by_field_name("value")?;
             }
             _ => break,
@@ -67,7 +86,9 @@ fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
         return None;
     }
     let text = site.file.text_of(current);
-    let from = others.iter().position(|other| other.kind() == "identifier" && site.file.text_of(*other) == text)?;
+    let from = others
+        .iter()
+        .position(|other| other.kind() == "identifier" && site.file.text_of(*other) == text)?;
     path.reverse();
     Some(Argument::Derived { from, path })
 }
@@ -96,7 +117,8 @@ fn pattern_binds(file: &SourceFile, pattern: Node, name: &str) -> bool {
 }
 
 fn field_binds(file: &SourceFile, node: Node, field: &str, name: &str) -> bool {
-    node.child_by_field_name(field).is_some_and(|it| pattern_binds(file, it, name))
+    node.child_by_field_name(field)
+        .is_some_and(|it| pattern_binds(file, it, name))
 }
 
 fn conditions_bind(file: &SourceFile, condition: Node, before: usize, name: &str) -> bool {
@@ -109,12 +131,16 @@ fn conditions_bind(file: &SourceFile, condition: Node, before: usize, name: &str
 }
 
 fn arm_binds(file: &SourceFile, arm: Node, child: Node, name: &str) -> bool {
-    let Some(pattern) = arm.child_by_field_name("pattern") else { return false };
+    let Some(pattern) = arm.child_by_field_name("pattern") else {
+        return false;
+    };
     if pattern.id() == child.id() && pattern.child_by_field_name("condition").is_none() {
         return false;
     }
     let condition = pattern.child_by_field_name("condition");
-    let bare = named_children(pattern).into_iter().filter(|part| condition.is_none_or(|it| it.id() != part.id()));
+    let bare = named_children(pattern)
+        .into_iter()
+        .filter(|part| condition.is_none_or(|it| it.id() != part.id()));
     bare.into_iter().any(|part| pattern_binds(file, part, name))
 }
 
@@ -126,7 +152,10 @@ pub fn binds_any(file: &SourceFile, pattern: Node) -> bool {
         }
     });
     let lower = |name: &&str| !name.starts_with(char::is_uppercase);
-    names.into_iter().filter(lower).any(|name| pattern_binds(file, pattern, name))
+    names
+        .into_iter()
+        .filter(lower)
+        .any(|name| pattern_binds(file, pattern, name))
 }
 
 pub fn visible(file: &SourceFile, node: Node, name: &str) -> bool {
@@ -143,9 +172,9 @@ fn declares(file: &SourceFile, statement: Node, name: &str, before: usize, after
             let between = statement.start_byte() >= after && statement.end_byte() <= before;
             between && field_binds(file, statement, "pattern", name)
         }
-        "const_item" | "static_item" => {
-            statement.child_by_field_name("name").is_some_and(|it| file.text_of(it) == name)
-        }
+        "const_item" | "static_item" => statement
+            .child_by_field_name("name")
+            .is_some_and(|it| file.text_of(it) == name),
         _ => false,
     }
 }
@@ -171,7 +200,9 @@ fn bound(file: &SourceFile, node: Node, name: &str, declaration: Option<Node>) -
             "closure_expression" => body("body") && field_binds(file, at, "parameters", name),
             "function_item" => {
                 return at.child_by_field_name("parameters").is_some_and(|it| {
-                    named_children(it).into_iter().any(|part| field_binds(file, part, "pattern", name))
+                    named_children(it)
+                        .into_iter()
+                        .any(|part| field_binds(file, part, "pattern", name))
                 });
             }
             _ => false,
@@ -185,5 +216,6 @@ fn bound(file: &SourceFile, node: Node, name: &str, declaration: Option<Node>) -
 }
 
 fn condition_of(file: &SourceFile, at: Node, child: Node, name: &str) -> bool {
-    at.child_by_field_name("condition").is_some_and(|it| conditions_bind(file, it, child.start_byte(), name))
+    at.child_by_field_name("condition")
+        .is_some_and(|it| conditions_bind(file, it, child.start_byte(), name))
 }

@@ -4,8 +4,8 @@ mod integers;
 mod simplex;
 mod split;
 
-use super::numbers::Rational;
 use super::Budget;
+use super::numbers::Rational;
 use equalities::without_equalities;
 use std::collections::{BTreeMap, HashSet};
 
@@ -21,7 +21,14 @@ pub struct Linear {
 
 impl Linear {
     pub fn scaled(&self, factor: &Rational) -> Linear {
-        Linear { terms: self.terms.iter().map(|(variable, weight)| (*variable, weight.mul(factor))).collect(), constant: self.constant.mul(factor) }
+        Linear {
+            terms: self
+                .terms
+                .iter()
+                .map(|(variable, weight)| (*variable, weight.mul(factor)))
+                .collect(),
+            constant: self.constant.mul(factor),
+        }
     }
 
     pub fn negated(&self) -> Linear {
@@ -29,15 +36,25 @@ impl Linear {
     }
 
     pub fn value_at(&self, model: &[Rational]) -> Rational {
-        self.terms.iter().fold(self.constant.clone(), |sum, (variable, weight)| sum.add(&weight.mul(&model[*variable])))
+        self.terms
+            .iter()
+            .fold(self.constant.clone(), |sum, (variable, weight)| {
+                sum.add(&weight.mul(&model[*variable]))
+            })
     }
 
     pub fn plus_constant(&self, extra: &Rational) -> Linear {
-        Linear { terms: self.terms.clone(), constant: self.constant.add(extra) }
+        Linear {
+            terms: self.terms.clone(),
+            constant: self.constant.add(extra),
+        }
     }
 
     pub fn of_variable(variable: usize) -> Linear {
-        Linear { terms: BTreeMap::from([(variable, Rational::one())]), constant: Rational::zero() }
+        Linear {
+            terms: BTreeMap::from([(variable, Rational::one())]),
+            constant: Rational::zero(),
+        }
     }
 }
 
@@ -98,7 +115,13 @@ pub struct Problem<'a> {
 fn can_leave_zero(whole: &[bool], kept: &[Constraint], form: &Linear, budget: &mut Budget) -> bool {
     [form.clone(), form.negated()].into_iter().any(|side| {
         let mut constraints = kept.to_vec();
-        match tightened(&Constraint { form: side, relation: Relation::Below }, whole) {
+        match tightened(
+            &Constraint {
+                form: side,
+                relation: Relation::Below,
+            },
+            whole,
+        ) {
             Some(tight) => constraints.push(tight),
             None => return false,
         }
@@ -114,7 +137,11 @@ pub fn relaxed(problem: &Problem, budget: &mut Budget) -> Outcome {
         Some(None) => return Outcome::Unsatisfiable,
         Some(Some(reduced)) => reduced,
     };
-    if reduced.apart.iter().any(|form| form.terms.is_empty() && form.constant.is_zero()) {
+    if reduced
+        .apart
+        .iter()
+        .any(|form| form.terms.is_empty() && form.constant.is_zero())
+    {
         return Outcome::Unsatisfiable;
     }
     let mut kept = Vec::new();
@@ -133,8 +160,15 @@ pub fn relaxed(problem: &Problem, budget: &mut Budget) -> Outcome {
         Some(None) => return Outcome::Unsatisfiable,
         Some(Some(model)) => model,
     };
-    let bound: HashSet<usize> = kept.iter().flat_map(|constraint| constraint.form.terms.keys().copied()).collect();
-    let stuck = |form: &&Linear| !form.terms.is_empty() && form.terms.keys().all(|variable| bound.contains(variable)) && form.value_at(&model).is_zero();
+    let bound: HashSet<usize> = kept
+        .iter()
+        .flat_map(|constraint| constraint.form.terms.keys().copied())
+        .collect();
+    let stuck = |form: &&Linear| {
+        !form.terms.is_empty()
+            && form.terms.keys().all(|variable| bound.contains(variable))
+            && form.value_at(&model).is_zero()
+    };
     for form in reduced.apart.iter().filter(stuck) {
         if !can_leave_zero(&reduced.whole, &kept, form, budget) {
             return Outcome::Unsatisfiable;

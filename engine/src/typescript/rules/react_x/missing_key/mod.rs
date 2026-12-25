@@ -47,9 +47,15 @@ fn visit_item<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, found: &mut Vec<(Node
 /// `getIteratorCallback`.
 fn iterator_callback(call: Node) -> Option<Node> {
     let callee = unwrap(call.node("callee")?);
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && property.is("Identifier"))?;
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && property.is("Identifier"))?;
     let position = callback_position(&property.name()?)?;
-    call.list("arguments").get(position).copied().flatten().filter(|callback| FUNCTIONS.contains(&callback.kind()))
+    call.list("arguments")
+        .get(position)
+        .copied()
+        .flatten()
+        .filter(|callback| FUNCTIONS.contains(&callback.kind()))
 }
 
 /// `getNestedReturnStatements`: the returns of the callback's own body.
@@ -57,7 +63,12 @@ fn own_returns<'v>(callback: Node<'v>, body: Node<'v>) -> Vec<Node<'v>> {
     body.subtree()
         .chain(std::iter::once(body))
         .filter(|node| node.is("ReturnStatement"))
-        .filter(|node| !node.ancestors().take_while(|ancestor| *ancestor != callback && !ancestor.is("Program")).any(|ancestor| FUNCTIONS.contains(&ancestor.kind())))
+        .filter(|node| {
+            !node
+                .ancestors()
+                .take_while(|ancestor| *ancestor != callback && !ancestor.is("Program"))
+                .any(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
+        })
         .collect()
 }
 
@@ -75,7 +86,10 @@ fn visit_callback<'s>(scopes: &Scopes<'_, 's>, callback: Node<'s>, found: &mut V
 }
 
 fn is_children_to_array(context: &Context, node: Node) -> bool {
-    node.is("CallExpression") && node.node("callee").is_some_and(|callee| is_api(context, unwrap(callee), "Children.toArray"))
+    node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| is_api(context, unwrap(callee), "Children.toArray"))
 }
 
 pub fn check(context: &mut Context) {
@@ -83,11 +97,20 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes() {
         let visited = node.is("ArrayExpression") || node.is("CallExpression");
-        if !visited || std::iter::once(node).chain(node.ancestors()).any(|holder| is_children_to_array(context, holder)) {
+        if !visited
+            || std::iter::once(node)
+                .chain(node.ancestors())
+                .any(|holder| is_children_to_array(context, holder))
+        {
             continue;
         }
         if node.is("ArrayExpression") {
-            for element in node.list("elements").into_iter().flatten().filter(|element| !element.is("SpreadElement")) {
+            for element in node
+                .list("elements")
+                .into_iter()
+                .flatten()
+                .filter(|element| !element.is("SpreadElement"))
+            {
                 visit_item(scopes, element, &mut found);
             }
         } else if let Some(callback) = iterator_callback(node) {

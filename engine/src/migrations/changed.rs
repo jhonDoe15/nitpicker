@@ -35,8 +35,7 @@ fn key(version: &Version) -> String {
 }
 
 fn keeps_its_record(old: &Migration, new: &Migration) -> bool {
-    new.name == old.name
-        || matches!(old.runner, Runner::Numbered | Runner::Sqlx) && new.version == old.version
+    new.name == old.name || matches!(old.runner, Runner::Numbered | Runner::Sqlx) && new.version == old.version
 }
 
 fn first_difference(base: &str, head: &str) -> usize {
@@ -62,11 +61,7 @@ pub fn changed(base: &[Version], head: &[Version]) -> Vec<Changed> {
     let at_head = |path: &str| head.iter().find(|version| version.migration.path == path);
     let added: Vec<(&Version, String)> = head
         .iter()
-        .filter(|version| {
-            !base
-                .iter()
-                .any(|old| old.migration.path == version.migration.path)
-        })
+        .filter(|version| !base.iter().any(|old| old.migration.path == version.migration.path))
         .map(|version| (version, key(version)))
         .collect();
     base.iter()
@@ -99,7 +94,9 @@ pub fn changed(base: &[Version], head: &[Version]) -> Vec<Changed> {
             if moved.is_empty() && (removed_set || unrecorded) {
                 return None;
             }
-            let what = moved.first().map_or("deletes".to_string(), |new| format!("renames it to {}", new.path));
+            let what = moved
+                .first()
+                .map_or("deletes".to_string(), |new| format!("renames it to {}", new.path));
             Some(Changed {
                 deleted: moved.is_empty(),
                 file: path.clone(),

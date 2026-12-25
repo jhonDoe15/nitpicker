@@ -4,7 +4,9 @@ use super::values::{Rest, value};
 use super::writes::Change;
 use crate::typescript::resolve::Modules;
 use crate::typescript::row_fetches::find::Module;
-use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Class, ClassElement, Expression, Function, MethodDefinitionKind};
+use oxc_ast::ast::{
+    Argument, AssignmentTarget, CallExpression, Class, ClassElement, Expression, Function, MethodDefinitionKind,
+};
 use oxc_ast::ast::{PropertyDefinitionType, Statement};
 use oxc_ast_visit::{Visit, walk};
 use std::path::Path;
@@ -17,7 +19,13 @@ pub enum Side {
 
 /// Calls and decorators that make writes to a field the way a store is used.
 const OBSERVING: [&str; 8] = [
-    "makeAutoObservable", "makeObservable", "extendObservable", "observable", "reactive", "shallowReactive", "proxy",
+    "makeAutoObservable",
+    "makeObservable",
+    "extendObservable",
+    "observable",
+    "reactive",
+    "shallowReactive",
+    "proxy",
     "tracked",
 ];
 
@@ -27,7 +35,10 @@ fn observes(expression: &Expression) -> bool {
         Expression::Identifier(identifier) => Some(identifier.name.as_str()),
         other => other.as_member_expression().and_then(|member| {
             if observes(member.object()) {
-                return member.object().get_identifier_reference().map(|owner| owner.name.as_str());
+                return member
+                    .object()
+                    .get_identifier_reference()
+                    .map(|owner| owner.name.as_str());
             }
             member.static_property_name().and_then(|name| name.as_str())
         }),
@@ -46,23 +57,31 @@ fn is_harmless(module: Module, decorator: &Expression) -> bool {
         Expression::CallExpression(call) => return is_harmless(module, &call.callee),
         other => other.get_identifier_reference(),
     };
-    let Some((source, _)) = named.and_then(|name| module.import(name.name.as_str())) else { return false };
+    let Some((source, _)) = named.and_then(|name| module.import(name.name.as_str())) else {
+        return false;
+    };
     if DESCRIBING.contains(&source) {
         return true;
     }
     let file = Modules::shared().followed(source, Path::new(module.path));
     let text = file.and_then(|file| crate::engine::encoding::read_typescript(file).ok());
-    text.is_some_and(|text| DESCRIBING.iter().any(|package| {
-        text.contains(&format!("'{package}'")) || text.contains(&format!("\"{package}\""))
-    }))
+    text.is_some_and(|text| {
+        DESCRIBING
+            .iter()
+            .any(|package| text.contains(&format!("'{package}'")) || text.contains(&format!("\"{package}\"")))
+    })
 }
 
 /// A Svelte rune, such as `$state(0)` or `$state.raw([])`: the field is made to be written and watched.
 fn is_rune(value: &Expression) -> bool {
-    let Expression::CallExpression(call) = value.get_inner_expression() else { return false };
+    let Expression::CallExpression(call) = value.get_inner_expression() else {
+        return false;
+    };
     let callee = call.callee.get_inner_expression();
     let owner = callee.as_member_expression().map_or(callee, |member| member.object());
-    owner.get_identifier_reference().is_some_and(|name| RUNES.contains(&name.name.as_str()))
+    owner
+        .get_identifier_reference()
+        .is_some_and(|name| RUNES.contains(&name.name.as_str()))
 }
 
 fn field<'v, 'a>(value: Option<&'v Expression<'a>>) -> Member<'v, 'a> {
@@ -84,7 +103,9 @@ impl<'a> Built<'_, 'a> {
     fn of<'v>(constructor: &'v Function<'a>) -> Built<'v, 'a> {
         let mut built = Built::default();
         for statement in constructor.body.iter().flat_map(|body| &body.statements) {
-            let Statement::ExpressionStatement(statement) = statement else { continue };
+            let Statement::ExpressionStatement(statement) = statement else {
+                continue;
+            };
             if let Expression::AssignmentExpression(assignment) = &statement.expression
                 && let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
                 && matches!(member.object, Expression::ThisExpression(_))
@@ -125,7 +146,10 @@ fn declared<'v, 'a>(module: Module, class: &'v Class<'a>, side: Side, name: &str
                     && property.key.static_name().is_some_and(|key| key == name)
                     && property.r#type == PropertyDefinitionType::PropertyDefinition =>
             {
-                let harmless = property.decorators.iter().all(|each| is_harmless(module, &each.expression));
+                let harmless = property
+                    .decorators
+                    .iter()
+                    .all(|each| is_harmless(module, &each.expression));
                 found = Some(match harmless {
                     true => field(property.value.as_ref()),
                     false => Member::Guarded,
@@ -148,7 +172,11 @@ fn declared<'v, 'a>(module: Module, class: &'v Class<'a>, side: Side, name: &str
                     (each.accessibility.is_some() || each.readonly)
                         && each.pattern.get_binding_identifier().is_some_and(|id| id.name == name)
                 });
-                let assigned = Built::of(&method.value).fields.iter().find(|(field, _)| *field == name).map(|f| f.1);
+                let assigned = Built::of(&method.value)
+                    .fields
+                    .iter()
+                    .find(|(field, _)| *field == name)
+                    .map(|f| f.1);
                 if parameter || assigned.is_some() {
                     found = match assigned.is_some_and(is_rune) {
                         true => Some(Member::Guarded),
@@ -194,7 +222,10 @@ fn found(module: Module, class: &Class, side: Side, rest: Rest, at: &Key) -> Opt
             };
             exports::local(module, &parent.name, rest.depth, &mut |home, above, _| match above {
                 Declared::Class(above) if !watched(above) => {
-                    let deeper = Rest { depth: rest.depth + 1, ..rest };
+                    let deeper = Rest {
+                        depth: rest.depth + 1,
+                        ..rest
+                    };
                     found(home, above, side, deeper, at)
                 }
                 _ => None,
@@ -205,8 +236,12 @@ fn found(module: Module, class: &Class, side: Side, rest: Rest, at: &Key) -> Opt
 
 /// Whether every class this one extends is a class of the project.
 fn own(module: Module, class: &Class, depth: usize) -> bool {
-    let Some(parent) = class.heritage.as_ref().map(|heritage| &heritage.expression) else { return true };
-    let Expression::Identifier(parent) = parent.get_inner_expression() else { return false };
+    let Some(parent) = class.heritage.as_ref().map(|heritage| &heritage.expression) else {
+        return true;
+    };
+    let Expression::Identifier(parent) = parent.get_inner_expression() else {
+        return false;
+    };
     let mut answer = false;
     exports::local(module, &parent.name, depth, &mut |home, above, _| {
         if let Declared::Class(above) = above {

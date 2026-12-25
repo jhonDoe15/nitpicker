@@ -15,12 +15,53 @@ pub enum Form {
 const SYNTAX: &str = "dc.ref.syntax.error";
 const UNEXPECTED: &str = "dc.ref.unexpected.input";
 
-const PRIMITIVES: &[&str] = &["boolean", "byte", "char", "double", "float", "int", "long", "short", "void"];
+const PRIMITIVES: &[&str] = &[
+    "boolean", "byte", "char", "double", "float", "int", "long", "short", "void",
+];
 /// Words that are never a name, and the names a type may not have.
 const RESERVED: &[&str] = &[
-    "abstract", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "extends", "false", "final", "finally", "for", "goto",
-    "if", "implements", "import", "instanceof", "interface", "native", "new", "null", "package", "private", "protected", "public", "return", "static",
-    "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "true", "try", "volatile", "while",
+    "abstract",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "else",
+    "extends",
+    "false",
+    "final",
+    "finally",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "interface",
+    "native",
+    "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "true",
+    "try",
+    "volatile",
+    "while",
 ];
 const NO_TYPE: &[&str] = &["_", "assert", "enum", "permits", "record", "sealed", "var", "yield"];
 
@@ -56,15 +97,25 @@ impl Parser<'_> {
 
 /// `module/Type`, `module/` or `Type`.
 fn qualified(written: &[char]) -> Result<(), &'static str> {
-    let Some(slash) = written.iter().position(|character| *character == '/') else { return whole_type(written) };
+    let Some(slash) = written.iter().position(|character| *character == '/') else {
+        return whole_type(written);
+    };
     let module: String = written[..slash].iter().collect();
-    if module.is_empty() || module.strip_suffix('.').is_some_and(|rest| rest.split('.').all(identifier)) {
+    if module.is_empty()
+        || module
+            .strip_suffix('.')
+            .is_some_and(|rest| rest.split('.').all(identifier))
+    {
         return Err(SYNTAX);
     }
     if !module.split('.').all(identifier) {
         return Err(UNEXPECTED);
     }
-    if written[slash + 1..].is_empty() { Ok(()) } else { whole_type(&written[slash + 1..]) }
+    if written[slash + 1..].is_empty() {
+        Ok(())
+    } else {
+        whole_type(&written[slash + 1..])
+    }
 }
 
 fn check(written: &[char], form: Form) -> Result<(), &'static str> {
@@ -89,7 +140,10 @@ fn check(written: &[char], form: Form) -> Result<(), &'static str> {
         qualified(qualifier)?;
     }
     let Some(member) = member else { return Ok(()) };
-    let open = member.iter().position(|character| *character == '(').unwrap_or(member.len());
+    let open = member
+        .iter()
+        .position(|character| *character == '(')
+        .unwrap_or(member.len());
     let name: String = member[..open].iter().collect();
     if name.is_empty() || name == "_" {
         return Err(SYNTAX);
@@ -125,7 +179,10 @@ fn parameters(list: &[char]) -> Result<(), &'static str> {
         if character != ',' || (depth > 0 && at < list.len()) {
             continue;
         }
-        let mut reader = Reader { text: &list[from..at], at: 0 };
+        let mut reader = Reader {
+            text: &list[from..at],
+            at: 0,
+        };
         from = at + 1;
         reader.skip_space();
         match reader.peek() {
@@ -158,7 +215,11 @@ fn whole_type(written: &[char]) -> Result<(), &'static str> {
     if reader.peek() == Some('@') {
         return Err(reader.annotation());
     }
-    if reader.peek().is_some() { Err(UNEXPECTED) } else { Ok(()) }
+    if reader.peek().is_some() {
+        Err(UNEXPECTED)
+    } else {
+        Ok(())
+    }
 }
 
 /// Reads a type as Java writes one: a qualified name with type arguments, or a primitive, then array brackets.
@@ -197,7 +258,11 @@ impl Reader<'_> {
             self.at += 1;
             named = self.word().is_some_and(|name| identifier(&name));
         }
-        if named && self.peek().is_none() { SYNTAX } else { UNEXPECTED }
+        if named && self.peek().is_none() {
+            SYNTAX
+        } else {
+            UNEXPECTED
+        }
     }
 
     /// The code for something that is not a name where one must be: the input ending or closing early is a
@@ -219,8 +284,12 @@ impl Reader<'_> {
         if outermost && self.peek() == Some('@') {
             return Err(self.annotation());
         }
-        let Some(first) = self.word() else { return Err(self.missing(outermost)) };
-        if matches!(first.as_str(), "_" | "assert" | "enum") || (NO_TYPE.contains(&first.as_str()) && self.peek() != Some('.')) {
+        let Some(first) = self.word() else {
+            return Err(self.missing(outermost));
+        };
+        if matches!(first.as_str(), "_" | "assert" | "enum")
+            || (NO_TYPE.contains(&first.as_str()) && self.peek() != Some('.'))
+        {
             return Err(SYNTAX);
         }
         if RESERVED.contains(&first.as_str()) {
@@ -235,8 +304,12 @@ impl Reader<'_> {
                     Some('.') if self.text.get(self.at + 1) != Some(&'.') => {
                         self.at += 1;
                         match self.word() {
-                            Some(word) if matches!(word.as_str(), "this" | "super" | "class" | "new") => return Err(SYNTAX),
-                            Some(word) if RESERVED.contains(&word.as_str()) || PRIMITIVES.contains(&word.as_str()) => return Err(UNEXPECTED),
+                            Some(word) if matches!(word.as_str(), "this" | "super" | "class" | "new") => {
+                                return Err(SYNTAX);
+                            }
+                            Some(word) if RESERVED.contains(&word.as_str()) || PRIMITIVES.contains(&word.as_str()) => {
+                                return Err(UNEXPECTED);
+                            }
                             Some(_) => {}
                             None => return Err(self.missing(false)),
                         }

@@ -2,13 +2,13 @@
 //! each item with no per-item `try`/`catch` or `.catch(...)`.
 use super::item_work::{is_isolated, item_work, settles_all};
 use super::job_kinds::{Bindings, job_kind};
-use crate::typescript::rules::writes::imports::imported_bindings;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::rules::writes::imports::imported_bindings;
 use std::cell::RefCell;
 
 const RULE: &str = "no-unisolated-job-loop";
@@ -24,8 +24,13 @@ const MESSAGE: &str = concat!(
 type Found = Vec<(u32, u32, String)>;
 
 fn is_fixed_list(loop_node: Node) -> bool {
-    let Some(right) = loop_node.node("right").filter(|right| right.is("ArrayExpression")) else { return false };
-    right.list("elements").iter().all(|element| element.is_some_and(|element| element.is("Literal")))
+    let Some(right) = loop_node.node("right").filter(|right| right.is("ArrayExpression")) else {
+        return false;
+    };
+    right
+        .list("elements")
+        .iter()
+        .all(|element| element.is_some_and(|element| element.is("Literal")))
 }
 
 fn loops_in(body: Node) -> Vec<Node> {
@@ -40,14 +45,20 @@ fn loops_in(body: Node) -> Vec<Node> {
                 loops.push(node);
             }
         } else {
-            pending.extend(node.children().into_iter().filter(|child| !child.is("FunctionExpression") && !child.is("ArrowFunctionExpression")));
+            pending.extend(
+                node.children()
+                    .into_iter()
+                    .filter(|child| !child.is("FunctionExpression") && !child.is("ArrowFunctionExpression")),
+            );
         }
     }
     loops
 }
 
 fn check(types: &RefCell<Types>, state: &mut State, bindings: &Bindings, function: Node, found: &mut Found) {
-    let Some(job) = job_kind(function, bindings) else { return };
+    let Some(job) = job_kind(function, bindings) else {
+        return;
+    };
     let Some(body) = function.node("body") else { return };
     for loop_node in loops_in(body) {
         if types.borrow().refused.is_some() {
@@ -63,7 +74,9 @@ fn check(types: &RefCell<Types>, state: &mut State, bindings: &Bindings, functio
 }
 
 pub fn no_unisolated_job_loop(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let setting = context.setting(&format!("{RULE}.test-sources")).map(str::to_string);
     let mut state: State = {
         let mut borrowed = types.borrow_mut();
@@ -75,14 +88,19 @@ pub fn no_unisolated_job_loop(context: &mut Context) {
     state.with_tests(setting.as_deref());
     let mut found: Found = Vec::new();
     let bindings = imported_bindings(view.program());
-    for node in view.nodes().filter(|node| node.is("FunctionExpression") || node.is("ArrowFunctionExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("FunctionExpression") || node.is("ArrowFunctionExpression"))
+    {
         if types.borrow().refused.is_some() {
             break;
         }
         check(types, &mut state, &bindings, node, &mut found);
     }
     let refused = types.borrow().refused.is_some();
-    types.borrow_mut().put_store(if refused { state.after_refusal() } else { state });
+    types
+        .borrow_mut()
+        .put_store(if refused { state.after_refusal() } else { state });
     if refused {
         return;
     }

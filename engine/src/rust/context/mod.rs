@@ -29,12 +29,18 @@ pub struct Listed {
 
 impl Listed {
     pub fn new(path: PathBuf, shown: String) -> Listed {
-        Listed { path, shown, parsed: OnceLock::new() }
+        Listed {
+            path,
+            shown,
+            parsed: OnceLock::new(),
+        }
     }
 
     /// `None` when the file cannot be read.
     pub fn file(&self) -> Option<&SourceFile> {
-        self.parsed.get_or_init(|| engine::runner::parse(&self.path, &Rust)).as_ref()
+        self.parsed
+            .get_or_init(|| engine::runner::parse(&self.path, &Rust))
+            .as_ref()
     }
 }
 
@@ -49,7 +55,11 @@ fn package_of(listed: &Listed) -> String {
 
 fn collect(file: &SourceFile, listed: &Listed, package: &str, tests: &TestModules) -> Vec<Collected> {
     let test = tests.holds(Path::new(&file.path));
-    if test { Vec::new() } else { items::of(file, &listed.shown, package) }
+    if test {
+        Vec::new()
+    } else {
+        items::of(file, &listed.shown, package)
+    }
 }
 
 fn read(listed: &Listed, tests: &TestModules) -> Read {
@@ -58,7 +68,9 @@ fn read(listed: &Listed, tests: &TestModules) -> Read {
         let hand_back = report::fact_hand_back(&listed.shown, Reason::Unparsed, Some(detail));
         Err((hand_back, package.clone()))
     };
-    let Some(file) = listed.file() else { return lost("cannot read") };
+    let Some(file) = listed.file() else {
+        return lost("cannot read");
+    };
     if !engine::guard::within_limit(&file.tree) {
         return lost(engine::guard::TOO_DEEP);
     }
@@ -74,7 +86,11 @@ fn read(listed: &Listed, tests: &TestModules) -> Read {
 pub fn model(files: &[Listed], tests: &TestModules) -> Model {
     let read: Vec<Read> = files.par_iter().map(|listed| read(listed, tests)).collect();
     let mut collected = Vec::new();
-    let mut model = Model { units: Vec::new(), hand_backs: Vec::new(), incomplete: Default::default() };
+    let mut model = Model {
+        units: Vec::new(),
+        hand_backs: Vec::new(),
+        incomplete: Default::default(),
+    };
     for result in read {
         match result {
             Ok(found) => collected.extend(found),

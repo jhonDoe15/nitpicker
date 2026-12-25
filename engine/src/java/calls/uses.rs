@@ -30,7 +30,10 @@ struct Walk {
 }
 
 pub fn of(site: &Site, call: Node) -> (Vec<Use>, Option<Catch>) {
-    let mut walk = Walk { uses: Vec::new(), followed: Vec::new() };
+    let mut walk = Walk {
+        uses: Vec::new(),
+        followed: Vec::new(),
+    };
     walk.value(site, call);
     (walk.uses, catch(site, call))
 }
@@ -59,7 +62,11 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
         let at = site.table.members(&resolved.declaring, &resolved.method.name).first()?;
         Some(site.table.list[*at].function.file.clone())
     });
-    let others = all.iter().enumerate().filter(|(at, _)| *at != position).map(|(_, it)| values::constant(site, *it));
+    let others = all
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| *at != position)
+        .map(|(_, it)| values::constant(site, *it));
     Use::Passed {
         into: into.map_or_else(String::new, |it| text(site, it).to_string()),
         file,
@@ -79,7 +86,11 @@ impl Walk {
             "cast_expression" => self.value(site, above),
             "parenthesized_expression" => {
                 let tested = parent(above).is_some_and(|it| LOOPS.contains(&it.kind()) && is(it, "condition", above));
-                if tested { self.check(None) } else { self.value(site, above) }
+                if tested {
+                    self.check(None)
+                } else {
+                    self.value(site, above)
+                }
             }
             "expression_statement" if parent(above).is_some_and(|it| it.kind() == "switch_rule") => {
                 self.switched(site, above)
@@ -94,13 +105,17 @@ impl Walk {
             "ternary_expression" => self.value(site, above),
             "binary_expression" => self.binary(site, above, child),
             "method_invocation" if is(above, "object", child) => {
-                let name = above.field("name").map_or_else(String::new, |it| text(site, it).to_string());
+                let name = above
+                    .field("name")
+                    .map_or_else(String::new, |it| text(site, it).to_string());
                 let arguments = above.field("arguments").map(listed).unwrap_or_default();
                 let constants = arguments.into_iter().map(|it| values::constant(site, it)).collect();
                 self.uses.push(Use::Method { name, constants });
             }
             "field_access" if is(above, "object", child) && !written(above) => {
-                let name = above.field("field").map_or_else(String::new, |it| text(site, it).to_string());
+                let name = above
+                    .field("field")
+                    .map_or_else(String::new, |it| text(site, it).to_string());
                 self.uses.push(Use::Field { name });
             }
             "argument_list" => self.uses.push(passed(site, above, child)),
@@ -124,7 +139,10 @@ impl Walk {
     }
 
     fn lambda(&mut self, site: &Site, lambda: Node) {
-        let shape = site.resolver.lambda_target(lambda).and_then(|target| site.resolver.function_type(&target));
+        let shape = site
+            .resolver
+            .lambda_target(lambda)
+            .and_then(|target| site.resolver.function_type(&target));
         match shape {
             Some((_, Type::Primitive("void"))) => {}
             Some(_) => self.uses.push(Use::Returned),
@@ -191,10 +209,15 @@ impl Walk {
 
 fn substitute(site: &Site, value: Node) -> Option<Constant> {
     let shown: String = text(site, value).split_whitespace().collect();
-    let made =
-        |kinds: &[&str]| kinds.iter().any(|kind| shown.starts_with(&format!("new{kind}<")) && shown.ends_with("()"));
+    let made = |kinds: &[&str]| {
+        kinds
+            .iter()
+            .any(|kind| shown.starts_with(&format!("new{kind}<")) && shown.ends_with("()"))
+    };
     match shown.as_str() {
-        "List.of()" | "Set.of()" | "Collections.emptyList()" | "Collections.emptySet()" => Some("[]".to_string().into()),
+        "List.of()" | "Set.of()" | "Collections.emptyList()" | "Collections.emptySet()" => {
+            Some("[]".to_string().into())
+        }
         "Map.of()" | "Collections.emptyMap()" => Some("{}".to_string().into()),
         "Optional.empty()" => Some("Optional.empty".to_string().into()),
         _ if made(&["ArrayList", "LinkedList", "HashSet"]) => Some("[]".to_string().into()),
@@ -204,7 +227,10 @@ fn substitute(site: &Site, value: Node) -> Option<Constant> {
 }
 
 fn handler(site: &Site, clause: Node, only: bool) -> Catch {
-    let mut caught = Catch { only, ..Catch::default() };
+    let mut caught = Catch {
+        only,
+        ..Catch::default()
+    };
     let statements = clause.field("body").map(named_children).unwrap_or_default();
     for statement in statements.into_iter().filter(|it| !it.kind().ends_with("comment")) {
         match statement.kind() {
@@ -222,21 +248,33 @@ fn handler(site: &Site, clause: Node, only: bool) -> Catch {
 
 fn leaves(finally: Node) -> bool {
     let mut found = false;
-    walk(finally, |node| found |= matches!(node.kind(), "return_statement" | "throw_statement"));
+    walk(finally, |node| {
+        found |= matches!(node.kind(), "return_statement" | "throw_statement")
+    });
     found
 }
 
 fn handled(site: &Site, statement: Node, call: Node) -> Option<Catch> {
     let clauses = named_children(statement);
     let body = statement.field("body")?;
-    let statements: Vec<Node> = named_children(body).into_iter().filter(|it| !it.kind().ends_with("comment")).collect();
+    let statements: Vec<Node> = named_children(body)
+        .into_iter()
+        .filter(|it| !it.kind().ends_with("comment"))
+        .collect();
     let only = statements.len() == 1
         && SIMPLE.contains(&statements[0].kind())
         && statements[0].byte_range().contains(&call.start_byte());
-    let mut handlers = clauses.iter().filter(|it| it.kind() == "catch_clause").map(|it| handler(site, *it, only));
+    let mut handlers = clauses
+        .iter()
+        .filter(|it| it.kind() == "catch_clause")
+        .map(|it| handler(site, *it, only));
     let leaving = clauses.iter().any(|it| it.kind() == "finally_clause" && leaves(*it));
     let Some(mut caught) = handlers.next() else {
-        return leaving.then(|| Catch { only, other: true, ..Catch::default() });
+        return leaving.then(|| Catch {
+            only,
+            other: true,
+            ..Catch::default()
+        });
     };
     for next in handlers {
         caught.rethrows |= next.rethrows;

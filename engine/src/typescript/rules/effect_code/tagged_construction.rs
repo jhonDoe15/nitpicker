@@ -14,7 +14,8 @@ fn message(tag: &str) -> String {
 }
 
 fn is_tag_key(key: Node) -> bool {
-    (key.is("Identifier") && key.name().as_deref() == Some("_tag")) || (key.is("Literal") && key.text("value").as_deref() == Some("_tag"))
+    (key.is("Identifier") && key.name().as_deref() == Some("_tag"))
+        || (key.is("Literal") && key.text("value").as_deref() == Some("_tag"))
 }
 
 /// The first non-computed `_tag` property whose value is a string literal, and that string.
@@ -29,12 +30,19 @@ fn literal_tag(object: Node) -> Option<(Node, String)> {
 }
 
 fn is_match_pattern(node: Node) -> bool {
-    let holder = node.ancestors().find(|ancestor| !PATTERN_PARTS.contains(&ancestor.kind()));
-    holder.filter(|holder| holder.is("CallExpression")).and_then(static_callee).is_some_and(|(owner, _)| owner == "Match")
+    let holder = node
+        .ancestors()
+        .find(|ancestor| !PATTERN_PARTS.contains(&ancestor.kind()));
+    holder
+        .filter(|holder| holder.is("CallExpression"))
+        .and_then(static_callee)
+        .is_some_and(|(owner, _)| owner == "Match")
 }
 
 pub fn check(context: &mut Context) {
-    let Some(program) = effect_program(context, RULE) else { return };
+    let Some(program) = effect_program(context, RULE) else {
+        return;
+    };
     let mut found = Vec::new();
     for node in program.subtree().filter(|node| node.is("ObjectExpression")) {
         if let Some((property, tag)) = literal_tag(node).filter(|_| !is_match_pattern(node)) {

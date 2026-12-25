@@ -49,8 +49,16 @@ impl Parser {
         let c = self.raw();
         self.at += 1;
         let inside = place != Place::Sequence;
-        let boundary = |parser: &Parser| if inside { parser.unsupported(start) } else { Ok(Escaped::Other(Node::Width(0, 0))) };
-        let Some(letter) = char::from_u32(c) else { return Ok(Escaped::Char(c)) };
+        let boundary = |parser: &Parser| {
+            if inside {
+                parser.unsupported(start)
+            } else {
+                Ok(Escaped::Other(Node::Width(0, 0)))
+            }
+        };
+        let Some(letter) = char::from_u32(c) else {
+            return Ok(Escaped::Char(c));
+        };
         match letter {
             '0' => self.octal(),
             '1'..='9' if inside => self.unsupported(start),
@@ -130,7 +138,9 @@ impl Parser {
     }
 
     fn octal(&mut self) -> Parsed<Escaped> {
-        let Some(first) = octal(self.peek()) else { return fail("Illegal octal escape sequence", self.at) };
+        let Some(first) = octal(self.peek()) else {
+            return fail("Illegal octal escape sequence", self.at);
+        };
         self.at += 1;
         let mut value = first;
         if let Some(second) = octal(self.peek()) {
@@ -175,7 +185,10 @@ impl Parser {
                 return fail("Unclosed character name escape sequence", self.at - 1);
             }
         };
-        let name: String = self.text[open + 1..close].iter().map(|c| char::from_u32(*c).unwrap_or('\u{fffd}')).collect();
+        let name: String = self.text[open + 1..close]
+            .iter()
+            .map(|c| char::from_u32(*c).unwrap_or('\u{fffd}'))
+            .collect();
         // Character.codePointOf trims, upper-cases and looks the name up; the table is complete for the JDKs it was
         // probed on, so a well-formed name missing from it is only reported there.
         let key = name.trim_matches(|c: char| c <= ' ').to_uppercase();
@@ -185,7 +198,9 @@ impl Parser {
         if super::names::character_by_rule(&key) {
             return Err(Failure::Unknown);
         }
-        let never = key.is_empty() || key.contains("  ") || key.chars().any(|c| !c.is_ascii_alphanumeric() && !" -()".contains(c));
+        let never = key.is_empty()
+            || key.contains("  ")
+            || key.chars().any(|c| !c.is_ascii_alphanumeric() && !" -()".contains(c));
         if never || (17..=21).contains(&self.jdk) {
             return fail(format!("Unknown character name [{name}]"), close);
         }
@@ -195,12 +210,16 @@ impl Parser {
     fn unicode(&mut self) -> Parsed<Escaped> {
         let mut value = 0;
         for _ in 0..4 {
-            let Some(digit) = hex(self.peek()) else { return fail("Illegal Unicode escape sequence", self.at) };
+            let Some(digit) = hex(self.peek()) else {
+                return fail("Illegal Unicode escape sequence", self.at);
+            };
             value = value * 16 + digit;
             self.at += 1;
         }
         if (0xd800..0xdc00).contains(&value) && is(self.raw(), '\\') && is(self.raw_at(self.at + 1), 'u') {
-            let low = (2..6).try_fold(0, |sum, offset| hex(self.raw_at(self.at + offset)).map(|digit| sum * 16 + digit));
+            let low = (2..6).try_fold(0, |sum, offset| {
+                hex(self.raw_at(self.at + offset)).map(|digit| sum * 16 + digit)
+            });
             if let Some(low) = low.filter(|low| (0xdc00..0xe000).contains(low)) {
                 self.at += 6;
                 return Ok(Escaped::Char(0x10000 + ((value - 0xd800) << 10) + (low - 0xdc00)));
@@ -213,7 +232,9 @@ impl Parser {
         let first = self.peek();
         if let Some(high) = hex(first) {
             self.at += 1;
-            let Some(low) = hex(self.peek()) else { return fail("Illegal hexadecimal escape sequence", self.at) };
+            let Some(low) = hex(self.peek()) else {
+                return fail("Illegal hexadecimal escape sequence", self.at);
+            };
             self.at += 1;
             return Ok(Escaped::Char(high * 16 + low));
         }
@@ -260,6 +281,7 @@ impl Parser {
             vec![c]
         };
         let name: String = name.iter().map(|c| char::from_u32(*c).unwrap_or('\u{fffd}')).collect();
-        super::names::property(&name, self.jdk, self.flags & super::UNICODE_CHARACTER_CLASS != 0).map_err(|description| Failure::Syntax(description, self.at as i64 - 1))
+        super::names::property(&name, self.jdk, self.flags & super::UNICODE_CHARACTER_CLASS != 0)
+            .map_err(|description| Failure::Syntax(description, self.at as i64 - 1))
     }
 }

@@ -40,12 +40,29 @@ fn byte_shifts_and_byte_masks_are_not_magic() {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.contains("MagicNumber")))
+        .filter(|finding| {
+            finding["rule"]
+                .as_str()
+                .is_some_and(|rule| rule.contains("MagicNumber"))
+        })
         .map(|finding| {
-            let literal = finding["message"].as_str().and_then(|message| message.split('\'').nth(1));
+            let literal = finding["message"]
+                .as_str()
+                .and_then(|message| message.split('\'').nth(1));
             (finding["line"].as_u64().expect("line"), literal.expect("literal"))
         })
         .collect();
-    let expected = [(7, "7"), (7, "0x3F"), (7, "0xFF"), (7, "4096"), (7, "12"), (7, "8"), (8, "16")];
-    assert_eq!(found, [&expected[..], &[(9, "0xFF"), (10, "5000"), (12, "8"), (13, "0xF0")]].concat());
+    let expected = [
+        (7, "7"),
+        (7, "0x3F"),
+        (7, "0xFF"),
+        (7, "4096"),
+        (7, "12"),
+        (7, "8"),
+        (8, "16"),
+    ];
+    assert_eq!(
+        found,
+        [&expected[..], &[(9, "0xFF"), (10, "5000"), (12, "8"), (13, "0xF0")]].concat()
+    );
 }

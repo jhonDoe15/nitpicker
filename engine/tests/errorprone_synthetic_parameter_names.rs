@@ -38,32 +38,56 @@ fn rows(javac_flag: &str, synthetic: bool) -> Vec<(u64, String)> {
     }
     std::fs::write(library.join("Range.java"), LIBRARY).expect("library");
     std::fs::write(sources.join("Uses.java"), USES).expect("uses");
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
     let mut compile = Command::new(javac);
-    compile.arg(javac_flag).arg("-d").arg(&classes).arg(library.join("Range.java")).env_remove("JAVA_TOOL_OPTIONS");
+    compile
+        .arg(javac_flag)
+        .arg("-d")
+        .arg(&classes)
+        .arg(library.join("Range.java"))
+        .env_remove("JAVA_TOOL_OPTIONS");
     assert!(compile.status().expect("javac runs").success());
     let out = dir.join("out.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&sources).args(["--rules", "_ErrorProne", "--classpath"]).arg(&classes).arg("--out").arg(&out);
+    command
+        .arg(&sources)
+        .args(["--rules", "_ErrorProne", "--classpath"])
+        .arg(&classes)
+        .arg("--out")
+        .arg(&out);
     command.args(["--errorprone-only", CHECKS]);
     if synthetic {
         command.arg("--synthetic-parameter-names");
     }
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let findings = report["findings"].as_array().expect("findings").iter();
-    let mut found: Vec<(u64, String)> =
-        findings.map(|row| (row["line"].as_u64().expect("line"), row["rule"].as_str().expect("rule").to_string())).collect();
+    let mut found: Vec<(u64, String)> = findings
+        .map(|row| {
+            (
+                row["line"].as_u64().expect("line"),
+                row["rule"].as_str().expect("rule").to_string(),
+            )
+        })
+        .collect();
     found.sort();
     found
 }
 
 fn named() -> Vec<(u64, String)> {
-    [(7, "ParameterComment"), (8, "ParameterName"), (8, "ParameterName"), (9, "ArgumentSelectionDefectChecker")]
-        .iter()
-        .map(|(line, rule)| (*line, (*rule).to_string()))
-        .collect()
+    [
+        (7, "ParameterComment"),
+        (8, "ParameterName"),
+        (8, "ParameterName"),
+        (9, "ArgumentSelectionDefectChecker"),
+    ]
+    .iter()
+    .map(|(line, rule)| (*line, (*rule).to_string()))
+    .collect()
 }
 
 #[test]

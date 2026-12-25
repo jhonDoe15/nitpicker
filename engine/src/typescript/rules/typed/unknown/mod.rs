@@ -9,8 +9,16 @@ use std::rc::Rc;
 const CAUGHT_ERROR_NAMES: [&str; 2] = ["cause", "error"];
 
 fn is_caught_error_property(table: &NodeTable, node: u32) -> bool {
-    let Some(parent) = table.parent(node).filter(|parent| table.kind(*parent) == kind::PROPERTY_SIGNATURE) else { return false };
-    table.child(parent, "type") == Some(node) && table.child(parent, "name").is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&table.node_text(name)))
+    let Some(parent) = table
+        .parent(node)
+        .filter(|parent| table.kind(*parent) == kind::PROPERTY_SIGNATURE)
+    else {
+        return false;
+    };
+    table.child(parent, "type") == Some(node)
+        && table
+            .child(parent, "name")
+            .is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&table.node_text(name)))
 }
 
 impl Types {
@@ -22,7 +30,9 @@ impl Types {
         let resolved = self.session.resolved(symbol);
         let symbol = self.answered(resolved.map(Some)).flatten()?;
         for declaration in &symbol.declarations {
-            let Some((index, declared, path)) = parse_handle(declaration) else { continue };
+            let Some((index, declared, path)) = parse_handle(declaration) else {
+                continue;
+            };
             if declared != kind::TYPE_ALIAS_DECLARATION {
                 continue;
             }
@@ -45,8 +55,12 @@ impl Types {
 
     /// `importedAliasHasUnknown` for a type name of the file being linted, by its kind and extent there.
     pub fn alias_has_unknown(&mut self, name_kind: u32, start: u32, end: u32) -> bool {
-        let Some(name) = self.handle_at(Some(name_kind), start, end) else { return false };
-        let Some(root) = self.alias_type(&name) else { return false };
+        let Some(name) = self.handle_at(Some(name_kind), start, end) else {
+            return false;
+        };
+        let Some(root) = self.alias_type(&name) else {
+            return false;
+        };
         let key = format!("unknown-alias:{root}");
         if let Some(known) = self.kept.get(&key) {
             return *known;
@@ -65,12 +79,19 @@ impl Types {
             if !seen.insert(current.clone()) {
                 continue;
             }
-            let Some((index, _, path)) = parse_handle(&current) else { continue };
-            let Some(table): Option<Rc<NodeTable>> = self.table_of(path) else { continue };
+            let Some((index, _, path)) = parse_handle(&current) else {
+                continue;
+            };
+            let Some(table): Option<Rc<NodeTable>> = self.table_of(path) else {
+                continue;
+            };
             if table.kind(index) == kind::UNKNOWN_KEYWORD && !is_caught_error_property(&table, index) {
                 return true;
             }
-            for child in table.children(index).filter(|child| table.kind(*child) != kind::TYPE_PARAMETER) {
+            for child in table
+                .children(index)
+                .filter(|child| table.kind(*child) != kind::TYPE_PARAMETER)
+            {
                 pending.push(table.handle(child, path));
             }
             if table.kind(index) == kind::TYPE_REFERENCE

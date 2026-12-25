@@ -56,7 +56,11 @@ mod tests {
         let sum = math(Step::Add, amount.clone(), points.clone());
         assert_eq!(changed(&sum, &is_stored), Some(7));
         assert_eq!(changed(&Value::any([Value::Int(0), sum]), &is_stored), Some(7));
-        let average = math(Step::Add, math(Step::Scale, points.clone(), Value::Int(3)), amount.clone());
+        let average = math(
+            Step::Add,
+            math(Step::Scale, points.clone(), Value::Int(3)),
+            amount.clone(),
+        );
         assert_eq!(changed(&math(Step::Scale, average, Value::Int(4)), &is_stored), Some(7));
         assert_eq!(changed(&math(Step::Subtract, points, amount), &is_stored), Some(7));
     }
@@ -64,7 +68,10 @@ mod tests {
     #[test]
     fn a_switch_a_share_and_a_best_score_are_no_sums() {
         let points = Value::Row(0).field("points");
-        assert_eq!(changed(&math(Step::Subtract, Value::Int(1), points.clone()), &is_stored), None);
+        assert_eq!(
+            changed(&math(Step::Subtract, Value::Int(1), points.clone()), &is_stored),
+            None
+        );
         let share = math(Step::Scale, points.clone(), Value::Parameter(1));
         assert_eq!(changed(&share, &is_stored), None);
         assert_eq!(changed(&math(Step::Add, points.clone(), share), &is_stored), None);

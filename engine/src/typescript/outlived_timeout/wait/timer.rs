@@ -26,7 +26,11 @@ impl<'w> Settlers<'w> {
     pub fn of(made: At<'w>) -> Option<Settlers<'w>> {
         let executor = made.argument(0).filter(|executor| executor.is_function())?;
         let mut names = executor.parameters().into_iter().map(At::bound);
-        Some(Settlers { executor, resolve: names.next().flatten(), reject: names.next().flatten() })
+        Some(Settlers {
+            executor,
+            resolve: names.next().flatten(),
+            reject: names.next().flatten(),
+        })
     }
 
     /// How a piece of code settles the promise: `reject(..)`, `resolve(value)`, or one of the two handed on.
@@ -37,13 +41,19 @@ impl<'w> Settlers<'w> {
         }
         let resolved = used(self.resolve)?;
         let call = resolved.up();
-        Some(State::Gives((call.callee() == Some(resolved)).then(|| call.argument(0)).flatten()))
+        Some(State::Gives(
+            (call.callee() == Some(resolved)).then(|| call.argument(0)).flatten(),
+        ))
     }
 
     /// The timers in the executor that settle the promise.
     pub fn timers(&self) -> Vec<Timer<'w>> {
         let mut found = Vec::new();
-        for call in self.executor.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_))) {
+        for call in self
+            .executor
+            .all()
+            .filter(|at| matches!(at.kind(), AstKind::CallExpression(_)))
+        {
             let (state, limit) = match call.called() {
                 "setTimeout" => (call.argument(0).and_then(|run| self.settled_by(run)), call.argument(1)),
                 "addEventListener" if call.argument(0).is_some_and(|event| event.text().contains("abort")) => {
@@ -53,7 +63,11 @@ impl<'w> Settlers<'w> {
             };
             let run = call.argument(usize::from(limit.is_none()));
             if let Some(state) = state.filter(|_| !run.is_some_and(|run| self.starts_work(run))) {
-                found.push(Timer { limit, state, regions: run.filter(|run| run.is_function()).into_iter().collect() });
+                found.push(Timer {
+                    limit,
+                    state,
+                    regions: run.filter(|run| run.is_function()).into_iter().collect(),
+                });
             }
         }
         found
@@ -73,13 +87,17 @@ impl<'w> Settlers<'w> {
             }),
         }
         };
-        resolve.uses().into_iter().filter(|used| run.is_function() && run.holds(*used)).any(|used| {
-            let call = used.up();
-            match call.callee() == Some(used) {
-                true => call.argument(0).is_some_and(is_awaited),
-                false => call.called() == "then",
-            }
-        })
+        resolve
+            .uses()
+            .into_iter()
+            .filter(|used| run.is_function() && run.holds(*used))
+            .any(|used| {
+                let call = used.up();
+                match call.callee() == Some(used) {
+                    true => call.argument(0).is_some_and(is_awaited),
+                    false => call.called() == "then",
+                }
+            })
     }
 
     fn settled_by(&self, run: At<'w>) -> Option<State<'w>> {
@@ -118,11 +136,18 @@ impl<'w> World<'w> {
     /// `sleep(ms).then(() => 'late')`.
     fn chained(&self, call: At<'w>) -> Option<Timer<'w>> {
         let (object, name) = call.callee()?.member()?;
-        let timer = matches!(name, "then" | "catch" | "finally").then(|| self.timer(object)).flatten()?;
+        let timer = matches!(name, "then" | "catch" | "finally")
+            .then(|| self.timer(object))
+            .flatten()?;
         let run = call.argument(0).filter(|_| name == "then")?;
-        let Value::Code(function) = self.value(run) else { return None };
+        let Value::Code(function) = self.value(run) else {
+            return None;
+        };
         let throws = function.own().any(|at| matches!(at.kind(), AstKind::ThrowStatement(_)))
-            || self.returned(function).iter().any(|value| value.text().starts_with("Promise.reject"));
+            || self
+                .returned(function)
+                .iter()
+                .any(|value| value.text().starts_with("Promise.reject"));
         let given = self.returned(function).into_iter().next();
         Some(Timer {
             state: if throws { State::Throws } else { State::Gives(given) },
@@ -137,14 +162,22 @@ impl<'w> World<'w> {
                 let package = package.trim_start_matches("node:");
                 let is_sleep = SLEEPS.contains(&package) && matches!(path.as_str(), "default" | "setTimeout" | "");
                 let state = State::Gives(call.argument(1));
-                is_sleep.then(|| Timer { limit: call.argument(0), state, regions: Vec::new() })
+                is_sleep.then(|| Timer {
+                    limit: call.argument(0),
+                    state,
+                    regions: Vec::new(),
+                })
             }
-            Callee::Global(name) if name == "Bun.sleep" => {
-                Some(Timer { limit: call.argument(0), state: State::Gives(None), regions: Vec::new() })
-            }
+            Callee::Global(name) if name == "Bun.sleep" => Some(Timer {
+                limit: call.argument(0),
+                state: State::Gives(None),
+                regions: Vec::new(),
+            }),
             Callee::Own(function) => {
                 let timer = self.timer_of(function)?;
-                let limit = timer.limit.map(|limit| self.passed(limit, call, function).unwrap_or(limit));
+                let limit = timer
+                    .limit
+                    .map(|limit| self.passed(limit, call, function).unwrap_or(limit));
                 Some(Timer { limit, ..timer })
             }
             _ => None,
@@ -174,9 +207,16 @@ impl<'w> World<'w> {
             AstKind::AwaitExpression(it) => Some(at.to(&it.argument)),
             _ => None,
         });
-        let timer = waits.next().and_then(|first| self.timer(first)).filter(|_| waits.next().is_none())?;
+        let timer = waits
+            .next()
+            .and_then(|first| self.timer(first))
+            .filter(|_| waits.next().is_none())?;
         let throws = function.own().any(|at| matches!(at.kind(), AstKind::ThrowStatement(_)));
-        let state = if throws { State::Throws } else { State::Gives(returned.first().copied()) };
+        let state = if throws {
+            State::Throws
+        } else {
+            State::Gives(returned.first().copied())
+        };
         Some(Timer { state, ..timer })
     }
 }

@@ -28,7 +28,8 @@ fn lines(case: &str, files: &[(&str, &str)], classes: Option<&Path>) -> Vec<(Str
         command.arg("--classpath").arg(classes);
     }
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(String, String, u64)> = report["findings"]
         .as_array()
@@ -36,8 +37,18 @@ fn lines(case: &str, files: &[(&str, &str)], classes: Option<&Path>) -> Vec<(Str
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("NP_")))
         .map(|finding| {
-            let file = finding["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string();
-            (file, finding["rule"].as_str().unwrap_or_default().to_string(), finding["line"].as_u64().expect("line"))
+            let file = finding["file"]
+                .as_str()
+                .unwrap_or_default()
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            (
+                file,
+                finding["rule"].as_str().unwrap_or_default().to_string(),
+                finding["line"].as_u64().expect("line"),
+            )
         })
         .collect();
     found.sort();
@@ -145,7 +156,13 @@ class Loud extends Guards {
 #[test]
 fn a_call_to_a_method_of_the_run_that_only_throws_ends_the_path() {
     let found = lines("run", &[("demo/Guards.java", GUARDS), ("demo/Uses.java", USES)], None);
-    assert_eq!(found, vec![some_path("Uses.java", 42), ("Uses.java".to_string(), "NP_NULL_PARAM_DEREF".to_string(), 60)]);
+    assert_eq!(
+        found,
+        vec![
+            some_path("Uses.java", 42),
+            ("Uses.java".to_string(), "NP_NULL_PARAM_DEREF".to_string(), 60)
+        ]
+    );
 }
 
 const GATE: &str = "package orchard;
@@ -263,8 +280,24 @@ class Sterner extends Stern {
 /// beside the receiver's type (`Fence`) or one that throws too (`Sterner`) leaves the path ended.
 #[test]
 fn a_call_that_may_run_an_override_that_returns_does_not_end_the_path() {
-    let found = lines("overrides", &[("orchard/Gate.java", GATE), ("orchard/Post.java", POST), ("orchard/Root.java", ROOT)], None);
-    assert_eq!(found, vec![some_path("Gate.java", 12), some_path("Gate.java", 28), some_path("Gate.java", 35), some_path("Root.java", 12)]);
+    let found = lines(
+        "overrides",
+        &[
+            ("orchard/Gate.java", GATE),
+            ("orchard/Post.java", POST),
+            ("orchard/Root.java", ROOT),
+        ],
+        None,
+    );
+    assert_eq!(
+        found,
+        vec![
+            some_path("Gate.java", 12),
+            some_path("Gate.java", 28),
+            some_path("Gate.java", 35),
+            some_path("Root.java", 12)
+        ]
+    );
 }
 
 const HAULER: &str = "package quarry;
@@ -584,8 +617,20 @@ class Mix {
 /// (`LooseLatch.deny` asked through `OpenLoose`, `Relay.relay`, `Firm.deny`).
 #[test]
 fn a_super_call_runs_only_the_method_it_names() {
-    let found = lines("supers", &[("berth/Latch.java", LATCH), ("berth/Mid.java", MID_LATCH)], None);
-    assert_eq!(found, vec![some_path("Latch.java", 26), some_path("Latch.java", 72), some_path("Mid.java", 28), some_path("Mid.java", 44)]);
+    let found = lines(
+        "supers",
+        &[("berth/Latch.java", LATCH), ("berth/Mid.java", MID_LATCH)],
+        None,
+    );
+    assert_eq!(
+        found,
+        vec![
+            some_path("Latch.java", 26),
+            some_path("Latch.java", 72),
+            some_path("Mid.java", 28),
+            some_path("Mid.java", 44)
+        ]
+    );
 }
 
 /// SpotBugs 4.9.8 passes a halt on only from a static method that calls a static method (`Guards.failAgain` in the
@@ -593,7 +638,15 @@ fn a_super_call_runs_only_the_method_it_names() {
 /// or that only calls a static one, is taken to return, and so is a static method that only calls an instance one.
 #[test]
 fn only_a_static_method_that_calls_a_static_method_passes_a_halt_on() {
-    let found = lines("relays", &[("berth/Latch.java", LATCH), ("berth/Stiff.java", STIFF), ("berth/Mix.java", MIX)], None);
+    let found = lines(
+        "relays",
+        &[
+            ("berth/Latch.java", LATCH),
+            ("berth/Stiff.java", STIFF),
+            ("berth/Mix.java", MIX),
+        ],
+        None,
+    );
     let relayed = [
         ("Stiff.java", 12),
         ("Stiff.java", 25),
@@ -679,9 +732,16 @@ fn library(case: &str, files: &[(&str, &str)]) -> PathBuf {
     let sources = unique(&format!("{case}-library-sources"));
     write(&sources, files);
     let classes = unique(&format!("{case}-library-classes"));
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
     let listed: Vec<PathBuf> = files.iter().map(|(name, _)| sources.join(name)).collect();
-    let compiled = Command::new(javac).arg("-d").arg(&classes).args(&listed).env_remove("JAVA_TOOL_OPTIONS").status();
+    let compiled = Command::new(javac)
+        .arg("-d")
+        .arg(&classes)
+        .args(&listed)
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status();
     assert!(compiled.expect("javac runs").success());
     let _ = std::fs::remove_dir_all(&sources);
     classes

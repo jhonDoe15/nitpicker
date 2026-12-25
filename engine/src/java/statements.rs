@@ -1,9 +1,9 @@
 //! Statement and declaration shape checks from google_checks.xml.
-use crate::engine::source::Up;
-use crate::java::fields::Fields;
 use super::helpers::{declarators, modifiers, report};
+use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
+use crate::java::fields::Fields;
 use tree_sitter::Node;
 
 struct Simple {
@@ -29,7 +29,13 @@ fn need_braces(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         let braced = body.is_some_and(|b| b.kind() == "block" || (else_if && b.kind() == "if_statement"));
         if !braced {
             if let Some(at) = keyword(node, word) {
-                report(out, file, at, "NeedBraces", format!("'{word}' construct must use '{{}}'s."));
+                report(
+                    out,
+                    file,
+                    at,
+                    "NeedBraces",
+                    format!("'{word}' construct must use '{{}}'s."),
+                );
             }
         }
     };
@@ -48,8 +54,15 @@ fn need_braces(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
 }
 
 const STATEMENT_PARENTS: &[&str] = &[
-    "block", "constructor_body", "switch_block_statement_group", "if_statement", "while_statement",
-    "for_statement", "enhanced_for_statement", "do_statement", "labeled_statement",
+    "block",
+    "constructor_body",
+    "switch_block_statement_group",
+    "if_statement",
+    "while_statement",
+    "for_statement",
+    "enhanced_for_statement",
+    "do_statement",
+    "labeled_statement",
 ];
 
 fn missing_switch_default(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
@@ -75,10 +88,21 @@ fn missing_switch_default(file: &SourceFile, node: Node, out: &mut Vec<Finding>)
         let parts = children(inner);
         has_default = has_default || parts.iter().any(|part| part.kind() == "default");
         special = special
-            || parts.iter().any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern" | "null_literal"));
+            || parts.iter().any(|part| {
+                matches!(
+                    part.kind(),
+                    "pattern" | "type_pattern" | "record_pattern" | "null_literal"
+                )
+            });
     });
     if !has_default && !special {
-        report(out, file, node, "MissingSwitchDefault", "switch without \"default\" clause.".to_string());
+        report(
+            out,
+            file,
+            node,
+            "MissingSwitchDefault",
+            "switch without \"default\" clause.".to_string(),
+        );
     }
 }
 
@@ -93,18 +117,35 @@ fn upper_ell(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
 }
 
 fn array_type_style(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
-    let holder = matches!(node.kind(), "variable_declarator" | "formal_parameter" | "method_declaration" | "resource"
-        | "enhanced_for_statement" | "catch_formal_parameter" | "annotation_type_element_declaration");
+    let holder = matches!(
+        node.kind(),
+        "variable_declarator"
+            | "formal_parameter"
+            | "method_declaration"
+            | "resource"
+            | "enhanced_for_statement"
+            | "catch_formal_parameter"
+            | "annotation_type_element_declaration"
+    );
     if !holder {
         return;
     }
     if let Some(dimensions) = node.field("dimensions") {
-        report(out, file, dimensions, "ArrayTypeStyle", "Array brackets at illegal position.".to_string());
+        report(
+            out,
+            file,
+            dimensions,
+            "ArrayTypeStyle",
+            "Array brackets at illegal position.".to_string(),
+        );
     }
 }
 
 fn multiple_variable_declarations(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
-    if !matches!(node.kind(), "field_declaration" | "local_variable_declaration" | "constant_declaration") {
+    if !matches!(
+        node.kind(),
+        "field_declaration" | "local_variable_declaration" | "constant_declaration"
+    ) {
         return;
     }
     let in_for = node.up().is_some_and(|p| p.kind() == "for_statement");
@@ -129,13 +170,20 @@ fn avoid_star_import(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
             .map(|child| file.text_of(child))
             .unwrap_or_default();
         let message = format!("Using the '.*' form of import should be avoided - {name}.*.");
-        let dot = children(node).into_iter().rev().find(|child| child.kind() == ".").unwrap_or(node);
+        let dot = children(node)
+            .into_iter()
+            .rev()
+            .find(|child| child.kind() == ".")
+            .unwrap_or(node);
         report(out, file, dot, "AvoidStarImport", message);
     }
 }
 
 const TOP_LEVEL: &[&str] = &[
-    "class_declaration", "interface_declaration", "enum_declaration", "record_declaration",
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
     "annotation_type_declaration",
 ];
 
@@ -143,7 +191,10 @@ fn one_top_level_class(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     if node.kind() != "program" {
         return;
     }
-    let types: Vec<Node> = children(node).into_iter().filter(|child| TOP_LEVEL.contains(&child.kind())).collect();
+    let types: Vec<Node> = children(node)
+        .into_iter()
+        .filter(|child| TOP_LEVEL.contains(&child.kind()))
+        .collect();
     let public = |declaration: &Node| super::helpers::has_modifier(*declaration, "public");
     let any_public = types.iter().any(public);
     let mut rest: Vec<&Node> = types.iter().filter(|declaration| !public(declaration)).collect();
@@ -164,20 +215,44 @@ fn no_finalizer(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     let named = node.field("name").is_some_and(|n| file.text_of(n) == "finalize");
     let empty = node.field("parameters").is_some_and(|p| p.named_child_count() == 0);
     if named && empty {
-        report(out, file, node, "NoFinalizer", "Avoid using finalizer method.".to_string());
+        report(
+            out,
+            file,
+            node,
+            "NoFinalizer",
+            "Avoid using finalizer method.".to_string(),
+        );
     }
 }
 
 const JLS_ORDER: &[&str] = &[
-    "public", "protected", "private", "abstract", "default", "static", "sealed", "non-sealed", "final",
-    "transient", "volatile", "synchronized", "native", "strictfp",
+    "public",
+    "protected",
+    "private",
+    "abstract",
+    "default",
+    "static",
+    "sealed",
+    "non-sealed",
+    "final",
+    "transient",
+    "volatile",
+    "synchronized",
+    "native",
+    "strictfp",
 ];
 
 fn annotation_on_type(list: Node) -> bool {
     let Some(owner) = list.up() else { return false };
     match owner.kind() {
-        "field_declaration" | "local_variable_declaration" | "constant_declaration" | "formal_parameter"
-        | "spread_parameter" | "constructor_declaration" | "resource" | "enhanced_for_statement"
+        "field_declaration"
+        | "local_variable_declaration"
+        | "constant_declaration"
+        | "formal_parameter"
+        | "spread_parameter"
+        | "constructor_declaration"
+        | "resource"
+        | "enhanced_for_statement"
         | "catch_formal_parameter" => true,
         "method_declaration" => owner.field("type").is_some_and(|t| t.kind() != "void_type"),
         _ => false,
@@ -189,7 +264,10 @@ fn modifier_order(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         return;
     }
     let annotation = |part: &Node| matches!(part.kind(), "marker_annotation" | "annotation");
-    let parts: Vec<Node> = children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let parts: Vec<Node> = children(node)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     let mut rest = parts.iter().skip_while(|part| annotation(part)).peekable();
     let mut index = 0;
     while let Some(part) = rest.next() {

@@ -29,7 +29,9 @@ pub struct Inbox {
 }
 
 fn now_ms() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis())
 }
 
 /// Writes `text` to `path` whole: to `<path>.part` first, then renamed.
@@ -47,7 +49,8 @@ impl Inbox {
         let beat = move || write_whole(&alive, &now_ms().to_string());
         beat().map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
         let session = json!({ "pid": std::process::id(), "fingerprint": crate::engine::settings::fingerprint() });
-        write_whole(&folder.join(SESSION), &session.to_string()).map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
+        write_whole(&folder.join(SESSION), &session.to_string())
+            .map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
         let (flag, alive) = (beating.clone(), folder.join(ALIVE));
         std::thread::spawn(move || {
             while flag.load(Ordering::Relaxed) {
@@ -57,21 +60,37 @@ impl Inbox {
                 }
             }
         });
-        Ok(Inbox { folder: folder.to_path_buf(), beating })
+        Ok(Inbox {
+            folder: folder.to_path_buf(),
+            beating,
+        })
     }
 
     /// Claims the requests that arrived, by kind (the place of their suffix in `suffixes`) and oldest first: their
     /// kinds, their ids and the paths they are read from now.
     pub fn take(&self, suffixes: &[&str]) -> Vec<(usize, String, PathBuf)> {
-        let Ok(listed) = std::fs::read_dir(&self.folder) else { return Vec::new() };
+        let Ok(listed) = std::fs::read_dir(&self.folder) else {
+            return Vec::new();
+        };
         let mut found: Vec<(usize, SystemTime, String, PathBuf)> = listed
             .flatten()
             .filter_map(|entry| {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let of = |suffix: &&str| name.strip_suffix(suffix)?.strip_suffix('.');
-                let (kind, id) = suffixes.iter().enumerate().find_map(|(kind, suffix)| Some((kind, of(suffix)?)))?;
+                let (kind, id) = suffixes
+                    .iter()
+                    .enumerate()
+                    .find_map(|(kind, suffix)| Some((kind, of(suffix)?)))?;
                 let id = id.to_string();
-                Some((kind, entry.metadata().and_then(|metadata| metadata.modified()).unwrap_or(UNIX_EPOCH), id, entry.path()))
+                Some((
+                    kind,
+                    entry
+                        .metadata()
+                        .and_then(|metadata| metadata.modified())
+                        .unwrap_or(UNIX_EPOCH),
+                    id,
+                    entry.path(),
+                ))
             })
             .collect();
         found.sort();
@@ -126,12 +145,18 @@ fn usable(folder: &Path) -> Result<(), String> {
 
 /// Whether the session's heartbeat is fresh and, where the system shows processes as folders, its process exists.
 fn alive(folder: &Path, pid: Option<u64>) -> Result<(), String> {
-    let beat = std::fs::read_to_string(folder.join(ALIVE)).ok().and_then(|text| text.trim().parse::<u128>().ok());
+    let beat = std::fs::read_to_string(folder.join(ALIVE))
+        .ok()
+        .and_then(|text| text.trim().parse::<u128>().ok());
     let shown = Path::new("/proc/self").is_dir();
     let running = shown && pid.is_some_and(|pid| Path::new(&format!("/proc/{pid}")).exists());
     let stale = if running { STALE_RUNNING } else { STALE };
     let fresh = beat.is_some_and(|beat| now_ms().saturating_sub(beat) < stale.as_millis());
-    if fresh && (running || !shown) { Ok(()) } else { Err("the session ended".into()) }
+    if fresh && (running || !shown) {
+        Ok(())
+    } else {
+        Err("the session ended".into())
+    }
 }
 
 /// Hands `request` to the session in `folder` and waits for its answer. `Ok` once the session served it; `Err` with
@@ -139,9 +164,17 @@ fn alive(folder: &Path, pid: Option<u64>) -> Result<(), String> {
 /// serves the request itself.
 pub fn submit(folder: &Path, suffix: &str, request: &str) -> Result<(), String> {
     usable(folder)?;
-    let session = std::fs::read_to_string(folder.join(SESSION)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let session = std::fs::read_to_string(folder.join(SESSION))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let pid = session.and_then(|session| session["pid"].as_u64());
-    let id = format!("{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos()));
+    let id = format!(
+        "{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos())
+    );
     let caller = Caller::announce(folder, &id);
     let path = folder.join(format!("{id}.{suffix}"));
     write_whole(&path, request).map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
@@ -167,7 +200,10 @@ fn read_answer(answer: &Path) -> Option<Result<(), String>> {
     let answer: Value = serde_json::from_str(&text).unwrap_or_default();
     Some(match answer["status"].as_str() {
         Some("done") => Ok(()),
-        _ => Err(format!("the session could not serve it: {}", answer["reason"].as_str().unwrap_or("no reason given"))),
+        _ => Err(format!(
+            "the session could not serve it: {}",
+            answer["reason"].as_str().unwrap_or("no reason given")
+        )),
     })
 }
 
@@ -180,13 +216,30 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("np-inbox-take-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("folder");
-        let inbox = Inbox { folder: folder.clone(), beating: Arc::new(AtomicBool::new(false)) };
-        for (age, name) in ["x.two.json", "b.one.json", "a.one.json", "a.answer.json", "c.one.json.part"].iter().enumerate() {
+        let inbox = Inbox {
+            folder: folder.clone(),
+            beating: Arc::new(AtomicBool::new(false)),
+        };
+        for (age, name) in [
+            "x.two.json",
+            "b.one.json",
+            "a.one.json",
+            "a.answer.json",
+            "c.one.json.part",
+        ]
+        .iter()
+        .enumerate()
+        {
             let file = std::fs::File::create(folder.join(name)).expect("file");
-            file.set_modified(UNIX_EPOCH + Duration::from_secs(1000 + age as u64)).expect("time");
+            file.set_modified(UNIX_EPOCH + Duration::from_secs(1000 + age as u64))
+                .expect("time");
         }
         let suffixes = ["one.json", "two.json"];
-        let taken: Vec<(usize, String)> = inbox.take(&suffixes).into_iter().map(|(kind, id, _)| (kind, id)).collect();
+        let taken: Vec<(usize, String)> = inbox
+            .take(&suffixes)
+            .into_iter()
+            .map(|(kind, id, _)| (kind, id))
+            .collect();
         assert_eq!(taken, [(0, "b".into()), (0, "a".into()), (1, "x".into())]);
         assert!(inbox.take(&suffixes).is_empty());
         let _ = std::fs::remove_dir_all(folder);

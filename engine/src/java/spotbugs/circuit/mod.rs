@@ -19,7 +19,7 @@
 mod shapes;
 mod stream;
 
-use super::dumb::found::{Found, Findings};
+use super::dumb::found::{Findings, Found};
 use super::dumb::numbers::stores::local;
 use super::idioms::{compiled, delegates, initializes};
 use super::taint::lines;
@@ -46,7 +46,13 @@ fn user(node: Node) -> Option<(Node, Node)> {
     Some((above, child))
 }
 
-const CONDITIONS: &[&str] = &["if_statement", "while_statement", "do_statement", "for_statement", "assert_statement"];
+const CONDITIONS: &[&str] = &[
+    "if_statement",
+    "while_statement",
+    "do_statement",
+    "for_statement",
+    "assert_statement",
+];
 
 fn boolean(context: &Context, node: Node) -> bool {
     matches!(context.resolver.type_of(node), Some(Type::Primitive("boolean")))
@@ -60,12 +66,19 @@ fn boolean_field(context: &Context, target: Node) -> bool {
 /// a conditional or a switch whose value is tested.
 fn tested(context: &Context, node: Node) -> bool {
     let Some((above, child)) = user(node) else { return false };
-    let operator = above.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
+    let operator = above
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default();
     match above.kind() {
         kind if CONDITIONS.contains(&kind) => above.child_by_field_name("condition").is_none_or(|test| test == child),
         "ternary_expression" if above.child_by_field_name("condition") == Some(child) => true,
         "ternary_expression" => tested(context, above),
-        "expression_statement" => parent(above).filter(|rule| rule.kind() == "switch_rule").and_then(parent).and_then(parent).is_some_and(|switch| switch.kind() == "switch_expression" && tested(context, switch)),
+        "expression_statement" => parent(above)
+            .filter(|rule| rule.kind() == "switch_rule")
+            .and_then(parent)
+            .and_then(parent)
+            .is_some_and(|switch| switch.kind() == "switch_expression" && tested(context, switch)),
         "unary_expression" => operator == "!",
         "binary_expression" => matches!(operator, "&&" | "||"),
         _ => false,
@@ -75,7 +88,9 @@ fn tested(context: &Context, node: Node) -> bool {
 /// Whether javac writes a test, a `boolean` return or a `boolean` field store right after the operator.
 fn judged(context: &Context, op: Node) -> bool {
     if op.kind() == "assignment_expression" {
-        return op.child_by_field_name("left").is_some_and(|left| boolean_field(context, left));
+        return op
+            .child_by_field_name("left")
+            .is_some_and(|left| boolean_field(context, left));
     }
     if tested(context, op) {
         return true;
@@ -84,17 +99,32 @@ fn judged(context: &Context, op: Node) -> bool {
         return false;
     }
     let Some((above, child)) = user(op) else { return false };
-    let operator = above.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
+    let operator = above
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default();
     match above.kind() {
-        "return_statement" | "lambda_expression" => matches!(context.resolver.returned_type(op), Some(Type::Primitive("boolean"))),
-        "assignment_expression" => operator == "=" && above.child_by_field_name("right") == Some(child) && above.child_by_field_name("left").is_some_and(|left| boolean_field(context, left)),
+        "return_statement" | "lambda_expression" => {
+            matches!(context.resolver.returned_type(op), Some(Type::Primitive("boolean")))
+        }
+        "assignment_expression" => {
+            operator == "="
+                && above.child_by_field_name("right") == Some(child)
+                && above
+                    .child_by_field_name("left")
+                    .is_some_and(|left| boolean_field(context, left))
+        }
         "variable_declarator" => parent(above).is_some_and(|holder| holder.kind() == "field_declaration"),
         _ => false,
     }
 }
 
 fn logical(context: &Context, node: Node) -> bool {
-    node.kind() == "binary_expression" && matches!(context.text(node.child_by_field_name("operator").unwrap_or(node)), "&" | "|" | "^")
+    node.kind() == "binary_expression"
+        && matches!(
+            context.text(node.child_by_field_name("operator").unwrap_or(node)),
+            "&" | "|" | "^"
+        )
 }
 
 /// The value whose last instruction comes right before the operator: the right side, or the right side of the
@@ -119,14 +149,22 @@ fn silent(context: &Context, right: Node) -> bool {
 
 /// Whether the right side ends by closing a window itself.
 fn strong(context: &Context, right: Node) -> bool {
-    let operator = right.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
+    let operator = right
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default();
     match right.kind() {
         "binary_expression" => !logical(context, right),
         "unary_expression" => operator == "!",
         "method_invocation" => boolean(context, right),
-        "ternary_expression" => right.child_by_field_name("consequence").is_some_and(|value| shapes::constant_branch(context, value)),
+        "ternary_expression" => right
+            .child_by_field_name("consequence")
+            .is_some_and(|value| shapes::constant_branch(context, value)),
         "switch_expression" => shapes::constant_switch(context, right),
-        _ => context.resolver.type_of(right).is_some_and(|kind| kind.erased().name() == "java.lang.Boolean"),
+        _ => context
+            .resolver
+            .type_of(right)
+            .is_some_and(|kind| kind.erased().name() == "java.lang.Boolean"),
     }
 }
 
@@ -141,7 +179,12 @@ fn line(context: &Context, op: Node) -> usize {
 fn judge(context: &Context, reached: &Reached) -> Option<(&'static str, u8)> {
     let written = unwrap(reached.op.child_by_field_name("right")?);
     let right = last(context, written);
-    let nested = reached.op.child_by_field_name("left").map(unwrap).is_some_and(|left| logical(context, left)) || logical(context, written);
+    let nested = reached
+        .op
+        .child_by_field_name("left")
+        .map(unwrap)
+        .is_some_and(|left| logical(context, left))
+        || logical(context, written);
     if silent(context, right) || (nested && !strong(context, right)) {
         return None;
     }
@@ -164,16 +207,27 @@ fn judge(context: &Context, reached: &Reached) -> Option<(&'static str, u8)> {
 fn code<'t>(class: Node<'t>, member: Node<'t>, statics: bool) -> Vec<Node<'t>> {
     let interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
     let initializers = || {
-        let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-        body.map(super::place::members).unwrap_or_default().into_iter().filter(|part| initializes(*part, interface, statics)).collect::<Vec<_>>()
+        let body = class
+            .child_by_field_name("body")
+            .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+        body.map(super::place::members)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|part| initializes(*part, interface, statics))
+            .collect::<Vec<_>>()
     };
     match member.kind() {
         "method_declaration" | "lambda_expression" => member.child_by_field_name("body").into_iter().collect(),
         "constructor_declaration" | "compact_constructor_declaration" => {
-            let Some(body) = member.child_by_field_name("body") else { return Vec::new() };
+            let Some(body) = member.child_by_field_name("body") else {
+                return Vec::new();
+            };
             let mut parts = named_children(body);
             let mut out: Vec<Node> = Vec::new();
-            if parts.first().is_some_and(|first| first.kind() == "explicit_constructor_invocation") {
+            if parts
+                .first()
+                .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
+            {
                 out.push(parts.remove(0));
             }
             if !delegates(member) {
@@ -190,10 +244,27 @@ pub fn circuits<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let declared = TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant");
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
+    let declared = TYPE_DECLARATIONS.contains(&class.kind())
+        || matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    let Some(own) = context
+        .resolver
+        .scope
+        .names
+        .get(&class.id())
+        .cloned()
+        .filter(|_| declared)
+    else {
+        return;
+    };
     let mut any = false;
-    walk(class, |node| any |= matches!(node.kind(), "binary_expression" | "assignment_expression") && matches!(node.child_by_field_name("operator").map(|operator| context.text(operator)), Some("&" | "|" | "&=")));
+    walk(class, |node| {
+        any |= matches!(node.kind(), "binary_expression" | "assignment_expression")
+            && matches!(
+                node.child_by_field_name("operator")
+                    .map(|operator| context.text(operator)),
+                Some("&" | "|" | "&=")
+            )
+    });
     if !any {
         return;
     }
@@ -202,15 +273,23 @@ pub fn circuits<'a>(context: &Context<'a>, class: Node<'a>) {
         let mut stream = Stream::new(context);
         for part in code(class, method.member, statics) {
             if part.kind() == "block" {
-                named_children(part).into_iter().for_each(|statement| stream.walk(statement, false));
+                named_children(part)
+                    .into_iter()
+                    .for_each(|statement| stream.walk(statement, false));
             } else {
                 stream.walk(part, false);
             }
         }
         let mut findings = Findings::default();
         for reached in stream.reached.iter().filter(|reached| judged(context, reached.op)) {
-            let Some((pattern, priority)) = judge(context, reached) else { continue };
-            let message = if pattern == DANGEROUS { "Potentially dangerous use of non-short-circuit logic" } else { "Questionable use of non-short-circuit logic" };
+            let Some((pattern, priority)) = judge(context, reached) else {
+                continue;
+            };
+            let message = if pattern == DANGEROUS {
+                "Potentially dangerous use of non-short-circuit logic"
+            } else {
+                "Questionable use of non-short-circuit logic"
+            };
             findings.add(Found {
                 pattern,
                 node: reached.op,

@@ -21,7 +21,11 @@ fn literal(expression: &Expression) -> bool {
 
 fn only_field<'c, 'a>(class: &'c Class<'a>, name: &str) -> Option<&'c PropertyDefinition<'a>> {
     let named = |key: &PropertyKey| key.static_name().is_some_and(|it| it.as_str() == Some(name));
-    let mut fields = class.body.body.iter().filter(|element| element.property_key().is_some_and(named));
+    let mut fields = class
+        .body
+        .body
+        .iter()
+        .filter(|element| element.property_key().is_some_and(named));
     match (fields.next(), fields.next()) {
         (Some(ClassElement::PropertyDefinition(field)), None) => Some(field),
         _ => None,
@@ -33,7 +37,9 @@ fn fixed(field: &PropertyDefinition) -> bool {
 }
 
 fn constant(semantic: &Semantic, symbol: SymbolId) -> bool {
-    let AstKind::VariableDeclarator(declarator) = semantic.symbol_declaration(symbol).kind() else { return false };
+    let AstKind::VariableDeclarator(declarator) = semantic.symbol_declaration(symbol).kind() else {
+        return false;
+    };
     semantic.scoping().symbol_flags(symbol).is_const_variable()
         && declarator.id.get_binding_identifier().is_some()
         && declarator.init.as_ref().is_some_and(literal)
@@ -41,7 +47,10 @@ fn constant(semantic: &Semantic, symbol: SymbolId) -> bool {
 
 impl<'s, 'a> Sizes<'s, 'a> {
     pub fn of(semantic: &'s Semantic<'a>, program: &Program<'a>) -> Self {
-        Sizes { semantic, module: program.body.iter().any(Statement::is_module_declaration) }
+        Sizes {
+            semantic,
+            module: program.body.iter().any(Statement::is_module_declaration),
+        }
     }
 
     pub fn fixed(&self, symbol: SymbolId) -> bool {
@@ -73,7 +82,9 @@ impl<'s, 'a> Sizes<'s, 'a> {
             Expression::Identifier(owner) => {
                 let symbol = self.symbol(owner);
                 let class = symbol.map(|symbol| self.semantic.symbol_declaration(symbol).kind());
-                let Some(AstKind::Class(class)) = class else { return false };
+                let Some(AstKind::Class(class)) = class else {
+                    return false;
+                };
                 only_field(class, name).is_some_and(|field| fixed(field) && field.r#static)
             }
             _ => false,
@@ -81,7 +92,9 @@ impl<'s, 'a> Sizes<'s, 'a> {
     }
 
     fn symbol(&self, name: &IdentifierReference) -> Option<SymbolId> {
-        name.reference_id.get().and_then(|id| self.semantic.scoping().get_reference(id).symbol_id())
+        name.reference_id
+            .get()
+            .and_then(|id| self.semantic.scoping().get_reference(id).symbol_id())
     }
 
     fn whole(&self, expression: &Expression) -> bool {
@@ -93,7 +106,10 @@ impl<'s, 'a> Sizes<'s, 'a> {
     }
 
     fn sized(&self, call: &CallExpression, at: usize) -> bool {
-        let spread = call.arguments.iter().any(|argument| matches!(argument, Argument::SpreadElement(_)));
+        let spread = call
+            .arguments
+            .iter()
+            .any(|argument| matches!(argument, Argument::SpreadElement(_)));
         let given = call.arguments.get(at).and_then(Argument::as_expression);
         !spread && call.arguments.len() == at + 1 && given.is_some_and(|size| self.whole(size))
     }
@@ -126,7 +142,12 @@ impl<'s, 'a> Sizes<'s, 'a> {
             }
             _ => false,
         };
-        let mut calls = self.semantic.nodes().iter().filter(|node| named(&node.kind())).peekable();
+        let mut calls = self
+            .semantic
+            .nodes()
+            .iter()
+            .filter(|node| named(&node.kind()))
+            .peekable();
         calls.peek().is_some() && calls.all(|node| self.called(node.id(), at))
     }
 }

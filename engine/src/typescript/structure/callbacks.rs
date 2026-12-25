@@ -8,7 +8,18 @@ use std::collections::HashSet;
 const ERROR_HANDLER_PARAMETERS: u32 = 4;
 const LIST_REDUCERS: [&str; 2] = ["reduce", "reduceRight"];
 const LIST_CALLS: [&str; 12] = [
-    "forEach", "map", "flatMap", "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "reduce", "reduceRight",
+    "forEach",
+    "map",
+    "flatMap",
+    "filter",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "reduce",
+    "reduceRight",
 ];
 
 #[derive(Default)]
@@ -59,7 +70,9 @@ impl<'a> Names<'a> {
     }
 
     fn is_next_function(&self, written: &TSType) -> bool {
-        let TSType::TSTypeReference(reference) = written else { return false };
+        let TSType::TSTypeReference(reference) = written else {
+            return false;
+        };
         match &reference.type_name {
             TSTypeName::IdentifierReference(name) => self.next_functions.contains(name.name.as_str()),
             TSTypeName::QualifiedName(name) => {
@@ -141,16 +154,29 @@ fn surroundings<'a>(shape: &Shape<'_, 'a>, index: u32) -> Option<Surroundings<'a
         AstKind::NewExpression(call) if !is_top(call.callee.span()) => {}
         AstKind::ObjectProperty(property) if is_top(property.value.span()) => {}
         AstKind::JSXExpressionContainer(_)
-            if matches!(shape.parent_kind(parent), Some(AstKind::JSXAttribute(_) | AstKind::JSXElement(_) | AstKind::JSXFragment(_))) => {}
+            if matches!(
+                shape.parent_kind(parent),
+                Some(AstKind::JSXAttribute(_) | AstKind::JSXElement(_) | AstKind::JSXFragment(_))
+            ) => {}
         AstKind::VariableDeclarator(declarator) => {
-            found.declared = declarator.type_annotation.as_ref().map(|written| &written.type_annotation);
+            found.declared = declarator
+                .type_annotation
+                .as_ref()
+                .map(|written| &written.type_annotation);
             return found.typed();
         }
         AstKind::PropertyDefinition(property) if property.value.as_ref().is_some_and(|value| is_top(value.span())) => {
-            found.declared = property.type_annotation.as_ref().map(|written| &written.type_annotation);
+            found.declared = property
+                .type_annotation
+                .as_ref()
+                .map(|written| &written.type_annotation);
             return found.typed();
         }
-        AstKind::ArrayExpression(_) if matches!(shape.parent_kind(parent), Some(AstKind::CallExpression(_) | AstKind::NewExpression(_))) => {}
+        AstKind::ArrayExpression(_)
+            if matches!(
+                shape.parent_kind(parent),
+                Some(AstKind::CallExpression(_) | AstKind::NewExpression(_))
+            ) => {}
         AstKind::ExportDefaultDeclaration(_) if !found.checked.is_empty() => {}
         _ => return None,
     }
@@ -160,7 +186,9 @@ fn surroundings<'a>(shape: &Shape<'_, 'a>, index: u32) -> Option<Surroundings<'a
 /// Whether the function is written in place as an argument of one of these methods.
 fn argument_of(shape: &Shape, index: u32, methods: &[&str]) -> bool {
     let top = shape.unwrapped(index);
-    let Some(AstKind::CallExpression(call)) = shape.parent_kind(top) else { return false };
+    let Some(AstKind::CallExpression(call)) = shape.parent_kind(top) else {
+        return false;
+    };
     !shape.tree.is_span(top, call.callee.span())
         && call
             .callee
@@ -175,12 +203,19 @@ pub fn is_list_callback(shape: &Shape, index: u32) -> bool {
 
 impl<'a> Signatures<'a> {
     pub fn of(shape: &Shape<'_, 'a>, display: &str) -> Signatures<'a> {
-        let typed = [".ts", ".tsx", ".mts", ".cts"].iter().any(|extension| display.ends_with(extension));
-        Signatures { names: declarations(shape), typed }
+        let typed = [".ts", ".tsx", ".mts", ".cts"]
+            .iter()
+            .any(|extension| display.ends_with(extension));
+        Signatures {
+            names: declarations(shape),
+            typed,
+        }
     }
 
     pub fn fixes(&self, shape: &Shape<'_, 'a>, index: u32) -> bool {
-        let Some((callable, _)) = shape.callable(index) else { return false };
+        let Some((callable, _)) = shape.callable(index) else {
+            return false;
+        };
         let list = parameters(callable);
         if !self.typed {
             return shape.parameters(index) == ERROR_HANDLER_PARAMETERS && argument_of(shape, index, &LIST_REDUCERS);

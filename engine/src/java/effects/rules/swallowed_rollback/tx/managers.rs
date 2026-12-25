@@ -61,7 +61,12 @@ pub fn beans(program: &Program, kind: &str) -> Vec<Bean> {
                 names.push(method.name.to_string());
             }
             let primary = method.annotation(PRIMARY).is_some();
-            found.push(Bean { names, primary, class: class.clone(), method: at });
+            found.push(Bean {
+                names,
+                primary,
+                class: class.clone(),
+                method: at,
+            });
         }
     }
     found
@@ -114,7 +119,11 @@ fn lenient(program: &Program) -> bool {
     let mut setting = Vec::new();
     for class in program.index.project_classes() {
         for (at, method) in class.class.methods.iter().enumerate() {
-            let nodes = method.code.iter().flat_map(|code| code.nodes.iter()).filter_map(|node| node.insn());
+            let nodes = method
+                .code
+                .iter()
+                .flat_map(|code| code.nodes.iter())
+                .filter_map(|node| node.insn());
             let set = |operand: &Operand| matches!(operand, Operand::Method(call) if &*call.name == MARKS_JOINED);
             if nodes.map(|insn| &insn.operand).any(set) {
                 setting.push(program.flow(class, at));
@@ -132,9 +141,15 @@ fn lenient(program: &Program) -> bool {
 impl Managers {
     pub fn of(program: &Program) -> Managers {
         let lenient = lenient(program);
-        let mut managers = Managers { beans: beans(program, MANAGER), areas: Vec::new(), lenient };
+        let mut managers = Managers {
+            beans: beans(program, MANAGER),
+            areas: Vec::new(),
+            lenient,
+        };
         for node in program.index.project_classes() {
-            let Some(found) = node.class.annotation(REPOSITORIES) else { continue };
+            let Some(found) = node.class.annotation(REPOSITORIES) else {
+                continue;
+            };
             let texts = |name: &str| annotations::strings(Some(found), name);
             let mut packages: Vec<String> = texts("basePackages").into_iter().chain(texts("value")).collect();
             packages.extend(texts("basePackageClasses").iter().map(|class| package(class)));
@@ -163,16 +178,28 @@ impl Managers {
         }
         let usual = self.beans.iter().find(|bean| bean.primary || self.beans.len() == 1);
         let same = usual.map_or(name == USUAL, |bean| bean.is(name));
-        if name.is_empty() || same { Manager::Usual } else { Manager::Named(name.to_string()) }
+        if name.is_empty() || same {
+            Manager::Usual
+        } else {
+            Manager::Named(name.to_string())
+        }
     }
 
     /// The manager the configuration gives a repository without an annotation that names one.
     pub fn of_repository(&self, repository: &str) -> Manager {
         let own = format!("{}.", package(repository));
         let inside = |one: &String| one.contains(['$', '#', '*']) || own.starts_with(&format!("{one}."));
-        let mut found = self.areas.iter().filter(|area| area.packages.iter().any(inside)).map(|area| &area.manager);
+        let mut found = self
+            .areas
+            .iter()
+            .filter(|area| area.packages.iter().any(inside))
+            .map(|area| &area.manager);
         let first = found.next().unwrap_or(&Manager::Usual);
-        if found.all(|other| other == first) { first.clone() } else { Manager::Unknown }
+        if found.all(|other| other == first) {
+            first.clone()
+        } else {
+            Manager::Unknown
+        }
     }
 
     /// The manager Spring gives a parameter or field of a bean.
@@ -183,7 +210,11 @@ impl Managers {
         if self.single() || self.beans.iter().any(|bean| bean.primary) {
             return self.usual();
         }
-        if self.beans.iter().any(|bean| bean.is(name)) { self.named(name) } else { Manager::Unknown }
+        if self.beans.iter().any(|bean| bean.is(name)) {
+            self.named(name)
+        } else {
+            Manager::Unknown
+        }
     }
 
     /// The manager a value is, where the method has it from a parameter or a field.
@@ -191,7 +222,9 @@ impl Managers {
         let identity = Origins::new(flow).identity(value);
         match (identity.terminals.items(), identity.parameters.items()) {
             ([], [slot]) => {
-                let Some((position, name)) = parameter(flow, *slot) else { return Manager::Unknown };
+                let Some((position, name)) = parameter(flow, *slot) else {
+                    return Manager::Unknown;
+                };
                 let qualifier = parameter_qualifier(flow.def(), position);
                 let filled = flow.def().annotation(BEAN).is_some()
                     || (&*flow.def().name == "<init>" && self::bean(program, &flow.owner));
@@ -203,12 +236,17 @@ impl Managers {
             ([source], []) => {
                 let source = *source as usize;
                 if let Some(call) = flow.call(source) {
-                    let made = self.beans.iter().find(|bean| bean.class.method(bean.method).name == call.name);
+                    let made = self
+                        .beans
+                        .iter()
+                        .find(|bean| bean.class.method(bean.method).name == call.name);
                     return made.map_or(Manager::Unknown, |bean| self.named(&bean.names[0]));
                 }
                 let read = flow.field(source).filter(|_| flow.is(source, GETFIELD));
                 let node = read.and_then(|field| Some((field, program.index.node(&field.owner)?)));
-                let Some((field, node)) = node else { return Manager::Unknown };
+                let Some((field, node)) = node else {
+                    return Manager::Unknown;
+                };
                 let declared = node.class.fields.iter().find(|one| one.name == field.name);
                 let qualifier = declared.and_then(|one| qualifier(&one.visible_annotations));
                 if qualifier.is_some() || self.single() {
@@ -224,5 +262,8 @@ impl Managers {
 /// Whether Spring makes the objects of the class, so that it chooses what their constructor gets.
 fn bean(program: &Program, class: &Loaded) -> bool {
     let carries = |desc: &str| program.index.annotated(annotations::internal_name(desc), STEREOTYPE);
-    class.class.annotations().any(|one| one.desc.starts_with(STEREOTYPES) || carries(&one.desc))
+    class
+        .class
+        .annotations()
+        .any(|one| one.desc.starts_with(STEREOTYPES) || carries(&one.desc))
 }

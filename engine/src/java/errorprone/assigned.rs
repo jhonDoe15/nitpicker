@@ -1,13 +1,13 @@
 //! Checks on the value given to a variable or returned from a method.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 const BLOCKS: &[&str] = &["block", "constructor_body", "switch_block_statement_group"];
 const BOXES: &[(&str, &str)] = &[
@@ -35,8 +35,7 @@ fn handed<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
 }
 
 pub fn unnecessary_boxed_assignment(context: &Context, node: Node) {
-    let Some(call) = handed(context, node).filter(|value| value.kind() == "method_invocation")
-    else {
+    let Some(call) = handed(context, node).filter(|value| value.kind() == "method_invocation") else {
         return;
     };
     if !call
@@ -67,7 +66,13 @@ pub fn unnecessary_boxed_assignment(context: &Context, node: Node) {
     };
     if given.unboxed_or_same() == Type::Primitive(primitive) {
         let fix = Fix::replace(call.start_byte(), call.end_byte(), context.text(arguments[0]));
-        context.report_fixed("UnnecessaryBoxedAssignment", node, list.start_byte(), "This expression can be implicitly boxed.", &[fix]);
+        context.report_fixed(
+            "UnnecessaryBoxedAssignment",
+            node,
+            list.start_byte(),
+            "This expression can be implicitly boxed.",
+            &[fix],
+        );
     }
 }
 
@@ -78,12 +83,10 @@ fn long(kind: Option<Type>) -> bool {
 fn wants_long(context: &Context, node: Node) -> bool {
     let resolver = context.resolver;
     match node.kind() {
-        "assignment_expression" => long(
-            node.child_by_field_name("left")
-                .and_then(|left| resolver.type_of(left)),
-        ),
-        "variable_declarator" => parent(node)
-            .is_some_and(|declaration| long(resolver.declared_type(declaration, Some(node)))),
+        "assignment_expression" => long(node.child_by_field_name("left").and_then(|left| resolver.type_of(left))),
+        "variable_declarator" => {
+            parent(node).is_some_and(|declaration| long(resolver.declared_type(declaration, Some(node))))
+        }
         _ => {
             let mut at = parent(node);
             while let Some(holder) = at {
@@ -116,10 +119,7 @@ fn local<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>
             return None;
         }
         if BLOCKS.contains(&holder.kind()) {
-            for statement in children(holder)
-                .into_iter()
-                .take_while(|statement| *statement != inner)
-            {
+            for statement in children(holder).into_iter().take_while(|statement| *statement != inner) {
                 if statement.kind() != "local_variable_declaration" {
                     continue;
                 }
@@ -144,7 +144,9 @@ fn local<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>
 fn instance_constant(context: &Context, expression: Node) -> bool {
     use crate::java::types::expr::Binding;
     use crate::java::types::model::flag;
-    let Some(Binding::Field(_, _, field)) = context.resolver.binding(expression, context.text(expression)) else { return false };
+    let Some(Binding::Field(_, _, field)) = context.resolver.binding(expression, context.text(expression)) else {
+        return false;
+    };
     let wanted = flag::FINAL | flag::STATIC;
     field.flags & wanted == flag::FINAL && (field.number.is_some() || field.constant.is_some())
 }
@@ -161,21 +163,16 @@ fn constant(context: &Context, expression: Node) -> bool {
         | "string_literal"
         | "true"
         | "false" => true,
-        "parenthesized_expression"
-        | "binary_expression"
-        | "ternary_expression"
-        | "unary_expression" => code_children(expression)
-            .into_iter()
-            .all(|part| constant(context, part)),
+        "parenthesized_expression" | "binary_expression" | "ternary_expression" | "unary_expression" => {
+            code_children(expression)
+                .into_iter()
+                .all(|part| constant(context, part))
+        }
         "cast_expression" => {
-            let simple = expression
-                .child_by_field_name("type")
-                .is_some_and(|written| {
-                    matches!(
-                        written.kind(),
-                        "integral_type" | "floating_point_type" | "boolean_type"
-                    ) || matches!(context.text(written), "String" | "java.lang.String")
-                });
+            let simple = expression.child_by_field_name("type").is_some_and(|written| {
+                matches!(written.kind(), "integral_type" | "floating_point_type" | "boolean_type")
+                    || matches!(context.text(written), "String" | "java.lang.String")
+            });
             simple
                 && expression
                     .child_by_field_name("value")
@@ -185,15 +182,15 @@ fn constant(context: &Context, expression: Node) -> bool {
             if context.resolver.constant_field(expression) || instance_constant(context, expression) {
                 return true;
             }
-            local(context, expression, context.text(expression)).is_some_and(
-                |(declaration, declarator)| {
-                    has_modifier(declaration, "final") && final_constant(context, declarator)
-                },
-            )
+            local(context, expression, context.text(expression)).is_some_and(|(declaration, declarator)| {
+                has_modifier(declaration, "final") && final_constant(context, declarator)
+            })
         }
         "scoped_identifier" => context.resolver.constant_field(expression),
         "field_access" => {
-            expression.child_by_field_name("object").is_some_and(|object| matches!(context.resolver.receiver(object), Some(Receiver::Static(_))))
+            expression
+                .child_by_field_name("object")
+                .is_some_and(|object| matches!(context.resolver.receiver(object), Some(Receiver::Static(_))))
                 && context.resolver.constant_field(expression)
         }
         _ => false,
@@ -207,7 +204,9 @@ fn final_constant(context: &Context, declarator: Node) -> bool {
         return *known;
     }
     context.final_constants.borrow_mut().insert(declarator.id(), false);
-    let found = declarator.child_by_field_name("value").is_some_and(|value| constant(context, value));
+    let found = declarator
+        .child_by_field_name("value")
+        .is_some_and(|value| constant(context, value));
     context.final_constants.borrow_mut().insert(declarator.id(), found);
     found
 }
@@ -216,8 +215,10 @@ fn final_constant(context: &Context, declarator: Node) -> bool {
 fn widening_fix<'t>(context: &Context, operation: Node<'t>) -> Fix {
     let int_literal = |operand: Option<Node<'t>>| {
         operand.filter(|operand| {
-            matches!(operand.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal")
-                && !context.text(*operand).ends_with(['l', 'L'])
+            matches!(
+                operand.kind(),
+                "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal"
+            ) && !context.text(*operand).ends_with(['l', 'L'])
         })
     };
     let left = operation.child_by_field_name("left");
@@ -228,12 +229,9 @@ fn widening_fix<'t>(context: &Context, operation: Node<'t>) -> Fix {
 }
 
 pub fn int_long_math(context: &Context, node: Node) {
-    let Some(value) = handed(context, node).filter(|value| {
-        matches!(
-            value.kind(),
-            "binary_expression" | "parenthesized_expression"
-        )
-    }) else {
+    let Some(value) =
+        handed(context, node).filter(|value| matches!(value.kind(), "binary_expression" | "parenthesized_expression"))
+    else {
         return;
     };
     let mut innermost = None;
@@ -274,7 +272,13 @@ pub fn int_long_math(context: &Context, node: Node) {
         value.start_byte()
     };
     let fix = widening_fix(context, innermost.expect("an inner operation"));
-    context.report_fixed("IntLongMath", node, at, "Expression of type int may overflow before being assigned to a long", &[fix]);
+    context.report_fixed(
+        "IntLongMath",
+        node,
+        at,
+        "Expression of type int may overflow before being assigned to a long",
+        &[fix],
+    );
 }
 
 fn target_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
@@ -297,12 +301,20 @@ fn target_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
 /// Deletes the declaration and writes its modifiers and type before the one assignment.
 fn inline_fix(context: &Context, declaration: Node, declarator: Node, assignment: Node) -> Fix {
     let names = declarators(declaration);
-    let end = match children(declaration).into_iter().find(|part| part.kind() == "," && part.start_byte() >= declarator.end_byte()) {
+    let end = match children(declaration)
+        .into_iter()
+        .find(|part| part.kind() == "," && part.start_byte() >= declarator.end_byte())
+    {
         Some(comma) if names.last() != Some(&declarator) => comma.end_byte(),
         _ => declaration.end_byte(),
     };
-    let modifiers = crate::java::helpers::modifiers(declaration).map(|modifiers| format!("{} ", context.text(modifiers))).unwrap_or_default();
-    let written = declaration.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
+    let modifiers = crate::java::helpers::modifiers(declaration)
+        .map(|modifiers| format!("{} ", context.text(modifiers)))
+        .unwrap_or_default();
+    let written = declaration
+        .child_by_field_name("type")
+        .map(|kind| context.text(kind))
+        .unwrap_or_default();
     Fix::replace(declaration.start_byte(), end, "").insert(assignment.start_byte(), format!("{modifiers}{written} "))
 }
 
@@ -333,18 +345,16 @@ pub fn initialize_inline(context: &Context, node: Node) {
                     && at
                         .child_by_field_name("operator")
                         .is_some_and(|operator| context.text(operator) == "=");
-                if simple {
-                    plain.push(at)
-                } else {
-                    changed = true
-                }
+                if simple { plain.push(at) } else { changed = true }
             }
             stack.extend(children(at));
         }
         let direct = plain.len() == 1
             && parent(plain[0]).is_some_and(|statement| match statement.kind() {
                 "expression_statement" => parent(statement) == Some(holder),
-                "variable_declarator" => parent(statement).is_some_and(|declaration| declaration.kind() == "local_variable_declaration" && parent(declaration) == Some(holder)),
+                "variable_declarator" => parent(statement).is_some_and(|declaration| {
+                    declaration.kind() == "local_variable_declaration" && parent(declaration) == Some(holder)
+                }),
                 _ => false,
             });
         if direct && !changed {

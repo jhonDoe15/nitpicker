@@ -31,7 +31,13 @@ impl Project {
                 project.functions.insert(path, returns);
             }
             for (owner, method) in found.methods {
-                project.methods.entry(owner).or_default().entry(method.name.clone()).or_default().push(method);
+                project
+                    .methods
+                    .entry(owner)
+                    .or_default()
+                    .entry(method.name.clone())
+                    .or_default()
+                    .push(method);
             }
             for held in found.traits {
                 project.changing.extend(held.changing);
@@ -40,11 +46,22 @@ impl Project {
             copied.extend(found.copied);
             project.read_through.extend(found.read_through);
         }
-        let Project { shapes, functions, methods, twice, .. } = &mut project;
+        let Project {
+            shapes,
+            functions,
+            methods,
+            twice,
+            ..
+        } = &mut project;
         shapes.retain(|id, _| !twice.contains(id));
         functions.retain(|id, _| !twice.contains(id));
         for owner in copied {
-            for method in methods.get_mut(&owner).into_iter().flat_map(HashMap::values_mut).flatten() {
+            for method in methods
+                .get_mut(&owner)
+                .into_iter()
+                .flat_map(HashMap::values_mut)
+                .flatten()
+            {
                 method.changes &= !method.consumes;
             }
         }
@@ -71,7 +88,10 @@ impl Project {
     }
 
     fn named(&self, owner: &str, name: &str) -> &[Method] {
-        self.methods.get(owner).and_then(|methods| methods.get(name)).map_or(&[], Vec::as_slice)
+        self.methods
+            .get(owner)
+            .and_then(|methods| methods.get(name))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn declares(&self, owner: &str, name: &str) -> bool {

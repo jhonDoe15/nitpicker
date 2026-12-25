@@ -12,17 +12,32 @@ use crate::java::effects::flow::program::{Program, is_abstract};
 use std::collections::{BTreeSet, HashSet};
 
 const IO_NAMED: &[&str] = &[
-    "Repository", "Repo", "Dao", "DAO", "Client", "Connection", "Statement", "EntityManager", "Gateway", "Api", "API",
+    "Repository",
+    "Repo",
+    "Dao",
+    "DAO",
+    "Client",
+    "Connection",
+    "Statement",
+    "EntityManager",
+    "Gateway",
+    "Api",
+    "API",
     "Template",
 ];
 const DEEPEST: usize = 3;
 const UNADVISING: &[&str] = &[
-    "Ljava/lang/Deprecated;", "Ljava/lang/FunctionalInterface;", "Lorg/springframework/stereotype/",
-    "Ljakarta/inject/", "Ljavax/inject/",
+    "Ljava/lang/Deprecated;",
+    "Ljava/lang/FunctionalInterface;",
+    "Lorg/springframework/stereotype/",
+    "Ljakarta/inject/",
+    "Ljavax/inject/",
 ];
 
 const BOOTSTRAPS: &[&str] = &[
-    "java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods",
+    "java/lang/invoke/LambdaMetafactory",
+    "java/lang/invoke/StringConcatFactory",
+    "java/lang/runtime/ObjectMethods",
     "java/lang/runtime/SwitchBootstraps",
 ];
 
@@ -34,7 +49,10 @@ struct Plain<'a> {
 pub fn plain_body(program: &Program, call: &Member) -> Option<Vec<String>> {
     let simple = call.owner.rsplit(['/', '$']).next().unwrap_or(&call.owner);
     let named = IO_NAMED.iter().any(|end| simple.ends_with(end));
-    let mut plain = Plain { program, open: BTreeSet::new() };
+    let mut plain = Plain {
+        program,
+        open: BTreeSet::new(),
+    };
     (named && plain.body(call, 0)).then(|| plain.open.into_iter().collect())
 }
 
@@ -90,7 +108,10 @@ impl Plain<'_> {
         };
         let mut calls = (0..body.len()).filter_map(|at| body.call(at).map(|call| (at, call)));
         let all_known = calls.all(|(at, call)| known(at, call));
-        all_known && (0..body.len()).filter_map(|at| body.call(at)).all(|call| self.quiet(call, depth))
+        all_known
+            && (0..body.len())
+                .filter_map(|at| body.call(at))
+                .all(|call| self.quiet(call, depth))
     }
 
     fn quiet(&mut self, call: &Member, depth: usize) -> bool {
@@ -102,17 +123,28 @@ impl Plain<'_> {
         let returns = (0..flow.len()).any(|at| (IRETURN..=RETURN).any(|opcode| flow.is(at, opcode)));
         let index = &self.program.index;
         let (above, higher) = (index.ancestors(owner), index.ancestors(&declaring.class.name));
-        let kinds = above.order.iter().chain(&higher.order).map(|kind| &**kind).chain([owner, &declaring.class.name]);
+        let kinds = above
+            .order
+            .iter()
+            .chain(&higher.order)
+            .map(|kind| &**kind)
+            .chain([owner, &declaring.class.name]);
         let mut written = kinds.filter(|kind| !pure_library(kind));
         flow.analyzed() && returns && written.all(|kind| self.unadvised(kind, flow.def()))
     }
 
     fn unadvised(&self, kind: &str, called: &Method) -> bool {
-        let Some(header) = self.program.index.library(kind) else { return false };
+        let Some(header) = self.program.index.library(kind) else {
+            return false;
+        };
         let Some(class) = header.class() else { return false };
         let parameters = descriptor::parameters(&called.desc);
         let same = |method: &&Method| method.name == called.name && descriptor::parameters(&method.desc) == parameters;
-        let methods = class.methods.iter().filter(same).flat_map(|method| &method.visible_annotations);
+        let methods = class
+            .methods
+            .iter()
+            .filter(same)
+            .flat_map(|method| &method.visible_annotations);
         let mut annotations = class.visible_annotations.iter().chain(methods);
         annotations.all(|found| UNADVISING.iter().any(|known| found.desc.starts_with(known)))
     }

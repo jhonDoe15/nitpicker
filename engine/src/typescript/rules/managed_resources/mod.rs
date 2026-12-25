@@ -47,15 +47,28 @@ fn is_resource_factory_call(callee: Node, name: &str) -> bool {
     callee.is("MemberExpression")
         && callee.node("object").is_some_and(|object| {
             object.is("Identifier")
-                && object.name().is_some_and(|object| RESOURCE_FACTORY_MEMBERS.contains(&format!("{object}.{name}").as_str()))
+                && object
+                    .name()
+                    .is_some_and(|object| RESOURCE_FACTORY_MEMBERS.contains(&format!("{object}.{name}").as_str()))
         })
 }
 
 /// Expressions that hand their one value on unchanged.
-const WRAPPERS: [&str; 5] =
-    ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "AwaitExpression"];
-const PATTERNS: [&str; 6] =
-    ["AssignmentPattern", "ObjectPattern", "ArrayPattern", "Property", "RestElement", "TSParameterProperty"];
+const WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "AwaitExpression",
+];
+const PATTERNS: [&str; 6] = [
+    "AssignmentPattern",
+    "ObjectPattern",
+    "ArrayPattern",
+    "Property",
+    "RestElement",
+    "TSParameterProperty",
+];
 
 /// Whether the node is the default value of a function's parameter, also inside a destructured one.
 fn parameter_default(node: Node) -> bool {
@@ -89,8 +102,7 @@ pub fn check(context: &mut Context) {
     if is_composition_root(context, RULE) {
         return;
     }
-    let found: Vec<(u32, u32, String)> =
-        view
+    let found: Vec<(u32, u32, String)> = view
         .nodes()
         .filter(|node| !parameter_default(*node))
         .filter_map(|node| finding(node).map(|text| (node.start(), node.end(), text)))

@@ -1,7 +1,7 @@
 //! `field.mts`: whether a private field holds the same list while it is searched.
 use super::super::scans::repetition::repeats_around;
 use super::read_only::{field_name_of, is_assignment_target, is_private_field, is_read_only_use};
-use super::receivers::{is_mutation, KEEPING_METHODS, MUTATORS};
+use super::receivers::{KEEPING_METHODS, MUTATORS, is_mutation};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of, some_node, unwrapped};
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -9,16 +9,26 @@ use crate::typescript::rules::support::view::Node;
 
 pub fn this_field(member: Node) -> Option<String> {
     let object = unwrapped(member.node("object")?);
-    if object.is("ThisExpression") { field_name_of(member) } else { None }
+    if object.is("ThisExpression") {
+        field_name_of(member)
+    } else {
+        None
+    }
 }
 
 fn is_constructor_code(node: Node, class_body: Node) -> bool {
-    let method = class_body.nodes("body").into_iter().find(|element| element.contains(node));
+    let method = class_body
+        .nodes("body")
+        .into_iter()
+        .find(|element| element.contains(node));
     method.is_some_and(|method| method.is("MethodDefinition") && method.text("kind").as_deref() == Some("constructor"))
 }
 
 fn is_in_method(node: Node, class_body: Node) -> bool {
-    class_body.nodes("body").into_iter().any(|element| element.contains(node) && element.is("MethodDefinition"))
+    class_body
+        .nodes("body")
+        .into_iter()
+        .any(|element| element.contains(node) && element.is("MethodDefinition"))
 }
 
 fn touches_field(node: Node, field: &str) -> bool {
@@ -32,7 +42,11 @@ fn is_handed_in<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     }
     let definition = value.is("Identifier").then(|| first_def(scopes, value)).flatten();
     definition.is_some_and(|definition| {
-        definition.kind == DefKind::Parameter && definition.node.parent().is_some_and(|parent| parent.is("MethodDefinition"))
+        definition.kind == DefKind::Parameter
+            && definition
+                .node
+                .parent()
+                .is_some_and(|parent| parent.is("MethodDefinition"))
     })
 }
 
@@ -53,9 +67,18 @@ fn may_refill<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     if !node.is("CallExpression") {
         return false;
     }
-    let Some(callee) = node.node("callee").map(unwrapped) else { return false };
-    let own = callee.is("MemberExpression") && callee.node("object").is_some_and(|object| unwrapped(object).is("ThisExpression"));
-    own || node.nodes("arguments").into_iter().any(|argument| argument.is("ThisExpression")) || calls_handed_in(scopes, callee)
+    let Some(callee) = node.node("callee").map(unwrapped) else {
+        return false;
+    };
+    let own = callee.is("MemberExpression")
+        && callee
+            .node("object")
+            .is_some_and(|object| unwrapped(object).is("ThisExpression"));
+    own || node
+        .nodes("arguments")
+        .into_iter()
+        .any(|argument| argument.is("ThisExpression"))
+        || calls_handed_in(scopes, callee)
 }
 
 fn repeated_code(search: Node) -> Vec<Node> {
@@ -89,7 +112,9 @@ pub fn field_source<'v>(scopes: &Scopes<'_, 'v>, member: Node<'v>) -> Option<Nod
     });
     let unsafe_refill = refilled
         && repeated_code(member).into_iter().any(|code| {
-            some_node(code, &mut |node| may_refill(scopes, node) || (touches_field(node, &field) && is_assignment_target(node)))
+            some_node(code, &mut |node| {
+                may_refill(scopes, node) || (touches_field(node, &field) && is_assignment_target(node))
+            })
         });
     (!changed && !unsafe_refill).then_some(class_body)
 }

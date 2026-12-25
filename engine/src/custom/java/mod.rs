@@ -6,13 +6,13 @@ pub mod pattern;
 use super::language::Language;
 use super::matcher::{self, Matcher, Relation};
 use super::rule::Rule;
-use crate::engine::finding::Finding;
-use crate::java::pmd::tree::{PmdTree, Value, ROOT};
-use crate::engine::source::SourceFile;
-use crate::java::pmd::xpath::eval::Machine;
-use crate::java::pmd::xpath::parse::{Expr, Parser};
 use crate::custom::plugin::host::{Lines, Tree};
 use crate::custom::plugin::rules::Session;
+use crate::engine::finding::Finding;
+use crate::engine::source::SourceFile;
+use crate::java::pmd::tree::{PmdTree, ROOT, Value};
+use crate::java::pmd::xpath::eval::Machine;
+use crate::java::pmd::xpath::parse::{Expr, Parser};
 use pattern::Pat;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -83,9 +83,15 @@ fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
     match matcher {
         Matcher::Kind(kind) => M::Kind(kind.clone()),
         Matcher::Regex(regex) => M::Regex(regex.clone()),
-        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(written).expect("checked when the rule was read"))),
+        Matcher::Pattern(written) => M::Pattern(Box::new(
+            pattern::compile(written).expect("checked when the rule was read"),
+        )),
         Matcher::XPath(query) => {
-            queries.push(Parser::parse(query, Vec::new()).expect("checked when the rule was read").0);
+            queries.push(
+                Parser::parse(query, Vec::new())
+                    .expect("checked when the rule was read")
+                    .0,
+            );
             M::XPath(queries.len() - 1)
         }
         Matcher::Relation(relation, related) => {
@@ -94,12 +100,24 @@ fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
                 matcher::Stop::End => Stop::End,
                 matcher::Stop::At(inner) => Stop::At(Box::new(convert(inner, names, queries))),
             };
-            M::Relation(*relation, related.matcher.as_ref().map(|inner| Box::new(convert(inner, names, queries))), stop)
+            M::Relation(
+                *relation,
+                related
+                    .matcher
+                    .as_ref()
+                    .map(|inner| Box::new(convert(inner, names, queries))),
+                stop,
+            )
         }
         Matcher::All(list) => M::All(list.iter().map(|inner| convert(inner, names, queries)).collect()),
         Matcher::Any(list) => M::Any(list.iter().map(|inner| convert(inner, names, queries)).collect()),
         Matcher::Not(inner) => M::Not(Box::new(convert(inner, names, queries))),
-        Matcher::Ref(name) => M::Ref(names.iter().position(|defined| defined == name).expect("checked when the rule was read")),
+        Matcher::Ref(name) => M::Ref(
+            names
+                .iter()
+                .position(|defined| defined == name)
+                .expect("checked when the rule was read"),
+        ),
         Matcher::Type { name, exact } => M::Type(name.clone(), *exact),
         Matcher::Annotated(name) => M::Annotated(name.clone()),
         Matcher::Imports { .. } => unreachable!("refused for Java when the rule was read"),
@@ -110,9 +128,18 @@ fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
 fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
     match matcher {
         M::Kind(kind) => Some(vec![kind.clone()]),
-        M::Pattern(pattern) => pattern.kinds().map(|kinds| kinds.into_iter().map(str::to_string).collect()),
-        M::All(list) => list.iter().filter_map(|inner| kinds(inner, define)).min_by_key(Vec::len),
-        M::Any(list) => list.iter().map(|inner| kinds(inner, define)).collect::<Option<Vec<_>>>().map(|all| all.concat()),
+        M::Pattern(pattern) => pattern
+            .kinds()
+            .map(|kinds| kinds.into_iter().map(str::to_string).collect()),
+        M::All(list) => list
+            .iter()
+            .filter_map(|inner| kinds(inner, define))
+            .min_by_key(Vec::len),
+        M::Any(list) => list
+            .iter()
+            .map(|inner| kinds(inner, define))
+            .collect::<Option<Vec<_>>>()
+            .map(|all| all.concat()),
         M::Ref(index) => kinds(&define[*index], define),
         _ => None,
     }
@@ -130,8 +157,16 @@ fn query(matcher: &M, define: &[M]) -> Option<usize> {
 
 fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
     let names: Vec<String> = rule.define.iter().map(|(name, _)| name.clone()).collect();
-    let define: Vec<M> = rule.define.iter().map(|(_, matcher)| convert(matcher, &names, queries)).collect();
-    let constraints = rule.constraints.iter().map(|(name, matcher)| (name.clone(), convert(matcher, &names, queries))).collect();
+    let define: Vec<M> = rule
+        .define
+        .iter()
+        .map(|(_, matcher)| convert(matcher, &names, queries))
+        .collect();
+    let constraints = rule
+        .constraints
+        .iter()
+        .map(|(name, matcher)| (name.clone(), convert(matcher, &names, queries)))
+        .collect();
     let matcher = convert(&rule.matcher, &names, queries);
     let visit = match (kinds(&matcher, &define), query(&matcher, &define)) {
         (Some(mut found), _) => {
@@ -159,14 +194,27 @@ fn compile(rule: &Rule, queries: &mut Vec<Expr>) -> Compiled {
 /// The Java rules of `rules`, for the request whose files they check; their `files` globs are matched on paths
 /// relative to `root`, the working folder without one.
 pub fn activate(rules: Vec<Rule>, root: Option<std::path::PathBuf>) -> Arc<Active> {
-    let rules: Vec<Rule> = rules.into_iter().filter(|rule| rule.language == Language::Java).collect();
-    let stats = crate::engine::settings::debug_value("custom-stats").map(|_| rules.iter().map(|_| Default::default()).collect());
-    Arc::new(Active { id: crate::engine::request::cache::next_number(), rules, stats, roots: roots_of(root) })
+    let rules: Vec<Rule> = rules
+        .into_iter()
+        .filter(|rule| rule.language == Language::Java)
+        .collect();
+    let stats = crate::engine::settings::debug_value("custom-stats")
+        .map(|_| rules.iter().map(|_| Default::default()).collect());
+    Arc::new(Active {
+        id: crate::engine::request::cache::next_number(),
+        rules,
+        stats,
+        roots: roots_of(root),
+    })
 }
 
 fn roots_of(root: Option<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
     let Some(root) = root else { return Vec::new() };
-    let absolute = if root.is_absolute() { root.clone() } else { std::env::current_dir().map_or(root.clone(), |here| here.join(&root)) };
+    let absolute = if root.is_absolute() {
+        root.clone()
+    } else {
+        std::env::current_dir().map_or(root.clone(), |here| here.join(&root))
+    };
     let mut roots = vec![absolute.clone()];
     if let Ok(real) = std::fs::canonicalize(&absolute) {
         if real != absolute {
@@ -209,29 +257,63 @@ fn node_end(tree: &PmdTree, file: &SourceFile, id: u32) -> (usize, usize) {
 
 /// The nodes a plugin rule's plugin reports on a node its match accepts, with their messages, or none once the
 /// plugin has stopped on this file.
-fn plugin_reports(eval: &eval::Eval, session: &mut Session, (tree, lines): (&dyn Tree, &Lines), node: u32) -> Vec<(u32, String)> {
-    let Some(env) = eval.matched(node) else { return Vec::new() };
-    let captures: Vec<(String, Vec<u32>)> = env.iter().map(|(name, taken)| (name.to_string(), taken.nodes.clone())).collect();
-    let Some(reports) = session.check(tree, lines, &captures, node) else { return Vec::new() };
-    reports.iter().map(|report| (report.node, eval.message(&env, &report.captures))).collect()
+fn plugin_reports(
+    eval: &eval::Eval,
+    session: &mut Session,
+    (tree, lines): (&dyn Tree, &Lines),
+    node: u32,
+) -> Vec<(u32, String)> {
+    let Some(env) = eval.matched(node) else {
+        return Vec::new();
+    };
+    let captures: Vec<(String, Vec<u32>)> = env
+        .iter()
+        .map(|(name, taken)| (name.to_string(), taken.nodes.clone()))
+        .collect();
+    let Some(reports) = session.check(tree, lines, &captures, node) else {
+        return Vec::new();
+    };
+    reports
+        .iter()
+        .map(|report| (report.node, eval.message(&env, &report.captures)))
+        .collect()
 }
 
 /// Runs every Java custom rule that applies to the file on its PMD-shaped tree. A rule whose query cannot be
 /// answered, or whose plugin stops, takes back its findings on the file and leaves one `!custom/<id>` row.
 pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
-    let Some(active) = active.filter(|active| !active.rules.is_empty()) else { return };
+    let Some(active) = active.filter(|active| !active.rules.is_empty()) else {
+        return;
+    };
     let compiled = compiled(active);
     let (tree, file) = (machine.tree, machine.file);
     let path = super::shown_in(&file.path, &active.roots);
-    let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> = compiled.queries.iter().map(|_| Default::default()).collect();
+    let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> =
+        compiled.queries.iter().map(|_| Default::default()).collect();
     let lines = std::cell::OnceCell::new();
     let pmd = crate::custom::plugin::java::Pmd { machine };
-    for (index, rule) in compiled.rules.iter().enumerate().filter(|(_, rule)| applies(rule, &path)) {
+    for (index, rule) in compiled
+        .rules
+        .iter()
+        .enumerate()
+        .filter(|(_, rule)| applies(rule, &path))
+    {
         let started = active.stats.as_ref().map(|_| std::time::Instant::now());
-        let eval = eval::Eval { rule, machine, queries: &compiled.queries, selected: &selected, trouble: Default::default() };
+        let eval = eval::Eval {
+            rule,
+            machine,
+            queries: &compiled.queries,
+            selected: &selected,
+            trouble: Default::default(),
+        };
         let nodes: Vec<u32> = match &rule.visit {
             Visit::Kinds(kinds) => {
-                let mut nodes: Vec<u32> = kinds.iter().filter_map(|kind| tree.named.get(kind.as_str())).flatten().copied().collect();
+                let mut nodes: Vec<u32> = kinds
+                    .iter()
+                    .filter_map(|kind| tree.named.get(kind.as_str()))
+                    .flatten()
+                    .copied()
+                    .collect();
                 nodes.sort_unstable();
                 nodes
             }
@@ -242,7 +324,12 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
         let before = out.len();
         for node in nodes {
             let reports = match &mut session {
-                Some(session) => plugin_reports(&eval, session, (&pmd, lines.get_or_init(|| Lines::of(&file.text))), node),
+                Some(session) => plugin_reports(
+                    &eval,
+                    session,
+                    (&pmd, lines.get_or_init(|| Lines::of(&file.text))),
+                    node,
+                ),
                 None => eval.report(node).into_iter().collect(),
             };
             for (at, message) in reports {
@@ -251,15 +338,41 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
                     _ => 0,
                 };
                 let end = Some(node_end(tree, file, at));
-                out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.id.clone(), message, symbol: None, priority: None, arguments: None, end });
+                out.push(Finding {
+                    file: file.path.clone(),
+                    line: place("BeginLine"),
+                    column: place("BeginColumn"),
+                    rule: rule.id.clone(),
+                    message,
+                    symbol: None,
+                    priority: None,
+                    arguments: None,
+                    end,
+                });
             }
         }
-        if let Some(trouble) = eval.trouble.take().or_else(|| session.and_then(|mut session| session.stopped.take())) {
+        if let Some(trouble) = eval
+            .trouble
+            .take()
+            .or_else(|| session.and_then(|mut session| session.stopped.take()))
+        {
             out.truncate(before);
-            out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.id), message: trouble, symbol: None, priority: None, arguments: None, end: None });
+            out.push(Finding {
+                file: file.path.clone(),
+                line: 0,
+                column: 0,
+                rule: format!("!{}", rule.id),
+                message: trouble,
+                symbol: None,
+                priority: None,
+                arguments: None,
+                end: None,
+            });
         }
         if let (Some(stats), Some(started)) = (&active.stats, started) {
-            stats[index].0.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+            stats[index]
+                .0
+                .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
             stats[index].1.fetch_add((out.len() - before) as u64, Ordering::Relaxed);
         }
     }
@@ -267,13 +380,22 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
 
 /// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.
 pub fn write_stats(active: Option<&Active>) {
-    let (Some(active), Some(path)) = (active, crate::engine::settings::debug_value("custom-stats")) else { return };
+    let (Some(active), Some(path)) = (active, crate::engine::settings::debug_value("custom-stats")) else {
+        return;
+    };
     let Some(stats) = &active.stats else { return };
     let lines: String = active
         .rules
         .iter()
         .zip(stats)
-        .map(|(rule, (nanos, found))| format!("custom/{}\t{:.3}\t{}\n", rule.id, nanos.load(Ordering::Relaxed) as f64 / 1e6, found.load(Ordering::Relaxed)))
+        .map(|(rule, (nanos, found))| {
+            format!(
+                "custom/{}\t{:.3}\t{}\n",
+                rule.id,
+                nanos.load(Ordering::Relaxed) as f64 / 1e6,
+                found.load(Ordering::Relaxed)
+            )
+        })
         .collect();
     let _ = std::fs::write(path, format!("rule\tms\tfindings\n{lines}"));
 }

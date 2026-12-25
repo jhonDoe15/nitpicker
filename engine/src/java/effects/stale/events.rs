@@ -29,8 +29,10 @@ const FORGETS: &[&str] = &["clear", "detach", "evict", "refresh", "remove", "clo
 const HINTS: &str = "Lorg/springframework/data/jpa/repository/QueryHints;";
 const OPERATIONS: &str = "org/springframework/transaction/support/TransactionOperations";
 /// The answer may come from elsewhere, or later, or from another persistence context.
-const ELSEWHERE: &[&str] =
-    &["Lorg/springframework/scheduling/annotation/Async;", "Lorg/springframework/cache/annotation/Cacheable;"];
+const ELSEWHERE: &[&str] = &[
+    "Lorg/springframework/scheduling/annotation/Async;",
+    "Lorg/springframework/cache/annotation/Cacheable;",
+];
 const SHARED: &[&str] = &["REQUIRED", "MANDATORY", JOINED];
 /// Joins a running transaction and opens none.
 const JOINED: &str = "SUPPORTS";
@@ -94,12 +96,18 @@ fn propagation(program: &Program, owner: &impl Annotated, method: &Method) -> Op
     };
     let carried = |annotation: &Annotation| {
         let header = program.index.library(annotations::internal_name(&annotation.desc))?;
-        header.class()?.any_annotation(TRANSACTIONAL).map(|found| written(Some(found)))
+        header
+            .class()?
+            .any_annotation(TRANSACTIONAL)
+            .map(|found| written(Some(found)))
     };
     let on_method = method.any_annotation(TRANSACTIONAL).map(|found| written(Some(found)));
     let on_method = on_method.or_else(|| method.annotations().find_map(carried));
     let on_owner = || owner.any_annotation(TRANSACTIONAL).map(|found| written(Some(found)));
-    on_method.or_else(on_owner).or_else(|| owner.annotations().find_map(carried)).flatten()
+    on_method
+        .or_else(on_owner)
+        .or_else(|| owner.annotations().find_map(carried))
+        .flatten()
 }
 
 pub struct Finder<'a> {
@@ -115,12 +123,21 @@ pub struct Finder<'a> {
 impl<'a> Finder<'a> {
     pub fn new(program: &'a Program, bulks: Bulks<'a>) -> Finder<'a> {
         let (rows, repositories) = (Rows::new(program), Repositories::new(program));
-        Finder { program, bulks, rows, repositories, follower: Follower::new(program), known: RefCell::default() }
+        Finder {
+            program,
+            bulks,
+            rows,
+            repositories,
+            follower: Follower::new(program),
+            known: RefCell::default(),
+        }
     }
 
     pub fn is_id(&self, entity: &str, getter: &str) -> bool {
         let mut letters = getter.strip_prefix("get").unwrap_or(getter).chars();
-        let property = letters.next().map(|first| format!("{}{}", first.to_lowercase(), letters.as_str()));
+        let property = letters
+            .next()
+            .map(|first| format!("{}{}", first.to_lowercase(), letters.as_str()));
         property.is_some_and(|property| self.bulks.is_id(entity, &property))
     }
 
@@ -137,7 +154,9 @@ impl<'a> Finder<'a> {
             return Rc::new(events);
         }
         for index in 0..flow.len() {
-            let Some(call) = flow.call(index).filter(|_| flow.reached(index)).cloned() else { continue };
+            let Some(call) = flow.call(index).filter(|_| flow.reached(index)).cloned() else {
+                continue;
+            };
             if self.forgets(&call) {
                 events.clears.push(index);
             }
@@ -169,7 +188,13 @@ impl<'a> Finder<'a> {
         let label = summaries::label(&call.owner, &call.name, &call.desc);
         if let Some(update) = self.bulks.update(call, entity.as_deref()) {
             if let Some(id) = self.key(flow, at, update.argument) {
-                events.bulks.push(Bulk { at, update, id, label, form: Form::Shared });
+                events.bulks.push(Bulk {
+                    at,
+                    update,
+                    id,
+                    label,
+                    form: Form::Shared,
+                });
             }
             return;
         }
@@ -177,13 +202,28 @@ impl<'a> Finder<'a> {
         if !self.rows.finder(call) || !(kotlin || self.rows.single(call)) || self.reads_again(call, repository) {
             return;
         }
-        let loaded = if kotlin { entity } else { self.rows.entity_of(call).map(|found| found.class.name.to_string()) };
-        let persistent = |name: &String| self.program.index.node(name).is_some_and(|node| self.rows.persistent(node));
+        let loaded = if kotlin {
+            entity
+        } else {
+            self.rows.entity_of(call).map(|found| found.class.name.to_string())
+        };
+        let persistent = |name: &String| {
+            self.program
+                .index
+                .node(name)
+                .is_some_and(|node| self.rows.persistent(node))
+        };
         if let Some(entity) = loaded.filter(persistent) {
             let by_id = self.by_id(call, &entity);
             let id = by_id.then(|| self.key(flow, at, usize::from(kotlin))).flatten();
             let seen = self.follower.follow(flow, Start::Made(at));
-            events.loads.push(Load { at, entity, id, label, seen });
+            events.loads.push(Load {
+                at,
+                entity,
+                id,
+                label,
+                seen,
+            });
         }
     }
 
@@ -193,7 +233,10 @@ impl<'a> Finder<'a> {
         let found = self.program.declaration(&call.owner, &call.name, &call.desc);
         let elsewhere = found.is_some_and(|(owner, method)| {
             let method = owner.method(method);
-            let own = method.annotation(HINTS).or_else(|| method.any_annotation(ELSEWHERE)).is_some();
+            let own = method
+                .annotation(HINTS)
+                .or_else(|| method.any_annotation(ELSEWHERE))
+                .is_some();
             own || propagation(self.program, &owner.class, method).is_some_and(|value| !SHARED.contains(&&*value))
         });
         elsewhere || self.repositories.locked(call, repository)
@@ -205,7 +248,9 @@ impl<'a> Finder<'a> {
         if &*call.name == "findByIdOrNull" {
             return true;
         }
-        let Some((_, conditions)) = call.name.split_once("By") else { return false };
+        let Some((_, conditions)) = call.name.split_once("By") else {
+            return false;
+        };
         let either = |rest: &str| {
             let after = |(at, _): (usize, &str)| rest[at + 2..].starts_with(|next: char| next.is_ascii_uppercase());
             rest.match_indices("Or").any(after)
@@ -217,7 +262,12 @@ impl<'a> Finder<'a> {
     /// The updates a callback of a transaction template runs. A clear in there empties this context as well, when the
     /// callback joins the transaction.
     fn callback(&self, flow: &MethodFlow, at: usize, depth: usize, events: &mut Events) {
-        for made in self.program.lambdas(flow).iter().filter(|made| made.consumer == Some(at)) {
+        for made in self
+            .program
+            .lambdas(flow)
+            .iter()
+            .filter(|made| made.consumer == Some(at))
+        {
             let [body] = &made.bodies[..] else { continue };
             let passed = flow.operands(made.index);
             let inner = self.within(body, depth + 1);
@@ -231,7 +281,12 @@ impl<'a> Finder<'a> {
                     keys::of(self.program, flow, passed.get(position).copied())
                 };
                 if let Some(id) = bulk.id.lifted(&outer) {
-                    events.bulks.push(Bulk { at, id, form: Form::Callback, ..bulk.clone() });
+                    events.bulks.push(Bulk {
+                        at,
+                        id,
+                        form: Form::Callback,
+                        ..bulk.clone()
+                    });
                 }
             }
         }
@@ -256,19 +311,33 @@ impl<'a> Finder<'a> {
         };
         for load in inner.loads.iter().filter(|_| !new) {
             let id = load.id.as_ref().and_then(|id| id.lifted(&outer));
-            events.loads.push(Load { at, id, seen: self.handed_back(flow, at, &load.seen), ..load.clone() });
+            events.loads.push(Load {
+                at,
+                id,
+                seen: self.handed_back(flow, at, &load.seen),
+                ..load.clone()
+            });
         }
         for bulk in &inner.bulks {
             if let Some(id) = bulk.id.lifted(&outer) {
                 let form = if new { Form::Apart } else { bulk.form };
-                events.bulks.push(Bulk { at, id, form, ..bulk.clone() });
+                events.bulks.push(Bulk {
+                    at,
+                    id,
+                    form,
+                    ..bulk.clone()
+                });
             }
         }
     }
 
     /// What the code does with an entity a helper loads: in the helper, and with what the helper returns.
     fn handed_back(&self, flow: &MethodFlow, at: usize, inner: &Seen) -> Seen {
-        let mut seen = Seen { returned: false, carries: Fields::new(), ..inner.clone() };
+        let mut seen = Seen {
+            returned: false,
+            carries: Fields::new(),
+            ..inner.clone()
+        };
         if inner.returned || !inner.carries.is_empty() {
             let follows = self.follower.follow(flow, Start::Made(at));
             seen.through(&inner.carries, &follows);

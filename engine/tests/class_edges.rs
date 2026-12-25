@@ -24,7 +24,11 @@ fn edges_of(name: &str, folders: &[PathBuf]) -> (i32, String, String) {
         .expect("engine runs");
     let text = std::fs::read_to_string(&out).unwrap_or_default();
     std::fs::remove_file(&out).ok();
-    (output.status.code().unwrap_or(-1), text, String::from_utf8_lossy(&output.stderr).into_owned())
+    (
+        output.status.code().unwrap_or(-1),
+        text,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
 }
 
 fn pairs(text: &str) -> Vec<String> {
@@ -73,7 +77,10 @@ fn module_info_is_not_a_class_of_the_graph() {
 fn patched(from: &[u8], to: &[u8], name: &str) -> PathBuf {
     let source = root().join("fixtures/class-edges/classes/fx/Nested$Base.class");
     let mut bytes = std::fs::read(source).expect("class file");
-    let at = bytes.windows(from.len()).position(|window| window == from).expect("signature text");
+    let at = bytes
+        .windows(from.len())
+        .position(|window| window == from)
+        .expect("signature text");
     bytes[at..at + to.len()].copy_from_slice(to);
     let folder = temp(name);
     std::fs::create_dir_all(&folder).expect("folder");
@@ -83,7 +90,10 @@ fn patched(from: &[u8], to: &[u8], name: &str) -> PathBuf {
 
 #[test]
 fn a_garbled_signature_ends_the_run_with_the_graph_or_a_hand_back() {
-    for (index, to) in [b"<T;Ljava".as_slice(), b"<T:Ljava".as_slice(), b"<TLjava".as_slice()].iter().enumerate() {
+    for (index, to) in [b"<T;Ljava".as_slice(), b"<T:Ljava".as_slice(), b"<TLjava".as_slice()]
+        .iter()
+        .enumerate()
+    {
         let folder = patched(b"<T:Ljava", to, &format!("garbled{index}"));
         let (status, _, stderr) = edges_of(&format!("garbled-out{index}"), &[folder.clone()]);
         std::fs::remove_dir_all(&folder).ok();
@@ -108,7 +118,10 @@ fn a_linked_class_file_is_read() {
     let (status, text, stderr) = edges_of("linked-out", &[folder.clone()]);
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!(status, 0, "{stderr}");
-    assert!(text.contains("   fx.Mark -> java.lang.annotation.Retention   classes\n"), "{text}");
+    assert!(
+        text.contains("   fx.Mark -> java.lang.annotation.Retention   classes\n"),
+        "{text}"
+    );
 }
 
 #[test]

@@ -9,7 +9,11 @@ fn byte(text: &[u16], at: usize) -> Option<u8> {
 }
 
 fn one(text: &[u16], at: usize, accept: impl Fn(u8) -> bool) -> Ends {
-    if byte(text, at).is_some_and(accept) { vec![at + 1] } else { Vec::new() }
+    if byte(text, at).is_some_and(accept) {
+        vec![at + 1]
+    } else {
+        Vec::new()
+    }
 }
 
 fn then(ends: Ends, part: impl Fn(usize) -> Ends) -> Ends {
@@ -51,7 +55,12 @@ fn digits(text: &[u16], at: usize) -> Ends {
 }
 
 fn hex_digits(text: &[u16], at: usize) -> Ends {
-    run(text, at, |byte| byte.is_ascii_hexdigit(), |byte| byte.is_ascii_hexdigit())
+    run(
+        text,
+        at,
+        |byte| byte.is_ascii_hexdigit(),
+        |byte| byte.is_ascii_hexdigit(),
+    )
 }
 
 fn any_of(set: &'static [u8]) -> impl Fn(u8) -> bool {
@@ -83,17 +92,24 @@ fn integer(text: &[u16], at: usize) -> Ends {
 fn float(text: &[u16], at: usize) -> Ends {
     let dot = |end: usize| one(text, end, |byte| byte == b'.');
     let exp = |end: usize| exponent(text, end, b"eE");
-    let with_dot = then(then(digits(text, at), dot), |end| optional(vec![end], |end| digits(text, end)));
+    let with_dot = then(then(digits(text, at), dot), |end| {
+        optional(vec![end], |end| digits(text, end))
+    });
     let mut all = float_suffix(text, optional(with_dot, exp));
     let leading_dot = then(dot(at), |end| digits(text, end));
     all.extend(float_suffix(text, optional(leading_dot, exp)));
     all.extend(float_suffix(text, then(digits(text, at), exp)));
-    all.extend(then(optional(digits(text, at), exp), |end| one(text, end, any_of(b"fFdD"))));
+    all.extend(then(optional(digits(text, at), exp), |end| {
+        one(text, end, any_of(b"fFdD"))
+    }));
     let hex_exp = |end: usize| exponent(text, end, b"pP");
     let hex_whole = then(hex_start(text, at), |end| hex_digits(text, end));
     all.extend(float_suffix(text, then(optional(hex_whole, dot), hex_exp)));
     let hex_fraction = then(optional(hex_start(text, at), |end| hex_digits(text, end)), dot);
-    all.extend(float_suffix(text, then(then(hex_fraction, |end| hex_digits(text, end)), hex_exp)));
+    all.extend(float_suffix(
+        text,
+        then(then(hex_fraction, |end| hex_digits(text, end)), hex_exp),
+    ));
     all
 }
 

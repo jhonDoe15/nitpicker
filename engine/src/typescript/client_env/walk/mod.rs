@@ -62,8 +62,10 @@ fn parsed<R: Default>(
             false => with_side_parsed(&file.to_string_lossy(), &text, run),
         }
     });
-    let mut unread: Unread =
-        take_unread().into_iter().map(|missing| (PathBuf::from(missing), "cannot read".to_string())).collect();
+    let mut unread: Unread = take_unread()
+        .into_iter()
+        .map(|missing| (PathBuf::from(missing), "cannot read".to_string()))
+        .collect();
     let answer = match answer {
         Ok(Some(answer)) => answer,
         Ok(None) => {
@@ -92,13 +94,20 @@ fn visit(steps: &[&Step], app: &App, parsed: &crate::typescript::ParsedFile) -> 
     for step in steps.iter().filter(|step| is_read(&module, step, app)) {
         let live = Live::of(&module, app, &step.want);
         visited.is_used |= live.is_used || step.file == step.origin;
-        visited.found.extend(live.found.into_iter().map(|found| (step.origin.clone(), found)));
+        visited
+            .found
+            .extend(live.found.into_iter().map(|found| (step.origin.clone(), found)));
         if app.bundler == Bundler::Vite && !process {
             continue;
         }
         visited.next.extend(live.next.into_iter().filter_map(|(source, want)| {
             let file = Modules::shared().followed(&source, file)?;
-            Some(Step { file, want, origin: step.origin.clone(), process })
+            Some(Step {
+                file,
+                want,
+                origin: step.origin.clone(),
+                process,
+            })
         }));
     }
     visited

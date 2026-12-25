@@ -19,11 +19,18 @@ struct Precondition<'v> {
 
 fn mentions(root: Option<Node>, name: &str) -> bool {
     let Some(root) = root else { return false };
-    std::iter::once(root).chain(root.subtree()).any(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
+    std::iter::once(root)
+        .chain(root.subtree())
+        .any(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
 }
 
 fn is_derived_from(scopes: &Scopes, at: Node, checked: &str, named: &str) -> bool {
-    let Some(definition) = scopes.variable_by_name(checked, at.start()).and_then(|symbol| scopes.defs(symbol).into_iter().next()) else { return false };
+    let Some(definition) = scopes
+        .variable_by_name(checked, at.start())
+        .and_then(|symbol| scopes.defs(symbol).into_iter().next())
+    else {
+        return false;
+    };
     definition.kind == DefKind::Variable && mentions(definition.node.node("init"), named)
 }
 
@@ -31,10 +38,16 @@ fn mismatch(scopes: &Scopes, precondition: &Precondition) -> Option<(String, Str
     let names = precondition.checked.map(operand_names).unwrap_or_default();
     let message = precondition.message.as_deref()?;
     let named = scope::named_in_scope(scopes, precondition.at, message)?;
-    let checked: Vec<&str> = names.iter().filter(|name| *name != "this").map(String::as_str).collect();
+    let checked: Vec<&str> = names
+        .iter()
+        .filter(|name| *name != "this")
+        .map(String::as_str)
+        .collect();
     let subject = checked.first()?;
     let words: Vec<String> = words_of(message).iter().map(|word| normalized(word)).collect();
-    let mentioned = names.iter().any(|name| name != "this" && words.contains(&normalized(name)));
+    let mentioned = names
+        .iter()
+        .any(|name| name != "this" && words.contains(&normalized(name)));
     let redundant = mentioned || is_derived_from(scopes, precondition.at, subject, &named);
     let describing = names.iter().any(|name| head_word(name) == head_word(&named));
     let known = names.iter().any(|name| normalized(name) == normalized(&named));
@@ -67,16 +80,28 @@ pub fn no_mismatched_precondition_message(context: &mut Context) {
                 continue;
             }
             let checked = node.node("test").and_then(checked_operand);
-            Precondition { checked, message: node.node("consequent").and_then(thrown_message), at: node }
+            Precondition {
+                checked,
+                message: node.node("consequent").and_then(thrown_message),
+                at: node,
+            }
         } else if node.is("CallExpression") {
             let Some(callee) = node.node("callee") else { continue };
-            let Some(name) = assertion_name(unwrapped(callee)) else { continue };
+            let Some(name) = assertion_name(unwrapped(callee)) else {
+                continue;
+            };
             let arguments = node.list("arguments");
-            let Some(Some(test)) = arguments.first().copied() else { continue };
+            let Some(Some(test)) = arguments.first().copied() else {
+                continue;
+            };
             if name != "assert" && name != "invariant" {
                 continue;
             }
-            Precondition { checked: asserted_operand(test), message: message_of(arguments.get(1).copied().flatten()), at: node }
+            Precondition {
+                checked: asserted_operand(test),
+                message: message_of(arguments.get(1).copied().flatten()),
+                at: node,
+            }
         } else {
             continue;
         };

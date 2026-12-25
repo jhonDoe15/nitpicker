@@ -13,8 +13,9 @@ const PATH: &str = "These file system paths are compared as plain strings, but W
 const AUTHORITY: &str = "Host names and URI authorities are case-insensitive. Lowercase both sides (`a.toLowerCase() === b.toLowerCase()`) before comparing them.";
 const COMPARISONS: [&str; 4] = ["===", "!==", "==", "!="];
 const CONTAINMENT: [&str; 3] = ["startsWith", "endsWith", "includes"];
-static PLATFORM_AWARE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"process\.platform|isWindows|isCaseSensitive|caseSensitive|CaseSensitiveFileNames").expect("pattern"));
+static PLATFORM_AWARE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"process\.platform|isWindows|isCaseSensitive|caseSensitive|CaseSensitiveFileNames").expect("pattern")
+});
 
 fn same_source(text: &str, first: &Operand, second: &Operand) -> bool {
     let owners = match (first.owner, second.owner) {
@@ -40,7 +41,9 @@ fn mismatch(text: &str, left: Node, right: Node) -> Option<&'static str> {
 }
 
 fn platform_aware(text: &str, node: Node) -> bool {
-    node.ancestors().find(|ancestor| is_function_node(*ancestor)).is_some_and(|scope| PLATFORM_AWARE.is_match(source(text, scope)))
+    node.ancestors()
+        .find(|ancestor| is_function_node(*ancestor))
+        .is_some_and(|scope| PLATFORM_AWARE.is_match(source(text, scope)))
 }
 
 fn compared(node: Node) -> Option<(Node, Node)> {
@@ -49,10 +52,22 @@ fn compared(node: Node) -> Option<(Node, Node)> {
         let left = node.node("left").filter(|left| !left.is("PrivateIdentifier"))?;
         return COMPARISONS.contains(&&*operator).then_some((left, node.node("right")?));
     }
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    let method = callee.node("property").and_then(|property| property.name()).unwrap_or_default();
-    let argument = node.list("arguments").first().copied().flatten().filter(|argument| !argument.is("SpreadElement"))?;
-    CONTAINMENT.contains(&&*method).then_some((callee.node("object")?, argument))
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let method = callee
+        .node("property")
+        .and_then(|property| property.name())
+        .unwrap_or_default();
+    let argument = node
+        .list("arguments")
+        .first()
+        .copied()
+        .flatten()
+        .filter(|argument| !argument.is("SpreadElement"))?;
+    CONTAINMENT
+        .contains(&&*method)
+        .then_some((callee.node("object")?, argument))
 }
 
 pub fn check(context: &mut Context) {

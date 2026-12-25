@@ -21,9 +21,9 @@ fn bare(written: &str) -> &str {
 
 /// The names of the types that a declaration extends or implements.
 fn parents(source: &Source, node: Node) -> Vec<String> {
-    let clauses = children(node).into_iter().filter(|part| {
-        matches!(part.kind(), "superclass" | "super_interfaces" | "extends_interfaces")
-    });
+    let clauses = children(node)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "superclass" | "super_interfaces" | "extends_interfaces"));
     let listed = clauses.flat_map(children).flat_map(|part| match part.kind() {
         "type_list" => children(part),
         _ => vec![part],
@@ -56,5 +56,11 @@ pub fn set(source: &Source, declaration: Node, root: Node) -> Option<ClosedSet> 
         }
     };
     let (name, file) = (source.path(declaration)?, source.file.to_string());
-    Some(ClosedSet { name, members, file, qualified: false, tag: None })
+    Some(ClosedSet {
+        name,
+        members,
+        file,
+        qualified: false,
+        tag: None,
+    })
 }

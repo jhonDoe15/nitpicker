@@ -135,11 +135,19 @@ impl Parser<'_> {
                 let low = digits(self)?;
                 let high = if self.peek() == Some(',') {
                     self.at += 1;
-                    if self.peek() == Some('}') { None } else { Some(digits(self)?) }
+                    if self.peek() == Some('}') {
+                        None
+                    } else {
+                        Some(digits(self)?)
+                    }
                 } else {
                     Some(low)
                 };
-                if self.next()? != '}' || high.is_some_and(|high| high < low) || low > 1000 || high.is_some_and(|high| high > 1000) {
+                if self.next()? != '}'
+                    || high.is_some_and(|high| high < low)
+                    || low > 1000
+                    || high.is_some_and(|high| high > 1000)
+                {
                     return None;
                 }
                 match (low, high) {
@@ -271,7 +279,9 @@ impl Parser<'_> {
                     if self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E') {
                         return None;
                     }
-                    while self.peek().is_some() && !(self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E')) {
+                    while self.peek().is_some()
+                        && !(self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E'))
+                    {
                         literal(self.next()?, out);
                     }
                     if self.peek().is_some() {
@@ -302,7 +312,9 @@ impl Parser<'_> {
                 }
                 if let Some(class) = class_escape(letter) {
                     out.push_str(&format!("[{class}]"));
-                } else if let Some(class) = class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase()) {
+                } else if let Some(class) =
+                    class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase())
+                {
                     out.push_str(&format!("[^{class}]"));
                 } else {
                     literal(char_escape(letter)?, out);
@@ -317,7 +329,14 @@ impl Parser<'_> {
 /// The pattern written for the `regex` crate so that it matches a whole URI exactly when Java's would.
 pub fn translated(pattern: &str) -> Option<String> {
     let chars: Vec<char> = pattern.chars().collect();
-    let mut parser = Parser { chars: &chars, at: 0, depth: 0, closed: 0, names: Vec::new(), closed_names: Vec::new() };
+    let mut parser = Parser {
+        chars: &chars,
+        at: 0,
+        depth: 0,
+        closed: 0,
+        names: Vec::new(),
+        closed_names: Vec::new(),
+    };
     let mut out = String::from("^(?:");
     parser.alternatives(&mut out)?;
     if parser.at != chars.len() {
@@ -327,7 +346,8 @@ pub fn translated(pattern: &str) -> Option<String> {
     if flagged && !pattern.is_ascii() {
         return None;
     }
-    let referenced = parser.closed > 0 && (pattern.contains("\\k<") || (1..=9).any(|digit| pattern.contains(&format!("\\{digit}"))));
+    let referenced =
+        parser.closed > 0 && (pattern.contains("\\k<") || (1..=9).any(|digit| pattern.contains(&format!("\\{digit}"))));
     if referenced && out.contains("(?i") {
         return None;
     }
@@ -387,7 +407,10 @@ mod tests {
         assert_eq!(matches("(?s).*", uri), Some(true));
         assert_eq!(matches("(?m)file.*", uri), Some(true));
         assert_eq!(matches("(?iu).*footest.*", uri), Some(true));
-        assert_eq!(matches("f(i)le:///(\\w+)/src/te(s)t/java/a/FooTe\\3t\\.java", uri), Some(true));
+        assert_eq!(
+            matches("f(i)le:///(\\w+)/src/te(s)t/java/a/FooTe\\3t\\.java", uri),
+            Some(true)
+        );
         assert_eq!(matches(".*(?<x>o)\\k<x>Test.*", uri), Some(true));
         assert_eq!(matches("[a-z]++:.*", uri), Some(true));
         assert_eq!(matches(".{0,5}+:.*", uri), Some(false));
@@ -398,9 +421,37 @@ mod tests {
     #[test]
     fn syntax_outside_the_known_part_is_refused() {
         for pattern in [
-            "\\p{L}", "[a&&b]", "[[a]]", "[]a]", "a{2,1}", "*a", "a**", "(a", "a)", "[a", "x{", "\\b", "\\x41", "\\u0041",
-            "[z-a]", "\\R", "[\\d-z]", "(?x)a", "(?-i)a", "(?U)a", "(a\\1)", "\\1(a)", "(a)\\12", "(?<n>a\\k<n>)",
-            "(?<n>a)(?<n>b)", "(?i)\u{e9}", "a*?+", "(?i)(a)\\1", "(?i:(a)\\1)", "(?i)(?<n>a)\\k<n>", "\\Q\\E{2}.*",
+            "\\p{L}",
+            "[a&&b]",
+            "[[a]]",
+            "[]a]",
+            "a{2,1}",
+            "*a",
+            "a**",
+            "(a",
+            "a)",
+            "[a",
+            "x{",
+            "\\b",
+            "\\x41",
+            "\\u0041",
+            "[z-a]",
+            "\\R",
+            "[\\d-z]",
+            "(?x)a",
+            "(?-i)a",
+            "(?U)a",
+            "(a\\1)",
+            "\\1(a)",
+            "(a)\\12",
+            "(?<n>a\\k<n>)",
+            "(?<n>a)(?<n>b)",
+            "(?i)\u{e9}",
+            "a*?+",
+            "(?i)(a)\\1",
+            "(?i:(a)\\1)",
+            "(?i)(?<n>a)\\k<n>",
+            "\\Q\\E{2}.*",
         ] {
             assert_eq!(translated(pattern), None, "{pattern}");
         }

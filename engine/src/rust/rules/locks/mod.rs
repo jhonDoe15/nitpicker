@@ -20,7 +20,10 @@ const NAMES: &[&str] = &["Mutex", "RwLock", "self."];
 
 pub fn rules() -> [Box<dyn FileRule>; 2] {
     let files = Files::default();
-    [Box::new(twice::LockTakenTwice(files.clone())), Box::new(order::OppositeLockOrder(files))]
+    [
+        Box::new(twice::LockTakenTwice(files.clone())),
+        Box::new(order::OppositeLockOrder(files)),
+    ]
 }
 
 #[derive(Clone, Default)]

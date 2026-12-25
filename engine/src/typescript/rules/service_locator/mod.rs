@@ -44,20 +44,36 @@ pub struct Locator {
 
 /// The program's own files (no declaration files, nothing from an external library) whose text passes the hint.
 pub fn project_sources(types: &mut Types, hint: fn(&str) -> bool) -> Vec<String> {
-    let hinted = |path: &String| !is_declaration_file(path) && std::fs::read(path).is_ok_and(|bytes| hint(&crate::engine::encoding::typescript_lossy(&bytes)));
+    let hinted = |path: &String| {
+        !is_declaration_file(path)
+            && std::fs::read(path).is_ok_and(|bytes| hint(&crate::engine::encoding::typescript_lossy(&bytes)))
+    };
     let candidates: Vec<String> = types.program_files().into_iter().filter(hinted).collect();
     types.file_origins_ahead(&candidates);
-    candidates.into_iter().filter(|path| !types.file_origin(path).external_library).collect()
+    candidates
+        .into_iter()
+        .filter(|path| !types.file_origin(path).external_library)
+        .collect()
 }
 
 /// `importedModules`: the module specifiers of the file's import and re-export statements.
 fn imported_modules(root: &At) -> Vec<String> {
     let specifier = |statement: &At| match statement.kind() {
         k::IMPORT_EQUALS_DECLARATION => {
-            let reference = statement.child("moduleReference").filter(|reference| reference.is(k::EXTERNAL_MODULE_REFERENCE))?;
-            Some(reference.child("expression").and_then(|expression| expression.text()).unwrap_or_default())
+            let reference = statement
+                .child("moduleReference")
+                .filter(|reference| reference.is(k::EXTERNAL_MODULE_REFERENCE))?;
+            Some(
+                reference
+                    .child("expression")
+                    .and_then(|expression| expression.text())
+                    .unwrap_or_default(),
+            )
         }
-        k::IMPORT_DECLARATION | k::EXPORT_DECLARATION => statement.child("moduleSpecifier").filter(|specifier| specifier.is(k::STRING_LITERAL))?.text(),
+        k::IMPORT_DECLARATION | k::EXPORT_DECLARATION => statement
+            .child("moduleSpecifier")
+            .filter(|specifier| specifier.is(k::STRING_LITERAL))?
+            .text(),
         _ => None,
     };
     root.listed("statements").iter().filter_map(specifier).collect()
@@ -65,7 +81,15 @@ fn imported_modules(root: &At) -> Vec<String> {
 
 fn modules_of(types: &mut Types, path: &str) -> Vec<String> {
     let table = types.table_of(path);
-    table.map(|table| imported_modules(&At { table, path: Rc::from(path), index: ROOT })).unwrap_or_default()
+    table
+        .map(|table| {
+            imported_modules(&At {
+                table,
+                path: Rc::from(path),
+                index: ROOT,
+            })
+        })
+        .unwrap_or_default()
 }
 
 /// `containerPackages`: the container packages the program's own files import, in the order they come up.
@@ -95,7 +119,10 @@ fn is_reference_position(node: Node) -> bool {
         return parent.nodes("arguments").contains(&node);
     }
     let method = parent.node("property").and_then(|property| property.name());
-    parent.is("MemberExpression") && parent.node("object") == Some(node) && !parent.flag("computed") && method.is_some_and(|method| FUNCTION_METHODS.contains(&&*method))
+    parent.is("MemberExpression")
+        && parent.node("object") == Some(node)
+        && !parent.flag("computed")
+        && method.is_some_and(|method| FUNCTION_METHODS.contains(&&*method))
 }
 
 /// Whether an object pattern is the target of an assignment (the compiler reads it as an object literal) and
@@ -106,7 +133,11 @@ fn is_assignment_target(pattern: Node) -> bool {
         if ASSIGNING.contains(&parent.kind()) {
             return parent.node("left") == Some(current);
         }
-        let holder = if parent.is("Property") { parent.parent().filter(|holder| holder.is("ObjectPattern")) } else { Some(parent).filter(|parent| PATTERN_HOLDERS.contains(&parent.kind())) };
+        let holder = if parent.is("Property") {
+            parent.parent().filter(|holder| holder.is("ObjectPattern"))
+        } else {
+            Some(parent).filter(|parent| PATTERN_HOLDERS.contains(&parent.kind()))
+        };
         let Some(holder) = holder else { return false };
         current = holder;
     }
@@ -118,12 +149,24 @@ fn compiler_kind(node: Node) -> Option<u32> {
     match node.kind() {
         "CallExpression" => Some(k::CALL_EXPRESSION),
         "NewExpression" => Some(k::NEW_EXPRESSION),
-        "MemberExpression" => Some(if node.flag("computed") { k::ELEMENT_ACCESS_EXPRESSION } else { k::PROPERTY_ACCESS_EXPRESSION }),
+        "MemberExpression" => Some(if node.flag("computed") {
+            k::ELEMENT_ACCESS_EXPRESSION
+        } else {
+            k::PROPERTY_ACCESS_EXPRESSION
+        }),
         "Identifier" if is_reference_position(node) => Some(k::IDENTIFIER),
         "Property" => {
             let pattern = node.parent().filter(|parent| parent.is("ObjectPattern"))?;
-            let assigned = if node.flag("shorthand") { k::SHORTHAND_PROPERTY_ASSIGNMENT } else { k::PROPERTY_ASSIGNMENT };
-            Some(if is_assignment_target(pattern) { assigned } else { k::BINDING_ELEMENT })
+            let assigned = if node.flag("shorthand") {
+                k::SHORTHAND_PROPERTY_ASSIGNMENT
+            } else {
+                k::PROPERTY_ASSIGNMENT
+            };
+            Some(if is_assignment_target(pattern) {
+                assigned
+            } else {
+                k::BINDING_ELEMENT
+            })
         }
         _ => None,
     }
@@ -137,11 +180,17 @@ fn asked_names(node: &At) -> Vec<String> {
 
 fn message(lookup: &Lookup, own: &[String], packages: &[String]) -> String {
     let Evidence { api, file } = &*lookup.evidence;
-    let imported: Vec<String> = if lookup.wrapper.is_none() { own.iter().chain(packages).cloned().collect() } else { packages.to_vec() };
+    let imported: Vec<String> = if lookup.wrapper.is_none() {
+        own.iter().chain(packages).cloned().collect()
+    } else {
+        packages.to_vec()
+    };
     let api = format!("{} {}.{}", displayed_library(api, &imported), api.owner, api.member);
     match &lookup.wrapper {
         None => format!("{ALLOWED_FORM} `{api}` is a service lookup. {FAILURE}"),
-        Some(name) => format!("`{name}()` looks up the token it is given in a container (it calls `{api}` in {file}), so this call is a service lookup. {WRAPPER_FORM} {FAILURE}"),
+        Some(name) => format!(
+            "`{name}()` looks up the token it is given in a container (it calls `{api}` in {file}), so this call is a service lookup. {WRAPPER_FORM} {FAILURE}"
+        ),
     }
 }
 
@@ -152,7 +201,10 @@ fn found_in<'v>(types: &mut Types, state: &mut Locator, nodes: &[(Node<'v>, u32)
     }
     let mut sites = Vec::new();
     for (node, kind) in nodes {
-        let Some(site) = types.handle_at(Some(*kind), node.start(), node.end()).and_then(|handle| At::of(types, &handle)) else {
+        let Some(site) = types
+            .handle_at(Some(*kind), node.start(), node.end())
+            .and_then(|handle| At::of(types, &handle))
+        else {
             types.refuse("the compiler has no node for a place the service lookup check reads");
             return Vec::new();
         };
@@ -168,7 +220,12 @@ fn found_in<'v>(types: &mut Types, state: &mut Locator, nodes: &[(Node<'v>, u32)
         if types.refused.is_some() {
             break;
         }
-        if let Some(lookup) = (Summaries { types: &mut *types, state: &mut *state }).lookup_at(&site) {
+        if let Some(lookup) = (Summaries {
+            types: &mut *types,
+            state: &mut *state,
+        })
+        .lookup_at(&site)
+        {
             found.push((node, message(&lookup, &own, &packages)));
         }
     }
@@ -176,11 +233,16 @@ fn found_in<'v>(types: &mut Types, state: &mut Locator, nodes: &[(Node<'v>, u32)
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if context.setting(&format!("{RULE}.root-file")) == Some("true") {
         return;
     }
-    let nodes: Vec<(Node, u32)> = view.nodes().filter_map(|node| Some((node, compiler_kind(node)?))).collect();
+    let nodes: Vec<(Node, u32)> = view
+        .nodes()
+        .filter_map(|node| Some((node, compiler_kind(node)?)))
+        .collect();
     let mut types = types.borrow_mut();
     if nodes.is_empty() || types.refused.is_some() {
         return;

@@ -31,7 +31,10 @@ fn argument_of(signature: Option<&str>) -> Option<Arc<str>> {
 }
 
 fn getter(name: &str) -> Option<&str> {
-    ["get", "is"].iter().find_map(|start| name.strip_prefix(start)).filter(|rest| !rest.is_empty())
+    ["get", "is"]
+        .iter()
+        .find_map(|start| name.strip_prefix(start))
+        .filter(|rest| !rest.is_empty())
 }
 
 impl Queries<'_> {
@@ -43,9 +46,17 @@ impl Queries<'_> {
             if bounds.is_empty() {
                 continue;
             }
-            let Some((column, given, of)) = self.built_column(flow, index, member) else { continue };
+            let Some((column, given, of)) = self.built_column(flow, index, member) else {
+                continue;
+            };
             for (bound, value) in bounds.iter().zip(given) {
-                let limit = Limit { column: column.clone(), bound: *bound, value, index, group: 0 };
+                let limit = Limit {
+                    column: column.clone(),
+                    bound: *bound,
+                    value,
+                    index,
+                    group: 0,
+                };
                 found.push(Built { limit, of });
             }
         }
@@ -101,7 +112,9 @@ impl Queries<'_> {
 
     fn root_class(&self, flow: &Rc<MethodFlow>, slot: u32) -> Option<Arc<str>> {
         let locals = flow.def().code.as_ref().map_or(&[][..], |code| &code.locals);
-        let own = locals.iter().find(|local| u32::from(local.index) == slot && local.signature.is_some());
+        let own = locals
+            .iter()
+            .find(|local| u32::from(local.index) == slot && local.signature.is_some());
         if let Some(class) = own.and_then(|local| argument_of(local.signature.as_deref())) {
             return Some(class);
         }
@@ -112,7 +125,9 @@ impl Queries<'_> {
     }
 
     fn dsl_path(&self, path: Id) -> Option<Column> {
-        let Expr::Field { class, name, .. } = self.eval.exprs.get(path) else { return None };
+        let Expr::Field { class, name, .. } = self.eval.exprs.get(path) else {
+            return None;
+        };
         let entity = argument_of(self.eval.program.index.node(&class)?.class.signature.as_deref())?;
         self.names.property(self.eval, &entity, &name)
     }
@@ -120,15 +135,22 @@ impl Queries<'_> {
     fn wrapped_column(&self, flow: &Rc<MethodFlow>, index: usize, optional: usize, column: Id) -> Option<Column> {
         if let Expr::Text(name) = self.eval.exprs.get(column) {
             let locals = flow.def().code.as_ref().map_or(&[][..], |code| &code.locals);
-            let wrappers = locals.iter().filter(|local| local.desc.starts_with("Lcom/baomidou/mybatisplus/"));
-            let mut classes: Vec<_> = wrappers.filter_map(|local| argument_of(local.signature.as_deref())).collect();
+            let wrappers = locals
+                .iter()
+                .filter(|local| local.desc.starts_with("Lcom/baomidou/mybatisplus/"));
+            let mut classes: Vec<_> = wrappers
+                .filter_map(|local| argument_of(local.signature.as_deref()))
+                .collect();
             classes.dedup();
             let [class] = &classes[..] else { return None };
             return self.names.stored_as(self.eval, class, &name);
         }
         let from = Origins::new(flow).identity(flow.argument(index, optional)).terminals;
         let [only] = from.items() else { return None };
-        let Some(Const::Handle(handle)) = flow.dynamic(*only as usize)?.arguments.get(1) else { return None };
-        self.names.property(self.eval, &handle.member.owner, getter(&handle.member.name)?)
+        let Some(Const::Handle(handle)) = flow.dynamic(*only as usize)?.arguments.get(1) else {
+            return None;
+        };
+        self.names
+            .property(self.eval, &handle.member.owner, getter(&handle.member.name)?)
     }
 }

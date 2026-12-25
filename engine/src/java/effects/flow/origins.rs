@@ -103,7 +103,10 @@ impl<'a> Origins<'a> {
             } else if self.flow.is(at, DUP) {
                 queue.extend(self.passed(at));
             } else {
-                self.flow.operands(at).iter().for_each(|operand| queue.extend(operand.iter()));
+                self.flow
+                    .operands(at)
+                    .iter()
+                    .for_each(|operand| queue.extend(operand.iter()));
             }
         }
         false
@@ -121,7 +124,9 @@ impl<'a> Origins<'a> {
 
     /// The values the stores that reach a load put in its local; a local nothing stored to is a parameter.
     fn stored_values(&self, index: usize, found: Option<(&mut Identity, u32)>) -> Vec<u32> {
-        let Some(local) = self.flow.local(index) else { return Vec::new() };
+        let Some(local) = self.flow.local(index) else {
+            return Vec::new();
+        };
         if let (true, Some((identity, slot))) = (local.is_empty(), found) {
             identity.parameters.add(slot);
         }

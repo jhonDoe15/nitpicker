@@ -23,28 +23,96 @@ impl IoKind {
 }
 
 const DATABASE_PACKAGES: [&str; 34] = [
-    "pg", "pg-pool", "pg-promise", "postgres", "mysql", "mysql2", "mysql2/promise", "mariadb", "mongodb", "mongoose", "redis", "@redis/client",
-    "ioredis", "typeorm", "sequelize", "sequelize-typescript", "knex", "kysely", "objection", "drizzle-orm", "@prisma/client", ".prisma/client",
-    "@aws-sdk/client-dynamodb", "@aws-sdk/lib-dynamodb", "@neondatabase/serverless", "@planetscale/database", "@libsql/client",
-    "cassandra-driver", "@google-cloud/firestore", "@google-cloud/datastore", "@google-cloud/spanner", "@elastic/elasticsearch",
-    "@supabase/supabase-js", "@supabase/postgrest-js",
+    "pg",
+    "pg-pool",
+    "pg-promise",
+    "postgres",
+    "mysql",
+    "mysql2",
+    "mysql2/promise",
+    "mariadb",
+    "mongodb",
+    "mongoose",
+    "redis",
+    "@redis/client",
+    "ioredis",
+    "typeorm",
+    "sequelize",
+    "sequelize-typescript",
+    "knex",
+    "kysely",
+    "objection",
+    "drizzle-orm",
+    "@prisma/client",
+    ".prisma/client",
+    "@aws-sdk/client-dynamodb",
+    "@aws-sdk/lib-dynamodb",
+    "@neondatabase/serverless",
+    "@planetscale/database",
+    "@libsql/client",
+    "cassandra-driver",
+    "@google-cloud/firestore",
+    "@google-cloud/datastore",
+    "@google-cloud/spanner",
+    "@elastic/elasticsearch",
+    "@supabase/supabase-js",
+    "@supabase/postgrest-js",
 ];
 const DATABASE_SCOPES: [&str; 2] = ["@mikro-orm/", "drizzle-orm/"];
-const BUILDER_PACKAGES: [&str; 7] =
-    ["knex", "mongoose", "kysely", "objection", "drizzle-orm", "@supabase/supabase-js", "@supabase/postgrest-js"];
-const CACHE_PACKAGES: [&str; 6] = ["redis", "@redis/client", "ioredis", "cache-manager", "keyv", "node-cache"];
+const BUILDER_PACKAGES: [&str; 7] = [
+    "knex",
+    "mongoose",
+    "kysely",
+    "objection",
+    "drizzle-orm",
+    "@supabase/supabase-js",
+    "@supabase/postgrest-js",
+];
+const CACHE_PACKAGES: [&str; 6] = [
+    "redis",
+    "@redis/client",
+    "ioredis",
+    "cache-manager",
+    "keyv",
+    "node-cache",
+];
 const SYNC_DATABASE_PACKAGES: [&str; 3] = ["better-sqlite3", "sqlite3", "node:sqlite"];
 const SYNC_DATABASE_CALLS: [&str; 7] = ["get", "all", "run", "iterate", "exec", "pragma", "each"];
 const REMOTE_PACKAGES: [&str; 19] = [
-    "axios", "got", "undici", "undici-types", "node-fetch", "cross-fetch", "ky", "superagent", "needle", "@grpc/grpc-js", "stripe", "googleapis",
-    "graphql-request", "octokit", "@octokit/core", "@octokit/graphql", "@octokit/plugin-rest-endpoint-methods",
-    "@octokit/request", "@octokit/rest",
+    "axios",
+    "got",
+    "undici",
+    "undici-types",
+    "node-fetch",
+    "cross-fetch",
+    "ky",
+    "superagent",
+    "needle",
+    "@grpc/grpc-js",
+    "stripe",
+    "googleapis",
+    "graphql-request",
+    "octokit",
+    "@octokit/core",
+    "@octokit/graphql",
+    "@octokit/plugin-rest-endpoint-methods",
+    "@octokit/request",
+    "@octokit/rest",
 ];
 const REMOTE_SCOPES: [&str; 3] = ["@aws-sdk/", "@google-cloud/", "@azure/"];
 const OCTOKIT_SETUP: &[&str] = &["auth", "getInstallationOctokit"];
 /// Calls that give a promise but only set a client up.
 const SETUP_CALLS: [(&str, &[&str]); 4] = [
-    ("@supabase/supabase-js", &["removeChannel", "removeAllChannels", "getSession", "startAutoRefresh", "stopAutoRefresh"]),
+    (
+        "@supabase/supabase-js",
+        &[
+            "removeChannel",
+            "removeAllChannels",
+            "getSession",
+            "startAutoRefresh",
+            "stopAutoRefresh",
+        ],
+    ),
     ("octokit", OCTOKIT_SETUP),
     ("@octokit/core", OCTOKIT_SETUP),
     ("@octokit/rest", OCTOKIT_SETUP),
@@ -74,13 +142,48 @@ pub const MESSAGE_PACKAGES: [(&str, &[&str]); 9] = [
 ];
 /// Broker clients that also make plain remote calls: (package, publishing commands, publishing methods).
 pub const BROKER_CLIENTS: [(&str, &[&str], &[&str]); 2] = [
-    ("@aws-sdk/client-sqs", &["SendMessageCommand", "SendMessageBatchCommand"], &["sendMessage", "sendMessageBatch"]),
-    ("@aws-sdk/client-sns", &["PublishCommand", "PublishBatchCommand"], &["publish", "publishBatch"]),
+    (
+        "@aws-sdk/client-sqs",
+        &["SendMessageCommand", "SendMessageBatchCommand"],
+        &["sendMessage", "sendMessageBatch"],
+    ),
+    (
+        "@aws-sdk/client-sns",
+        &["PublishCommand", "PublishBatchCommand"],
+        &["publish", "publishBatch"],
+    ),
 ];
 const DRIZZLE_OPERATORS: [&str; 30] = [
-    "eq", "ne", "gt", "gte", "lt", "lte", "and", "or", "not", "isNull", "isNotNull", "inArray", "notInArray", "like", "ilike", "notLike",
-    "notIlike", "between", "notBetween", "exists", "notExists", "asc", "desc", "sql", "placeholder", "arrayContains", "arrayContained",
-    "arrayOverlaps", "getTableName", "getTableColumns",
+    "eq",
+    "ne",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "and",
+    "or",
+    "not",
+    "isNull",
+    "isNotNull",
+    "inArray",
+    "notInArray",
+    "like",
+    "ilike",
+    "notLike",
+    "notIlike",
+    "between",
+    "notBetween",
+    "exists",
+    "notExists",
+    "asc",
+    "desc",
+    "sql",
+    "placeholder",
+    "arrayContains",
+    "arrayContained",
+    "arrayOverlaps",
+    "getTableName",
+    "getTableColumns",
 ];
 const SQL_FRAGMENTS: [&str; 5] = ["raw", "join", "identifier", "placeholder", "empty"];
 const PRISMA_FRAGMENTS: [&str; 4] = ["sql", "raw", "join", "empty"];
@@ -96,7 +199,11 @@ const MARKED_LINES: usize = 20;
 
 fn module_name(specifier: &str) -> &str {
     let bare = specifier.strip_prefix("node:").unwrap_or(specifier);
-    if BUILT_IN_CALLS.iter().any(|(name, _)| *name == bare) { bare } else { specifier }
+    if BUILT_IN_CALLS.iter().any(|(name, _)| *name == bare) {
+        bare
+    } else {
+        specifier
+    }
 }
 
 /// `packageFromPath`: the package a file of `node_modules` belongs to, `@types/` left out.
@@ -105,13 +212,19 @@ pub fn package_from_path(file: &str) -> Option<String> {
     let index = normalized.rfind("/node_modules/")?;
     let parts: Vec<&str> = normalized[index + "/node_modules/".len()..].split('/').collect();
     let first = parts.first().copied().unwrap_or_default();
-    let count = if first.starts_with('@') || first == ".prisma" { 2 } else { 1 };
+    let count = if first.starts_with('@') || first == ".prisma" {
+        2
+    } else {
+        1
+    };
     let joined = parts.iter().take(count).copied().collect::<Vec<_>>().join("/");
     Some(joined.strip_prefix("@types/").map(str::to_string).unwrap_or(joined))
 }
 
 fn has_prisma_mark(file: &str) -> bool {
-    let Ok(opened) = std::fs::File::open(file) else { return false };
+    let Ok(opened) = std::fs::File::open(file) else {
+        return false;
+    };
     let mut lines = BufReader::new(opened).lines().take(MARKED_LINES).map_while(Result::ok);
     lines.any(|line| PRISMA_MARKS.iter().any(|mark| line.starts_with(mark)))
 }
@@ -155,7 +268,9 @@ fn has_method(methods: &[&str], view: &CallView<impl Sized>) -> bool {
 }
 
 fn is_expression_helper(package: &str, view: &CallView<impl Sized>) -> bool {
-    let Some(first) = view.names.first().map(String::as_str) else { return false };
+    let Some(first) = view.names.first().map(String::as_str) else {
+        return false;
+    };
     let second = view.names.get(1).map(String::as_str);
     let rest = view.names.len() > 2;
     if package == "drizzle-orm" || package.starts_with("drizzle-orm/") {
@@ -182,7 +297,11 @@ pub fn library_kind<R>(specifier: &str, view: &CallView<R>, is_async: &mut dyn F
         return None;
     }
     if let Some((_, calls)) = BUILT_IN_CALLS.iter().find(|(built_in, _)| *built_in == name) {
-        let resolves = name.starts_with("dns") && view.method.as_deref().is_some_and(|method| method.starts_with("resolve"));
+        let resolves = name.starts_with("dns")
+            && view
+                .method
+                .as_deref()
+                .is_some_and(|method| method.starts_with("resolve"));
         return (has_method(calls, view) || resolves).then_some(IoKind::Remote);
     }
     if let Some((_, methods)) = MESSAGE_PACKAGES.iter().find(|(package, _)| *package == name) {
@@ -198,7 +317,11 @@ pub fn library_kind<R>(specifier: &str, view: &CallView<R>, is_async: &mut dyn F
         return is_async(false).then_some(kind);
     }
     if SYNC_DATABASE_PACKAGES.contains(&name) {
-        return if has_method(&SYNC_DATABASE_CALLS, view) { Some(IoKind::Database) } else { is_async(false).then_some(IoKind::Database) };
+        return if has_method(&SYNC_DATABASE_CALLS, view) {
+            Some(IoKind::Database)
+        } else {
+            is_async(false).then_some(IoKind::Database)
+        };
     }
     if is_database_package(name) {
         return is_async(is_builder_package(name)).then_some(IoKind::Database);

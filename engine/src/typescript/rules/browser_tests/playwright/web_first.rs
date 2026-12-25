@@ -19,12 +19,30 @@ struct Method {
 }
 
 const fn method(name: &'static str, matcher: &'static str, inverse: Option<&'static str>, boolean: bool) -> Method {
-    Method { name, matcher, inverse, boolean, fixable: true }
+    Method {
+        name,
+        matcher,
+        inverse,
+        boolean,
+        fixable: true,
+    }
 }
 
 const METHODS: [Method; 12] = [
-    Method { name: "allInnerTexts", matcher: "toHaveText", inverse: None, boolean: false, fixable: false },
-    Method { name: "allTextContents", matcher: "toHaveText", inverse: None, boolean: false, fixable: false },
+    Method {
+        name: "allInnerTexts",
+        matcher: "toHaveText",
+        inverse: None,
+        boolean: false,
+        fixable: false,
+    },
+    Method {
+        name: "allTextContents",
+        matcher: "toHaveText",
+        inverse: None,
+        boolean: false,
+        fixable: false,
+    },
     method("getAttribute", "toHaveAttribute", None, false),
     method("innerText", "toHaveText", None, false),
     method("inputValue", "toHaveValue", None, false),
@@ -45,19 +63,38 @@ pub fn check<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut Foun
     if !found.wants(RULE) {
         return;
     }
-    let Some(parsed) = calls.parse(node).filter(|parsed| parsed.kind == "expect") else { return };
-    let Some(expect) = parsed.head.ancestors().find(|ancestor| ancestor.is("CallExpression")) else { return };
+    let Some(parsed) = calls.parse(node).filter(|parsed| parsed.kind == "expect") else {
+        return;
+    };
+    let Some(expect) = parsed.head.ancestors().find(|ancestor| ancestor.is("CallExpression")) else {
+        return;
+    };
     let first = expect.list("arguments").first().copied().flatten();
-    let Some(argument) = calls.dereference(first) else { return };
-    let read = if argument.is("AwaitExpression") { argument.node("argument") } else { Some(argument) };
-    let Some(read) = read.filter(|read| read.is("CallExpression")) else { return };
-    let Some(callee) = read.node("callee").filter(|callee| callee.is("MemberExpression")) else { return };
+    let Some(argument) = calls.dereference(first) else {
+        return;
+    };
+    let read = if argument.is("AwaitExpression") {
+        argument.node("argument")
+    } else {
+        Some(argument)
+    };
+    let Some(read) = read.filter(|read| read.is("CallExpression")) else {
+        return;
+    };
+    let Some(callee) = read.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return;
+    };
     if !SUPPORTED_MATCHERS.contains(&parsed.matcher_name.as_str()) {
         return;
     }
     let name = string_value(callee.node("property"));
-    let Some(config) = METHODS.iter().find(|config| config.name == name) else { return };
-    let not = parsed.modifiers.iter().any(|modifier| string_value(Some(*modifier)) == "not");
+    let Some(config) = METHODS.iter().find(|config| config.name == name) else {
+        return;
+    };
+    let not = parsed
+        .modifiers
+        .iter()
+        .any(|modifier| string_value(Some(*modifier)) == "not");
     let falsy = config.boolean && (is_false(parsed.matcher_args.first()) || parsed.matcher_name == "toBeFalsy");
     let matcher = match config.inverse {
         Some(inverse) if not != falsy => inverse,
@@ -65,7 +102,12 @@ pub fn check<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut Foun
     };
     if !config.fixable {
         let property = callee.node("property").expect("a member has a property");
-        found.report(RULE, property, &format!("Replace {name}() with {}().", config.matcher), HINT);
+        found.report(
+            RULE,
+            property,
+            &format!("Replace {name}() with {}().", config.matcher),
+            HINT,
+        );
         return;
     }
     found.report(RULE, expect, &format!("Replace {name}() with {matcher}()."), HINT);

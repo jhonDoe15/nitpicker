@@ -6,7 +6,12 @@ use oxc_semantic::SymbolId;
 
 /// The largest fixed depth that counts as a bound: a deeper recursion is a loop in disguise.
 const MAX_DEPTH: f64 = 500.0;
-const LEAVING: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+const LEAVING: [&str; 4] = [
+    "ReturnStatement",
+    "ThrowStatement",
+    "ContinueStatement",
+    "BreakStatement",
+];
 
 pub struct Limit<'v, 'a> {
     pub scopes: &'v Scopes<'a, 'v>,
@@ -24,7 +29,13 @@ fn mirrored(operator: &str) -> &str {
 }
 
 fn leaves(statement: Option<Node>) -> bool {
-    let last = statement.and_then(|statement| if statement.is("BlockStatement") { statement.nodes("body").pop() } else { Some(statement) });
+    let last = statement.and_then(|statement| {
+        if statement.is("BlockStatement") {
+            statement.nodes("body").pop()
+        } else {
+            Some(statement)
+        }
+    });
     last.is_some_and(|last| LEAVING.contains(&last.kind()))
 }
 
@@ -59,12 +70,23 @@ impl<'v> Limit<'v, '_> {
     }
 
     fn compares_past(&self, test: Node<'v>, holds: bool) -> bool {
-        let (Some(left), Some(right), Some(operator)) = (test.node("left"), test.node("right"), test.text("operator")) else { return false };
-        let orders: [&str; 4] = if holds { [">", ">=", "!==", "!="] } else { ["<", "<=", "===", "=="] };
+        let (Some(left), Some(right), Some(operator)) = (test.node("left"), test.node("right"), test.text("operator"))
+        else {
+            return false;
+        };
+        let orders: [&str; 4] = if holds {
+            [">", ">=", "!==", "!="]
+        } else {
+            ["<", "<=", "===", "=="]
+        };
         test.is("BinaryExpression")
-            && [(left, right, operator.as_ref()), (right, left, mirrored(&operator))].into_iter().any(|(value, limit, order)| {
-                orders.contains(&order) && self.step_from(value).is_some() && self.whole_number(limit).is_some_and(|limit| limit <= MAX_DEPTH)
-            })
+            && [(left, right, operator.as_ref()), (right, left, mirrored(&operator))]
+                .into_iter()
+                .any(|(value, limit, order)| {
+                    orders.contains(&order)
+                        && self.step_from(value).is_some()
+                        && self.whole_number(limit).is_some_and(|limit| limit <= MAX_DEPTH)
+                })
     }
 
     /// Whether a test always gives `holds` once the counter is past its limit.
@@ -78,18 +100,28 @@ impl<'v> Limit<'v, '_> {
             if test.is("UnaryExpression") && operator.as_deref() == Some("!") {
                 claims.extend(test.node("argument").map(|argument| (argument, !holds)));
             } else if test.is("LogicalExpression") && operator.as_deref() == Some(if holds { "||" } else { "&&" }) {
-                claims.extend([test.node("left"), test.node("right")].into_iter().flatten().map(|side| (side, holds)));
+                claims.extend(
+                    [test.node("left"), test.node("right")]
+                        .into_iter()
+                        .flatten()
+                        .map(|side| (side, holds)),
+                );
             }
         }
         false
     }
 
     fn stops_before(&self, statements: &[Node<'v>], child: Node<'v>) -> bool {
-        statements.iter().take_while(|statement| **statement != child).any(|statement| {
-            statement.is("IfStatement")
-                && leaves(statement.node("consequent"))
-                && statement.node("test").is_some_and(|test| self.is_settled_past(test, true))
-        })
+        statements
+            .iter()
+            .take_while(|statement| **statement != child)
+            .any(|statement| {
+                statement.is("IfStatement")
+                    && leaves(statement.node("consequent"))
+                    && statement
+                        .node("test")
+                        .is_some_and(|test| self.is_settled_past(test, true))
+            })
     }
 
     fn stops_at(&self, parent: Node<'v>, child: Node<'v>) -> bool {
@@ -100,7 +132,9 @@ impl<'v> Limit<'v, '_> {
             }
             "LogicalExpression" => {
                 let operator = parent.text("operator");
-                let left = parent.node("left").filter(|_| parent.node("right") == Some(child) && operator.as_deref() != Some("??"));
+                let left = parent
+                    .node("left")
+                    .filter(|_| parent.node("right") == Some(child) && operator.as_deref() != Some("??"));
                 left.is_some_and(|left| self.is_settled_past(left, operator.as_deref() == Some("||")))
             }
             "BlockStatement" => self.stops_before(&parent.nodes("body"), child),

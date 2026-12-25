@@ -24,7 +24,11 @@ fn tokens(text: &str, from: u32, to: u32) -> Option<Vec<Token>> {
             other => other.len_utf16() as u32,
         };
         let end = characters.get(index).map_or(raw.len(), |(at, _)| *at);
-        found.push(Token { start: from + start as u32, end: from + end as u32, units });
+        found.push(Token {
+            start: from + start as u32,
+            end: from + end as u32,
+            units,
+        });
     }
     Some(found)
 }
@@ -62,8 +66,17 @@ fn escape(characters: &[(usize, char)], index: &mut usize) -> Option<u32> {
             1
         }
         '0'..='7' => {
-            let digits: String = characters[*index - 1..].iter().take(3).map(|(_, digit)| *digit).take_while(|digit| ('0'..='7').contains(digit)).collect();
-            let digits = if u32::from_str_radix(&digits, 8).ok()? > 255 { &digits[..digits.len() - 1] } else { &digits[..] };
+            let digits: String = characters[*index - 1..]
+                .iter()
+                .take(3)
+                .map(|(_, digit)| *digit)
+                .take_while(|digit| ('0'..='7').contains(digit))
+                .collect();
+            let digits = if u32::from_str_radix(&digits, 8).ok()? > 255 {
+                &digits[..digits.len() - 1]
+            } else {
+                &digits[..]
+            };
             *index += digits.len() - 1;
             1
         }

@@ -78,7 +78,9 @@ fn read(label: &str, sources: &[(&str, &str)]) -> (Vec<FileUnits>, Vec<Depth>, u
 }
 
 fn package<'d>(rows: &'d [Depth], name: &str) -> &'d Depth {
-    rows.iter().find(|row| row.package == name).unwrap_or_else(|| panic!("no {name} in {rows:?}"))
+    rows.iter()
+        .find(|row| row.package == name)
+        .unwrap_or_else(|| panic!("no {name} in {rows:?}"))
 }
 
 fn unit<'u>(units: &'u [FileUnits], name: &str) -> &'u Type {
@@ -155,7 +157,10 @@ pub mod inner {
     assert!(read.overrides && read.visibility == Visibility::Module && read.shape == Shape::Accessor);
     assert!(unit(&units, "Plain").data && unit(&units, "Failed").data && !fixed.data);
     assert_eq!(unit(&units, "Secret").members[0].visibility, Visibility::Hidden);
-    let inner = units.iter().find(|file| file.package == "shop_app::inner").expect("inner");
+    let inner = units
+        .iter()
+        .find(|file| file.package == "shop_app::inner")
+        .expect("inner");
     assert_eq!(inner.types[0].kind, TypeKind::Module);
     assert_eq!(inner.types[0].members[0].shape, Shape::PassThrough);
     assert!(inner.types[0].members[1].entry);
@@ -187,8 +192,9 @@ impl Held {
         .map(|member| member.shape)
         .collect();
     use Shape::{Accessor, Body, Factory};
-    let expected =
-        [Accessor, Accessor, Accessor, Accessor, Factory, Factory, Accessor, Body, Body, Body];
+    let expected = [
+        Accessor, Accessor, Accessor, Accessor, Factory, Factory, Accessor, Body, Body, Body,
+    ];
     assert_eq!(shapes, expected);
 }
 
@@ -237,7 +243,11 @@ struct Gateway;
 impl std::error::Error for Gateway {}
 impl crate::Secret { pub fn open(&self) {} }
 ";
-    let sources = [("src/lib.rs", lib), ("src/held.rs", held.as_str()), ("src/other.rs", other)];
+    let sources = [
+        ("src/lib.rs", lib),
+        ("src/held.rs", held.as_str()),
+        ("src/other.rs", other),
+    ];
     let (units, rows, _) = read("apart", &sources);
     assert!(package(&rows, "shop_app::held").shallow, "{rows:?}");
     assert_eq!(unit(&units, "Secret").visibility, Visibility::Hidden);
@@ -262,7 +272,10 @@ impl Stack {
     for name in ["Map", "Stack"] {
         let members = unit(&units, name).members.iter();
         let methods = members.filter(|member| member.kind == crate::context::MemberKind::Method);
-        assert!(methods.map(|member| member.shape).all(|shape| shape == Shape::Accessor), "{name}");
+        assert!(
+            methods.map(|member| member.shape).all(|shape| shape == Shape::Accessor),
+            "{name}"
+        );
     }
 }
 
@@ -285,13 +298,23 @@ pub fn bytes() -> Vec<u8> { Vec::<u8>::new() }
     let imp = package(&rows, "shop_app::imp");
     assert_eq!((imp.files, imp.interface_members, imp.interface), (1, 1, 3));
     let free = units.iter().flat_map(|file| &file.types).flat_map(|unit| &unit.members);
-    assert!(free.filter(|member| member.name == "bytes").all(|member| member.shape == Shape::Factory));
+    assert!(
+        free.filter(|member| member.name == "bytes")
+            .all(|member| member.shape == Shape::Factory)
+    );
 }
 
 #[test]
 fn every_binary_is_its_own_module() {
     let main = "pub fn run(a: u32) -> u32 { a }\n";
-    let (_, rows, _) = read("bins", &[("src/lib.rs", ""), ("src/bin/a/main.rs", main), ("src/bin/b/main.rs", main)]);
+    let (_, rows, _) = read(
+        "bins",
+        &[
+            ("src/lib.rs", ""),
+            ("src/bin/a/main.rs", main),
+            ("src/bin/b/main.rs", main),
+        ],
+    );
     let names: Vec<&str> = rows.iter().map(|row| row.package.as_str()).collect();
     assert_eq!(names, ["shop_app[src/bin/a/main]", "shop_app[src/bin/b/main]"]);
 }

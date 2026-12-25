@@ -3,7 +3,10 @@ use crate::rust::rules::{lines, messages};
 
 fn reported(source: &str) -> Vec<&str> {
     let text: Vec<&str> = source.lines().collect();
-    lines(&UncheckedByteSlice, "src/a.rs", source).into_iter().map(|line| text[line - 1].trim()).collect()
+    lines(&UncheckedByteSlice, "src/a.rs", source)
+        .into_iter()
+        .map(|line| text[line - 1].trim())
+        .collect()
 }
 
 #[test]
@@ -197,7 +200,13 @@ fn bytes(text: &str) {
     }
 }
 "#;
-    assert_eq!(reported(source), ["c if c == quote => return Some(&text[at + 1 /* any */..]),", "b'/' => drop(&text[at + 2..]),"]);
+    assert_eq!(
+        reported(source),
+        [
+            "c if c == quote => return Some(&text[at + 1 /* any */..]),",
+            "b'/' => drop(&text[at + 2..]),"
+        ]
+    );
 }
 
 const HELPERS: &str = r#"
@@ -221,26 +230,61 @@ fn a_private_function_is_judged_by_what_its_callers_pass() {
     let unknown = format!(
         "{HELPERS}fn cut(text: &str) -> bool {{\n    let at = text.find('b').unwrap_or(0);\n    word_after(text, at + 3)\n}}\nfn cut_end(text: &str, end: usize) -> bool {{\n    alone(&text, (0, end - 1))\n}}\n"
     );
-    assert_eq!(reported(&unknown), ["word_after(text, at + 3)", "alone(&text, (0, end - 1))"]);
+    assert_eq!(
+        reported(&unknown),
+        ["word_after(text, at + 3)", "alone(&text, (0, end - 1))"]
+    );
     let found = messages(&UncheckedByteSlice, &unknown);
-    assert!(found[0].starts_with("`word_after(text, at + 3)` passes `at + 3` (an offset plus a count)"), "{}", found[0]);
+    assert!(
+        found[0].starts_with("`word_after(text, at + 3)` passes `at + 3` (an offset plus a count)"),
+        "{}",
+        found[0]
+    );
     assert!(found[0].contains("in `text[at..]`"), "{}", found[0]);
 }
 
 #[test]
 fn a_function_that_others_can_call_is_judged_by_itself() {
     let slice = ["text[at..].starts_with('a')"];
-    assert_eq!(reported(&HELPERS.replacen("fn word", "pub fn word", 1)), slice, "public");
-    assert_eq!(reported(&HELPERS.replacen("fn word", "pub(crate) fn word", 1)), slice, "of the crate");
-    assert_eq!(reported(&format!("{HELPERS}const TEST: Test = word_after;\n")), slice, "handed on");
-    assert_eq!(reported(&HELPERS.replace("word_after(text, found", "other(text, found")), slice, "never called");
-    assert_eq!(reported(&format!("mod child;\n{HELPERS}"))[..1], slice, "called from a child file");
-    assert_eq!(reported(&format!("#[cfg(test)]\nmod tests;\n{HELPERS}")), [""; 0], "only tests in a child file");
+    assert_eq!(
+        reported(&HELPERS.replacen("fn word", "pub fn word", 1)),
+        slice,
+        "public"
+    );
+    assert_eq!(
+        reported(&HELPERS.replacen("fn word", "pub(crate) fn word", 1)),
+        slice,
+        "of the crate"
+    );
+    assert_eq!(
+        reported(&format!("{HELPERS}const TEST: Test = word_after;\n")),
+        slice,
+        "handed on"
+    );
+    assert_eq!(
+        reported(&HELPERS.replace("word_after(text, found", "other(text, found")),
+        slice,
+        "never called"
+    );
+    assert_eq!(
+        reported(&format!("mod child;\n{HELPERS}"))[..1],
+        slice,
+        "called from a child file"
+    );
+    assert_eq!(
+        reported(&format!("#[cfg(test)]\nmod tests;\n{HELPERS}")),
+        [""; 0],
+        "only tests in a child file"
+    );
     let of_trait = "impl Cut for Cutter {\n    fn cut(&self, text: &str, at: usize) {\n        drop(&text[at..]);\n    }\n}\nfn run(cutter: Cutter) {\n    cutter.cut(\"a\", 0);\n}\n";
     assert_eq!(reported(of_trait), ["drop(&text[at..]);"], "of a trait");
     let own = of_trait.replace("Cut for ", "");
     assert_eq!(reported(&own), [""; 0], "method");
-    assert_eq!(reported(&own.replace("\"a\", 0", "\"a\", from - 1")), ["cutter.cut(\"a\", from - 1);"], "method cut wrongly");
+    assert_eq!(
+        reported(&own.replace("\"a\", 0", "\"a\", from - 1")),
+        ["cutter.cut(\"a\", from - 1);"],
+        "method cut wrongly"
+    );
 }
 
 #[test]
@@ -263,7 +307,12 @@ fn an_offset_that_no_caller_proves_keeps_the_slice_reported() {
 #[test]
 fn functions_that_call_each_other_are_judged_in_a_moment() {
     let steps: String = (0..60)
-        .map(|at| format!("fn f{}(text: &str, at: usize) {{ f{at}(text, at); f{at}(text, at); }}\n", at + 1))
+        .map(|at| {
+            format!(
+                "fn f{}(text: &str, at: usize) {{ f{at}(text, at); f{at}(text, at); }}\n",
+                at + 1
+            )
+        })
         .collect();
     let source = format!(
         "fn f0(text: &str, at: usize) {{ drop(&text[at..]); f60(text, at); }}\n{steps}fn run(text: &str) {{ f60(text, 0); }}\n"

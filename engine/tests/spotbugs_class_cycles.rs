@@ -49,9 +49,15 @@ fn classes_that_extend_each_other_end() {
 #[test]
 fn interfaces_that_extend_each_other_end() {
     let interface = |name: &str, supers: &str| {
-        format!("package p;\ninterface {name} extends {supers} {{ boolean equals(Object o); }}\nclass I{name} implements {name} {{ boolean f({name} a, IA b) {{ return a.equals(b); }} }}\n")
+        format!(
+            "package p;\ninterface {name} extends {supers} {{ boolean equals(Object o); }}\nclass I{name} implements {name} {{ boolean f({name} a, IA b) {{ return a.equals(b); }} }}\n"
+        )
     };
     let (a, b) = (interface("A", "B, C, D"), interface("B", "C, D, A"));
     let (c, d) = (interface("C", "D, A, B"), interface("D", "A, B, C"));
-    ends_with("interfaces", "_XPath", &[("A.java", &a), ("B.java", &b), ("C.java", &c), ("D.java", &d)]);
+    ends_with(
+        "interfaces",
+        "_XPath",
+        &[("A.java", &a), ("B.java", &b), ("C.java", &c), ("D.java", &d)],
+    );
 }

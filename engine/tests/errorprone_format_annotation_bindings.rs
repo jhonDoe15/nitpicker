@@ -5,24 +5,49 @@ use std::process::Command;
 const FIXTURES: &str = "tests/fixtures/errorprone/com/google/errorprone/annotations";
 
 fn reports(source: &str) -> Vec<(u64, String)> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-engine-format-annotation-bindings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-engine-format-annotation-bindings-{}",
+        std::process::id()
+    ));
     let annotations = dir.join("com/google/errorprone/annotations");
     std::fs::create_dir_all(&annotations).expect("folder");
     for stub in ["FormatMethod.java", "FormatString.java"] {
-        std::fs::copy(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURES).join(stub), annotations.join(stub)).expect("stub");
+        std::fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(FIXTURES)
+                .join(stub),
+            annotations.join(stub),
+        )
+        .expect("stub");
     }
     std::fs::write(dir.join("Cases.java"), source).expect("source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["file"].as_str().is_some_and(|file| file.ends_with("Cases.java")) && finding["rule"] == "FormatStringAnnotation")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string()))
+        .filter(|finding| {
+            finding["file"]
+                .as_str()
+                .is_some_and(|file| file.ends_with("Cases.java"))
+                && finding["rule"] == "FormatStringAnnotation"
+        })
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     rows.sort();
     rows
@@ -69,13 +94,30 @@ const NOT_LOCAL: &str = "Variables used as format strings that are not local var
 #[test]
 fn bindings_record_components_and_for_variables_report_like_javac() {
     let rows = reports(SOURCE);
-    let at = |line: u64| rows.iter().filter(|(found, _)| *found == line).map(|(_, message)| message.as_str()).collect::<Vec<_>>();
+    let at = |line: u64| {
+        rows.iter()
+            .filter(|(found, _)| *found == line)
+            .map(|(_, message)| message.as_str())
+            .collect::<Vec<_>>()
+    };
     assert!(at(9)[0].contains(NOT_LOCAL), "{rows:?}");
-    assert!(at(12)[0].contains("All variables passed as @FormatString must be final or effectively final"), "{rows:?}");
+    assert!(
+        at(12)[0].contains("All variables passed as @FormatString must be final or effectively final"),
+        "{rows:?}"
+    );
     assert!(at(16)[0].contains(NOT_LOCAL), "{rows:?}");
     assert!(at(22)[0].contains(NOT_LOCAL), "{rows:?}");
-    assert!(at(25)[0].contains("Format strings must be compile time constants or parameters annotated @FormatString: s"), "{rows:?}");
-    assert!(at(26).len() == 2 && at(26).iter().all(|message| message.contains(NOT_LOCAL)), "{rows:?}");
+    assert!(
+        at(25)[0].contains("Format strings must be compile time constants or parameters annotated @FormatString: s"),
+        "{rows:?}"
+    );
+    assert!(
+        at(26).len() == 2 && at(26).iter().all(|message| message.contains(NOT_LOCAL)),
+        "{rows:?}"
+    );
     assert!(at(29).is_empty(), "{rows:?}");
-    assert!(at(32)[0].contains("Invalid format string assignment: @SuppressWarnings(value = \"x\")\nfinal String l = p"), "{rows:?}");
+    assert!(
+        at(32)[0].contains("Invalid format string assignment: @SuppressWarnings(value = \"x\")\nfinal String l = p"),
+        "{rows:?}"
+    );
 }

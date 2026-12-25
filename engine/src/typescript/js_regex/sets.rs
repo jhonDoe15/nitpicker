@@ -6,9 +6,28 @@ use crate::typescript::unicode::Property;
 
 /// The properties a lone surrogate has, which the `regex` crate cannot be asked about.
 pub const SURROGATE_PROPERTIES: [&str; 22] = [
-    "Cs", "Surrogate", "C", "Other", "Any", "Assigned", "General_Category=Cs", "gc=Cs", "General_Category=Surrogate",
-    "gc=Surrogate", "General_Category=C", "gc=C", "General_Category=Other", "gc=Other", "Script=Zzzz", "sc=Zzzz",
-    "Script=Unknown", "sc=Unknown", "Script_Extensions=Zzzz", "scx=Zzzz", "Script_Extensions=Unknown", "scx=Unknown",
+    "Cs",
+    "Surrogate",
+    "C",
+    "Other",
+    "Any",
+    "Assigned",
+    "General_Category=Cs",
+    "gc=Cs",
+    "General_Category=Surrogate",
+    "gc=Surrogate",
+    "General_Category=C",
+    "gc=C",
+    "General_Category=Other",
+    "gc=Other",
+    "Script=Zzzz",
+    "sc=Zzzz",
+    "Script=Unknown",
+    "sc=Unknown",
+    "Script_Extensions=Zzzz",
+    "scx=Zzzz",
+    "Script_Extensions=Unknown",
+    "scx=Unknown",
 ];
 
 pub struct Sets {
@@ -34,7 +53,11 @@ impl Sets {
             Set::Space(negative) => (is_space(code), *negative),
             Set::Word(negative) => (is_word(code, unicode_case), *negative),
             Set::Dot => (flags.dot_all || !is_line_terminator(code), false),
-            Set::Property { property: found, spec, negative } => (property(found, spec, code), *negative),
+            Set::Property {
+                property: found,
+                spec,
+                negative,
+            } => (property(found, spec, code), *negative),
             Set::Class { .. } => (false, false),
         }
     }

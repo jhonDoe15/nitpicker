@@ -15,7 +15,10 @@ pub struct AsciiBytes<'c, 'a> {
 
 impl<'c, 'a> AsciiBytes<'c, 'a> {
     pub fn new(context: &'c Context<'a>) -> Self {
-        Self { context, checks: OnceCell::new() }
+        Self {
+            context,
+            checks: OnceCell::new(),
+        }
     }
 
     /// `getBytes()` on an ASCII constant.
@@ -31,7 +34,9 @@ impl<'c, 'a> AsciiBytes<'c, 'a> {
     pub fn only(&self, node: Node) -> bool {
         let first = || {
             let list = node.child_by_field_name("arguments")?;
-            children(list).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment"))
+            children(list)
+                .into_iter()
+                .find(|part| part.is_named() && !part.kind().ends_with("comment"))
         };
         let built = node.kind() == "object_creation_expression";
         self.bytes(node) || built && first().is_some_and(|first| self.bytes(first))

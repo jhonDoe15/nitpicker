@@ -65,7 +65,10 @@ impl LoopIo<'_> {
             if taken(step) {
                 return true;
             }
-            steps.extend(pass.clone().filter(|later| *later > step && continues(flow, origins, step, *later)));
+            steps.extend(
+                pass.clone()
+                    .filter(|later| *later > step && continues(flow, origins, step, *later)),
+            );
         }
         false
     }
@@ -73,7 +76,9 @@ impl LoopIo<'_> {
     /// Whether the call runs in a function-object body run once per element, and in no loop inside that body.
     pub(super) fn by_element(&self, flow: &MethodFlow, index: usize) -> bool {
         let loops = self.program.loops(flow);
-        let repeated = loops.iter().any(|found| found.repeats(index) && !found.paging && !found.fixed);
+        let repeated = loops
+            .iter()
+            .any(|found| found.repeats(index) && !found.paging && !found.fixed);
         let (entered, outer) = (self.entered.get(&flow.id).copied(), self.outer.get(&flow.id).copied());
         let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
         !repeated && entered == Some(true) && outer == Some(false) && declared > 0
@@ -96,7 +101,17 @@ impl LoopIo<'_> {
     ) -> Parcels<'p> {
         let inner = self.inside(flow, pass.clone());
         let (wrapped, found) = (RefCell::default(), Cell::default());
-        Parcels { flow, origins, pass, inner, part, proven, gathering, wrapped, found }
+        Parcels {
+            flow,
+            origins,
+            pass,
+            inner,
+            part,
+            proven,
+            gathering,
+            wrapped,
+            found,
+        }
     }
 
     fn lambda_parcel(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
@@ -109,7 +124,8 @@ impl LoopIo<'_> {
         let partitioned = self.partitioned.contains(&flow.id);
         let proven = |value: Option<Sources<'_>>| partitioned && part(value);
         let gathering = |name: &str| self.program.index.is_subtype_of_any(name, &["java/util/Collection"]);
-        self.parcels(flow, origins, 0..flow.len(), &part, &proven, &gathering).taken_by(index)
+        self.parcels(flow, origins, 0..flow.len(), &part, &proven, &gathering)
+            .taken_by(index)
     }
 
     /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
@@ -127,17 +143,26 @@ impl LoopIo<'_> {
         let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
         let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
         let proven = |value: Option<Sources<'_>>| {
-            origins.identity(value).terminals.items().iter().any(|at| repeat.proven(*at as usize))
+            origins
+                .identity(value)
+                .terminals
+                .items()
+                .iter()
+                .any(|at| repeat.proven(*at as usize))
         };
         let gathering = |name: &str| self.program.index.is_subtype_of_any(name, &["java/util/Collection"]);
-        self.parcels(flow, origins, pass.clone(), &part, &proven, &gathering).taken_by(index)
+        self.parcels(flow, origins, pass.clone(), &part, &proven, &gathering)
+            .taken_by(index)
     }
 }
 
 /// Whether the call is the next step of the query that the earlier step built (`client.sql(...).param("ids", part)`):
 /// a method of the same class, or of a class nested in the same one, on what that step returned.
 fn continues(flow: &MethodFlow, origins: &Origins<'_>, step: usize, later: usize) -> bool {
-    let outer = |at: usize| flow.call(at).map(|call| call.owner.split('$').next().unwrap_or_default().to_string());
+    let outer = |at: usize| {
+        flow.call(at)
+            .map(|call| call.owner.split('$').next().unwrap_or_default().to_string())
+    };
     let made = |call: usize| origins.identity(flow.receiver(call)).terminals.contains(step as u32);
     !flow.is(later, INVOKESTATIC) && outer(later).is_some() && outer(step) == outer(later) && made(later)
 }
@@ -149,7 +174,10 @@ impl Parcels<'_> {
     }
 
     fn given(&self, call: usize, depth: usize) -> bool {
-        let count = self.flow.call(call).map_or(0, |call| descriptor::argument_count(&call.desc));
+        let count = self
+            .flow
+            .call(call)
+            .map_or(0, |call| descriptor::argument_count(&call.desc));
         (0..count).any(|position| self.holds(self.flow.argument(call, position), depth + 1))
     }
 
@@ -217,7 +245,12 @@ impl Parcels<'_> {
             let given = called && (self.given(before, depth) || self.chained(before, depth + 1));
             self.pass.contains(&before) && (given || (self.flow.is(before, NEW) && self.filled(before, depth)))
         };
-        self.origins.identity(self.flow.receiver(at)).terminals.items().iter().any(step)
+        self.origins
+            .identity(self.flow.receiver(at))
+            .terminals
+            .items()
+            .iter()
+            .any(step)
     }
 
     /// Whether a loop over a part adds to the new object: `for (Row row : part) { ids.add(row.id()); }`, which is also
@@ -233,10 +266,11 @@ impl Parcels<'_> {
             };
             flow.calls_one_of(test, &["hasNext"]) && iterators.items().iter().any(over)
         };
-        self.visited(made, depth) || self.inner.iter().any(|found| {
-            let mut body = found.start..=found.end;
-            body.clone().any(adds) && body.any(iterates)
-        })
+        self.visited(made, depth)
+            || self.inner.iter().any(|found| {
+                let mut body = found.start..=found.end;
+                body.clone().any(adds) && body.any(iterates)
+            })
     }
 
     /// Whether a lambda run over a part gets the new object: `part.forEach(row -> ids.add(row.id()))`.
@@ -244,13 +278,18 @@ impl Parcels<'_> {
         let flow = self.flow;
         let captures = |lambda: &u32| {
             let lambda = *lambda as usize;
-            flow.is(lambda, INVOKEDYNAMIC)
-                && flow.operands(lambda).iter().any(|one| self.same(Some(one), made))
+            flow.is(lambda, INVOKEDYNAMIC) && flow.operands(lambda).iter().any(|one| self.same(Some(one), made))
         };
         self.pass.clone().any(|at| {
             flow.calls_one_of(at, &["forEach"])
                 && self.proven_holds(flow.receiver(at), depth + 1)
-                && self.origins.identity(flow.argument(at, 0)).terminals.items().iter().any(captures)
+                && self
+                    .origins
+                    .identity(flow.argument(at, 0))
+                    .terminals
+                    .items()
+                    .iter()
+                    .any(captures)
         })
     }
 
@@ -276,7 +315,10 @@ impl Parcels<'_> {
     fn filled(&self, made: usize, depth: usize) -> bool {
         let fills = |at: usize| {
             let named = self.flow.call(at).is_some_and(|call| {
-                let setter = call.name.strip_prefix("set").is_some_and(|rest| rest.starts_with(char::is_uppercase));
+                let setter = call
+                    .name
+                    .strip_prefix("set")
+                    .is_some_and(|rest| rest.starts_with(char::is_uppercase));
                 setter || matches!(&*call.name, "<init>" | "put" | "putAll" | "add" | "addAll" | "addValue")
             });
             named && !self.flow.is(at, INVOKESTATIC) && self.same(self.flow.receiver(at), made)

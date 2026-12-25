@@ -34,7 +34,13 @@ pub struct Reader<'m, 'b> {
 
 impl<'m, 'b> Reader<'m, 'b> {
     pub fn of(module: &'m Module<'b>, root: &'m Path) -> Reader<'m, 'b> {
-        Reader { module, root, state: State::new(), fields: OnceCell::new(), modules: 0 }
+        Reader {
+            module,
+            root,
+            state: State::new(),
+            fields: OnceCell::new(),
+            modules: 0,
+        }
     }
 
     pub fn texts(&self, expression: &'b Expression<'b>) -> Texts {
@@ -61,23 +67,35 @@ impl<'m, 'b> Reader<'m, 'b> {
         }
         let next = |inner: &'b Expression<'b>| self.read(inner, depth + 1);
         match expression.get_inner_expression() {
-            Expression::StringLiteral(literal) => {
-                literal.value.as_str().map_or_else(unknown, |text| vec![Text::fixed(text)])
-            }
+            Expression::StringLiteral(literal) => literal
+                .value
+                .as_str()
+                .map_or_else(unknown, |text| vec![Text::fixed(text)]),
             Expression::TemplateLiteral(template) => {
                 let quasi = |at: usize| {
-                    let cooked = template.quasis.get(at).and_then(|quasi| quasi.value.cooked.as_ref()?.as_str());
+                    let cooked = template
+                        .quasis
+                        .get(at)
+                        .and_then(|quasi| quasi.value.cooked.as_ref()?.as_str());
                     vec![Text::fixed(cooked.unwrap_or_default())]
                 };
-                template.expressions.iter().enumerate().fold(quasi(0), |found, (at, inner)| {
-                    each(each(found, &next(inner), Text::then), &quasi(at + 1), Text::then)
-                })
+                template
+                    .expressions
+                    .iter()
+                    .enumerate()
+                    .fold(quasi(0), |found, (at, inner)| {
+                        each(each(found, &next(inner), Text::then), &quasi(at + 1), Text::then)
+                    })
             }
             Expression::BinaryExpression(sum) if sum.operator == BinaryOperator::Addition => {
                 each(next(&sum.left), &next(&sum.right), Text::then)
             }
             Expression::Identifier(name) => {
-                match self.module.symbol(name).filter(|symbol| !self.module.is_ambient(*symbol)) {
+                match self
+                    .module
+                    .symbol(name)
+                    .filter(|symbol| !self.module.is_ambient(*symbol))
+                {
                     Some(symbol) => self.name(symbol, depth + 1),
                     None => match name.name.as_str() {
                         "__dirname" => vec![self.own_file().folder(false)],

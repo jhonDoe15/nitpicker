@@ -5,7 +5,12 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 /// The field declaration and declarator of `name` in the class `declaring`, when the file declares it.
-pub fn field_declarator<'t>(context: &Context, root: Node<'t>, declaring: &str, name: &str) -> Option<(Node<'t>, Node<'t>)> {
+pub fn field_declarator<'t>(
+    context: &Context,
+    root: Node<'t>,
+    declaring: &str,
+    name: &str,
+) -> Option<(Node<'t>, Node<'t>)> {
     let mut found = None;
     crate::engine::source::walk(root, |node| {
         if found.is_some() || !matches!(node.kind(), "field_declaration" | "constant_declaration") {
@@ -17,21 +22,34 @@ pub fn field_declarator<'t>(context: &Context, root: Node<'t>, declaring: &str, 
         }
         found = crate::java::helpers::declarators(node)
             .into_iter()
-            .find(|declarator| declarator.child_by_field_name("name").is_some_and(|part| context.text(part) == name))
+            .find(|declarator| {
+                declarator
+                    .child_by_field_name("name")
+                    .is_some_and(|part| context.text(part) == name)
+            })
             .map(|declarator| (node, declarator));
     });
     found
 }
 
 /// The field a name or field access stands for: its declaring class and the field.
-pub fn field_of<'a>(context: &'a Context, expression: Node) -> Option<(&'a crate::java::types::model::ClassInfo, &'a crate::java::types::model::Field)> {
+pub fn field_of<'a>(
+    context: &'a Context,
+    expression: Node,
+) -> Option<(
+    &'a crate::java::types::model::ClassInfo,
+    &'a crate::java::types::model::Field,
+)> {
     match expression.kind() {
         "identifier" => match context.resolver.binding(expression, context.text(expression)) {
             Some(Binding::Field(_, declaring, field)) => Some((declaring, field)),
             _ => None,
         },
         "field_access" => {
-            let (object, name) = (expression.child_by_field_name("object")?, expression.child_by_field_name("field")?);
+            let (object, name) = (
+                expression.child_by_field_name("object")?,
+                expression.child_by_field_name("field")?,
+            );
             let owner = match context.resolver.receiver(object)? {
                 Receiver::Value(Type::Class(owner, _)) | Receiver::Static(owner) => owner,
                 _ => return None,

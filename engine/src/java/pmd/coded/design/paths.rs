@@ -34,15 +34,12 @@ pub fn symbol(ctx: &Ctx, access: u32) -> Option<Symbol> {
 /// Whether the access names a local variable or parameter.
 pub fn local(ctx: &Ctx, access: u32) -> bool {
     ctx.is(access, "VariableAccess")
-        && ctx
-            .usages()
-            .declaration(access)
-            .is_some_and(|variable| {
-                !ctx.flag(variable, "Field")
-                    && ctx
-                        .parent(variable)
-                        .is_none_or(|owner| !matches!(ctx.name(owner), "EnumConstant" | "FormalParameter"))
-            })
+        && ctx.usages().declaration(access).is_some_and(|variable| {
+            !ctx.flag(variable, "Field")
+                && ctx
+                    .parent(variable)
+                    .is_none_or(|owner| !matches!(ctx.name(owner), "EnumConstant" | "FormalParameter"))
+        })
 }
 
 pub fn camel_word(name: &str, prefix: &str) -> bool {
@@ -91,7 +88,10 @@ impl StablePath {
     }
 
     pub fn variable(owner: Symbol) -> StablePath {
-        StablePath { owner: Some(owner), path: Vec::new() }
+        StablePath {
+            owner: Some(owner),
+            path: Vec::new(),
+        }
     }
 
     pub fn matches(&self, ctx: &Ctx, expression: Option<u32>) -> bool {
@@ -101,7 +101,11 @@ impl StablePath {
             if !ctx.is(at, kind) {
                 return false;
             }
-            let written = if *field { ctx.text(at, "Name") } else { ctx.method_name(at) };
+            let written = if *field {
+                ctx.text(at, "Name")
+            } else {
+                ctx.method_name(at)
+            };
             if written != *name || (!*field && !ctx.arguments(at).is_empty()) {
                 return false;
             }
@@ -111,7 +115,8 @@ impl StablePath {
         match ctx.name(at) {
             "VariableAccess" => symbol(ctx, at) == self.owner,
             "FieldAccess" => {
-                ctx.qualifier(at).is_some_and(|this| ctx.is(this, "ThisExpression") && unqualified(ctx, this))
+                ctx.qualifier(at)
+                    .is_some_and(|this| ctx.is(this, "ThisExpression") && unqualified(ctx, this))
                     && symbol(ctx, at) == self.owner
             }
             _ => false,
@@ -127,7 +132,9 @@ pub fn null_check(ctx: &Ctx, expression: Option<u32>, path: &StablePath) -> bool
     if !matches!(ctx.text(expression, "Operator").as_str(), "==" | "!=") {
         return false;
     }
-    let Some(null) = ctx.kid(expression, "NullLiteral") else { return false };
+    let Some(null) = ctx.kid(expression, "NullLiteral") else {
+        return false;
+    };
     path.matches(ctx, other_operand(ctx, null))
 }
 
@@ -142,12 +149,19 @@ pub fn other_operand(ctx: &Ctx, id: u32) -> Option<u32> {
 pub fn field_flags(ctx: &Ctx, access: u32) -> Option<(bool, bool)> {
     use crate::java::types::model::flag;
     match symbol(ctx, access)? {
-        Symbol::Declared(variable) if ctx.parent(variable).is_some_and(|owner| ctx.is(owner, "RecordComponent")) => {
+        Symbol::Declared(variable)
+            if ctx
+                .parent(variable)
+                .is_some_and(|owner| ctx.is(owner, "RecordComponent")) =>
+        {
             Some((false, false))
         }
-        Symbol::Declared(variable) => ctx
-            .flag(variable, "Field")
-            .then(|| (ctx.flag(variable, "Static"), ctx.text(variable, "Visibility") == "public")),
+        Symbol::Declared(variable) => ctx.flag(variable, "Field").then(|| {
+            (
+                ctx.flag(variable, "Static"),
+                ctx.text(variable, "Visibility") == "public",
+            )
+        }),
         Symbol::Field(class, name) => {
             let (_, field) = ctx.machine.resolver.index.field(&class, &name)?;
             Some((field.flags & flag::STATIC != 0, field.flags & flag::PUBLIC != 0))
@@ -158,14 +172,14 @@ pub fn field_flags(ctx: &Ctx, access: u32) -> Option<(bool, bool)> {
 /// PMD's `JavaAstUtils.isRefToFieldOfThisInstance`.
 pub fn field_of_this_instance(ctx: &Ctx, usage: Option<u32>) -> bool {
     let Some(usage) = usage else { return false };
-    let Some((fixed, _)) = field_flags(ctx, usage) else { return false };
+    let Some((fixed, _)) = field_flags(ctx, usage) else {
+        return false;
+    };
     match ctx.name(usage) {
         "VariableAccess" => !fixed,
-        "FieldAccess" => ctx
-            .qualifier(usage)
-            .is_some_and(|this| {
-                matches!(ctx.name(this), "ThisExpression" | "SuperExpression") && unqualified(ctx, this)
-            }),
+        "FieldAccess" => ctx.qualifier(usage).is_some_and(|this| {
+            matches!(ctx.name(this), "ThisExpression" | "SuperExpression") && unqualified(ctx, this)
+        }),
         _ => false,
     }
 }

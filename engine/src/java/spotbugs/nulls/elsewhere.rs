@@ -48,12 +48,23 @@ pub struct Elsewhere {
 
 impl Default for Elsewhere {
     fn default() -> Self {
-        Elsewhere { run: RUNS.fetch_add(1, Ordering::Relaxed), dereferences: RwLock::default(), never_null: RwLock::default(), halts: RwLock::default(), taint: Default::default() }
+        Elsewhere {
+            run: RUNS.fetch_add(1, Ordering::Relaxed),
+            dereferences: RwLock::default(),
+            never_null: RwLock::default(),
+            halts: RwLock::default(),
+            taint: Default::default(),
+        }
     }
 }
 
 fn key(call: &Call, round: u8) -> Key {
-    (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters), round)
+    (
+        call.declaring.clone(),
+        call.method.name.clone(),
+        format!("{:?}", call.method.parameters),
+        round,
+    )
 }
 
 /// A file read again, with what resolving its names and calls found so far.
@@ -64,7 +75,12 @@ struct Parsed {
 }
 
 fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
-    let kept = PARSED.with(|kept| kept.borrow().iter().find(|((known_run, known), _)| *known_run == run && known == path).map(|(_, parsed)| parsed.clone()));
+    let kept = PARSED.with(|kept| {
+        kept.borrow()
+            .iter()
+            .find(|((known_run, known), _)| *known_run == run && known == path)
+            .map(|(_, parsed)| parsed.clone())
+    });
     if kept.is_some() {
         return kept;
     }
@@ -72,7 +88,11 @@ fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
     PARSES.set(PARSES.get() + 1);
     let file = crate::engine::runner::parse(&path.into(), &Java)?;
     let scope = FileScope::of(&file);
-    let parsed = Rc::new(Parsed { file, scope, memory: RefCell::default() });
+    let parsed = Rc::new(Parsed {
+        file,
+        scope,
+        memory: RefCell::default(),
+    });
     PARSED.with(|kept| {
         let mut kept = kept.borrow_mut();
         if kept.len() >= KEPT {
@@ -84,7 +104,14 @@ fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
 }
 
 impl Elsewhere {
-    fn ask<T: Copy>(&self, project: &JavaProject, call: &Call, cache: &RwLock<HashMap<Key, T>>, empty: T, work: impl Fn(&Shared, &Call) -> (T, Vec<(Call, T)>)) -> Option<T> {
+    fn ask<T: Copy>(
+        &self,
+        project: &JavaProject,
+        call: &Call,
+        cache: &RwLock<HashMap<Key, T>>,
+        empty: T,
+        work: impl Fn(&Shared, &Call) -> (T, Vec<(Call, T)>),
+    ) -> Option<T> {
         let path = project.sources.get(&call.declaring)?;
         let round = ROUND.get().unwrap_or(ROUNDS);
         if round == 0 {
@@ -123,17 +150,23 @@ impl Elsewhere {
 
     /// The parameters a method of another source file of the run dereferences, when another file declares it.
     pub fn dereferences(&self, project: &JavaProject, call: &Call) -> Option<u64> {
-        self.ask(project, call, &self.dereferences, 0, |shared, call| (shared.summary(call), shared.settled.take()))
+        self.ask(project, call, &self.dereferences, 0, |shared, call| {
+            (shared.summary(call), shared.settled.take())
+        })
     }
 
     /// Whether a method of another source file of the run never returns null, when another file declares it.
     pub fn never_null(&self, project: &JavaProject, call: &Call) -> Option<bool> {
-        self.ask(project, call, &self.never_null, false, |shared, call| (shared.never_null(call), Vec::new()))
+        self.ask(project, call, &self.never_null, false, |shared, call| {
+            (shared.never_null(call), Vec::new())
+        })
     }
 
     /// Whether a method of another source file of the run always throws, when another file declares it. Its overrides
     /// are left to the caller: which of them a call may run depends on the receiver, and the answer is kept per method.
     pub fn halts(&self, project: &JavaProject, call: &Call) -> Option<bool> {
-        self.ask(project, call, &self.halts, false, |shared, call| (shared.context.named_halts(call), Vec::new()))
+        self.ask(project, call, &self.halts, false, |shared, call| {
+            (shared.context.named_halts(call), Vec::new())
+        })
     }
 }

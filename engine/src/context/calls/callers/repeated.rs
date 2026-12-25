@@ -57,21 +57,36 @@ fn belongs(step: &Function, function: &Function, calls: usize) -> bool {
 
 fn step(function: &Function, calls: &[&Call], known: &Known) -> Option<Step> {
     match shared(calls)? {
-        Use::Default { operator, value: Some(value) }
-            if DEFAULTS.contains(&operator.as_str()) && !matches!(&**value, "undefined" | "null") =>
-        {
-            Some(Step::Default { operator: operator.clone(), value: value.to_string() })
+        Use::Default {
+            operator,
+            value: Some(value),
+        } if DEFAULTS.contains(&operator.as_str()) && !matches!(&**value, "undefined" | "null") => {
+            Some(Step::Default {
+                operator: operator.clone(),
+                value: value.to_string(),
+            })
         }
-        Use::Passed { into, file: Some(file), others, .. } if others.iter().all(Option::is_some) => {
+        Use::Passed {
+            into,
+            file: Some(file),
+            others,
+            ..
+        } if others.iter().all(Option::is_some) => {
             let found = known.get(&(file.as_str(), into.as_str()))?;
-            belongs(found, function, calls.len()).then(|| Step::Passed { into: into.clone(), file: file.clone() })
+            belongs(found, function, calls.len()).then(|| Step::Passed {
+                into: into.clone(),
+                file: file.clone(),
+            })
         }
         _ => None,
     }
 }
 
 pub fn steps(functions: &[Function], tests: &HashSet<&str>) -> Vec<Repeated> {
-    let known: Known = functions.iter().map(|one| ((one.file.as_str(), one.name.as_str()), one)).collect();
+    let known: Known = functions
+        .iter()
+        .map(|one| ((one.file.as_str(), one.name.as_str()), one))
+        .collect();
     let judged = functions.iter().filter_map(|function| {
         let calls = production(function, tests)?;
         let files: HashSet<&str> = calls.iter().map(|call| call.file.as_str()).collect();

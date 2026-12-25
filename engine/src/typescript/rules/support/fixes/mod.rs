@@ -17,7 +17,11 @@ pub struct Edit {
 
 impl Edit {
     pub fn replace(start: u32, end: u32, text: impl Into<String>) -> Edit {
-        Edit { start, end, text: text.into() }
+        Edit {
+            start,
+            end,
+            text: text.into(),
+        }
     }
 
     pub fn remove(start: u32, end: u32) -> Edit {
@@ -47,13 +51,23 @@ pub struct Fixes {
 
 impl Fixes {
     pub fn fix(edits: Vec<Edit>) -> Fixes {
-        Fixes { fix: edits, suggest: Vec::new() }
+        Fixes {
+            fix: edits,
+            suggest: Vec::new(),
+        }
     }
 
     /// One suggestion without `data`, as the plugin's `suggestible` helper offers it; nothing without an edit.
     pub fn suggestion(message_id: &str, edit: Option<Edit>) -> Fixes {
-        let suggest = edit.map(|edit| Suggestion { message_id: message_id.into(), data: None, edits: vec![edit] });
-        Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
+        let suggest = edit.map(|edit| Suggestion {
+            message_id: message_id.into(),
+            data: None,
+            edits: vec![edit],
+        });
+        Fixes {
+            fix: Vec::new(),
+            suggest: suggest.into_iter().collect(),
+        }
     }
 }
 
@@ -93,7 +107,11 @@ pub fn resolve(text: &str, lines: &LineTable, edits: &[Edit]) -> Option<Resolved
         merged.push_str(&edit.text);
         reached = to;
     }
-    Some(Resolved { start: eslint_index(text, lines, start as u32), end: eslint_index(text, lines, end as u32), text: merged })
+    Some(Resolved {
+        start: eslint_index(text, lines, start as u32),
+        end: eslint_index(text, lines, end as u32),
+        text: merged,
+    })
 }
 
 /// A report's fix and suggestions resolved against the file's text, ready for the row.
@@ -112,14 +130,20 @@ pub fn offer(text: &str, lines: &LineTable, fixes: &Fixes) -> Offered {
         .iter()
         .filter_map(|suggestion| {
             let data = suggestion.data.as_ref().map_or_else(String::new, |data| {
-                let data: serde_json::Map<String, serde_json::Value> = data.iter().map(|(key, value)| (key.clone(), value.as_str().into())).collect();
+                let data: serde_json::Map<String, serde_json::Value> = data
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.as_str().into()))
+                    .collect();
                 serde_json::Value::Object(data).to_string()
             });
             let edit = resolve(text, lines, &suggestion.edits)?;
             Some((suggestion.message_id.clone(), data, edit))
         })
         .collect();
-    Offered { fix: resolve(text, lines, &fixes.fix), suggest }
+    Offered {
+        fix: resolve(text, lines, &fixes.fix),
+        suggest,
+    }
 }
 
 fn edit_cell(resolved: &Resolved) -> serde_json::Value {
@@ -138,7 +162,14 @@ pub fn cells(offered: &Offered) -> [serde_json::Value; 2] {
             serde_json::json!([id, edit_cell(edit), data])
         })
         .collect::<Vec<_>>();
-    [fix, if suggest.is_empty() { serde_json::Value::Null } else { serde_json::Value::Array(suggest) }]
+    [
+        fix,
+        if suggest.is_empty() {
+            serde_json::Value::Null
+        } else {
+            serde_json::Value::Array(suggest)
+        },
+    ]
 }
 
 #[cfg(test)]
@@ -148,10 +179,34 @@ mod tests {
     #[test]
     fn edits_merge_as_eslint_merges_them() {
         let text = "let a = b + c;";
-        let merged = resolve(text, &LineTable::of(text), &[Edit::replace(12, 13, "d"), Edit::insert(4, "_")]).expect("merged");
-        assert_eq!(merged, Resolved { start: 4, end: 13, text: "_a = b + d".to_string() });
-        assert_eq!(resolve(text, &LineTable::of(text), &[Edit::insert(4, "x"), Edit::insert(4, "y")]).expect("merged").text, "xy");
-        assert_eq!(resolve(text, &LineTable::of(text), &[Edit::remove(0, 5), Edit::remove(4, 6)]), None);
+        let merged = resolve(
+            text,
+            &LineTable::of(text),
+            &[Edit::replace(12, 13, "d"), Edit::insert(4, "_")],
+        )
+        .expect("merged");
+        assert_eq!(
+            merged,
+            Resolved {
+                start: 4,
+                end: 13,
+                text: "_a = b + d".to_string()
+            }
+        );
+        assert_eq!(
+            resolve(
+                text,
+                &LineTable::of(text),
+                &[Edit::insert(4, "x"), Edit::insert(4, "y")]
+            )
+            .expect("merged")
+            .text,
+            "xy"
+        );
+        assert_eq!(
+            resolve(text, &LineTable::of(text), &[Edit::remove(0, 5), Edit::remove(4, 6)]),
+            None
+        );
         assert_eq!(resolve(text, &LineTable::of(text), &[]), None);
     }
 
@@ -183,14 +238,33 @@ mod tests {
         let fixes = Fixes {
             fix: Vec::new(),
             suggest: vec![
-                Suggestion { message_id: "rename".into(), data: Some(vec![("name".into(), "b".into()), ("count".into(), "2".into())]), edits: vec![Edit::replace(0, 1, "b")] },
-                Suggestion { message_id: "drop".into(), data: None, edits: vec![Edit::remove(0, 1)] },
-                Suggestion { message_id: "plain".into(), data: Some(Vec::new()), edits: vec![Edit::remove(0, 1)] },
-                Suggestion { message_id: "refused".into(), data: None, edits: vec![Edit::remove(0, 1), Edit::remove(0, 1)] },
+                Suggestion {
+                    message_id: "rename".into(),
+                    data: Some(vec![("name".into(), "b".into()), ("count".into(), "2".into())]),
+                    edits: vec![Edit::replace(0, 1, "b")],
+                },
+                Suggestion {
+                    message_id: "drop".into(),
+                    data: None,
+                    edits: vec![Edit::remove(0, 1)],
+                },
+                Suggestion {
+                    message_id: "plain".into(),
+                    data: Some(Vec::new()),
+                    edits: vec![Edit::remove(0, 1)],
+                },
+                Suggestion {
+                    message_id: "refused".into(),
+                    data: None,
+                    edits: vec![Edit::remove(0, 1), Edit::remove(0, 1)],
+                },
             ],
         };
         let [fix, suggest] = cells(&offer("a", &LineTable::of("a"), &fixes));
         assert_eq!(fix, serde_json::Value::Null);
-        assert_eq!(suggest, serde_json::json!([["rename", [0, 1, "b"], {"count": "2", "name": "b"}], ["drop", [0, 1, ""], null], ["plain", [0, 1, ""], {}]]));
+        assert_eq!(
+            suggest,
+            serde_json::json!([["rename", [0, 1, "b"], {"count": "2", "name": "b"}], ["drop", [0, 1, ""], null], ["plain", [0, 1, ""], {}]])
+        );
     }
 }

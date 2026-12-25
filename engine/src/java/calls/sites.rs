@@ -40,7 +40,9 @@ impl<'a> Site<'a> {
         let found = known.unwrap_or_else(|| {
             let mut found = Identifiers::new();
             let root: Node<'a> = self.unit.file.tree.root_node();
-            let within = root.descendant_for_byte_range(scope.start_byte(), scope.end_byte()).unwrap_or(root);
+            let within = root
+                .descendant_for_byte_range(scope.start_byte(), scope.end_byte())
+                .unwrap_or(root);
             walk(within, |node| {
                 if node.kind() == "identifier" {
                     found.entry(self.unit.file.text_of(node)).or_default().push(node);
@@ -64,7 +66,10 @@ fn caller(site: &Site, node: Node) -> String {
         }
         current = crate::engine::source::parent(at);
     }
-    let class = enclosing_types(&site.unit.scope, node).into_iter().next().unwrap_or_default();
+    let class = enclosing_types(&site.unit.scope, node)
+        .into_iter()
+        .next()
+        .unwrap_or_default();
     let package = format!("{}.", site.unit.scope.package);
     let class = class.strip_prefix(&package).unwrap_or(&class).to_string();
     match member {
@@ -124,7 +129,10 @@ fn refuse(
         let arity = count.is_none_or(|count| {
             declared.erased.len() == count || (declared.varargs && count + 1 >= declared.erased.len())
         });
-        arity && owners.as_ref().is_none_or(|owners| owners.iter().any(|owner| related(site, owner, &declared.class)))
+        arity
+            && owners
+                .as_ref()
+                .is_none_or(|owners| owners.iter().any(|owner| related(site, owner, &declared.class)))
     };
     let possible = site.table.named(name).iter().copied().filter(fits);
     found.refused.extend(possible.map(|at| (at, reason)));
@@ -139,12 +147,23 @@ fn library(site: &Site, resolved: &expr::Call, constructs: bool, call: impl FnOn
     let class = info.name.strip_prefix(&format!("{package}.")).unwrap_or(&info.name);
     let wanted = &site.request_library;
     let listed = wanted.is_empty() || wanted.iter().any(|prefix| info.name.starts_with(prefix.as_str()));
-    let member = if constructs { class.to_string() } else { format!("{class}.{}", resolved.method.name) };
-    listed.then(|| LibraryCall { package, member, constructs, call: call() })
+    let member = if constructs {
+        class.to_string()
+    } else {
+        format!("{class}.{}", resolved.method.name)
+    };
+    listed.then(|| LibraryCall {
+        package,
+        member,
+        constructs,
+        call: call(),
+    })
 }
 
 fn invocation(site: &Site, node: Node, found: &mut Found) {
-    let (Some(name), Some(arguments)) = (node.field("name"), node.field("arguments")) else { return };
+    let (Some(name), Some(arguments)) = (node.field("name"), node.field("arguments")) else {
+        return;
+    };
     let name = site.unit.file.text_of(name);
     let Some(resolved) = site.resolver.resolve_call(node) else {
         let count = values::listed(arguments).len();
@@ -155,18 +174,28 @@ fn invocation(site: &Site, node: Node, found: &mut Found) {
     let erased: Vec<String> = resolved.method.parameters.iter().map(Type::name).collect();
     match site.table.find(&resolved.declaring, &resolved.method.name, &erased) {
         Some(at) => found.calls.push((at, record(site, node, arguments))),
-        None => found.library.extend(library(site, &resolved, false, || record(site, node, arguments))),
+        None => found
+            .library
+            .extend(library(site, &resolved, false, || record(site, node, arguments))),
     }
 }
 
 fn creation(site: &Site, node: Node, found: &mut Found) {
-    let Some(arguments) = node.field("arguments") else { return };
-    let Some(resolved) = site.resolver.resolve_constructor(node) else { return };
-    found.library.extend(library(site, &resolved, true, || record(site, node, arguments)));
+    let Some(arguments) = node.field("arguments") else {
+        return;
+    };
+    let Some(resolved) = site.resolver.resolve_constructor(node) else {
+        return;
+    };
+    found
+        .library
+        .extend(library(site, &resolved, true, || record(site, node, arguments)));
 }
 
 fn reference(site: &Site, node: Node, found: &mut Found) {
-    let Some(last) = crate::engine::source::children(node).last().copied() else { return };
+    let Some(last) = crate::engine::source::children(node).last().copied() else {
+        return;
+    };
     let name = site.unit.file.text_of(last);
     let owners = site.resolver.reference_owner(node).and_then(|(owner, _)| match owner {
         Type::Class(owner, _) => Some(vec![owner]),
@@ -176,23 +205,33 @@ fn reference(site: &Site, node: Node, found: &mut Found) {
 }
 
 fn record_pattern(site: &Site, node: Node, found: &mut Found) {
-    let Some(written) = crate::engine::source::named_children(node).into_iter().next() else { return };
+    let Some(written) = crate::engine::source::named_children(node).into_iter().next() else {
+        return;
+    };
     let text = site.unit.file.text_of(written);
     let bare = text.split('<').next().unwrap_or_default();
-    let Some(class) = site.resolver.class_name(written, bare) else { return };
+    let Some(class) = site.resolver.class_name(written, bare) else {
+        return;
+    };
     let components = site.table.of_class(&class).iter().copied();
     let accessors = components.filter(|at| site.table.list[*at].erased.is_empty());
-    found.refused.extend(accessors.map(|at| (at, "used by a record pattern")));
+    found
+        .refused
+        .extend(accessors.map(|at| (at, "used by a record pattern")));
 }
 
 fn string(site: &Site, node: Node, found: &mut Found) {
-    let Some(value) = expr::literal_text(&site.unit.file, node) else { return };
+    let Some(value) = expr::literal_text(&site.unit.file, node) else {
+        return;
+    };
     let mut rest = value.as_str();
     let mut before = ' ';
     while let Some(start) = rest.find(|letter: char| letter.is_alphanumeric() || letter == '_') {
         before = rest[..start].chars().last().unwrap_or(before);
         let tail = &rest[start..];
-        let end = tail.find(|letter: char| !(letter.is_alphanumeric() || letter == '_')).unwrap_or(tail.len());
+        let end = tail
+            .find(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
+            .unwrap_or(tail.len());
         let word = &tail[..end];
         let after = tail[end..].chars().next();
         let named = word == value || matches!(before, '.' | '#') || after == Some('(');
@@ -208,7 +247,14 @@ pub fn of<'a>(project: &'a JavaProject, request: &'a Request, unit: &'a Unit, ta
     let resolver = Resolver::new(&project.index, &unit.file, &unit.scope);
     let _parents = ParentTable::of(unit.file.tree.root_node());
     let identifiers = RefCell::default();
-    let site = Site { project, unit, resolver, table, request_library: &request.library, identifiers };
+    let site = Site {
+        project,
+        unit,
+        resolver,
+        table,
+        request_library: &request.library,
+        identifiers,
+    };
     let mut found = Found::default();
     walk(unit.file.tree.root_node(), |node| match node.kind() {
         "method_invocation" => invocation(&site, node, &mut found),

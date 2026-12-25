@@ -55,20 +55,75 @@ const DEFAULT: &str = "DEFAULT";
 const IN_TEXT_BLOCK: &str = "IN_TEXT_BLOCK_LITERAL";
 
 fn in_default(at: usize, fail: usize) -> Stop {
-    Stop { fail, token: at, attempt: at, state: DEFAULT }
+    Stop {
+        fail,
+        token: at,
+        attempt: at,
+        state: DEFAULT,
+    }
 }
 
 fn comment_state(text: &[u16], at: usize) -> &'static str {
     let formal = is(text, at, "/**") && text.get(at + 3).is_some_and(|&next| next != u16::from(b'/'));
-    if formal { "IN_FORMAL_COMMENT" } else { "IN_MULTI_LINE_COMMENT" }
+    if formal {
+        "IN_FORMAL_COMMENT"
+    } else {
+        "IN_MULTI_LINE_COMMENT"
+    }
 }
 
 const KEYWORDS: &[&str] = &[
-    "abstract", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do",
-    "double", "else", "extends", "false", "final", "finally", "float", "for", "goto", "if", "implements", "import",
-    "instanceof", "int", "interface", "long", "native", "new", "null", "package", "private", "protected", "public",
-    "return", "short", "static", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "true",
-    "try", "void", "volatile", "while", "strictfp",
+    "abstract",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "extends",
+    "false",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "true",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "strictfp",
 ];
 
 const OPERATORS: &[&str] = &[
@@ -82,7 +137,10 @@ fn unit(text: &[u16], at: usize) -> u16 {
 }
 
 fn is(text: &[u16], at: usize, ascii: &str) -> bool {
-    ascii.bytes().enumerate().all(|(offset, byte)| text.get(at + offset) == Some(&u16::from(byte)))
+    ascii
+        .bytes()
+        .enumerate()
+        .all(|(offset, byte)| text.get(at + offset) == Some(&u16::from(byte)))
 }
 
 fn ascii(text: &[u16], at: usize) -> Option<u8> {
@@ -117,17 +175,30 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
             } else if end < text.len() {
                 end += 1;
             }
-            comments.push(Comment { start: at, end, single_line: true });
+            comments.push(Comment {
+                start: at,
+                end,
+                single_line: true,
+            });
             at = end;
             continue;
         }
         if is(text, at, "/*") {
             let Some(close) = (at + 2..text.len()).find(|&end| is(text, end, "*/")) else {
                 let end = text.len();
-                let stop = Stop { fail: end, token: end, attempt: end, state: comment_state(text, at) };
+                let stop = Stop {
+                    fail: end,
+                    token: end,
+                    attempt: end,
+                    state: comment_state(text, at),
+                };
                 return Err(stopped(tokens, comments, stop));
             };
-            comments.push(Comment { start: at, end: close + 2, single_line: false });
+            comments.push(Comment {
+                start: at,
+                end: close + 2,
+                single_line: false,
+            });
             at = close + 2;
             continue;
         }
@@ -135,7 +206,12 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
             Ok(found) => found,
             Err(stop) => return Err(stopped(tokens, comments, stop)),
         };
-        tokens.push(Token { kind, start: at, end: at + length, comments: first_comment..comments.len() });
+        tokens.push(Token {
+            kind,
+            start: at,
+            end: at + length,
+            comments: first_comment..comments.len(),
+        });
         first_comment = comments.len();
         at = next;
     }
@@ -143,7 +219,10 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
 }
 
 fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, stop: Stop) -> Box<Stopped> {
-    Box::new(Stopped { before: Lexed { tokens, comments }, stop })
+    Box::new(Stopped {
+        before: Lexed { tokens, comments },
+        stop,
+    })
 }
 
 fn token_at(text: &[u16], at: usize) -> Result<(Kind, usize, usize), Stop> {
@@ -153,8 +232,15 @@ fn token_at(text: &[u16], at: usize) -> Result<(Kind, usize, usize), Stop> {
         while end < text.len() && continues_identifier(text[end]) {
             end += 1;
         }
-        let word: String = text[at..end].iter().map(|&unit| char::from_u32(u32::from(unit)).unwrap_or('\u{fffd}')).collect();
-        let kind = if KEYWORDS.contains(&word.as_str()) { Kind::Keyword } else { Kind::Identifier };
+        let word: String = text[at..end]
+            .iter()
+            .map(|&unit| char::from_u32(u32::from(unit)).unwrap_or('\u{fffd}'))
+            .collect();
+        let kind = if KEYWORDS.contains(&word.as_str()) {
+            Kind::Keyword
+        } else {
+            Kind::Identifier
+        };
         return Ok((kind, end - at, end));
     }
     if let Some((kind, length)) = super::numbers::literal(text, at) {
@@ -172,7 +258,11 @@ fn token_at(text: &[u16], at: usize) -> Result<(Kind, usize, usize), Stop> {
         let length = string(text, at).map_err(|fail| in_default(at, fail))?;
         return Ok((Kind::String, length, at + length));
     }
-    let operator = OPERATORS.iter().filter(|operator| is(text, at, operator)).map(|operator| operator.len()).max();
+    let operator = OPERATORS
+        .iter()
+        .filter(|operator| is(text, at, operator))
+        .map(|operator| operator.len())
+        .max();
     let operator = operator.ok_or(in_default(at, at))?;
     let gt_run = matches!(&text[at..at + operator], [0x3e, 0x3e] | [0x3e, 0x3e, 0x3e]);
     Ok((Kind::Operator, operator, if gt_run { at + 1 } else { at + operator }))
@@ -239,7 +329,12 @@ fn text_block(text: &[u16], at: usize) -> Option<Result<usize, Stop>> {
 }
 
 fn text_block_end(text: &[u16], at: usize, mut end: usize) -> Result<usize, Stop> {
-    let stop = |fail: usize, attempt: usize| Stop { fail, token: at, attempt, state: IN_TEXT_BLOCK };
+    let stop = |fail: usize, attempt: usize| Stop {
+        fail,
+        token: at,
+        attempt,
+        state: IN_TEXT_BLOCK,
+    };
     loop {
         if is(text, end, "\"\"\"") {
             return Ok(end + 3);

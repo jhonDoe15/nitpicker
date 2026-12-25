@@ -47,7 +47,12 @@ fn steps(pattern: &BindingPattern, wanted: Name, found: &mut Vec<String>) -> boo
     match pattern {
         BindingPattern::BindingIdentifier(it) => it.symbol_id.get() == Some(wanted.symbol),
         BindingPattern::ObjectPattern(it) => it.properties.iter().any(|property| {
-            found.push(property.key.static_name().map_or_else(|| "?".to_string(), |name| name.display().to_string()));
+            found.push(
+                property
+                    .key
+                    .static_name()
+                    .map_or_else(|| "?".to_string(), |name| name.display().to_string()),
+            );
             steps(&property.value, wanted, found) || found.pop().is_none()
         }),
         BindingPattern::ArrayPattern(it) => it.elements.iter().enumerate().any(|(index, element)| {
@@ -94,19 +99,30 @@ impl<'w> World<'w> {
     pub fn module(&self, file: &'w File<'w>, source: &str) -> Value<'w> {
         let followed = Modules::shared().followed(source, &file.path);
         match followed.or_else(|| self.index.workspace.file(source)) {
-            Some(path) => self.file(&path).map_or(Value::Unknown, |file| Value::Code(self.whole(file))),
-            None => Value::Package { package: source.to_string(), path: String::new() },
+            Some(path) => self
+                .file(&path)
+                .map_or(Value::Unknown, |file| Value::Code(self.whole(file))),
+            None => Value::Package {
+                package: source.to_string(),
+                path: String::new(),
+            },
         }
     }
 
     pub fn whole(&self, file: &'w File<'w>) -> At<'w> {
-        At { file, id: file.parsed.program.node_id() }
+        At {
+            file,
+            id: file.parsed.program.node_id(),
+        }
     }
 
     pub fn imported(&self, file: &'w File<'w>, source: &str, name: &str) -> Value<'w> {
         match self.module(file, source) {
             Value::Code(module) => self.exported(module.file, name).unwrap_or(Value::Unknown),
-            Value::Package { package, .. } => Value::Package { package, path: name.to_string() },
+            Value::Package { package, .. } => Value::Package {
+                package,
+                path: name.to_string(),
+            },
             other => other,
         }
     }
@@ -118,14 +134,21 @@ impl<'w> World<'w> {
             AstKind::VariableDeclarator(it) => {
                 let mut path = Vec::new();
                 steps(&it.id, name, &mut path);
-                let first = it.init.as_ref().map(|init| declaration.to(init)).filter(|_| !name.is_mutated());
+                let first = it
+                    .init
+                    .as_ref()
+                    .map(|init| declaration.to(init))
+                    .filter(|_| !name.is_mutated());
                 let value = self.value(first.or_else(|| self.only_assigned(name))?);
                 path.iter().try_fold(value, |value, step| self.step_into(value, step))
             }
             AstKind::FormalParameter(it) => {
                 let mut path = Vec::new();
                 steps(&it.pattern, name, &mut path);
-                Some(Value::Parameter { parameter: declaration, path })
+                Some(Value::Parameter {
+                    parameter: declaration,
+                    path,
+                })
             }
             AstKind::ImportSpecifier(it) => Some(self.of_import(declaration, exported(&it.imported))),
             AstKind::ImportDefaultSpecifier(_) => Some(self.of_import(declaration, "default")),
@@ -136,7 +159,9 @@ impl<'w> World<'w> {
     }
 
     fn of_import(&self, specifier: At<'w>, name: &str) -> Value<'w> {
-        let AstKind::ImportDeclaration(it) = specifier.parent().kind() else { return Value::Unknown };
+        let AstKind::ImportDeclaration(it) = specifier.parent().kind() else {
+            return Value::Unknown;
+        };
         let source = it.source.value.as_str().unwrap_or_default();
         match name {
             "" => self.module(specifier.file, source),
@@ -146,7 +171,9 @@ impl<'w> World<'w> {
 
     /// The value of `let name;` that is set in one place only.
     pub fn only_assigned(&self, name: Name<'w>) -> Option<At<'w>> {
-        let AstKind::VariableDeclarator(it) = name.declaration().kind() else { return None };
+        let AstKind::VariableDeclarator(it) = name.declaration().kind() else {
+            return None;
+        };
         let mut set = name.uses().into_iter().filter_map(|used| match used.parent().kind() {
             AstKind::AssignmentExpression(it) if it.left.node_id() == used.id => {
                 Some((it.operator == AssignmentOperator::Assign).then(|| used.to(&it.right)))

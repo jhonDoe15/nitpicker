@@ -19,7 +19,8 @@ fn null_arguments_outside_guava_are_settled_like_error_prone() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let relative = |file: &str| file.strip_prefix(&prefix).unwrap_or(file).to_string();
@@ -28,19 +29,39 @@ fn null_arguments_outside_guava_are_settled_like_error_prone() {
         .as_array()
         .expect("hand-backs")
         .iter()
-        .filter(|hand_back| hand_back["rules"].as_array().is_some_and(|rules| rules.iter().any(|rule| rule == CHECK)))
+        .filter(|hand_back| {
+            hand_back["rules"]
+                .as_array()
+                .is_some_and(|rules| rules.iter().any(|rule| rule == CHECK))
+        })
         .map(|hand_back| relative(hand_back["file"].as_str().expect("file")))
         .collect();
     let mut found: Vec<(String, u64, u64)> = findings
         .iter()
         .filter(|finding| finding["rule"] == CHECK)
-        .map(|finding| (relative(finding["file"].as_str().expect("file")), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column")))
+        .map(|finding| {
+            (
+                relative(finding["file"].as_str().expect("file")),
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+            )
+        })
         .filter(|(file, _, _)| !handed.contains(file))
         .collect();
     found.sort();
-    let rows: Vec<(String, String, u64, u64)> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("errorprone-nullarg-scope.json")).expect("expected")).expect("rows");
-    let mut expected: Vec<(String, u64, u64)> = rows.into_iter().filter(|(file, ..)| !handed.contains(file)).map(|(file, _, line, column)| (file, line, column)).collect();
+    let rows: Vec<(String, String, u64, u64)> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("errorprone-nullarg-scope.json")).expect("expected"),
+    )
+    .expect("rows");
+    let mut expected: Vec<(String, u64, u64)> = rows
+        .into_iter()
+        .filter(|(file, ..)| !handed.contains(file))
+        .map(|(file, _, line, column)| (file, line, column))
+        .collect();
     expected.sort();
     assert_eq!(found, expected);
-    assert_eq!(handed, BTreeSet::from(["com/google/common/nullargscope/Unsure.java".to_string()]));
+    assert_eq!(
+        handed,
+        BTreeSet::from(["com/google/common/nullargscope/Unsure.java".to_string()])
+    );
 }

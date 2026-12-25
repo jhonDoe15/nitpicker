@@ -14,7 +14,8 @@ const MESSAGE: &str = "Spreading a list into `push`, `unshift`, `splice`, `Math.
 const LIST_METHODS: [&str; 3] = ["push", "unshift", "splice"];
 const VARIADIC_FUNCTIONS: [&str; 4] = ["Math.max", "Math.min", "String.fromCharCode", "String.fromCodePoint"];
 
-static LIST_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:Readonly)?(?:Map|Set)$|Array$").expect("pattern"));
+static LIST_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:Readonly)?(?:Map|Set)$|Array$").expect("pattern"));
 
 struct Facts<'c, 'a, 's> {
     scopes: &'c Scopes<'a, 's>,
@@ -29,9 +30,14 @@ impl Facts<'_, '_, '_> {
         if node.name().as_deref() == Some("arguments") {
             return true;
         }
-        let Some(symbol) = self.scopes.variable_named(node) else { return false };
+        let Some(symbol) = self.scopes.variable_named(node) else {
+            return false;
+        };
         let definition = self.scopes.defs(symbol).into_iter().next();
-        definition.is_some_and(|definition| definition.kind == DefKind::Parameter && definition.name.parent().is_some_and(|parent| parent.is("RestElement")))
+        definition.is_some_and(|definition| {
+            definition.kind == DefKind::Parameter
+                && definition.name.parent().is_some_and(|parent| parent.is("RestElement"))
+        })
     }
 
     fn member_name(&self, callee: Node) -> Option<String> {
@@ -45,12 +51,23 @@ impl Facts<'_, '_, '_> {
             return Some(format!(".{property}"));
         }
         let local = self.scopes.declared_named(object).is_some();
-        Some(if local { format!(".{property}") } else { format!("{}.{property}", object.name()?) })
+        Some(if local {
+            format!(".{property}")
+        } else {
+            format!("{}.{property}", object.name()?)
+        })
     }
 
     fn is_list_sink(&self, callee: Node) -> bool {
-        let Some(object) = callee.node("object").filter(|object| callee.is("MemberExpression") && !object.is("Super")) else { return false };
-        let Some(name) = self.member_name(callee) else { return false };
+        let Some(object) = callee
+            .node("object")
+            .filter(|object| callee.is("MemberExpression") && !object.is("Super"))
+        else {
+            return false;
+        };
+        let Some(name) = self.member_name(callee) else {
+            return false;
+        };
         if VARIADIC_FUNCTIONS.contains(&name.as_str()) {
             return true;
         }
@@ -64,7 +81,9 @@ impl Facts<'_, '_, '_> {
             types.refuse("no type for a spread target");
             return false;
         };
-        members.iter().all(|member| types.is_array_type(member) || types.is_tuple_type(member))
+        members
+            .iter()
+            .all(|member| types.is_array_type(member) || types.is_tuple_type(member))
     }
 
     fn is_list(&self, node: Node) -> bool {
@@ -80,12 +99,16 @@ impl Facts<'_, '_, '_> {
             }
             member.flags & type_flags::ANY != 0
                 || types.is_array_type(&member)
-                || types.symbol(&member).is_some_and(|symbol| LIST_NAME.is_match(&symbol.name))
+                || types
+                    .symbol(&member)
+                    .is_some_and(|symbol| LIST_NAME.is_match(&symbol.name))
         })
     }
 
     fn is_sink_argument(&self, spread: Node) -> bool {
-        let Some(call) = spread.parent().filter(|parent| parent.is("CallExpression")) else { return false };
+        let Some(call) = spread.parent().filter(|parent| parent.is("CallExpression")) else {
+            return false;
+        };
         call.nodes("arguments").contains(&spread) && call.node("callee").is_some_and(|callee| self.is_list_sink(callee))
     }
 
@@ -103,11 +126,15 @@ impl Facts<'_, '_, '_> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let facts = Facts { scopes, types };
     let mut found = Vec::new();
     for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
-        let hit = spread.node("argument").is_some_and(|argument| facts.is_sink_argument(spread) && facts.may_be_long(argument));
+        let hit = spread
+            .node("argument")
+            .is_some_and(|argument| facts.is_sink_argument(spread) && facts.may_be_long(argument));
         if types.borrow().refused.is_some() {
             return;
         }

@@ -3,14 +3,26 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 pub const INTL_PREFIX: &str = "Intl.";
-const INTL_TYPES: [&str; 9] = ["Collator", "DateTimeFormat", "DisplayNames", "DurationFormat", "ListFormat", "NumberFormat", "PluralRules", "RelativeTimeFormat", "Segmenter"];
+const INTL_TYPES: [&str; 9] = [
+    "Collator",
+    "DateTimeFormat",
+    "DisplayNames",
+    "DurationFormat",
+    "ListFormat",
+    "NumberFormat",
+    "PluralRules",
+    "RelativeTimeFormat",
+    "Segmenter",
+];
 
 /// `globalName`: the identifier is the given name and nothing in the file declares it.
 pub fn global_name(scopes: &Scopes, node: Node, name: &str) -> bool {
     if !node.is("Identifier") || node.name().as_deref() != Some(name) {
         return false;
     }
-    scopes.declared_named(node).is_none_or(|symbol| scopes.defs(symbol).is_empty())
+    scopes
+        .declared_named(node)
+        .is_none_or(|symbol| scopes.defs(symbol).is_empty())
 }
 
 fn intl_type(scopes: &Scopes, callee: Node) -> Option<String> {
@@ -22,7 +34,9 @@ fn intl_type(scopes: &Scopes, callee: Node) -> Option<String> {
     let intl = global_name(scopes, owner, "Intl")
         || (owner.is("MemberExpression")
             && !owner.flag("computed")
-            && owner.node("object").is_some_and(|object| global_name(scopes, object, "globalThis"))
+            && owner
+                .node("object")
+                .is_some_and(|object| global_name(scopes, object, "globalThis"))
             && owner.node("property").and_then(|inner| inner.name()).as_deref() == Some("Intl"));
     let name = property.name()?;
     (intl && INTL_TYPES.contains(&name.as_ref())).then(|| format!("{INTL_PREFIX}{name}"))
@@ -39,13 +53,22 @@ fn ajv_type(scopes: &Scopes, callee: Node) -> Option<String> {
     let symbol = scopes.declared_named(callee)?;
     let defs = scopes.defs(symbol);
     let definition = defs.first()?;
-    let declaration = definition.node.parent().filter(|parent| definition.kind == DefKind::ImportBinding && parent.is("ImportDeclaration"))?;
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| definition.kind == DefKind::ImportBinding && parent.is("ImportDeclaration"))?;
     let source = declaration.node("source")?.text("value")?;
-    is_ajv_source(&source).then(|| callee.name().map(|name| name.into_owned())).flatten()
+    is_ajv_source(&source)
+        .then(|| callee.name().map(|name| name.into_owned()))
+        .flatten()
 }
 
 pub fn shared_type(scopes: &Scopes, node: Node) -> Option<String> {
     let callee = node.node("callee")?;
     let intl = intl_type(scopes, callee);
-    if node.is("NewExpression") { intl.or_else(|| ajv_type(scopes, callee)) } else { intl }
+    if node.is("NewExpression") {
+        intl.or_else(|| ajv_type(scopes, callee))
+    } else {
+        intl
+    }
 }

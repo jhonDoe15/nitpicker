@@ -32,7 +32,11 @@ pub fn from_map(extensions: u8, name: &str, table: &Json, scope: &Package, impor
             return from_target(extensions, target, "", false, scope, imports, state);
         }
     }
-    let mut expanding: Vec<&str> = table.keys().into_iter().filter(|key| one_star(key) || key.ends_with('/')).collect();
+    let mut expanding: Vec<&str> = table
+        .keys()
+        .into_iter()
+        .filter(|key| one_star(key) || key.ends_with('/'))
+        .collect();
     expanding.sort_by(|one, other| compare_keys(one, other));
     for key in expanding {
         let target = table.get(key)?;
@@ -57,7 +61,9 @@ pub fn from_map(extensions: u8, name: &str, table: &Json, scope: &Package, impor
 }
 
 fn has_bad_part(parts: &[String]) -> bool {
-    parts.iter().any(|part| part == ".." || part == "." || part == "node_modules")
+    parts
+        .iter()
+        .any(|part| part == ".." || part == "." || part == "node_modules")
 }
 
 fn from_text(
@@ -72,7 +78,13 @@ fn from_text(
     if !pattern && !subpath.is_empty() && !target.ends_with('/') {
         return None;
     }
-    let expanded = |written: &str| if pattern { written.replace('*', subpath) } else { format!("{written}{subpath}") };
+    let expanded = |written: &str| {
+        if pattern {
+            written.replace('*', subpath)
+        } else {
+            format!("{written}{subpath}")
+        }
+    };
     if !target.starts_with("./") {
         let bare = imports && !target.starts_with("../") && !target.starts_with('/') && !paths::is_rooted(target);
         if !bare {
@@ -82,7 +94,11 @@ fn from_text(
         return found.map(|(path, _)| Some(path));
     }
     let parts = paths::components(target);
-    let parts = if paths::is_relative(target) { &parts[1..] } else { &parts[..] };
+    let parts = if paths::is_relative(target) {
+        &parts[1..]
+    } else {
+        &parts[..]
+    };
     if parts.len() > 1 && has_bad_part(&parts[1..]) || has_bad_part(&paths::components(subpath)) {
         return None;
     }
@@ -110,12 +126,22 @@ pub fn from_target(
                 || state.conditions.iter().any(|known| known == condition)
                 || types_condition(&state.conditions, condition);
             applies
-                .then(|| from_target(extensions, target.get(condition)?, subpath, pattern, scope, imports, state))
+                .then(|| {
+                    from_target(
+                        extensions,
+                        target.get(condition)?,
+                        subpath,
+                        pattern,
+                        scope,
+                        imports,
+                        state,
+                    )
+                })
                 .flatten()
         }),
-        Json::List(items) => {
-            items.iter().find_map(|item| from_target(extensions, item, subpath, pattern, scope, imports, state))
-        }
+        Json::List(items) => items
+            .iter()
+            .find_map(|item| from_target(extensions, item, subpath, pattern, scope, imports, state)),
         Json::Null => Some(None),
         _ => None,
     }
@@ -158,7 +184,11 @@ fn input_file(extensions: u8, final_path: &str, state: &State) -> Option<String>
         .iter()
         .map(|directory| paths::absolute(&paths::combine(&common, directory), ""))
         .collect();
-    if let Some(out) = options.out_dir.as_ref().filter(|out| Some(*out) != options.declaration_dir.as_ref()) {
+    if let Some(out) = options
+        .out_dir
+        .as_ref()
+        .filter(|out| Some(*out) != options.declaration_dir.as_ref())
+    {
         outputs.push(paths::absolute(&paths::combine(&common, out), ""));
     }
     for output in outputs.iter().filter(|output| paths::contains(output, final_path)) {
@@ -168,7 +198,10 @@ fn input_file(extensions: u8, final_path: &str, state: &State) -> Option<String>
             .into_iter()
             .filter(|extension| paths::extension_is(&base, extension))
         {
-            for original in input_extensions(&base).iter().filter(|original| extension_ok(extensions, original)) {
+            for original in input_extensions(&base)
+                .iter()
+                .filter(|original| extension_ok(extensions, original))
+            {
                 let candidate = format!("{}{original}", &base[..base.len() - extension.len()]);
                 if paths::file_exists(&candidate) {
                     return files::from_package_field(extensions, &candidate, false, state);

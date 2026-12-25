@@ -33,8 +33,17 @@ pub fn normalize(path: &str) -> String {
 
 /// `path.posix.join`.
 pub fn join(left: &str, right: &str) -> String {
-    let joined = [left, right].iter().filter(|part| !part.is_empty()).copied().collect::<Vec<_>>().join("/");
-    if joined.is_empty() { ".".to_string() } else { normalize(&joined) }
+    let joined = [left, right]
+        .iter()
+        .filter(|part| !part.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join("/");
+    if joined.is_empty() {
+        ".".to_string()
+    } else {
+        normalize(&joined)
+    }
 }
 
 /// `path.posix.dirname`.
@@ -71,7 +80,12 @@ pub fn posix_relative(from: &str, to: &str) -> String {
     if from == to {
         return String::new();
     }
-    let split = |path: &str| path.split('/').filter(|part| !part.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let split = |path: &str| {
+        path.split('/')
+            .filter(|part| !part.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
     let (from, to) = (split(&from), split(&to));
     let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
     let mut parts: Vec<String> = vec!["..".to_string(); from.len() - common];

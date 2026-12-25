@@ -23,7 +23,8 @@ pub fn lines(check: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<u64> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&root);
     let mut found: Vec<u64> = report["findings"]
         .as_array()

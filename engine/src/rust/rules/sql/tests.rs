@@ -59,7 +59,10 @@ fn a_success_return_before_the_commit_is_reported_with_its_line() {
 }
 
 fn messages_at(path: &str, text: &str) -> String {
-    crate::rust::rules::found(&UncommittedTransaction, path, text).into_iter().map(|found| found.message).collect()
+    crate::rust::rules::found(&UncommittedTransaction, path, text)
+        .into_iter()
+        .map(|found| found.message)
+        .collect()
 }
 
 #[test]
@@ -188,10 +191,16 @@ fn a_statement_named_before_it_runs_is_read_where_it_is_written() {
     for (written, lines) in [
         ("let query = format!(\"SET LOCAL app.shop = '{shop}'\");", vec![]),
         ("let query = \"SELECT 1\";", vec![]),
-        ("let text = format!(\"SELECT {column}\");\n    let query = sqlx::AssertSqlSafe(text);", vec![]),
+        (
+            "let text = format!(\"SELECT {column}\");\n    let query = sqlx::AssertSqlSafe(text);",
+            vec![],
+        ),
         ("let query = format!(\"DELETE FROM {table}\");", vec![2]),
         ("let query = format!(\"{verb} orders\");", vec![2]),
-        ("let mut query = String::from(\"SELECT 1\");\n    query = other;", vec![2]),
+        (
+            "let mut query = String::from(\"SELECT 1\");\n    query = other;",
+            vec![2],
+        ),
         ("let query = String::from(query);", vec![2]),
     ] {
         let body = format!(

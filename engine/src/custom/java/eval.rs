@@ -23,11 +23,17 @@ const LONGEST: usize = 80;
 
 impl<'r> Eval<'r, '_, '_, '_> {
     fn compare(&self) -> Compare<'_, '_> {
-        Compare { tree: self.machine.tree, text: &self.machine.file.text }
+        Compare {
+            tree: self.machine.tree,
+            text: &self.machine.file.text,
+        }
     }
 
     fn source(&self, first: u32, last: u32) -> &str {
-        let (start, end) = (self.machine.tree.nodes[first as usize].start, self.machine.tree.nodes[last as usize].end);
+        let (start, end) = (
+            self.machine.tree.nodes[first as usize].start,
+            self.machine.tree.nodes[last as usize].end,
+        );
         self.machine.file.text.get(start..end.max(start)).unwrap_or_default()
     }
 
@@ -39,18 +45,36 @@ impl<'r> Eval<'r, '_, '_, '_> {
             let query = &self.queries[index];
             let watched = attributes::may_reach_unrecorded(query).then(Seen::default);
             let before = machine.seen.replace(watched);
-            let result = machine.eval(query, &Focus { item: Some(&Item::Node(0)), position: 1, size: 1 }, &mut env);
+            let result = machine.eval(
+                query,
+                &Focus {
+                    item: Some(&Item::Node(0)),
+                    position: 1,
+                    size: 1,
+                },
+                &mut env,
+            );
             let read = machine.seen.replace(before);
             if let Some(trouble) = machine.trouble.borrow_mut().take() {
                 return Err(trouble);
             }
-            if let Some((node, name)) = read.iter().flat_map(|read| &read.pairs).find(|(node, name)| attributes::listed_as_unrecorded(node, name)) {
-                return Err(format!("the engine does not record @{name} on {node}, and a custom rule has no PMD to fall back on"));
+            if let Some((node, name)) = read
+                .iter()
+                .flat_map(|read| &read.pairs)
+                .find(|(node, name)| attributes::listed_as_unrecorded(node, name))
+            {
+                return Err(format!(
+                    "the engine does not record @{name} on {node}, and a custom rule has no PMD to fall back on"
+                ));
             }
-            let mut nodes: Vec<u32> = result.items().iter().filter_map(|item| match item {
-                Item::Node(id) => Some(*id),
-                _ => None,
-            }).collect();
+            let mut nodes: Vec<u32> = result
+                .items()
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Node(id) => Some(*id),
+                    _ => None,
+                })
+                .collect();
             nodes.sort_unstable();
             nodes.dedup();
             Ok(nodes)
@@ -64,7 +88,12 @@ impl<'r> Eval<'r, '_, '_, '_> {
     /// The node a finding of the rule on this node is placed at, and its message, if the node matches.
     pub fn report(&self, node: u32) -> Option<(u32, String)> {
         let env = self.matched(node)?;
-        let at = self.rule.report.as_deref().and_then(|name| env.iter().find(|(seen, _)| *seen == name)).and_then(|(_, taken)| taken.nodes.first().copied());
+        let at = self
+            .rule
+            .report
+            .as_deref()
+            .and_then(|name| env.iter().find(|(seen, _)| *seen == name))
+            .and_then(|(_, taken)| taken.nodes.first().copied());
         Some((at.unwrap_or(node), self.message(&env, &[])))
     }
 
@@ -75,10 +104,15 @@ impl<'r> Eval<'r, '_, '_, '_> {
             return None;
         }
         for (name, constraint) in &self.rule.constraints {
-            let Some((_, taken)) = env.iter().find(|(seen, _)| seen == name).cloned() else { continue };
+            let Some((_, taken)) = env.iter().find(|(seen, _)| seen == name).cloned() else {
+                continue;
+            };
             let fits = match (&taken.text, constraint) {
                 (Some(text), M::Regex(regex)) => regex.is_match(text),
-                _ => taken.nodes.iter().all(|id| self.matches(constraint, *id, &mut env.clone())),
+                _ => taken
+                    .nodes
+                    .iter()
+                    .all(|id| self.matches(constraint, *id, &mut env.clone())),
             };
             if !fits {
                 return None;
@@ -91,7 +125,10 @@ impl<'r> Eval<'r, '_, '_, '_> {
     pub fn message(&self, env: &Env, given: &[(String, String)]) -> String {
         crate::custom::matcher::metavariables::pattern()
             .replace_all(&self.rule.message, |found: &regex::Captures| {
-                let given = given.iter().find(|(name, _)| *name == found[1]).map(|(_, text)| text.clone());
+                let given = given
+                    .iter()
+                    .find(|(name, _)| *name == found[1])
+                    .map(|(_, text)| text.clone());
                 let taken = env.iter().find(|(name, _)| *name == &found[1]).map(|(_, taken)| taken);
                 let text = match (given, taken) {
                     (Some(text), _) => text,
@@ -99,7 +136,11 @@ impl<'r> Eval<'r, '_, '_, '_> {
                     (None, None) => return found[0].to_string(),
                 };
                 let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line }
+                if line.chars().count() > LONGEST {
+                    line.chars().take(LONGEST - 1).collect::<String>() + "…"
+                } else {
+                    line
+                }
             })
             .into_owned()
     }
@@ -120,7 +161,9 @@ impl<'r> Eval<'r, '_, '_, '_> {
             M::Kind(kind) => tree.nodes[node as usize].name == kind,
             M::Regex(regex) => regex.is_match(self.source(node, node)),
             M::Pattern(pattern) => self.compare().node(pattern, node, env),
-            M::XPath(index) => self.selected(*index).is_ok_and(|nodes| nodes.binary_search(&node).is_ok()),
+            M::XPath(index) => self
+                .selected(*index)
+                .is_ok_and(|nodes| nodes.binary_search(&node).is_ok()),
             M::All(list) => list.iter().all(|inner| self.matches(inner, node, env)),
             M::Any(list) => list.iter().any(|inner| self.matches(inner, node, env)),
             M::Not(inner) => {
@@ -129,8 +172,23 @@ impl<'r> Eval<'r, '_, '_, '_> {
                 !found
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
-            M::Type(name, exact) => self.machine.type_is(&Focus { item: Some(&Item::Node(node)), position: 1, size: 1 }, name, *exact),
-            M::Annotated(name) => self.machine.has_annotation(&Focus { item: Some(&Item::Node(node)), position: 1, size: 1 }, name),
+            M::Type(name, exact) => self.machine.type_is(
+                &Focus {
+                    item: Some(&Item::Node(node)),
+                    position: 1,
+                    size: 1,
+                },
+                name,
+                *exact,
+            ),
+            M::Annotated(name) => self.machine.has_annotation(
+                &Focus {
+                    item: Some(&Item::Node(node)),
+                    position: 1,
+                    size: 1,
+                },
+                name,
+            ),
             M::Relation(relation, inner, stop) => self.related(*relation, inner.as_deref(), stop, node, env),
         };
         if !found {
@@ -181,10 +239,16 @@ impl<'r> Eval<'r, '_, '_, '_> {
                 false
             }
             Relation::Precedes | Relation::Follows => {
-                let statement = |id: u32| tree.nodes[id as usize].name == "ExpressionStatement" && tree.nodes[id as usize].children.len() == 1;
+                let statement = |id: u32| {
+                    tree.nodes[id as usize].name == "ExpressionStatement" && tree.nodes[id as usize].children.len() == 1
+                };
                 let wrapped = |id: u32| {
                     let parent = tree.nodes[id as usize].parent;
-                    if parent != ROOT && statement(parent) { parent } else { id }
+                    if parent != ROOT && statement(parent) {
+                        parent
+                    } else {
+                        id
+                    }
                 };
                 let anchor = wrapped(node);
                 let parent = tree.nodes[anchor as usize].parent;
@@ -192,7 +256,9 @@ impl<'r> Eval<'r, '_, '_, '_> {
                     return false;
                 }
                 let siblings = &tree.nodes[parent as usize].children;
-                let Some(at) = siblings.iter().position(|sibling| *sibling == anchor) else { return false };
+                let Some(at) = siblings.iter().position(|sibling| *sibling == anchor) else {
+                    return false;
+                };
                 let order: Box<dyn Iterator<Item = &u32>> = match relation {
                     Relation::Precedes => Box::new(siblings[at + 1..].iter()),
                     _ => Box::new(siblings[..at].iter().rev()),

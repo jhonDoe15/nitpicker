@@ -105,7 +105,12 @@ impl<'c, 'a> Walk<'c, 'a> {
     }
 
     pub fn declare(&mut self, name: &str, value: Value, declared: Option<Type>) {
-        self.env.locals.push(Local { name: name.into(), value: value.0, kind: value.1.map(Rc::new), declared: declared.map(Rc::new) });
+        self.env.locals.push(Local {
+            name: name.into(),
+            value: value.0,
+            kind: value.1.map(Rc::new),
+            declared: declared.map(Rc::new),
+        });
     }
 
     pub fn set_local(&mut self, name: &str, value: Value) {
@@ -125,7 +130,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             let known = |kind: &Option<Rc<Type>>| kind.clone().filter(|kind| **kind != Type::Null);
             let origins = &self.origins;
-            let text = |local: &Local| local.kind.as_ref().is_some_and(|kind| kind.name() == STRING) && origins[local.value as usize] != Origin::Literal;
+            let text = |local: &Local| {
+                local.kind.as_ref().is_some_and(|kind| kind.name() == STRING)
+                    && origins[local.value as usize] != Origin::Literal
+            };
             let string = text(mine) || text(&theirs);
             let kind = self.met(mine.value, theirs.value);
             mine.value = self.fresh(Origin::Plain);
@@ -136,7 +144,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                 _ if string => Some(Rc::new(Type::class(STRING))),
                 (Some(one), Some(two)) if one.name() == two.name() => Some(one),
                 (Some(one), Some(two)) => match (&*one, &*two) {
-                    (Type::Class(first, _), Type::Class(second, _)) => super::pairs::common_superclass(self.context, first, second).map(|name| Rc::new(Type::class(&name))).or_else(|| mine.declared.clone()),
+                    (Type::Class(first, _), Type::Class(second, _)) => {
+                        super::pairs::common_superclass(self.context, first, second)
+                            .map(|name| Rc::new(Type::class(&name)))
+                            .or_else(|| mine.declared.clone())
+                    }
                     _ => mine.declared.clone(),
                 },
                 (Some(one), None) | (None, Some(one)) => Some(one),
@@ -150,7 +162,12 @@ impl<'c, 'a> Walk<'c, 'a> {
     /// The kind of the value two values make where they meet.
     pub fn met(&self, first: u32, second: u32) -> Option<Kind> {
         let null = |value: u32| self.origins[value as usize] == Origin::Null;
-        kinds::merge(self.kinds.get(&first).copied(), null(first), self.kinds.get(&second).copied(), null(second))
+        kinds::merge(
+            self.kinds.get(&first).copied(),
+            null(first),
+            self.kinds.get(&second).copied(),
+            null(second),
+        )
     }
 
     /// A new value of a kind.
@@ -171,7 +188,10 @@ impl<'c, 'a> Walk<'c, 'a> {
         if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target) {
             if let Some(boxed) = box_of(name) {
                 let short = boxed.trim_start_matches("java.lang.");
-                return (self.fresh(Origin::Call(format!("{short}.valueOf({name})"))), Some(Type::class(boxed)));
+                return (
+                    self.fresh(Origin::Call(format!("{short}.valueOf({name})"))),
+                    Some(Type::class(boxed)),
+                );
             }
         }
         let object = matches!(&value.1, Some(Type::Class(name, _)) if name == BOOLEAN);
@@ -181,23 +201,40 @@ impl<'c, 'a> Walk<'c, 'a> {
         value
     }
 
-    pub fn field(&mut self, object: Option<u32>, declaring: &str, field: &crate::java::types::model::Field, kind: Option<Type>) -> Value {
+    pub fn field(
+        &mut self,
+        object: Option<u32>,
+        declaring: &str,
+        field: &crate::java::types::model::Field,
+        kind: Option<Type>,
+    ) -> Value {
         use crate::java::types::model::flag;
         let object = object.filter(|_| field.flags & flag::STATIC == 0);
         let binary = super::super::names::binary(self.context, declaring);
-        let known = self.env.loads.iter().find(|load| load.0 == object && load.1 == binary && load.2 == field.name);
+        let known = self
+            .env
+            .loads
+            .iter()
+            .find(|load| load.0 == object && load.1 == binary && load.2 == field.name);
         if let Some(load) = known {
             return (load.3, kind);
         }
         let constant = field.flags & flag::FINAL != 0 && field.kind.name() == BOOLEAN;
-        let origin = if constant && self.null_constant(declaring, &field.name) { Origin::Null } else { Origin::Field(field.name.clone(), binary.clone(), constant) };
+        let origin = if constant && self.null_constant(declaring, &field.name) {
+            Origin::Null
+        } else {
+            Origin::Field(field.name.clone(), binary.clone(), constant)
+        };
         let value = self.kinded(origin, kinds::of_field(field));
         self.env.loads.push((object, binary, field.name.clone(), value));
         (value, kind)
     }
 
     fn null_constant(&self, declaring: &str, name: &str) -> bool {
-        self.context.project.null_finals.contains(&(declaring.to_string(), name.to_string()))
+        self.context
+            .project
+            .null_finals
+            .contains(&(declaring.to_string(), name.to_string()))
     }
 
     pub fn captured(&mut self, name: &str, kind: Option<Type>, at: Node) -> Value {
@@ -207,15 +244,30 @@ impl<'c, 'a> Walk<'c, 'a> {
                 let value = self.kinded(Origin::Plain, parameter);
                 let shared = kind.clone().map(Rc::new);
                 let at = count.min(self.env.locals.len());
-                self.env.locals.insert(at, Local { name: name.into(), value, kind: shared.clone(), declared: shared });
+                self.env.locals.insert(
+                    at,
+                    Local {
+                        name: name.into(),
+                        value,
+                        kind: shared.clone(),
+                        declared: shared,
+                    },
+                );
                 self.frame = Frame::Lambda(at + 1);
                 (value, kind)
             }
             Frame::Captured => {
-                let class = crate::java::types::scope::enclosing_types(self.context.resolver.scope, at).into_iter().next().unwrap_or_default();
+                let class = crate::java::types::scope::enclosing_types(self.context.resolver.scope, at)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default();
                 let binary = super::super::names::binary(self.context, &class);
                 let field = format!("val${name}");
-                let known = self.env.loads.iter().find(|load| load.0 == Some(0) && load.1 == binary && load.2 == field);
+                let known = self
+                    .env
+                    .loads
+                    .iter()
+                    .find(|load| load.0 == Some(0) && load.1 == binary && load.2 == field);
                 if let Some(load) = known {
                     return (load.3, kind);
                 }
@@ -232,7 +284,6 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
         }
     }
-
 }
 
 /// The class javac boxes a primitive other than `boolean` into.

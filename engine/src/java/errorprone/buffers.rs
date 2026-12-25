@@ -1,6 +1,6 @@
 //! ByteBufferBackingArray: `ByteBuffer.array()` on a buffer that may not be backed by an array from its start.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
@@ -30,8 +30,12 @@ fn symbol(context: &Context, node: Node) -> Option<Symbol> {
 
 fn is_allocator(context: &Context, call: Node) -> bool {
     call.kind() == "method_invocation"
-        && matches!(call.child_by_field_name("name").map(|name| context.text(name)), Some("allocate" | "wrap"))
-        && (context.resolver.matches_sig(call, "java.nio.ByteBuffer#allocate(_*)") || context.resolver.matches_sig(call, "java.nio.ByteBuffer#wrap(_*)"))
+        && matches!(
+            call.child_by_field_name("name").map(|name| context.text(name)),
+            Some("allocate" | "wrap")
+        )
+        && (context.resolver.matches_sig(call, "java.nio.ByteBuffer#allocate(_*)")
+            || context.resolver.matches_sig(call, "java.nio.ByteBuffer#wrap(_*)"))
 }
 
 fn is_exact_buffer(context: &Context, node: Node) -> bool {
@@ -40,14 +44,17 @@ fn is_exact_buffer(context: &Context, node: Node) -> bool {
 
 fn has_allocator(context: &Context, expression: Node) -> bool {
     let mut found = false;
-    walk(expression, |node| found |= is_allocator(context, node) || allocating_helper(context, node));
+    walk(expression, |node| {
+        found |= is_allocator(context, node) || allocating_helper(context, node)
+    });
     found
 }
 
 fn returned_values(method: Node) -> Vec<Option<Node>> {
     let mut values = Vec::new();
     walk(method, |node| {
-        let own = ancestor(node, &["lambda_expression", "class_body", "method_declaration"]).is_some_and(|around| around.id() == method.id());
+        let own = ancestor(node, &["lambda_expression", "class_body", "method_declaration"])
+            .is_some_and(|around| around.id() == method.id());
         if node.kind() == "return_statement" && own {
             values.push(node.named_child(0));
         }
@@ -62,40 +69,71 @@ fn allocating_helper(context: &Context, call: Node) -> bool {
     if call.kind() != "method_invocation" || call.child_by_field_name("object").is_some() {
         return false;
     }
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
-    let count = call.child_by_field_name("arguments").map_or(0, |list| list.named_children(&mut list.walk()).filter(|part| !part.kind().ends_with("comment")).count());
-    let around = |method: Node| method.parent().is_some_and(|body| body.start_byte() <= call.start_byte() && call.end_byte() <= body.end_byte());
+    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
+        return false;
+    };
+    let count = call.child_by_field_name("arguments").map_or(0, |list| {
+        list.named_children(&mut list.walk())
+            .filter(|part| !part.kind().ends_with("comment"))
+            .count()
+    });
+    let around = |method: Node| {
+        method
+            .parent()
+            .is_some_and(|body| body.start_byte() <= call.start_byte() && call.end_byte() <= body.end_byte())
+    };
     let arity = |method: Node| {
-        method.child_by_field_name("parameters").map_or(0, |list| list.named_children(&mut list.walk()).filter(|part| part.kind() == "formal_parameter").count()) == count
+        method.child_by_field_name("parameters").map_or(0, |list| {
+            list.named_children(&mut list.walk())
+                .filter(|part| part.kind() == "formal_parameter")
+                .count()
+        }) == count
     };
     let mut helpers = Vec::new();
     walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "method_declaration" && node.child_by_field_name("name").is_some_and(|named| context.text(named) == name) && around(node) && arity(node) {
+        if node.kind() == "method_declaration"
+            && node
+                .child_by_field_name("name")
+                .is_some_and(|named| context.text(named) == name)
+            && around(node)
+            && arity(node)
+        {
             helpers.push(node);
         }
     });
     let closed = |method: &Node| {
         crate::java::helpers::modifiers(*method).is_some_and(|modifiers| {
-            children(modifiers).iter().any(|word| matches!(context.text(*word), "static" | "private"))
+            children(modifiers)
+                .iter()
+                .any(|word| matches!(context.text(*word), "static" | "private"))
         })
     };
     let allocates = |method: &Node| {
         let values = returned_values(*method);
         !values.is_empty()
-            && values.iter().all(|value| value.is_some_and(|value| {
-                let read_only = value.kind() == "method_invocation" && value.child_by_field_name("name").is_some_and(|named| context.text(named) == "asReadOnlyBuffer");
-                let mut direct = false;
-                walk(value, |node| direct |= is_allocator(context, node));
-                direct && !read_only
-            }))
+            && values.iter().all(|value| {
+                value.is_some_and(|value| {
+                    let read_only = value.kind() == "method_invocation"
+                        && value
+                            .child_by_field_name("name")
+                            .is_some_and(|named| context.text(named) == "asReadOnlyBuffer");
+                    let mut direct = false;
+                    walk(value, |node| direct |= is_allocator(context, node));
+                    direct && !read_only
+                })
+            })
     };
     !helpers.is_empty() && helpers.iter().all(|method| closed(method) && allocates(method))
 }
 
 fn call_named(context: &Context, node: Node, name: &str) -> bool {
     node.kind() == "method_invocation"
-        && node.child_by_field_name("name").is_some_and(|part| context.text(part) == name)
-        && context.resolver.matches_sig(node, &format!("java.nio.ByteBuffer#{name}(_*)"))
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|part| context.text(part) == name)
+        && context
+            .resolver
+            .matches_sig(node, &format!("java.nio.ByteBuffer#{name}(_*)"))
 }
 
 /// Error Prone's scan for an `arrayOffset` call, or an initializer that allocates or wraps, before any `array` call.
@@ -111,21 +149,31 @@ fn valid_in(context: &Context, root: Node, wanted: &Symbol) -> bool {
     };
     walk(root, |node| match node.kind() {
         "variable_declarator" => {
-            let target = node.child_by_field_name("name").map(|name| match parent(node).map(|holder| holder.kind()) {
-                Some("field_declaration") => {
-                    let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node).unwrap_or_default();
-                    Symbol::Field(owner, context.text(name).to_string())
-                }
-                _ => Symbol::Local(context.text(name).to_string()),
-            });
+            let target = node
+                .child_by_field_name("name")
+                .map(|name| match parent(node).map(|holder| holder.kind()) {
+                    Some("field_declaration") => {
+                        let owner =
+                            crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node)
+                                .unwrap_or_default();
+                        Symbol::Field(owner, context.text(name).to_string())
+                    }
+                    _ => Symbol::Local(context.text(name).to_string()),
+                });
             check(target, node.child_by_field_name("value"), visited, &mut valid);
         }
-        "assignment_expression" if node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => {
+        "assignment_expression"
+            if node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=") =>
+        {
             let target = node.child_by_field_name("left").and_then(|left| symbol(context, left));
             check(target, node.child_by_field_name("right"), visited, &mut valid);
         }
         "method_invocation" if !valid => {
-            let receiver = node.child_by_field_name("object").and_then(|object| symbol(context, object));
+            let receiver = node
+                .child_by_field_name("object")
+                .and_then(|object| symbol(context, object));
             if receiver.as_ref() == Some(wanted) {
                 if call_named(context, node, "array") {
                     visited = true;
@@ -140,12 +188,19 @@ fn valid_in(context: &Context, root: Node, wanted: &Symbol) -> bool {
 }
 
 pub fn byte_buffer_backing_array(context: &Context, node: Node) {
-    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "array") || !call_named(context, node, "array") {
+    if node.tag() != "method_invocation"
+        || node
+            .child_by_field_name("name")
+            .is_none_or(|name| context.text(name) != "array")
+        || !call_named(context, node, "array")
+    {
         return;
     }
     let mut receiver = node;
     loop {
-        let Some(next) = receiver.child_by_field_name("object") else { return };
+        let Some(next) = receiver.child_by_field_name("object") else {
+            return;
+        };
         receiver = next;
         if is_allocator(context, receiver) || !is_exact_buffer(context, receiver) {
             return;
@@ -154,23 +209,38 @@ pub fn byte_buffer_backing_array(context: &Context, node: Node) {
             break;
         }
     }
-    let Some(wanted) = symbol(context, receiver) else { return };
+    let Some(wanted) = symbol(context, receiver) else {
+        return;
+    };
     match &wanted {
         Symbol::Local(_) => {
-            let Some(method) = ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]) else { return };
+            let Some(method) = ancestor(
+                node,
+                &[
+                    "method_declaration",
+                    "constructor_declaration",
+                    "compact_constructor_declaration",
+                ],
+            ) else {
+                return;
+            };
             if valid_in(context, method, &wanted) {
                 return;
             }
         }
         Symbol::Field(owner, _) => {
-            let Some(class) = enclosing_class_named(context, node, owner) else { return };
+            let Some(class) = enclosing_class_named(context, node, owner) else {
+                return;
+            };
             let members = children(class.child_by_field_name("body").unwrap_or(class));
             if members.into_iter().any(|member| valid_in(context, member, &wanted)) {
                 return;
             }
         }
     }
-    let at = node.child_by_field_name("arguments").map_or(node.start_byte(), |list| list.start_byte());
+    let at = node
+        .child_by_field_name("arguments")
+        .map_or(node.start_byte(), |list| list.start_byte());
     context.report_fixed("ByteBufferBackingArray", node, at, MESSAGE, &[]);
 }
 
@@ -178,8 +248,11 @@ fn enclosing_class_named<'t>(context: &Context<'t>, node: Node<'t>, owner: &str)
     let mut found = None;
     let mut at = parent(node);
     while let Some(up) = at {
-        if matches!(up.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "class_body")
-            && crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, up).as_deref() == Some(owner)
+        if matches!(
+            up.kind(),
+            "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "class_body"
+        ) && crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, up).as_deref()
+            == Some(owner)
             && found.is_none()
         {
             found = Some(up);
@@ -191,7 +264,13 @@ fn enclosing_class_named<'t>(context: &Context<'t>, node: Node<'t>, owner: &str)
     }
     let mut hit = None;
     walk(context.file.tree.root_node(), |class| {
-        if hit.is_none() && matches!(class.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration") && crate::java::types::scope::class_at(context.resolver.scope, class, class).as_deref() == Some(owner) {
+        if hit.is_none()
+            && matches!(
+                class.kind(),
+                "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration"
+            )
+            && crate::java::types::scope::class_at(context.resolver.scope, class, class).as_deref() == Some(owner)
+        {
             hit = Some(class);
         }
     });

@@ -97,11 +97,19 @@ pub fn is_this(flow: &MethodFlow, value: Sources<'_>) -> bool {
 
 impl<'p> Walk<'p> {
     pub fn private(program: &'p Program, owner: &Arc<Loaded>) -> Walk<'p> {
-        Walk { program, owner: owner.class.name.clone(), receiver: None }
+        Walk {
+            program,
+            owner: owner.class.name.clone(),
+            receiver: None,
+        }
     }
 
     pub fn whole(program: &'p Program, class: &Arc<Loaded>) -> Walk<'p> {
-        Walk { program, owner: class.class.name.clone(), receiver: Some(class.clone()) }
+        Walk {
+            program,
+            owner: class.class.name.clone(),
+            receiver: Some(class.clone()),
+        }
     }
 
     pub fn owned_by(mut self, owner: &Arc<Loaded>) -> Walk<'p> {
@@ -164,8 +172,13 @@ impl<'p> Walk<'p> {
             call.is_some_and(|call| &*call.owner == "java/util/Objects" && matches!(&*call.name, "isNull" | "nonNull"))
         };
         for at in (0..flow.len()).filter(|at| flow.is(*at, IFNULL) || flow.is(*at, IFNONNULL) || asks(*at)) {
-            let compared = flow.operands(at).first().map(|value| Origins::new(flow).identity(Some(value)).terminals);
-            let fields = loads.iter().filter(|(load, _)| compared.as_ref().is_some_and(|found| found.contains(*load)));
+            let compared = flow
+                .operands(at)
+                .first()
+                .map(|value| Origins::new(flow).identity(Some(value)).terminals);
+            let fields = loads
+                .iter()
+                .filter(|(load, _)| compared.as_ref().is_some_and(|found| found.contains(*load)));
             seen.null_checked.extend(fields.map(|(_, name)| name.clone()));
         }
         let read = loads.into_iter().filter(|(at, _)| !changed_only.contains(at));
@@ -173,7 +186,9 @@ impl<'p> Walk<'p> {
     }
 
     fn declares(&self, owner: &str, name: &str) -> bool {
-        let Some(node) = self.program.index.node(&self.owner) else { return false };
+        let Some(node) = self.program.index.node(&self.owner) else {
+            return false;
+        };
         let private = |field: &crate::java::bytecode::class::Field| {
             &*field.name == name && field.access & ACC_PRIVATE != 0 && field.access & ACC_STATIC == 0
         };
@@ -195,9 +210,18 @@ impl<'p> Walk<'p> {
         if passed.clone().any(|value| is_this(flow, value)) {
             seen.escapes = true;
         }
-        let Some(receiver) = operands.first().filter(|_| !statically) else { return };
+        let Some(receiver) = operands.first().filter(|_| !statically) else {
+            return;
+        };
         if is_this(flow, receiver) {
-            self.follow(&call.owner, &call.name, &call.desc, flow.is(at, INVOKESPECIAL), queue, seen);
+            self.follow(
+                &call.owner,
+                &call.name,
+                &call.desc,
+                flow.is(at, INVOKESPECIAL),
+                queue,
+                seen,
+            );
             return;
         }
         let contained = CONTAINERS.iter().any(|prefix| call.owner.starts_with(prefix));
@@ -207,8 +231,12 @@ impl<'p> Walk<'p> {
         let terminals = Origins::new(flow).identity(Some(receiver)).terminals;
         for load in terminals.items() {
             let index = *load as usize;
-            let field = flow.field(index).filter(|field| self.declares(&field.owner, &field.name));
-            let Some(field) = field.filter(|_| flow.is(index, GETFIELD)) else { continue };
+            let field = flow
+                .field(index)
+                .filter(|field| self.declares(&field.owner, &field.name));
+            let Some(field) = field.filter(|_| flow.is(index, GETFIELD)) else {
+                continue;
+            };
             seen.written.insert(field.name.clone());
             let ignored = call.desc.ends_with(")V") || flow.is(at + 1, POP) || flow.is(at + 1, POP2);
             if ignored {
@@ -224,7 +252,12 @@ impl<'p> Walk<'p> {
             if let Some(found) = self.program.index.declared(&kind, name, desc) {
                 return Some(found);
             }
-            let Some(next) = self.program.index.node(&kind).and_then(|node| node.class.super_name.clone()) else {
+            let Some(next) = self
+                .program
+                .index
+                .node(&kind)
+                .and_then(|node| node.class.super_name.clone())
+            else {
                 break;
             };
             kind = next;
@@ -247,13 +280,16 @@ impl<'p> Walk<'p> {
             Some(class) if !exact => class.class.name.clone(),
             _ => Arc::from(owner),
         };
-        let Some((declaring, method)) = self.resolve(&from, name, desc) else { return };
+        let Some((declaring, method)) = self.resolve(&from, name, desc) else {
+            return;
+        };
         let def = &declaring.class.methods[method];
         let closed = def.access & (ACC_PRIVATE | ACC_FINAL) != 0 || declaring.class.access & ACC_FINAL != 0;
         if self.receiver.is_none() && (!closed || declaring.class.name != self.owner) {
             return;
         }
-        seen.methods.insert((declaring.class.name.clone(), Key(def.name.clone(), def.desc.clone())));
+        seen.methods
+            .insert((declaring.class.name.clone(), Key(def.name.clone(), def.desc.clone())));
         if !is_abstract(def) && index.node(&declaring.class.name).is_some() {
             queue.push_back(self.program.flow(&declaring, method));
         }

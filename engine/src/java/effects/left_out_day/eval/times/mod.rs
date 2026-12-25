@@ -23,7 +23,14 @@ const CONVERSIONS: &[&str] = &[
     "toEpochSecond",
     "getTime",
 ];
-const MAKERS: &[&str] = &["ofInstant", "ofEpochMilli", "ofEpochSecond", "from", "ofLocal", "valueOf"];
+const MAKERS: &[&str] = &[
+    "ofInstant",
+    "ofEpochMilli",
+    "ofEpochSecond",
+    "from",
+    "ofLocal",
+    "valueOf",
+];
 const MIDNIGHTS: &[&str] = &["java/time/LocalTime.MIN", "java/time/LocalTime.MIDNIGHT"];
 const WRAPPERS: &[&str] = &[
     "java/util/Objects",
@@ -66,7 +73,11 @@ impl Eval<'_> {
 
     fn made_from(&self, member: &Member, of: &[Id]) -> Id {
         let text = member.desc.starts_with("(Ljava/lang/String;)");
-        if text { self.exprs.step("parse", of) } else { of.first().copied().unwrap_or(UNKNOWN) }
+        if text {
+            self.exprs.step("parse", of)
+        } else {
+            of.first().copied().unwrap_or(UNKNOWN)
+        }
     }
 
     fn midnight(&self, day: Id, place: Place) -> Id {
@@ -122,10 +133,13 @@ impl Eval<'_> {
         }
         let origins = Origins::new(flow);
         let builds = |at: &usize| {
-            flow.call(*at).is_some_and(|call| &*call.name == "<init>" && &*call.owner == class)
+            flow.call(*at)
+                .is_some_and(|call| &*call.name == "<init>" && &*call.owner == class)
                 && origins.identity(flow.receiver(*at)).terminals.contains(index as u32)
         };
-        let Some(built) = (index + 1..flow.len()).find(builds) else { return other() };
+        let Some(built) = (index + 1..flow.len()).find(builds) else {
+            return other();
+        };
         match self.operands(flow, built)[..] {
             [_] => NOW,
             [_, moment] => moment,

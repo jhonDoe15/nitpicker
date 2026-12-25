@@ -35,7 +35,9 @@ pub fn class_name(expression: &Expression) -> Option<String> {
         Expression::Identifier(name) => Some(name.name.to_string()),
         Expression::CallExpression(call) => match &call.callee {
             Expression::Identifier(helper) if helper.name == "forwardRef" => {
-                let Some(Argument::ArrowFunctionExpression(arrow)) = call.arguments.first() else { return None };
+                let Some(Argument::ArrowFunctionExpression(arrow)) = call.arguments.first() else {
+                    return None;
+                };
                 class_name(arrow.get_expression()?)
             }
             Expression::StaticMemberExpression(member) => class_name(&member.object),
@@ -61,7 +63,10 @@ fn built(expression: &Expression) -> Option<String> {
 fn property<'a, 'b>(object: &'b ObjectExpression<'a>, key: &str) -> Option<&'b Expression<'a>> {
     object.properties.iter().find_map(|property| match property {
         ObjectPropertyKind::ObjectProperty(property)
-            if property.key.static_name().is_some_and(|name| name.as_str() == Some(key)) =>
+            if property
+                .key
+                .static_name()
+                .is_some_and(|name| name.as_str() == Some(key)) =>
         {
             Some(&property.value)
         }
@@ -71,9 +76,17 @@ fn property<'a, 'b>(object: &'b ObjectExpression<'a>, key: &str) -> Option<&'b E
 
 /// The entries of one list of a module, and whether all of it is written out.
 fn listed<'a, 'b>(object: &'b ObjectExpression<'a>, key: &str) -> (Vec<&'b Expression<'a>>, bool) {
-    let Some(value) = property(object, key) else { return (Vec::new(), true) };
-    let Expression::ArrayExpression(list) = value.get_inner_expression() else { return (Vec::new(), false) };
-    let entries: Vec<_> = list.elements.iter().filter_map(ArrayExpressionElement::as_expression).collect();
+    let Some(value) = property(object, key) else {
+        return (Vec::new(), true);
+    };
+    let Expression::ArrayExpression(list) = value.get_inner_expression() else {
+        return (Vec::new(), false);
+    };
+    let entries: Vec<_> = list
+        .elements
+        .iter()
+        .filter_map(ArrayExpressionElement::as_expression)
+        .collect();
     let is_whole = entries.len() == list.elements.len();
     (entries, is_whole)
 }
@@ -105,10 +118,18 @@ fn module(object: &ObjectExpression, declared: &mut Declared) {
 }
 
 fn declared(class: &Class) -> Declared {
-    let base = class.heritage.as_ref().and_then(|heritage| class_name(&heritage.expression));
-    let mut found = Declared { base, ..Declared::default() };
+    let base = class
+        .heritage
+        .as_ref()
+        .and_then(|heritage| class_name(&heritage.expression));
+    let mut found = Declared {
+        base,
+        ..Declared::default()
+    };
     for decorator in &class.decorators {
-        let Expression::CallExpression(call) = &decorator.expression else { continue };
+        let Expression::CallExpression(call) = &decorator.expression else {
+            continue;
+        };
         if !matches!(&call.callee, Expression::Identifier(name) if name.name == "Module") {
             continue;
         }
@@ -141,7 +162,11 @@ impl ModuleFile {
     fn of(parsed: &ParsedFile, path: &Path) -> ModuleFile {
         let classes = parsed.program.body.iter().filter_map(class_of);
         let named = classes.filter_map(|class| Some((class.id.as_ref()?.name.to_string(), declared(class))));
-        ModuleFile { path: path.to_path_buf(), links: Links::of(parsed), classes: named.collect() }
+        ModuleFile {
+            path: path.to_path_buf(),
+            links: Links::of(parsed),
+            classes: named.collect(),
+        }
     }
 }
 
@@ -195,8 +220,11 @@ pub fn members(files: &Files<ModuleFile>, file: &Path, root: &str) -> Members {
                 None => found.is_partial |= !is_from_package(&file, import),
             }
         }
-        let mut open: Vec<(Rc<ModuleFile>, String)> =
-            module.members.iter().filter_map(|member| files.declaration(&file, member)).collect();
+        let mut open: Vec<(Rc<ModuleFile>, String)> = module
+            .members
+            .iter()
+            .filter_map(|member| files.declaration(&file, member))
+            .collect();
         while let Some((file, name)) = open.pop() {
             if !found.classes.insert((file.path.clone(), name.clone())) {
                 continue;

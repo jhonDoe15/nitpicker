@@ -81,16 +81,19 @@ fn passed_on(view: &View, functions: &HashMap<&str, Vec<u32>>, node: u32, seen: 
 /// function such as `require_send::<T>()`.
 fn checked_by_the_compiler(view: &View, functions: &HashMap<&str, Vec<u32>>, node: u32) -> bool {
     match view.kind(node) {
-        "let_declaration" => view.field(node, "type").is_some_and(|kind| view.kind(kind) == "function_type"),
+        "let_declaration" => view
+            .field(node, "type")
+            .is_some_and(|kind| view.kind(kind) == "function_type"),
         "call_expression" => {
-            let generic =
-                view.field(node, "function").is_some_and(|function| view.kind(function) == "generic_function");
+            let generic = view
+                .field(node, "function")
+                .is_some_and(|function| view.kind(function) == "generic_function");
             let local = callee(view, node).and_then(|name| functions.get(name));
             generic
-                && local
-                    .into_iter()
-                    .flatten()
-                    .any(|item| view.field(*item, "body").is_some_and(|body| view.children(body).is_empty()))
+                && local.into_iter().flatten().any(|item| {
+                    view.field(*item, "body")
+                        .is_some_and(|body| view.children(body).is_empty())
+                })
         }
         _ => false,
     }
@@ -103,18 +106,26 @@ fn unknown_macro(view: &View, node: u32) -> bool {
 
 /// Whether the test waits for a value it holds, such as a handle or a signal: the wait ending is then the check.
 fn waits_for_a_value(view: &View, wait: u32) -> bool {
-    view.children(wait).first().is_some_and(|value| matches!(view.kind(*value), "identifier" | "field_expression"))
+    view.children(wait)
+        .first()
+        .is_some_and(|value| matches!(view.kind(*value), "identifier" | "field_expression"))
 }
 
 /// The modules the file declares and reads from other files.
 fn declared_modules<'f>(view: &View<'f>) -> Vec<&'f str> {
-    let modules = view.all().filter(|node| view.kind(*node) == "mod_item" && view.field(*node, "body").is_none());
-    modules.filter_map(|node| view.field(node, "name").map(|name| view.text(name))).collect()
+    let modules = view
+        .all()
+        .filter(|node| view.kind(*node) == "mod_item" && view.field(*node, "body").is_none());
+    modules
+        .filter_map(|node| view.field(node, "name").map(|name| view.text(name)))
+        .collect()
 }
 
 fn from_helper(view: &View, call: u32) -> bool {
     let declared = declared_modules(view);
-    let written = view.field(call, "function").map(|function| view.text(function).to_string());
+    let written = view
+        .field(call, "function")
+        .map(|function| view.text(function).to_string());
     [resolved(view, call), written].into_iter().flatten().any(|path| {
         let segments: Vec<&str> = path.split("::").collect();
         let modules = segments.get(..segments.len().saturating_sub(1)).unwrap_or_default();

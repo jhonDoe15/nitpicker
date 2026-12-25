@@ -22,11 +22,16 @@ fn bad_ternary(ctx: &Ctx, ternary: u32, literal: u32) -> bool {
         .is_some_and(|declarator| ctx.nth(declarator, 1) == Some(ternary));
     let mut branch = branch_of(ctx, ternary, literal);
     let mut current = ternary;
-    while let Some(parent) = ctx.parent(current).filter(|parent| ctx.is(*parent, "ConditionalExpression")) {
+    while let Some(parent) = ctx
+        .parent(current)
+        .filter(|parent| ctx.is(*parent, "ConditionalExpression"))
+    {
         branch &= branch_of(ctx, parent, current);
         current = parent;
     }
-    let assignment = ctx.parent(current).is_some_and(|parent| ctx.is(parent, "AssignmentExpression"));
+    let assignment = ctx
+        .parent(current)
+        .is_some_and(|parent| ctx.is(parent, "AssignmentExpression"));
     branch && assignment && !initializer
 }
 
@@ -74,9 +79,12 @@ pub fn assignment_in_operand(ctx: &Ctx, out: &mut Vec<Hit>) {
     }
     let mut found = ctx.all("AssignmentExpression").to_vec();
     if !ctx.property_flag("allowIncrementDecrement", false) {
-        found.extend(ctx.all("UnaryExpression").iter().copied().filter(|unary| {
-            matches!(ctx.text(*unary, "Operator").as_str(), "++" | "--")
-        }));
+        found.extend(
+            ctx.all("UnaryExpression")
+                .iter()
+                .copied()
+                .filter(|unary| matches!(ctx.text(*unary, "Operator").as_str(), "++" | "--")),
+        );
     }
     found.sort_unstable();
     for impure in found {
@@ -98,7 +106,11 @@ pub fn suspicious_octal_escape(ctx: &Ctx, out: &mut Vec<Hit>) {
         let inner = &chars[1..chars.len() - 1];
         let at = |index: usize| inner.get(index).copied();
         let mut offset = 0;
-        while let Some(slash) = inner[offset.min(inner.len())..].iter().position(|c| *c == '\\').map(|at| at + offset) {
+        while let Some(slash) = inner[offset.min(inner.len())..]
+            .iter()
+            .position(|c| *c == '\\')
+            .map(|at| at + offset)
+        {
             if slash >= inner.len() - 1 {
                 break;
             }

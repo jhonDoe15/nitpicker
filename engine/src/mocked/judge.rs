@@ -29,12 +29,7 @@ fn literal(value: &str) -> bool {
 }
 
 impl<'a> Source<'a> {
-    fn scope(
-        &self,
-        body: Node<'a>,
-        fields: &HashMap<&'a str, bool>,
-        parameters: &[&'a str],
-    ) -> Scope<'a> {
+    fn scope(&self, body: Node<'a>, fields: &HashMap<&'a str, bool>, parameters: &[&'a str]) -> Scope<'a> {
         let mut mocks = fields.clone();
         let mut locals = HashMap::new();
         let mut unsure = parameters.to_vec();
@@ -137,19 +132,9 @@ impl<'a> Source<'a> {
         })
     }
 
-    fn vacuous(
-        &self,
-        operands: &Operands<'a>,
-        scope: &Scope<'a>,
-        stubs: &Stubs<'a>,
-    ) -> Option<&'a str> {
-        let Operands {
-            values, expected, ..
-        } = operands;
-        let asked: Vec<Call> = values
-            .iter()
-            .filter_map(|value| self.call(*value, scope))
-            .collect();
+    fn vacuous(&self, operands: &Operands<'a>, scope: &Scope<'a>, stubs: &Stubs<'a>) -> Option<&'a str> {
+        let Operands { values, expected, .. } = operands;
+        let asked: Vec<Call> = values.iter().filter_map(|value| self.call(*value, scope)).collect();
         let [call] = asked.as_slice() else {
             return None;
         };
@@ -160,17 +145,12 @@ impl<'a> Source<'a> {
             .filter(|value| self.call(**value, scope).is_none())
             .chain(expected)
             .all(|other| self.constant(*other) || stubbed(other));
-        let stable = returned.is_none_or(|given| {
-            given.iter().all(|value| literal(value)) || values.iter().chain(expected).any(stubbed)
-        });
+        let stable = returned
+            .is_none_or(|given| given.iter().all(|value| literal(value)) || values.iter().chain(expected).any(stubbed));
         (fixed && stable).then_some(call.mock)
     }
 
-    fn own_calls(
-        &self,
-        body: Node<'a>,
-        scope: &Scope<'a>,
-    ) -> HashMap<(&'a str, &'a str, &'a str), usize> {
+    fn own_calls(&self, body: Node<'a>, scope: &Scope<'a>) -> HashMap<(&'a str, &'a str, &'a str), usize> {
         let mut found = HashMap::new();
         Self::walk(body, 0, &mut |node| {
             if node.kind() != "method_invocation" {
@@ -193,15 +173,9 @@ impl<'a> Source<'a> {
         found
     }
 
-    fn confirms_itself(
-        &self,
-        verify: Node<'a>,
-        own: &HashMap<(&'a str, &'a str, &'a str), usize>,
-    ) -> bool {
+    fn confirms_itself(&self, verify: Node<'a>, own: &HashMap<(&'a str, &'a str, &'a str), usize>) -> bool {
         let given = self.arguments(verify);
-        let once = given
-            .get(1)
-            .is_none_or(|mode| self.of(*mode).ends_with("times(1)"));
+        let once = given.get(1).is_none_or(|mode| self.of(*mode).ends_with("times(1)"));
         let method = parent(verify).filter(|outer| outer.kind() == "method_invocation");
         given.first().zip(method).is_some_and(|(mock, method)| {
             let call = (
@@ -214,9 +188,9 @@ impl<'a> Source<'a> {
                 .map(children)
                 .unwrap_or_default();
             let any = !matched.is_empty()
-                && matched.iter().all(|one| {
-                    one.kind() == "method_invocation" && self.field(*one, "name").starts_with("any")
-                });
+                && matched
+                    .iter()
+                    .all(|one| one.kind() == "method_invocation" && self.field(*one, "name").starts_with("any"));
             let counted = if any {
                 own.iter()
                     .filter(|((mock, name, _), _)| *mock == call.0 && *name == call.1)
@@ -266,9 +240,7 @@ impl<'a> Source<'a> {
                 }
             } else if name == "verify" && self.confirms_itself(node, &own) {
                 checked.extend(parent(node).map(|outer| outer.id()));
-            } else if name != "assertAll"
-                && OTHER_CHECKS.iter().any(|check| name.starts_with(check))
-            {
+            } else if name != "assertAll" && OTHER_CHECKS.iter().any(|check| name.starts_with(check)) {
                 others.push(node.id());
             }
         });

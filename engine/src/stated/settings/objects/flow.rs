@@ -56,8 +56,12 @@ impl<'s, 'a> Flow<'s, 'a> {
         if !self.followed.insert(symbol) {
             return;
         }
-        let references: Vec<NodeId> =
-            self.semantic.scoping().get_resolved_references(symbol).map(|reference| reference.node_id()).collect();
+        let references: Vec<NodeId> = self
+            .semantic
+            .scoping()
+            .get_resolved_references(symbol)
+            .map(|reference| reference.node_id())
+            .collect();
         for reference in references {
             self.value(reference);
         }
@@ -119,7 +123,10 @@ impl<'s, 'a> Flow<'s, 'a> {
     fn returned(&mut self, node: NodeId) {
         let nodes = self.semantic.nodes();
         let function = nodes.ancestor_ids(node).find(|above| {
-            matches!(nodes.kind(*above), AstKind::Function(_) | AstKind::ArrowFunctionExpression(_))
+            matches!(
+                nodes.kind(*above),
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
+            )
         });
         let Some(function) = function else { return };
         match nodes.kind(function) {
@@ -158,7 +165,12 @@ impl<'s, 'a> Flow<'s, 'a> {
     }
 
     fn then(&mut self, call: &CallExpression<'a>) {
-        match call.arguments.first().and_then(Argument::as_expression).map(Expression::get_inner_expression) {
+        match call
+            .arguments
+            .first()
+            .and_then(Argument::as_expression)
+            .map(Expression::get_inner_expression)
+        {
             Some(Expression::ArrowFunctionExpression(then)) if !then.params.items.is_empty() => {
                 self.pattern(&then.params.items[0].pattern);
             }
@@ -171,7 +183,12 @@ impl<'s, 'a> Flow<'s, 'a> {
         match (call.callee.get_inner_expression(), at) {
             (Expression::Identifier(id), Some(at)) => {
                 let source = self.source_of(id);
-                self.passed.insert(Passed { callee: id.name.to_string(), at, property, source });
+                self.passed.insert(Passed {
+                    callee: id.name.to_string(),
+                    at,
+                    property,
+                    source,
+                });
             }
             _ => self.handed_on = true,
         }
@@ -215,9 +232,10 @@ impl<'s, 'a> Flow<'s, 'a> {
 
     fn assigned(&mut self, target: &AssignmentTarget<'a>) {
         let symbol = match target {
-            AssignmentTarget::AssignmentTargetIdentifier(id) => {
-                id.reference_id.get().and_then(|id| self.semantic.scoping().get_reference(id).symbol_id())
-            }
+            AssignmentTarget::AssignmentTargetIdentifier(id) => id
+                .reference_id
+                .get()
+                .and_then(|id| self.semantic.scoping().get_reference(id).symbol_id()),
             _ => None,
         };
         match symbol {
@@ -250,7 +268,13 @@ impl<'s, 'a> Flow<'s, 'a> {
             AstKind::CallExpression(call) if call.callee.span() == span => self.value(parent),
             AstKind::CallExpression(call) => self.argument(call, span, None),
             AstKind::ObjectProperty(property) => {
-                self.held(parent, property.key.static_name().and_then(|name| name.as_str().map(str::to_string)));
+                self.held(
+                    parent,
+                    property
+                        .key
+                        .static_name()
+                        .and_then(|name| name.as_str().map(str::to_string)),
+                );
             }
             AstKind::AssignmentExpression(assignment) => {
                 if assignment.left.span() != span {

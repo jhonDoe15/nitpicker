@@ -10,14 +10,22 @@ fn assert_every_case(cases: &str) {
     let wrong: Vec<String> = named
         .filter_map(|name| {
             let answer = std::panic::catch_unwind(|| assert_case(cases, name)).err()?;
-            Some(answer.downcast_ref::<String>().cloned().unwrap_or_else(|| name.to_string()))
+            Some(
+                answer
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| name.to_string()),
+            )
         })
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 fn message(cases: &str, name: &str) -> String {
-    findings(cases, name)[0]["message"].as_str().expect("message").to_string()
+    findings(cases, name)[0]["message"]
+        .as_str()
+        .expect("message")
+        .to_string()
 }
 
 #[test]
@@ -48,12 +56,18 @@ fn a_value_counts_only_while_no_code_changes_it() {
 #[test]
 fn a_crash_names_the_other_variables_that_the_same_check_wants() {
     let crash = message(LOADING, "a_schema_of_many_names_is_one_crash");
-    assert!(crash.contains("`A_URL` is undefined in the browser, like `B_URL`, `C_URL`,"), "{crash}");
+    assert!(
+        crash.contains("`A_URL` is undefined in the browser, like `B_URL`, `C_URL`,"),
+        "{crash}"
+    );
 }
 
 #[test]
 fn a_public_name_that_stops_the_module_is_not_told_to_get_the_prefix_it_has() {
     let crash = message(LOADING, "a_public_name_that_a_helper_looks_up_stops_the_module");
-    assert!(crash.contains("throws") && crash.contains("spelled out `process.env.NEXT_PUBLIC_API`"), "{crash}");
+    assert!(
+        crash.contains("throws") && crash.contains("spelled out `process.env.NEXT_PUBLIC_API`"),
+        "{crash}"
+    );
     assert!(!crash.contains("puts only variables that start with"), "{crash}");
 }

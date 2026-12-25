@@ -2,8 +2,8 @@
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
 use crate::typescript::row_fetches::find::{Module, export_name};
-use oxc_ast::ast::{Class, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier};
 use oxc_ast::ast::Statement;
+use oxc_ast::ast::{Class, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier};
 use oxc_span::GetSpan;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -25,7 +25,11 @@ fn declared(module: Module, declaration: &Declaration, name: &str, then: &mut Th
     match declaration {
         Declaration::VariableDeclaration(variables) => variables.declarations.iter().find_map(|each| {
             let named = each.id.get_binding_identifier().is_some_and(|id| id.name == name);
-            named.then(|| each.init.as_ref().and_then(|init| then(module, Declared::Value(init), each.span.start)))
+            named.then(|| {
+                each.init
+                    .as_ref()
+                    .and_then(|init| then(module, Declared::Value(init), each.span.start))
+            })
         }),
         Declaration::ClassDeclaration(class) => {
             let named = class.id.as_ref().is_some_and(|id| id.name == name);
@@ -42,13 +46,20 @@ fn namespace(module: Module, source: &str, at: u32, then: &mut Then) -> Option<K
 
 fn imported(module: Module, name: &str, hops: usize, then: &mut Then) -> Option<Key> {
     let found = module.program.body.iter().find_map(|statement| {
-        let Statement::ImportDeclaration(import) = statement else { return None };
+        let Statement::ImportDeclaration(import) = statement else {
+            return None;
+        };
         let source = import.source.value.as_str()?;
-        import.specifiers.iter().flatten().filter(|each| each.local().name == name).find_map(|each| match each {
-            ImportDeclarationSpecifier::ImportSpecifier(each) => Some((source, export_name(&each.imported))),
-            ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => Some((source, Some("default"))),
-            ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => Some((source, None)),
-        })
+        import
+            .specifiers
+            .iter()
+            .flatten()
+            .filter(|each| each.local().name == name)
+            .find_map(|each| match each {
+                ImportDeclarationSpecifier::ImportSpecifier(each) => Some((source, export_name(&each.imported))),
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => Some((source, Some("default"))),
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => Some((source, None)),
+            })
     });
     match found? {
         (source, Some(export)) => from(module, source, export, hops + 1, then),
@@ -70,7 +81,9 @@ pub fn local(module: Module, name: &str, hops: usize, then: &mut Then) -> Option
             }
             _ => None,
         },
-        other => other.as_declaration().and_then(|found| declared(module, found, name, then)),
+        other => other
+            .as_declaration()
+            .and_then(|found| declared(module, found, name, then)),
     });
     match found {
         Some(answer) => answer,
@@ -98,13 +111,19 @@ fn exported(module: Module, name: &str, hops: usize, then: &mut Then) -> Option<
                 }
             }
             Statement::ExportNamedDeclaration(export) => {
-                let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                let found = export
+                    .specifiers
+                    .iter()
+                    .find(|each| export_name(&each.exported) == Some(name));
                 if let Some(found) = found {
                     return local(module, export_name(&found.local)?, hops + 1, then);
                 }
             }
             Statement::ExportFromDeclaration(export) => {
-                let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                let found = export
+                    .specifiers
+                    .iter()
+                    .find(|each| export_name(&each.exported) == Some(name));
                 if let Some(found) = found {
                     let source = export.source.value.as_str()?;
                     return from(module, source, export_name(&found.local)?, hops + 1, then);

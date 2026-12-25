@@ -74,7 +74,9 @@ fn typescript(config: &Value, options: &Options) -> Option<Vec<Value>> {
         }
         Some(_) => return None,
     }
-    let Some(compiler) = config.get("compilerOptions").filter(|value| truthy(value)) else { return Some(inputs) };
+    let Some(compiler) = config.get("compilerOptions").filter(|value| truthy(value)) else {
+        return Some(inputs);
+    };
     match compiler.get("types") {
         None | Some(Value::Null) => {}
         Some(Value::Array(types)) => {
@@ -169,7 +171,9 @@ fn biome(config: &Value) -> Option<Vec<Value>> {
 }
 
 fn lint_staged(config: &Value, options: &Options) -> Option<Vec<Value>> {
-    let Value::Object(entries) = config else { return if truthy(config) { None } else { Some(Vec::new()) } };
+    let Value::Object(entries) = config else {
+        return if truthy(config) { None } else { Some(Vec::new()) };
+    };
     if entries.keys().any(|key| key.chars().all(|c| c.is_ascii_digit())) {
         return None;
     }

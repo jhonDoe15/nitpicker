@@ -122,7 +122,11 @@ impl Ends {
     /// `addToReturnedOrThrown`.
     pub(crate) fn add(&mut self, returned: bool, segments: &[SegmentId]) {
         for segment in segments {
-            let (dest, others) = if returned { (&mut self.returned, &self.thrown) } else { (&mut self.thrown, &self.returned) };
+            let (dest, others) = if returned {
+                (&mut self.returned, &self.thrown)
+            } else {
+                (&mut self.thrown, &self.returned)
+            };
             dest.push(*segment);
             if !others.contains(segment) {
                 self.finals.push(*segment);
@@ -134,8 +138,23 @@ impl Ends {
 impl State {
     pub fn new(graph: &mut Graph, bundled: bool) -> State {
         let fork = graph.new_root_fork();
-        let ends = Ends { initial: graph.head(fork)[0], ..Ends::default() };
-        State { fork, current: Vec::new(), choices: Vec::new(), switches: Vec::new(), tries: Vec::new(), loops: Vec::new(), breaks: Vec::new(), chains: Vec::new(), looped: Vec::new(), ends, bundled }
+        let ends = Ends {
+            initial: graph.head(fork)[0],
+            ..Ends::default()
+        };
+        State {
+            fork,
+            current: Vec::new(),
+            choices: Vec::new(),
+            switches: Vec::new(),
+            tries: Vec::new(),
+            loops: Vec::new(),
+            breaks: Vec::new(),
+            chains: Vec::new(),
+            looped: Vec::new(),
+            ends,
+            bundled,
+        }
     }
 
     pub fn head(&self, graph: &Graph) -> Vec<SegmentId> {
@@ -176,8 +195,19 @@ impl State {
     }
 
     pub fn push_choice(&mut self, graph: &mut Graph, kind: ChoiceKind, forking: bool) {
-        let (yes, no, nullish) = (graph.new_fork(self.fork, false), graph.new_fork(self.fork, false), graph.new_fork(self.fork, false));
-        self.choices.push(Choice { kind, forking, yes, no, nullish, processed: false });
+        let (yes, no, nullish) = (
+            graph.new_fork(self.fork, false),
+            graph.new_fork(self.fork, false),
+            graph.new_fork(self.fork, false),
+        );
+        self.choices.push(Choice {
+            kind,
+            forking,
+            yes,
+            no,
+            nullish,
+            processed: false,
+        });
     }
 
     fn add_head_to_all(graph: &mut Graph, choice: &Choice, head: &[SegmentId]) {

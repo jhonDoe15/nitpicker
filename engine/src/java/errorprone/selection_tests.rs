@@ -11,14 +11,21 @@ use std::path::Path;
 type Row<'a> = (&'a str, usize, usize);
 
 fn by_check(findings: &[Finding]) -> BTreeMap<&str, Vec<Row<'_>>> {
-    let handed: BTreeSet<_> = findings.iter().filter(|row| row.rule == HAND_BACK)
-        .flat_map(|row| row.message.split(',').map(|check| (row.file.as_str(), check))).collect();
+    let handed: BTreeSet<_> = findings
+        .iter()
+        .filter(|row| row.rule == HAND_BACK)
+        .flat_map(|row| row.message.split(',').map(|check| (row.file.as_str(), check)))
+        .collect();
     let mut rows = BTreeMap::<&str, Vec<Row<'_>>>::new();
     for row in findings {
         if row.rule == HAND_BACK || handed.contains(&(row.file.as_str(), row.rule.as_str())) {
             continue;
         }
-        let (line, column) = if row.rule.starts_with('!') { (0, 0) } else { (row.line, row.column) };
+        let (line, column) = if row.rule.starts_with('!') {
+            (0, 0)
+        } else {
+            (row.line, row.column)
+        };
         rows.entry(&row.rule).or_default().push((&row.file, line, column));
     }
     for places in rows.values_mut() {
@@ -31,28 +38,41 @@ fn by_check(findings: &[Finding]) -> BTreeMap<&str, Vec<Row<'_>>> {
 fn handed_files(findings: &[Finding]) -> BTreeMap<&str, BTreeSet<&str>> {
     let mut handed = BTreeMap::<&str, BTreeSet<&str>>::new();
     for row in findings.iter().filter(|row| row.rule == HAND_BACK) {
-        handed.entry(row.file.as_str()).or_default().extend(row.message.split(','));
+        handed
+            .entry(row.file.as_str())
+            .or_default()
+            .extend(row.message.split(','));
     }
     handed
 }
 
 fn files_handed<'a>(handed: &BTreeMap<&'a str, BTreeSet<&'a str>>, check: &str) -> BTreeSet<&'a str> {
-    handed.iter().filter(|(_, checks)| checks.contains(check)).map(|(file, _)| *file).collect()
+    handed
+        .iter()
+        .filter(|(_, checks)| checks.contains(check))
+        .map(|(file, _)| *file)
+        .collect()
 }
 
 fn findings(files: &[SourceFile], project: &JavaProject, only: Option<&[String]>) -> Vec<Finding> {
-    files.par_iter().flat_map_iter(|file| {
-        let mut found = Vec::new();
-        ErrorProne::check_selected(file, project, only, &mut found);
-        found
-    }).collect()
+    files
+        .par_iter()
+        .flat_map_iter(|file| {
+            let mut found = Vec::new();
+            ErrorProne::check_selected(file, project, only, &mut found);
+            found
+        })
+        .collect()
 }
 
 #[test]
 fn each_error_prone_check_reports_the_same_alone() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let paths = collect_files(&[tests.join("fixtures/errorprone")], &Java);
-    let outlines: Vec<_> = paths.par_iter().filter_map(|path| project_outline(parse(path, &Java)?, &Java)).collect();
+    let outlines: Vec<_> = paths
+        .par_iter()
+        .filter_map(|path| project_outline(parse(path, &Java)?, &Java))
+        .collect();
     let project = Java.project(&outlines, &Options::default(), true);
     let project = project.downcast_ref::<JavaProject>().expect("Java project");
     drop(outlines);
@@ -70,7 +90,11 @@ fn each_error_prone_check_reports_the_same_alone() {
         let selected = findings(&files, project, Some(&only));
         // A check the engine only hands back reports nothing, and hands back the same files alone.
         if !all.contains_key(name) && handed.values().any(|checks| checks.contains(name)) {
-            assert_eq!(files_handed(&handed_files(&selected), name), files_handed(&handed, name), "{name}: files handed back");
+            assert_eq!(
+                files_handed(&handed_files(&selected), name),
+                files_handed(&handed, name),
+                "{name}: files handed back"
+            );
             continue;
         }
         let wanted = all.get(name).unwrap_or_else(|| panic!("{name}: nothing reported"));

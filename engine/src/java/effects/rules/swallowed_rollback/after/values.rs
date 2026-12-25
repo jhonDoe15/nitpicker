@@ -49,12 +49,20 @@ pub type Read<'r> = &'r dyn Fn(u32) -> Value;
 
 fn joined(sources: &[u32], read: Read<'_>) -> Value {
     let mut found = sources.iter().map(|source| read(*source));
-    let Some(first) = found.next() else { return Value::Caught };
-    if found.all(|other| other == first) { first } else { Value::Unknown }
+    let Some(first) = found.next() else {
+        return Value::Caught;
+    };
+    if found.all(|other| other == first) {
+        first
+    } else {
+        Value::Unknown
+    }
 }
 
 fn operand(flow: &MethodFlow, at: usize, position: usize, read: Read<'_>) -> Value {
-    flow.operands(at).get(position).map_or(Value::Unknown, |sources| joined(sources, read))
+    flow.operands(at)
+        .get(position)
+        .map_or(Value::Unknown, |sources| joined(sources, read))
 }
 
 fn flag(value: bool) -> Value {
@@ -62,7 +70,9 @@ fn flag(value: bool) -> Value {
 }
 
 fn called(flow: &MethodFlow, at: usize, read: Read<'_>) -> Value {
-    let Some(call) = flow.call(at) else { return Value::Unknown };
+    let Some(call) = flow.call(at) else {
+        return Value::Unknown;
+    };
     let first = || operand(flow, at, 0, read);
     match (&*call.owner, &*call.name) {
         ("java/util/Optional", "empty") => Value::Empty,
@@ -96,7 +106,9 @@ pub fn made(
     if let Some(number) = int_constant(flow, at) {
         return Value::Int(number);
     }
-    let Some(insn) = flow.insn(at) else { return Value::Unknown };
+    let Some(insn) = flow.insn(at) else {
+        return Value::Unknown;
+    };
     match (insn.opcode, &insn.operand) {
         (ACONST_NULL, _) => Value::Null,
         (ILOAD..=ALOAD, Operand::Var(slot)) => locals.get(usize::from(*slot)).copied().unwrap_or(Value::Unknown),
@@ -187,12 +199,20 @@ fn compared(which: u8, left: i32, right: i32) -> Option<bool> {
 
 /// The case a `switch` on a known number takes.
 pub fn chosen(flow: &MethodFlow, at: usize, switch: &Switch, read: Read<'_>) -> Option<usize> {
-    let Value::Int(number) = operand(flow, at, 0, read) else { return None };
+    let Value::Int(number) = operand(flow, at, 0, read) else {
+        return None;
+    };
     let position = match switch.keys.is_empty() {
-        true => usize::try_from(i64::from(number) - i64::from(switch.min)).ok().filter(|_| number <= switch.max),
+        true => usize::try_from(i64::from(number) - i64::from(switch.min))
+            .ok()
+            .filter(|_| number <= switch.max),
         false => switch.keys.iter().position(|key| *key == number),
     };
-    Some(position.and_then(|position| switch.targets.get(position)).map_or(switch.default, |target| *target) as usize)
+    Some(
+        position
+            .and_then(|position| switch.targets.get(position))
+            .map_or(switch.default, |target| *target) as usize,
+    )
 }
 
 /// The nodes that can run right after one, handlers left out; empty when the method ends there.
@@ -201,9 +221,10 @@ pub fn onward(flow: &MethodFlow, at: usize) -> Vec<usize> {
     match &insn.operand {
         Operand::Jump(target) if insn.opcode == GOTO => vec![*target as usize],
         Operand::Jump(target) => vec![*target as usize, at + 1],
-        Operand::Switch(switch) => {
-            std::iter::once(&switch.default).chain(&switch.targets).map(|target| *target as usize).collect()
-        }
+        Operand::Switch(switch) => std::iter::once(&switch.default)
+            .chain(&switch.targets)
+            .map(|target| *target as usize)
+            .collect(),
         _ if (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW || insn.opcode == RET => Vec::new(),
         _ => vec![at + 1],
     }
@@ -218,8 +239,12 @@ pub fn before(program: &Program, flow: &MethodFlow) -> Vec<Option<Locals>> {
     while let Some(at) = queue.pop_front() {
         let Some(mut locals) = found[at].clone() else { continue };
         let entry = locals.clone();
-        stored(flow, at, &mut locals, &|source| at_node(program, flow, source, &found, 0));
-        let covers = blocks.iter().filter(|block| (block.start..block.end).contains(&(at as u32)));
+        stored(flow, at, &mut locals, &|source| {
+            at_node(program, flow, source, &found, 0)
+        });
+        let covers = blocks
+            .iter()
+            .filter(|block| (block.start..block.end).contains(&(at as u32)));
         let handlers = covers.map(|block| (block.handler as usize, &entry));
         for (next, values) in onward(flow, at).into_iter().map(|next| (next, &locals)).chain(handlers) {
             let Some(place) = found.get_mut(next) else { continue };
@@ -247,6 +272,15 @@ pub fn before(program: &Program, flow: &MethodFlow) -> Vec<Option<Locals>> {
 
 /// The value a node made, from the locals before it.
 fn at_node(program: &Program, flow: &MethodFlow, at: u32, all: &[Option<Locals>], depth: usize) -> Value {
-    let Some(Some(locals)) = all.get(at as usize).filter(|_| depth < 8) else { return Value::Unknown };
-    made(program, flow, at as usize, locals, &|source| at_node(program, flow, source, all, depth + 1), None)
+    let Some(Some(locals)) = all.get(at as usize).filter(|_| depth < 8) else {
+        return Value::Unknown;
+    };
+    made(
+        program,
+        flow,
+        at as usize,
+        locals,
+        &|source| at_node(program, flow, source, all, depth + 1),
+        None,
+    )
 }

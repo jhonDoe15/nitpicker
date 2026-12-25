@@ -39,7 +39,11 @@ impl FileRule for FailedReadAsEmpty {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let known = self.0.lock().map(|mut known| std::mem::take(&mut *known)).unwrap_or_default();
+        let known = self
+            .0
+            .lock()
+            .map(|mut known| std::mem::take(&mut *known))
+            .unwrap_or_default();
         let facts: Vec<Facts> = known.into_values().collect();
         join::findings(ID, &facts, out);
     }

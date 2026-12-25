@@ -35,7 +35,11 @@ pub fn test(context: &Context, node: Node) -> Option<Test> {
     let node = unwrap(node);
     if node.kind() != "binary_expression" {
         let found = key(context, node).filter(|found| found.kind == Kind::Boolean)?;
-        return Some(Test { key: found, op: Op::Ne, value: 0 });
+        return Some(Test {
+            key: found,
+            op: Op::Ne,
+            value: 0,
+        });
     }
     let op = Op::parse(context.text(node.child_by_field_name("operator")?))?;
     let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
@@ -45,7 +49,11 @@ pub fn test(context: &Context, node: Node) -> Option<Test> {
     }
     let found = key(context, right)?;
     let value = constant(context, left, found.kind)?;
-    Some(Test { key: found, op: op.swapped(), value })
+    Some(Test {
+        key: found,
+        op: op.swapped(),
+        value,
+    })
 }
 
 fn constant(context: &Context, node: Node, kind: Kind) -> Option<i128> {
@@ -59,7 +67,11 @@ fn constant(context: &Context, node: Node, kind: Kind) -> Option<i128> {
     }
     if node.kind() == "character_literal" {
         let image = context.text(node);
-        if let Some(hex) = image.strip_prefix("'\\").and_then(|rest| rest.trim_start_matches('u').strip_suffix('\'')).filter(|_| image.contains("\\u")) {
+        if let Some(hex) = image
+            .strip_prefix("'\\")
+            .and_then(|rest| rest.trim_start_matches('u').strip_suffix('\''))
+            .filter(|_| image.contains("\\u"))
+        {
             return i128::from_str_radix(hex, 16).ok();
         }
     }
@@ -73,7 +85,13 @@ fn constant(context: &Context, node: Node, kind: Kind) -> Option<i128> {
 
 /// What a test tells: its verdict, and the state on the side where it holds and where it fails. A side the values
 /// rule out still runs on, with no value left, which decides no test and adds nothing where paths meet.
-fn judge<'t>(context: &Context, state: &State, test: &Test, node: Node<'t>, block: Option<usize>) -> (Option<State>, Option<State>, Option<Verdict<'t>>) {
+fn judge<'t>(
+    context: &Context,
+    state: &State,
+    test: &Test,
+    node: Node<'t>,
+    block: Option<usize>,
+) -> (Option<State>, Option<State>, Option<Verdict<'t>>) {
     let domain = Set::of(test.key.kind);
     let holding = test.op.holding(test.value);
     let fact = state.fact(&test.key);
@@ -81,7 +99,11 @@ fn judge<'t>(context: &Context, state: &State, test: &Test, node: Node<'t>, bloc
     let (yes, no) = (known.and(&holding), known.without(&holding));
     let typed = domain.and(&holding).is_empty() || domain.without(&holding).is_empty();
     let narrowed = fact.is_some_and(|fact| fact.set.is_some());
-    let repeated = fact.is_some_and(|fact| fact.constants.iter().any(|(value, at)| *value == test.value && *at != node.id()));
+    let repeated = fact.is_some_and(|fact| {
+        fact.constants
+            .iter()
+            .any(|(value, at)| *value == test.value && *at != node.id())
+    });
     let decided = (yes.is_empty() || no.is_empty()) && (typed || narrowed) && !known.is_empty();
     let verdict = decided.then(|| Verdict {
         test: node,
@@ -104,7 +126,8 @@ fn judge<'t>(context: &Context, state: &State, test: &Test, node: Node<'t>, bloc
 /// Whether the earlier tests left the value of a test nonnegative in the way SpotBugs remembers (`tracks`): it then
 /// reads a comparison of the value with a constant of 0 or less as one of a nonnegative value (`dumb/numbers`).
 fn left_nonnegative(state: &State, test: &Test) -> bool {
-    matches!(test.key.kind, Kind::Int | Kind::Short | Kind::Byte) && state.fact(&test.key).is_some_and(|fact| fact.nonnegative)
+    matches!(test.key.kind, Kind::Int | Kind::Short | Kind::Byte)
+        && state.fact(&test.key).is_some_and(|fact| fact.nonnegative)
 }
 
 /// Whether a test `x > 0` or `x >= 0` of a local `int`, `short` or `byte` makes it nonnegative where it holds, as
@@ -113,9 +136,17 @@ fn left_nonnegative(state: &State, test: &Test) -> bool {
 /// for the failing side of a test such as `x < 0`.
 fn tracks(context: &Context, node: Node, test: &Test) -> bool {
     let node = unwrap(node);
-    let bound = node.kind() == "binary_expression" && node.child_by_field_name("right").is_some_and(|right| constant(context, right, test.key.kind) == Some(0));
+    let bound = node.kind() == "binary_expression"
+        && node
+            .child_by_field_name("right")
+            .is_some_and(|right| constant(context, right, test.key.kind) == Some(0));
     let local = test.key.fields.is_empty() && test.key.root.as_deref() == Some(test.key.name.as_str());
-    bound && local && matches!(test.key.kind, Kind::Int | Kind::Short | Kind::Byte) && matches!(test.op, Op::Gt | Op::Ge) && test.value == 0 && falls_through(context, node)
+    bound
+        && local
+        && matches!(test.key.kind, Kind::Int | Kind::Short | Kind::Byte)
+        && matches!(test.op, Op::Gt | Op::Ge)
+        && test.value == 0
+        && falls_through(context, node)
 }
 
 /// Whether javac compiles the test so that its true side runs on without a jump.
@@ -123,12 +154,22 @@ fn falls_through(context: &Context, node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "parenthesized_expression" => falls_through(context, holder),
-        "binary_expression" => match holder.child_by_field_name("operator").map(|operator| context.text(operator)) {
+        "binary_expression" => match holder
+            .child_by_field_name("operator")
+            .map(|operator| context.text(operator))
+        {
             Some("&&") => falls_through(context, holder),
-            Some("||") => holder.child_by_field_name("right").is_some_and(|right| right.id() == node.id()) && falls_through(context, holder),
+            Some("||") => {
+                holder
+                    .child_by_field_name("right")
+                    .is_some_and(|right| right.id() == node.id())
+                    && falls_through(context, holder)
+            }
             _ => false,
         },
-        "if_statement" | "while_statement" | "for_statement" | "ternary_expression" => holder.child_by_field_name("condition").is_some_and(|condition| condition.id() == node.id()),
+        "if_statement" | "while_statement" | "for_statement" | "ternary_expression" => holder
+            .child_by_field_name("condition")
+            .is_some_and(|condition| condition.id() == node.id()),
         _ => false,
     }
 }
@@ -137,13 +178,24 @@ fn falls_through(context: &Context, node: Node) -> bool {
 fn apply(context: &Context, state: &mut State, step: Node) {
     match step.kind() {
         "variable_declarator" => {
-            let Some(name) = step.child_by_field_name("name") else { return };
+            let Some(name) = step.child_by_field_name("name") else {
+                return;
+            };
             store(context, state, context.text(name), step.child_by_field_name("value"));
         }
         "assignment_expression" => {
-            let Some(left) = step.child_by_field_name("left").map(unwrap) else { return };
-            let plain = step.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
-            target(context, state, left, step.child_by_field_name("right").filter(|_| plain));
+            let Some(left) = step.child_by_field_name("left").map(unwrap) else {
+                return;
+            };
+            let plain = step
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=");
+            target(
+                context,
+                state,
+                left,
+                step.child_by_field_name("right").filter(|_| plain),
+            );
         }
         "update_expression" => {
             if let Some(operand) = children(step).into_iter().find(|part| part.is_named()) {
@@ -160,10 +212,14 @@ fn apply(context: &Context, state: &mut State, step: Node) {
                 state.store_local(context.text(name));
             }
         }
-        "method_invocation" | "object_creation_expression" if state.has_fields() && super::calls::changes(context, step) => {
+        "method_invocation" | "object_creation_expression"
+            if state.has_fields() && super::calls::changes(context, step) =>
+        {
             state.call(&crate::java::spotbugs::stored_anywhere::stores(context.project, context.elsewhere).rewritten);
         }
-        "parenthesized_expression" if state.has_fields() && parent(step).is_some_and(|holder| holder.kind() == "synchronized_statement") => {
+        "parenthesized_expression"
+            if state.has_fields() && parent(step).is_some_and(|holder| holder.kind() == "synchronized_statement") =>
+        {
             state.call(&crate::java::spotbugs::stored_anywhere::stores(context.project, context.elsewhere).rewritten);
         }
         "binary_expression" => {
@@ -177,12 +233,18 @@ fn apply(context: &Context, state: &mut State, step: Node) {
 
 fn target(context: &Context, state: &mut State, left: Node, value: Option<Node>) {
     match left.kind() {
-        "identifier" if matches!(context.resolver.binding(left, context.text(left)), Some(crate::java::types::expr::Binding::Local(_))) => {
+        "identifier"
+            if matches!(
+                context.resolver.binding(left, context.text(left)),
+                Some(crate::java::types::expr::Binding::Local(_))
+            ) =>
+        {
             store(context, state, context.text(left), value);
         }
         "identifier" | "field_access" => {
             let named = left.child_by_field_name("field").unwrap_or(left);
-            let field = super::super::super::fields::field_key(context, left).unwrap_or_else(|| ("?".to_string(), context.text(named).to_string()));
+            let field = super::super::super::fields::field_key(context, left)
+                .unwrap_or_else(|| ("?".to_string(), context.text(named).to_string()));
             state.store_field(&field);
         }
         _ => {}
@@ -269,7 +331,11 @@ fn run<'t>(context: &Context, graph: &Cfg<'t>, block: usize, start: &State) -> (
     (state, found, nonnegative)
 }
 
-fn verdicts_final<'t>(context: &Context, graph: &Cfg<'t>, entry: Vec<Option<State>>) -> (Vec<Verdict<'t>>, HashSet<usize>) {
+fn verdicts_final<'t>(
+    context: &Context,
+    graph: &Cfg<'t>,
+    entry: Vec<Option<State>>,
+) -> (Vec<Verdict<'t>>, HashSet<usize>) {
     let mut found: Vec<Verdict<'t>> = Vec::new();
     let mut nonnegative = HashSet::new();
     let mut seen = HashSet::new();
@@ -277,8 +343,14 @@ fn verdicts_final<'t>(context: &Context, graph: &Cfg<'t>, entry: Vec<Option<Stat
         let Some(start) = start else { continue };
         let (state, values, tests) = run(context, graph, block, start);
         nonnegative.extend(tests);
-        found.extend(values.into_iter().filter(|verdict| seen.insert((verdict.test.id(), block))));
-        let Exit::Branch(node, ..) = &graph.blocks[block].exit else { continue };
+        found.extend(
+            values
+                .into_iter()
+                .filter(|verdict| seen.insert((verdict.test.id(), block))),
+        );
+        let Exit::Branch(node, ..) = &graph.blocks[block].exit else {
+            continue;
+        };
         if let Some(parsed) = test(context, *node) {
             found.extend(judge(context, &state, &parsed, *node, Some(block)).2);
             if left_nonnegative(&state, &parsed) {
@@ -292,6 +364,8 @@ fn verdicts_final<'t>(context: &Context, graph: &Cfg<'t>, entry: Vec<Option<Stat
 /// A comparison javac compiles to a value, not to a jump the statement follows.
 fn value_test(context: &Context, step: Node) -> Option<Test> {
     let comparison = step.kind() == "binary_expression"
-        && step.child_by_field_name("operator").is_some_and(|operator| Op::parse(context.text(operator)).is_some());
+        && step
+            .child_by_field_name("operator")
+            .is_some_and(|operator| Op::parse(context.text(operator)).is_some());
     comparison.then(|| test(context, step)).flatten()
 }

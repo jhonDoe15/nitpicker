@@ -24,7 +24,12 @@ pub struct Loaded {
 impl Loaded {
     pub fn new(class: ClassFile) -> Loaded {
         let cells = class.methods.len();
-        let mut loaded = Loaded { class, lines: OnceLock::new(), method_lines: Vec::new(), analyses: Vec::new() };
+        let mut loaded = Loaded {
+            class,
+            lines: OnceLock::new(),
+            method_lines: Vec::new(),
+            analyses: Vec::new(),
+        };
         loaded.method_lines.resize_with(cells, OnceLock::new);
         loaded.analyses.resize_with(cells, OnceLock::new);
         loaded
@@ -59,11 +64,21 @@ impl Jar {
     fn open(path: &Path) -> Option<Jar> {
         let file = std::fs::File::open(path).ok()?;
         let archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
-        let name =
-            |at| archive.name_for_index(at).and_then(Result::ok).map(|name| name.into_owned()).unwrap_or_default();
+        let name = |at| {
+            archive
+                .name_for_index(at)
+                .and_then(Result::ok)
+                .map(|name| name.into_owned())
+                .unwrap_or_default()
+        };
         let names: Vec<String> = (0..archive.len()).map(name).collect();
         let by_name = names.iter().enumerate().map(|(at, name)| (name.clone(), at)).collect();
-        Some(Jar { path: path.to_path_buf(), archive: Mutex::new(archive), names, by_name })
+        Some(Jar {
+            path: path.to_path_buf(),
+            archive: Mutex::new(archive),
+            names,
+            by_name,
+        })
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -102,7 +117,12 @@ pub enum Entry {
 type Cells<K, V> = Mutex<HashMap<K, Arc<OnceLock<V>>>>;
 
 fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
-    cells.lock().expect("no thread panics while it holds the map").entry(key).or_default().clone()
+    cells
+        .lock()
+        .expect("no thread panics while it holds the map")
+        .entry(key)
+        .or_default()
+        .clone()
 }
 
 type Classes = Cells<String, Option<Arc<Loaded>>>;
@@ -113,7 +133,11 @@ pub struct Opened {
 }
 
 pub fn entry_key(entry: &str) -> String {
-    Path::new(entry).components().collect::<PathBuf>().to_string_lossy().into_owned()
+    Path::new(entry)
+        .components()
+        .collect::<PathBuf>()
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[derive(Default)]
@@ -129,11 +153,17 @@ pub struct Store {
     jdk: OnceLock<Jdk>,
 }
 
-const HEADER: Options = Options { skip_code: true, skip_debug: true, skip_frames: true };
+const HEADER: Options = Options {
+    skip_code: true,
+    skip_debug: true,
+    skip_frames: true,
+};
 
 impl Store {
     pub fn jar(&self, path: &Path) -> Option<Arc<Jar>> {
-        cell(&self.jars, path.to_path_buf()).get_or_init(|| Jar::open(path).map(Arc::new)).clone()
+        cell(&self.jars, path.to_path_buf())
+            .get_or_init(|| Jar::open(path).map(Arc::new))
+            .clone()
     }
 
     /// What the entry of a class path is, asked of the file system once per run.
@@ -154,12 +184,18 @@ impl Store {
     /// The class files under a folder, as the resource names a class path asks for (`a/B.class`).
     pub fn files_in(&self, folder: &Path) -> Arc<HashSet<String>> {
         let list = || {
-            let walked = walkdir::WalkDir::new(folder).follow_links(true).into_iter().filter_map(Result::ok);
+            let walked = walkdir::WalkDir::new(folder)
+                .follow_links(true)
+                .into_iter()
+                .filter_map(Result::ok);
             let class = |entry: &walkdir::DirEntry| entry.path().extension().is_some_and(|kind| kind == "class");
             let files = walked.filter(|entry| entry.file_type().is_file() && class(entry));
             let name = |entry: walkdir::DirEntry| {
                 let inside = entry.path().strip_prefix(folder).ok()?;
-                let parts: Vec<_> = inside.components().map(|part| part.as_os_str().to_string_lossy()).collect();
+                let parts: Vec<_> = inside
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect();
                 Some(parts.join("/"))
             };
             Arc::new(files.filter_map(name).collect())
@@ -169,23 +205,27 @@ impl Store {
 
     pub fn opened(&self, entry: &str) -> Opened {
         let key = entry_key(entry);
-        let again = self.forgotten.lock().expect("no thread panics while it holds the set").contains(&key);
-        Opened { classes: self.classes().entry(key).or_default().clone(), again }
+        let again = self
+            .forgotten
+            .lock()
+            .expect("no thread panics while it holds the set")
+            .contains(&key);
+        Opened {
+            classes: self.classes().entry(key).or_default().clone(),
+            again,
+        }
     }
 
     /// The class of a class file of an entry with its code, read once per `origin`; `None` when ASM cannot read it.
-    pub fn loaded(
-        &self,
-        entry: &Opened,
-        origin: &str,
-        bytes: impl FnOnce() -> Option<Vec<u8>>,
-    ) -> Option<Arc<Loaded>> {
+    pub fn loaded(&self, entry: &Opened, origin: &str, bytes: impl FnOnce() -> Option<Vec<u8>>) -> Option<Arc<Loaded>> {
         let read = || {
             self.reads.fetch_add(1, Ordering::Relaxed);
             if entry.again {
                 self.decoded_again.fetch_add(1, Ordering::Relaxed);
             }
-            ClassFile::read(&bytes()?, Options::default()).ok().map(|class| Arc::new(Loaded::new(class)))
+            ClassFile::read(&bytes()?, Options::default())
+                .ok()
+                .map(|class| Arc::new(Loaded::new(class)))
         };
         cell(&entry.classes, origin.to_string()).get_or_init(read).clone()
     }
@@ -195,8 +235,13 @@ impl Store {
     }
 
     pub fn forget(&self, entry: &str) -> usize {
-        let Some(classes) = self.classes().remove(entry) else { return 0 };
-        self.forgotten.lock().expect("no thread panics while it holds the set").insert(entry.to_string());
+        let Some(classes) = self.classes().remove(entry) else {
+            return 0;
+        };
+        self.forgotten
+            .lock()
+            .expect("no thread panics while it holds the set")
+            .insert(entry.to_string());
         classes.lock().expect("no thread panics while it holds the map").len()
     }
 
@@ -222,9 +267,16 @@ impl Store {
     fn jdk(&self) -> &Jdk {
         self.jdk.get_or_init(|| {
             let entries = crate::java::types::project::jdk_modules();
-            let image = entries.first().filter(|entry| entries.len() == 1 && entry.extension().is_none());
+            let image = entries
+                .first()
+                .filter(|entry| entries.len() == 1 && entry.extension().is_none());
             if let Some(opened) = image.and_then(|path| jimage::classes(path)) {
-                let names = opened.entries.iter().enumerate().map(|(at, entry)| (entry.name.clone(), at)).collect();
+                let names = opened
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .map(|(at, entry)| (entry.name.clone(), at))
+                    .collect();
                 return Jdk::Image(opened, names);
             }
             Jdk::Modules(entries.iter().filter_map(|entry| self.jar(entry)).collect())

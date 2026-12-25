@@ -1,10 +1,10 @@
 //! The branch an answer belongs to: an arm of an `if`, a `catch`, or the callback of an awaited `.catch(..)`.
-use crate::typescript::rules::support::nodes::name_of;
 use super::File;
 use super::answers::{Answer, Channel};
 use super::conditions::{bare, is_open_check};
 use super::flags::{is_answered_flag, needed};
 use crate::typescript::rules::handlers::walk::{is_function, named_member};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 
 const ORDINARY: [&str; 3] = ["locals", "statusCode", "getHeader"];
@@ -49,14 +49,24 @@ fn asked<'s>(file: &File<'_, '_, 's>, (test, holds): (Node<'s>, bool), answer: &
     }
     if answer.channel != Channel::Response {
         let is_only_check = nodes().any(|node| mentions(&node))
-            && !(holds && needed(test, true).into_iter().any(|(part, _)| !within(part).any(|node| mentions(&node))));
-        return if is_only_check { Asks::WhetherOpen } else { Asks::Nothing };
+            && !(holds
+                && needed(test, true)
+                    .into_iter()
+                    .any(|(part, _)| !within(part).any(|node| mentions(&node))));
+        return if is_only_check {
+            Asks::WhetherOpen
+        } else {
+            Asks::Nothing
+        };
     }
     if nodes().any(|node| is_open_check(file, node)) {
         return Asks::WhetherOpen;
     }
     let ordinary = |node: Node| {
-        let member = node.parent().filter(|parent| parent.node("object") == Some(node)).and_then(named_member);
+        let member = node
+            .parent()
+            .filter(|parent| parent.node("object") == Some(node))
+            .and_then(named_member);
         member.is_some_and(|name| ORDINARY.contains(&name.as_str()))
     };
     if nodes().any(|node| in_markup(&node) || (mentions(&node) && !ordinary(node))) {
@@ -72,14 +82,28 @@ pub fn branch_around<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &Answe
     let mut link = node;
     while let Some(parent) = link.parent().filter(|_| !is_function(link)) {
         if parent.is("IfStatement") && parent.node("test") != Some(link) {
-            match asked(file, (parent.node("test")?, parent.node("consequent") == Some(link)), answer) {
-                Asks::Nothing => return Some(Branch { kind: Kind::If, node: parent, arm: link }),
+            match asked(
+                file,
+                (parent.node("test")?, parent.node("consequent") == Some(link)),
+                answer,
+            ) {
+                Asks::Nothing => {
+                    return Some(Branch {
+                        kind: Kind::If,
+                        node: parent,
+                        arm: link,
+                    });
+                }
                 Asks::Something => return None,
                 Asks::WhetherOpen => {}
             }
         }
         if parent.is("CatchClause") {
-            return Some(Branch { kind: Kind::Catch, node: parent.parent()?, arm: parent });
+            return Some(Branch {
+                kind: Kind::Catch,
+                node: parent.parent()?,
+                arm: parent,
+            });
         }
         link = parent;
     }
@@ -89,20 +113,32 @@ pub fn branch_around<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &Answe
 /// The branch of a `.catch(..)` callback whose promise a statement of the outer function awaits.
 pub fn awaited_catch(function: Node) -> Option<Branch> {
     let call = function.parent().filter(|parent| parent.is("CallExpression"))?;
-    let place = call.nodes("arguments").iter().position(|argument| *argument == function)?;
+    let place = call
+        .nodes("arguments")
+        .iter()
+        .position(|argument| *argument == function)?;
     let method = named_member(call.node("callee")?)?;
     if !matches!((method.as_str(), place), ("catch", 0) | ("then", 1)) {
         return None;
     }
     let mut promise = call;
-    while let Some(member) = promise.parent().filter(|parent| named_member(*parent).as_deref() == Some("finally")) {
+    while let Some(member) = promise
+        .parent()
+        .filter(|parent| named_member(*parent).as_deref() == Some("finally"))
+    {
         promise = member.parent().filter(|parent| parent.is("CallExpression"))?;
     }
-    let holder = promise.ancestors().find(|parent| bare(*parent) != promise || parent.is("AwaitExpression"))?;
+    let holder = promise
+        .ancestors()
+        .find(|parent| bare(*parent) != promise || parent.is("AwaitExpression"))?;
     let awaited = holder.is("AwaitExpression").then_some(holder)?;
     let statement = super::enclosing_statement(awaited)?;
     let goes_on = matches!(statement.kind(), "ExpressionStatement" | "VariableDeclaration");
-    goes_on.then_some(Branch { kind: Kind::Callback, node: statement, arm: function })
+    goes_on.then_some(Branch {
+        kind: Kind::Callback,
+        node: statement,
+        arm: function,
+    })
 }
 
 /// The name that gets the value of the awaited promise: `const post = await ..`, `post = await ..`.
@@ -114,5 +150,7 @@ pub fn awaited_target<'s>(branch: &Branch<'s>) -> Option<Node<'s>> {
         "AssignmentExpression" => "left",
         _ => return None,
     };
-    holder.node(field).filter(|target| name_of(Some(*target)).is_some() || target.is("MemberExpression"))
+    holder
+        .node(field)
+        .filter(|target| name_of(Some(*target)).is_some() || target.is("MemberExpression"))
 }

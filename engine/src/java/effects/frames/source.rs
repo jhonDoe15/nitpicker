@@ -73,7 +73,10 @@ fn ordered(value: SourceValue) -> Ordered {
         [one] => Producers::Small(1, [*one, 0]),
         many => Producers::Hashed(many.into()),
     };
-    Ordered { size: value.size, producers }
+    Ordered {
+        size: value.size,
+        producers,
+    }
 }
 
 fn hashed(first: &[u32], second: &[u32]) -> Producers {
@@ -121,7 +124,10 @@ impl Interpreter for OrderedInterpreter {
     }
 
     fn copy_operation(&mut self, at: usize, _insn: &Insn, value: &Ordered) -> Analysed<Ordered> {
-        Ok(Ordered { size: value.size, producers: Producers::Small(1, [at as u32, 0]) })
+        Ok(Ordered {
+            size: value.size,
+            producers: Producers::Small(1, [at as u32, 0]),
+        })
     }
 
     fn unary_operation(&mut self, at: usize, insn: &Insn, _value: &Ordered) -> Analysed<Ordered> {
@@ -131,12 +137,16 @@ impl Interpreter for OrderedInterpreter {
 
     fn binary_operation(&mut self, at: usize, insn: &Insn, _first: &Ordered, _second: &Ordered) -> Analysed<Ordered> {
         let value = SourceInterpreter.new_value(None);
-        SourceInterpreter.binary_operation(at, insn, &value, &value).map(ordered)
+        SourceInterpreter
+            .binary_operation(at, insn, &value, &value)
+            .map(ordered)
     }
 
     fn ternary_operation(&mut self, at: usize, insn: &Insn, _values: [&Ordered; 3]) -> Analysed<Ordered> {
         let value = SourceInterpreter.new_value(None);
-        SourceInterpreter.ternary_operation(at, insn, [&value, &value, &value]).map(ordered)
+        SourceInterpreter
+            .ternary_operation(at, insn, [&value, &value, &value])
+            .map(ordered)
     }
 
     fn nary_operation(&mut self, at: usize, insn: &Insn, _values: &[Ordered]) -> Analysed<Ordered> {
@@ -149,7 +159,10 @@ impl Interpreter for OrderedInterpreter {
         if let (Producers::Small(..), Producers::Small(..)) = (&first.producers, &second.producers) {
             return match small_union(first.producers.list(), second.producers.list()) {
                 None if first.size == second.size => first.clone(),
-                None => Ordered { size, producers: first.producers.clone() },
+                None => Ordered {
+                    size,
+                    producers: first.producers.clone(),
+                },
                 Some(producers) => Ordered { size, producers },
             };
         }
@@ -179,7 +192,11 @@ mod tests {
     }
 
     fn merged(first: &[u32], second: &[u32]) -> Vec<u32> {
-        OrderedInterpreter.merge(&value(first), &value(second)).producers.list().to_vec()
+        OrderedInterpreter
+            .merge(&value(first), &value(second))
+            .producers
+            .list()
+            .to_vec()
     }
 
     #[test]
@@ -205,7 +222,9 @@ mod tests {
         let (small, large) = (value(&[1, 4, 9]), value(&[1, 4, 7, 9]));
         for (first, second) in [(&small, &large), (&large, &small), (&large, &large)] {
             let merged = OrderedInterpreter.merge(first, second).producers;
-            let (Producers::Hashed(kept), Producers::Hashed(longer)) = (&merged, &large.producers) else { panic!() };
+            let (Producers::Hashed(kept), Producers::Hashed(longer)) = (&merged, &large.producers) else {
+                panic!()
+            };
             assert!(Arc::ptr_eq(kept, longer));
         }
     }

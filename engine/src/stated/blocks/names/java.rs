@@ -53,7 +53,14 @@ const LANGUAGE: &[&str] = &[
     "Void",
 ];
 
-const INNER: &[Kind] = &[Kind::Function, Kind::DeclaredFunction, Kind::Class, Kind::Block, Kind::Case, Kind::Default];
+const INNER: &[Kind] = &[
+    Kind::Function,
+    Kind::DeclaredFunction,
+    Kind::Class,
+    Kind::Block,
+    Kind::Case,
+    Kind::Default,
+];
 
 struct Scope<'s, 't> {
     source: &'s Source<'t>,
@@ -106,7 +113,14 @@ impl<'s, 't> Scope<'s, 't> {
         elsewhere.dedup();
         let names = (0..source.tree.len()).filter(|at| source.tree.kind(*at) == Kind::Declared);
         let declared = names.map(|at| source.written(at)).collect();
-        Scope { source, file: path, imports, elsewhere: elsewhere.join(" "), declared, bindings: bindings(source) }
+        Scope {
+            source,
+            file: path,
+            imports,
+            elsewhere: elsewhere.join(" "),
+            declared,
+            bindings: bindings(source),
+        }
     }
 
     fn type_name(&self, name: &str) -> String {
@@ -116,14 +130,21 @@ impl<'s, 't> Scope<'s, 't> {
         if self.declared.contains(name) {
             return format!("{}#{name}", self.file);
         }
-        if LANGUAGE.contains(&name) { name.to_string() } else { format!("{}#{name}", self.elsewhere) }
+        if LANGUAGE.contains(&name) {
+            name.to_string()
+        } else {
+            format!("{}#{name}", self.elsewhere)
+        }
     }
 
     fn resolved(&self, written: &str) -> String {
         let (mut out, mut rest, mut inside) = (String::new(), written, false);
         while let Some(first) = rest.chars().next() {
             let word = |character: char| character == '_' || character == '$' || character.is_alphanumeric();
-            let length = rest.find(|character| !word(character)).unwrap_or(rest.len()).max(first.len_utf8());
+            let length = rest
+                .find(|character| !word(character))
+                .unwrap_or(rest.len())
+                .max(first.len_utf8());
             let (token, after) = rest.split_at(length);
             if uppercase(token) && !inside {
                 out.push_str(&self.type_name(token));
@@ -156,7 +177,10 @@ impl<'s, 't> Scope<'s, 't> {
         let mut below = block.first();
         for up in tree.above(block.first()) {
             let member = tree.kind(up) == Kind::Class;
-            let found = self.bindings.get(&(up, name)).filter(|(child, _)| member || *child < below);
+            let found = self
+                .bindings
+                .get(&(up, name))
+                .filter(|(child, _)| member || *child < below);
             if let Some((_, binding)) = found {
                 return Some(*binding);
             }
@@ -182,8 +206,10 @@ impl<'s, 't> Scope<'s, 't> {
     fn meaning(&self, block: &Block) -> Option<Vec<String>> {
         let tree = &self.source.tree;
         let parts = || block.statements.iter().flat_map(|statement| tree.within(*statement));
-        let inner: BTreeSet<&str> =
-            parts().filter(|at| tree.kind(*at) == Kind::Binding).map(|at| self.source.written(at)).collect();
+        let inner: BTreeSet<&str> = parts()
+            .filter(|at| tree.kind(*at) == Kind::Binding)
+            .map(|at| self.source.written(at))
+            .collect();
         let mut known: HashMap<&str, String> = HashMap::new();
         let mut found = Vec::new();
         for at in parts() {

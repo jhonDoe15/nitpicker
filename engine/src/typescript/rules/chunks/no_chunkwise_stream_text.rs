@@ -29,13 +29,20 @@ fn matched(method: &str) -> String {
 
 fn judged(context: &Context, scopes: &Scopes, types: &RefCell<Types>, chunk: &Chunk) -> Option<bool> {
     let receiver = context.file.slice(chunk.receiver.start(), chunk.receiver.end());
-    if context.file.text.contains(&format!("{receiver}.setEncoding(")) || yields_strings(context, scopes, chunk.receiver) {
+    if context.file.text.contains(&format!("{receiver}.setEncoding("))
+        || yields_strings(context, scopes, chunk.receiver)
+    {
         return Some(false);
     }
     is_binary_or_untyped_stream(context, scopes, &mut types.borrow_mut(), chunk)
 }
 
-fn findings(context: &Context, scopes: &Scopes, types: &RefCell<Types>, chunk: Option<Chunk>) -> Option<Vec<(u32, u32, String)>> {
+fn findings(
+    context: &Context,
+    scopes: &Scopes,
+    types: &RefCell<Types>,
+    chunk: Option<Chunk>,
+) -> Option<Vec<(u32, u32, String)>> {
     let Some(chunk) = chunk else { return Some(Vec::new()) };
     if !judged(context, scopes, types, &chunk)? {
         return Some(Vec::new());
@@ -60,7 +67,9 @@ fn findings(context: &Context, scopes: &Scopes, types: &RefCell<Types>, chunk: O
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         let chunk = match node.kind() {

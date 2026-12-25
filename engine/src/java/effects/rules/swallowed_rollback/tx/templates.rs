@@ -26,7 +26,12 @@ pub struct Template {
 
 /// The propagation a setter gives; `None` when the value is not a constant.
 fn set(flow: &MethodFlow, at: usize) -> Option<Propagation> {
-    let [source] = Origins::new(flow).identity(flow.argument(at, 0)).terminals.items().to_vec()[..] else {
+    let [source] = Origins::new(flow)
+        .identity(flow.argument(at, 0))
+        .terminals
+        .items()
+        .to_vec()[..]
+    else {
         return None;
     };
     if let Operand::Ldc(Const::Text(text)) = &flow.insn(source as usize)?.operand {
@@ -34,13 +39,17 @@ fn set(flow: &MethodFlow, at: usize) -> Option<Propagation> {
     }
     use Propagation::*;
     let by_number = [Required, Supports, Mandatory, RequiresNew, NotSupported, Never, Nested];
-    by_number.get(usize::try_from(int_constant(flow, source as usize)?).ok()?).copied()
+    by_number
+        .get(usize::try_from(int_constant(flow, source as usize)?).ok()?)
+        .copied()
 }
 
 /// Applies the setters called on the objects `own` accepts.
 fn settle(flow: &MethodFlow, own: &dyn Fn(&[u32]) -> bool, mut found: Template) -> Option<Template> {
     for at in 0..flow.len() {
-        let Some(call) = flow.call(at).filter(|call| call.name.starts_with("set")) else { continue };
+        let Some(call) = flow.call(at).filter(|call| call.name.starts_with("set")) else {
+            continue;
+        };
         if !own(Origins::new(flow).identity(flow.receiver(at)).terminals.items()) {
             continue;
         }
@@ -61,7 +70,11 @@ pub struct Templates<'a> {
 
 impl<'a> Templates<'a> {
     pub fn new(program: &'a Program, managers: Rc<Managers>) -> Templates<'a> {
-        Templates { program, managers, beans: managers::beans(program, OPERATIONS) }
+        Templates {
+            program,
+            managers,
+            beans: managers::beans(program, OPERATIONS),
+        }
     }
 
     /// The template a `new` node of the method makes and sets up.
@@ -82,14 +95,23 @@ impl<'a> Templates<'a> {
             [] if self.managers.single() => self.managers.usual(),
             _ => return None,
         };
-        settle(flow, &own, Template { propagation: Propagation::Required, manager })
+        settle(
+            flow,
+            &own,
+            Template {
+                propagation: Propagation::Required,
+                manager,
+            },
+        )
     }
 
     /// The template a method gives back, when it is one it makes.
     fn returned(&self, class: &Arc<Loaded>, method: usize) -> Option<Template> {
         let flow = self.program.flow(class, method);
         let mut returns = (0..flow.len()).filter(|at| flow.is(*at, ARETURN));
-        let (Some(only), None) = (returns.next(), returns.next()) else { return None };
+        let (Some(only), None) = (returns.next(), returns.next()) else {
+            return None;
+        };
         match Origins::new(&flow).identity(flow.top(only)).terminals.items() {
             [source] => self.made(&flow, *source as usize),
             _ => None,
@@ -98,7 +120,10 @@ impl<'a> Templates<'a> {
 
     fn injected(&self, named: Option<String>, name: &str) -> Option<Template> {
         if self.beans.is_empty() {
-            let usual = Template { propagation: Propagation::Required, manager: self.managers.usual() };
+            let usual = Template {
+                propagation: Propagation::Required,
+                manager: self.managers.usual(),
+            };
             return named.is_none().then_some(usual);
         }
         let wanted = named.as_deref().unwrap_or(name);
@@ -115,7 +140,9 @@ impl<'a> Templates<'a> {
     /// The template in a field of the class, by how the field is filled.
     fn of_field(&self, class: &Arc<Loaded>, name: &str) -> Option<Template> {
         let declared = class.class.fields.iter().find(|field| &*field.name == name)?;
-        let bodies: Vec<_> = (0..class.class.methods.len()).map(|at| self.program.flow(class, at)).collect();
+        let bodies: Vec<_> = (0..class.class.methods.len())
+            .map(|at| self.program.flow(class, at))
+            .collect();
         let bodies: Vec<_> = bodies.into_iter().filter(|flow| flow.analyzed()).collect();
         let mut found: Option<Template> = None;
         for flow in &bodies {

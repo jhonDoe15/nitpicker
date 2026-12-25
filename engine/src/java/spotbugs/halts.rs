@@ -27,7 +27,11 @@ const DEEPEST: usize = 16;
 pub type Key = (String, String, String);
 
 pub fn key(call: &Call) -> Key {
-    (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters))
+    (
+        call.declaring.clone(),
+        call.method.name.clone(),
+        format!("{:?}", call.method.parameters),
+    )
 }
 
 /// The parameters of a member: those of the record for its compact constructor.
@@ -42,10 +46,17 @@ pub fn parameters<'a>(class: Node<'a>, member: Node<'a>) -> Option<Node<'a>> {
 pub fn declaration<'a>(context: &Context<'a>, class: Node<'a>, method: &Method) -> Option<Node<'a>> {
     let body = class.child_by_field_name("body")?;
     let mut members = children(body);
-    members.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    members.extend(
+        children(body)
+            .into_iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(children),
+    );
     members.into_iter().find(|member| {
         let named = match member.kind() {
-            "method_declaration" => member.child_by_field_name("name").is_some_and(|name| context.text(name) == method.name),
+            "method_declaration" => member
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == method.name),
             "constructor_declaration" | "compact_constructor_declaration" => method.name == "<init>",
             _ => false,
         };
@@ -73,7 +84,13 @@ fn always_throws(graph: &Cfg) -> bool {
         seen[at] = true;
         let block = &graph.blocks[at];
         match &block.exit {
-            Exit::End => throws |= at != graph.end && block.steps.last().is_some_and(|last| matches!(last.kind(), "throw_statement" | "method_invocation")),
+            Exit::End => {
+                throws |= at != graph.end
+                    && block
+                        .steps
+                        .last()
+                        .is_some_and(|last| matches!(last.kind(), "throw_statement" | "method_invocation"))
+            }
             Exit::Jump(to) => todo.push(*to),
             Exit::Branch(_, holds, fails) => todo.extend([*holds, *fails]),
             Exit::Any(targets) => todo.extend(targets),
@@ -87,14 +104,20 @@ fn always_throws(graph: &Cfg) -> bool {
 impl<'a> Context<'a> {
     /// What a call does after it returns, for the flow graphs of the detectors: nothing, or it never returns.
     pub fn guards(&self, call: Node) -> Vec<Guard> {
-        if self.halts(call) { vec![Guard::Always] } else { Vec::new() }
+        if self.halts(call) {
+            vec![Guard::Always]
+        } else {
+            Vec::new()
+        }
     }
 
     /// Whether a call made as a statement never comes back normally: the method it names always throws, and so does
     /// every method of the run that the call may run in its place. A `super.` call (also `Outer.super.`) runs exactly
     /// the method it names, so no override is asked about.
     pub fn halts(&self, call: Node) -> bool {
-        self.statement_call(call).is_some_and(|resolved| self.named_halts(&resolved) && (through_super(call) || !self.overridden_by_returning(&resolved)))
+        self.statement_call(call).is_some_and(|resolved| {
+            self.named_halts(&resolved) && (through_super(call) || !self.overridden_by_returning(&resolved))
+        })
     }
 
     /// Whether a call in the body of a method being worked out ends the path there. SpotBugs 4.9.8 follows a call
@@ -102,12 +125,17 @@ impl<'a> Context<'a> {
     /// (through `this`, `super.`, a parameter, or a static method) is taken to return, and so is a static method whose
     /// body only calls an instance method that always throws.
     fn relays(&self, method: &Method, call: Node) -> bool {
-        method.is_static && self.statement_call(call).is_some_and(|resolved| resolved.method.is_static && self.named_halts(&resolved))
+        method.is_static
+            && self
+                .statement_call(call)
+                .is_some_and(|resolved| resolved.method.is_static && self.named_halts(&resolved))
     }
 
     /// The method a call made as a statement names. A call whose result is used is taken to return.
     fn statement_call(&self, call: Node) -> Option<Call> {
-        if call.kind() != "method_invocation" || !parent(call).is_some_and(|above| above.kind() == "expression_statement") {
+        if call.kind() != "method_invocation"
+            || !parent(call).is_some_and(|above| above.kind() == "expression_statement")
+        {
             return None;
         }
         self.resolver.resolve_call(call)
@@ -116,7 +144,10 @@ impl<'a> Context<'a> {
     /// Whether a class of the run below the receiver's type overrides the called method with one that may return.
     fn overridden_by_returning(&self, call: &Call) -> bool {
         let index = self.resolver.index;
-        let sealed = call.method.flags & flag::FINAL != 0 || index.get(&call.declaring).is_some_and(|info| info.flags & flag::FINAL != 0);
+        let sealed = call.method.flags & flag::FINAL != 0
+            || index
+                .get(&call.declaring)
+                .is_some_and(|info| info.flags & flag::FINAL != 0);
         if call.method.is_static || call.method.is_private || call.method.name == "<init>" || sealed {
             return false;
         }
@@ -124,11 +155,23 @@ impl<'a> Context<'a> {
             Type::Class(name, _) => name.split('&').next().unwrap_or(name).to_string(),
             _ => call.declaring.clone(),
         };
-        let below = self.project.sources.keys().filter(|class| **class != call.declaring && index.is_subtype(class, &receiver) && index.is_subtype(class, &call.declaring));
+        let below = self.project.sources.keys().filter(|class| {
+            **class != call.declaring && index.is_subtype(class, &receiver) && index.is_subtype(class, &call.declaring)
+        });
         below.filter_map(|class| index.get(class)).any(|info| {
-            let overriding = info.methods.iter().find(|method| method.name == call.method.name && method.parameters == call.method.parameters && !method.is_static && !method.is_abstract);
+            let overriding = info.methods.iter().find(|method| {
+                method.name == call.method.name
+                    && method.parameters == call.method.parameters
+                    && !method.is_static
+                    && !method.is_abstract
+            });
             overriding.is_some_and(|method| {
-                let own = Call { raw: false, receiver: Type::Class(info.name.clone(), Vec::new()), declaring: info.name.clone(), method: method.clone() };
+                let own = Call {
+                    raw: false,
+                    receiver: Type::Class(info.name.clone(), Vec::new()),
+                    declaring: info.name.clone(),
+                    method: method.clone(),
+                };
                 !self.named_halts(&own)
             })
         })
@@ -138,7 +181,11 @@ impl<'a> Context<'a> {
     /// it is what is kept per method, here and in `Elsewhere`.
     pub(crate) fn named_halts(&self, call: &Call) -> bool {
         let index = self.resolver.index;
-        if call.method.is_abstract || index.get(&call.declaring).is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0) {
+        if call.method.is_abstract
+            || index
+                .get(&call.declaring)
+                .is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0)
+        {
             return false;
         }
         if call.method.detail.halts {
@@ -152,11 +199,19 @@ impl<'a> Context<'a> {
             return *known;
         }
         let body = declaration(self, *class, &call.method).and_then(|declared| declared.child_by_field_name("body"));
-        let Some(body) = body.filter(|_| self.proving.borrow().len() < DEEPEST && !self.proving.borrow().contains(&wanted)) else {
+        let Some(body) =
+            body.filter(|_| self.proving.borrow().len() < DEEPEST && !self.proving.borrow().contains(&wanted))
+        else {
             return false;
         };
         self.proving.borrow_mut().push(wanted.clone());
-        let found = always_throws(&cfg::build(self.file, body, &|node| if self.relays(&call.method, node) { vec![Guard::Always] } else { Vec::new() }));
+        let found = always_throws(&cfg::build(self.file, body, &|node| {
+            if self.relays(&call.method, node) {
+                vec![Guard::Always]
+            } else {
+                Vec::new()
+            }
+        }));
         self.proving.borrow_mut().pop();
         self.halting.borrow_mut().insert(wanted, found);
         found

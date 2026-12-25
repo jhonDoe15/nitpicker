@@ -1,22 +1,42 @@
 //! `growth/closed-keys.mts`: whether the written key type of a collection allows only a few keys: a closed list of
 //! values, or the classes of the program.
-use crate::typescript::rules::support::nodes::{name_of, unparenthesized_type, unwrap_expression};
 use super::collections::Binding;
 use crate::typescript::rules::support::declared::closed::has_fixed_values;
 use crate::typescript::rules::support::declared::{Declared, Module, annotation_of, constant_value, declaration_of};
+use crate::typescript::rules::support::nodes::{name_of, unparenthesized_type, unwrap_expression};
 use crate::typescript::rules::support::view::Node;
 
 const MAX_STEPS: usize = 12;
 const KEYED_TYPES: [&str; 3] = ["Map", "Set", "Record"];
-const CLASS_TYPE_NAMES: [&str; 6] = ["Function", "Type", "Constructor", "Class", "EntityTarget", "EntityClass"];
-const CLASS_VALUES: [&str; 6] = ["ClassDeclaration", "ClassExpression", "FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "Literal"];
+const CLASS_TYPE_NAMES: [&str; 6] = [
+    "Function",
+    "Type",
+    "Constructor",
+    "Class",
+    "EntityTarget",
+    "EntityClass",
+];
+const CLASS_VALUES: [&str; 6] = [
+    "ClassDeclaration",
+    "ClassExpression",
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "Literal",
+];
 
 fn last_name(name: Node) -> Option<String> {
-    name_of(if name.is("TSQualifiedName") { name.node("right") } else { Some(name) })
+    name_of(if name.is("TSQualifiedName") {
+        name.node("right")
+    } else {
+        Some(name)
+    })
 }
 
 fn makes_objects(members: &[Node]) -> bool {
-    members.iter().any(|member| member.is("TSConstructSignatureDeclaration"))
+    members
+        .iter()
+        .any(|member| member.is("TSConstructSignatureDeclaration"))
 }
 
 fn is_class_interface(node: Node) -> bool {
@@ -33,8 +53,14 @@ fn named_key(module: Module, name: Node, left: usize) -> bool {
             closed = last_name(name).is_some_and(|name| CLASS_TYPE_NAMES.contains(&name.as_str()));
             return;
         };
-        let stated = definition.node.node("typeAnnotation").filter(|_| definition.node.is("TSTypeAliasDeclaration"));
-        closed = stated.map_or_else(|| is_class_interface(definition.node), |stated| closed_key(module, stated, left));
+        let stated = definition
+            .node
+            .node("typeAnnotation")
+            .filter(|_| definition.node.is("TSTypeAliasDeclaration"));
+        closed = stated.map_or_else(
+            || is_class_interface(definition.node),
+            |stated| closed_key(module, stated, left),
+        );
     });
     closed
 }
@@ -59,18 +85,29 @@ fn closed_key(module: Module, node: Node, left: usize) -> bool {
     let node = unparenthesized_type(node);
     let Some(left) = left.checked_sub(1) else { return false };
     match node.kind() {
-        "TSUnionType" => node.nodes("types").into_iter().all(|part| closed_key(module, part, left)),
+        "TSUnionType" => node
+            .nodes("types")
+            .into_iter()
+            .all(|part| closed_key(module, part, left)),
         "TSConstructorType" => true,
-        "TSTypeQuery" => node.node("exprName").is_some_and(|name| queried_key(module, name, left)),
+        "TSTypeQuery" => node
+            .node("exprName")
+            .is_some_and(|name| queried_key(module, name, left)),
         "TSTypeLiteral" => makes_objects(&node.nodes("members")),
-        "TSTypeReference" => has_fixed_values(module, node) || node.node("typeName").is_some_and(|name| named_key(module, name, left)),
+        "TSTypeReference" => {
+            has_fixed_values(module, node) || node.node("typeName").is_some_and(|name| named_key(module, name, left))
+        }
         _ => has_fixed_values(module, node),
     }
 }
 
 fn first_argument<'v>(node: Node<'v>, name: Option<Node<'v>>) -> Option<Node<'v>> {
     let keyed = name_of(name).is_some_and(|name| KEYED_TYPES.contains(&name.as_str()));
-    node.node("typeArguments").filter(|_| keyed)?.nodes("params").first().copied()
+    node.node("typeArguments")
+        .filter(|_| keyed)?
+        .nodes("params")
+        .first()
+        .copied()
 }
 
 fn constructed_key(value: Option<Node>) -> Option<Node> {
@@ -79,7 +116,10 @@ fn constructed_key(value: Option<Node>) -> Option<Node> {
 }
 
 fn annotated_key(annotated: Option<Node>) -> Option<Node> {
-    let stated = annotated?.node("typeAnnotation")?.node("typeAnnotation").filter(|stated| stated.is("TSTypeReference"))?;
+    let stated = annotated?
+        .node("typeAnnotation")?
+        .node("typeAnnotation")
+        .filter(|stated| stated.is("TSTypeReference"))?;
     first_argument(stated, stated.node("typeName"))
 }
 

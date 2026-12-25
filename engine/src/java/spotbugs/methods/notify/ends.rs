@@ -33,7 +33,10 @@ impl<'a> Code<'_, 'a> {
     }
 
     pub(super) fn jump(&mut self, node: Node<'a>) {
-        let name = node.named_child(0).filter(|label| label.kind() == "identifier").map(|label| self.context.text(label).to_string());
+        let name = node
+            .named_child(0)
+            .filter(|label| label.kind() == "identifier")
+            .map(|label| self.context.text(label).to_string());
         let again = node.kind() == "continue_statement";
         let found = self.frames.iter().rposition(|frame| match (frame, &name) {
             (Frame::Jumps(label, _, _), Some(name)) => label.as_ref() == Some(name),
@@ -41,7 +44,9 @@ impl<'a> Code<'_, 'a> {
             _ => false,
         });
         let target = found.map(|index| if again && name.is_some() { index + 1 } else { index });
-        let Some(Frame::Jumps(_, end, next)) = target.and_then(|target| self.frames.get(target)) else { return self.push(Op::Kill) };
+        let Some(Frame::Jumps(_, end, next)) = target.and_then(|target| self.frames.get(target)) else {
+            return self.push(Op::Kill);
+        };
         let goal = if again { next.unwrap_or(AWAY) } else { *end };
         self.unwind(target.unwrap_or_default() + 1);
         self.push(Op::Goto(goal));
@@ -54,7 +59,10 @@ pub fn completes(context: &Context, node: Node) -> bool {
     match node.kind() {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
         "block" => named_children(node).into_iter().all(done),
-        "if_statement" => match (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) {
+        "if_statement" => match (
+            node.child_by_field_name("consequence"),
+            node.child_by_field_name("alternative"),
+        ) {
             (Some(then), Some(otherwise)) => done(then) || done(otherwise),
             _ => true,
         },
@@ -65,14 +73,22 @@ pub fn completes(context: &Context, node: Node) -> bool {
         }
         "labeled_statement" => {
             let label = node.named_child(0).map(|label| context.text(label));
-            named_children(node).last().is_none_or(|body| done(*body) || breaks(context, label, *body))
+            named_children(node)
+                .last()
+                .is_none_or(|body| done(*body) || breaks(context, label, *body))
         }
         "synchronized_statement" => node.child_by_field_name("body").is_none_or(done),
         "try_statement" => {
             let parts = children(node);
-            let finally = parts.iter().find(|part| part.kind() == "finally_clause").and_then(|clause| named_children(*clause).into_iter().find(|part| part.kind() == "block"));
+            let finally = parts
+                .iter()
+                .find(|part| part.kind() == "finally_clause")
+                .and_then(|clause| named_children(*clause).into_iter().find(|part| part.kind() == "block"));
             let catches = parts.iter().filter(|part| part.kind() == "catch_clause");
-            let any = node.child_by_field_name("body").is_some_and(done) || catches.into_iter().any(|clause| clause.child_by_field_name("body").is_some_and(done));
+            let any = node.child_by_field_name("body").is_some_and(done)
+                || catches
+                    .into_iter()
+                    .any(|clause| clause.child_by_field_name("body").is_some_and(done));
             any && finally.is_none_or(done)
         }
         _ => true,
@@ -83,8 +99,15 @@ pub fn completes(context: &Context, node: Node) -> bool {
 /// switch takes.
 fn breaks(context: &Context, label: Option<&str>, scope: Node) -> bool {
     named_children(scope).into_iter().any(|part| match part.kind() {
-        "break_statement" => part.named_child(0).filter(|name| name.kind() == "identifier").map(|name| context.text(name)) == label,
-        "while_statement" | "for_statement" | "do_statement" | "enhanced_for_statement" | "switch_expression" => label.is_some() && breaks(context, label, part),
+        "break_statement" => {
+            part.named_child(0)
+                .filter(|name| name.kind() == "identifier")
+                .map(|name| context.text(name))
+                == label
+        }
+        "while_statement" | "for_statement" | "do_statement" | "enhanced_for_statement" | "switch_expression" => {
+            label.is_some() && breaks(context, label, part)
+        }
         "lambda_expression" | "class_body" => false,
         kind if TYPE_DECLARATIONS.contains(&kind) => false,
         _ => breaks(context, label, part),
@@ -92,5 +115,7 @@ fn breaks(context: &Context, label: Option<&str>, scope: Node) -> bool {
 }
 
 pub fn has(node: Node, kind: &str) -> bool {
-    named_children(node).into_iter().any(|part| part.kind() == kind || (!matches!(part.kind(), "lambda_expression" | "class_body") && has(part, kind)))
+    named_children(node).into_iter().any(|part| {
+        part.kind() == kind || (!matches!(part.kind(), "lambda_expression" | "class_body") && has(part, kind))
+    })
 }

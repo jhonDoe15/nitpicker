@@ -9,7 +9,10 @@ pub struct Kinds {
 
 impl Kinds {
     #[cfg(test)]
-    pub const NONE: Kinds = Kinds { exact: &[], suffixes: &[] };
+    pub const NONE: Kinds = Kinds {
+        exact: &[],
+        suffixes: &[],
+    };
 
     pub fn holds(&self, kind: &str) -> bool {
         self.exact.contains(&kind) || self.suffixes.iter().any(|suffix| kind.ends_with(suffix))
@@ -52,7 +55,12 @@ pub enum Shape {
     /// The node's kind and folded text as one `expression` value.
     Opaque,
     /// A tree node of `kind` with a value and parts; `snippet` adds the start of the source text.
-    Node { kind: &'static str, value: Value, parts: &'static [Part], snippet: bool },
+    Node {
+        kind: &'static str,
+        value: Value,
+        parts: &'static [Part],
+        snippet: bool,
+    },
 }
 
 /// The nodes that are units and where their parts are.

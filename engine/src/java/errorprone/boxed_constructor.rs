@@ -1,10 +1,10 @@
 //! BoxedPrimitiveConstructor: `new Integer(x)` and friends, with the fixes Error Prone builds around the creation.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::positions::arguments;
 use super::target::target_type;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -56,7 +56,9 @@ impl Javac<'_> {
     fn end(&self) -> usize {
         match self {
             Javac::Node(node) => node.end_byte(),
-            Javac::Select(call) => call.child_by_field_name("name").map_or(call.end_byte(), |name| name.end_byte()),
+            Javac::Select(call) => call
+                .child_by_field_name("name")
+                .map_or(call.end_byte(), |name| name.end_byte()),
         }
     }
 }
@@ -81,7 +83,8 @@ fn status(unboxed: &Type, argument: Option<&Type>) -> Status {
 fn autobox_fix(creation: Node) -> bool {
     let Some(up) = parent(creation) else { return true };
     match up.kind() {
-        "argument_list" => parent(up).is_some_and(|owner| !matches!(owner.kind(), "method_invocation" | "explicit_constructor_invocation")),
+        "argument_list" => parent(up)
+            .is_some_and(|owner| !matches!(owner.kind(), "method_invocation" | "explicit_constructor_invocation")),
         "method_invocation" => up.child_by_field_name("object") != Some(creation),
         "field_access" | "cast_expression" => false,
         _ => true,
@@ -113,14 +116,23 @@ fn method_named(context: &Context, at: Javac, names: &[&str], parameters: usize)
         Javac::Node(node) if node.kind() == "method_invocation" => node,
         Javac::Select(call) => call,
         Javac::Node(node) if node.kind() == "method_reference" => {
-            return parameters == 0 && named_children(node).last().is_some_and(|name| names.contains(&context.text(*name)));
+            return parameters == 0
+                && named_children(node)
+                    .last()
+                    .is_some_and(|name| names.contains(&context.text(*name)));
         }
         _ => return false,
     };
-    if !call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name))) {
+    if !call
+        .child_by_field_name("name")
+        .is_some_and(|name| names.contains(&context.text(name)))
+    {
         return false;
     }
-    context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static && resolved.method.parameters.len() == parameters)
+    context
+        .resolver
+        .resolve_call(call)
+        .is_some_and(|resolved| !resolved.method.is_static && resolved.method.parameters.len() == parameters)
 }
 
 fn build_fix(context: &Context, creation: Node, unboxed: &Type, type_name: &str) -> Option<Fix> {
@@ -138,7 +150,11 @@ fn build_fix(context: &Context, creation: Node, unboxed: &Type, type_name: &str)
             _ => None,
         };
         if let Some(value) = value {
-            return Some(Fix::replace(creation.start_byte(), creation.end_byte(), literal_fix(value, autobox)));
+            return Some(Fix::replace(
+                creation.start_byte(),
+                creation.end_byte(),
+                literal_fix(value, autobox),
+            ));
         }
     }
     let argument_type = context.resolver.type_of(argument);
@@ -159,7 +175,13 @@ fn build_fix(context: &Context, creation: Node, unboxed: &Type, type_name: &str)
             return Some(Fix::replace(grand.start(), start, "String.valueOf(").and(end, grand.end(), ")"));
         }
         if method_named(context, grand, &["hashCode"], 0) {
-            return Some(Fix::replace(grand.start(), start, format!("{type_name}.hashCode({cast}")).and(end, grand.end(), format!("{suffix})")));
+            return Some(
+                Fix::replace(grand.start(), start, format!("{type_name}.hashCode({cast}")).and(
+                    end,
+                    grand.end(),
+                    format!("{suffix})"),
+                ),
+            );
         }
         if let Javac::Node(call) = grand {
             let direct = call.kind() == "method_invocation" && call.child_by_field_name("object") == Some(creation);
@@ -185,9 +207,15 @@ pub fn boxed_primitive_constructor(context: &Context, creation: Node) {
     if creation.tag() != "object_creation_expression" || creation.child_by_field_name("arguments").is_none() {
         return;
     }
-    let Some(written) = creation.child_by_field_name("type") else { return };
-    let Some(made) = context.resolver.type_node(written) else { return };
-    let Some((_, primitive)) = BOXES.iter().find(|(class, _)| made.name() == *class) else { return };
+    let Some(written) = creation.child_by_field_name("type") else {
+        return;
+    };
+    let Some(made) = context.resolver.type_node(written) else {
+        return;
+    };
+    let Some((_, primitive)) = BOXES.iter().find(|(class, _)| made.name() == *class) else {
+        return;
+    };
     let unboxed = Type::Primitive(primitive);
     let type_name = context.text(written);
     let fixes: Vec<Fix> = build_fix(context, creation, &unboxed, type_name).into_iter().collect();

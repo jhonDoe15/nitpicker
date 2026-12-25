@@ -2,21 +2,15 @@ use super::super::sql::{Kind, Token};
 use super::tokens::{named, outside_parentheses, parts, skip};
 use super::{CONSTRAINTS, Failure, Schema};
 
-const FILLING_TYPES: [&str; 6] = [
-    "serial",
-    "bigserial",
-    "smallserial",
-    "serial2",
-    "serial4",
-    "serial8",
-];
+const FILLING_TYPES: [&str; 6] = ["serial", "bigserial", "smallserial", "serial2", "serial4", "serial8"];
 
 impl Schema {
     fn add_column(&mut self, table: &str, action: &[Token], failures: &mut Vec<Failure>) {
         let mut at = 1;
-        if action.get(at).is_some_and(|token| {
-            token.kind == Kind::Word && CONSTRAINTS.contains(&token.text.as_str())
-        }) {
+        if action
+            .get(at)
+            .is_some_and(|token| token.kind == Kind::Word && CONSTRAINTS.contains(&token.text.as_str()))
+        {
             return;
         }
         skip(action, &mut at, &["column"]);
@@ -27,15 +21,15 @@ impl Schema {
         };
         let definition = outside_parentheses(&action[at..]);
         let has = |word: &str| definition.iter().any(|token| token.is(word));
-        let defaulted = definition.iter().enumerate().any(|(found, token)| {
-            token.is("default") && (found == 0 || !definition[found - 1].is("set"))
-        });
+        let defaulted = definition
+            .iter()
+            .enumerate()
+            .any(|(found, token)| token.is("default") && (found == 0 || !definition[found - 1].is("set")));
         let mut kind_at = at;
         let filled = defaulted
             || has("generated")
-            || named(action, &mut kind_at).is_some_and(|kind| {
-                FILLING_TYPES.contains(&kind.as_str()) || self.domains.contains(&kind)
-            });
+            || named(action, &mut kind_at)
+                .is_some_and(|kind| FILLING_TYPES.contains(&kind.as_str()) || self.domains.contains(&kind));
         let required = definition
             .windows(2)
             .any(|pair| pair[0].is("not") && pair[1].is("null"))
@@ -70,10 +64,7 @@ impl Schema {
         let Some(column) = named(action, &mut at) else {
             return;
         };
-        let rest: Vec<&str> = action[at..]
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect();
+        let rest: Vec<&str> = action[at..].iter().map(|token| token.text.as_str()).collect();
         if rest.starts_with(&["set", "default"]) {
             return;
         }
@@ -81,10 +72,7 @@ impl Schema {
             self.unfilled.remove(&(table.to_string(), column));
             return;
         }
-        let waiting = self
-            .unfilled
-            .remove(&(table.to_string(), column.clone()))
-            .is_some();
+        let waiting = self.unfilled.remove(&(table.to_string(), column.clone())).is_some();
         if waiting && self.tables.get(table).is_some_and(|known| !known.emptied) {
             failures.push(Failure {
                 line: action.first().map_or(1, |token| token.line),
@@ -101,9 +89,7 @@ impl Schema {
         skip(action, &mut at, &["column"]);
         let old = named(action, &mut at);
         skip(action, &mut at, &["to"]);
-        if let (Some(old), Some(new), Some(known)) =
-            (old, named(action, &mut at), self.tables.get_mut(table))
-        {
+        if let (Some(old), Some(new), Some(known)) = (old, named(action, &mut at), self.tables.get_mut(table)) {
             known.columns.remove(&old);
             known.columns.insert(new);
         }
@@ -127,9 +113,7 @@ impl Schema {
                 self.rename_column(&table, action);
             } else if first.is("rename") {
                 let mut to = 2;
-                if let (Some(new), Some(known)) =
-                    (named(action, &mut to), self.tables.remove(&table))
-                {
+                if let (Some(new), Some(known)) = (named(action, &mut to), self.tables.remove(&table)) {
                     self.tables.insert(new, known);
                 }
             }

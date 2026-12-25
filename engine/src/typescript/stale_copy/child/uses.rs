@@ -18,7 +18,10 @@ pub struct Uses<'n, 'b> {
 
 fn is_effect(name: &str) -> bool {
     name.starts_with("use")
-        && !matches!(name, "useState" | "useMemo" | "useCallback" | "useRef" | "useReducer" | "useContext" | "useId")
+        && !matches!(
+            name,
+            "useState" | "useMemo" | "useCallback" | "useRef" | "useReducer" | "useContext" | "useId"
+        )
 }
 
 impl<'b> Uses<'_, 'b> {
@@ -64,26 +67,29 @@ impl<'b> Uses<'_, 'b> {
         self.nodes.uses(value).any(|id| {
             let span = nodes.kind(id).span();
             let bare = |side: &Expression| side.get_inner_expression().span() == span;
-            nodes.ancestor_kinds(id).take_while(|above| self.body.contains_inclusive(above.span())).any(|above| {
-                let (one, other) = match above {
-                    AstKind::LogicalExpression(either) if either.operator != LogicalOperator::And => {
-                        (&either.left, &either.right)
-                    }
-                    AstKind::ConditionalExpression(choice) => {
-                        let direct = bare(&choice.consequent) || bare(&choice.alternate);
-                        if direct && self.reads(choice.test.span(), prop) {
-                            return true;
+            nodes
+                .ancestor_kinds(id)
+                .take_while(|above| self.body.contains_inclusive(above.span()))
+                .any(|above| {
+                    let (one, other) = match above {
+                        AstKind::LogicalExpression(either) if either.operator != LogicalOperator::And => {
+                            (&either.left, &either.right)
                         }
-                        let held = |side: &Expression, other: &Expression| {
-                            side.span().contains_inclusive(span) && self.props.reads(other.span(), prop)
-                        };
-                        return held(&choice.consequent, &choice.alternate)
-                            || held(&choice.alternate, &choice.consequent);
-                    }
-                    _ => return false,
-                };
-                bare(one) && self.reads(other.span(), prop) || bare(other) && self.reads(one.span(), prop)
-            })
+                        AstKind::ConditionalExpression(choice) => {
+                            let direct = bare(&choice.consequent) || bare(&choice.alternate);
+                            if direct && self.reads(choice.test.span(), prop) {
+                                return true;
+                            }
+                            let held = |side: &Expression, other: &Expression| {
+                                side.span().contains_inclusive(span) && self.props.reads(other.span(), prop)
+                            };
+                            return held(&choice.consequent, &choice.alternate)
+                                || held(&choice.alternate, &choice.consequent);
+                        }
+                        _ => return false,
+                    };
+                    bare(one) && self.reads(other.span(), prop) || bare(other) && self.reads(one.span(), prop)
+                })
         })
     }
 

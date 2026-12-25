@@ -11,11 +11,7 @@ impl Parser<'_> {
     }
 
     fn inline_tag_inside(&self, at: usize) -> Result<(JNode, usize)> {
-        let mut nodes = vec![JNode::leaf(
-            "JAVADOC_INLINE_TAG_START",
-            &self.toks[at],
-            "{@".into(),
-        )];
+        let mut nodes = vec![JNode::leaf("JAVADOC_INLINE_TAG_START", &self.toks[at], "{@".into())];
         let mut index = at + 2;
         let mut name = String::new();
         while let Some(c) = self
@@ -75,11 +71,7 @@ impl Parser<'_> {
                 Error::Other
             });
         }
-        nodes.push(JNode::leaf(
-            "JAVADOC_INLINE_TAG_END",
-            &self.toks[index],
-            "}".into(),
-        ));
+        nodes.push(JNode::leaf("JAVADOC_INLINE_TAG_END", &self.toks[index], "}".into()));
         let tag = JNode::branch(kind, nodes);
         Ok((JNode::branch("JAVADOC_INLINE_TAG", vec![tag]), index + 1))
     }
@@ -116,9 +108,7 @@ impl Parser<'_> {
         let mut text = None;
         while at < self.toks.len() {
             match self.toks[at].ch() {
-                Some(c) if matches!(c, ' ' | '\t' | '\u{c}') => {
-                    push_char(&mut text, &self.toks[at], c)
-                }
+                Some(c) if matches!(c, ' ' | '\t' | '\u{c}') => push_char(&mut text, &self.toks[at], c),
                 Some(_) => break,
                 None => {
                     flush(&mut text, nodes);
@@ -223,9 +213,7 @@ impl Parser<'_> {
         Error::At {
             line: tok.line,
             col: tok.col,
-            details: format!(
-                "mismatched input '{text}' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG"
-            ),
+            details: format!("mismatched input '{text}' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG"),
         }
     }
 }

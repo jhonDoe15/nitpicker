@@ -26,7 +26,12 @@ impl Reader<'_, '_, '_> {
     fn listed(&self, name: &str, values: Vec<String>, offset: u32) -> Option<Listed> {
         value_set(values).map(|values| {
             let (line, column) = self.place(offset);
-            Listed { name: name.to_string(), values, line, column }
+            Listed {
+                name: name.to_string(),
+                values,
+                line,
+                column,
+            }
         })
     }
 
@@ -37,7 +42,12 @@ impl Reader<'_, '_, '_> {
 
     fn format(&mut self, pattern: &str, flags: &str, offset: u32) {
         let (line, column) = self.place(offset);
-        self.stated.formats.push(Format { pattern: pattern.to_string(), flags: flags.to_string(), line, column });
+        self.stated.formats.push(Format {
+            pattern: pattern.to_string(),
+            flags: flags.to_string(),
+            line,
+            column,
+        });
     }
 }
 
@@ -60,12 +70,16 @@ fn array_values(expression: &Expression) -> Option<Vec<String>> {
             .collect(),
         Expression::TSAsExpression(wrapped) => array_values(&wrapped.expression),
         Expression::TSSatisfiesExpression(wrapped) => array_values(&wrapped.expression),
-        Expression::NewExpression(created) if named(&created.callee, "Set") => {
-            created.arguments.first().and_then(Argument::as_expression).and_then(array_values)
-        }
-        Expression::CallExpression(call) if frozen(&call.callee) => {
-            call.arguments.first().and_then(Argument::as_expression).and_then(array_values)
-        }
+        Expression::NewExpression(created) if named(&created.callee, "Set") => created
+            .arguments
+            .first()
+            .and_then(Argument::as_expression)
+            .and_then(array_values),
+        Expression::CallExpression(call) if frozen(&call.callee) => call
+            .arguments
+            .first()
+            .and_then(Argument::as_expression)
+            .and_then(array_values),
         _ => None,
     }
 }
@@ -142,7 +156,10 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
 
     fn visit_new_expression(&mut self, created: &NewExpression<'a>) {
         if named(&created.callee, "RegExp") {
-            let mut arguments = created.arguments.iter().map(|argument| argument.as_expression().and_then(text));
+            let mut arguments = created
+                .arguments
+                .iter()
+                .map(|argument| argument.as_expression().and_then(text));
             let pattern = arguments.next().flatten();
             let flags = arguments.next();
             if let (Some(pattern), false) = (pattern, matches!(flags, Some(None))) {
@@ -160,7 +177,11 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
 
     fn visit_variable_declarator(&mut self, declarator: &VariableDeclarator<'a>) {
         let name = declarator.id.get_identifier_name();
-        let values = declarator.init.as_ref().filter(|_| self.constant).and_then(array_values);
+        let values = declarator
+            .init
+            .as_ref()
+            .filter(|_| self.constant)
+            .and_then(array_values);
         if let (Some(name), Some(values)) = (name, values) {
             let listed = self.listed(name.as_str(), values, declarator.span.start);
             self.stated.sources.extend(listed);
@@ -169,8 +190,12 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
     }
 
     fn visit_ts_enum_declaration(&mut self, declared: &TSEnumDeclaration<'a>) {
-        let values: Option<Vec<String>> =
-            declared.body.members.iter().map(|member| member.initializer.as_ref().and_then(text)).collect();
+        let values: Option<Vec<String>> = declared
+            .body
+            .members
+            .iter()
+            .map(|member| member.initializer.as_ref().and_then(text))
+            .collect();
         if let Some(values) = values {
             let listed = self.listed(declared.id.name.as_str(), values, declared.span.start);
             self.stated.sources.extend(listed);
@@ -223,8 +248,15 @@ pub fn read(path: &str, source: &str, listing: bool, stated: &mut Stated) -> Res
         if listing {
             stated.written = super::blocks::script(file);
         }
-        let lines: Vec<usize> = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
-        let mut reader = Reader { file, lines, constant: false, stated };
+        let lines: Vec<usize> = std::iter::once(0)
+            .chain(file.text.match_indices('\n').map(|(at, _)| at + 1))
+            .collect();
+        let mut reader = Reader {
+            file,
+            lines,
+            constant: false,
+            stated,
+        };
         reader.visit_program(file.program);
         let mut shapes = std::mem::take(&mut reader.stated.shapes);
         super::shapes::read(file, &|at| reader.place(at), &mut shapes);

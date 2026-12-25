@@ -22,7 +22,9 @@ impl Case {
             return self.files.push((file.to_string(), String::new()));
         }
         let (file, text) = self.files.last_mut().expect("a case starts with a file");
-        let (code, key) = line.split_once(MARK).map_or((line, None), |(code, key)| (code.trim_end(), Some(key)));
+        let (code, key) = line
+            .split_once(MARK)
+            .map_or((line, None), |(code, key)| (code.trim_end(), Some(key)));
         text.push_str(code);
         text.push('\n');
         let number = text.lines().count();
@@ -35,8 +37,13 @@ impl Case {
 /// mark.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     case
 }
@@ -60,7 +67,9 @@ pub fn assert_says(finding: &Value, parts: &[&str]) {
     let message = finding["message"].as_str().expect("message");
     let mut rest = message;
     for part in parts {
-        let at = rest.find(part).unwrap_or_else(|| panic!("`{part}` is missing, or too early, in: {message}"));
+        let at = rest
+            .find(part)
+            .unwrap_or_else(|| panic!("`{part}` is missing, or too early, in: {message}"));
         rest = &rest[at + part.len()..];
     }
 }

@@ -27,8 +27,12 @@ static UNMATCHED: AtomicUsize = AtomicUsize::new(0);
 
 /// What the audit counted over the run, for the report.
 pub fn counts() -> serde_json::Value {
-    let (matched, differ, unresolved, unmatched) =
-        (MATCHED.load(Ordering::Relaxed), DIFFER.load(Ordering::Relaxed), UNRESOLVED.load(Ordering::Relaxed), UNMATCHED.load(Ordering::Relaxed));
+    let (matched, differ, unresolved, unmatched) = (
+        MATCHED.load(Ordering::Relaxed),
+        DIFFER.load(Ordering::Relaxed),
+        UNRESOLVED.load(Ordering::Relaxed),
+        UNMATCHED.load(Ordering::Relaxed),
+    );
     serde_json::json!({ "compared": matched + differ + unresolved + unmatched, "matched": matched, "differ": differ, "unresolved": unresolved, "unmatched": unmatched })
 }
 
@@ -55,18 +59,29 @@ fn verdict(resolved: Option<(&str, &[Type], &Type)>, name: &str, on_line: &[&Cal
         return Verdict::Unmatched(format!("no instruction: engine {declaring}.{name}({shown})"));
     };
     let agrees = |call: &Call| {
-        if matches!(call.owner.as_str(), "java.lang.invoke.MethodHandle" | "java.lang.invoke.VarHandle") {
+        if matches!(
+            call.owner.as_str(),
+            "java.lang.invoke.MethodHandle" | "java.lang.invoke.VarHandle"
+        ) {
             return true;
         }
-        let Some((written, result)) = descriptor_method(&call.descriptor) else { return false };
+        let Some((written, result)) = descriptor_method(&call.descriptor) else {
+            return false;
+        };
         written.len() == parameters.len()
-            && written.iter().zip(parameters).all(|(left, right)| left.erased().name() == right.erased().name())
+            && written
+                .iter()
+                .zip(parameters)
+                .all(|(left, right)| left.erased().name() == right.erased().name())
             && result.erased().name() == returns.erased().name()
     };
     if same_name.iter().any(|call| agrees(call)) {
         Verdict::Matched
     } else {
-        Verdict::Differ(format!("differs: engine {declaring}.{name}({shown}); javac {}", javac(first)))
+        Verdict::Differ(format!(
+            "differs: engine {declaring}.{name}({shown}); javac {}",
+            javac(first)
+        ))
     }
 }
 
@@ -81,7 +96,9 @@ impl FileRule for CallAudit {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         if project.audit_classes.is_empty() {
             return;
         }
@@ -93,7 +110,8 @@ impl FileRule for CallAudit {
             message,
             symbol: None,
             priority: None,
-            arguments: None, end: None,
+            arguments: None,
+            end: None,
         };
         let scope = FileScope::of(file);
         let mut by_line: HashMap<usize, Vec<Call>> = HashMap::new();
@@ -102,9 +120,16 @@ impl FileRule for CallAudit {
         names.sort();
         names.dedup();
         for name in names {
-            let Some(class) = class_file(&binary_name(&scope.package, name), &project.audit_classes) else { continue };
+            let Some(class) = class_file(&binary_name(&scope.package, name), &project.audit_classes) else {
+                continue;
+            };
             found = true;
-            for call in class.methods.iter().flat_map(|method| &method.calls).filter(|call| call.name != "<init>") {
+            for call in class
+                .methods
+                .iter()
+                .flat_map(|method| &method.calls)
+                .filter(|call| call.name != "<init>")
+            {
                 by_line.entry(call.line).or_default().push(call.clone());
             }
         }
@@ -117,12 +142,29 @@ impl FileRule for CallAudit {
             if node.kind() != "method_invocation" {
                 return;
             }
-            let (Some(name), Some(arguments)) = (node.child_by_field_name("name"), node.child_by_field_name("arguments")) else { return };
+            let (Some(name), Some(arguments)) =
+                (node.child_by_field_name("name"), node.child_by_field_name("arguments"))
+            else {
+                return;
+            };
             // javac positions a call at its opening parenthesis.
             let line = arguments.start_position().row + 1;
-            let on_line: Vec<&Call> = by_line.get(&line).map(|calls| calls.iter().collect()).unwrap_or_default();
+            let on_line: Vec<&Call> = by_line
+                .get(&line)
+                .map(|calls| calls.iter().collect())
+                .unwrap_or_default();
             let resolved = resolver.resolve_call(node);
-            let answer = verdict(resolved.as_ref().map(|call| (call.declaring.as_str(), call.method.parameters.as_slice(), &call.method.returns)), file.text_of(name), &on_line);
+            let answer = verdict(
+                resolved.as_ref().map(|call| {
+                    (
+                        call.declaring.as_str(),
+                        call.method.parameters.as_slice(),
+                        &call.method.returns,
+                    )
+                }),
+                file.text_of(name),
+                &on_line,
+            );
             let (counter, message) = match answer {
                 Verdict::Matched => (&MATCHED, None),
                 Verdict::Differ(message) => (&DIFFER, Some(message)),
@@ -143,7 +185,13 @@ mod tests {
     use super::*;
 
     fn call(owner: &str, name: &str, descriptor: &str) -> Call {
-        Call { is_static: false, owner: owner.into(), name: name.into(), descriptor: descriptor.into(), line: 5 }
+        Call {
+            is_static: false,
+            owner: owner.into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+            line: 5,
+        }
     }
     fn string() -> Type {
         Type::class("java.lang.String")
@@ -152,32 +200,68 @@ mod tests {
     #[test]
     fn same_name_and_erased_descriptor_match() {
         let javac = call("java.io.PrintStream", "println", "(Ljava/lang/String;)V");
-        assert_eq!(verdict(Some(("java.io.PrintStream", &[string()], &Type::Primitive("void"))), "println", &[&javac]), Verdict::Matched);
+        assert_eq!(
+            verdict(
+                Some(("java.io.PrintStream", &[string()], &Type::Primitive("void"))),
+                "println",
+                &[&javac]
+            ),
+            Verdict::Matched
+        );
     }
 
     #[test]
     fn another_descriptor_differs() {
         let javac = call("java.io.PrintStream", "println", "(Ljava/lang/Object;)V");
-        let Verdict::Differ(message) = verdict(Some(("java.io.PrintStream", &[string()], &Type::Primitive("void"))), "println", &[&javac]) else { panic!("differs") };
-        assert_eq!(message, "differs: engine java.io.PrintStream.println(java.lang.String); javac java.io.PrintStream.println(Ljava/lang/Object;)V");
+        let Verdict::Differ(message) = verdict(
+            Some(("java.io.PrintStream", &[string()], &Type::Primitive("void"))),
+            "println",
+            &[&javac],
+        ) else {
+            panic!("differs")
+        };
+        assert_eq!(
+            message,
+            "differs: engine java.io.PrintStream.println(java.lang.String); javac java.io.PrintStream.println(Ljava/lang/Object;)V"
+        );
     }
 
     #[test]
     fn nothing_resolved_is_named_with_javacs_answer_or_the_lack_of_one() {
         let javac = call("p.Helper", "make", "()Lp/Helper;");
-        assert_eq!(verdict(None, "make", &[&javac]), Verdict::Unresolved("unresolved: javac p.Helper.make()Lp/Helper;".into()));
-        assert_eq!(verdict(None, "make", &[]), Verdict::Unresolved("unresolved: no instruction".into()));
+        assert_eq!(
+            verdict(None, "make", &[&javac]),
+            Verdict::Unresolved("unresolved: javac p.Helper.make()Lp/Helper;".into())
+        );
+        assert_eq!(
+            verdict(None, "make", &[]),
+            Verdict::Unresolved("unresolved: no instruction".into())
+        );
     }
 
     #[test]
     fn a_resolved_call_without_an_instruction_of_its_name_is_unmatched() {
         let other = call("p.A", "other", "()V");
-        assert_eq!(verdict(Some(("p.A", &[], &Type::Primitive("void"))), "make", &[&other]), Verdict::Unmatched("no instruction: engine p.A.make()".into()));
+        assert_eq!(
+            verdict(Some(("p.A", &[], &Type::Primitive("void"))), "make", &[&other]),
+            Verdict::Unmatched("no instruction: engine p.A.make()".into())
+        );
     }
 
     #[test]
     fn method_handle_calls_match_by_name() {
-        let javac = call("java.lang.invoke.MethodHandle", "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;");
-        assert_eq!(verdict(Some(("java.lang.invoke.MethodHandle", &[], &Type::Primitive("void"))), "invoke", &[&javac]), Verdict::Matched);
+        let javac = call(
+            "java.lang.invoke.MethodHandle",
+            "invoke",
+            "(Ljava/lang/Object;)Ljava/lang/Object;",
+        );
+        assert_eq!(
+            verdict(
+                Some(("java.lang.invoke.MethodHandle", &[], &Type::Primitive("void"))),
+                "invoke",
+                &[&javac]
+            ),
+            Verdict::Matched
+        );
     }
 }

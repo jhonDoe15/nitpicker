@@ -24,7 +24,9 @@ fn receivers<'t>(call: Node<'t>) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut current = call;
     while matches!(current.kind(), "method_invocation" | "field_access") {
-        let Some(next) = current.child_by_field_name("object") else { break };
+        let Some(next) = current.child_by_field_name("object") else {
+            break;
+        };
         found.push(next);
         current = next;
     }
@@ -36,24 +38,47 @@ pub fn flogger_without_cause(context: &Context, call: Node) {
         return;
     }
     let exception = arguments(call).into_iter().rev().find(|argument| {
-        context.resolver.type_of(*argument).is_some_and(|kind| kind != Type::Null && erased_subtype(context, *argument, &kind, "java.lang.Throwable", 0))
+        context.resolver.type_of(*argument).is_some_and(|kind| {
+            kind != Type::Null && erased_subtype(context, *argument, &kind, "java.lang.Throwable", 0)
+        })
     });
     let Some(exception) = exception else { return };
-    if receivers(call).into_iter().any(|receiver| on_descendant(context, receiver, LOGGING_API, &["withCause"], false)) {
+    if receivers(call)
+        .into_iter()
+        .any(|receiver| on_descendant(context, receiver, LOGGING_API, &["withCause"], false))
+    {
         return;
     }
-    let Some(receiver) = call.child_by_field_name("object") else { return };
+    let Some(receiver) = call.child_by_field_name("object") else {
+        return;
+    };
     let fix = Fix::new().insert(receiver.end_byte(), format!(".withCause({})", context.text(exception)));
-    context.report_fixed("FloggerWithoutCause", call, preferred(context, call), "Use withCause to associate Exceptions with log statements", &[fix]);
+    context.report_fixed(
+        "FloggerWithoutCause",
+        call,
+        preferred(context, call),
+        "Use withCause to associate Exceptions with log statements",
+        &[fix],
+    );
 }
 
 /// The argument that `getThrowableArgument` takes: a throwable, or the receiver of its `getMessage()` or `toString()`.
 fn throwable_argument<'t>(context: &Context, creation: Node<'t>) -> Option<Option<Node<'t>>> {
     for argument in arguments(creation) {
-        if context.resolver.type_of(argument).is_some_and(|kind| erased_subtype(context, argument, &kind, "java.lang.Throwable", 0)) {
+        if context
+            .resolver
+            .type_of(argument)
+            .is_some_and(|kind| erased_subtype(context, argument, &kind, "java.lang.Throwable", 0))
+        {
             return Some(Some(argument));
         }
-        if on_descendant(context, argument, "java.lang.Throwable", &["getMessage", "toString"], false) {
+        if on_descendant(
+            context,
+            argument,
+            "java.lang.Throwable",
+            &["getMessage", "toString"],
+            false,
+        ) {
             return Some(argument.child_by_field_name("object"));
         }
     }
@@ -64,7 +89,10 @@ fn fixable_constructor(context: &Context, creation: Node) -> bool {
     if children(creation).iter().any(|part| part.kind() == "class_body") || !arguments(creation).is_empty() {
         return false;
     }
-    context.resolver.resolve_constructor(creation).is_some_and(|resolved| FIXABLE.contains(&resolved.declaring.as_str()) && resolved.method.parameters.is_empty())
+    context
+        .resolver
+        .resolve_constructor(creation)
+        .is_some_and(|resolved| FIXABLE.contains(&resolved.declaring.as_str()) && resolved.method.parameters.is_empty())
 }
 
 pub fn flogger_with_cause(context: &Context, call: Node) {
@@ -81,12 +109,17 @@ pub fn flogger_with_cause(context: &Context, call: Node) {
     if found.is_none() && !fixable_constructor(context, *cause) {
         return;
     }
-    let Some(receiver) = call.child_by_field_name("object") else { return };
+    let Some(receiver) = call.child_by_field_name("object") else {
+        return;
+    };
     let (start, end) = (receiver.end_byte(), call.end_byte());
     let fixes = match throwable {
         Some(throwable) => {
             let with_cause = format!(".withCause({})", context.text(throwable));
-            vec![Fix::replace(start, end, with_cause.clone()), Fix::replace(start, end, format!(".withStackTrace(MEDIUM){with_cause}")).with_imports()]
+            vec![
+                Fix::replace(start, end, with_cause.clone()),
+                Fix::replace(start, end, format!(".withStackTrace(MEDIUM){with_cause}")).with_imports(),
+            ]
         }
         None => vec![Fix::replace(start, end, ".withStackTrace(MEDIUM)").with_imports()],
     };

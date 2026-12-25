@@ -37,7 +37,11 @@ pub fn fields(functions: &[Function], tests: &HashSet<&str>) -> Vec<Unread> {
         let calls = production(function, tests)?;
         let keys = function.result.as_ref()?.keys.as_ref()?;
         let read = read(function, keys)?;
-        let fields: Vec<String> = keys.iter().filter(|key| !read.contains(key.as_str())).cloned().collect();
+        let fields: Vec<String> = keys
+            .iter()
+            .filter(|key| !read.contains(key.as_str()))
+            .cloned()
+            .collect();
         if calls.is_empty() || fields.is_empty() || !keys.iter().any(|key| read.contains(key.as_str())) {
             return None;
         }

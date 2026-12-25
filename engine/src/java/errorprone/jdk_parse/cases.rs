@@ -26,8 +26,12 @@ fn unescape(text: &str) -> String {
 /// `Parsed.toString` lists the fields in hash order of identity hash codes, which depends on the JVM run: compare them
 /// as a set.
 fn unordered(message: &str) -> String {
-    let Some((head, rest)) = message.split_once("TemporalAccessor: {") else { return message.to_string() };
-    let Some((fields, tail)) = rest.split_once('}') else { return message.to_string() };
+    let Some((head, rest)) = message.split_once("TemporalAccessor: {") else {
+        return message.to_string();
+    };
+    let Some((fields, tail)) = rest.split_once('}') else {
+        return message.to_string();
+    };
     let mut sorted: Vec<&str> = fields.split(", ").collect();
     sorted.sort_unstable();
     format!("{head}TemporalAccessor: {{{}}}{tail}", sorted.join(", "))
@@ -54,11 +58,28 @@ fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
 #[test]
 fn jdk_parsers_match_the_jdk() {
     let root = env!("CARGO_MANIFEST_DIR");
-    let mut files: Vec<String> = [21, 24, 27].iter().map(|jdk| format!("{root}/tests/expected/jdk-parse-cases-{jdk}.tsv@{jdk}")).collect();
-    files.extend(std::env::var("JDK_PARSE_CASES").unwrap_or_default().split(':').filter(|path| !path.is_empty()).map(String::from));
+    let mut files: Vec<String> = [21, 24, 27]
+        .iter()
+        .map(|jdk| format!("{root}/tests/expected/jdk-parse-cases-{jdk}.tsv@{jdk}"))
+        .collect();
+    files.extend(
+        std::env::var("JDK_PARSE_CASES")
+            .unwrap_or_default()
+            .split(':')
+            .filter(|path| !path.is_empty())
+            .map(String::from),
+    );
     for entry in files {
         let (file, jdk) = entry.rsplit_once('@').expect("<file>@<jdk major version>");
-        let (count, wrong) = differences(&std::fs::read_to_string(file).expect("case file"), jdk.parse().expect("jdk"));
-        assert!(wrong.is_empty(), "{file}: {} of {count} differ\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+        let (count, wrong) = differences(
+            &std::fs::read_to_string(file).expect("case file"),
+            jdk.parse().expect("jdk"),
+        );
+        assert!(
+            wrong.is_empty(),
+            "{file}: {} of {count} differ\n{}",
+            wrong.len(),
+            wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
+        );
     }
 }

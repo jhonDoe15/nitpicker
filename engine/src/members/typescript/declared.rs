@@ -34,7 +34,9 @@ fn written(kind: &TSType) -> Over {
             }
         }
         TSType::TSTypeReference(named) => {
-            let Some(name) = name_of(&named.type_name) else { return Over::Other };
+            let Some(name) = name_of(&named.type_name) else {
+                return Over::Other;
+            };
             match named.type_arguments.as_ref().and_then(|given| given.params.first()) {
                 Some(first) if WRAPPERS.contains(&name.as_str()) => written(first),
                 _ => Over::Type(name),
@@ -47,11 +49,14 @@ fn written(kind: &TSType) -> Over {
 
 /// The property of a type that is written in place, or of a named one.
 fn property(kind: &TSType, name: &str) -> Over {
-    let TSType::TSTypeLiteral(literal) = kind else { return written(kind).member(name) };
+    let TSType::TSTypeLiteral(literal) = kind else {
+        return written(kind).member(name);
+    };
     let mut own = literal.members.iter().filter_map(|member| match member {
-        TSSignature::TSPropertySignature(property) if text(&property.key).as_deref() == Some(name) => {
-            property.type_annotation.as_ref().map(|annotation| written(&annotation.type_annotation))
-        }
+        TSSignature::TSPropertySignature(property) if text(&property.key).as_deref() == Some(name) => property
+            .type_annotation
+            .as_ref()
+            .map(|annotation| written(&annotation.type_annotation)),
         _ => None,
     });
     own.next().unwrap_or(Over::Other)
@@ -59,7 +64,11 @@ fn property(kind: &TSType, name: &str) -> Over {
 
 fn key_of(pattern: &ObjectPattern, symbol: SymbolId) -> Option<String> {
     let holds = |value: &BindingPattern| {
-        let value = if let BindingPattern::AssignmentPattern(with) = value { &with.left } else { value };
+        let value = if let BindingPattern::AssignmentPattern(with) = value {
+            &with.left
+        } else {
+            value
+        };
         matches!(value, BindingPattern::BindingIdentifier(id) if id.symbol_id.get() == Some(symbol))
     };
     let property = pattern.properties.iter().find(|property| holds(&property.value))?;
@@ -82,7 +91,9 @@ fn bound(
         },
         BindingPattern::AssignmentPattern(with) => bound(semantic, symbol, (&with.left, kind, None), step),
         BindingPattern::ObjectPattern(object) => {
-            let Some(key) = key_of(object, symbol) else { return Over::Unknown };
+            let Some(key) = key_of(object, symbol) else {
+                return Over::Unknown;
+            };
             match (kind, value) {
                 (Some(kind), _) => property(kind, &key),
                 (None, Some(value)) => over(semantic, value, step + 1).member(&key),
@@ -100,20 +111,34 @@ fn bound(
 }
 
 fn named(semantic: &Semantic, name: &IdentifierReference, step: usize) -> Over {
-    let symbol = name.reference_id.get().and_then(|id| semantic.scoping().get_reference(id).symbol_id());
-    let Some(symbol) = symbol.filter(|_| step < MAX_STEPS) else { return Over::Unknown };
+    let symbol = name
+        .reference_id
+        .get()
+        .and_then(|id| semantic.scoping().get_reference(id).symbol_id());
+    let Some(symbol) = symbol.filter(|_| step < MAX_STEPS) else {
+        return Over::Unknown;
+    };
     let declaration = semantic.scoping().symbol_declaration(symbol);
     match semantic.nodes().kind(declaration) {
         AstKind::VariableDeclarator(one) => {
-            let kind = one.type_annotation.as_ref().map(|annotation| &annotation.type_annotation);
+            let kind = one
+                .type_annotation
+                .as_ref()
+                .map(|annotation| &annotation.type_annotation);
             bound(semantic, symbol, (&one.id, kind, one.init.as_ref()), step)
         }
         AstKind::FormalParameter(one) => {
-            let kind = one.type_annotation.as_ref().map(|annotation| &annotation.type_annotation);
+            let kind = one
+                .type_annotation
+                .as_ref()
+                .map(|annotation| &annotation.type_annotation);
             bound(semantic, symbol, (&one.pattern, kind, None), step)
         }
         AstKind::Function(function) => {
-            let kind = function.return_type.as_ref().map(|annotation| written(&annotation.type_annotation));
+            let kind = function
+                .return_type
+                .as_ref()
+                .map(|annotation| written(&annotation.type_annotation));
             kind.unwrap_or_default()
         }
         _ => Over::Unknown,
@@ -206,9 +231,17 @@ pub fn fields(semantic: &Semantic, file: &str) -> Vec<Field> {
             _ => continue,
         };
         let Some(name) = text(key) else { continue };
-        let over = annotation.as_ref().map(|annotation| written(&annotation.type_annotation)).unwrap_or_default();
+        let over = annotation
+            .as_ref()
+            .map(|annotation| written(&annotation.type_annotation))
+            .unwrap_or_default();
         let (owner, name) = (owner_name(semantic, node.id()), name);
-        found.push(Field { owner, name, over, file: file.to_string() });
+        found.push(Field {
+            owner,
+            name,
+            over,
+            file: file.to_string(),
+        });
     }
     found
 }

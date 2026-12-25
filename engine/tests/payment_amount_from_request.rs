@@ -41,7 +41,10 @@ cases!(server_prices_are_known_beyond_the_designed_cases, "beyond/silent");
 cases!(totals_and_bare_amounts_are_judged_by_what_they_hold, "beyond/review-1");
 cases!(schema_checks_counts_and_clamps_are_read, "beyond/review-2");
 cases!(context_values_defaults_and_counts_are_told_apart, "beyond/review-3");
-cases!(re_exports_are_followed_and_those_who_set_prices_are_left_alone, "beyond/review-4");
+cases!(
+    re_exports_are_followed_and_those_who_set_prices_are_left_alone,
+    "beyond/review-4"
+);
 
 #[test]
 fn helpers_that_call_each_other_are_read_the_same_way_every_time() {

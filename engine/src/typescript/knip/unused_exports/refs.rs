@@ -15,8 +15,17 @@ pub(super) type RefsIn = HashMap<String, BTreeSet<String>>;
 /// knip's `pendingCallRefs` and `pendingMemberCallRefs`; `seen` indexes the set of the `collectRefsInType` call that
 /// queued it.
 pub(super) enum Pending {
-    Call { name: String, export: String, seen: usize },
-    Member { object: String, property: String, export: String, seen: usize },
+    Call {
+        name: String,
+        export: String,
+        seen: usize,
+    },
+    Member {
+        object: String,
+        property: String,
+        export: String,
+        seen: usize,
+    },
 }
 
 /// One run of `_collectRefsInType` over a node, for the export `export`.
@@ -37,11 +46,21 @@ impl<'r> RefCollector<'r> {
         refs: &'r mut RefsIn,
         pending: &'r mut Vec<Pending>,
     ) -> Self {
-        RefCollector { export: export.to_string(), signature_only, seen, in_body: false, refs, pending }
+        RefCollector {
+            export: export.to_string(),
+            signature_only,
+            seen,
+            in_body: false,
+            refs,
+            pending,
+        }
     }
 
     fn add(&mut self, name: &str) {
-        self.refs.entry(name.to_string()).or_default().insert(self.export.clone());
+        self.refs
+            .entry(name.to_string())
+            .or_default()
+            .insert(self.export.clone());
     }
 
     fn call(&mut self, name: &str) {
@@ -82,7 +101,12 @@ impl<'a> Visit<'a> for RefCollector<'_> {
                 if let Expression::Identifier(object) = &member.object {
                     let (object, property) = (object.name.to_string(), member.property.name.to_string());
                     let (export, seen) = (self.export.clone(), self.seen);
-                    self.pending.push(Pending::Member { object, property, export, seen });
+                    self.pending.push(Pending::Member {
+                        object,
+                        property,
+                        export,
+                        seen,
+                    });
                 }
             }
             _ => {}
@@ -177,7 +201,14 @@ impl Finder {
         seen: usize,
         member: Option<(String, String)>,
     ) {
-        self.jobs.push(Job { kind, start, end, export, seen, member });
+        self.jobs.push(Job {
+            kind,
+            start,
+            end,
+            export,
+            seen,
+            member,
+        });
     }
 
     pub(super) fn run(
@@ -187,7 +218,12 @@ impl Finder {
         pending: &mut Vec<Pending>,
         seen: &mut [HashSet<String>],
     ) {
-        let mut matcher = Matcher { jobs: self.jobs, refs, pending, seen };
+        let mut matcher = Matcher {
+            jobs: self.jobs,
+            refs,
+            pending,
+            seen,
+        };
         matcher.visit_program(program);
     }
 }
@@ -202,7 +238,10 @@ struct Matcher<'r> {
 impl Matcher<'_> {
     fn matching(&self, kind: DeclKind, start: u32, end: u32) -> Vec<usize> {
         let found = self.jobs.iter().enumerate().filter(|(_, job)| job.kind == kind);
-        found.filter(|(_, job)| job.start == start && job.end == end).map(|(index, _)| index).collect()
+        found
+            .filter(|(_, job)| job.start == start && job.end == end)
+            .map(|(index, _)| index)
+            .collect()
     }
 
     fn collector(&mut self, index: usize) -> RefCollector<'_> {
@@ -212,8 +251,12 @@ impl Matcher<'_> {
 
     /// The method `property` of the object a declarator starts with, as `walkAST` finds it for `object.property()`.
     fn member(&mut self, index: usize, declarator: &VariableDeclarator) {
-        let Some((object, property)) = self.jobs[index].member.clone() else { return };
-        let Some(Expression::ObjectExpression(init)) = &declarator.init else { return };
+        let Some((object, property)) = self.jobs[index].member.clone() else {
+            return;
+        };
+        let Some(Expression::ObjectExpression(init)) = &declarator.init else {
+            return;
+        };
         let value = init.properties.iter().find_map(|item| match item {
             ObjectPropertyKind::ObjectProperty(it) => match &it.key {
                 PropertyKey::StaticIdentifier(key) if key.name == property.as_str() => Some(&it.value),

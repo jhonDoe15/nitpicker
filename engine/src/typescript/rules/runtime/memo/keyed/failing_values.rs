@@ -1,9 +1,9 @@
 //! Ported from `keyed/failing-values.mts`: whether a stored value is a promise that can reject.
 use super::makers::{NESTED, own_nodes, returned_from, static_method};
-use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};
 use crate::typescript::rules::lifecycles::close_scopes::function_name;
 use crate::typescript::rules::promises::callees::cannot_reject;
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
+use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -35,9 +35,14 @@ fn assigned_value(name: Node) -> Option<Node> {
 
 fn member_function(call: Node) -> Option<Node> {
     let (name, receiver) = static_method(call)?;
-    let body = call.ancestors().find(|ancestor| ancestor.is("ClassBody")).filter(|_| receiver.is("ThisExpression"))?;
+    let body = call
+        .ancestors()
+        .find(|ancestor| ancestor.is("ClassBody"))
+        .filter(|_| receiver.is("ThisExpression"))?;
     let values = body.nodes("body").into_iter().filter_map(|member| member.node("value"));
-    values.filter(|value| is_function(*value)).find(|function| function_name(*function).as_deref() == Some(name.as_str()))
+    values
+        .filter(|value| is_function(*value))
+        .find(|function| function_name(*function).as_deref() == Some(name.as_str()))
 }
 
 fn unguarded_nodes(root: Node) -> Vec<Node> {
@@ -46,7 +51,9 @@ fn unguarded_nodes(root: Node) -> Vec<Node> {
     while let Some(node) = pending.pop() {
         found.push(node);
         if node == root || !NESTED.contains(&node.kind()) {
-            let guarded = node.node("block").filter(|_| node.is("TryStatement") && node.node("handler").is_some());
+            let guarded = node
+                .node("block")
+                .filter(|_| node.is("TryStatement") && node.node("handler").is_some());
             pending.extend(node.children().into_iter().filter(|child| Some(*child) != guarded));
         }
     }
@@ -55,39 +62,61 @@ fn unguarded_nodes(root: Node) -> Vec<Node> {
 
 fn rejects_by_hand(node: Node) -> bool {
     node.is("ThrowStatement")
-        || static_method(node).is_some_and(|(name, receiver)| name == "reject" && name_of(Some(receiver)).as_deref() == Some("Promise"))
+        || static_method(node)
+            .is_some_and(|(name, receiver)| name == "reject" && name_of(Some(receiver)).as_deref() == Some("Promise"))
 }
 
 fn rethrows(handler: Option<Node>) -> bool {
-    let body = handler.filter(|handler| is_function(*handler)).and_then(|handler| handler.node("body"));
+    let body = handler
+        .filter(|handler| is_function(*handler))
+        .and_then(|handler| handler.node("body"));
     body.is_some_and(|body| own_nodes(body).into_iter().any(rejects_by_hand))
 }
 
 fn reads_default_export(handler: Option<Node>) -> bool {
-    let body = handler.filter(|handler| handler.is("ArrowFunctionExpression")).and_then(|handler| handler.node("body"));
-    body.filter(|body| body.is("MemberExpression")).is_some_and(|body| name_of(body.node("property")).as_deref() == Some("default"))
+    let body = handler
+        .filter(|handler| handler.is("ArrowFunctionExpression"))
+        .and_then(|handler| handler.node("body"));
+    body.filter(|body| body.is("MemberExpression"))
+        .is_some_and(|body| name_of(body.node("property")).as_deref() == Some("default"))
 }
 
 fn executor_can_reject(made: Node) -> bool {
-    let executor = made.nodes("arguments").first().copied().filter(|executor| is_function(*executor));
-    name_of(made.node("callee")).as_deref() == Some("Promise") && executor.is_some_and(|executor| executor.nodes("params").len() > 1)
+    let executor = made
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|executor| is_function(*executor));
+    name_of(made.node("callee")).as_deref() == Some("Promise")
+        && executor.is_some_and(|executor| executor.nodes("params").len() > 1)
 }
 
 impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
     pub fn new(source: &'c str, scopes: &'c Scopes<'a, 'v>, types: &'c RefCell<Types>, map: &'c str) -> Self {
-        Failures { source, scopes, types, map, seen: HashSet::new() }
+        Failures {
+            source,
+            scopes,
+            types,
+            map,
+            seen: HashSet::new(),
+        }
     }
 
     fn is_stored_read(&self, value: Node) -> bool {
-        static_method(unwrap_expression(value))
-            .is_some_and(|(name, receiver)| name == "get" && source_of(self.source, unwrap_expression(receiver)) == self.map)
+        static_method(unwrap_expression(value)).is_some_and(|(name, receiver)| {
+            name == "get" && source_of(self.source, unwrap_expression(receiver)) == self.map
+        })
     }
 
     fn attempts(&self, name: Node<'v>) -> Vec<Node<'v>> {
         let Some(variable) = self.scopes.variable_named(name) else {
             return Vec::new();
         };
-        let written = self.scopes.references(variable).into_iter().filter_map(|reference| assigned_value(reference.identifier));
+        let written = self
+            .scopes
+            .references(variable)
+            .into_iter()
+            .filter_map(|reference| assigned_value(reference.identifier));
         written.filter(|value| !self.is_stored_read(*value)).collect()
     }
 
@@ -105,7 +134,10 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         let Some(kind) = types.type_at_handle(&handle) else {
             return true;
         };
-        let open = types.parts(&kind).iter().any(|part| part.flags & (type_flags::ANY_OR_UNKNOWN | type_flags::INSTANTIABLE) != 0);
+        let open = types
+            .parts(&kind)
+            .iter()
+            .any(|part| part.flags & (type_flags::ANY_OR_UNKNOWN | type_flags::INSTANTIABLE) != 0);
         open || types.is_thenable_at(&handle)
     }
 
@@ -115,18 +147,34 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
 
     pub fn holds_promise(&self, value: Node<'v>) -> bool {
         let stored = unwrap_expression(value);
-        let attempts = if stored.is("Identifier") { self.attempts(stored) } else { Vec::new() };
-        std::iter::once(value).chain(attempts).any(|node| self.is_thenable(node))
+        let attempts = if stored.is("Identifier") {
+            self.attempts(stored)
+        } else {
+            Vec::new()
+        };
+        std::iter::once(value)
+            .chain(attempts)
+            .any(|node| self.is_thenable(node))
     }
 
     fn named_function(&self, callee: Node<'v>) -> Option<Node<'v>> {
-        let definition = self.scopes.defs(self.scopes.variable_named(callee)?).into_iter().next()?;
+        let definition = self
+            .scopes
+            .defs(self.scopes.variable_named(callee)?)
+            .into_iter()
+            .next()?;
         if definition.kind == DefKind::FunctionName && is_function(definition.node) {
             return Some(definition.node);
         }
         let constant = definition.kind == DefKind::Variable
-            && definition.node.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
-        definition.node.node("init").filter(|init| constant && is_function(*init))
+            && definition
+                .node
+                .parent()
+                .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+        definition
+            .node
+            .node("init")
+            .filter(|init| constant && is_function(*init))
     }
 
     fn called_function(&self, call: Node<'v>) -> Option<Node<'v>> {
@@ -134,7 +182,11 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         if is_function(callee) {
             return Some(callee);
         }
-        if callee.is("Identifier") { self.named_function(callee) } else { member_function(call) }
+        if callee.is("Identifier") {
+            self.named_function(callee)
+        } else {
+            member_function(call)
+        }
     }
 
     fn function_can_fail(&mut self, function: Node<'v>) -> bool {
@@ -145,7 +197,9 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         let fails = open.iter().any(|node| match node.kind() {
             "ThrowStatement" => true,
             "ForOfStatement" => node.flag("await"),
-            "AwaitExpression" => node.node("argument").is_some_and(|argument| self.awaited_can_reject(argument)),
+            "AwaitExpression" => node
+                .node("argument")
+                .is_some_and(|argument| self.awaited_can_reject(argument)),
             _ => false,
         });
         fails
@@ -158,7 +212,9 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         let Some(list) = list.filter(|list| list.is("ArrayExpression")) else {
             return true;
         };
-        list.nodes("elements").into_iter().any(|element| self.awaited_can_reject(element))
+        list.nodes("elements")
+            .into_iter()
+            .any(|element| self.awaited_can_reject(element))
     }
 
     fn chained_can_reject(&mut self, call: Node<'v>, unknown: bool) -> Option<bool> {
@@ -201,7 +257,10 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         if attempts.is_empty() {
             return unknown;
         }
-        let values: Vec<Node> = attempts.into_iter().filter(|value| !self.seen.contains(&value.index)).collect();
+        let values: Vec<Node> = attempts
+            .into_iter()
+            .filter(|value| !self.seen.contains(&value.index))
+            .collect();
         self.seen.extend(values.iter().map(|value| value.index));
         values.into_iter().any(|value| self.can_reject(value, false))
     }
@@ -209,7 +268,10 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
     fn can_reject(&mut self, written: Node<'v>, unknown: bool) -> bool {
         let value = unwrap_expression(written);
         let mut either = |first: &str, second: &str| {
-            [first, second].into_iter().filter_map(|key| value.node(key)).any(|part| self.can_reject(part, unknown))
+            [first, second]
+                .into_iter()
+                .filter_map(|key| value.node(key))
+                .any(|part| self.can_reject(part, unknown))
         };
         match value.kind() {
             "LogicalExpression" => either("left", "right"),

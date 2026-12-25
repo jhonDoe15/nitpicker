@@ -1,8 +1,8 @@
 //! `Report.java`: the rows of one module's `effects.json`, with the same members in the same order, after the header
 //! every engine output starts with and the class files handed back.
 use super::flow::method::MethodFlow;
-use crate::engine::report;
 use super::flow::origins::{self, Origins};
+use crate::engine::report;
 use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
 use std::fmt::Write;
@@ -28,7 +28,9 @@ pub struct Report {
 /// The outermost class of a class name.
 fn top_level(internal_name: &str) -> &str {
     let from = internal_name.rfind('/').map_or(0, |slash| slash + 1);
-    internal_name[from..].find('$').map_or(internal_name, |dollar| &internal_name[..from + dollar])
+    internal_name[from..]
+        .find('$')
+        .map_or(internal_name, |dollar| &internal_name[..from + dollar])
 }
 
 /// The first line of the statement around a node: the smallest line among the values the node takes, when it is
@@ -49,7 +51,9 @@ fn first_line(flow: &MethodFlow, index: usize, line: i32) -> i32 {
             first = own;
         }
         if at == index || !origins::is_load(flow, at) {
-            flow.operands(at).iter().for_each(|operand| queue.extend(origins.sources(Some(operand))));
+            flow.operands(at)
+                .iter()
+                .for_each(|operand| queue.extend(origins.sources(Some(operand))));
         }
     }
     first
@@ -124,29 +128,45 @@ impl Report {
     /// Whether a rule has a finding on the line of a node.
     pub fn reported(&self, rule: &str, flow: &MethodFlow, index: usize) -> bool {
         let class_name = top_level(flow.owner_name()).replace('/', ".");
-        let place = [("rule", Value::from(rule)), ("className", class_name.into()), ("line", flow.line(index).into())];
-        self.violations.iter().any(|entry| place.iter().all(|member| entry.contains(member)))
+        let place = [
+            ("rule", Value::from(rule)),
+            ("className", class_name.into()),
+            ("line", flow.line(index).into()),
+        ];
+        self.violations
+            .iter()
+            .any(|entry| place.iter().all(|member| entry.contains(member)))
     }
 
     /// A call a rule looked at: `owned` when the rule reports such calls, exempt otherwise.
     pub fn cover(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, kind: &str, form: &str, owned: bool) {
-        self.fact(rule, flow, index, vec![
-            ("kind", kind.into()),
-            ("form", form.into()),
-            ("verdict", if owned { "owned" } else { "exempt" }.into()),
-        ]);
+        self.fact(
+            rule,
+            flow,
+            index,
+            vec![
+                ("kind", kind.into()),
+                ("form", form.into()),
+                ("verdict", if owned { "owned" } else { "exempt" }.into()),
+            ],
+        );
     }
 
     pub fn cover_quiet(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, form: &str, open: &[String]) {
         if open.is_empty() {
             return self.cover(rule, flow, index, "none", form, false);
         }
-        self.fact(rule, flow, index, vec![
-            ("kind", "none".into()),
-            ("form", form.into()),
-            ("verdict", "unsettled".into()),
-            ("bodies", open.into()),
-        ]);
+        self.fact(
+            rule,
+            flow,
+            index,
+            vec![
+                ("kind", "none".into()),
+                ("form", form.into()),
+                ("verdict", "unsettled".into()),
+                ("bodies", open.into()),
+            ],
+        );
     }
 
     fn fact(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, answer: Row) {
@@ -169,11 +189,18 @@ impl Report {
     }
 
     pub fn to_json(&self) -> String {
-        let hand_backs = self.unread.iter().map(|file| report::fact_hand_back(file, report::Reason::Unparsed, Some(UNREAD))).collect();
+        let hand_backs = self
+            .unread
+            .iter()
+            .map(|file| report::fact_hand_back(file, report::Reason::Unparsed, Some(UNREAD)))
+            .collect();
         let header = report::facts("effects", hand_backs, Value::Null).to_string();
         let mut out = format!(
             "{},\"classes\":{},\"skipped\":{},\"unreadableLibraries\":{}",
-            &header[..header.len() - 1], self.classes, self.skipped, self.unreadable_libraries
+            &header[..header.len() - 1],
+            self.classes,
+            self.skipped,
+            self.unreadable_libraries
         );
         for (key, members) in &self.notes {
             write!(out, ",\"{key}\":").expect("writing to a string");

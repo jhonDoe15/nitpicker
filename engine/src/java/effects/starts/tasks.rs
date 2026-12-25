@@ -14,22 +14,37 @@ use std::rc::Rc;
 
 const STAGE: &str = "java/util/concurrent/CompletionStage";
 const EXECUTOR: &str = "java/util/concurrent/Executor";
-const RUNNING: &[&str] = &[EXECUTOR, "org/springframework/scheduling/TaskScheduler", "java/util/Timer"];
+const RUNNING: &[&str] = &[
+    EXECUTOR,
+    "org/springframework/scheduling/TaskScheduler",
+    "java/util/Timer",
+];
 const SYNCHRONOUS: &str = "org/springframework/core/task/SyncTaskExecutor";
 const EXECUTORS: Calls = &[
     (EXECUTOR, &["execute"]),
     ("java/util/concurrent/ExecutorService", &["submit"]),
-    ("org/springframework/core/task/AsyncTaskExecutor", &["submit", "submitCompletable", "submitListenable"]),
+    (
+        "org/springframework/core/task/AsyncTaskExecutor",
+        &["submit", "submitCompletable", "submitListenable"],
+    ),
     ("java/util/concurrent/CompletionService", &["submit"]),
     ("java/util/concurrent/ForkJoinTask", &["fork"]),
 ];
 const SCHEDULERS: Calls = &[
-    ("java/util/concurrent/ScheduledExecutorService", &["schedule", "scheduleAtFixedRate", "scheduleWithFixedDelay"]),
+    (
+        "java/util/concurrent/ScheduledExecutorService",
+        &["schedule", "scheduleAtFixedRate", "scheduleWithFixedDelay"],
+    ),
     ("java/util/Timer", &["schedule", "scheduleAtFixedRate"]),
-    ("org/springframework/scheduling/TaskScheduler", &["schedule", "scheduleAtFixedRate", "scheduleWithFixedDelay"]),
+    (
+        "org/springframework/scheduling/TaskScheduler",
+        &["schedule", "scheduleAtFixedRate", "scheduleWithFixedDelay"],
+    ),
 ];
-const THREADS: Calls =
-    &[("java/lang/Thread", &["start", "startVirtualThread"]), ("java/lang/Thread$Builder", &["start"])];
+const THREADS: Calls = &[
+    ("java/lang/Thread", &["start", "startVirtualThread"]),
+    ("java/lang/Thread$Builder", &["start"]),
+];
 
 /// How the call starts work, `None` when it is no start of the JDK's or a task type's.
 pub(super) fn via(program: &Program, call: &Member) -> Option<&'static str> {
@@ -51,9 +66,12 @@ fn named(flow: &MethodFlow, value: Option<Sources<'_>>) -> String {
     let read = |source: &u32| {
         let source = *source as usize;
         if flow.is(source, GETFIELD) || flow.is(source, GETSTATIC) {
-            return flow.field(source).map(|field| format!("{}.{}", simple(&field.owner), field.name));
+            return flow
+                .field(source)
+                .map(|field| format!("{}.{}", simple(&field.owner), field.name));
         }
-        flow.call(source).map(|call| format!("{}.{}()", simple(&call.owner), call.name))
+        flow.call(source)
+            .map(|call| format!("{}.{}()", simple(&call.owner), call.name))
     };
     identity.terminals.items().iter().find_map(read).unwrap_or_default()
 }
@@ -74,10 +92,13 @@ fn runner<'f>(flow: &'f MethodFlow, at: usize, call: &Member) -> (Option<usize>,
 /// The class of the object a value is, when the method makes it.
 fn new_class(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
     let terminals = Origins::new(flow).identity(value).terminals;
-    terminals.items().iter().find_map(|at| match &flow.insn(*at as usize)?.operand {
-        Operand::Type(desc) if flow.is(*at as usize, NEW) => Some(desc.to_string()),
-        _ => None,
-    })
+    terminals
+        .items()
+        .iter()
+        .find_map(|at| match &flow.insn(*at as usize)?.operand {
+            Operand::Type(desc) if flow.is(*at as usize, NEW) => Some(desc.to_string()),
+            _ => None,
+        })
 }
 
 /// The constructor call of the object the node at `at` is called on.
@@ -96,7 +117,9 @@ fn taken(program: &Program, flow: &Rc<MethodFlow>, at: usize, executor: Option<u
     if flow.call(at).is_none() {
         return Vec::new();
     }
-    let thread = flow.call(at).is_some_and(|call| &*call.name == "start" && &*call.desc == "()V");
+    let thread = flow
+        .call(at)
+        .is_some_and(|call| &*call.name == "start" && &*call.desc == "()V");
     let consumer = if thread { constructed(flow, at) } else { Some(at) };
     let mut tasks = Vec::new();
     let mine = |lambda: &&crate::java::effects::flow::lambdas::Use| {
@@ -109,9 +132,17 @@ fn taken(program: &Program, flow: &Rc<MethodFlow>, at: usize, executor: Option<u
         tasks.extend(reference.map(|target| program::key(&target.owner, &target.name, &target.desc)));
     }
     if tasks.is_empty() {
-        let object = if thread { flow.receiver(at) } else { flow.argument(at, 0) };
+        let object = if thread {
+            flow.receiver(at)
+        } else {
+            flow.argument(at, 0)
+        };
         let runs = |class: String| {
-            let of = |name: &str| program.declaration(&class, name, "()V").map(|_| program::key(&class, name, "()V"));
+            let of = |name: &str| {
+                program
+                    .declaration(&class, name, "()V")
+                    .map(|_| program::key(&class, name, "()V"))
+            };
             of("run").or_else(|| of("compute"))
         };
         tasks.extend(new_class(flow, object).and_then(runs));
@@ -131,8 +162,14 @@ pub fn direct(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Start
     let synchronous = handles::holds_made(program, flow, value, Made::Synchronous);
     let runs = RUNNING.iter().any(|kind| program.index.is_subtype(&target.owner, kind));
     let pool = match value {
-        _ if via == "thread" => Pool { size: Size::Open, ..Pool::default() },
-        None if target.name.ends_with("Async") => Pool { id: "common".to_string(), size: Size::Unknown },
+        _ if via == "thread" => Pool {
+            size: Size::Open,
+            ..Pool::default()
+        },
+        None if target.name.ends_with("Async") => Pool {
+            id: "common".to_string(),
+            size: Size::Unknown,
+        },
         Some(value) if position.is_some() || runs => pools.of(program, flow, Some(value)),
         _ => Pool::default(),
     };
@@ -149,6 +186,11 @@ pub fn direct(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Start
     if tasks.is_empty() {
         tasks.push(String::new());
     }
-    let start = |task| Start { returned, waited, pool: pool.clone(), ..Start::new(via, executor.clone(), task) };
+    let start = |task| Start {
+        returned,
+        waited,
+        pool: pool.clone(),
+        ..Start::new(via, executor.clone(), task)
+    };
     Some(tasks.into_iter().map(start).collect())
 }

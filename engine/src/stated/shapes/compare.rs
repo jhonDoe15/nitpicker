@@ -67,6 +67,8 @@ impl Sides<'_, '_> {
 
     pub fn fields(&self, inferred: &[Field], written: &[Field]) -> bool {
         inferred.len() == written.len()
-            && inferred.iter().all(|field| written.iter().any(|other| self.field(field, other)))
+            && inferred
+                .iter()
+                .all(|field| written.iter().any(|other| self.field(field, other)))
     }
 }

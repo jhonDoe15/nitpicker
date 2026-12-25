@@ -1,6 +1,8 @@
 //! `no-loaded-rows-saved-back`: loading query rows only to change or delete every one of them the same way.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::query_rows::calls::{MIKRO_ORM, QueryScope, SEQUELIZE, TYPEORM, is_query_result, query_scope};
+use crate::typescript::rules::query_rows::calls::{
+    MIKRO_ORM, QueryScope, SEQUELIZE, TYPEORM, is_query_result, query_scope,
+};
 use crate::typescript::rules::query_rows::loaded::{is_projection, loaded_rows};
 use crate::typescript::rules::query_rows::writes::{Rows, UPDATE};
 use crate::typescript::rules::typed::rows::{HookIndex, HookStatus};
@@ -19,12 +21,17 @@ fn is_hook_free(scope: &QueryScope, status: HookStatus) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if types.borrow().refused.is_some() {
         return;
     }
     let scope = query_scope(view.program());
-    let rows = Rows { scopes, source: context.file.text };
+    let rows = Rows {
+        scopes,
+        source: context.file.text,
+    };
     let mut index: HookIndex = types.borrow_mut().take_store();
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("AwaitExpression")) {
@@ -33,11 +40,15 @@ pub fn check(context: &mut Context) {
         }
         let query = node.node("argument").filter(|query| query.is("CallExpression"));
         let loaded = loaded_rows(scopes, node);
-        let (Some(loaded), Some(query)) = (loaded, query) else { continue };
+        let (Some(loaded), Some(query)) = (loaded, query) else {
+            continue;
+        };
         if is_projection(query) {
             continue;
         }
-        let Some(shape) = rows.write_shape(&loaded, query) else { continue };
+        let Some(shape) = rows.write_shape(&loaded, query) else {
+            continue;
+        };
         let status = types.borrow_mut().hook_status(node.start(), node.end(), &mut index);
         if types.borrow().refused.is_some() {
             break;
@@ -53,6 +64,11 @@ pub fn check(context: &mut Context) {
     }
     for shape in found {
         let text = if shape.shape == UPDATE { UPDATED } else { DELETED };
-        context.report_range(RULE, shape.node.start(), Some(shape.node.end()), format!("{text} {EXCEPTION}"));
+        context.report_range(
+            RULE,
+            shape.node.start(),
+            Some(shape.node.end()),
+            format!("{text} {EXCEPTION}"),
+        );
     }
 }

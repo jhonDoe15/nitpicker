@@ -30,9 +30,7 @@ pub fn check(doc: &Doc, report: &mut Report) {
         }
     }
     empty_line_before_tags(doc, report);
-    if ORDER_TARGETS.contains(&doc.declaration.kind())
-        && super::comment_on_declaration(doc.declaration)
-    {
+    if ORDER_TARGETS.contains(&doc.declaration.kind()) && super::comment_on_declaration(doc.declaration) {
         let mut highest = 0;
         for tag in doc.block_tags() {
             let Some(rank) = ORDER.iter().position(|name| *name == tag_name(tag)) else {
@@ -59,22 +57,14 @@ fn description_empty(tag: &JNode) -> bool {
 
 fn empty_line_before_tags(doc: &Doc, report: &mut Report) {
     let children = &doc.root.children;
-    let Some(at) = children
-        .iter()
-        .position(|node| node.kind == "JAVADOC_BLOCK_TAG")
-    else {
+    let Some(at) = children.iter().position(|node| node.kind == "JAVADOC_BLOCK_TAG") else {
         return;
     };
     let before = &children[..at];
     let newlines = before.iter().filter(|node| node.kind == "NEWLINE").count();
     let mut reversed = before.iter().rev().peekable();
-    while reversed
-        .next_if(|node| node.kind == "TEXT" && blank(node))
-        .is_some()
-    {}
-    let asterisk = reversed
-        .next_if(|node| node.kind == "LEADING_ASTERISK")
-        .is_some();
+    while reversed.next_if(|node| node.kind == "TEXT" && blank(node)).is_some() {}
+    let asterisk = reversed.next_if(|node| node.kind == "LEADING_ASTERISK").is_some();
     let empty_before = match reversed.next() {
         Some(node) if node.kind == "NEWLINE" => {
             let line: Vec<&JNode> = reversed.take_while(|node| node.kind != "NEWLINE").collect();
@@ -92,11 +82,6 @@ fn empty_line_before_tags(doc: &Doc, report: &mut Report) {
             "Javadoc tag '@{}' should be preceded with an empty line.",
             tag_name(tag)
         );
-        report.at(
-            tag.line,
-            None,
-            &source("RequireEmptyLineBeforeBlockTagGroup"),
-            text,
-        );
+        report.at(tag.line, None, &source("RequireEmptyLineBeforeBlockTagGroup"), text);
     }
 }

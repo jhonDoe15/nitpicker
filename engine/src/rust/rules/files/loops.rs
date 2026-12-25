@@ -51,9 +51,18 @@ fn walked(view: &View, closure: u32) -> Option<u32> {
     let over = receiver(view, call)?;
     let each = PER_ELEMENT.contains(&name) || CONSUMERS.contains(&name);
     let text = view.text(over);
-    let many = [".iter()", ".iter_mut()", ".into_iter()", ".lines()", ".chars()", ".keys()", ".values()", ".."]
-        .iter()
-        .any(|source| text.contains(source));
+    let many = [
+        ".iter()",
+        ".iter_mut()",
+        ".into_iter()",
+        ".lines()",
+        ".chars()",
+        ".keys()",
+        ".values()",
+        "..",
+    ]
+    .iter()
+    .any(|source| text.contains(source));
     (each && many).then_some(over)
 }
 
@@ -67,15 +76,31 @@ fn over(view: &View, around: u32) -> Option<u32> {
 }
 
 fn jump_on_success(view: &View, matched: u32) -> Option<&'static str> {
-    let parent = view.parent(matched).filter(|parent| view.kind(*parent) == "match_expression")?;
+    let parent = view
+        .parent(matched)
+        .filter(|parent| view.kind(*parent) == "match_expression")?;
     view.field(parent, "value").filter(|value| *value == matched)?;
     let mut arms = view.below(parent).filter(|node| view.kind(*node) == "match_arm");
-    let success = arms.find(|arm| view.field(*arm, "pattern").is_some_and(|at| view.text(at).starts_with("Ok(")))?;
+    let success = arms.find(|arm| {
+        view.field(*arm, "pattern")
+            .is_some_and(|at| view.text(at).starts_with("Ok("))
+    })?;
     let value = view.field(success, "value")?;
-    let last = view.children(value).last().copied().filter(|_| view.kind(value) == "block").unwrap_or(value);
-    let inner = view.children(last).first().copied().filter(|_| view.kind(last) == "expression_statement");
+    let last = view
+        .children(value)
+        .last()
+        .copied()
+        .filter(|_| view.kind(value) == "block")
+        .unwrap_or(value);
+    let inner = view
+        .children(last)
+        .first()
+        .copied()
+        .filter(|_| view.kind(last) == "expression_statement");
     let kind = view.kind(inner.unwrap_or(last));
-    ["return_expression", "break_expression"].into_iter().find(|jump| kind == *jump)
+    ["return_expression", "break_expression"]
+        .into_iter()
+        .find(|jump| kind == *jump)
 }
 
 pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
@@ -86,7 +111,9 @@ pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
         if view.kind(outer) == "function_item" || born.is_some_and(|born| view.below(outer).contains(&born)) {
             break;
         }
-        left = left.or_else(|| jump_after(view, at)).or_else(|| jump_on_success(view, at));
+        left = left
+            .or_else(|| jump_after(view, at))
+            .or_else(|| jump_on_success(view, at));
         let turns = match view.kind(outer) {
             "while_expression" | "loop_expression" => true,
             "for_expression" => {
@@ -96,7 +123,10 @@ pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
             "closure_expression" => walked(view, outer).is_some_and(|walked| !fixed(view, walked)),
             _ => false,
         };
-        let looping = matches!(view.kind(outer), "while_expression" | "loop_expression" | "for_expression");
+        let looping = matches!(
+            view.kind(outer),
+            "while_expression" | "loop_expression" | "for_expression"
+        );
         match left.filter(|_| looping) {
             Some("return_expression") => break,
             Some(_) => left = None,
@@ -129,7 +159,9 @@ fn live(context: &Context, source: u32, seen: &mut HashSet<u32>) -> bool {
             if view.kind(node) == "field_expression" {
                 return field_type(view, node).is_some_and(says_live);
             }
-            let Some(binding) = context.bindings.resolve(node) else { return false };
+            let Some(binding) = context.bindings.resolve(node) else {
+                return false;
+            };
             if !seen.insert(binding.node) {
                 return false;
             }
@@ -165,7 +197,10 @@ pub fn waits(context: &Context, loops: &[u32]) -> bool {
     loops.iter().any(|around| {
         over(view, *around).is_some_and(|source| live(context, source, &mut HashSet::new()))
             || view.below(*around).any(|node| match view.kind(node) {
-                "await_expression" => view.children(node).first().is_some_and(|inner| !for_the_file(context, *inner)),
+                "await_expression" => view
+                    .children(node)
+                    .first()
+                    .is_some_and(|inner| !for_the_file(context, *inner)),
                 "call_expression" => waiting_call(context, node),
                 _ => false,
             })
@@ -174,8 +209,13 @@ pub fn waits(context: &Context, loops: &[u32]) -> bool {
 
 fn seeks_within(context: &Context, call: u32, key: &Key) -> bool {
     let view = context.view;
-    let lent = context.arguments(call).into_iter().any(|one| context.subject(one).is_some_and(|one| one.key == *key));
-    let Some(name) = callee(view, call).filter(|_| lent) else { return false };
+    let lent = context
+        .arguments(call)
+        .into_iter()
+        .any(|one| context.subject(one).is_some_and(|one| one.key == *key));
+    let Some(name) = callee(view, call).filter(|_| lent) else {
+        return false;
+    };
     view.all().any(|node| {
         view.kind(node) == "function_item"
             && view.field(node, "name").is_some_and(|other| view.text(other) == name)
@@ -191,14 +231,19 @@ pub fn placed_on_purpose(context: &Context, loops: &[u32], key: &Key) -> bool {
         view.below(around).any(|node| {
             view.kind(node) == "call_expression"
                 && callee(view, node).is_some_and(|name| names.contains(&name))
-                && receiver(view, node).and_then(|on| context.subject(on)).is_some_and(|on| on.key == *key)
+                && receiver(view, node)
+                    .and_then(|on| context.subject(on))
+                    .is_some_and(|on| on.key == *key)
         })
     };
     let helper_seeks = |around: u32| {
-        view.below(around).any(|node| view.kind(node) == "call_expression" && seeks_within(context, node, key))
+        view.below(around)
+            .any(|node| view.kind(node) == "call_expression" && seeks_within(context, node, key))
     };
     loops.first().is_some_and(|inner| on_it(*inner, PERSISTS))
-        || loops.iter().any(|around| on_it(*around, SEEKS) || helper_seeks(*around))
+        || loops
+            .iter()
+            .any(|around| on_it(*around, SEEKS) || helper_seeks(*around))
 }
 
 pub fn persists(context: &Context, body: u32, key: &Key) -> bool {
@@ -206,6 +251,8 @@ pub fn persists(context: &Context, body: u32, key: &Key) -> bool {
     view.below(body).any(|node| {
         view.kind(node) == "call_expression"
             && callee(view, node).is_some_and(|name| PERSISTS.contains(&name) || SEEKS.contains(&name))
-            && receiver(view, node).and_then(|on| context.subject(on)).is_some_and(|on| on.key == *key)
+            && receiver(view, node)
+                .and_then(|on| context.subject(on))
+                .is_some_and(|on| on.key == *key)
     })
 }

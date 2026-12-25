@@ -29,12 +29,21 @@ fn json(path: &Path) -> Option<Value> {
 }
 
 fn keys(manifest: &Value, field: &str) -> BTreeSet<String> {
-    manifest[field].as_object().into_iter().flatten().map(|(name, _)| name.clone()).collect()
+    manifest[field]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 fn inside(dir: &str, path: &str) -> String {
     let path = path.trim_start_matches("./");
-    if dir.is_empty() { path.to_string() } else { format!("{dir}/{path}") }
+    if dir.is_empty() {
+        path.to_string()
+    } else {
+        format!("{dir}/{path}")
+    }
 }
 
 const BUILTINS: &[&str] = &[
@@ -84,7 +93,10 @@ const BUILTINS: &[&str] = &[
 
 fn package_name(specifier: &str) -> &str {
     let scoped = usize::from(specifier.starts_with('@'));
-    specifier.match_indices('/').nth(scoped).map_or(specifier, |(at, _)| &specifier[..at])
+    specifier
+        .match_indices('/')
+        .nth(scoped)
+        .map_or(specifier, |(at, _)| &specifier[..at])
 }
 
 fn entries(dir: &str, manifest: &Value) -> Vec<String> {
@@ -118,7 +130,13 @@ fn cargo(project: &Path, dir: &str) -> Option<Module> {
     let manifest: toml::Table = text.parse().ok()?;
     let name = manifest.get("package")?.get("name")?.as_str()?.to_string();
     let listed = |field: &str| -> BTreeSet<String> {
-        manifest.get(field).and_then(toml::Value::as_table).into_iter().flatten().map(|(key, _)| key.clone()).collect()
+        manifest
+            .get(field)
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flatten()
+            .map(|(key, _)| key.clone())
+            .collect()
     };
     Some(Module {
         name,
@@ -140,13 +158,21 @@ impl Modules {
         for file in files {
             if file.ends_with(".java") {
                 let dir = java(file).unwrap_or_default();
-                found.entry(dir.clone()).or_insert_with(|| Module { name: dir.clone(), dir, ..Module::default() });
+                found.entry(dir.clone()).or_insert_with(|| Module {
+                    name: dir.clone(),
+                    dir,
+                    ..Module::default()
+                });
                 continue;
             }
             let rust = file.ends_with(".rs");
             let mut dir = folder(file);
             loop {
-                let read = if rust { cargo(project, dir) } else { package(project, dir) };
+                let read = if rust {
+                    cargo(project, dir)
+                } else {
+                    package(project, dir)
+                };
                 if let Some(module) = read {
                     found.entry(module.dir.clone()).or_insert(module);
                     break;

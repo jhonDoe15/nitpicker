@@ -32,7 +32,9 @@ fn is_plain_member(callee: Node, name: &str) -> bool {
     callee.is("MemberExpression")
         && !callee.flag("computed")
         && !callee.flag("optional")
-        && callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().is_some_and(|found| found == name))
+        && callee
+            .node("property")
+            .is_some_and(|property| property.is("Identifier") && property.name().is_some_and(|found| found == name))
 }
 
 fn is_inside_chain(call: Node) -> bool {
@@ -53,8 +55,12 @@ fn is_inside_chain(call: Node) -> bool {
 }
 
 fn reduce_call_of(callback: Node) -> Option<Node> {
-    let call = callback.parent().filter(|call| call.is("CallExpression") && call.list("arguments").first() == Some(&Some(callback)))?;
-    let plain = call.node("callee").is_some_and(|callee| is_plain_member(callee, "reduce"));
+    let call = callback
+        .parent()
+        .filter(|call| call.is("CallExpression") && call.list("arguments").first() == Some(&Some(callback)))?;
+    let plain = call
+        .node("callee")
+        .is_some_and(|callee| is_plain_member(callee, "reduce"));
     (plain && !call.flag("optional") && call.node("typeArguments").is_none() && !is_inside_chain(call)).then_some(call)
 }
 
@@ -65,24 +71,32 @@ fn sole_returned_value(callback: Node) -> Option<Node> {
         return Some(body);
     }
     let statements = body.list("body");
-    let [Some(only)] = statements.as_slice() else { return None };
+    let [Some(only)] = statements.as_slice() else {
+        return None;
+    };
     only.is("ReturnStatement").then(|| only.node("argument")).flatten()
 }
 
 fn nearest_non_arrow_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor) && !ancestor.is("ArrowFunctionExpression"))
+    node.ancestors()
+        .find(|ancestor| is_function(*ancestor) && !ancestor.is("ArrowFunctionExpression"))
 }
 
 fn has_own_arguments(scopes: &Scopes, callback: Node) -> bool {
     let body = callback.node("body");
     let in_body = |found: Node| body.is_some_and(|body| body.contains(found));
     callback.is("FunctionExpression")
-        && scopes.through("arguments").into_iter().any(|found| in_body(found) && nearest_non_arrow_function(found) == Some(callback))
+        && scopes
+            .through("arguments")
+            .into_iter()
+            .any(|found| in_body(found) && nearest_non_arrow_function(found) == Some(callback))
 }
 
 fn is_plain_callback(scopes: &Scopes, callback: Node) -> bool {
     let parameters = callback.list("params");
-    let Some(Some(first)) = parameters.first() else { return false };
+    let Some(Some(first)) = parameters.first() else {
+        return false;
+    };
     !callback.flag("async")
         && !callback.flag("generator")
         && callback.node("typeParameters").is_none()
@@ -91,13 +105,18 @@ fn is_plain_callback(scopes: &Scopes, callback: Node) -> bool {
         && first.is("Identifier")
         && first.node("typeAnnotation").is_none()
         && !first.flag("optional")
-        && parameters.iter().skip(1).all(|parameter| parameter.is_some_and(|parameter| !parameter.is("RestElement")))
+        && parameters
+            .iter()
+            .skip(1)
+            .all(|parameter| parameter.is_some_and(|parameter| !parameter.is("RestElement")))
         && !has_own_arguments(scopes, callback)
 }
 
 fn parenthesized_range(context: &Context, node: Node) -> (u32, u32) {
     let mut range = (node.start(), node.end());
-    while let (Some((open, '(')), Some((close, ')'))) = (token_char_before(context, range.0), token_char_after(context, range.1)) {
+    while let (Some((open, '(')), Some((close, ')'))) =
+        (token_char_before(context, range.0), token_char_after(context, range.1))
+    {
         range = (open, close + 1);
     }
     range
@@ -106,7 +125,11 @@ fn parenthesized_range(context: &Context, node: Node) -> (u32, u32) {
 /// `expressionText`: a sequence keeps parentheses around it.
 pub fn expression_text(context: &Context, node: Node) -> String {
     let text = text_of(context, node);
-    if node.is("SequenceExpression") { format!("({text})") } else { text.to_string() }
+    if node.is("SequenceExpression") {
+        format!("({text})")
+    } else {
+        text.to_string()
+    }
 }
 
 impl<'s> Facts<'_, '_, 's> {
@@ -120,7 +143,9 @@ impl<'s> Facts<'_, '_, 's> {
         let seed = arguments.get(1).copied().flatten();
         let empty_seed = seed.is_some_and(|seed| seed.is("ArrayExpression") && seed.list("elements").is_empty());
         let references = self.scopes.references(symbol);
-        let [reference] = references.as_slice() else { return None };
+        let [reference] = references.as_slice() else {
+            return None;
+        };
         if arguments.len() != 2
             || !empty_seed
             || !is_plain_callback(self.scopes, callback)
@@ -130,17 +155,33 @@ impl<'s> Facts<'_, '_, 's> {
             return None;
         }
         let in_arrow_body = callback.node("body") == Some(result);
-        let result_range = if in_arrow_body { parenthesized_range(self.context, result) } else { (result.start(), result.end()) };
-        Some(Site { call, callee, callback, accumulator: reference.identifier, result, result_range, in_arrow_body })
+        let result_range = if in_arrow_body {
+            parenthesized_range(self.context, result)
+        } else {
+            (result.start(), result.end())
+        };
+        Some(Site {
+            call,
+            callee,
+            callback,
+            accumulator: reference.identifier,
+            result,
+            result_range,
+            in_arrow_body,
+        })
     }
 
     /// The fix of a `concat` onto the accumulator of the `reduce` whose callback is `callback`.
     pub fn concat_reduce_fix(&self, callback: Node<'s>) -> Option<Edit> {
         let site = self.reduce_site(callback)?;
         let result = site.result;
-        let callee = result.node("callee").filter(|callee| result.is("CallExpression") && is_plain_member(*callee, "concat"))?;
+        let callee = result
+            .node("callee")
+            .filter(|callee| result.is("CallExpression") && is_plain_member(*callee, "concat"))?;
         let arguments = result.list("arguments");
-        let [Some(argument)] = arguments.as_slice() else { return None };
+        let [Some(argument)] = arguments.as_slice() else {
+            return None;
+        };
         let only_concat = !result.flag("optional")
             && result.node("typeArguments").is_none()
             && callee.node("object") == Some(site.accumulator)
@@ -153,14 +194,25 @@ impl<'s> Facts<'_, '_, 's> {
             return None;
         }
         let text = expression_text(self.context, *argument);
-        let text = if site.in_arrow_body && text.starts_with('{') { format!("({text})") } else { text };
-        Some(Edit::replace(site.call.start(), site.call.end(), self.rewritten_call(&site, &text)?))
+        let text = if site.in_arrow_body && text.starts_with('{') {
+            format!("({text})")
+        } else {
+            text
+        };
+        Some(Edit::replace(
+            site.call.start(),
+            site.call.end(),
+            self.rewritten_call(&site, &text)?,
+        ))
     }
 
     fn rewritten_call(&self, site: &Site, result: &str) -> Option<String> {
         let source = self.context.file.text;
         let parameters = site.callback.list("params");
-        let (first, next) = (parameters.first().copied().flatten()?, parameters.get(1).copied().flatten()?);
+        let (first, next) = (
+            parameters.first().copied().flatten()?,
+            parameters.get(1).copied().flatten()?,
+        );
         let (start, end) = (site.callback.start() as usize, site.callback.end() as usize);
         let (result_start, result_end) = (site.result_range.0 as usize, site.result_range.1 as usize);
         let body = format!(
@@ -171,6 +223,9 @@ impl<'s> Facts<'_, '_, 's> {
             &source[result_end..end]
         );
         let property = site.callee.node("property")?;
-        Some(format!("{}flatMap({body})", &source[site.call.start() as usize..property.start() as usize]))
+        Some(format!(
+            "{}flatMap({body})",
+            &source[site.call.start() as usize..property.start() as usize]
+        ))
     }
 }

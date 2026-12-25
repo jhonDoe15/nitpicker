@@ -4,9 +4,9 @@ mod used;
 
 pub use sampled::{sampled, simplified};
 
+use super::formula::Bool;
 use super::formula::encode::Encoding;
 use super::formula::vectors::derived::Values;
-use super::formula::Bool;
 use super::numbers::Rational;
 use std::rc::Rc;
 
@@ -28,7 +28,10 @@ pub fn refutes(model: &Model, facts: &[Rc<Bool>], asked: &Bool) -> bool {
 pub fn meets(model: &Model, facts: &[Rc<Bool>], asked: &Bool, holds: bool) -> bool {
     let flag = |flag: usize| model.flags.get(flag).copied().unwrap_or(false);
     let mut numbers = model.numbers.clone();
-    let values = Values { numbers: &mut numbers, flag: &flag };
+    let values = Values {
+        numbers: &mut numbers,
+        flag: &flag,
+    };
     facts.iter().all(|fact| values.truth(fact) == Some(true)) && values.truth(asked) == Some(holds)
 }
 

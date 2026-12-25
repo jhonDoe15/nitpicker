@@ -57,13 +57,19 @@ struct Place {
 
 impl Place {
     fn outside(path: &str) -> Place {
-        Place { home: None, path: path.split("::").map(str::to_string).collect() }
+        Place {
+            home: None,
+            path: path.split("::").map(str::to_string).collect(),
+        }
     }
 
     fn child(&self, segment: &str) -> Place {
         let mut path = self.path.clone();
         path.push(segment.to_string());
-        Place { home: self.home.clone(), path }
+        Place {
+            home: self.home.clone(),
+            path,
+        }
     }
 
     /// The canonical path: a workspace crate's paths start with its crate name.
@@ -126,8 +132,24 @@ impl<'f> Model<'f> {
 
     fn in_package(file: &'f SourceFile, package: Option<Arc<Package>>, cache: Rc<Cache>) -> Model<'f> {
         let path = normal(Path::new(&file.path));
-        let home = package.as_ref().and_then(|found| found.home_of(&path).map(|(root, module)| (Home { package: found.clone(), root }, module)));
-        Model { file, package, home, cache, trail: RefCell::default() }
+        let home = package.as_ref().and_then(|found| {
+            found.home_of(&path).map(|(root, module)| {
+                (
+                    Home {
+                        package: found.clone(),
+                        root,
+                    },
+                    module,
+                )
+            })
+        });
+        Model {
+            file,
+            package,
+            home,
+            cache,
+            trail: RefCell::default(),
+        }
     }
 
     /// The canonical path a path node names (`tokio::sync::Mutex::lock`, `std::thread::sleep`): the node may be a
@@ -145,12 +167,17 @@ impl<'f> Model<'f> {
     /// A dependency of the file's package, by the name its code uses (`-` or `_`) or by its package name.
     pub fn dependency(&self, name: &str) -> Option<&Dependency> {
         let package = self.package.as_deref()?;
-        package.dependencies.get(&name.replace('-', "_")).or_else(|| package.dependencies.values().find(|found| found.package == name))
+        package
+            .dependencies
+            .get(&name.replace('-', "_"))
+            .or_else(|| package.dependencies.values().find(|found| found.package == name))
     }
 
     /// Whether the package names more than one dependency for `package`, such as two versions of it under two names.
     pub fn depends_on_many(&self, package: &str) -> bool {
-        self.package.as_deref().is_some_and(|found| found.dependencies.values().filter(|one| one.package == package).count() > 1)
+        self.package
+            .as_deref()
+            .is_some_and(|found| found.dependencies.values().filter(|one| one.package == package).count() > 1)
     }
 
     fn package_at(&self, here: &Position<'f>) -> Option<Arc<Package>> {
@@ -161,7 +188,8 @@ impl<'f> Model<'f> {
     }
 
     fn edition_at(&self, here: &Position<'f>) -> u16 {
-        self.package_at(here).map_or(LATEST_EDITION, |found| found.edition.parse().unwrap_or(FIRST_EDITION))
+        self.package_at(here)
+            .map_or(LATEST_EDITION, |found| found.edition.parse().unwrap_or(FIRST_EDITION))
     }
 
     /// The crate and module path of a position; `None` for a file outside every module tree.
@@ -186,14 +214,29 @@ impl<'f> Model<'f> {
     fn scope_at(&self, here: &Position<'f>) -> Option<Arc<Scope>> {
         match here {
             Position::Lexical(node) => Some(self.lexical(*node)),
-            Position::Module(home, path) if self.home.as_ref().is_some_and(|(own, module)| own.same(home) && module == path) => Some(self.lexical(self.file.tree.root_node())),
-            Position::Module(home, path) => home.package.crates.get(home.root)?.module(path).map(|module| module.scope.clone()),
+            Position::Module(home, path)
+                if self
+                    .home
+                    .as_ref()
+                    .is_some_and(|(own, module)| own.same(home) && module == path) =>
+            {
+                Some(self.lexical(self.file.tree.root_node()))
+            }
+            Position::Module(home, path) => home
+                .package
+                .crates
+                .get(home.root)?
+                .module(path)
+                .map(|module| module.scope.clone()),
         }
     }
 
     fn lexical(&self, holder: Node<'f>) -> Arc<Scope> {
         let mut known = self.cache.scopes.borrow_mut();
-        known.entry(cache_key(holder)).or_insert_with(|| Arc::new(scope::of(self.file, holder))).clone()
+        known
+            .entry(cache_key(holder))
+            .or_insert_with(|| Arc::new(scope::of(self.file, holder)))
+            .clone()
     }
 
     /// The scope a position climbs to next: the next block or module around a block; nothing past a module.
@@ -224,14 +267,20 @@ impl<'f> Model<'f> {
             return known;
         }
         let mark = self.trail.borrow_mut().enter(&key, depth);
-        let found = self.scope_at(here).map_or(Lookup::Unknown, |scope| self.in_scope_of(here, &scope, name, depth));
-        self.trail.borrow_mut().leave(&mut self.cache.lasting.borrow_mut(), key, depth, mark, &found);
+        let found = self
+            .scope_at(here)
+            .map_or(Lookup::Unknown, |scope| self.in_scope_of(here, &scope, name, depth));
+        self.trail
+            .borrow_mut()
+            .leave(&mut self.cache.lasting.borrow_mut(), key, depth, mark, &found);
         found
     }
 
     fn in_scope_of(&self, here: &Position<'f>, scope: &Scope, name: &str, depth: usize) -> Lookup {
         if scope.items.contains(name) {
-            return self.module_path(here).map_or(Lookup::Unknown, |(home, path)| Lookup::Found(Place { home: Some(home), path }.child(name)));
+            return self.module_path(here).map_or(Lookup::Unknown, |(home, path)| {
+                Lookup::Found(Place { home: Some(home), path }.child(name))
+            });
         }
         if let Some(path) = scope.imports.get(name) {
             return self.path_from(here, path, depth + 1, Some(name));
@@ -253,7 +302,9 @@ impl<'f> Model<'f> {
                 let (start, end, kind) = cache_key(*node);
                 format!("@{start}:{end}:{kind}")
             }
-            Position::Module(home, path) => format!("{}#{}#{}", home.package.directory.display(), home.root, path.join("::")),
+            Position::Module(home, path) => {
+                format!("{}#{}#{}", home.package.directory.display(), home.root, path.join("::"))
+            }
         }
     }
 
@@ -274,9 +325,14 @@ impl<'f> Model<'f> {
 
     /// A name in a glob's module: the members of a well-known prelude, or the names of a workspace module.
     fn glob(&self, here: &Position<'f>, glob: &[String], name: &str, depth: usize) -> Lookup {
-        let Some(target) = self.target(here, glob, depth) else { return Lookup::Unknown };
+        let Some(target) = self.target(here, glob, depth) else {
+            return Lookup::Unknown;
+        };
         if let Some(members) = scope::known_glob(&target.render()) {
-            return members.iter().find(|(member, _)| *member == name).map_or(Lookup::Absent, |(_, path)| Lookup::Found(Place::outside(path)));
+            return members
+                .iter()
+                .find(|(member, _)| *member == name)
+                .map_or(Lookup::Absent, |(_, path)| Lookup::Found(Place::outside(path)));
         }
         match target.home {
             Some(home) => self.in_scope(&Position::Module(home, target.path), name, depth + 1),
@@ -288,7 +344,9 @@ impl<'f> Model<'f> {
     /// code: a `use` path's first segment that no scope holds is a crate (2018 and later), and a 2015 `use` path
     /// starts at the crate root.
     fn path_from(&self, here: &Position<'f>, path: &[String], depth: usize, imported: Option<&str>) -> Lookup {
-        let Some((first, rest)) = path.split_first() else { return Lookup::Unknown };
+        let Some((first, rest)) = path.split_first() else {
+            return Lookup::Unknown;
+        };
         match first.as_str() {
             EXTERN => match rest.split_first() {
                 Some((name, rest)) => self.walk(self.external(here, name), rest, depth),
@@ -296,7 +354,9 @@ impl<'f> Model<'f> {
             },
             CRATE | SELF | SUPER => self.relative(here, path, depth),
             _ if imported == Some(first.as_str()) && rest.is_empty() => self.outside(here, first),
-            _ if imported.is_some() && self.edition_at(here) == FIRST_EDITION => self.from_root(here, first, rest, depth),
+            _ if imported.is_some() && self.edition_at(here) == FIRST_EDITION => {
+                self.from_root(here, first, rest, depth)
+            }
             _ => match self.lookup(here, first, depth + 1) {
                 Lookup::Found(base) => self.walk(base, rest, depth),
                 Lookup::Absent if imported.is_some() => self.walk(self.external(here, first), rest, depth),
@@ -324,7 +384,9 @@ impl<'f> Model<'f> {
 
     /// A path that starts with `crate`, `self` or `super` (any number of them).
     fn relative(&self, here: &Position<'f>, path: &[String], depth: usize) -> Lookup {
-        let Some((home, mut module)) = self.module_path(here) else { return Lookup::Unknown };
+        let Some((home, mut module)) = self.module_path(here) else {
+            return Lookup::Unknown;
+        };
         let mut rest = path;
         if rest.first().is_some_and(|segment| segment == CRATE) {
             module.clear();
@@ -338,7 +400,14 @@ impl<'f> Model<'f> {
             }
             rest = &rest[1..];
         }
-        self.walk(Place { home: Some(home), path: module }, rest, depth)
+        self.walk(
+            Place {
+                home: Some(home),
+                path: module,
+            },
+            rest,
+            depth,
+        )
     }
 
     /// The rest of a path from where its first segment led: through the modules of workspace crates, re-exports
@@ -346,7 +415,11 @@ impl<'f> Model<'f> {
     fn walk(&self, base: Place, rest: &[String], depth: usize) -> Lookup {
         let mut place = base;
         for segment in rest {
-            let inside = place.home.clone().map(|home| Position::Module(home, place.path.clone())).filter(|position| self.scope_at(position).is_some());
+            let inside = place
+                .home
+                .clone()
+                .map(|home| Position::Module(home, place.path.clone()))
+                .filter(|position| self.scope_at(position).is_some());
             place = match inside {
                 Some(position) => match self.in_scope(&position, segment, depth + 1) {
                     Lookup::Found(found) => found,
@@ -363,7 +436,9 @@ impl<'f> Model<'f> {
     /// of the implicit prelude.
     fn outside(&self, here: &Position<'f>, name: &str) -> Lookup {
         let package = self.package_at(here);
-        let declared = package.as_ref().is_some_and(|found| found.dependencies.contains_key(name) || (found.library && found.crate_name() == name));
+        let declared = package.as_ref().is_some_and(|found| {
+            found.dependencies.contains_key(name) || (found.library && found.crate_name() == name)
+        });
         if declared || BUILT_IN_CRATES.contains(&name) {
             return Lookup::Found(self.external(here, name));
         }
@@ -373,17 +448,38 @@ impl<'f> Model<'f> {
     /// The crate a name stands for: a path dependency's library (read as part of the workspace), the package a
     /// renamed dependency names, the package's own library, or the name as written.
     fn external(&self, here: &Position<'f>, name: &str) -> Place {
-        let named = Place { home: None, path: vec![name.to_string()] };
-        let Some(package) = self.package_at(here) else { return named };
+        let named = Place {
+            home: None,
+            path: vec![name.to_string()],
+        };
+        let Some(package) = self.package_at(here) else {
+            return named;
+        };
         if let Some(dependency) = package.dependencies.get(name) {
-            let local = dependency.path.as_deref().and_then(manifest::at).filter(|found| found.library);
+            let local = dependency
+                .path
+                .as_deref()
+                .and_then(manifest::at)
+                .filter(|found| found.library);
             return match local {
-                Some(found) => Place { home: Some(Home { package: found, root: 0 }), path: Vec::new() },
-                None => Place { home: None, path: vec![dependency.package.replace('-', "_")] },
+                Some(found) => Place {
+                    home: Some(Home {
+                        package: found,
+                        root: 0,
+                    }),
+                    path: Vec::new(),
+                },
+                None => Place {
+                    home: None,
+                    path: vec![dependency.package.replace('-', "_")],
+                },
             };
         }
         if package.library && package.crate_name() == name {
-            return Place { home: Some(Home { package, root: 0 }), path: Vec::new() };
+            return Place {
+                home: Some(Home { package, root: 0 }),
+                path: Vec::new(),
+            };
         }
         named
     }
@@ -409,7 +505,8 @@ fn cache_key(node: Node) -> (usize, usize, u16) {
 }
 
 fn module_holder(node: Node) -> bool {
-    node.kind() == "source_file" || (node.kind() == "declaration_list" && parent(node).is_some_and(|outer| outer.kind() == "mod_item"))
+    node.kind() == "source_file"
+        || (node.kind() == "declaration_list" && parent(node).is_some_and(|outer| outer.kind() == "mod_item"))
 }
 
 /// The segments of a written path, generic arguments and spaces dropped and a leading `::` kept as `EXTERN`;
@@ -429,10 +526,21 @@ pub fn segments(text: &str) -> Option<Vec<String>> {
         }
     }
     let global = flat.starts_with("::");
-    let parts: Vec<String> = flat.split("::").filter(|part| !part.is_empty()).map(scope::plain).collect();
-    let plain = |part: &String| part.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '$'));
+    let parts: Vec<String> = flat
+        .split("::")
+        .filter(|part| !part.is_empty())
+        .map(scope::plain)
+        .collect();
+    let plain = |part: &String| {
+        part.chars()
+            .all(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '$'))
+    };
     if depth != 0 || parts.is_empty() || !parts.iter().all(plain) {
         return None;
     }
-    Some(if global { std::iter::once(EXTERN.to_string()).chain(parts).collect() } else { parts })
+    Some(if global {
+        std::iter::once(EXTERN.to_string()).chain(parts).collect()
+    } else {
+        parts
+    })
 }

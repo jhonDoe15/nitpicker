@@ -22,10 +22,18 @@ impl At {
     pub fn of(types: &mut Types, handle: &str) -> Option<At> {
         let (index, _, path) = parse_handle(handle)?;
         let table = types.table_of(path)?;
-        Some(At { table, path: Rc::from(path), index })
+        Some(At {
+            table,
+            path: Rc::from(path),
+            index,
+        })
     }
     pub fn to(&self, index: u32) -> At {
-        At { table: Rc::clone(&self.table), path: Rc::clone(&self.path), index }
+        At {
+            table: Rc::clone(&self.table),
+            path: Rc::clone(&self.path),
+            index,
+        }
     }
     pub fn kind(&self) -> u32 {
         self.table.kind(self.index)
@@ -37,7 +45,11 @@ impl At {
         self.table.child(self.index, name).map(|index| self.to(index))
     }
     pub fn listed(&self, name: &str) -> Vec<At> {
-        self.table.listed(self.index, name).into_iter().map(|index| self.to(index)).collect()
+        self.table
+            .listed(self.index, name)
+            .into_iter()
+            .map(|index| self.to(index))
+            .collect()
     }
     pub fn children(&self) -> Vec<At> {
         self.table.children(self.index).map(|index| self.to(index)).collect()
@@ -69,7 +81,10 @@ pub enum Literal {
     Text(String),
     Function,
     Pattern,
-    Object { keys: HashSet<String>, text: Option<String> },
+    Object {
+        keys: HashSet<String>,
+        text: Option<String>,
+    },
     Other,
 }
 
@@ -82,7 +97,9 @@ pub enum Argument {
 impl Argument {
     pub fn text(&self) -> Option<&str> {
         match self {
-            Argument::Literal(Literal::Text(text)) | Argument::Literal(Literal::Object { text: Some(text), .. }) => Some(text),
+            Argument::Literal(Literal::Text(text)) | Argument::Literal(Literal::Object { text: Some(text), .. }) => {
+                Some(text)
+            }
             _ => None,
         }
     }
@@ -119,7 +136,12 @@ pub struct Step<N, R> {
 
 impl<N, R> Step<N, R> {
     pub fn empty() -> Step<N, R> {
-        Step { name: None, next: None, called: false, root: None }
+        Step {
+            name: None,
+            next: None,
+            called: false,
+            root: None,
+        }
     }
 }
 
@@ -135,14 +157,28 @@ pub fn view_of<N, R>(callee: N, step: impl Fn(&N) -> Step<N, R>, args: Vec<Argum
     let mut links: Vec<(String, bool)> = Vec::new();
     for (index, current) in steps.iter().enumerate() {
         let Some(name) = &current.name else { continue };
-        let previous = steps[..index].iter().rev().find(|step| step.name.is_some() || step.called);
+        let previous = steps[..index]
+            .iter()
+            .rev()
+            .find(|step| step.name.is_some() || step.called);
         links.push((name.clone(), previous.is_some_and(|step| step.called)));
     }
     links.reverse();
-    let label = format!("{}()", links.iter().map(|(name, called)| if *called { format!("{name}()") } else { name.clone() }).collect::<Vec<_>>().join("."));
+    let label = format!(
+        "{}()",
+        links
+            .iter()
+            .map(|(name, called)| if *called { format!("{name}()") } else { name.clone() })
+            .collect::<Vec<_>>()
+            .join(".")
+    );
     let root = steps.into_iter().find_map(|step| step.root);
     CallView {
-        names: links.iter().map(|(name, _)| name.clone()).filter(|name| name != "this").collect(),
+        names: links
+            .iter()
+            .map(|(name, _)| name.clone())
+            .filter(|name| name != "this")
+            .collect(),
         method: links.last().map(|(name, _)| name.clone()),
         label,
         root,
@@ -152,7 +188,10 @@ pub fn view_of<N, R>(callee: N, step: impl Fn(&N) -> Step<N, R>, args: Vec<Argum
 }
 
 fn is_wrapper(kind: u32) -> bool {
-    matches!(kind, k::AWAIT_EXPRESSION | k::PARENTHESIZED_EXPRESSION | k::NON_NULL_EXPRESSION | k::AS_EXPRESSION)
+    matches!(
+        kind,
+        k::AWAIT_EXPRESSION | k::PARENTHESIZED_EXPRESSION | k::NON_NULL_EXPRESSION | k::AS_EXPRESSION
+    )
 }
 
 fn ts_step(node: &At) -> Step<At, At> {
@@ -183,7 +222,11 @@ fn template_text(node: &At) -> String {
         return node.text().unwrap_or_default();
     }
     let head = node.child("head").and_then(|head| head.text()).unwrap_or_default();
-    let spans = node.listed("templateSpans").into_iter().map(|span| span.child("literal").and_then(|literal| literal.text()).unwrap_or_default());
+    let spans = node.listed("templateSpans").into_iter().map(|span| {
+        span.child("literal")
+            .and_then(|literal| literal.text())
+            .unwrap_or_default()
+    });
     std::iter::once(head).chain(spans).collect::<Vec<_>>().join("?")
 }
 
@@ -197,13 +240,24 @@ fn ts_text(node: &At) -> Option<String> {
 
 fn children(node: &At) -> Vec<(Option<String>, Option<At>)> {
     match node.kind() {
-        k::ARRAY_LITERAL_EXPRESSION => node.listed("elements").into_iter().map(|element| (None, Some(element))).collect(),
+        k::ARRAY_LITERAL_EXPRESSION => node
+            .listed("elements")
+            .into_iter()
+            .map(|element| (None, Some(element)))
+            .collect(),
         k::OBJECT_LITERAL_EXPRESSION => node
             .listed("properties")
             .into_iter()
             .map(|property| {
-                let key = property.child("name").and_then(|name| name.identifier()).unwrap_or_else(|| SPREAD.to_string());
-                let value = if property.is(k::PROPERTY_ASSIGNMENT) { property.child("initializer") } else { None };
+                let key = property
+                    .child("name")
+                    .and_then(|name| name.identifier())
+                    .unwrap_or_else(|| SPREAD.to_string());
+                let value = if property.is(k::PROPERTY_ASSIGNMENT) {
+                    property.child("initializer")
+                } else {
+                    None
+                };
                 (Some(key), value)
             })
             .collect(),
@@ -232,12 +286,24 @@ fn ts_literal(node: &At) -> Literal {
         k::REGULAR_EXPRESSION_LITERAL => Literal::Pattern,
         k::OBJECT_LITERAL_EXPRESSION => {
             let statement = node.listed("properties").into_iter().find(|property| {
-                property.is(k::PROPERTY_ASSIGNMENT) && property.child("name").and_then(|name| name.identifier()).is_some_and(|name| TEXT_KEYS.contains(&name.as_str()))
+                property.is(k::PROPERTY_ASSIGNMENT)
+                    && property
+                        .child("name")
+                        .and_then(|name| name.identifier())
+                        .is_some_and(|name| TEXT_KEYS.contains(&name.as_str()))
             });
-            let text = statement.and_then(|statement| statement.child("initializer")).and_then(|value| ts_text(&value));
-            Literal::Object { keys: deep_keys(node), text }
+            let text = statement
+                .and_then(|statement| statement.child("initializer"))
+                .and_then(|value| ts_text(&value));
+            Literal::Object {
+                keys: deep_keys(node),
+                text,
+            }
         }
-        k::ARRAY_LITERAL_EXPRESSION => Literal::Object { keys: deep_keys(node), text: None },
+        k::ARRAY_LITERAL_EXPRESSION => Literal::Object {
+            keys: deep_keys(node),
+            text: None,
+        },
         _ => Literal::Other,
     }
 }
@@ -262,7 +328,9 @@ fn constant_initializer(types: &mut Types, node: &At) -> Option<At> {
     let found = types.session.symbol_at(&node.handle());
     let symbol = types.answered(found.map(Some)).flatten()?;
     let declaration = At::of(types, symbol.value_declaration.as_deref()?)?;
-    (declaration.is(k::VARIABLE_DECLARATION) && is_constant_declaration(&declaration)).then(|| declaration.child("initializer")).flatten()
+    (declaration.is(k::VARIABLE_DECLARATION) && is_constant_declaration(&declaration))
+        .then(|| declaration.child("initializer"))
+        .flatten()
 }
 
 fn ts_argument(types: &mut Types, argument: &At) -> Argument {
@@ -283,15 +351,26 @@ fn ts_argument(types: &mut Types, argument: &At) -> Argument {
 
 /// `tsCallee`: the tag of a tagged template, the expression of a call or `new`.
 pub fn callee(call: &At) -> Option<At> {
-    if call.is(k::TAGGED_TEMPLATE_EXPRESSION) { call.child("tag") } else { call.child("expression") }
+    if call.is(k::TAGGED_TEMPLATE_EXPRESSION) {
+        call.child("tag")
+    } else {
+        call.child("expression")
+    }
 }
 
 /// `tsCallView`.
 pub fn call_view(types: &mut Types, call: &At) -> Option<CallView<At>> {
     let args = if call.is(k::TAGGED_TEMPLATE_EXPRESSION) {
-        vec![Argument::Literal(Literal::Text(call.child("template").map(|template| template_text(&template)).unwrap_or_default()))]
+        vec![Argument::Literal(Literal::Text(
+            call.child("template")
+                .map(|template| template_text(&template))
+                .unwrap_or_default(),
+        ))]
     } else {
-        call.listed("arguments").iter().map(|argument| ts_argument(types, argument)).collect()
+        call.listed("arguments")
+            .iter()
+            .map(|argument| ts_argument(types, argument))
+            .collect()
     };
     Some(view_of(callee(call)?, ts_step, args, false))
 }

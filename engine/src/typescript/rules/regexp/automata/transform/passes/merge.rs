@@ -12,8 +12,18 @@ pub fn merge_with_quantifier(elements: &mut Vec<Element>, ctx: &mut Ctx) {
     consume(elements, true, ctx);
     filter_mut(elements, |after, before| {
         let (
-            Some(Element::Quantifier { alternatives: before_alternatives, min, max, .. }),
-            Element::Quantifier { alternatives, min: after_min, max: after_max, .. },
+            Some(Element::Quantifier {
+                alternatives: before_alternatives,
+                min,
+                max,
+                ..
+            }),
+            Element::Quantifier {
+                alternatives,
+                min: after_min,
+                max: after_max,
+                ..
+            },
         ) = (before, after)
         else {
             return true;
@@ -34,7 +44,9 @@ fn consume(elements: &mut Vec<Element>, backward: bool, ctx: &mut Ctx) {
         elements.reverse();
     }
     filter_mut(elements, |after, before| {
-        if let Some(Element::Quantifier { alternatives, min, max, .. }) = before
+        if let Some(Element::Quantifier {
+            alternatives, min, max, ..
+        }) = before
             && equal_to_quantified(alternatives, after)
         {
             *min += 1.0;
@@ -49,7 +61,9 @@ fn consume(elements: &mut Vec<Element>, backward: bool, ctx: &mut Ctx) {
         if repeats_after(elements, index, backward) {
             ctx.signal();
             let count = match &mut elements[index] {
-                Element::Quantifier { alternatives, min, max, .. } => {
+                Element::Quantifier {
+                    alternatives, min, max, ..
+                } => {
                     *min += 1.0;
                     *max += 1.0;
                     alternatives[0].elements.len()
@@ -73,8 +87,12 @@ fn consume(elements: &mut Vec<Element>, backward: bool, ctx: &mut Ctx) {
 }
 
 fn repeats_after(elements: &[Element], index: usize, backward: bool) -> bool {
-    let Element::Quantifier { alternatives, .. } = &elements[index] else { return false };
-    let [single] = alternatives.as_slice() else { return false };
+    let Element::Quantifier { alternatives, .. } = &elements[index] else {
+        return false;
+    };
+    let [single] = alternatives.as_slice() else {
+        return false;
+    };
     let len = single.elements.len();
     len >= 2
         && index + 1 + len <= elements.len()
@@ -100,9 +118,9 @@ fn eat_repeats(quantified: &[Concat], max: f64, after: &mut Element, backward: b
         }
         let first = if backward { concat.elements.len() - 1 } else { 0 };
         match &mut concat.elements[first] {
-            Element::Quantifier { alternatives, min, max, .. }
-                if *max != *min && equal_alternatives(quantified, alternatives) =>
-            {
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } if *max != *min && equal_alternatives(quantified, alternatives) => {
                 *max = *min;
                 if *max == 0.0 {
                     concat.elements.remove(first);

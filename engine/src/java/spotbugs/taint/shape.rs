@@ -50,7 +50,11 @@ impl Automaton {
         self.positions.push(set);
         self.follow.push(BTreeSet::new());
         let at = self.positions.len() - 1;
-        Part { nullable: false, first: vec![at], last: vec![at] }
+        Part {
+            nullable: false,
+            first: vec![at],
+            last: vec![at],
+        }
     }
 
     /// Adds the follow edges from every `from` to every `to`, noting an edge that already had a derivation.
@@ -63,7 +67,11 @@ impl Automaton {
     }
 
     fn alternation(&mut self, alternatives: &[Vec<Item>], looped: bool) -> Option<Part> {
-        let mut part = Part { nullable: false, first: Vec::new(), last: Vec::new() };
+        let mut part = Part {
+            nullable: false,
+            first: Vec::new(),
+            last: Vec::new(),
+        };
         for alternative in alternatives {
             let found = self.sequence(alternative, looped)?;
             if part.nullable && found.nullable {
@@ -77,14 +85,22 @@ impl Automaton {
     }
 
     fn sequence(&mut self, items: &[Item], looped: bool) -> Option<Part> {
-        let mut part = Part { nullable: true, first: Vec::new(), last: Vec::new() };
+        let mut part = Part {
+            nullable: true,
+            first: Vec::new(),
+            last: Vec::new(),
+        };
         for item in items {
             let found = self.item(item, looped)?;
             self.link(&part.last, &found.first);
             if part.nullable {
                 part.first.extend(found.first.iter().copied());
             }
-            part.last = if found.nullable { [part.last, found.last].concat() } else { found.last };
+            part.last = if found.nullable {
+                [part.last, found.last].concat()
+            } else {
+                found.last
+            };
             part.nullable &= found.nullable;
         }
         Some(part)
@@ -99,7 +115,10 @@ impl Automaton {
         let plain_loop = item.max.is_none() && item.min <= 1;
         match (item.min, item.max) {
             (1, Some(1)) => self.node(&item.node, looped),
-            (0, Some(1)) => self.node(&item.node, looped).filter(|part| !part.nullable).map(|part| Part { nullable: true, ..part }),
+            (0, Some(1)) => self
+                .node(&item.node, looped)
+                .filter(|part| !part.nullable)
+                .map(|part| Part { nullable: true, ..part }),
             (count, Some(max)) if count == max && (2..=COPIES).contains(&count) => {
                 let set = set?;
                 let mut part = self.position(set);
@@ -116,7 +135,10 @@ impl Automaton {
                     return None;
                 }
                 self.link(&part.last, &part.first);
-                Some(Part { nullable: min == 0, ..part })
+                Some(Part {
+                    nullable: min == 0,
+                    ..part
+                })
             }
             _ => None,
         }
@@ -125,7 +147,11 @@ impl Automaton {
     fn node(&mut self, node: &Node, looped: bool) -> Option<Part> {
         match node {
             Node::Set(set) => Some(self.position(*set)),
-            Node::Anchor(_) => Some(Part { nullable: true, first: Vec::new(), last: Vec::new() }),
+            Node::Anchor(_) => Some(Part {
+                nullable: true,
+                first: Vec::new(),
+                last: Vec::new(),
+            }),
             Node::Group(alternatives) => self.alternation(alternatives, looped),
             Node::Look => None,
         }
@@ -134,7 +160,9 @@ impl Automaton {
     /// Whether no two of the positions share a character.
     fn apart(&self, positions: impl IntoIterator<Item = usize>) -> bool {
         let sets: Vec<Chars> = positions.into_iter().map(|at| self.positions[at]).collect();
-        sets.iter().enumerate().all(|(at, set)| sets[at + 1..].iter().all(|other| set.disjoint(*other)))
+        sets.iter()
+            .enumerate()
+            .all(|(at, set)| sets[at + 1..].iter().all(|other| set.disjoint(*other)))
     }
 }
 
@@ -142,14 +170,21 @@ impl Automaton {
 pub fn unambiguous(text: &str) -> Option<bool> {
     let mut automaton = Automaton::default();
     let start = automaton.alternation(&parse(text)?, false)?;
-    let deterministic = automaton.apart(start.first.iter().copied()) && automaton.follow.iter().all(|next| automaton.apart(next.iter().copied()));
+    let deterministic = automaton.apart(start.first.iter().copied())
+        && automaton
+            .follow
+            .iter()
+            .all(|next| automaton.apart(next.iter().copied()));
     Some(deterministic && !automaton.twice)
 }
 
 /// Whether the pattern text starts with `^` outside any alternation, so a `find()` tries one start only.
 pub fn anchored(text: &str) -> bool {
     parse(text).is_some_and(|top| {
-        top.len() == 1 && top[0].first().is_some_and(|first| matches!(first.node, Node::Anchor(true)) && first.min == 1)
+        top.len() == 1
+            && top[0]
+                .first()
+                .is_some_and(|first| matches!(first.node, Node::Anchor(true)) && first.min == 1)
     })
 }
 

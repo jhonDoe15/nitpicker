@@ -33,12 +33,20 @@ fn in_a_loop(before: &str, start: &str) -> String {
 #[test]
 fn a_variable_that_is_set_again_under_many_tests() {
     let steps = lines(40, |i| format!("  if (z.b{i}) start = start + z.c{i};\n"));
-    assert_eq!(found_in_time("reassigned", &in_a_loop(&format!("  let start = a0;\n{steps}"), "start")), 1);
+    assert_eq!(
+        found_in_time(
+            "reassigned",
+            &in_a_loop(&format!("  let start = a0;\n{steps}"), "start")
+        ),
+        1
+    );
 }
 
 #[test]
 fn a_graph_that_is_one_of_two_at_every_step() {
-    let steps = lines(40, |i| format!("  if (z.b{i}) graph = z.c{i} ? new Map(graph) : graph;\n"));
+    let steps = lines(40, |i| {
+        format!("  if (z.b{i}) graph = z.c{i} ? new Map(graph) : graph;\n")
+    });
     let code = in_a_loop(&format!("  let graph = links;\n{steps}"), "a0").replace("below(links", "below(graph");
     assert_eq!(found_in_time("graphs", &code), 1);
 }
@@ -46,7 +54,10 @@ fn a_graph_that_is_one_of_two_at_every_step() {
 #[test]
 fn a_long_chain_of_functions_that_call_the_next_one() {
     let steps = lines(200, |i| {
-        format!("const f{i} = (m: Map<string, string[]>, s: string): Set<string> => f{}(m, s);\n", i - 1)
+        format!(
+            "const f{i} = (m: Map<string, string[]>, s: string): Set<string> => f{}(m, s);\n",
+            i - 1
+        )
     });
     let code = in_a_loop("", "a0").replace("below(links", "f200(links");
     let start = "const f0 = below;\n";
@@ -68,7 +79,9 @@ fn functions_that_call_the_next_one_twice() {
 
 #[test]
 fn a_long_chain_of_objects_that_hold_the_one_before_twice() {
-    let steps = lines(400, |i| format!("  const a{i} = z.b ? {{ l: a{0}, r: a{0} }} : a{0};\n", i - 1));
+    let steps = lines(400, |i| {
+        format!("  const a{i} = z.b ? {{ l: a{0}, r: a{0} }} : a{0};\n", i - 1)
+    });
     let found = found_in_time("objects", &in_a_loop(&steps, "a400"));
     assert!(found <= 1);
 }
@@ -106,5 +119,11 @@ fn a_class_with_many_methods_that_call_each_other() {
     let run = "  run(links: Map<string, string[]>, ids: string[], a: string) {
     return ids.filter((id) => this.m1(id) > 0 && below(links, a).has(id));
   }\n";
-    assert_eq!(found_in_time("methods", &format!("export class T {{\n  private count = 0;\n{methods}{run}}}\n")), 0);
+    assert_eq!(
+        found_in_time(
+            "methods",
+            &format!("export class T {{\n  private count = 0;\n{methods}{run}}}\n")
+        ),
+        0
+    );
 }

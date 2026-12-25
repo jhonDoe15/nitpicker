@@ -20,7 +20,10 @@ struct Builder<'s> {
 pub fn module(parsed: &ParsedFile) -> Module {
     let semantic = SemanticBuilder::new().build(parsed.program).semantic;
     let scoping = semantic.scoping();
-    let mut module = Module { path: parsed.path.to_string(), ..Module::default() };
+    let mut module = Module {
+        path: parsed.path.to_string(),
+        ..Module::default()
+    };
     module.symbols.extend(scoping.symbol_ids().map(|symbol| Named {
         name: scoping.symbol_name(symbol).to_string(),
         role: Role::Variable,
@@ -44,7 +47,12 @@ fn annotation(written: Option<&TSTypeAnnotation>) -> Option<Type> {
 
 impl Builder<'_> {
     fn add(&mut self, kind: Kind, span: Span) -> Id {
-        self.module.nodes.push(Node { kind, start: span.start, end: span.end, parent: 0 });
+        self.module.nodes.push(Node {
+            kind,
+            start: span.start,
+            end: span.end,
+            parent: 0,
+        });
         self.module.nodes.len() - 1
     }
 
@@ -53,7 +61,11 @@ impl Builder<'_> {
     }
 
     fn finished(mut self) -> Module {
-        self.module.nodes.iter_mut().enumerate().for_each(|(id, node)| node.parent = id);
+        self.module
+            .nodes
+            .iter_mut()
+            .enumerate()
+            .for_each(|(id, node)| node.parent = id);
         for id in 0..self.module.nodes.len() {
             for child in self.module.children(id) {
                 self.module.nodes[child].parent = id;
@@ -67,7 +79,10 @@ impl Builder<'_> {
 
     fn symbol(&self, identifier: &IdentifierReference) -> Option<Symbol> {
         let reference = identifier.reference_id.get()?;
-        self.scoping.get_reference(reference).symbol_id().map(|symbol| symbol.index())
+        self.scoping
+            .get_reference(reference)
+            .symbol_id()
+            .map(|symbol| symbol.index())
     }
 
     fn bound(identifier: &BindingIdentifier) -> Option<Symbol> {

@@ -27,7 +27,9 @@ pub fn concat(analysis: &Analysis, mut items: impl FnMut() -> Option<Repeated>) 
     let mut consume = analysis.env.empty.clone();
     let mut assert = analysis.env.all.clone();
     while let Some(char) = items() {
-        consume = consume.intersect(&char.consume.union(&char.assert)).union(&char.consume.intersect(&assert));
+        consume = consume
+            .intersect(&char.consume.union(&char.assert))
+            .union(&char.consume.intersect(&assert));
         assert = assert.intersect(&char.assert);
         if assert.is_empty() && consume.is_empty() {
             break;
@@ -99,7 +101,11 @@ pub fn repeated(analysis: &Analysis, id: Id) -> Repeated {
         Kind::Assertion(Look::Word) => word_boundary(analysis, id, node.negate),
         Kind::Assertion(_) => {
             let assert = asserted(&alternatives(analysis, &node.children));
-            if node.negate { Repeated::of(empty(), assert.assert.negate()) } else { assert }
+            if node.negate {
+                Repeated::of(empty(), assert.assert.negate())
+            } else {
+                assert
+            }
         }
         Kind::CapturingGroup | Kind::Group | Kind::Pattern => alternatives(analysis, &node.children),
         Kind::Quantifier if node.max == 0.0 => Repeated::of(empty(), all()),
@@ -110,7 +116,11 @@ pub fn repeated(analysis: &Analysis, id: Id) -> Repeated {
                 return Repeated::of(empty(), all());
             }
             let char = repeated(analysis, node.resolved[0]);
-            if is_strict_backreference(pattern, id) { char } else { Repeated::of(char.consume, all()) }
+            if is_strict_backreference(pattern, id) {
+                char
+            } else {
+                Repeated::of(char.consume, all())
+            }
         }
         _ => of_set(&analysis.set(id)),
     }
@@ -138,5 +148,8 @@ fn word_boundary(analysis: &Analysis, id: Id, negate: bool) -> Repeated {
             return Repeated::of(env.empty.clone(), if negate { non_word.clone() } else { word.clone() });
         }
     }
-    Repeated::of(env.empty.clone(), if negate { env.all.clone() } else { env.empty.clone() })
+    Repeated::of(
+        env.empty.clone(),
+        if negate { env.all.clone() } else { env.empty.clone() },
+    )
 }

@@ -18,7 +18,10 @@ fn field_value(field: &crate::java::types::model::Field) -> Option<Fixed> {
     match field.constant.as_deref().filter(|_| boolean) {
         Some("true") => Some(Fixed::Bool(true)),
         Some("false") => Some(Fixed::Bool(false)),
-        _ => field.number.filter(|_| matches!(field.kind, crate::java::types::model::Type::Primitive("int"))).map(|value| Fixed::Int(i64::from(value as i32))),
+        _ => field
+            .number
+            .filter(|_| matches!(field.kind, crate::java::types::model::Type::Primitive("int")))
+            .map(|value| Fixed::Int(i64::from(value as i32))),
     }
 }
 
@@ -46,20 +49,33 @@ fn folded(context: &Context, node: Node) -> Option<Fixed> {
     match node.kind() {
         "true" => Some(Fixed::Bool(true)),
         "false" => Some(Fixed::Bool(false)),
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => integer(context.text(node)).map(Fixed::Int),
-        "unary_expression" => match (context.text(node.child(0)?), folded(context, node.child_by_field_name("operand")?)?) {
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
+            integer(context.text(node)).map(Fixed::Int)
+        }
+        "unary_expression" => match (
+            context.text(node.child(0)?),
+            folded(context, node.child_by_field_name("operand")?)?,
+        ) {
             ("!", Fixed::Bool(value)) => Some(Fixed::Bool(!value)),
             ("-", Fixed::Int(value)) => Some(Fixed::Int(i64::from((value as i32).wrapping_neg()))),
             ("~", Fixed::Int(value)) => Some(Fixed::Int(i64::from(!(value as i32)))),
             _ => None,
         },
-        "binary_expression" => crate::java::types::folding::fold(node, &context.folds.0, binary, |node| step(context, node)),
+        "binary_expression" => {
+            crate::java::types::folding::fold(node, &context.folds.0, binary, |node| step(context, node))
+        }
         "identifier" => match context.resolver.binding(node, context.text(node))? {
             crate::java::types::expr::Binding::Field(_, _, field) => field_value(field),
             crate::java::types::expr::Binding::Local(_) => None,
         },
         "field_access" => match context.resolver.receiver(node.child_by_field_name("object")?)? {
-            crate::java::types::expr::Receiver::Static(owner) => field_value(context.resolver.index.field(&owner, context.text(node.child_by_field_name("field")?))?.1),
+            crate::java::types::expr::Receiver::Static(owner) => field_value(
+                context
+                    .resolver
+                    .index
+                    .field(&owner, context.text(node.child_by_field_name("field")?))?
+                    .1,
+            ),
             _ => None,
         },
         _ => None,
@@ -73,14 +89,24 @@ fn binary(node: Node) -> bool {
 /// One operator of a chain, from the values of its operands; an operand still to fold is handed back.
 fn step<'t>(context: &Context, node: Node<'t>) -> Result<Option<Fixed>, Node<'t>> {
     let memo = &context.folds.0;
-    let value = |side: Node<'t>| crate::java::types::folding::operand(crate::java::types::expr::unwrap(side), memo, binary, |side| folded(context, side));
-    let truth = |side: Node<'t>| value(side).map(|value| match value {
-        Some(Fixed::Bool(value)) => Some(value),
-        _ => None,
-    });
-    let Some(operator) = node.child_by_field_name("operator") else { return Ok(None) };
+    let value = |side: Node<'t>| {
+        crate::java::types::folding::operand(crate::java::types::expr::unwrap(side), memo, binary, |side| {
+            folded(context, side)
+        })
+    };
+    let truth = |side: Node<'t>| {
+        value(side).map(|value| match value {
+            Some(Fixed::Bool(value)) => Some(value),
+            _ => None,
+        })
+    };
+    let Some(operator) = node.child_by_field_name("operator") else {
+        return Ok(None);
+    };
     let operator = context.text(operator);
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return Ok(None) };
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return Ok(None);
+    };
     match operator {
         "&&" => match truth(left)? {
             None => Ok(None),

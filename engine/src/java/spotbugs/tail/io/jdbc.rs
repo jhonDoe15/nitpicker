@@ -11,9 +11,30 @@ pub const PARAMETER: &str = "SQL_BAD_PREPARED_STATEMENT_ACCESS";
 fn indexed(suffix: &str) -> bool {
     matches!(
         suffix,
-        "Array" | "AsciiStream" | "BigDecimal" | "BinaryStream" | "Blob" | "Boolean" | "Byte" | "Bytes"
-        | "CharacterStream" | "Clob" | "Date" | "Double" | "Float" | "Int" | "Long" | "Object" | "Ref"
-        | "RowId" | "Short" | "String" | "Time" | "Timestamp" | "UnicodeStream" | "URL"
+        "Array"
+            | "AsciiStream"
+            | "BigDecimal"
+            | "BinaryStream"
+            | "Blob"
+            | "Boolean"
+            | "Byte"
+            | "Bytes"
+            | "CharacterStream"
+            | "Clob"
+            | "Date"
+            | "Double"
+            | "Float"
+            | "Int"
+            | "Long"
+            | "Object"
+            | "Ref"
+            | "RowId"
+            | "Short"
+            | "String"
+            | "Time"
+            | "Timestamp"
+            | "UnicodeStream"
+            | "URL"
     )
 }
 
@@ -25,25 +46,41 @@ fn starts_at_zero(context: &Context, index: Node) -> bool {
     if let [initial, update] = stores.as_slice() {
         return update.kind() == "update_expression"
             && update.start_byte() > index.end_byte()
-            && initial.child_by_field_name("value").and_then(|value| values::whole(context, value)) == Some(0);
+            && initial
+                .child_by_field_name("value")
+                .and_then(|value| values::whole(context, value))
+                == Some(0);
     }
     let [update] = stores.as_slice() else { return false };
-    let Some(loop_node) = parent(*update).filter(|node| node.kind() == "for_statement") else { return false };
+    let Some(loop_node) = parent(*update).filter(|node| node.kind() == "for_statement") else {
+        return false;
+    };
     if loop_node.child_by_field_name("update") != Some(*update) {
         return false;
     }
-    let Some(init) = loop_node.child_by_field_name("init") else { return false };
+    let Some(init) = loop_node.child_by_field_name("init") else {
+        return false;
+    };
     let name = context.text(index);
     crate::engine::source::named_children(init).into_iter().any(|item| {
-        item.child_by_field_name("name").is_some_and(|key| context.text(key) == name)
-            && item.child_by_field_name("value").and_then(|value| values::whole(context, value)) == Some(0)
+        item.child_by_field_name("name")
+            .is_some_and(|key| context.text(key) == name)
+            && item
+                .child_by_field_name("value")
+                .and_then(|value| values::whole(context, value))
+                == Some(0)
     })
 }
 
 fn access(context: &Context, node: Node) -> Option<(&'static str, &'static str, u8)> {
     let name = context.text(node.child_by_field_name("name")?);
     let (owner, pattern, target, suffix) = if let Some(suffix) = name.strip_prefix("set") {
-        ("java.sql.PreparedStatement", PARAMETER, "prepared statement parameter", suffix)
+        (
+            "java.sql.PreparedStatement",
+            PARAMETER,
+            "prepared statement parameter",
+            suffix,
+        )
     } else {
         let suffix = name.strip_prefix("get").or_else(|| name.strip_prefix("update"))?;
         ("java.sql.ResultSet", RESULT, "result set field", suffix)
@@ -74,7 +111,13 @@ pub fn check(context: &Context, node: Node, label: &str, seen: &mut HashSet<(&'s
         }
         let message = format!("{label} attempts to access a {target} with index 0");
         context.report_listed(
-            pattern, node, line, message, place::function(label), priority, vec![label.to_owned()],
+            pattern,
+            node,
+            line,
+            message,
+            place::function(label),
+            priority,
+            vec![label.to_owned()],
         );
     }
 }

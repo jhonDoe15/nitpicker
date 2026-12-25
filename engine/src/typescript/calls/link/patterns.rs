@@ -1,12 +1,16 @@
 use super::exports::{Project, Target};
 use std::path::{Component, Path};
 
-const CODE: [&str; 12] = ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "vue", "svelte", "astro", "mdx"];
+const CODE: [&str; 12] = [
+    "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "vue", "svelte", "astro", "mdx",
+];
 /// Aliases that by custom stand for the source folder.
 const ROOTS: [&str; 4] = ["@", "~", "@@", "~~"];
 
 pub(super) fn without_code_ending(path: &str) -> &str {
-    path.rsplit_once('.').filter(|(_, ending)| CODE.contains(ending)).map_or(path, |(stem, _)| stem)
+    path.rsplit_once('.')
+        .filter(|(_, ending)| CODE.contains(ending))
+        .map_or(path, |(stem, _)| stem)
 }
 
 /// Whether a file, named with or without its `index`, ends in the given text.
@@ -52,7 +56,11 @@ impl Project<'_> {
             Some(_) => return None,
             None => plain(&folder.join(path)),
         };
-        let whole = if path.ends_with('/') && !whole.ends_with('/') { format!("{whole}/") } else { whole };
+        let whole = if path.ends_with('/') && !whole.ends_with('/') {
+            format!("{whole}/")
+        } else {
+            whole
+        };
         whole.strip_prefix(&format!("{project}/")).map(str::to_string)
     }
 
@@ -71,7 +79,11 @@ impl Project<'_> {
         }
         let own = self.own.iter().find_map(|(name, folder)| {
             let rest = prefix.strip_prefix(name.as_str())?.strip_prefix('/')?;
-            Some(if folder.is_empty() { rest.to_string() } else { format!("{folder}/{rest}") })
+            Some(if folder.is_empty() {
+                rest.to_string()
+            } else {
+                format!("{folder}/{rest}")
+            })
         });
         if let Some(start) = own {
             return Start::At(start);
@@ -89,7 +101,10 @@ impl Project<'_> {
     }
 
     fn is_library(&self, containing: &Path, source: &str) -> bool {
-        let relative = containing.strip_prefix(self.request.project).ok().and_then(Path::to_str);
+        let relative = containing
+            .strip_prefix(self.request.project)
+            .ok()
+            .and_then(Path::to_str);
         let from = relative.and_then(|file| self.at.get(file));
         from.is_some_and(|from| matches!(self.target(*from, source), Target::Library))
     }

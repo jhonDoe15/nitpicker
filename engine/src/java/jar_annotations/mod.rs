@@ -12,8 +12,12 @@ const BOOT_METADATA: &str = "META-INF/spring-configuration-metadata.json";
 const LARGEST_CLASS: u64 = 32 * 1024 * 1024;
 
 fn is_scanned(name: &str) -> bool {
-    let Some(stem) = name.strip_suffix(".class") else { return false };
-    let declaration = ["module-info", "package-info"].iter().any(|skipped| stem == *skipped || stem.strip_suffix(skipped).is_some_and(|folder| folder.ends_with('/')));
+    let Some(stem) = name.strip_suffix(".class") else {
+        return false;
+    };
+    let declaration = ["module-info", "package-info"]
+        .iter()
+        .any(|skipped| stem == *skipped || stem.strip_suffix(skipped).is_some_and(|folder| folder.ends_with('/')));
     !declaration && !name.starts_with("META-INF/versions/")
 }
 
@@ -50,6 +54,11 @@ pub fn run(args: &[String]) {
     }
     let jars = crate::cli::args::lines(&arguments.required(jars, "--jars"));
     let out = arguments.required(out, "--out");
-    let scanned: Map<String, Value> = jars.par_iter().filter_map(|jar| Some((jar.clone(), scan(Path::new(jar))?))).collect::<Vec<_>>().into_iter().collect();
+    let scanned: Map<String, Value> = jars
+        .par_iter()
+        .filter_map(|jar| Some((jar.clone(), scan(Path::new(jar))?)))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect();
     crate::cli::args::write(&out, &Value::Object(scanned).to_string());
 }

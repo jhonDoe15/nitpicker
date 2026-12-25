@@ -11,11 +11,16 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
 use std::collections::HashSet;
 
-const MEMOIZERS: &[(&str, &[&str])] = &[("com/google/common/base/Suppliers", &["memoize", "memoizeWithExpiration"])];
+const MEMOIZERS: &[(&str, &[&str])] = &[(
+    "com/google/common/base/Suppliers",
+    &["memoize", "memoizeWithExpiration"],
+)];
 
 fn memoizes(program: &Program, flow: &MethodFlow, consumer: Option<usize>) -> bool {
     consumer.and_then(|at| flow.call(at)).is_some_and(|call| {
-        MEMOIZERS.iter().any(|(owner, names)| names.contains(&&*call.name) && program.index.is_subtype(&call.owner, owner))
+        MEMOIZERS
+            .iter()
+            .any(|(owner, names)| names.contains(&&*call.name) && program.index.is_subtype(&call.owner, owner))
     })
 }
 
@@ -55,7 +60,10 @@ pub(super) fn memoized_loader(program: &Program, loader: &MethodFlow) -> bool {
     for flow in &all {
         let same_class = flow.owner_name() == loader.owner_name();
         let def = flow.def();
-        let shares = same_class && flow.id != loader.id && def.access & ACC_SYNCHRONIZED != 0 && (def.access & ACC_STATIC != 0) == is_static;
+        let shares = same_class
+            && flow.id != loader.id
+            && def.access & ACC_SYNCHRONIZED != 0
+            && (def.access & ACC_STATIC != 0) == is_static;
         if shares || (same_class && (0..flow.len()).any(|at| flow.is(at, MONITORENTER))) {
             return false;
         }

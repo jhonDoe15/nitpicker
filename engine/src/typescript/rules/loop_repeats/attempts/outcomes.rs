@@ -6,8 +6,7 @@ use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-static ERROR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("(?:^e|E)rr(?:ors?)?(?:[^a-z]|$)|^ex?$|[Ff]ail").unwrap());
+static ERROR: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?:^e|E)rr(?:ors?)?(?:[^a-z]|$)|^ex?$|[Ff]ail").unwrap());
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Outcome {
@@ -24,7 +23,8 @@ pub struct Attempt<'v> {
 /// `readsError`: the name, or a field read from it, is one for an error.
 pub fn reads_error(read: Node) -> bool {
     let mut links = std::iter::successors(Some(read), |node| {
-        node.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(*node))
+        node.parent()
+            .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(*node))
     });
     links.any(|link| ERROR.is_match(&callee_name(Some(link))))
 }
@@ -45,7 +45,9 @@ fn is_empty(view: Node) -> bool {
 
 fn compares_away(comparison: Node, link: Node) -> bool {
     let sides = [comparison.node("left"), comparison.node("right")];
-    let Some(other) = sides.into_iter().flatten().find(|side| *side != link) else { return false };
+    let Some(other) = sides.into_iter().flatten().find(|side| *side != link) else {
+        return false;
+    };
     match comparison.text("operator").as_deref() {
         Some("==" | "===") => is_empty(other),
         Some("!=" | "!==") => other.is("Literal") && !is_empty(other),
@@ -62,13 +64,23 @@ fn turns_over(link: Node) -> bool {
 
 fn is_negated(read: Node, test: Node) -> bool {
     let links = std::iter::successors(Some(read), |link| link.parent());
-    links.take_while(|link| *link != test).filter(|link| turns_over(*link)).count() % 2 == 1
+    links
+        .take_while(|link| *link != test)
+        .filter(|link| turns_over(*link))
+        .count()
+        % 2
+        == 1
 }
 
 /// `readsOf`: the call itself and the places that read its answer.
 pub fn reads_of<'v>(nodes: &[Node<'v>], attempt: &Attempt) -> Vec<Node<'v>> {
-    let names = |node: Node| is_reference(node) && name_of(Some(node)).is_some_and(|name| attempt.names.contains(&name));
-    nodes.iter().copied().filter(|node| *node == attempt.call || names(*node)).collect()
+    let names =
+        |node: Node| is_reference(node) && name_of(Some(node)).is_some_and(|name| attempt.names.contains(&name));
+    nodes
+        .iter()
+        .copied()
+        .filter(|node| *node == attempt.call || names(*node))
+        .collect()
 }
 
 /// `outcomeOf`; `None` for a test that does not read the answer.
@@ -82,5 +94,9 @@ pub fn outcome_of(test: Node, attempt: &Attempt) -> Option<Outcome> {
         let none = errors.into_iter().all(|read| is_negated(*read, test));
         return Some(if none { Outcome::Success } else { Outcome::Failure });
     }
-    Some(if reads.into_iter().all(|read| is_negated(read, test)) { Outcome::Absent } else { Outcome::Success })
+    Some(if reads.into_iter().all(|read| is_negated(read, test)) {
+        Outcome::Absent
+    } else {
+        Outcome::Success
+    })
 }

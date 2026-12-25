@@ -9,25 +9,50 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-const SCHEMA_DECORATORS: [&str; 7] = ["Query", "Mutation", "Subscription", "Field", "ResolveField", "FieldResolver", "ResolveProperty"];
+const SCHEMA_DECORATORS: [&str; 7] = [
+    "Query",
+    "Mutation",
+    "Subscription",
+    "Field",
+    "ResolveField",
+    "FieldResolver",
+    "ResolveProperty",
+];
 const SPACE: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
 
-static LIST_HINT: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?:=>|:){SPACE}*\[{SPACE}*[A-Za-z_]")).expect("pattern"));
-static SDL_LIST: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r":{SPACE}*\[{SPACE}*([A-Za-z_][A-Za-z0-9_]*){SPACE}*(?:!{SPACE}*)?\]")).expect("pattern"));
+static LIST_HINT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"(?:=>|:){SPACE}*\[{SPACE}*[A-Za-z_]")).expect("pattern"));
+static SDL_LIST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r":{SPACE}*\[{SPACE}*([A-Za-z_][A-Za-z0-9_]*){SPACE}*(?:!{SPACE}*)?\]"
+    ))
+    .expect("pattern")
+});
 
 #[derive(Default)]
 pub struct ListParents(Option<Rc<HashSet<String>>>);
 
 fn identifier(table: &NodeTable, node: u32) -> Option<String> {
-    (table.kind(node) == k::IDENTIFIER).then(|| table.text(node).map(|text| text.into_owned())).flatten()
+    (table.kind(node) == k::IDENTIFIER)
+        .then(|| table.text(node).map(|text| text.into_owned()))
+        .flatten()
 }
 
 fn is_schema_decorator_call(table: &NodeTable, arrow: u32) -> bool {
-    let Some(call) = table.parent(arrow).filter(|call| table.kind(*call) == k::CALL_EXPRESSION) else { return false };
+    let Some(call) = table
+        .parent(arrow)
+        .filter(|call| table.kind(*call) == k::CALL_EXPRESSION)
+    else {
+        return false;
+    };
     table.listed(call, "arguments").contains(&arrow)
-        && table.child(call, "expression").and_then(|callee| identifier(table, callee)).is_some_and(|name| SCHEMA_DECORATORS.contains(&name.as_str()))
-        && table.parent(call).is_some_and(|holder| table.kind(holder) == k::DECORATOR)
+        && table
+            .child(call, "expression")
+            .and_then(|callee| identifier(table, callee))
+            .is_some_and(|name| SCHEMA_DECORATORS.contains(&name.as_str()))
+        && table
+            .parent(call)
+            .is_some_and(|holder| table.kind(holder) == k::DECORATOR)
 }
 
 fn decorated_list_name(table: &NodeTable, node: u32) -> Option<String> {
@@ -35,8 +60,16 @@ fn decorated_list_name(table: &NodeTable, node: u32) -> Option<String> {
         return None;
     }
     let body = table.child(node, "body")?;
-    let body = if table.kind(body) == k::PARENTHESIZED_EXPRESSION { table.child(body, "expression")? } else { body };
-    let elements = if table.kind(body) == k::ARRAY_LITERAL_EXPRESSION { table.listed(body, "elements") } else { Vec::new() };
+    let body = if table.kind(body) == k::PARENTHESIZED_EXPRESSION {
+        table.child(body, "expression")?
+    } else {
+        body
+    };
+    let elements = if table.kind(body) == k::ARRAY_LITERAL_EXPRESSION {
+        table.listed(body, "elements")
+    } else {
+        Vec::new()
+    };
     match elements[..] {
         [only] => identifier(table, only),
         _ => None,
@@ -47,8 +80,18 @@ fn literal_text(table: &NodeTable, node: u32) -> Option<String> {
     match table.kind(node) {
         k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL => table.text(node).map(|text| text.into_owned()),
         k::TEMPLATE_EXPRESSION => {
-            let head = table.child(node, "head").and_then(|head| table.text(head)).unwrap_or_default().into_owned();
-            let spans = table.listed(node, "templateSpans").into_iter().map(|span| table.child(span, "literal").and_then(|literal| table.text(literal)).unwrap_or_default().into_owned());
+            let head = table
+                .child(node, "head")
+                .and_then(|head| table.text(head))
+                .unwrap_or_default()
+                .into_owned();
+            let spans = table.listed(node, "templateSpans").into_iter().map(|span| {
+                table
+                    .child(span, "literal")
+                    .and_then(|literal| table.text(literal))
+                    .unwrap_or_default()
+                    .into_owned()
+            });
             Some(std::iter::once(head).chain(spans).collect::<Vec<_>>().join(" "))
         }
         _ => None,
@@ -60,14 +103,21 @@ fn collect(table: &NodeTable, names: &mut HashSet<String>) {
     while let Some(node) = pending.pop() {
         names.extend(decorated_list_name(table, node));
         if let Some(text) = literal_text(table, node) {
-            names.extend(SDL_LIST.captures_iter(&text).filter_map(|found| found.get(1)).map(|name| name.as_str().to_string()));
+            names.extend(
+                SDL_LIST
+                    .captures_iter(&text)
+                    .filter_map(|found| found.get(1))
+                    .map(|name| name.as_str().to_string()),
+            );
         }
         pending.extend(table.children(node));
     }
 }
 
 fn is_candidate(path: &str) -> bool {
-    !is_declaration_file(path) && !path.contains("/node_modules/") && std::fs::read(path).is_ok_and(|bytes| LIST_HINT.is_match(&crate::engine::encoding::typescript_lossy(&bytes)))
+    !is_declaration_file(path)
+        && !path.contains("/node_modules/")
+        && std::fs::read(path).is_ok_and(|bytes| LIST_HINT.is_match(&crate::engine::encoding::typescript_lossy(&bytes)))
 }
 
 impl Types {

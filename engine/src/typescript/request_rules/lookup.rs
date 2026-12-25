@@ -106,7 +106,11 @@ impl Lookup {
         let bound: Vec<Rc<FileFacts>> = bound.into_iter().map(Rc::new).collect();
         let files = Files::default();
         bound.iter().for_each(|facts| files.keep(facts.clone()));
-        Lookup { bound, files, known: RefCell::default() }
+        Lookup {
+            bound,
+            files,
+            known: RefCell::default(),
+        }
     }
 
     pub fn unread(&self) -> BTreeSet<PathBuf> {
@@ -119,7 +123,10 @@ impl Lookup {
         if let Some(known) = self.known.borrow().get(&key) {
             return known.clone();
         }
-        let found = self.files.declaration(file, name).map(|(file, name)| Found { file, name });
+        let found = self
+            .files
+            .declaration(file, name)
+            .map(|(file, name)| Found { file, name });
         self.known.borrow_mut().insert(key, found.clone());
         found
     }
@@ -130,8 +137,15 @@ impl Lookup {
 
     /// The fields of a class when only those `picked` and not `omitted` are taken.
     pub fn taken(&self, found: &Found, picked: Vec<Vec<String>>, omitted: Vec<String>) -> Shape {
-        let start = Source { found: found.clone(), picked, omitted };
-        let mut shape = Shape { sources: vec![start], is_open: false };
+        let start = Source {
+            found: found.clone(),
+            picked,
+            omitted,
+        };
+        let mut shape = Shape {
+            sources: vec![start],
+            is_open: false,
+        };
         let mut index = 0;
         while index < shape.sources.len() {
             let taker = &shape.sources[index];
@@ -151,8 +165,14 @@ impl Lookup {
     }
 
     pub fn inherited(&self, file: &Rc<FileFacts>, name: &str) -> Inherited {
-        let mut inherited = Inherited { pipe: Pipe::None, wrappers: Vec::new(), is_open: false };
-        let Some(start) = self.class(file, name) else { return inherited };
+        let mut inherited = Inherited {
+            pipe: Pipe::None,
+            wrappers: Vec::new(),
+            is_open: false,
+        };
+        let Some(start) = self.class(file, name) else {
+            return inherited;
+        };
         let mut open = vec![start];
         let mut seen = HashSet::new();
         while let Some(found) = open.pop() {
@@ -161,7 +181,12 @@ impl Lookup {
             }
             let class = found.class();
             inherited.pipe = inherited.pipe.max(class.pipe);
-            inherited.wrappers.extend(class.wrappers.iter().map(|wrapper| (found.file.clone(), wrapper.clone())));
+            inherited.wrappers.extend(
+                class
+                    .wrappers
+                    .iter()
+                    .map(|wrapper| (found.file.clone(), wrapper.clone())),
+            );
             inherited.is_open |= class.is_mixed;
             for base in &class.bases {
                 match self.class(&found.file, &base.name) {
@@ -175,7 +200,9 @@ impl Lookup {
 
     /// Whether a decorator of the project's own, or of a package, may put a pipe on the handler it stands on.
     pub fn may_pipe(&self, file: &FileFacts, wrapper: &str) -> bool {
-        let Some(imported) = file.links.imports.get(wrapper) else { return true };
+        let Some(imported) = file.links.imports.get(wrapper) else {
+            return true;
+        };
         match Modules::shared().followed(&imported.source, &file.path) {
             Some(target) => self.names_pipe(target),
             None => !is_harmless(&imported.source),
@@ -189,11 +216,17 @@ impl Lookup {
             if !seen.insert(path.clone()) {
                 continue;
             }
-            let Some(file) = self.files.file(&path) else { return true };
+            let Some(file) = self.files.file(&path) else {
+                return true;
+            };
             if file.names_pipe {
                 return true;
             }
-            let sources = file.links.stars.iter().chain(file.links.passed_on.values().map(|passed| &passed.source));
+            let sources = file
+                .links
+                .stars
+                .iter()
+                .chain(file.links.passed_on.values().map(|passed| &passed.source));
             open.extend(sources.filter_map(|source| Modules::shared().followed(source, &path)));
         }
         false

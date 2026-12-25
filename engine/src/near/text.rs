@@ -15,7 +15,10 @@ fn units(text: &str) -> impl Iterator<Item = u32> + '_ {
         let point = character as u32;
         let (first, second) = match lone_unit(character) {
             Some(unit) => (unit, None),
-            None if point > 0xffff => (0xd800 + ((point - 0x10000) >> 10), Some(0xdc00 + ((point - 0x10000) & 0x3ff))),
+            None if point > 0xffff => (
+                0xd800 + ((point - 0x10000) >> 10),
+                Some(0xdc00 + ((point - 0x10000) & 0x3ff)),
+            ),
             None => (point, None),
         };
         std::iter::once(first).chain(second)
@@ -23,7 +26,11 @@ fn units(text: &str) -> impl Iterator<Item = u32> + '_ {
 }
 
 pub fn compare_text(left: &str, right: &str) -> Ordering {
-    let shared = left.bytes().zip(right.bytes()).take_while(|(one, other)| one == other).count();
+    let shared = left
+        .bytes()
+        .zip(right.bytes())
+        .take_while(|(one, other)| one == other)
+        .count();
     let mut start = shared;
     while !left.is_char_boundary(start) {
         start -= 1;
@@ -48,7 +55,10 @@ pub fn without_lone(text: &str) -> Cow<'_, str> {
             out.push(character);
             continue;
         };
-        let whole = characters.peek().and_then(|next| lone_unit(*next)).and_then(|low| joined(unit, low));
+        let whole = characters
+            .peek()
+            .and_then(|next| lone_unit(*next))
+            .and_then(|low| joined(unit, low));
         if whole.is_some() {
             characters.next();
         }
@@ -101,7 +111,9 @@ pub fn mapped_surrogates(line: &str) -> Cow<'_, str> {
             continue;
         }
         match lone_escape(line, at) {
-            Some(high) if high < FIRST_RESERVED_HIGH && lone_escape(line, at + 6).is_some_and(|low| low >= 0xdc00) => at += 12,
+            Some(high) if high < FIRST_RESERVED_HIGH && lone_escape(line, at + 6).is_some_and(|low| low >= 0xdc00) => {
+                at += 12
+            }
             Some(unit) => {
                 out.push_str(&line[kept..at]);
                 out.push(lone_character(unit));

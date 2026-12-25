@@ -6,12 +6,15 @@ use crate::typescript::rules::support::view::Node;
 
 fn member_of(name: Node) -> Option<Node> {
     let outer = outer_of(name);
-    outer.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(outer))
+    outer
+        .parent()
+        .filter(|member| member.is("MemberExpression") && member.node("object") == Some(outer))
 }
 
 fn is_called(member: Node) -> bool {
     let read = outer_of(member);
-    read.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(read))
+    read.parent()
+        .is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(read))
 }
 
 /// `isMemberRead`: a member of the name is read, not called.
@@ -26,7 +29,8 @@ pub fn is_method_owner(name: Node) -> bool {
 
 /// `isPolling`: a loop without items that waits for something.
 pub fn is_polling(code: Node) -> bool {
-    matches!(code.kind(), "DoWhileStatement" | "WhileStatement") && code_nodes(code).into_iter().any(|node| node.is("AwaitExpression"))
+    matches!(code.kind(), "DoWhileStatement" | "WhileStatement")
+        && code_nodes(code).into_iter().any(|node| node.is("AwaitExpression"))
 }
 
 /// `functionMade`.

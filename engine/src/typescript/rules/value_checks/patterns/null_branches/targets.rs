@@ -8,10 +8,17 @@ pub fn target_key(node: Node) -> Option<String> {
         let name = node.name()?;
         return (name != "undefined").then(|| name.into_owned());
     }
-    if node.is("MemberExpression") && !node.flag("computed") && node.node("object").is_some_and(|object| object.is("ThisExpression")) {
+    if node.is("MemberExpression")
+        && !node.flag("computed")
+        && node.node("object").is_some_and(|object| object.is("ThisExpression"))
+    {
         let property = node.node("property")?;
         let name = property.name()?;
-        return Some(if property.is("Identifier") { format!("this.{name}") } else { format!("this.#{name}") });
+        return Some(if property.is("Identifier") {
+            format!("this.{name}")
+        } else {
+            format!("this.#{name}")
+        });
     }
     None
 }
@@ -45,7 +52,11 @@ pub fn null_target(test: Node) -> Option<String> {
             operands.extend(operand.node("left"));
             operands.extend(operand.node("right"));
         } else {
-            keys.push(if operand.is("BinaryExpression") { compared_key(operand) } else { None });
+            keys.push(if operand.is("BinaryExpression") {
+                compared_key(operand)
+            } else {
+                None
+            });
         }
     }
     let first = keys.first().cloned().flatten();
@@ -58,7 +69,11 @@ fn own_children(node: Node) -> Vec<Node> {
         "MemberExpression" if !node.flag("computed") => node.node("property"),
         _ => None,
     };
-    let mut children: Vec<Node> = node.children().into_iter().filter(|child| Some(*child) != skipped).collect();
+    let mut children: Vec<Node> = node
+        .children()
+        .into_iter()
+        .filter(|child| Some(*child) != skipped)
+        .collect();
     children.sort_by_key(|child| child.start());
     children
 }
@@ -82,17 +97,29 @@ pub fn nodes_within(root: Node) -> Vec<Node> {
 }
 
 pub fn mentions(node: Node, key: &str) -> bool {
-    nodes_within(node).into_iter().any(|inner| target_key(inner).as_deref() == Some(key))
+    nodes_within(node)
+        .into_iter()
+        .any(|inner| target_key(inner).as_deref() == Some(key))
 }
 
 fn declared_below_root(scopes: &Scopes, node: Node, name: &str) -> bool {
-    let below = scopes.variable_by_name(name, node.start()).is_some_and(|symbol| !matches!(scopes.scope_of(symbol), Some((ScopeKind::Module | ScopeKind::Global, _))));
+    let below = scopes.variable_by_name(name, node.start()).is_some_and(|symbol| {
+        !matches!(
+            scopes.scope_of(symbol),
+            Some((ScopeKind::Module | ScopeKind::Global, _))
+        )
+    });
     below
         || node.ancestors().any(|ancestor| match ancestor.kind() {
-            "ClassDeclaration" | "ClassExpression" | "FunctionExpression" => ancestor.node("id").is_some_and(|id| id.name().as_deref() == Some(name)),
+            "ClassDeclaration" | "ClassExpression" | "FunctionExpression" => {
+                ancestor.node("id").is_some_and(|id| id.name().as_deref() == Some(name))
+            }
             _ => false,
         })
-        || (name == "arguments" && node.ancestors().any(|ancestor| matches!(ancestor.kind(), "FunctionDeclaration" | "FunctionExpression")))
+        || (name == "arguments"
+            && node
+                .ancestors()
+                .any(|ancestor| matches!(ancestor.kind(), "FunctionDeclaration" | "FunctionExpression")))
 }
 
 /// `isSharedKey`: a `this` member, or a name declared at module or global level or not at all.

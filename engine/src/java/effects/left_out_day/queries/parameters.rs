@@ -14,8 +14,12 @@ const MOST_GROUPS: usize = 1000;
 
 impl Queries<'_> {
     pub fn elements(&self, flow: &Rc<MethodFlow>, call: usize) -> Vec<Id> {
-        let Some(member) = flow.call(call) else { return Vec::new() };
-        let place = descriptor::arguments(&member.desc).iter().position(|kind| *kind == "[Ljava/lang/Object;");
+        let Some(member) = flow.call(call) else {
+            return Vec::new();
+        };
+        let place = descriptor::arguments(&member.desc)
+            .iter()
+            .position(|kind| *kind == "[Ljava/lang/Object;");
         let origins = Origins::new(flow);
         let made = |value| origins.identity(value).terminals.items().to_vec();
         let array = place.map(|place| made(flow.argument(call, place))).unwrap_or_default();
@@ -30,7 +34,9 @@ impl Queries<'_> {
                 && made(Some(into)) == [array]
             {
                 let (at, value) = (self.eval.operands(flow, store)[1], self.eval.value(flow, value));
-                let Expr::Int(at) = self.eval.exprs.get(at) else { return Vec::new() };
+                let Expr::Int(at) = self.eval.exprs.get(at) else {
+                    return Vec::new();
+                };
                 found.resize(found.len().max(at as usize + 1), UNKNOWN);
                 found[at as usize] = value;
             }
@@ -58,7 +64,9 @@ impl Queries<'_> {
     pub fn set_one_by_one(&self, flow: &Rc<MethodFlow>) -> Vec<Limit> {
         let mut queries: BTreeMap<usize, Vec<(String, Id, usize)>> = BTreeMap::new();
         for index in (0..flow.len()).filter(|index| flow.calls_one_of(*index, &["setParameter"])) {
-            let Some(query) = self.query_of(flow, index) else { continue };
+            let Some(query) = self.query_of(flow, index) else {
+                continue;
+            };
             let of = self.eval.operands(flow, index);
             let [_, name, value, ..] = of[..] else { continue };
             let name = match self.eval.exprs.get(name) {
@@ -71,9 +79,20 @@ impl Queries<'_> {
         let mut found = Vec::new();
         for (query, given) in queries {
             let of = self.eval.operands(flow, query);
-            let Some(Expr::Text(text)) = of.get(1).map(|text| self.eval.exprs.get(*text)) else { continue };
+            let Some(Expr::Text(text)) = of.get(1).map(|text| self.eval.exprs.get(*text)) else {
+                continue;
+            };
             let sql = flow.calls_one_of(query, &["createNativeQuery"]);
-            for Asked { column, bound, name, group } in self.of_a_text(&Text { text: &text, sql, class: None }) {
+            for Asked {
+                column,
+                bound,
+                name,
+                group,
+            } in self.of_a_text(&Text {
+                text: &text,
+                sql,
+                class: None,
+            }) {
                 if let Some((_, value, index)) = given.iter().find(|(known, ..)| *known == name) {
                     found.push(Limit {
                         column,

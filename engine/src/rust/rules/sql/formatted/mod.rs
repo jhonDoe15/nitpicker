@@ -16,7 +16,14 @@ use values::Sources;
 
 const ID: &str = "no-formatted-sql-query";
 
-const DRIVERS: &[&str] = &["sqlx", "tokio-postgres", "postgres", "deadpool-postgres", "rusqlite", "diesel"];
+const DRIVERS: &[&str] = &[
+    "sqlx",
+    "tokio-postgres",
+    "postgres",
+    "deadpool-postgres",
+    "rusqlite",
+    "diesel",
+];
 
 const FUNCTIONS: &[&str] = &[
     "sqlx::query",
@@ -63,13 +70,19 @@ impl FileRule for FormattedQuery {
         }
         let view = View::of(file);
         let bindings = view.bindings();
-        let reader = Reader { view: &view, bindings: &bindings };
+        let reader = Reader {
+            view: &view,
+            bindings: &bindings,
+        };
         let sources = Sources::of(&view, &bindings);
         let mut reported = Vec::new();
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
             let Some(sql) = statement(&view, call) else { continue };
             let pieces = reader.read(sql);
-            let Some(value) = quoted::values(&pieces).into_iter().find(|value| sources.breaks(*value, call)) else {
+            let Some(value) = quoted::values(&pieces)
+                .into_iter()
+                .find(|value| sources.breaks(*value, call))
+            else {
                 continue;
             };
             if !reported.contains(&value) && !in_test(&view, call) {

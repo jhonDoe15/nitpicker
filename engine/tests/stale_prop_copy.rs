@@ -26,7 +26,11 @@ fn found(case: &str, child: &str, parent: &str) -> Vec<String> {
 
 /// The form with other code for its state.
 fn child(case: &str, state: &str) -> Vec<String> {
-    found(case, &FORM.replace("  const [name, setName] = useState(user.name);\n", state), LIST)
+    found(
+        case,
+        &FORM.replace("  const [name, setName] = useState(user.name);\n", state),
+        LIST,
+    )
 }
 
 /// The list with another line for the form.
@@ -60,7 +64,10 @@ fn a_state_that_follows_the_prop_is_fine() {
     let copy = "  const [name, setName] = useState(user.name);\n";
     let follows = [
         ("effect", "  useEffect(() => { setName(user.name); }, [user]);\n"),
-        ("helper", "  const reset = () => setName(user.name);\n  useEffect(reset, [user]);\n"),
+        (
+            "helper",
+            "  const reset = () => setName(user.name);\n  useEffect(reset, [user]);\n",
+        ),
         ("render", "  if (user.name !== name) setName(user.name);\n"),
         ("handler", "  const undo = () => setName(user.name);\n"),
         ("hook", "  useSync(user, setName);\n"),
@@ -72,11 +79,15 @@ fn a_state_that_follows_the_prop_is_fine() {
 
 #[test]
 fn a_starting_value_or_a_look_is_fine() {
-    let seed = FORM.replace("user, onSave", "initialUser").replace("user.name", "initialUser.name");
+    let seed = FORM
+        .replace("user, onSave", "initialUser")
+        .replace("user.name", "initialUser.name");
     assert!(found("seed", &seed, &LIST.replace("<Form user", "<Form initialUser")).is_empty());
     assert!(child("look", "  const [expanded, setExpanded] = useState(user.expanded);\n").is_empty());
     let tested = "  const [name, setName] = useState(user.name);\n  if (name) return null;\n";
-    let unread = FORM.replace("  const [name, setName] = useState(user.name);\n", tested).replace("{name}", "{1}");
+    let unread = FORM
+        .replace("  const [name, setName] = useState(user.name);\n", tested)
+        .replace("{name}", "{1}");
     assert!(found("unread", &unread, LIST).is_empty());
 }
 
@@ -96,51 +107,93 @@ fn a_form_that_is_made_again_is_fine() {
 
 #[test]
 fn a_form_shown_only_while_one_is_picked_is_reported_when_another_can_be_picked_beside_it() {
-    assert_eq!(parent("beside", "{picked && <Form user={picked} />}"), ["list.tsx:7 Form user name setPicked"]);
-    let instead = LIST.replace("return <div>", "if (picked) return <Form user={picked} />;\n  return <div>");
+    assert_eq!(
+        parent("beside", "{picked && <Form user={picked} />}"),
+        ["list.tsx:7 Form user name setPicked"]
+    );
+    let instead = LIST.replace(
+        "return <div>",
+        "if (picked) return <Form user={picked} />;\n  return <div>",
+    );
     assert!(found("instead", FORM, &instead.replace("    <Form user={picked} />\n", "")).is_empty());
     let other = "{open && <Form user={picked} />}";
-    let opened = LIST.replace("  return <div>", "  const [open, setOpen] = useState(false);\n  return <div>");
+    let opened = LIST.replace(
+        "  return <div>",
+        "  const [open, setOpen] = useState(false);\n  return <div>",
+    );
     assert!(found("other", FORM, &opened.replace("<Form user={picked} />", other)).is_empty());
 }
 
 #[test]
 fn a_dialog_over_the_page_is_reported_only_when_it_stays_mounted() {
-    let dialog = FORM.replace("<input", "<Dialog open><input").replace("/>;", "/></Dialog>;");
+    let dialog = FORM
+        .replace("<input", "<Dialog open><input")
+        .replace("/>;", "/></Dialog>;");
     assert_eq!(found("mounted", &dialog, LIST), ["list.tsx:7 Form user name setPicked"]);
     let shown = LIST.replace("<Form user={picked} />", "{picked && <Form user={picked} />}");
     assert!(found("covers", &dialog, &shown).is_empty());
-    let button = FORM.replace("<input", "<><button /><Dialog open><input").replace("/>;", "/></Dialog></>;");
-    assert_eq!(found("button", &button, &shown), ["list.tsx:7 Form user name setPicked"]);
+    let button = FORM
+        .replace("<input", "<><button /><Dialog open><input")
+        .replace("/>;", "/></Dialog></>;");
+    assert_eq!(
+        found("button", &button, &shown),
+        ["list.tsx:7 Form user name setPicked"]
+    );
 }
 
 #[test]
 fn a_state_that_is_only_emptied_or_never_swapped_is_fine() {
-    let calls =
-        [("emptied", "setPicked(null)"), ("same", "setPicked({ ...picked, seen: true })"), ("none", "log(user)")];
+    let calls = [
+        ("emptied", "setPicked(null)"),
+        ("same", "setPicked({ ...picked, seen: true })"),
+        ("none", "log(user)"),
+    ];
     for (case, call) in calls {
-        assert!(found(case, FORM, &LIST.replace("setPicked(user)", call)).is_empty(), "{case}");
+        assert!(
+            found(case, FORM, &LIST.replace("setPicked(user)", call)).is_empty(),
+            "{case}"
+        );
     }
 }
 
 #[test]
 fn children_that_keep_the_first_entry_are_reported() {
-    assert_cases("stale-prop-copy", "f.tsx", HEAD, include_str!("project_check/cases/stale-reported.txt"));
+    assert_cases(
+        "stale-prop-copy",
+        "f.tsx",
+        HEAD,
+        include_str!("project_check/cases/stale-reported.txt"),
+    );
 }
 
 #[test]
 fn state_that_follows_or_does_not_show_the_entry_is_fine() {
-    assert_cases("stale-prop-copy", "f.tsx", HEAD, include_str!("project_check/cases/stale-followed.txt"));
+    assert_cases(
+        "stale-prop-copy",
+        "f.tsx",
+        HEAD,
+        include_str!("project_check/cases/stale-followed.txt"),
+    );
 }
 
 #[test]
 fn children_that_are_gone_when_another_entry_is_picked_are_fine() {
-    assert_cases("stale-prop-copy", "f.tsx", HEAD, include_str!("project_check/cases/stale-hidden.txt"));
+    assert_cases(
+        "stale-prop-copy",
+        "f.tsx",
+        HEAD,
+        include_str!("project_check/cases/stale-hidden.txt"),
+    );
 }
 
 #[test]
 fn children_over_the_page_or_in_a_switch_are_fine() {
-    assert_cases("stale-prop-copy", "f.tsx", HEAD, include_str!("project_check/cases/stale-covered.txt"));
+    assert_cases(
+        "stale-prop-copy",
+        "f.tsx",
+        HEAD,
+        include_str!("project_check/cases/stale-covered.txt"),
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The text of a finding and the JavaScript spellings of the values it shows.
-use crate::typescript::strings::is_space;
 use super::graph::Entry;
 use super::module::Value;
+use crate::typescript::strings::is_space;
 use std::cmp::Ordering;
 
 const MINIMUM_STRING_LENGTH: usize = 3;
@@ -40,7 +40,11 @@ pub fn js_number(number: f64) -> String {
     } else {
         let power = point - 1;
         let exponent = format!("e{}{}", if power < 0 { '-' } else { '+' }, power.abs());
-        if count == 1 { format!("{digits}{exponent}") } else { format!("{}.{}{exponent}", &digits[..1], &digits[1..]) }
+        if count == 1 {
+            format!("{digits}{exponent}")
+        } else {
+            format!("{}.{}{exponent}", &digits[..1], &digits[1..])
+        }
     };
     format!("{sign}{body}")
 }

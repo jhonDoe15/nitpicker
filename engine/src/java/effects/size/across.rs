@@ -1,10 +1,10 @@
 use super::sources::many_type;
 use super::{Frame, Size, Sizes};
+use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{ALOAD, ARETURN, GETFIELD, INVOKESTATIC, PUTFIELD};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::annotations::find;
-use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::effects::classes::index::ACC_PRIVATE;
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
@@ -34,7 +34,10 @@ pub(super) fn key(member: &Member) -> Named {
 
 fn request_body(flow: &MethodFlow, position: usize) -> bool {
     let def = flow.def();
-    let visible = def.visible_parameter_annotations.get(position).map_or(&[][..], Vec::as_slice);
+    let visible = def
+        .visible_parameter_annotations
+        .get(position)
+        .map_or(&[][..], Vec::as_slice);
     find(BODY, visible, &[]).is_some()
 }
 
@@ -45,7 +48,10 @@ impl Sizes<'_> {
             for flow in self.program.all() {
                 for lambda in self.program.lambdas(&flow).iter() {
                     for body in &lambda.bodies {
-                        places.lambdas.entry(body.id).or_insert_with(|| (flow.clone(), lambda.index));
+                        places
+                            .lambdas
+                            .entry(body.id)
+                            .or_insert_with(|| (flow.clone(), lambda.index));
                     }
                 }
                 for at in 0..flow.len() {
@@ -96,13 +102,21 @@ impl Sizes<'_> {
             let receiver = usize::from(flow.def().access & ACC_STATIC == 0);
             let captured = outer.operands(*made);
             let value = captured.get(position + receiver).copied();
-            let outer = Frame { flow: outer.clone(), caller: None, writing: frame.writing };
+            let outer = Frame {
+                flow: outer.clone(),
+                caller: None,
+                writing: frame.writing,
+            };
             return self.value(&outer, value, depth + 1);
         }
         if flow.def().access & ACC_PRIVATE == 0 && !sent && !(frame.writing && self.only_called_here(flow)) {
             return Size::Unknown;
         }
-        let member = (flow.owner.class.name.clone(), flow.def().name.clone(), flow.def().desc.clone());
+        let member = (
+            flow.owner.class.name.clone(),
+            flow.def().name.clone(),
+            flow.def().desc.clone(),
+        );
         let places = self.places();
         if places.referred.contains(&member) && !sent {
             return Size::Unknown;
@@ -110,7 +124,11 @@ impl Sizes<'_> {
         let sites = places.sites.get(&member).map_or(&[][..], Vec::as_slice);
         let request = sent.then(|| Size::data("request body", false));
         let found = sites.iter().map(|(site, at)| {
-            let site_frame = Frame { flow: site.clone(), caller: None, writing: frame.writing };
+            let site_frame = Frame {
+                flow: site.clone(),
+                caller: None,
+                writing: frame.writing,
+            };
             self.value(&site_frame, site.argument(*at, position), depth + 1)
         });
         Size::all(request.into_iter().chain(found))
@@ -123,12 +141,17 @@ impl Sizes<'_> {
     }
 
     pub(super) fn plain_getter(&self, call: &Member) -> bool {
-        let Some((node, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else { return false };
+        let Some((node, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else {
+            return false;
+        };
         if node.method(method).code.is_none() {
             return false;
         }
         let flow = self.program.flow(&node, method);
-        let steps: Vec<i32> = (0..flow.len()).map(|at| flow.opcode(at)).filter(|opcode| *opcode >= 0).collect();
+        let steps: Vec<i32> = (0..flow.len())
+            .map(|at| flow.opcode(at))
+            .filter(|opcode| *opcode >= 0)
+            .collect();
         steps == [ALOAD, GETFIELD, ARETURN].map(i32::from)
     }
 
@@ -140,7 +163,12 @@ impl Sizes<'_> {
             return program.declaration(owner, name, desc);
         }
         let own = program.index.node(owner).into_iter();
-        if self.places().implemented.iter().any(|kind| program.index.is_subtype(kind, owner)) {
+        if self
+            .places()
+            .implemented
+            .iter()
+            .any(|kind| program.index.is_subtype(kind, owner))
+        {
             return None;
         }
         let mut bodies: Vec<(Arc<Loaded>, usize)> = own
@@ -154,16 +182,24 @@ impl Sizes<'_> {
 
     pub(super) fn returned(&self, frame: &Frame<'_>, at: usize, depth: usize) -> Size {
         let flow = &frame.flow;
-        let Some(call) = flow.call(at) else { return Size::Unknown };
+        let Some(call) = flow.call(at) else {
+            return Size::Unknown;
+        };
         if !many_type(self, descriptor::returns(&call.desc)) {
             return Size::Unknown;
         }
-        let Some((declaring, method)) = self.target(flow, at) else { return Size::Unknown };
+        let Some((declaring, method)) = self.target(flow, at) else {
+            return Size::Unknown;
+        };
         if declaring.method(method).code.is_none() {
             return Size::Unknown;
         }
         let body = self.program.flow(&declaring, method);
-        let callee = Frame { flow: body, caller: Some((frame, at)), writing: frame.writing };
+        let callee = Frame {
+            flow: body,
+            caller: Some((frame, at)),
+            writing: frame.writing,
+        };
         if !callee.flow.analyzed() {
             return Size::Unknown;
         }

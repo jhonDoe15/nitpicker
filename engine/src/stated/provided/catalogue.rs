@@ -6,7 +6,11 @@ use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
 
-const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
+const KEYED: KeyMode<'static> = KeyMode {
+    bound: Bound::Number,
+    values: true,
+    parameters: None,
+};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -45,10 +49,18 @@ pub struct Catalogue {
 pub static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
     let mut read: Catalogue = serde_json::from_str(include_str!("catalogue.json")).expect("catalogue");
     for entry in &mut read.script {
-        entry.keys = entry.bodies.iter().map(|body| script_key(body).expect("script body")).collect();
+        entry.keys = entry
+            .bodies
+            .iter()
+            .map(|body| script_key(body).expect("script body"))
+            .collect();
     }
     for entry in &mut read.java {
-        entry.keys = entry.bodies.iter().map(|body| java_key("text", body).expect("java body")).collect();
+        entry.keys = entry
+            .bodies
+            .iter()
+            .map(|body| java_key("text", body).expect("java body"))
+            .collect();
     }
     read
 });
@@ -72,7 +84,11 @@ fn class_members(inside: &str) -> Option<BTreeSet<char>> {
     let mut members = BTreeSet::new();
     let mut characters = inside.chars();
     while let Some(character) = characters.next() {
-        let member = if character == '\\' { characters.next()? } else { character };
+        let member = if character == '\\' {
+            characters.next()?
+        } else {
+            character
+        };
         let special = match character {
             '\\' => member.is_alphanumeric(),
             '-' | ']' => true,
@@ -88,7 +104,11 @@ fn class_members(inside: &str) -> Option<BTreeSet<char>> {
 }
 
 fn sorted_class(literal: &str) -> Option<String> {
-    let (open, close) = if literal.starts_with("/([") { ("/([", "])/g") } else { ("/[", "]/g") };
+    let (open, close) = if literal.starts_with("/([") {
+        ("/([", "])/g")
+    } else {
+        ("/[", "]/g")
+    };
     let members = class_members(literal.strip_prefix(open)?.strip_suffix(close)?)?;
     Some(format!("set {open}{}{close}", members.into_iter().collect::<String>()))
 }
@@ -98,9 +118,17 @@ fn plain(node: &Tree) -> Tree {
         return none();
     }
     let children = node.children.iter().map(plain).collect();
-    let sorted = node.value.as_deref().filter(|_| node.literal.as_deref() == Some("regexp")).and_then(sorted_class);
+    let sorted = node
+        .value
+        .as_deref()
+        .filter(|_| node.literal.as_deref() == Some("regexp"))
+        .and_then(sorted_class);
     let value = sorted.map(Arc::from).or_else(|| node.value.clone());
-    Arc::new(Node { children, value, ..(**node).clone() })
+    Arc::new(Node {
+        children,
+        value,
+        ..(**node).clone()
+    })
 }
 
 fn key_of_unit(units: &[Unit]) -> Option<String> {
@@ -109,7 +137,11 @@ fn key_of_unit(units: &[Unit]) -> Option<String> {
 }
 
 fn raw_templates(function: &str) -> String {
-    function.split("String.raw`").skip(1).filter_map(|rest| rest.split('`').next()).collect()
+    function
+        .split("String.raw`")
+        .skip(1)
+        .filter_map(|rest| rest.split('`').next())
+        .collect()
 }
 
 pub fn script_key(function: &str) -> Option<String> {

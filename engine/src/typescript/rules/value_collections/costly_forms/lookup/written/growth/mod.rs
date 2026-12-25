@@ -14,7 +14,9 @@ const MAX_NAMES: usize = 50;
 const GROWING: &[&str] = &["push", "splice", "unshift"];
 
 pub fn grows(node: Node) -> bool {
-    let Some(method) = method_call_on(node) else { return false };
+    let Some(method) = method_call_on(node) else {
+        return false;
+    };
     if method.call.is_some() {
         return method.name.as_deref().is_some_and(|name| GROWING.contains(&name));
     }
@@ -23,17 +25,29 @@ pub fn grows(node: Node) -> bool {
 
 fn uses_of<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v>> {
     let declared: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    eslint_references(scopes, symbol).into_iter().map(|reference| reference.identifier).filter(|used| !declared.contains(used)).collect()
+    eslint_references(scopes, symbol)
+        .into_iter()
+        .map(|reference| reference.identifier)
+        .filter(|used| !declared.contains(used))
+        .collect()
 }
 
 /// `isChangedThroughNames`: looks at the uses of the name in the given code, and at every use of the names it is handed on to.
-pub fn is_changed_through_names<'v>(scopes: &Scopes<'_, 'v>, start: SymbolId, code: Option<Node<'v>>, is_change: impl Fn(Node<'v>) -> bool) -> bool {
+pub fn is_changed_through_names<'v>(
+    scopes: &Scopes<'_, 'v>,
+    start: SymbolId,
+    code: Option<Node<'v>>,
+    is_change: impl Fn(Node<'v>) -> bool,
+) -> bool {
     let mut names = vec![start];
     let mut next = 0;
     while let Some(name) = names.get(next).copied() {
         let inside = |used: &Node<'v>| next > 0 || code.is_none_or(|code| code.contains(*used));
         let used: Vec<Node> = uses_of(scopes, name).into_iter().filter(inside).collect();
-        let parts: Vec<Node> = used.into_iter().flat_map(|used| std::iter::successors(Some(used), |node| part_above(*node))).collect();
+        let parts: Vec<Node> = used
+            .into_iter()
+            .flat_map(|used| std::iter::successors(Some(used), |node| part_above(*node)))
+            .collect();
         if names.len() > MAX_NAMES || parts.iter().copied().any(&is_change) {
             return true;
         }
@@ -49,6 +63,9 @@ pub fn is_changed_through_names<'v>(scopes: &Scopes<'_, 'v>, start: SymbolId, co
 
 /// `isGrownAnywhere`: through the name itself, a member of it, or another name for either.
 pub fn is_grown_anywhere<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>) -> bool {
-    let Some(symbol) = variable_of(scopes, name) else { return true };
-    uses_of(scopes, symbol).into_iter().any(is_assignment_target) || is_changed_through_names(scopes, symbol, None, grows)
+    let Some(symbol) = variable_of(scopes, name) else {
+        return true;
+    };
+    uses_of(scopes, symbol).into_iter().any(is_assignment_target)
+        || is_changed_through_names(scopes, symbol, None, grows)
 }

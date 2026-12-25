@@ -8,7 +8,11 @@ use crate::typescript::rules::support::view::Node;
 const SEPARATORS: [&str; 2] = ["/", "\\"];
 
 fn opposite(wanted: Containment) -> Containment {
-    if wanted == Containment::Inside { Containment::Outside } else { Containment::Inside }
+    if wanted == Containment::Inside {
+        Containment::Outside
+    } else {
+        Containment::Inside
+    }
 }
 
 fn negated(node: Node) -> Option<Node> {
@@ -19,10 +23,20 @@ fn negated(node: Node) -> Option<Node> {
 
 fn member_names(node: Node) -> (Vec<String>, Node) {
     let (mut names, mut root) = (Vec::new(), wrapped(node));
-    while let Some(owner) = root.node("object").filter(|_| root.is("MemberExpression") && !root.flag("computed")) {
+    while let Some(owner) = root
+        .node("object")
+        .filter(|_| root.is("MemberExpression") && !root.flag("computed"))
+    {
         let property = root.node("property");
-        let private = if property.is_some_and(|property| property.is("PrivateIdentifier")) { "#" } else { "" };
-        names.push(format!("{private}{}", property.and_then(|property| property.name()).unwrap_or_default()));
+        let private = if property.is_some_and(|property| property.is("PrivateIdentifier")) {
+            "#"
+        } else {
+            ""
+        };
+        names.push(format!(
+            "{private}{}",
+            property.and_then(|property| property.name()).unwrap_or_default()
+        ));
         root = wrapped(owner);
     }
     (names, root)
@@ -37,7 +51,8 @@ impl<'s> Check<'_, '_, '_, 's> {
     fn base_of(&self, prefix: Node<'s>) -> Option<Node<'s>> {
         let resolved = resolve_constant(self.scope.scopes, Some(wrapped(prefix)))?;
         if resolved.is("BinaryExpression") {
-            let separated = resolved.text("operator").as_deref() == Some("+") && self.is_separator_text(resolved.node("right")?);
+            let separated =
+                resolved.text("operator").as_deref() == Some("+") && self.is_separator_text(resolved.node("right")?);
             return resolved.node("left").filter(|_| separated);
         }
         let expressions = resolved.nodes("expressions");
@@ -74,25 +89,48 @@ impl<'s> Check<'_, '_, '_, 's> {
     }
 
     fn base_tested(&self, node: Node<'s>, wanted: Containment) -> Option<Node<'s>> {
-        let test = if wanted == Containment::Outside { negated(node)? } else { node };
+        let test = if wanted == Containment::Outside {
+            negated(node)?
+        } else {
+            node
+        };
         let prefix = wrapped(test).list("arguments").first().copied().flatten()?;
-        (self.prefix_containment(node) == Some(wanted)).then(|| self.base_of(prefix)).flatten()
+        (self.prefix_containment(node) == Some(wanted))
+            .then(|| self.base_of(prefix))
+            .flatten()
     }
 
     fn compares_path(&self, node: Node<'s>, wanted: Containment) -> Option<Node<'s>> {
         let test = wrapped(node);
-        let operators = if wanted == Containment::Inside { ["===", "=="] } else { ["!==", "!="] };
-        if !test.is("BinaryExpression") || !test.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref())) {
+        let operators = if wanted == Containment::Inside {
+            ["===", "=="]
+        } else {
+            ["!==", "!="]
+        };
+        if !test.is("BinaryExpression")
+            || !test
+                .text("operator")
+                .is_some_and(|operator| operators.contains(&operator.as_ref()))
+        {
             return None;
         }
         let (left, right) = (test.node("left")?, test.node("right")?);
-        if self.is_path_of(left) { Some(right) } else { Some(left).filter(|_| self.is_path_of(right)) }
+        if self.is_path_of(left) {
+            Some(right)
+        } else {
+            Some(left).filter(|_| self.is_path_of(right))
+        }
     }
 
     fn allows_the_base(&self, node: Node<'s>, wanted: Containment) -> bool {
         let operands = logical_operands(wrapped(node), operator_of(opposite(wanted)));
-        let bases: Vec<Option<Node>> = operands.iter().map(|operand| self.base_tested(*operand, wanted)).collect();
-        let Some(base) = bases.iter().flatten().next().copied() else { return false };
+        let bases: Vec<Option<Node>> = operands
+            .iter()
+            .map(|operand| self.base_tested(*operand, wanted))
+            .collect();
+        let Some(base) = bases.iter().flatten().next().copied() else {
+            return false;
+        };
         operands.iter().zip(&bases).all(|(operand, found)| {
             let compared = found.or_else(|| self.compares_path(*operand, wanted));
             compared.is_some_and(|compared| self.is_same_base(compared, base))
@@ -100,7 +138,11 @@ impl<'s> Check<'_, '_, '_, 's> {
     }
 
     fn stated_containment(&self, node: Node<'s>) -> Option<Containment> {
-        let grouped = || [Containment::Inside, Containment::Outside].into_iter().find(|wanted| self.allows_the_base(node, *wanted));
+        let grouped = || {
+            [Containment::Inside, Containment::Outside]
+                .into_iter()
+                .find(|wanted| self.allows_the_base(node, *wanted))
+        };
         self.prefix_containment(node).or_else(grouped)
     }
 
