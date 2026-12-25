@@ -52,9 +52,6 @@ impl Fix {
     pub fn is_empty(&self) -> bool {
         self.edits.is_empty()
     }
-    pub fn changes_imports(&self) -> bool {
-        self.imports
-    }
     /// The whole text with the fix applied; `None` when edits overlap or fall outside the text.
     pub fn applied(&self, text: &str) -> Option<String> {
         let mut edits: Vec<&(usize, usize, String)> = self.edits.iter().collect();

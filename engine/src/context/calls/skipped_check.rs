@@ -1,7 +1,7 @@
 //! `skipped-construction-check`: a constructor stores a parameter only when a condition holds, and another method
 //! that something uses stores its parameter in the same field with no check at all.
 use crate::context::calls::Function;
-use crate::context::state::facts::{Check, How, Leave, Method, Origin, Owner, Value, Write};
+use crate::context::state::facts::{Check, How, Method, Origin, Owner, Value, Write};
 use crate::engine::finding::Finding;
 use std::collections::HashMap;
 

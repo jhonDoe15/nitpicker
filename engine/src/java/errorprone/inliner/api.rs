@@ -56,7 +56,7 @@ fn listed(context: &Context, class: &str, element: Option<&Element>) -> Result<V
 pub fn inline(context: &Context, class: &str, method: &Method) -> Result<Option<Inline>, Unknown> {
     let [annotation] = kept(method, "InlineMe")[..] else { return Err(Unknown) };
     let replacement = match annotation.get("replacement") {
-        None | Some(Element::Class(_) | Element::Enum(..) | Element::Array(_) | Element::Annotation(_)) => return Ok(None),
+        None | Some(Element::Class(_) | Element::Enum | Element::Array(_) | Element::Annotation) => return Ok(None),
         Some(value @ (Element::Text(_) | Element::Constant(_))) => context.resolver.index.element_text(class, value).ok_or(Unknown)?,
         Some(Element::Other) => return Err(Unknown),
     };

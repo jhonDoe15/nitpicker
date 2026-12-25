@@ -26,10 +26,6 @@ impl SourceText {
         SourceText { text, bytes_of_units }
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.text
-    }
-
     /// Bytes held.
     pub fn size(&self) -> usize {
         self.text.len() + self.bytes_of_units.as_ref().map_or(0, |offsets| offsets.len() * size_of::<u32>())

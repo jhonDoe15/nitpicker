@@ -1,6 +1,6 @@
 //! The walks and shapes the handler rules share: ESLint's `inside`, `chainOf` and named members.
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
+use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
