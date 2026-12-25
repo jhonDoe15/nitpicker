@@ -1,28 +1,12 @@
+mod effects_cases;
+
+use effects_cases::{Cases, places};
 use serde_json::Value;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 
-const REPORTED: &str = "// reported";
+const RULE: &str = "LostUpdate";
 
-fn run(command: &mut Command) {
-    let done = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
-    assert!(done.status.success(), "{command:?}\n{}", String::from_utf8_lossy(&done.stderr));
-}
-
-fn sources(folder: &str) -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(folder);
-    let files = walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
-    let mut found: Vec<PathBuf> = files.filter(|file| file.extension().is_some_and(|end| end == "java")).collect();
-    found.sort();
-    found
-}
-
-fn stubs() -> Vec<PathBuf> {
-    let own = sources("lost_update_paths/stubs");
-    let class = |file: &Path| file.to_string_lossy().split("/stubs/").last().map(str::to_string);
-    let replaced: Vec<_> = own.iter().map(|file| class(file)).collect();
-    let shared = sources("lost_update/stubs").into_iter().filter(|file| !replaced.contains(&class(file)));
-    shared.chain(own).collect()
+fn cases<'a>(name: &'a str, package: &'a str) -> Cases<'a> {
+    Cases { folder: "lost_update_paths", package, name }
 }
 
 fn rows(package: &str, url: &str) -> Vec<Value> {
@@ -30,43 +14,15 @@ fn rows(package: &str, url: &str) -> Vec<Value> {
 }
 
 fn rows_with(name: &str, package: &str, settings: &[(&str, &str)]) -> Vec<Value> {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-lost-update-paths").join(name);
-    let _ = std::fs::remove_dir_all(&root);
-    let (stubs, cases, resources) = (root.join("stubs"), root.join("cases"), root.join("resources"));
-    std::fs::create_dir_all(&resources).expect("work folder");
-    run(Command::new("javac").args(["-proc:none", "-d"]).arg(&stubs).args(self::stubs()));
-    let of_package = sources(&format!("lost_update_paths/cases/{package}"));
-    run(Command::new("javac").args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(&cases).args(of_package));
-    for (file, text) in settings {
-        std::fs::write(resources.join(file), text).expect("settings");
-    }
-    let (input, output) = (root.join("input.txt"), root.join("effects.json"));
-    let folders = [("main", &cases), ("classpath", &stubs), ("resources", &resources)];
-    let lines: String = folders.iter().map(|(kind, folder)| format!("{kind} {}\n", folder.display())).collect();
-    std::fs::write(&input, lines).expect("input");
-    let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    run(engine.args(["effects", "--input"]).arg(&input).arg("--output").arg(&output));
-    let report: Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report")).expect("json");
-    report["violations"].as_array().expect("rows").clone()
+    cases(name, package).rows(settings)
 }
 
 fn reported(package: &str, url: &str) -> Vec<(String, u64)> {
-    let rows = rows(package, url).into_iter().filter(|row| row["rule"] == "LostUpdate");
-    let place = |row: Value| (row["fileName"].as_str().unwrap_or("").to_string(), row["line"].as_u64().unwrap_or(0));
-    let mut found: Vec<(String, u64)> = rows.map(place).collect();
-    found.sort();
-    found
+    places(&rows(package, url), RULE)
 }
 
 fn marked(package: &str) -> Vec<(String, u64)> {
-    let mut found = Vec::new();
-    for source in sources(&format!("lost_update_paths/cases/{package}")) {
-        let text = std::fs::read_to_string(&source).expect("case");
-        let name = source.file_name().expect("name").to_string_lossy().into_owned();
-        let lines = text.lines().zip(1..).filter(|(line, _)| line.ends_with(REPORTED));
-        found.extend(lines.map(|(_, at)| (name.clone(), at)));
-    }
-    found
+    cases(package, package).marked()
 }
 
 #[test]

@@ -33,6 +33,7 @@
   "effects/JobLoopWithoutItemIsolation": ["reliability"],
   "effects/LazyRelationInLoop": ["performance", "persistence"],
   "effects/LostUpdate": ["bug", "persistence"],
+  "effects/LastDayLeftOut": ["bug", "persistence"],
   "effects/OverrideDropsBaseState": ["bug"],
   "effects/EntityReloadedAfterBulkUpdate": ["bug", "persistence", "spring"],
   "effects/StaticIoAccess": ["maintainability", "spring"],

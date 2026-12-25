@@ -3054,6 +3054,7 @@
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
                             "effects/LostUpdate",
+                            "effects/LastDayLeftOut",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",

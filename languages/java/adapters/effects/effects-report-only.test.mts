@@ -36,6 +36,13 @@ describe('report-only effects rules', () => {
     expect(classes([lost])).toEqual([['LostUpdate', 'descriptive']]);
   });
 
+  it('lists a last day that is left out without failing the run', () => {
+    const { library: _, ...place } = lost;
+    const leftOut = { ...place, rule: 'LastDayLeftOut', value: 'Payment.paidAt', reason: 'picked' };
+
+    expect(classes([leftOut])).toEqual([['LastDayLeftOut', 'descriptive']]);
+  });
+
   it('leaves a lost update to the older rule that reports the same store', () => {
     const { rule } = checked;
 

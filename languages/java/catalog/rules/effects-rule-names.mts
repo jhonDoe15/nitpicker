@@ -23,6 +23,7 @@ export const STATIC_IO_ACCESS = 'StaticIoAccess';
 export const ENTITY_RELOADED_AFTER_BULK_UPDATE = 'EntityReloadedAfterBulkUpdate';
 export const ASYNC_READ_BEFORE_COMMIT = 'AsyncReadBeforeCommit';
 export const LOST_UPDATE = 'LostUpdate';
+export const LAST_DAY_LEFT_OUT = 'LastDayLeftOut';
 
 export const EFFECTS_RULE_NAMES: readonly string[] = [
   IO_CALL_IN_LOOP,
@@ -50,4 +51,5 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   ENTITY_RELOADED_AFTER_BULK_UPDATE,
   ASYNC_READ_BEFORE_COMMIT,
   LOST_UPDATE,
+  LAST_DAY_LEFT_OUT,
 ];
