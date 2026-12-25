@@ -101,7 +101,7 @@ impl crate::engine::FileRule for RegexPerCall {
                 facts.calls.push((function, target.clone()));
             }
             if repeated(&view, call).is_some() {
-                facts.in_loops.push((target, Site::of(&view, call)));
+                facts.in_loops.push((target, Site::called(&view, call)));
             }
         }
         self.0.add(&file.path, facts);

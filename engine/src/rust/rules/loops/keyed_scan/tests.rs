@@ -112,4 +112,8 @@ fn the_message_names_the_list_and_the_call() {
     let found = messages(&RepeatedKeyedScan::default(), "scan-message", "", &sources);
     let start = "`self.all` is scanned by a key on every call, and `users.by_id` calls it for every element of `ids` (";
     assert!(found[0].starts_with(start), "{}", found[0]);
+    let chained = text.replace("users.by_id(*id)", "users.clone().by_id(*id)");
+    let sources = [("src/lib.rs", LIB), ("src/users.rs", USERS), ("src/report.rs", chained.as_str())];
+    let found = messages(&RepeatedKeyedScan::default(), "scan-chained", "", &sources);
+    assert!(found[0].contains("and `by_id` calls it for every element of `ids`"), "{}", found[0]);
 }

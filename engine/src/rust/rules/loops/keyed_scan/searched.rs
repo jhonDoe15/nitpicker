@@ -212,7 +212,7 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
         }
         let Some(target) = methods::called(view, call) else { continue };
         let at = |test: &dyn Fn(&u32) -> bool| (0..given.len()).filter(|at| test(&given[*at])).collect();
-        let site = Site::of(view, call);
+        let site = Site::called(view, call);
         found.push(Call {
             target,
             walked: pass.walked.clone(),

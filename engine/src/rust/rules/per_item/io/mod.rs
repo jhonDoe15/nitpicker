@@ -199,7 +199,7 @@ fn repeated(view: &View, call: u32) -> Option<Repeated> {
     }
     Some(Repeated {
         target: called(view, call)?,
-        site: Site::of(view, call),
+        site: Site::called(view, call),
         varying: varying_arguments(view, around, call),
         passed_on: passed_on(view, call),
         ordered: one_of_several_actions(view, around, call, None),

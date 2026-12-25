@@ -18,6 +18,13 @@ impl Site {
         let text = text.split('(').next().unwrap_or_default().to_string();
         Site { line, column, text }
     }
+
+    pub fn called(view: &View, call: u32) -> Site {
+        let site = Site::of(view, call);
+        let chained = receiver(view, call).is_some_and(|on| view.text(on).contains('('));
+        let text = callee(view, call).filter(|_| chained).map(str::to_string);
+        Site { text: text.unwrap_or(site.text), ..site }
+    }
 }
 
 #[derive(Default)]
