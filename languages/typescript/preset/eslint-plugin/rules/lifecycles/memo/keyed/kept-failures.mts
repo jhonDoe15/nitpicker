@@ -1,15 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isThenable } from '../../../promises/cannot-reject.mts';
-import { ancestorsOf, staticMethod } from '../../../typed/node-views.mts';
-import { isFunctionNode, unwrapExpression } from '../../scope/close-scopes.mts';
+import { ancestorsOf, nameOf, staticMethod, type SourceCode } from '../../../typed/node-views.mts';
+import { isFunctionNode, unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
+import { attemptsOf, canStoreFailure, type FailureScope } from './failing-values.mts';
 import {
-  attemptsOf,
-  canStoreFailure,
-  isFailureHandledApart,
-  type FailureScope,
-} from './failing-values.mts';
-import { isStoredOnceAndServed, type AskedEntries } from './hits.mts';
-import { isKeptMap } from './kept-maps.mts';
+  entryName,
+  functionReads,
+  type FunctionReads,
+  type KnownReads,
+} from './entries/function-reads.mts';
+import { isStoredOnceAndServed } from './hits.mts';
+import type { MapReader } from './kept-maps.mts';
 
 function holdsPromise(scope: FailureScope, value: TSESTree.Node): boolean {
   const stored = unwrapExpression(value);
@@ -31,27 +32,30 @@ function storeOf(call: TSESTree.CallExpression): Store | undefined {
     : undefined;
 }
 
+export type Known = { readonly reads: KnownReads; readonly isKeptMap: MapReader };
+
+function readsOf(sourceCode: SourceCode, known: KnownReads, fn: FunctionNode): FunctionReads {
+  const reads = known.get(fn) ?? functionReads(sourceCode, fn);
+  known.set(fn, reads);
+  return reads;
+}
+
 export function keptFailureOf(
-  scope: Omit<FailureScope, 'map'> & { readonly asked: AskedEntries },
+  scope: Omit<FailureScope, 'map'> & { readonly known: Known },
   call: TSESTree.CallExpression,
 ): string | undefined {
-  const { sourceCode, asked } = scope;
+  const { sourceCode, known } = scope;
   const store = storeOf(call);
   const fn = ancestorsOf(call).find(isFunctionNode);
   if (store === undefined || fn === undefined) {
     return undefined;
   }
   const map = sourceCode.getText(unwrapExpression(store.receiver));
-  const lookup = {
-    asked,
-    sourceCode,
-    fn,
-    map,
-    key: sourceCode.getText(unwrapExpression(store.key)),
-  };
-  return isStoredOnceAndServed(lookup, call) &&
-    isKeptMap(sourceCode, call) &&
-    !isFailureHandledApart(fn, store.value) &&
+  const entry = entryName(map, sourceCode.getText(unwrapExpression(store.key)));
+  const reads = readsOf(sourceCode, known.reads, fn);
+  return isStoredOnceAndServed({ reads, sourceCode, fn, entry }, call) &&
+    known.isKeptMap(call, store.receiver) &&
+    !reads.handledApart.has(String(nameOf(unwrapExpression(store.value)))) &&
     holdsPromise({ ...scope, map }, store.value) &&
     canStoreFailure({ ...scope, map }, store.value)
     ? map

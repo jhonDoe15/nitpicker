@@ -5,22 +5,26 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
+import { partsOf } from '../../../analysis/narrowing/type-parts.mts';
 import { calleeCannotReject, isThenable } from '../../../promises/cannot-reject.mts';
 import {
   ancestorsOf,
   constantInitializer,
   nameOf,
+  nodesWithoutNested,
   staticMethod,
   variableNamed,
   type SourceCode,
 } from '../../../typed/node-views.mts';
+import { ts } from '../../../typed/typescript-views.mts';
 import {
+  astChildren,
   functionName,
   isFunctionNode,
   unwrapExpression,
   type FunctionNode,
 } from '../../scope/close-scopes.mts';
-import { ownNodes, returnedFrom } from './makers.mts';
+import { NESTED, ownNodes, returnedFrom } from './makers.mts';
 
 export type FailureScope = {
   readonly sourceCode: SourceCode;
@@ -33,6 +37,7 @@ type Asked = FailureScope & { readonly seen: Set<TSESTree.Node> };
 type Method = { readonly name: string; readonly receiver: TSESTree.Node };
 
 const WEB_CRYPTO = /\bsubtle(?:\(\))?$/u;
+const OPEN_TYPES = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Instantiable;
 const PROMISE = 'Promise';
 const HOLDING = new Set<string>(['all', 'race', 'any', 'try']);
 
@@ -50,6 +55,14 @@ function isStoredRead({ sourceCode, map }: FailureScope, value: TSESTree.Node): 
   const inner = unwrapExpression(value);
   const called = inner.type === AST_NODE_TYPES.CallExpression ? staticMethod(inner) : undefined;
   return called?.name === 'get' && sourceCode.getText(unwrapExpression(called.receiver)) === map;
+}
+
+function mayBePromise({ checker, nodeMap }: FailureScope, value: TSESTree.Node): boolean {
+  const node = nodeMap.get(value);
+  return (
+    isThenable(checker, node) ||
+    partsOf(checker.getTypeAtLocation(node)).some(({ flags }) => (flags & OPEN_TYPES) !== 0)
+  );
 }
 
 export function attemptsOf(scope: FailureScope, name: TSESTree.Identifier): TSESTree.Node[] {
@@ -98,13 +111,18 @@ function calledFunction(asked: Asked, call: TSESTree.CallExpression): FunctionNo
     : memberFunction(call);
 }
 
+function unguardedChildren(node: TSESTree.Node): TSESTree.Node[] {
+  return node.type === AST_NODE_TYPES.TryStatement && node.handler !== null
+    ? astChildren(node).filter((child) => child !== node.block)
+    : astChildren(node);
+}
+
 function unguardedNodes(root: TSESTree.Node): TSESTree.Node[] {
-  const guarded = ownNodes(root).flatMap((node) =>
-    node.type === AST_NODE_TYPES.TryStatement && node.handler !== null ? [node.block] : [],
-  );
-  return ownNodes(root).filter(
-    (node) => !guarded.some((block) => ancestorsOf(node).includes(block)),
-  );
+  return nodesWithoutNested(root, NESTED, unguardedChildren);
+}
+
+function awaitedCanReject(asked: Asked, value: TSESTree.Node): boolean {
+  return mayBePromise(asked, value) && canReject(asked, value, true);
 }
 
 function functionCanFail(asked: Asked, fn: FunctionNode): boolean {
@@ -117,7 +135,7 @@ function functionCanFail(asked: Asked, fn: FunctionNode): boolean {
     (node) =>
       node.type === AST_NODE_TYPES.ThrowStatement ||
       (node.type === AST_NODE_TYPES.ForOfStatement && node.await) ||
-      (node.type === AST_NODE_TYPES.AwaitExpression && canReject(asked, node.argument, true)),
+      (node.type === AST_NODE_TYPES.AwaitExpression && awaitedCanReject(asked, node.argument)),
   );
   const kept = new Set(open);
   return (
@@ -156,7 +174,7 @@ function readsDefaultExport(handler: TSESTree.Node | undefined): boolean {
 function togetherCanReject(asked: Asked, list: TSESTree.Node | undefined): boolean {
   return (
     list?.type !== AST_NODE_TYPES.ArrayExpression ||
-    list.elements.some((element) => element !== null && canReject(asked, element, true))
+    list.elements.some((element) => element !== null && awaitedCanReject(asked, element))
   );
 }
 
@@ -183,10 +201,11 @@ function combinedCanReject(
   asked: Asked,
   { name, receiver }: Method,
   list: TSESTree.Node | undefined,
-): boolean | undefined {
-  return nameOf(receiver) === PROMISE
-    ? HOLDING.has(name) && togetherCanReject(asked, list)
-    : undefined;
+) {
+  if (nameOf(receiver) !== PROMISE) {
+    return undefined;
+  }
+  return HOLDING.has(name) && togetherCanReject(asked, list);
 }
 
 function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: boolean) {
@@ -232,11 +251,12 @@ function executorCanReject(made: TSESTree.NewExpression): boolean {
 }
 
 function nameCanReject(asked: Asked, name: TSESTree.Identifier, unknown: boolean): boolean {
-  const values = attemptsOf(asked, name).filter((value) => !asked.seen.has(value));
+  const attempts = attemptsOf(asked, name);
+  const values = attempts.filter((value) => !asked.seen.has(value));
   for (const value of values) {
     asked.seen.add(value);
   }
-  return values.length === 0 ? unknown : values.some((value) => canReject(asked, value, false));
+  return attempts.length === 0 ? unknown : values.some((value) => canReject(asked, value, false));
 }
 
 function choicesOf(value: TSESTree.Node): TSESTree.Node[] {
@@ -271,21 +291,4 @@ function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): bool
 
 export function canStoreFailure(scope: FailureScope, value: TSESTree.Node): boolean {
   return canReject({ ...scope, seen: new Set() }, value, false);
-}
-
-export function isFailureHandledApart(fn: FunctionNode, value: TSESTree.Node): boolean {
-  const name = nameOf(unwrapExpression(value));
-  return (
-    name !== undefined &&
-    ownNodes(fn.body).some((node) => {
-      const called = node.type === AST_NODE_TYPES.CallExpression ? staticMethod(node) : undefined;
-      const { parent } = node;
-      return (
-        (called?.name === 'catch' || called?.name === 'then') &&
-        nameOf(called.receiver) === name &&
-        (parent?.type === AST_NODE_TYPES.ExpressionStatement ||
-          parent?.type === AST_NODE_TYPES.UnaryExpression)
-      );
-    })
-  );
 }

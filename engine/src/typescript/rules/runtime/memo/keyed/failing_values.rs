@@ -1,11 +1,12 @@
 //! Ported from `keyed/failing-values.mts`: whether a stored value is a promise that can reject.
-use super::makers::{own_nodes, returned_from, static_method};
+use super::makers::{NESTED, own_nodes, returned_from, static_method};
 use crate::typescript::rules::lifecycles::close_scopes::{function_name, is_function, name_of, unwrap_expression};
 use crate::typescript::rules::promises::callees::cannot_reject;
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::tables::type_flags;
 use regex::Regex;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -39,10 +40,16 @@ fn member_function(call: Node) -> Option<Node> {
 }
 
 fn unguarded_nodes(root: Node) -> Vec<Node> {
-    let nodes = own_nodes(root);
-    let guarded: Vec<Node> =
-        nodes.iter().filter(|node| node.is("TryStatement") && node.node("handler").is_some()).filter_map(|node| node.node("block")).collect();
-    nodes.into_iter().filter(|node| !guarded.iter().any(|block| block != node && block.contains(*node))).collect()
+    let mut found = Vec::new();
+    let mut pending = vec![root];
+    while let Some(node) = pending.pop() {
+        found.push(node);
+        if node == root || !NESTED.contains(&node.kind()) {
+            let guarded = node.node("block").filter(|_| node.is("TryStatement") && node.node("handler").is_some());
+            pending.extend(node.children().into_iter().filter(|child| Some(*child) != guarded));
+        }
+    }
+    found
 }
 
 fn rejects_by_hand(node: Node) -> bool {
@@ -76,7 +83,9 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
     }
 
     fn attempts(&self, name: Node<'v>) -> Vec<Node<'v>> {
-        let Some(variable) = self.scopes.variable_named(name) else { return Vec::new() };
+        let Some(variable) = self.scopes.variable_named(name) else {
+            return Vec::new();
+        };
         let written = self.scopes.references(variable).into_iter().filter_map(|reference| assigned_value(reference.identifier));
         written.filter(|value| !self.is_stored_read(*value)).collect()
     }
@@ -85,6 +94,22 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         let mut types = self.types.borrow_mut();
         let handle = types.handle_at(None, node.start(), node.end());
         handle.is_some_and(|handle| types.is_thenable_at(&handle))
+    }
+
+    fn may_be_promise(&self, node: Node) -> bool {
+        let mut types = self.types.borrow_mut();
+        let Some(handle) = types.handle_at(None, node.start(), node.end()) else {
+            return true;
+        };
+        let Some(kind) = types.type_at_handle(&handle) else {
+            return true;
+        };
+        let open = types.parts(&kind).iter().any(|part| part.flags & (type_flags::ANY_OR_UNKNOWN | type_flags::INSTANTIABLE) != 0);
+        open || types.is_thenable_at(&handle)
+    }
+
+    fn awaited_can_reject(&mut self, value: Node<'v>) -> bool {
+        self.may_be_promise(value) && self.can_reject(value, true)
     }
 
     pub fn holds_promise(&self, value: Node<'v>) -> bool {
@@ -112,20 +137,27 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
     }
 
     fn function_can_fail(&mut self, function: Node<'v>) -> bool {
-        let Some(body) = function.node("body").filter(|_| self.seen.insert(function.index)) else { return false };
+        let Some(body) = function.node("body").filter(|_| self.seen.insert(function.index)) else {
+            return false;
+        };
         let open = unguarded_nodes(body);
         let fails = open.iter().any(|node| match node.kind() {
             "ThrowStatement" => true,
             "ForOfStatement" => node.flag("await"),
-            "AwaitExpression" => node.node("argument").is_some_and(|argument| self.can_reject(argument, true)),
+            "AwaitExpression" => node.node("argument").is_some_and(|argument| self.awaited_can_reject(argument)),
             _ => false,
         });
-        fails || returned_from(function).into_iter().any(|value| open.contains(&value) && self.is_thenable(value) && self.can_reject(value, false))
+        fails
+            || returned_from(function)
+                .into_iter()
+                .any(|value| open.contains(&value) && self.is_thenable(value) && self.can_reject(value, false))
     }
 
     fn together_can_reject(&mut self, list: Option<Node<'v>>) -> bool {
-        let Some(list) = list.filter(|list| list.is("ArrayExpression")) else { return true };
-        list.nodes("elements").into_iter().any(|element| self.can_reject(element, true))
+        let Some(list) = list.filter(|list| list.is("ArrayExpression")) else {
+            return true;
+        };
+        list.nodes("elements").into_iter().any(|element| self.awaited_can_reject(element))
     }
 
     fn chained_can_reject(&mut self, call: Node<'v>, unknown: bool) -> Option<bool> {
@@ -155,16 +187,22 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
         if let Some(function) = self.called_function(call) {
             return self.function_can_fail(function);
         }
-        let Some(callee) = call.node("callee") else { return true };
+        let Some(callee) = call.node("callee") else {
+            return true;
+        };
         let mut types = self.types.borrow_mut();
         let handle = types.handle_at(None, callee.start(), callee.end());
         !handle.is_some_and(|handle| cannot_reject(&mut types, &handle))
     }
 
     fn name_can_reject(&mut self, name: Node<'v>, unknown: bool) -> bool {
-        let values: Vec<Node> = self.attempts(name).into_iter().filter(|value| !self.seen.contains(&value.index)).collect();
+        let attempts = self.attempts(name);
+        if attempts.is_empty() {
+            return unknown;
+        }
+        let values: Vec<Node> = attempts.into_iter().filter(|value| !self.seen.contains(&value.index)).collect();
         self.seen.extend(values.iter().map(|value| value.index));
-        if values.is_empty() { unknown } else { values.into_iter().any(|value| self.can_reject(value, false)) }
+        values.into_iter().any(|value| self.can_reject(value, false))
     }
 
     fn can_reject(&mut self, written: Node<'v>, unknown: bool) -> bool {
@@ -187,14 +225,4 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
     pub fn can_store_failure(&mut self, value: Node<'v>) -> bool {
         self.can_reject(value, false)
     }
-}
-
-pub fn is_failure_handled_apart(function: Node, value: Node) -> bool {
-    let Some(name) = name_of(Some(unwrap_expression(value))) else { return false };
-    let nodes = function.node("body").map(own_nodes).unwrap_or_default();
-    nodes.into_iter().any(|node| {
-        let handled = static_method(node)
-            .is_some_and(|(method, receiver)| (method == "catch" || method == "then") && name_of(Some(receiver)).as_deref() == Some(name.as_str()));
-        handled && node.parent().is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "UnaryExpression"))
-    })
 }

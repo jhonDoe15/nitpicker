@@ -1,16 +1,14 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   ancestorsOf,
   depthFirst,
   nameOf,
-  staticMethod,
+  scopeChain,
   variableNamed,
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import {
   astChildren,
-  functionName,
-  isCloseName,
   isFunctionNode,
   unwrapExpression,
   type NonRoot,
@@ -24,13 +22,19 @@ import {
   type Binding,
 } from '../../scope/collections.mts';
 import { isOnRejectionPath } from '../cache-bindings.mts';
-import { outlivesItsMaker } from './makers.mts';
+import { handedOutBy, isLastingOwner, isStoredAfterReturn, type HandedOut } from './makers.mts';
+import { removesOnlyAtTheEnd } from './owners/removals.mts';
 
-type FoundMap = {
-  readonly uses: readonly NonRoot[];
-  readonly container: TSESTree.Node;
-  readonly binding: Binding;
+type Declared = {
+  readonly variable: TSESLint.Scope.Variable;
+  readonly node: TSESTree.VariableDeclarator;
 };
+type Place = {
+  readonly container: TSESTree.Node;
+  readonly name: string;
+  readonly declared?: Declared;
+};
+type FoundMap = { readonly kept: boolean; readonly handedOut: HandedOut };
 
 const READING = new Set<string | undefined>([
   'get',
@@ -41,7 +45,6 @@ const READING = new Set<string | undefined>([
   'entries',
   'forEach',
 ]);
-const TEST_RESET = /for_?tests?(?:ing)?$/iu;
 const KEPT_FAILURES = /fail|error|reject|negative/iu;
 
 function isNewMap(value: TSESTree.VariableDeclarator['init']): boolean {
@@ -49,50 +52,43 @@ function isNewMap(value: TSESTree.VariableDeclarator['init']): boolean {
   return made?.type === AST_NODE_TYPES.NewExpression && nameOf(made.callee) === 'Map';
 }
 
-function variableMap(sourceCode: SourceCode, receiver: TSESTree.Identifier): FoundMap | undefined {
-  const variable = variableNamed(sourceCode, receiver);
+function variablePlace(sourceCode: SourceCode, name: TSESTree.Identifier): Place | undefined {
+  const variable = variableNamed(sourceCode, name);
   const node = variable?.defs[0]?.node;
-  if (
-    variable === undefined ||
-    node?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    !isNewMap(node.init)
-  ) {
-    return undefined;
-  }
-  const binding = { name: variable.name, node, variable, kind: 'Map' };
-  const container = variable.scope.block;
-  return { binding, container, uses: usesOf(binding, container) };
-}
-
-function fieldMap(sourceCode: SourceCode, receiver: TSESTree.MemberExpression) {
-  const container = ancestorsOf(receiver).find(({ type }) => type === AST_NODE_TYPES.ClassBody);
-  const name = nameOf(receiver.property);
-  const binding =
-    container &&
-    collectionsOf(sourceCode, container).find(
-      (found) => found.name === name && found.kind === 'Map',
-    );
-  return container === undefined || binding === undefined
-    ? undefined
-    : { binding, container, uses: usesOf(binding, container) };
-}
-
-function mapOf(sourceCode: SourceCode, receiver: TSESTree.Node): FoundMap | undefined {
-  if (receiver.type === AST_NODE_TYPES.Identifier) {
-    return variableMap(sourceCode, receiver);
-  }
-  return receiver.type === AST_NODE_TYPES.MemberExpression &&
-    receiver.object.type === AST_NODE_TYPES.ThisExpression &&
-    !receiver.computed
-    ? fieldMap(sourceCode, receiver)
+  return variable !== undefined && node?.type === AST_NODE_TYPES.VariableDeclarator
+    ? { container: variable.scope.block, name: variable.name, declared: { variable, node } }
     : undefined;
 }
 
-function isClosing(use: TSESTree.Node): boolean {
-  return ancestorsOf(use)
-    .filter(isFunctionNode)
-    .map(functionName)
-    .some((name) => isCloseName(name) || (name !== undefined && TEST_RESET.test(name)));
+function fieldPlace(receiver: TSESTree.MemberExpression): Place | undefined {
+  const container = ancestorsOf(receiver).find(({ type }) => type === AST_NODE_TYPES.ClassBody);
+  return receiver.object.type === AST_NODE_TYPES.ThisExpression &&
+    !receiver.computed &&
+    container !== undefined
+    ? { container, name: String(nameOf(receiver.property)) }
+    : undefined;
+}
+
+function placeOf(sourceCode: SourceCode, receiver: TSESTree.Node): Place | undefined {
+  if (receiver.type === AST_NODE_TYPES.Identifier) {
+    return variablePlace(sourceCode, receiver);
+  }
+  return receiver.type === AST_NODE_TYPES.MemberExpression ? fieldPlace(receiver) : undefined;
+}
+
+function bindingAt(sourceCode: SourceCode, place: Place): Binding | undefined {
+  const { container, name, declared } = place;
+  if (declared === undefined) {
+    return collectionsOf(sourceCode, container).find(
+      (found) => found.name === name && found.kind === 'Map',
+    );
+  }
+  return isNewMap(declared.node.init) ? { ...declared, name, kind: 'Map' } : undefined;
+}
+
+function isBuiltInMap(sourceCode: SourceCode, { node }: Binding): boolean {
+  const scopes = scopeChain(sourceCode.getScope(node));
+  return !scopes.some((scope) => (scope.set.get('Map')?.defs.length ?? 0) > 0);
 }
 
 function isInConstructor(use: NonRoot): boolean {
@@ -100,7 +96,7 @@ function isInConstructor(use: NonRoot): boolean {
   return holder?.type === AST_NODE_TYPES.MethodDefinition && holder.kind === 'constructor';
 }
 
-function keepsEntries(use: NonRoot): boolean {
+function keepsEntries(use: NonRoot, container: TSESTree.Node): boolean {
   const found = useKind(use);
   switch (found.kind) {
     case 'read':
@@ -108,7 +104,7 @@ function keepsEntries(use: NonRoot): boolean {
     case 'add':
       return found.method === 'set' && !isOnRejectionPath(use);
     case 'remove':
-      return isClosing(use);
+      return removesOnlyAtTheEnd(use, container);
     case 'reassign':
       return isInConstructor(use);
     case 'escape':
@@ -138,7 +134,7 @@ function isExported(binding: Binding): boolean {
   return binding.node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
 }
 
-function isOwn({ container, binding }: FoundMap): boolean {
+function isOwn(container: TSESTree.Node, binding: Binding): boolean {
   if (container.type !== AST_NODE_TYPES.ClassBody) {
     return !isExported(binding);
   }
@@ -149,14 +145,34 @@ function isOwn({ container, binding }: FoundMap): boolean {
   );
 }
 
-export function isKeptMap(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
-  const receiver = staticMethod(call)?.receiver;
-  const map = receiver && mapOf(sourceCode, unwrapExpression(receiver));
+function keepsFailures(sourceCode: SourceCode, place: Place): boolean {
+  const { container, name } = place;
+  const binding = KEPT_FAILURES.test(name) ? undefined : bindingAt(sourceCode, place);
   return (
-    map !== undefined &&
-    !KEPT_FAILURES.test(String(map.binding.name)) &&
-    isOwn(map) &&
-    map.uses.every(keepsEntries) &&
-    outlivesItsMaker(sourceCode, call, map.container)
+    binding !== undefined &&
+    isBuiltInMap(sourceCode, binding) &&
+    isOwn(container, binding) &&
+    usesOf(binding, container).every((use) => keepsEntries(use, container)) &&
+    isLastingOwner(sourceCode, container)
   );
+}
+
+export type MapReader = (call: TSESTree.Node, receiver: TSESTree.Node) => boolean;
+
+export function keptMapsIn(sourceCode: SourceCode): MapReader {
+  const known = new WeakMap<TSESTree.Node, Map<string, FoundMap>>();
+  return (call, receiver) => {
+    const place = placeOf(sourceCode, unwrapExpression(receiver));
+    if (place === undefined) {
+      return false;
+    }
+    const { container, name } = place;
+    const maps = known.get(container) ?? new Map<string, FoundMap>();
+    const found = maps.get(name) ?? {
+      kept: keepsFailures(sourceCode, place),
+      handedOut: handedOutBy(container),
+    };
+    known.set(container, maps.set(name, found));
+    return found.kept && isStoredAfterReturn(call, container, found.handedOut);
+  };
 }

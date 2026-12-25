@@ -2914,12 +2914,66 @@
  ],
  [
   "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  15,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  15,
+  12
+ ],
+ [
+  "src/memo/keyed.ts",
   "nitpicker/no-cached-rejection",
   21,
   5,
   "pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); pages.set(key, attempt); try { return await attempt; } catch (error) { pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
   21,
   63
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  21,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  21,
+  14
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  32,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  32,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  36,
+  5,
+  "domain/ code does not mutate values, and Map.delete changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  36,
+  21
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  53,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  53,
+  14
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  64,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  64,
+  14
  ],
  [
   "src/memo/keyed.ts",
@@ -2932,12 +2986,111 @@
  ],
  [
   "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  74,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  74,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  87,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  87,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
   "nitpicker/no-cached-rejection",
   104,
   5,
   "this.#pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.#pages.set(key, attempt); try { return await attempt; } catch (error) { this.#pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
   104,
   30
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  104,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  104,
+  20
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  114,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  114,
+  20
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  119,
+  5,
+  "domain/ code does not mutate values, and Map.clear changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  119,
+  22
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  18,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  18,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-cached-rejection",
+  34,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  34,
+  29
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  34,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  34,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  51,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  51,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  56,
+  5,
+  "domain/ code does not mutate values, and Map.clear changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  56,
+  21
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  83,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  83,
+  11
  ],
  [
   "src/dropped_callbacks/dropped.test.ts",

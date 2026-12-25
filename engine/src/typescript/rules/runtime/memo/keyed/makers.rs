@@ -1,12 +1,14 @@
 //! Ported from `keyed/makers.mts`: whether what holds a map lives longer than one call.
+use super::owners::creations::{function_binding, is_made_in_calls};
+use super::owners::one_operation::{is_class_for_one_operation, is_given_one_operation};
 use crate::typescript::rules::lifecycles::close_scopes::{function_name, is_function, name_of, unwrap_expression};
 use crate::typescript::rules::runtime::lifecycles::scopes::is_hook_name;
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashSet;
 
-const NESTED: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassBody"];
-const ONE_OPERATION: &[&str] = &["abortSignal", "context", "ctx", "deadline", "req", "request", "signal", "transaction", "trx", "tx"];
+pub const NESTED: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassBody"];
 
 pub fn own_nodes(root: Node) -> Vec<Node> {
     without_nested(root, NESTED)
@@ -14,13 +16,16 @@ pub fn own_nodes(root: Node) -> Vec<Node> {
 
 /// `staticMethod`: the name and the receiver of a method call.
 pub fn static_method(call: Node) -> Option<(String, Node)> {
-    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee =
+        call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     Some((name_of(Some(property))?, callee.node("object")?))
 }
 
 pub fn returned_from(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![unwrap_expression(body)];
     }
@@ -28,60 +33,58 @@ pub fn returned_from(function: Node) -> Vec<Node> {
     returns.filter_map(|node| node.node("argument")).map(unwrap_expression).collect()
 }
 
-fn hands_out(value: Node, function: Node) -> bool {
-    match value.kind() {
-        "Identifier" => name_of(Some(value)) == function_name(function),
-        "ObjectExpression" => value
-            .nodes("properties")
-            .into_iter()
-            .any(|property| property.is("Property") && property.node("value").is_some_and(|value| hands_out(value, function))),
-        _ => value == function,
+/// What a call of a function hands out: the nodes it returns, and the names among them.
+#[derive(Default)]
+pub struct HandedOut {
+    nodes: HashSet<u32>,
+    names: HashSet<String>,
+}
+
+impl HandedOut {
+    fn add(&mut self, value: Node) {
+        match value.kind() {
+            "Identifier" => self.names.extend(name_of(Some(value))),
+            "ObjectExpression" => {
+                let properties = value.nodes("properties").into_iter().filter(|property| property.is("Property"));
+                properties.filter_map(|property| property.node("value")).for_each(|value| self.add(value));
+            }
+            _ => {
+                self.nodes.insert(value.index);
+            }
+        }
+    }
+
+    pub fn by(container: Node) -> Self {
+        let mut handed = HandedOut::default();
+        let values = if is_function(container) { returned_from(container) } else { Vec::new() };
+        values.into_iter().for_each(|value| handed.add(value));
+        handed
+    }
+
+    fn holds(&self, function: Node) -> bool {
+        self.nodes.contains(&function.index) || function_name(function).is_some_and(|name| self.names.contains(&name))
     }
 }
 
-fn function_binding(function: Node) -> Option<Node> {
-    if matches!(function.kind(), "FunctionDeclaration" | "ClassDeclaration") {
-        return function.node("id");
-    }
-    function.parent().filter(|parent| parent.is("VariableDeclarator"))?.node("id").filter(|id| id.is("Identifier"))
+fn is_lasting_function<'v>(scopes: &Scopes<'_, 'v>, maker: Node<'v>) -> bool {
+    !is_hook_name(name_of(function_binding(maker)).as_deref()) && !is_given_one_operation(maker) && !is_made_in_calls(scopes, maker)
 }
 
-fn is_made_in_calls(scopes: &Scopes, maker: Node) -> bool {
-    let Some(variable) = function_binding(maker).and_then(|name| scopes.variable_named(name)) else { return false };
-    scopes.references(variable).into_iter().any(|reference| {
-        let call = reference
-            .identifier
-            .parent()
-            .filter(|parent| matches!(parent.kind(), "CallExpression" | "NewExpression") && parent.node("callee") == Some(reference.identifier));
-        call.is_some_and(|call| call.ancestors().any(is_function))
-    })
-}
-
-fn serves_one_operation(maker: Option<Node>) -> bool {
-    maker.map(|maker| maker.nodes("params")).unwrap_or_default().into_iter().any(|parameter| {
-        let named = parameter.node("parameter").filter(|_| parameter.is("TSParameterProperty")).unwrap_or(parameter);
-        name_of(Some(named)).is_some_and(|name| ONE_OPERATION.contains(&name.as_str()))
-    })
-}
-
-fn constructor_of(body: Node) -> Option<Node> {
-    let members = body.nodes("body").into_iter().filter(|member| member.is("MethodDefinition"));
-    members.filter(|member| member.text("kind").as_deref() == Some("constructor")).filter_map(|member| member.node("value")).find(|made| is_function(*made))
-}
-
-pub fn outlives_its_maker(scopes: &Scopes, at: Node, container: Node) -> bool {
+pub fn is_lasting_owner<'v>(source: &str, scopes: &Scopes<'_, 'v>, container: Node<'v>) -> bool {
     if container.is("ClassBody") {
         let made_in_calls = container.parent().is_some_and(|class| is_made_in_calls(scopes, class));
-        return !made_in_calls && !serves_one_operation(constructor_of(container));
+        return !made_in_calls && !is_class_for_one_operation(source, container);
     }
+    if is_function(container) { is_lasting_function(scopes, container) } else { container.is("Program") }
+}
+
+pub fn is_stored_after_return(at: Node, container: Node, handed_out: &HandedOut) -> bool {
     if !is_function(container) {
-        return container.is("Program");
+        return true;
     }
     let around: Vec<Node> = at.ancestors().filter(|ancestor| is_function(*ancestor)).collect();
-    let [.., handed, outermost] = around.as_slice() else { return false };
-    *outermost == container
-        && !is_hook_name(name_of(function_binding(container)).as_deref())
-        && returned_from(container).into_iter().any(|value| hands_out(value, *handed))
-        && !serves_one_operation(Some(container))
-        && !is_made_in_calls(scopes, container)
+    let [.., handed, outermost] = around.as_slice() else {
+        return false;
+    };
+    *outermost == container && handed_out.holds(*handed)
 }

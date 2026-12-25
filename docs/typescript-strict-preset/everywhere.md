@@ -132,14 +132,18 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   file alone: a module variable that is not exported, a `private` or `#` field, or a variable of a top-level factory
   that returns the function. It stays silent when:
   - any code of the file deletes, clears or replaces entries, except a close function and a reset for tests
-    (`resetUsersForTests`), or passes the map on;
+    (`resetUsersForTests`) that no `catch` or rejection callback calls, or passes the map on;
   - the stored promise handles its own failure (`.catch(() => undefined)`, a second `then` callback, a function whose
     `await`s are all inside `try` with a `catch` that does not throw), or a `.catch(...)` statement handles it apart;
   - the failure would be the same again (`crypto.subtle` calls, `import()`, which the runtime remembers
     itself), or the name of the map says that it keeps failures (`failures`, `errors`);
   - the hit has another condition (`if (cached && !isStale(id))`), or the map lives for one operation: a local map, a
-    React hook, a factory or class that a function of the same file calls or constructs, or one whose parameters name
-    an operation (`context`, `request`, `signal`, `deadline`, `transaction`).
+    React hook, a factory or class that a function of the same file calls or constructs (also through a field of
+    another class), one whose parameters name an operation (`context`, `requestContext`, `request`, `signal`,
+    `deadline`, `transaction`, also in a destructured parameter) or have the type of one (`AbortSignal`,
+    `CancellationToken`, `Pick<Input, 'signal'>`), or a class declared per operation (`Scope.REQUEST`,
+    `Scope.TRANSIENT`, `Scope.Operation`).
+  An owner that only another file creates once per request is still reported, which is why this form is report-only.
   A public field, a `static` field, a `WeakMap` and a plain object are not read. Allowed:
   `users.set(id, attempt); try { return await attempt; } catch (error) { users.delete(id); throw error; }`
 - `nitpicker/no-add-only-collection`: a long-lived collection must not only grow. For a `Map`, `Set` or array held
