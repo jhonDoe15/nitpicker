@@ -27,7 +27,7 @@ mod registry;
 mod release;
 mod stream_rows;
 pub(crate) mod subscriptions;
-mod sync_apis;
+pub(in crate::typescript::rules) mod sync_apis;
 mod time;
 mod timers;
 mod unique_names;

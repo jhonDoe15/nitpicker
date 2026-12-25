@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -35,6 +43,9 @@ type ProbeEntry = {
 export const PROBE_FILE = path.resolve(import.meta.dirname, '../fixtures/probe-findings.json');
 const PROJECT = path.resolve(import.meta.dirname, '../../fixtures/gradle-project');
 const POM = path.resolve(import.meta.dirname, '../../../maven/fixtures/single/pom.xml');
+const RELEASE = '17';
+const GRADLE_RELEASE = `\ntasks.withType(JavaCompile).configureEach { options.release = ${RELEASE} }\n`;
+const MAVEN_RELEASE = /(<maven\.compiler\.release>)\d+/u;
 const GRADLE_FILES = ['build.gradle', 'settings.gradle'];
 const EXTRA_DEPENDENCIES = [
   "    implementation 'org.jspecify:jspecify:1.0.0'",
@@ -88,8 +99,11 @@ function writeBuild(root: string, build: string): void {
     }
     cpSync(POM, path.join(root, 'pom.xml'));
     addDependencies(path.join(root, 'pom.xml'), '<dependencies>\n', EXTRA_MAVEN_DEPENDENCIES);
+    const pom = readFileSync(path.join(root, 'pom.xml'), 'utf8');
+    writeFileSync(path.join(root, 'pom.xml'), pom.replace(MAVEN_RELEASE, `$1${RELEASE}`));
   } else {
     addDependencies(path.join(root, 'build.gradle'), 'dependencies {\n', EXTRA_DEPENDENCIES);
+    appendFileSync(path.join(root, 'build.gradle'), GRADLE_RELEASE);
   }
 }
 

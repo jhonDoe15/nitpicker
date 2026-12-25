@@ -51,6 +51,14 @@ describe('ListUsedAsSet', () => {
       'fun f(xs: List<String>) {\n  val seen = mutableListOf<String>()\n  for (x in xs) {\n    if (x !in seen) seen.add(x)\n  }\n  use(seen[0])\n}',
     ],
     [
+      'a list worked off as a queue',
+      'fun f(x: Node) {\n  val queue = java.util.LinkedList<Node>()\n  queue.add(x)\n  while (queue.isNotEmpty()) {\n    for (next in queue.poll().next) if (next !in queue) queue.add(next)\n  }\n}',
+    ],
+    [
+      'a list whose head is removed',
+      'fun f(x: Node) {\n  val queue = java.util.LinkedList<Node>()\n  queue.add(x)\n  while (queue.isNotEmpty()) {\n    for (next in queue.remove().next) if (next !in queue) queue.add(next)\n  }\n}',
+    ],
+    [
       'iterating it',
       'fun f(xs: List<String>) {\n  val seen = mutableListOf<String>()\n  xs.forEach { seen.add(it) }\n  for (x in seen) use(x)\n}',
     ],
