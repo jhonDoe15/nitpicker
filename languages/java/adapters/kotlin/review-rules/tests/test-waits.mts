@@ -275,22 +275,22 @@ export function testWaitFindings(
   return files
     .filter(({ test }) => test)
     .flatMap((file) =>
-      waitsOf(file).flatMap((wait) => {
-        const found = classify(wait, file, declared);
-        if (!isReported(found, wait, { file, isProduction, inlineHosts })) {
-          return [];
-        }
-        const symbol = symbolOf(wait);
-        return [
-          finding({
-            rule: found.rule,
-            file: file.file,
-            line: wait.line,
-            symbol,
-            key: `${symbol}:${wait.name}`,
-            message: waitMessage(found, { awaitility }),
-          }),
-        ];
-      }),
-    );
+      waitsOf(file).map((wait) => ({ file, wait, found: classify(wait, file, declared) })),
+    )
+    .flatMap(({ file, wait, found }) => {
+      if (!isReported(found, wait, { file, isProduction, inlineHosts })) {
+        return [];
+      }
+      const symbol = symbolOf(wait);
+      return [
+        finding({
+          rule: found.rule,
+          file: file.file,
+          line: wait.line,
+          symbol,
+          key: `${symbol}:${wait.name}`,
+          message: waitMessage(found, { awaitility }),
+        }),
+      ];
+    });
 }
