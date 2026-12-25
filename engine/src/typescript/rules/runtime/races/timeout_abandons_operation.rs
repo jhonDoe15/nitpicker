@@ -10,7 +10,7 @@ use crate::typescript::rules::module_values::{imported_function, Bindings};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::constant_of;
-use crate::typescript::rules::timeouts::http::clients::{axios_position, is_namespace, ClientScope, AXIOS, GOT_METHODS, HTTP_METHODS};
+use crate::typescript::rules::timeouts::http::clients::{axios_position, is_namespace, Checks, ClientScope, AXIOS, GOT_METHODS, HTTP_METHODS};
 use crate::typescript::rules::Context;
 
 const RULE: &str = "timeout-abandons-operation";
@@ -68,7 +68,7 @@ fn is_client_call<'s>(clients: &ClientScope<'_, '_, 's>, node: Node<'s>) -> bool
     let scopes = clients.scopes;
     let Some(raw) = node.node("callee") else { return false };
     let callee = unwrapped(raw);
-    (clients.check_fetch && clients.fetch_client(raw).is_some())
+    (clients.checks.fetch && clients.fetch_client(raw).is_some())
         || is_direct_call(callee, &clients.axios)
         || axios_position(imported_function(scopes, callee, &clients.axios).as_deref()).is_some()
         || is_direct_call(callee, &clients.got)
@@ -114,9 +114,9 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let env = Env { scopes, source: context.file.text };
     let off = |key: &str| context.setting(&format!("{RULE}.{key}")) == Some("false");
-    let (check_fetch, node_fetch_timeout) = (!off("fetch"), !off("node-fetch-timeout"));
+    let checks = Checks { fetch: !off("fetch"), skip_page_paths: false, node_fetch_timeout: !off("node-fetch-timeout") };
     let program = view.program();
-    let clients = ClientScope::of(scopes, program, check_fetch, node_fetch_timeout);
+    let clients = ClientScope::of(scopes, view, checks);
     let timers = TimerScope::of(env, program);
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {

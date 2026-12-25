@@ -8,6 +8,7 @@ import {
 import { memberName, staticKey, type Context } from '../security/security-values.mts';
 import { ancestorsOf, chainOf, isUndeclared } from '../typed/node-views.mts';
 import { descendants, skipped } from './io-origin.mts';
+import { flushCheck } from './limits/flushed-lists.mts';
 import type { Invocation } from './origins/origin-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -65,10 +66,19 @@ function readsSize(node: TSESTree.Node): node is TSESTree.MemberExpression {
   return node.type === AST_NODE_TYPES.MemberExpression && SIZES.has(String(memberName(node)));
 }
 
+function isCapped(size: TSESTree.Node | undefined): boolean {
+  return (
+    size?.type === AST_NODE_TYPES.CallExpression &&
+    size.callee.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(size.callee) === 'min' &&
+    size.arguments.some((most) => ![...descendants(most)].some(readsSize))
+  );
+}
+
 function sizeOwner(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {
   const target = skipped(resolveConstant(context, skipped(node)));
   const member = [...descendants(target)].find(readsSize);
-  return member === undefined ? undefined : skipped(member.object);
+  return member === undefined || isCapped(target) ? undefined : skipped(member.object);
 }
 
 function isLengthProperty(property: TSESTree.Node): property is TSESTree.Property {
@@ -206,8 +216,10 @@ function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined
 
 function pushed(context: Context, identifier: TSESTree.Identifier): Site[] {
   const variable = findVariable(context, identifier, identifier.name);
+  const isFlushed = flushCheck(context);
   return (variable?.references ?? [])
-    .map((reference) => pushSite(context, reference.identifier))
+    .filter(({ identifier: name }) => pushCall(name) !== undefined && !isFlushed(name))
+    .map(({ identifier: name }) => pushSite(context, name))
     .filter((site) => site !== undefined);
 }
 
