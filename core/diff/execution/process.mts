@@ -18,7 +18,11 @@ import {
   MAX_ANALYZER_STDOUT_BYTES,
 } from '../../../shared/report-output/fit-findings.mts';
 import { type AnalyzerTask, taskLimitEnvironment } from './tasks.mts';
-import { type AnalyzerReport, reportFromAnalyzerFile } from './report/analyzer-report.mts';
+import {
+  type AnalyzerReport,
+  reportFromAnalyzerFile,
+  withUnchecked,
+} from './report/analyzer-report.mts';
 import { type RunningTask, startHostedTask } from './processes/host-pool.mts';
 import { outputLimitError, stoppedError, timeoutError } from './report/task-errors.mts';
 
@@ -240,13 +244,8 @@ export async function executeAnalyzerTask(
   const crashes = openCrashLog();
   try {
     const report = await runAnalyzerChild(task, stdoutFile, { ...options, crashes });
-    const crashed = crashes.findings(
-      task.name,
-      task.projectRoot ?? task.invocation.cwd ?? process.cwd(),
-    );
-    return crashed.length === 0
-      ? report
-      : { ...report, findings: [...report.findings, ...crashed] };
+    const root = task.projectRoot ?? task.invocation.cwd ?? process.cwd();
+    return withUnchecked(report, crashes.read(task.name, root));
   } finally {
     stdoutFile.remove();
     crashes.remove();

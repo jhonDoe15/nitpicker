@@ -11,6 +11,7 @@ import {
   noticeFor,
   storedNoticeOf,
 } from './engine-notices.mts';
+import { logNotice } from './crashes/crash-log.mts';
 
 type Scopes = AsyncLocalStorage<Map<string, EngineNotice>>;
 
@@ -49,6 +50,9 @@ export function isUnanswered(value: unknown): value is typeof UNANSWERED {
 }
 
 function warnOutsideScope(notice: EngineNotice): void {
+  if (logNotice(notice)) {
+    return;
+  }
   const warned = sharedValue(WARNED_KEY, isStepSet, () => new Set<string>());
   if (!warned.has(notice.step)) {
     warned.add(notice.step);

@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FORCE_KILL_DELAY_MS, executeAnalyzerTask } from './process.mts';
-import { type AnalyzerReport, reportFromAnalyzerOutput } from './report/analyzer-report.mts';
+import {
+  type AnalyzerReport,
+  reportFromAnalyzerOutput,
+  withUnchecked,
+} from './report/analyzer-report.mts';
 import { task, waitForFile } from './test-support/analyzer-task.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -370,4 +374,36 @@ describe('analyzer process execution', () => {
       }
     },
   );
+});
+
+describe('what an analyzer could not check', () => {
+  const note = (message: string) => ({ tool: 'demo', message });
+  const finding = {
+    tool: 'demo',
+    rule: 'demo-rule',
+    path: 'a.ts',
+    identity: 'a.ts:1',
+    message: 'found',
+    classification: 'violation',
+  } as const;
+
+  it('adds findings and run notes to those of the report', () => {
+    const report = { findings: [finding], runNotes: [note('first')] };
+    expect(withUnchecked(report, { findings: [finding], runNotes: [note('second')] })).toEqual({
+      findings: [finding, finding],
+      runNotes: [note('first'), note('second')],
+    });
+  });
+
+  it('adds only what there is', () => {
+    const report = { findings: [] };
+    expect(withUnchecked(report, { findings: [], runNotes: [] })).toBe(report);
+    expect(withUnchecked(report, { findings: [finding], runNotes: [] })).toEqual({
+      findings: [finding],
+    });
+    expect(withUnchecked(report, { findings: [], runNotes: [note('only')] })).toEqual({
+      findings: [],
+      runNotes: [note('only')],
+    });
+  });
 });

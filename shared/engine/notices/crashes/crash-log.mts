@@ -1,5 +1,5 @@
 import { listedUpTo } from '../../../text-order/listed-up-to.mts';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { addToGroup } from '../../../lists/lists.mts';
 import {
@@ -7,17 +7,28 @@ import {
   withTroubleshooting,
 } from '../../../messages/troubleshooting.mts';
 import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
-import type { Finding } from '../../../values/findings.mts';
+import type { Finding, RunNote } from '../../../values/findings.mts';
 import { fieldOf, parseJson, textOf } from '../../../values/readers.mts';
+import {
+  type EngineNotice,
+  engineFailureFindings,
+  engineRunNotes,
+  storedNoticeOf,
+} from '../engine-notices.mts';
 
 const CRASH_LOG_VARIABLE = 'NITPICKER_ENGINE_CRASHES';
 const MAX_NAMED = 3;
 
 type Crash = { readonly pass: string; readonly file: string; readonly reason: string };
 
+export type Unchecked = {
+  readonly findings: readonly Finding[];
+  readonly runNotes: readonly RunNote[];
+};
+
 export type CrashLog = {
   readonly environment: Readonly<Record<string, string>>;
-  readonly findings: (tool: string, root: string) => Finding[];
+  readonly read: (tool: string, root: string) => Unchecked;
   readonly remove: () => void;
 };
 
@@ -45,6 +56,15 @@ function loggedLines(text: string): unknown[] {
     .map(parseJson);
 }
 
+export function logNotice(notice: EngineNotice): boolean {
+  const file = process.env[CRASH_LOG_VARIABLE];
+  if (file === undefined) {
+    return false;
+  }
+  appendFileSync(file, `${JSON.stringify({ notice })}\n`);
+  return true;
+}
+
 function crashOf(value: unknown): Crash {
   return {
     pass: textOf(fieldOf(value, 'pass')),
@@ -69,9 +89,9 @@ function crashMessage(file: string, crashes: readonly [Crash, ...Crash[]]): stri
   );
 }
 
-function crashedFileFindings(text: string, tool: string, root: string): Finding[] {
+function crashedFileFindings(entries: readonly unknown[], tool: string, root: string): Finding[] {
   const byFile = new Map<string, [Crash, ...Crash[]]>();
-  for (const crash of loggedLines(text).map(crashOf)) {
+  for (const crash of entries.map(crashOf)) {
     const shown = shownFile(crash.file, root);
     addToGroup(byFile, shown, {
       ...crash,
@@ -88,12 +108,33 @@ function crashedFileFindings(text: string, tool: string, root: string): Finding[
   }));
 }
 
+function stepNotices(entries: readonly unknown[], tool: string): EngineNotice[] {
+  const byStep = new Map<string, EngineNotice>();
+  for (const entry of entries) {
+    const notice = storedNoticeOf(fieldOf(entry, 'notice'));
+    if (notice !== undefined && byStep.get(notice.step)?.failed !== true) {
+      byStep.set(notice.step, { ...notice, tool });
+    }
+  }
+  return [...byStep.values()].toSorted((left, right) => left.step.localeCompare(right.step));
+}
+
+function uncheckedIn(text: string, tool: string, root: string): Unchecked {
+  const lines = loggedLines(text);
+  const notices = stepNotices(lines, tool);
+  const crashes = lines.filter((line) => fieldOf(line, 'notice') === undefined);
+  return {
+    findings: [...crashedFileFindings(crashes, tool, root), ...engineFailureFindings(notices)],
+    runNotes: engineRunNotes(notices),
+  };
+}
+
 export function openCrashLog(): CrashLog {
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-crashes-'));
   const file = path.join(folder, 'crashes.jsonl');
   return {
     environment: { [CRASH_LOG_VARIABLE]: file },
-    findings: (tool, root) => crashedFileFindings(written(file), tool, root),
+    read: (tool, root) => uncheckedIn(written(file), tool, root),
     remove: () => {
       rmSync(folder, { recursive: true, force: true });
     },
