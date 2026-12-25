@@ -13,15 +13,29 @@ use crate::rust::Rust;
 use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 pub use declarations::visibility;
 pub use items::Collected;
 
 const PASS: &str = "context";
 
+/// A file of the run. It is parsed when something first asks for it and kept for all that ask later.
 pub struct Listed {
     pub path: PathBuf,
     pub shown: String,
+    parsed: OnceLock<Option<SourceFile>>,
+}
+
+impl Listed {
+    pub fn new(path: PathBuf, shown: String) -> Listed {
+        Listed { path, shown, parsed: OnceLock::new() }
+    }
+
+    /// `None` when the file cannot be read.
+    pub fn file(&self) -> Option<&SourceFile> {
+        self.parsed.get_or_init(|| engine::runner::parse(&self.path, &Rust)).as_ref()
+    }
 }
 
 type Read = Result<Vec<Collected>, (serde_json::Value, String)>;
@@ -44,21 +58,17 @@ fn read(listed: &Listed, tests: &TestModules) -> Read {
         let hand_back = report::fact_hand_back(&listed.shown, Reason::Unparsed, Some(detail));
         Err((hand_back, package.clone()))
     };
-    let Some(file) = engine::runner::parse(&listed.path, &Rust) else { return lost("cannot read") };
+    let Some(file) = listed.file() else { return lost("cannot read") };
     if !engine::guard::within_limit(&file.tree) {
         return lost(engine::guard::TOO_DEEP);
     }
-    if Rust.broken(&file) {
+    if Rust.broken(file) {
         return lost("syntax error");
     }
-    match engine::guard::file(PASS, &listed.shown, || collect(&file, listed, &package, tests)) {
+    match engine::guard::file(PASS, &listed.shown, || collect(file, listed, &package, tests)) {
         Ok(collected) => Ok(collected),
         Err(reason) => lost(&reason),
     }
-}
-
-pub fn tests(files: &[Listed]) -> TestModules {
-    TestModules::of(&files.iter().map(|listed| listed.path.clone()).collect::<Vec<PathBuf>>())
 }
 
 pub fn model(files: &[Listed], tests: &TestModules) -> Model {

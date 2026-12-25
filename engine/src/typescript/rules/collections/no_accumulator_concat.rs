@@ -1,6 +1,9 @@
 //! `no-accumulator-concat`: `concat` onto the accumulator array on every step of `reduce` or of a loop copies it
 //! each time, so the work grows with the square of the list.
 use super::copies::accumulator_copy;
+use crate::typescript::rules::repeated_work::text_of;
+use crate::typescript::rules::value_collections::costly_forms::scans::fixed::{iterates_fixed_list, only_fixed_repeats};
+use crate::typescript::rules::value_collections::growing_copies::copies::{collection_copy, joined_bytes, property_concat};
 use super::fixes::reduce::Facts as Fixing;
 use super::loops::{Site, enclosing_loop};
 use crate::typescript::rules::Context;
@@ -29,9 +32,24 @@ fn loop_concat(name: &str) -> String {
     )
 }
 
+fn bytes_message(name: &str) -> String {
+    format!(
+        "`Buffer.concat` copies all of `{name}` again for every chunk, so the work grows with the square of the data. Collect the \
+         chunks in an array and join them once at the end. An exception fits only when the data is always tiny."
+    )
+}
+
+fn collection_message(name: &str, copy: &str) -> String {
+    format!(
+        "This loop copies `{name}` with `{copy}` on every pass, so the work grows with the square of the list. Create it once before \
+         the loop and change it in place. An exception fits only when the list is always tiny."
+    )
+}
+
 struct Facts<'c, 'a, 's> {
     scopes: &'c Scopes<'a, 's>,
     types: &'c RefCell<Types>,
+    text: &'c str,
 }
 
 fn is_function_expression(node: Node) -> bool {
@@ -62,7 +80,11 @@ fn enclosing_reducer(node: Node) -> Option<Node> {
     })
 }
 
-impl Facts<'_, '_, '_> {
+impl<'s> Facts<'_, '_, 's> {
+    fn text_of(&self, node: Node) -> String {
+        text_of(self.text, node).to_string()
+    }
+
     fn is_array_value(&self, node: Node) -> Option<bool> {
         self.types.borrow_mut().holds_only_arrays(node.start(), node.end())
     }
@@ -78,11 +100,16 @@ impl Facts<'_, '_, '_> {
         }
     }
 
-    fn reduce_hit(&self, call: Node) -> Option<Option<String>> {
+    fn reduce_hit(&self, call: Node<'s>) -> Option<Option<String>> {
+        if enclosing_reducer(call).is_some_and(|reducer| iterates_fixed_list(self.scopes, reducer)) {
+            return Some(None);
+        }
         if self.reduce_concat(call)? {
             return Some(Some(CONCAT.to_string()));
         }
-        let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else { return Some(None) };
+        let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else {
+            return Some(joined_bytes(self.scopes, self.text, call).map(|name| bytes_message(&name)));
+        };
         let holds = !found.needs_array || self.is_array_value(found.receiver)?;
         Some(holds.then(|| copy_message(&found.copy)))
     }
@@ -92,15 +119,20 @@ impl Facts<'_, '_, '_> {
         definition.is_some_and(|definition| !site.node().contains(definition.name))
     }
 
-    fn loop_copy(&self, assignment: Node) -> Option<Option<String>> {
+    fn loop_copy(&self, assignment: Node<'s>) -> Option<Option<String>> {
         let (Some(left), Some(right)) = (assignment.node("left"), assignment.node("right")) else { return Some(None) };
+        if let Some(member) = property_concat(self.scopes, self.text, assignment) {
+            return Some(self.is_array_value(member)?.then(|| self.text_of(member)));
+        }
         let name = left.name().filter(|_| left.is("Identifier"));
         let Some(name) = name.filter(|name| assignment.text("operator").is_some_and(|operator| operator == "=") && is_concat_of(right, name))
         else {
             return Some(None);
         };
         let Some(site) = enclosing_loop(assignment, self.types)? else { return Some(None) };
-        if !self.outside_definition(left, &site) {
+        let declared = self.scopes.variable_named(left).and_then(|symbol| self.scopes.defs(symbol).into_iter().next());
+        let fixed = declared.is_some_and(|definition| only_fixed_repeats(self.scopes, assignment, definition.name));
+        if !self.outside_definition(left, &site) || fixed {
             return Some(None);
         }
         Some(self.is_array_value(left)?.then(|| name.into_owned()))
@@ -112,7 +144,7 @@ fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
         let fix = enclosing_reducer(node).and_then(|reducer| fixing.concat_reduce_fix(reducer));
         return Fixes::fix(fix.into_iter().collect());
     }
-    let symbol = node.node("left").filter(|_| node.is("AssignmentExpression")).and_then(|left| fixing.scopes.variable_named(left));
+    let symbol = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("Identifier")).and_then(|left| fixing.scopes.variable_named(left));
     let edits = symbol.and_then(|symbol| fixing.loop_concat_fix(symbol));
     let suggest = edits.map(|edits| Suggestion { message_id: "pushOntoArray".into(), data: None, edits });
     Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
@@ -120,13 +152,14 @@ fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
 
 pub fn check(context: &mut Context) {
     let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let facts = Facts { scopes, types };
+    let facts = Facts { scopes, types, text: context.file.text };
     let fixing = Fixing { context, scopes, types };
     let mut found = Vec::new();
     for node in view.nodes() {
         let hit = match node.kind() {
             "CallExpression" => facts.reduce_hit(node),
             "AssignmentExpression" => facts.loop_copy(node).map(|name| name.map(|name| loop_concat(&name))),
+            "NewExpression" => Some(collection_copy(scopes, context.file.text, node).map(|(name, copy)| collection_message(&name, &copy))),
             _ => continue,
         };
         let hit = hit.map(|hit| hit.map(|message| (offered(&fixing, node, &message), message)));

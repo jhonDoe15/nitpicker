@@ -1,0 +1,1 @@
+export function f(text: string, env: E[]) { let out = text; while (/x/.test(out)) { out = out.replace(/x/g, (key) => { const e = env.find((v) => v.key === key); if (e) return e.value; return key; }); } return out; }
