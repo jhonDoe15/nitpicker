@@ -27,13 +27,16 @@ pub fn covers(users: &[User], id: u64) -> bool {
 pub fn under(users: &[User], id: u64, path: &str) -> bool {
     users.iter().any(|user| user.path.starts_with(path) && user.id == id)
 }
+pub fn at(users: &[User], id: usize) -> Option<&User> {
+    users.get(id).filter(|user| user.id == id).or_else(|| users.iter().find(|user| user.id == id))
+}
 pub fn user(users: &[User], id: u64) -> Option<&User> {
     users.iter().find(|user| user.id == id)
 }
 ";
 
 fn found(name: &str, text: &str) -> Vec<(String, usize)> {
-    let text = format!("use crate::users::{{User, Users, covers, linked, seen, under, user}};\n{text}");
+    let text = format!("use crate::users::{{User, Users, at, covers, linked, seen, under, user}};\n{text}");
     let sources = [("src/lib.rs", LIB), ("src/users.rs", USERS), ("src/report.rs", text.as_str())];
     run(&RepeatedKeyedScan::default(), name, "", &sources)
 }
@@ -60,7 +63,7 @@ let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id)); any(&[1, 2])
 #[test]
 fn a_function_that_searches_a_list_it_is_given_is_reported() {
     let given = "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(user(all, *id)); } }";
-    assert_eq!(found("scan-given", given), in_users(27));
+    assert_eq!(found("scan-given", given), in_users(30));
 }
 
 #[test]
@@ -76,6 +79,7 @@ fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
             any(&[1, 2]); any(&[3]); }",
         ),
         ("under", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(under(all, *id, \"a\")); } }"),
+        ("at", "pub fn mails(all: &[User], ids: &[usize]) { for id in ids { send(at(all, *id)); } }"),
         ("removed", "pub fn mails(users: &mut Users, ids: &[u64]) { for id in ids { users.drop(*id); } }"),
         ("array", "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }"),
         ("each", "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }"),

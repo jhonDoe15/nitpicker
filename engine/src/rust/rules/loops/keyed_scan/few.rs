@@ -1,7 +1,7 @@
 use super::Pass;
 use super::searched::{List, Search};
 use crate::rust::rules::methods;
-use crate::rust::rules::support::{View, arguments, outer_function};
+use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
 
 pub fn few(index: &methods::Index, search: &Search) -> bool {
     let List::Own(field) = &search.list else { return false };
@@ -38,4 +38,15 @@ pub fn given_few(view: &View, pass: &Pass) -> bool {
         .collect();
     !calls.is_empty()
         && calls.iter().all(|call| arguments(view, *call).get(at).is_some_and(|given| written_out(view, *given)))
+}
+
+pub fn after_a_lookup(view: &View, scan: u32) -> bool {
+    let around = std::iter::successors(view.parent(scan), |at| view.parent(*at));
+    let mut otherwise = around.filter(|node| {
+        view.kind(*node) == "call_expression" && matches!(callee(view, *node), Some("or_else" | "unwrap_or_else"))
+    });
+    otherwise.any(|call| {
+        let first = receiver(view, call).filter(|first| !view.below(*first).any(|node| node == scan));
+        first.is_some_and(|first| calls(view, first).into_iter().any(|call| callee(view, call) == Some("get")))
+    })
 }

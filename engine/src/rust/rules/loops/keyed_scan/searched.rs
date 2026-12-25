@@ -1,4 +1,4 @@
-use super::few::{few, given_few};
+use super::few::{after_a_lookup, few, given_few};
 use super::{Pass, SCANS, WALKS, fixed, keyed};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -126,7 +126,7 @@ fn moves(name: &str) -> bool {
 }
 
 fn search(view: &View, scan: u32) -> Option<Search> {
-    callee(view, scan).filter(|name| SCANS.contains(name))?;
+    callee(view, scan).filter(|name| SCANS.contains(name) && !after_a_lookup(view, scan))?;
     let walk = receiver(view, scan).filter(|on| view.kind(*on) == "call_expression")?;
     callee(view, walk).filter(|name| WALKS.contains(name))?;
     let test = arguments(view, scan).into_iter().next().filter(|test| view.kind(*test) == "closure_expression")?;
