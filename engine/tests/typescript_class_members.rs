@@ -1,6 +1,7 @@
 //! `@typescript-eslint/no-unused-private-class-members` on the engine against what the original rule reports for the
 //! same files. The expected file comes from
 //! `parity/typescript-class-members-expected.mts tests/fixtures/typescript-class-members <out>`.
+mod lint_rows;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -57,14 +58,14 @@ fn rows(files: &[PathBuf], name: &str) -> Vec<String> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-members-{name}-{}.tsv", std::process::id()));
     std::fs::write(&list, files.iter().map(named).collect::<String>()).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", RULE, "--files"])
+        .args(["typescript-lint", "--rules", RULE, "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let found: Vec<Value> = serde_json::from_slice(&output.stdout).expect("json");
-    let mut found: Vec<String> = found.iter().map(Value::to_string).collect();
+    let rows = lint_rows::rows(&output.stdout).into_iter();
+    let mut found: Vec<String> = rows.map(|row| Value::Array(row).to_string()).collect();
     found.sort();
     found
 }

@@ -25,12 +25,9 @@ use syntax::Passes;
 
 #[derive(Deserialize)]
 pub struct FileInput {
-    pub path: String,
     pub role: String,
     #[serde(default, rename = "packageDir")]
     pub package_dir: Option<String>,
-    #[serde(rename = "insideProject")]
-    pub inside_project: bool,
     pub ownable: bool,
 }
 

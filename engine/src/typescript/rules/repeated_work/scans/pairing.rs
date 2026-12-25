@@ -1,7 +1,8 @@
 //! `no-filtered-positional-pairing`: a filtered list paired by position with a list not filtered the same way.
 //! Ported from `no-filtered-positional-pairing.mts`.
 use super::filtered::aligned::{is_mapped_from, is_sequence_equality};
-use super::filtered::{filtered_one_side, is_dealt_from_pool};
+use super::filled::uneven_side;
+use super::filtered::is_dealt_from_pool;
 use super::positional::{counted_loop, indexed_lists};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;
@@ -23,7 +24,7 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
         .into_iter()
         .find_map(|other| {
             let dealt = || is_dealt_from_pool(scopes, text, receiver, other);
-            filtered_one_side(scopes, text, receiver, other, call).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt() && !is_mapped_from(scopes, other, receiver, 0) && !is_sequence_equality(text, call, other))
+            uneven_side(scopes, text, [receiver, other], &[other], call).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt() && !is_mapped_from(scopes, other, receiver, 0) && !is_sequence_equality(text, call, other))
         })
 }
 
@@ -41,7 +42,7 @@ fn zip_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> Optio
     if callee_name_of(call.node("callee")?).as_deref() != Some("zip") {
         return None;
     }
-    filtered_one_side(scopes, text, first, second, call)
+    uneven_side(scopes, text, [first, second], &[], call)
 }
 
 fn loop_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, lp: Node<'s>) -> Option<Node<'s>> {
@@ -52,7 +53,7 @@ fn loop_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, lp: Node<'s>) -> Option
     let lists = indexed_lists(scopes, text, &index, lp);
     for (position, first) in lists.iter().enumerate() {
         for second in &lists[position + 1..] {
-            if let Some(side) = filtered_one_side(scopes, text, *first, *second, lp) {
+            if let Some(side) = uneven_side(scopes, text, [*first, *second], &[*first, *second], lp) {
                 return Some(side);
             }
         }
@@ -72,9 +73,9 @@ pub fn check(context: &mut Context) {
         };
         if let Some(filtered) = pairing {
             let message = format!(
-                "`{}` is filtered before it is paired by position with another list that was not filtered the same way, so after the \
-                 first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the \
-                 dropped entries.",
+                "`{}` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another \
+                 list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first \
+                 and filter the pairs, or keep a placeholder for what is left out.",
                 text_of(text, filtered)
             );
             found.push((node, message));

@@ -1,5 +1,6 @@
 //! The rules without types whose answer depends on the version of a library, on small projects that name a version. The
 //! ESLint rules are tested with the same cases in `library-versions.test.mts`.
+mod lint_rows;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -39,9 +40,9 @@ fn rules_answer_for_the_version_a_project_uses() {
         }
         let list = project.join("files.tsv");
         std::fs::write(&list, format!("{}\t{}\t{}.restores-all={}", source.display(), case.source, case.rule, case.restores_all)).expect("a list");
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &case.rule, "--files"]).arg(&list).output().expect("engine runs");
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &case.rule, "--files"]).arg(&list).output().expect("engine runs");
         assert!(output.status.success(), "{}", case.name);
-        let found: Vec<Vec<Value>> = serde_json::from_slice(&output.stdout).expect("json");
+        let found: Vec<Vec<Value>> = lint_rows::rows(&output.stdout);
         let messages: Vec<&str> = found.iter().filter_map(|row| row[4].as_str()).collect();
         let as_expected = messages.len() == case.reports.len() && messages.iter().zip(&case.reports).all(|(message, start)| message.starts_with(start));
         assert!(as_expected, "{}: {messages:?}", case.name);

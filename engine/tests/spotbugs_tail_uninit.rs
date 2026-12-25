@@ -10,7 +10,7 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
     std::fs::create_dir_all(&pkg).expect("temp fixture dir");
     std::fs::write(pkg.join("V.java"), source).expect("write fixture");
     let out = dir.join("report.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -27,9 +27,9 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
         .map(|finding| {
             (
                 finding["line"].as_u64().expect("line"),
-                finding["priority"].as_u64().expect("priority"),
+                finding["data"]["priority"].as_u64().expect("priority"),
                 finding["message"].as_str().expect("message").to_string(),
-                finding["symbol"].as_str().unwrap_or_default().to_string(),
+                finding["data"]["symbol"].as_str().unwrap_or_default().to_string(),
             )
         })
         .collect()

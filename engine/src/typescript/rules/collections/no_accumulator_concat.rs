@@ -8,10 +8,11 @@ use super::fixes::reduce::Facts as Fixing;
 use super::loops::{Site, enclosing_loop};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
+use std::path::Path;
 
 const RULE: &str = "no-accumulator-concat";
 const CONCAT: &str = "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.";
@@ -47,7 +48,7 @@ fn collection_message(name: &str, copy: &str) -> String {
 }
 
 struct Facts<'c, 'a, 's> {
-    scopes: &'c Scopes<'a, 's>,
+    module: Module<'c, 'a, 's>,
     types: &'c RefCell<Types>,
     text: &'c str,
 }
@@ -101,27 +102,27 @@ impl<'s> Facts<'_, '_, 's> {
     }
 
     fn reduce_hit(&self, call: Node<'s>) -> Option<Option<String>> {
-        if enclosing_reducer(call).is_some_and(|reducer| iterates_fixed_list(self.scopes, reducer)) {
+        if enclosing_reducer(call).is_some_and(|reducer| iterates_fixed_list(&self.module, reducer)) {
             return Some(None);
         }
         if self.reduce_concat(call)? {
             return Some(Some(CONCAT.to_string()));
         }
         let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else {
-            return Some(joined_bytes(self.scopes, self.text, call).map(|name| bytes_message(&name)));
+            return Some(joined_bytes(&self.module, self.text, call).map(|name| bytes_message(&name)));
         };
         let holds = !found.needs_array || self.is_array_value(found.receiver)?;
         Some(holds.then(|| copy_message(&found.copy)))
     }
 
     fn outside_definition(&self, target: Node, site: &Site) -> bool {
-        let definition = self.scopes.variable_named(target).and_then(|symbol| self.scopes.defs(symbol).into_iter().next());
+        let definition = self.module.variable_named(target).and_then(|symbol| self.module.defs(symbol).into_iter().next());
         definition.is_some_and(|definition| !site.node().contains(definition.name))
     }
 
     fn loop_copy(&self, assignment: Node<'s>) -> Option<Option<String>> {
         let (Some(left), Some(right)) = (assignment.node("left"), assignment.node("right")) else { return Some(None) };
-        if let Some(member) = property_concat(self.scopes, self.text, assignment) {
+        if let Some(member) = property_concat(&self.module, self.text, assignment) {
             return Some(self.is_array_value(member)?.then(|| self.text_of(member)));
         }
         let name = left.name().filter(|_| left.is("Identifier"));
@@ -130,8 +131,8 @@ impl<'s> Facts<'_, '_, 's> {
             return Some(None);
         };
         let Some(site) = enclosing_loop(assignment, self.types)? else { return Some(None) };
-        let declared = self.scopes.variable_named(left).and_then(|symbol| self.scopes.defs(symbol).into_iter().next());
-        let fixed = declared.is_some_and(|definition| only_fixed_repeats(self.scopes, assignment, definition.name));
+        let declared = self.module.variable_named(left).and_then(|symbol| self.module.defs(symbol).into_iter().next());
+        let fixed = declared.is_some_and(|definition| only_fixed_repeats(&self.module, assignment, definition.name));
         if !self.outside_definition(left, &site) || fixed {
             return Some(None);
         }
@@ -152,14 +153,14 @@ fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
 
 pub fn check(context: &mut Context) {
     let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let facts = Facts { scopes, types, text: context.file.text };
+    let facts = Facts { module: Module { scopes, path: Path::new(context.file.path), imported: false }, types, text: context.file.text };
     let fixing = Fixing { context, scopes, types };
     let mut found = Vec::new();
     for node in view.nodes() {
         let hit = match node.kind() {
             "CallExpression" => facts.reduce_hit(node),
             "AssignmentExpression" => facts.loop_copy(node).map(|name| name.map(|name| loop_concat(&name))),
-            "NewExpression" => Some(collection_copy(scopes, context.file.text, node).map(|(name, copy)| collection_message(&name, &copy))),
+            "NewExpression" => Some(collection_copy(&facts.module, context.file.text, node).map(|(name, copy)| collection_message(&name, &copy))),
             _ => continue,
         };
         let hit = hit.map(|hit| hit.map(|message| (offered(&fixing, node, &message), message)));

@@ -2,6 +2,7 @@
 //! plugin reported for the same files. Each expected file comes from
 //! `parity/regexp-lint-expected.mts <list> <out> <the rules> [globals]` run on the fixtures; a file the plugin throws
 //! on is one where the engine hands its regexp rules back with a `_HandBack` row.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -74,10 +75,10 @@ fn engine_rows_of(rules: &[&str], folder: &str, files: &[&str], setting: &str) -
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.join("-"), std::process::id()));
     let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &rules.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 fn expected(name: &str) -> Vec<Row> {

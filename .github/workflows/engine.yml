@@ -77,6 +77,8 @@ jobs:
     env:
       CARGO_PROFILE_RELEASE_LTO: 'false'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      # Unused code, imports and other compiler warnings fail the build.
+      RUSTFLAGS: -D warnings
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.1.0
@@ -103,7 +105,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             engine/target
-          key: engine-test-crates-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          key: engine-test-crates-v2-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
       - name: Build the engine and its tests
         run: cargo test --release --locked --no-run
         working-directory: engine
@@ -116,7 +118,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             engine/target
-          key: engine-test-crates-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          key: engine-test-crates-v2-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
       - run: cargo test --release --locked
         working-directory: engine
       # The same tests the Node checks pass, with the checks answered by the engine built above.

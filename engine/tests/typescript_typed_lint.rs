@@ -1,6 +1,7 @@
 //! Runs the engine's typed lint rules on a fixture project against a real TypeScript 7 compiler when one is
 //! installed, and compares with what the ESLint-plugin rules reported for the same files with the JavaScript
 //! compiler. A file outside the program gets a `!types` row and stays with the plugin rules.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -36,7 +37,7 @@ fn lint(arguments: &[&std::ffi::OsStr], name: &str) -> Vec<Row> {
     let lines: Vec<String> = ["src/domain/record.ts", "src/signatures/parameters.ts", "src/defaults/fallbacks.ts", "src/arguments/calls.ts", "src/delegation/methods.ts", "src/spreads/lists.ts", "src/spreads/keys.ts", "src/promises/detached.ts", "src/promises/optional.ts", "src/forwarding/aliases.ts", "src/forwarding/type_named.ts", "src/edges/globals.ts", "src/edges/underscores.ts", "src/presence/in_checks.ts", "src/presence/lookups.ts", "src/numbers/blank.ts", "src/lists/signals.ts", "src/patterns/strings.ts", "src/time/zones.ts", "src/chunks/streams.ts", "src/chunks/guarded.ts", "src/chunks/appended.ts", "src/collections/accumulators.ts", "src/collections/growing.ts", "src/unions/members.ts", "src/unions/predicates.ts", "src/versions/usage.ts", "src/unknown/domain.ts", "src/unknown/scopes.ts", "src/unknown/shapes.ts", "src/dropped_callbacks/dropped.test.ts", "src/handles/effects.ts", "src/memo/cache.ts", "src/memo/keyed.ts", "src/memo/owners.ts", "src/subscriptions/handles.ts", "src/waterfalls/waits.ts", "src/json/stringify.ts", "outside.ts"].iter().map(|file| format!("{}\t{file}", fixture.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "exhaustive-union-predicate,no-accumulator-concat,no-array-spread-arguments,no-blank-number-coercion,no-chunkwise-stream-text,no-dropped-delegate-result,no-empty-every-signal,no-expanding-replacement-string,no-falsy-default,no-forwarding-method-alias,no-forwarding-wrapper,no-in-presence-check,no-local-time-zone,no-lookup-as-presence,no-mutating-method-in-domain,no-parameter-mutation,react-no-dropped-effect-handle,no-shadowed-spread-key,no-string-as-regex,no-swapped-arguments,no-unhandled-void-promise,no-union-order-dependence,no-unknown-in-domain,no-unversioned-orm-entity,no-dropped-test-callback,no-cached-rejection,no-dropped-subscription-handle,no-early-wait-on-started-work,no-lossy-json-stringify", "--files"])
+        .args(["typescript-lint", "--rules", "exhaustive-union-predicate,no-accumulator-concat,no-array-spread-arguments,no-blank-number-coercion,no-chunkwise-stream-text,no-dropped-delegate-result,no-empty-every-signal,no-expanding-replacement-string,no-falsy-default,no-forwarding-method-alias,no-forwarding-wrapper,no-in-presence-check,no-local-time-zone,no-lookup-as-presence,no-mutating-method-in-domain,no-parameter-mutation,react-no-dropped-effect-handle,no-shadowed-spread-key,no-string-as-regex,no-swapped-arguments,no-unhandled-void-promise,no-union-order-dependence,no-unknown-in-domain,no-unversioned-orm-entity,no-dropped-test-callback,no-cached-rejection,no-dropped-subscription-handle,no-early-wait-on-started-work,no-lossy-json-stringify", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -46,7 +47,7 @@ fn lint(arguments: &[&std::ffi::OsStr], name: &str) -> Vec<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let rows = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let rows = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
     sorted(rows)

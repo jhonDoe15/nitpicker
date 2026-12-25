@@ -1,5 +1,4 @@
 //! Compile-time constant values of expressions, as far as literals, operators and constant fields of the same file give them.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::java_text::{double_to_string, float_to_string};
 use crate::engine::source::{SourceFile, children, walk};

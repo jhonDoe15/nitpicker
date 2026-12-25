@@ -130,3 +130,29 @@ fn a_varargs_parameter_with_an_annotation_before_the_ellipsis_reads_as_a_plain_o
     assert_eq!(names_of(source), ["Urls.u(String,Object)"]);
     assert_eq!(reads_of(source, "params")[0]["binding"], "bound");
 }
+
+#[test]
+fn a_type_written_with_its_package_reads_as_the_imported_one() {
+    let imported = "import java.util.Objects;\nclass A { int f(Shop java) { return Objects.hash(java); } }\n";
+    let written = "class A { int f(Shop shop) { return java . util.Objects.hash(shop); } }\n";
+    let value = |source: &str, text: &str| reads_of(source, text).first().map(|node| node["value"].clone());
+
+    assert_eq!(value(imported, "Objects"), Some(json!("java.util.Objects")));
+    assert_eq!(value(written, "java.util.Objects"), Some(json!("java.util.Objects")));
+}
+
+#[test]
+fn a_member_of_an_own_name_is_no_type() {
+    for source in [
+        "class A { int f(Shop shop) { return shop.part.Size.hash(); } }\n",
+        "class A { Shop shop; int f() { return shop.part.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.somePart.Size.hash(); } }\n",
+        "class A { Shop shop; int f(Shop b) { return this.shop.Size.hash(); } }\n",
+        "class A extends B { int f(Shop b) { return super.shop.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.part.size.hash(); } }\n",
+    ] {
+        let written = source.split("return ").nth(1).and_then(|rest| rest.split(".hash").next()).expect("written");
+        assert_eq!(reads_of(source, written), Vec::<Value>::new(), "{source}");
+    }
+}

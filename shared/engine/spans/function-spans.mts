@@ -14,11 +14,11 @@ export type FunctionSpan = {
   readonly endLine: number;
 };
 
-export type SpanCommand = {
-  readonly command: string;
-  readonly extensions: readonly string[];
-  readonly input: 'list' | 'paths';
-};
+export type SpanReader = (request: Request) => readonly unknown[];
+
+export type SpanCommand = { readonly extensions: readonly string[] } & (
+  { readonly command: string; readonly input: 'list' | 'paths' } | { readonly read: SpanReader }
+);
 
 export type SpansByFile = ReadonlyMap<string, readonly FunctionSpan[]>;
 
@@ -68,16 +68,33 @@ function spanOf(entry: unknown): FunctionSpan {
   };
 }
 
+function readSafely(read: SpanReader, request: Request): readonly unknown[] {
+  try {
+    return read(request);
+  } catch {
+    return [];
+  }
+}
+
+function measured(source: SpanCommand, request: Request): readonly unknown[] {
+  if ('read' in source) {
+    return readSafely(source.read, request);
+  }
+  const { command, input } = source;
+  return input === 'list'
+    ? (measuredList(command, request) ?? [])
+    : measuredPaths(command, request);
+}
+
 export function functionSpans(
   files: readonly string[],
   { commands, ...request }: Omit<Request, 'files'> & { readonly commands: readonly SpanCommand[] },
 ): SpansByFile {
   const spans = new Map<string, FunctionSpan[]>();
-  for (const { command, extensions, input } of commands) {
-    const own = files.filter((file) => extensions.includes(path.extname(file)));
-    const measured = input === 'list' ? measuredList : measuredPaths;
+  for (const command of commands) {
+    const own = files.filter((file) => command.extensions.includes(path.extname(file)));
     const functions = own.length === 0 ? [] : measured(command, { ...request, files: own });
-    for (const entry of functions ?? []) {
+    for (const entry of functions) {
       addToGroup(spans, textOf(fieldOf(entry, 'file') ?? fieldOf(entry, 'source')), spanOf(entry));
     }
   }

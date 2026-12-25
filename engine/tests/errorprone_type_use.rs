@@ -3,16 +3,16 @@
 //! field types (full annotation names, only the values written, also the type-use ones written among the modifiers).
 //! The expected rows are what Error Prone 2.50.0 reported on the fixture. An annotation with values before a `...`
 //! is left to Error Prone: the grammar does not read it.
+mod handed;
 use std::path::Path;
 use std::process::Command;
 
 type Row = (String, String, u64, u64, String);
 
-fn rows() -> Vec<Row> {
+fn run() -> (Vec<Row>, Vec<(String, String)>) {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-type-use");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-type-use-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
@@ -39,15 +39,15 @@ fn rows() -> Vec<Row> {
         })
         .collect();
     found.sort();
-    found
+    (found, handed::handed_back(&report, &prefix).into_iter().collect())
 }
 
 #[test]
 fn messages_print_type_use_annotations_as_error_prone_does() {
-    let found = rows();
-    let handed: Vec<(&str, &str)> = found.iter().filter(|row| row.1 == "_HandBack").map(|row| (row.0.as_str(), row.4.as_str())).collect();
+    let (found, handed) = run();
+    let handed: Vec<(&str, &str)> = handed.iter().map(|(file, check)| (file.as_str(), check.as_str())).collect();
     assert_eq!(handed, [("tu/Escapes.java", "ImmutableEnumChecker"), ("tu/Spread.java", "InconsistentOverloads")]);
-    let kept = |row: &&Row| row.1 != "_HandBack" && !matches!(row.0.as_str(), "tu/Spread.java" | "tu/Escapes.java");
+    let kept = |row: &&Row| !matches!(row.0.as_str(), "tu/Spread.java" | "tu/Escapes.java");
     let found: Vec<Row> = found.iter().filter(kept).cloned().collect();
     let listed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("errorprone-type-use.json")).expect("expected");
     let mut expected: Vec<Row> = serde_json::from_str(&listed).expect("rows");

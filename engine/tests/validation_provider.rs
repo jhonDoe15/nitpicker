@@ -34,7 +34,7 @@ fn found(files: &[&str], entries: Option<Vec<PathBuf>>, folder: &Path) -> Vec<St
     let out = folder.join("out.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command
-        .args(["--format", "legacy", "--rules", "ValidationProviderMissing", "--out"])
+        .args(["--rules", "ValidationProviderMissing", "--out"])
         .arg(&out)
         .args(files.iter().map(|file| fixtures.join(file)));
     if let Some(entries) = entries {

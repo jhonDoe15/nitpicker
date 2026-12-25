@@ -8,7 +8,6 @@ fn reported_lines(rule: &str, file: &str) -> Vec<u64> {
         std::process::id()
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(tests.join("fixtures/own-rule-fp/java-values"))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)

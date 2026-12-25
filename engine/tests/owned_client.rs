@@ -10,7 +10,6 @@ fn findings(folders: &[&str]) -> Vec<(String, u64, String)> {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-owned-{}-{run}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .args(folders.iter().map(|folder| fixtures.join(folder)))
         .args(["--rules", "SelfBuiltClient", "--out"])
         .arg(&out)
