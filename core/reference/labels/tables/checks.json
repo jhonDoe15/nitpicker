@@ -21,6 +21,7 @@
   "coupling/shared-imports-feature": ["maintainability"],
   "coupling/shared-used-by-one-feature": ["maintainability"],
   "coupling/stability-direction": ["maintainability"],
+  "coupling/unread-parameter": ["simplification"],
   "coupling/unused-class": ["simplification"],
   "coupling/unused-method": ["simplification"],
   "coverage/changed-branch-coverage": ["tests"],

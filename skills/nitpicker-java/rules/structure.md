@@ -29,6 +29,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   test, resource or build file names it and no framework or scan may find it.
 - Delete a method when its last call goes (`coupling/unused-method`, report-only): nothing in the whole build calls it,
   or only tests do.
+- A parameter that no implementation of an interface method reads is removed from the interface, the implementations and
+  the callers (`coupling/unread-parameter`, report-only).
 - One class name lives in one module (`coupling/duplicate-class`): two modules on the same runtime class path that
   declare the same class fail, because only one copy is loaded. Depend on the module that has it.
 - Read environment variables and system properties (`System.getenv`, `System.getProperty`, `Integer.getInteger`,

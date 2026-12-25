@@ -53,6 +53,23 @@ describe('buildIndexFindings', () => {
     ]);
   });
 
+  it('says how many implementations do not read a parameter', () => {
+    const values = { method: 'quote', parameter: 'channel', implementations: '2' };
+    const symbol = 'app.Rate#quote(int, String):channel';
+    const [found] = findingsFor([{ rule: 'coupling/unread-parameter', line: 3, symbol, values }]);
+
+    expect(found).toMatchObject({
+      tool: 'coupling',
+      rule: 'unread-parameter',
+      identity: `symbol:${symbol}`,
+      classification: 'descriptive',
+      allowedForm: 'Remove it from the interface, the implementations and the callers.',
+    });
+    expect(found?.message).toContain(
+      'No implementation of `quote` reads `channel` (2 checked). Remove it from the interface',
+    );
+  });
+
   it.each([
     ['nothing in the build calls it', 'app.Shop#stale(int)'],
     ['only tests call it', 'app.Shop$Till#stale(int)'],

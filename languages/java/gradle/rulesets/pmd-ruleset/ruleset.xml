@@ -540,10 +540,13 @@ return .[$name != '']
       <property name="violationSuppressXPath">
         <value><![CDATA[
 ./ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
-  [ModifierList/Annotation
+  [self::MethodDeclaration/ModifierList/Annotation
+   or self::ConstructorDeclaration/ModifierList/Annotation[not(@SimpleName = ('Inject', 'Autowired'))]
    or (@Name = 'main' and @Static = true() and FormalParameters/@Size = 1
        and FormalParameters/FormalParameter[1]/*[2][self::ArrayType or ../@Varargs = true()])]
 | ./ancestor-or-self::FormalParameter[ModifierList/Annotation]
+| ./ancestor-or-self::FormalParameter[ancestor::ConstructorDeclaration[1]/ModifierList/Annotation]
+    [ClassType[matches(@SimpleName, '(Event|Lifecycle|LifecycleRegistry|ShutdownHook)$')]]
 | ./ancestor::MethodDeclaration[@Overridden = true()]
 | ./ancestor::MethodDeclaration[1]
     [not(pmd-java:modifiers() = ('private', 'static', 'final'))]

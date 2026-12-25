@@ -4,6 +4,7 @@ use super::settle::bounded_thread_locals;
 use super::store::Index;
 use super::summary::Symbol;
 use super::test_bases::shared_test_bases;
+use super::unread_parameters::unread_parameters;
 use super::unread_settings::unread_settings;
 use super::unused_methods::unused_methods;
 use crate::engine::report;
@@ -31,6 +32,7 @@ pub fn counters(view: &View) -> Value {
         .collect();
     let mut findings = unread_settings(view);
     findings.extend(unused_methods(view));
+    findings.extend(unread_parameters(view));
     let body = json!({
         "findings": findings,
         "sources": compiled_sources(view),

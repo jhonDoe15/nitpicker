@@ -12,7 +12,11 @@ import {
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
-import { TEST_ONLY_TOOL, UNUSED_METHOD_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import {
+  TEST_ONLY_TOOL,
+  UNREAD_PARAMETER_RULE,
+  UNUSED_METHOD_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { unnamedMethods } from '../../../adapters/review-rules/unused-method/named-methods.mts';
 import { STATED_RULE_IDS } from '../../../../../shared/project-rules/families/stated-rules.mts';
 
@@ -28,6 +32,11 @@ const MESSAGES: ReadonlyMap<string, string> = new Map([
     'Method {symbol} is not used: {callers}. ' +
       allowedForm('Delete it, with any test of it.') +
       ' Code outside this build is not seen.',
+  ],
+  [
+    `${TEST_ONLY_TOOL}/${UNREAD_PARAMETER_RULE}`,
+    'No implementation of `{method}` reads `{parameter}` ({implementations} checked). ' +
+      allowedForm('Remove it from the interface, the implementations and the callers.'),
   ],
 ]);
 

@@ -87,19 +87,24 @@ fn a_signature_something_else_fixes_is_left_alone() {
         ("a name that says so", &[named, AIR, SEA, USER]),
         ("a library interface", &[ours, caller]),
     ]);
-    assert!(rows(&[RATE, AIR, SEA, USER], true).is_empty(), "a published module");
+    let public = format!("public class File0 {{ public {RATE} }}");
+    let implementation = AIR.replace("implements Rate", "implements File0.Rate");
+    assert!(rows(&[&public, &implementation], true).is_empty(), "public in a published module");
+    assert_eq!(rows(&[RATE, AIR], true).len(), 2, "not public in a published module");
 }
 
 #[test]
 fn an_interface_with_a_body_that_cannot_be_judged_is_left_alone() {
     let lambda = "class Setup { Rate rate = (weight, country, channel) -> channel.length(); }";
     let reference = "class Setup { static int of(int a, String b, String c) { return c.length(); } Rate rate = Setup::of; }";
+    let own = "interface Rate { int quote(int weight, String country, String channel); static Rate of() { return (w, c, h) -> h.length(); } }";
     let hook = "abstract class Hook { void renamed(String before, String after) {} }";
     let user = "class Prices { void go(Hook hook) { hook.renamed(\"a\", \"b\"); } }";
     let none = "class Prices { int go(Rate rate) { return rate.quote(1, \"DE\", \"web\"); } }";
     let stub = "class Stub implements Rate { public int quote(int w, String c, String h) { throw new UnsupportedOperationException(); } }";
     quiet(&[
         ("a lambda that reads it", &[RATE, AIR, lambda, USER]),
+        ("a lambda in the interface itself", &[own, AIR, USER]),
         ("a method reference", &[RATE, AIR, reference, USER]),
         ("an empty hook", &[hook, user]),
         ("no implementation", &[RATE, none]),
