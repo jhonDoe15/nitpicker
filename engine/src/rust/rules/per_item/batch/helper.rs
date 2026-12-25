@@ -1,6 +1,7 @@
-use crate::rust::rules::per_item::batch::around::order::{feeds_the_next_pass, read_table};
+use crate::rust::rules::per_item::batch::around::order::{feeds_the_next_pass, read_table, written_table};
 use crate::rust::rules::per_item::batch::around::place::{one_off, other_work, passed_on, returned};
 use crate::rust::rules::per_item::batch::around::{movable, worth_it};
+use crate::rust::rules::per_item::batch::miss::asks_elsewhere;
 use crate::rust::rules::per_item::batch::{Statement, depends_on_item, statement, text_differs_in, varies, within};
 use crate::rust::rules::per_item::graph::Site;
 use crate::rust::rules::per_item::queries::{Library, library};
@@ -12,6 +13,7 @@ pub struct Helper {
     pub site: Site,
     pub keys: Vec<usize>,
     pub reads: Option<String>,
+    pub writes: Option<String>,
 }
 
 fn parameters(view: &View, function: u32) -> Vec<u32> {
@@ -31,7 +33,8 @@ pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
     let alone = queries == 1 && other_work(view, function, call).is_empty();
     let statement = statement(view, call, library)?;
     let kept = statement == Statement::Lookup || passed_on(view, call) || returned(view, function, call);
-    if !alone || one_off(view, call) || !kept || text_differs_in(view, function, call, library) {
+    let elsewhere = statement == Statement::Lookup && asks_elsewhere(view, function, call);
+    if !alone || elsewhere || one_off(view, call) || !kept || text_differs_in(view, function, call, library) {
         return None;
     }
     let keys: Vec<usize> = parameters(view, function)
@@ -40,7 +43,8 @@ pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
         .filter(|(_, parameter)| reads_parameter(view, call, library, *parameter))
         .map(|(at, _)| at)
         .collect();
-    (!keys.is_empty()).then(|| Helper { statement, site: Site::of(view, call), keys, reads: read_table(view, call) })
+    let (reads, writes) = (read_table(view, call), written_table(view, call));
+    (!keys.is_empty()).then(|| Helper { statement, site: Site::of(view, call), keys, reads, writes })
 }
 
 pub fn varying_arguments(view: &View, around: u32, call: u32) -> Vec<usize> {
