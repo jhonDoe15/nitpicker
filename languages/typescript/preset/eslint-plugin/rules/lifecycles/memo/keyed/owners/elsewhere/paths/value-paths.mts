@@ -37,7 +37,7 @@ function assignedStep(value: Node, target: Node): Step {
   if (ts.isIdentifier(target)) {
     return namedStep(target, target);
   }
-  if (!ts.isPropertyAccessExpression(target)) {
+  if (!(ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))) {
     return 'unknown';
   }
   if (target.expression.kind === ts.SyntaxKind.ThisKeyword) {
@@ -63,7 +63,7 @@ function callStep(value: Node, call: Call, walk: Walk): Step {
   if (call.expression !== value) {
     return givenStep(value, call, walk);
   }
-  return starts(call) ? 'kept' : ENDS;
+  return starts(call) && !isClosure(value) ? 'kept' : ENDS;
 }
 
 function operandStep(value: Node, parent: Node): Step {

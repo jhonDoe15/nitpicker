@@ -2,6 +2,7 @@ import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../../../../../shared/values/caching/cached-value.mts';
 import { ancestorsOf, descendantsOf, ts } from '../../../../../typed/typescript-views.mts';
 import { functionAround, isInline } from './calls.mts';
+import { isEndlessLoop } from './loops.mts';
 
 type Node = TypeScript.Node;
 type Named =
@@ -25,34 +26,6 @@ function functionsAround(node: Node): Node[] {
 function functionsBetween(node: Node, outer: Node): Node[] {
   const functions = functionsAround(node);
   return functions.slice(0, functions.indexOf(outer));
-}
-
-function leavesLoop(node: Node, loop: Node): boolean {
-  if (functionAround(node) !== functionAround(loop)) {
-    return false;
-  }
-  return (
-    ts.isReturnStatement(node) ||
-    (ts.isBreakStatement(node) &&
-      (node.label !== undefined || ts.findAncestor(node.parent, isBreakable) === loop))
-  );
-}
-
-function isBreakable(node: Node): boolean {
-  return ts.isIterationStatement(node, false) || ts.isSwitchStatement(node);
-}
-
-function isEndless(node: Node): boolean {
-  return (
-    ((ts.isWhileStatement(node) || ts.isDoStatement(node)) &&
-      node.expression.kind === ts.SyntaxKind.TrueKeyword) ||
-    (ts.isForStatement(node) && node.condition === undefined) ||
-    (ts.isForOfStatement(node) && node.awaitModifier !== undefined)
-  );
-}
-
-function isEndlessLoop(node: Node): boolean {
-  return isEndless(node) && !descendantsOf(node).some((each) => leavesLoop(each, node));
 }
 
 function isInEndlessLoop(node: Node, scope: Node): boolean {
@@ -147,10 +120,16 @@ export function usesOf(name: string, near: Node): readonly Node[] | undefined {
   return scope && cachedValue(namesOf(scope).held, name, () => heldUses(name, scope)).nodes;
 }
 
+function isWrapped(
+  node: Node,
+): node is TypeScript.ParenthesizedExpression | TypeScript.AsExpression {
+  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node);
+}
+
 function startOf(value: Node): Node | undefined {
   const starts = [value];
   for (const start of starts) {
-    if (ts.isPropertyAccessExpression(start) || ts.isCallExpression(start)) {
+    if (ts.isPropertyAccessExpression(start) || ts.isCallExpression(start) || isWrapped(start)) {
       starts.push(start.expression);
     }
   }

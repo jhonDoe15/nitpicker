@@ -15,6 +15,7 @@ pub struct FunctionReads {
     pub served_names: HashSet<String>,
     pub served_entries: HashSet<Entry>,
     pub handled_apart: HashSet<String>,
+    pub cleared_names: HashSet<String>,
 }
 
 pub fn value_of(node: Node) -> Node {
@@ -76,6 +77,17 @@ fn handled_apart(node: Node) -> Option<String> {
     name_of(Some(receiver)).filter(|_| dropped)
 }
 
+pub fn is_nothing(node: Node) -> bool {
+    (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+        || node.is_null_value()
+        || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
+}
+
+fn cleared_name(node: Node) -> Option<String> {
+    let cleared = node.is("AssignmentExpression") && node.node("right").is_some_and(is_nothing);
+    name_of(node.node("left").filter(|_| cleared))
+}
+
 impl FunctionReads {
     pub fn of(source: &str, function: Node) -> Self {
         let mut reads = FunctionReads::default();
@@ -89,6 +101,7 @@ impl FunctionReads {
                 .asked
                 .extend(entry_asked(source, node, "get").or_else(|| entry_asked(source, node, "has")));
             reads.handled_apart.extend(handled_apart(node));
+            reads.cleared_names.extend(cleared_name(node));
             if let Some(argument) = node.node("argument").filter(|_| node.is("AwaitExpression")) {
                 served_parts(argument, &mut served);
             }

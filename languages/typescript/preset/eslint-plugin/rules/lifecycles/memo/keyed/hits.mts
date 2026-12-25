@@ -3,7 +3,7 @@ import { blockTail, type SourceCode } from '../../../typed/node-views.mts';
 import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
-import { entryAsked, valueOf, type FunctionReads } from './entries/function-reads.mts';
+import { entryAsked, isNothing, valueOf, type FunctionReads } from './entries/function-reads.mts';
 
 export type Lookup = {
   readonly reads: FunctionReads;
@@ -31,14 +31,6 @@ function isRead({ reads, sourceCode, entry }: Lookup, node: TSESTree.Node): bool
   return value.type === AST_NODE_TYPES.Identifier
     ? reads.names.get(entry)?.has(value.name) === true
     : entryAsked(sourceCode, value, 'get') === entry;
-}
-
-function isNothing(node: TSESTree.Node): boolean {
-  return (
-    (node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined') ||
-    (node.type === AST_NODE_TYPES.Literal && node.value === null) ||
-    (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === 'void')
-  );
 }
 
 function comparesRead(lookup: Lookup, { left, right }: TSESTree.BinaryExpression): boolean {
@@ -131,5 +123,12 @@ function servesHits({ reads, entry }: Lookup): boolean {
 }
 
 export function isStoredOnceAndServed(lookup: Lookup, call: TSESTree.Node): boolean {
-  return lookup.reads.asked.has(lookup.entry) && isStoredOnMiss(lookup, call) && servesHits(lookup);
+  const { reads, entry } = lookup;
+  const names = [...(reads.names.get(entry) ?? [])];
+  return (
+    reads.asked.has(entry) &&
+    !names.some((name) => reads.clearedNames.has(name)) &&
+    isStoredOnMiss(lookup, call) &&
+    servesHits(lookup)
+  );
 }

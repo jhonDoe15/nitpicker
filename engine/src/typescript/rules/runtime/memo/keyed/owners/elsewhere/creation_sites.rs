@@ -1,6 +1,6 @@
 //! Ported from `elsewhere/creation-sites.mts`: every place in the program that creates a class or calls a factory.
 use super::calls::{called_by, is_child};
-use super::references::{Names, module_name_of, references_to};
+use super::references::{MemberNames, Names, module_name_of, references_to};
 use crate::typescript::rules::effects::flow::is_class_like;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
@@ -73,13 +73,19 @@ fn is_renamed(parent: &At) -> bool {
     (parent.is(k::EXPORT_SPECIFIER) || parent.is(k::BINDING_ELEMENT)) && parent.child("propertyName").is_some()
 }
 
+fn is_bound(node: &At) -> bool {
+    node.is(k::PROPERTY_ACCESS_EXPRESSION)
+        && node.child("name").and_then(|name| name.identifier()).as_deref() == Some("bind")
+}
+
 fn is_mention(parent: &At) -> bool {
     let compared = || {
         parent
             .child("operatorToken")
             .is_some_and(|operator| operator.is(k::INSTANCE_OF_KEYWORD))
     };
-    is_type_node(parent.kind()) || MENTIONS.contains(&parent.kind()) || (parent.is(k::BINARY_EXPRESSION) && compared())
+    let mentioned = MENTIONS.contains(&parent.kind()) && !is_bound(parent);
+    is_type_node(parent.kind()) || mentioned || (parent.is(k::BINARY_EXPRESSION) && compared())
 }
 
 fn is_handed_on(reference: &At, maker: &At) -> bool {
@@ -215,7 +221,7 @@ impl Maker {
 }
 
 /// `placesOf`: `None` when nobody in view creates or extends it, or it is handed on as a value.
-pub fn places_of(types: &mut Types, maker: &At) -> Option<Places> {
+pub fn places_of(types: &mut Types, maker: &At, members: &mut MemberNames) -> Option<Places> {
     let own = name_of_maker(maker)?;
     let wanted = Maker::read(types, maker, &own);
     let names = Names {
@@ -225,7 +231,7 @@ pub fn places_of(types: &mut Types, maker: &At) -> Option<Places> {
     };
     let mut places = Places::default();
     let mut found = false;
-    for reference in references_to(types, &names, &maker.path) {
+    for reference in references_to(types, &names, &maker.path, members) {
         let (creation, subclass) = (called_by(&reference), subclass_by(&reference));
         if creation.is_none() && subclass.is_none() && !is_handed_on(&reference, maker) {
             continue;

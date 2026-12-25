@@ -64,7 +64,7 @@ fn imported_names(statement: &At, names: &Names) -> Vec<String> {
         .child("moduleSpecifier")
         .filter(|module| module.is(k::STRING_LITERAL))
         .and_then(|module| module.text());
-    let own_module = module.is_some_and(|module| module_name_of(&module) == names.module);
+    let own_module = !names.is_member && module.is_some_and(|module| module_name_of(&module) == names.module);
     let bindings = clause
         .child("namedBindings")
         .filter(|bindings| bindings.is(k::NAMED_IMPORTS));
@@ -114,7 +114,34 @@ fn files_with(types: &mut Types, word: &str) -> Rc<HashSet<String>> {
     )
 }
 
-pub fn references_to(types: &mut Types, names: &Names, owner: &str) -> Vec<At> {
+/// The references by the name of the last member that was looked up: many makers can share one name.
+#[derive(Default)]
+pub struct MemberNames {
+    name: String,
+    files: HashMap<String, Vec<At>>,
+}
+
+impl MemberNames {
+    fn files_of(&mut self, name: &str) -> &mut HashMap<String, Vec<At>> {
+        if self.name != name {
+            self.name = name.to_string();
+            self.files.clear();
+        }
+        &mut self.files
+    }
+}
+
+/// The references of one file, whose tree is let go again when nothing else has read it.
+fn references_in(types: &mut Types, file: &str, names: &Names) -> Option<Vec<At>> {
+    let kept = types.session.has_table(file) || file == types.file();
+    let found = names_in(&root_of(types, file)?, names);
+    if !kept {
+        types.session.release_table(file);
+    }
+    Some(found)
+}
+
+pub fn references_to(types: &mut Types, names: &Names, owner: &str, members: &mut MemberNames) -> Vec<At> {
     let own = files_with(types, &names.own);
     let module = if names.is_member {
         None
@@ -131,12 +158,18 @@ pub fn references_to(types: &mut Types, names: &Names, owner: &str) -> Vec<At> {
         return found;
     }
     for file in files {
-        let kept = types.session.has_table(&file) || file == types.file();
-        let Some(root) = root_of(types, &file) else { break };
-        found.extend(names_in(&root, names));
-        if !kept {
-            types.session.release_table(&file);
+        let known = members.files_of(if names.is_member { &names.own } else { "" });
+        if let Some(known) = known.get(&file) {
+            found.extend(known.iter().cloned());
+            continue;
         }
+        let Some(read) = references_in(types, &file, names) else {
+            break;
+        };
+        if names.is_member {
+            known.insert(file, read.clone());
+        }
+        found.extend(read);
     }
     found
 }

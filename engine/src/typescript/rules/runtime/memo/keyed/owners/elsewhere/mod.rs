@@ -10,10 +10,11 @@ use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::Types;
 use creation_sites::{Places, places_of};
 use paths::{Files, holders_of};
+use references::MemberNames;
 
 /// `makersOf`: the subclasses of a maker and all that holds what it makes; `None` when one lives on.
-fn makers_of(types: &mut Types, maker: &At, files: &mut Files) -> Option<Vec<At>> {
-    let Places { creations, subclasses } = places_of(types, maker)?;
+fn makers_of(types: &mut Types, maker: &At, files: &mut Files, members: &mut MemberNames) -> Option<Vec<At>> {
+    let Places { creations, subclasses } = places_of(types, maker, members)?;
     let mut makers = subclasses;
     for creation in creations {
         makers.extend(holders_of(types, &creation, files)?);
@@ -24,11 +25,11 @@ fn makers_of(types: &mut Types, maker: &At, files: &mut Files) -> Option<Vec<At>
 /// `isMadePerOperation`.
 pub fn is_made_per_operation(types: &mut Types, owner: At) -> bool {
     let mut makers = vec![owner];
-    let mut files = Files::new();
+    let (mut files, mut members) = (Files::new(), MemberNames::default());
     let mut next = 0;
     while let Some(maker) = makers.get(next).cloned() {
         next += 1;
-        let Some(found) = makers_of(types, &maker, &mut files) else {
+        let Some(found) = makers_of(types, &maker, &mut files, &mut members) else {
             return false;
         };
         for each in found {

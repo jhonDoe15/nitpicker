@@ -16,9 +16,10 @@ const STARTS: [&str; 10] = [
     "start",
     "watch",
 ];
-const TAKES_IN: [&str; 9] = [
+const TAKES_IN: [&str; 10] = [
     "addEventListener",
     "addListener",
+    "install",
     "mount",
     "on",
     "once",
@@ -69,7 +70,7 @@ const KEEPS_OR_DROPS: [u32; 5] = [
 ];
 
 /// Whether the name is one of the words, or starts with one that a new word follows.
-fn begins_with(name: &str, words: &[&str]) -> bool {
+pub fn begins_with(name: &str, words: &[&str]) -> bool {
     words.iter().any(|word| {
         name.strip_prefix(word)
             .is_some_and(|rest| !rest.starts_with(|next: char| next.is_ascii_lowercase()))
@@ -103,7 +104,7 @@ pub fn called_by(reference: &At) -> Option<At> {
         .filter(|parent| is_call(parent) && is_child(parent, "expression", node))
 }
 
-fn called_name(call: &At) -> String {
+pub fn called_name(call: &At) -> String {
     let callee = call.child("expression");
     let name = callee.and_then(|callee| {
         if callee.is(k::PROPERTY_ACCESS_EXPRESSION) {

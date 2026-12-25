@@ -1,5 +1,5 @@
 //! Ported from `keyed/hits.mts`: whether a value is stored only on a miss and a hit hands it to the caller.
-use super::function_reads::{Entry, FunctionReads, entry_asked, value_of};
+use super::function_reads::{Entry, FunctionReads, entry_asked, is_nothing, value_of};
 use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::view::Node;
 
@@ -14,12 +14,6 @@ pub struct Lookup<'t, 'v> {
 enum Presence {
     Present,
     Absent,
-}
-
-fn is_nothing(node: Node) -> bool {
-    (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
-        || node.is_null_value()
-        || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
 }
 
 impl Lookup<'_, '_> {
@@ -117,7 +111,12 @@ impl Lookup<'_, '_> {
     }
 
     pub fn is_stored_once_and_served(&self, call: Node) -> bool {
-        self.reads.asked.contains(&self.entry) && self.is_stored_on_miss(call) && self.serves_hits()
+        let cleared = self
+            .reads
+            .names
+            .get(&self.entry)
+            .is_some_and(|names| !names.is_disjoint(&self.reads.cleared_names));
+        self.reads.asked.contains(&self.entry) && !cleared && self.is_stored_on_miss(call) && self.serves_hits()
     }
 }
 

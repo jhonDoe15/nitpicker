@@ -7,7 +7,7 @@ export type Call = TypeScript.CallExpression | TypeScript.NewExpression;
 const STARTS =
   /^(?:boot|bootstrap|connect|launch|listen|login|schedule|serve|start|watch)(?![a-z])/u;
 const TAKES_IN =
-  /^(?:addEventListener|addListener|mount|on|once|register|setInterval|subscribe|use)(?![a-z])/u;
+  /^(?:addEventListener|addListener|install|mount|on|once|register|setInterval|subscribe|use)(?![a-z])/u;
 const MAKES = /^(?:build|create|init|initialize|make|new|open|setup)(?![a-z])/u;
 const KEEPS =
   /^_?(?:add|append|assign|attach|bind|enqueue|getOr|keep|manage|provide|push|register|set|track|unshift)(?![a-z])/u;
@@ -25,7 +25,7 @@ export function isInline(node: Node): boolean {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
-function calledName({ expression }: Call): string {
+export function calledName({ expression }: Call): string {
   const name = ts.isPropertyAccessExpression(expression) ? expression.name : expression;
   return ts.isIdentifier(name) ? name.text : '';
 }

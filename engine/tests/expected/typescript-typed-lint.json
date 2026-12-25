@@ -3193,6 +3193,24 @@
  ],
  [
   "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  321,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  321,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  335,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  335,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
   "nitpicker/no-mutating-method-in-domain",
   13,
   5,
@@ -3361,51 +3379,150 @@
   "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
   265,
   19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  279,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  279,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  293,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  293,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  307,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  307,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  321,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  321,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  335,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  335,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  349,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  349,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  353,
+  7,
+  "domain/ code does not mutate values, and Map.delete changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  353,
+  24
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  368,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  368,
+  21
  ],
  [
   "src/memo/makers.ts",
   "nitpicker/no-parameter-mutation",
-  135,
+  140,
   16,
   "`ids.shift` changes the value the caller passed in. Build and return a new value (`[...items, item]`, `{ ...table, [key]: value }`, `items.toSorted()`), or copy the parameter first (`const copy = [...items]`).",
-  135,
+  140,
   27
  ],
  [
   "src/memo/makers.ts",
   "nitpicker/no-unhandled-void-promise",
-  195,
+  200,
   3,
   "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
-  195,
+  200,
   36
  ],
  [
   "src/memo/makers.ts",
+  "nitpicker/no-unhandled-void-promise",
+  223,
+  42,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  223,
+  61
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unhandled-void-promise",
+  247,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  247,
+  47
+ ],
+ [
+  "src/memo/makers.ts",
   "nitpicker/no-unknown-in-domain",
-  25,
+  30,
   30,
   "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
-  25,
+  30,
   37
  ],
  [
   "src/memo/makers.ts",
   "nitpicker/no-unknown-in-domain",
-  160,
+  165,
   27,
   "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
-  160,
+  165,
   34
  ],
  [
   "src/memo/makers.ts",
   "nitpicker/no-unknown-in-domain",
-  169,
+  174,
   55,
   "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
-  169,
+  174,
   62
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unknown-in-domain",
+  250,
+  37,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  250,
+  44
  ],
  [
   "src/dropped_callbacks/dropped.test.ts",

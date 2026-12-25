@@ -59,7 +59,22 @@ const FAILING_VALUES = [
 
 const OWN_METHOD = `${PRELUDE}export class Users { private readonly users = new Map<string, Promise<User>>(); static { report("loaded"); } private async read(id: string) { return await fetchUser(id); } load(id: string) { const cached = this.users.get(id); if (cached) { return cached; } const user = this.read(id); this.users.set(id, user); return user; } }`;
 
+const DISPOSE = `const cached = this.users.get(id); if (cached) { return cached; } const user = fetchUser(id); this.users.set(id, user); try { return await user; } finally { this.users.delete(id); }`;
+const REMOVED_WHERE_STORED = [
+  inClass('private readonly users', 'users').replace(
+    /load\(id: string\) \{.*\} {2}\}$/u,
+    `async dispose(id: string) { ${DISPOSE} } }`,
+  ),
+  inAsync(
+    `${HIT} const user = fetchUser(id); users.set(id, user); return user;`,
+    'export async function closeUser(id: string) { const cached = users.get(id); if (cached) { return cached; } const user = fetchUser(id); users.set(id, user); try { return await user; } finally { users.delete(id); } }',
+  ),
+];
+
 const SILENT_HITS = [
+  inAsync(
+    `let user = users.get(id); if (user) { const found = await user.catch(() => undefined); if (!found) { user = undefined; } } if (!user) { user = fetchUser(id); users.set(id, user); } return await user;`,
+  ),
   inModule(`const cached = users.get(id); if (cached && id !== 'new') { return cached; } ${STORE}`),
   inModule(`const cached = users.get(id); if (id === 'first') { return cached; } ${STORE}`),
   inModule(`const cached = users.get(id); if (cached! > undefined!) { return cached; } ${STORE}`),
@@ -96,7 +111,9 @@ const UNNAMED_MAKERS = [
 
 tester.run('no-cached-rejection: other forms of one promise per key', rule, {
   valid: [
-    ...[...SILENT_HITS, ...SILENT_VALUES, ...SILENT_MAPS].map((code) => typed(code)),
+    ...[...REMOVED_WHERE_STORED, ...SILENT_HITS, ...SILENT_VALUES, ...SILENT_MAPS].map((code) =>
+      typed(code),
+    ),
     ...UNTYPED.map((code) => typed(code, undefined, 'js')),
   ],
   invalid: [

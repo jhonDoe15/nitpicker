@@ -266,3 +266,107 @@ export class SingleReads {
     return page;
   }
 }
+
+export class BoundReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class WatchedReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class SettledReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class AbortedReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class InstalledReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class ReadsDroppedWhenDone {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  async dispose(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    try {
+      return await page;
+    } finally {
+      this.pages.delete(id);
+    }
+  }
+}
+
+export class ReadsAskedAgain {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  async load(id: string) {
+    let page = this.pages.get(id);
+    if (page && !(await page.catch(() => undefined))) {
+      page = undefined;
+    }
+    if (!page) {
+      page = fetchPage(id);
+      this.pages.set(id, page);
+    }
+    return await page;
+  }
+}

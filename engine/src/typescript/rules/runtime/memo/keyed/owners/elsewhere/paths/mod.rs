@@ -22,7 +22,7 @@ impl Paths<'_> {
         }
         let object = target
             .child("expression")
-            .filter(|_| target.is(k::PROPERTY_ACCESS_EXPRESSION))
+            .filter(|_| target.is(k::PROPERTY_ACCESS_EXPRESSION) || target.is(k::ELEMENT_ACCESS_EXPRESSION))
             .ok_or(Stop::Unknown)?;
         if object.is(k::THIS_KEYWORD) {
             return held_by(target.chain().find(|ancestor| is_class_like(ancestor.kind())));
@@ -53,7 +53,11 @@ impl Paths<'_> {
         if !is_child(&call, "expression", value) {
             return self.given_step(value, call);
         }
-        if starts(&call) { Err(Stop::Kept) } else { ends() }
+        if starts(&call) && !self.names(value).is_closure(value) {
+            Err(Stop::Kept)
+        } else {
+            ends()
+        }
     }
 
     fn operand_step(&mut self, value: &At, parent: At) -> Step {

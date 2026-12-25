@@ -1,8 +1,10 @@
 //! Ported from `elsewhere/local-names.mts`: the uses of a name inside the function that declares it.
+mod loops;
 use super::calls::{function_around, is_call, is_inline};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::descendants;
 use crate::typescript::types::tables::kind as k;
+use loops::is_endless_loop;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -18,12 +20,11 @@ const KEYED: [u32; 4] = [
     k::PROPERTY_SIGNATURE,
     k::METHOD_SIGNATURE,
 ];
-const LOOPS: [u32; 5] = [
-    k::DO_STATEMENT,
-    k::FOR_IN_STATEMENT,
-    k::FOR_OF_STATEMENT,
-    k::FOR_STATEMENT,
-    k::WHILE_STATEMENT,
+const CHAINED: [u32; 4] = [
+    k::PROPERTY_ACCESS_EXPRESSION,
+    k::CALL_EXPRESSION,
+    k::PARENTHESIZED_EXPRESSION,
+    k::AS_EXPRESSION,
 ];
 const MADE: [u32; 3] = [
     k::NEW_EXPRESSION,
@@ -35,47 +36,6 @@ fn functions_between(node: &At, outer: &At) -> Vec<At> {
     std::iter::successors(function_around(node), function_around)
         .take_while(|function| !function.same(outer))
         .collect()
-}
-
-fn is_breakable(node: &At) -> bool {
-    LOOPS.contains(&node.kind()) || node.is(k::SWITCH_STATEMENT)
-}
-
-fn leaves_loop(node: &At, around: &At) -> bool {
-    let leaves = match node.kind() {
-        k::RETURN_STATEMENT => true,
-        k::BREAK_STATEMENT => {
-            node.child("label").is_some()
-                || node
-                    .chain()
-                    .find(is_breakable)
-                    .is_some_and(|broken| broken.same(around))
-        }
-        _ => false,
-    };
-    leaves && same_function(node, around)
-}
-
-fn same_function(node: &At, other: &At) -> bool {
-    match (function_around(node), function_around(other)) {
-        (Some(one), Some(two)) => one.same(&two),
-        (one, two) => one.is_none() && two.is_none(),
-    }
-}
-
-fn is_endless_loop(node: &At) -> bool {
-    is_endless(node) && !descendants(node).iter().any(|each| leaves_loop(each, node))
-}
-
-fn is_endless(node: &At) -> bool {
-    match node.kind() {
-        k::WHILE_STATEMENT | k::DO_STATEMENT => node
-            .child("expression")
-            .is_some_and(|condition| condition.is(k::TRUE_KEYWORD)),
-        k::FOR_STATEMENT => node.child("condition").is_none(),
-        k::FOR_OF_STATEMENT => node.child("awaitModifier").is_some(),
-        _ => false,
-    }
 }
 
 fn is_in_endless_loop(node: &At, scope: &At) -> bool {
@@ -256,7 +216,7 @@ pub fn is_new(value: At) -> bool {
 
 fn start_of(value: At) -> At {
     let mut current = value;
-    while current.is(k::PROPERTY_ACCESS_EXPRESSION) || current.is(k::CALL_EXPRESSION) {
+    while CHAINED.contains(&current.kind()) {
         let Some(inner) = current.child("expression") else {
             break;
         };

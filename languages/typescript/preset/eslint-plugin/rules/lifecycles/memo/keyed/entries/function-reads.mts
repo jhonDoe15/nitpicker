@@ -10,6 +10,7 @@ export type FunctionReads = {
   readonly servedNames: ReadonlySet<string>;
   readonly servedEntries: ReadonlySet<string>;
   readonly handledApart: ReadonlySet<string>;
+  readonly clearedNames: ReadonlySet<string>;
 };
 export type KnownReads = WeakMap<FunctionNode, FunctionReads>;
 
@@ -94,6 +95,20 @@ function handledApart(node: TSESTree.Node): string | undefined {
     : undefined;
 }
 
+export function isNothing(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined') ||
+    (node.type === AST_NODE_TYPES.Literal && node.value === null) ||
+    (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === 'void')
+  );
+}
+
+function clearedName(node: TSESTree.Node): string | undefined {
+  return node.type === AST_NODE_TYPES.AssignmentExpression && isNothing(node.right)
+    ? nameOf(node.left)
+    : undefined;
+}
+
 function known(values: readonly (string | undefined)[]): Set<string> {
   return new Set(values.filter((value) => value !== undefined));
 }
@@ -119,5 +134,6 @@ export function functionReads(sourceCode: SourceCode, fn: FunctionNode): Functio
     ),
     servedEntries: known(served.map((value) => entryAsked(sourceCode, value, 'get'))),
     handledApart: known(nodes.map(handledApart)),
+    clearedNames: known(nodes.map(clearedName)),
   };
 }

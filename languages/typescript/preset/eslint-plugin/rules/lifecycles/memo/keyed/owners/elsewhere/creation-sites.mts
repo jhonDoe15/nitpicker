@@ -89,10 +89,14 @@ function isRenamed({ parent }: TypeScript.Node): boolean {
   );
 }
 
+function isBound(node: TypeScript.Node): boolean {
+  return ts.isPropertyAccessExpression(node) && node.name.text === 'bind';
+}
+
 function isMention({ parent }: TypeScript.Node): boolean {
   return (
     ts.isTypeNode(parent) ||
-    MENTIONING.has(parent.kind) ||
+    (MENTIONING.has(parent.kind) && !isBound(parent)) ||
     (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword)
   );
 }
@@ -134,7 +138,11 @@ function moduleNameOf(fileName: string): string {
   return name === 'index' ? folder : name;
 }
 
-function importedNames(file: TypeScript.SourceFile, name: string, module: string): string[] {
+function importedNames(
+  file: TypeScript.SourceFile,
+  name: string,
+  module: string | undefined,
+): string[] {
   return file.statements.filter(ts.isImportDeclaration).flatMap((statement) => {
     const { importClause, moduleSpecifier } = statement;
     const isOwnModule =
@@ -157,12 +165,12 @@ function namesIn(
   maker: TypeScript.Node,
 ): TypeScript.Identifier[] {
   const owner = maker.getSourceFile().fileName;
-  const module = moduleNameOf(owner);
   const isOfMember = memberOf(maker) !== undefined;
+  const module = isOfMember ? undefined : moduleNameOf(owner);
   const files = program
     .getSourceFiles()
     .filter((file) => isProjectSource(file, NO_PATH) && !isTestBeside(file.fileName, owner))
-    .filter(({ text }) => text.includes(name) || (!isOfMember && text.includes(module)));
+    .filter(({ text }) => text.includes(name) || (module !== undefined && text.includes(module)));
   if (isOfMember && files.length > MOST_FILES_WITH_A_MEMBER) {
     return [];
   }
