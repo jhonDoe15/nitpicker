@@ -54,8 +54,6 @@ export function isUnusedCodeSuppression(token: string): boolean {
   return UNUSED_CODE_TOKENS.has(token);
 }
 
-export const DISABLED_DETEKT_RULES = ['detekt.complexity.StringLiteralDuplication'];
-
 export const SUPPRESSION_RULE = 'inline-suppression';
 
 export const ONE_WAY_RULE_IDS = ONE_WAY_RULES.map(({ id }) => id);

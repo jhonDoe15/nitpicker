@@ -145,6 +145,6 @@ pub fn text_constant(module: Module, name: &str) -> Option<String> {
     let Some((source, exported)) = module.import(name) else { return written(module, name) };
     let file = Modules::shared().followed(source, Path::new(module.path))?;
     let path = file.to_string_lossy().into_owned();
-    let text = std::fs::read_to_string(&file).ok()?;
+    let text = crate::engine::encoding::read_typescript(&file).ok()?;
     with_side_parsed(&path, &text, |parsed| written(Module::of(parsed), exported)).flatten()
 }

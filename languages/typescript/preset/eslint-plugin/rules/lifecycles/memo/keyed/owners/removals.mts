@@ -1,0 +1,44 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf, depthFirst, nameOf } from '../../../../typed/node-views.mts';
+import {
+  astChildren,
+  functionName,
+  isCloseName,
+  isFunctionNode,
+  unwrapExpression,
+} from '../../../scope/close-scopes.mts';
+import { isOnRejectionPath } from '../../cache-bindings.mts';
+
+const TEST_RESET = /for_?tests?(?:ing)?$/iu;
+
+function ownCallee(call: TSESTree.CallExpression): string | undefined {
+  const callee = unwrapExpression(call.callee);
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return callee.name;
+  }
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.ThisExpression &&
+    !callee.computed
+    ? nameOf(callee.property)
+    : undefined;
+}
+
+function runsOnRejection(container: TSESTree.Node, names: readonly string[]): boolean {
+  return [...depthFirst(container, astChildren)].some(
+    (node) =>
+      node.type === AST_NODE_TYPES.CallExpression &&
+      names.includes(String(ownCallee(node))) &&
+      isOnRejectionPath(node),
+  );
+}
+
+export function removesOnlyAtTheEnd(removal: TSESTree.Node, container: TSESTree.Node): boolean {
+  const names = ancestorsOf(removal)
+    .filter(isFunctionNode)
+    .map(functionName)
+    .filter((name) => name !== undefined);
+  return (
+    names.some((name) => isCloseName(name) || TEST_RESET.test(name)) &&
+    !runsOnRejection(container, names)
+  );
+}

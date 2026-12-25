@@ -55,7 +55,7 @@ function jobIn(directory: string, java = 'java') {
   return {
     dir: directory,
     key: KEY,
-    launch: { java, jvmArgs: [], classpath: '/none', owner: 0, maxHosts: 4 },
+    launch: { java, jvmArgs: [], classpath: '/none', owner: 0, maxHosts: 4, cwd: directory },
     request: ['run'],
     timeoutMs,
     waitWhenBusy: false,

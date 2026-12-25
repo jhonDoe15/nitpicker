@@ -1,6 +1,6 @@
 // Checks the engine's counterexamples with the JavaScript solver: each shown value is pinned on its unknown, and
-// the conditions with the query denied must still be satisfiable. Unshown unknowns (not-a-number flags, literals)
-// stay free.
+// the conditions with the query denied must still be satisfiable. A value shown as NaN pins its not-a-number flag, and
+// a shown number denies the flag unless its truth is shown as true. Unshown unknowns stay free.
 // Usage: NITPICKER_SOLVER_MODELS=<out.jsonl> NITPICKER_SOLVER_CORPUS=<rows.jsonl> cargo test solver::model, then
 // node engine/parity/solver/models.mts <out.jsonl>
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ type Checked = {
 };
 
 const FRACTION = /^\(\/ (?<top>\d+)\.0 (?<bottom>\d+)\.0\)$/u;
+const NOT_A_NUMBER = 'not-a-number:';
 const NEGATED = /^\(- (?<inner>.+)\)$/u;
 
 function rational(text: string): string {
@@ -37,17 +38,36 @@ function shownValues(text: string, label: string): string[] {
   return found;
 }
 
+function flagPins(not: (flag: Z3Bool) => Z3Bool, flag: Z3Bool, shown: readonly string[]): Z3Bool[] {
+  if (shown.length === 0 || shown.includes('true')) {
+    return [];
+  }
+  if (shown.includes('NaN')) {
+    return [flag];
+  }
+  return shown.includes('false') && shown.length === 1 ? [] : [not(flag)];
+}
+
 async function pinned({ conditions, query, options, engine }: Checked): Promise<string> {
   const { z3, encoding, facts, asked } = await encoded(conditions, query, options);
   const pins: Z3Bool[] = [];
+  const notNumbers = new Set<string>();
   let named = 0;
   for (const [id, atom] of encoding.atoms as Map<string, Z3Expression>) {
+    if (id.startsWith(NOT_A_NUMBER)) {
+      pins.push(...flagPins(z3.Not, atom as Z3Bool, shownValues(engine, id.slice(NOT_A_NUMBER.length))));
+      continue;
+    }
     const truth = id.startsWith('truth:');
     if (!truth && !id.startsWith('value:')) {
       continue;
     }
     const label = id.slice(id.indexOf(':') + 1);
     for (const value of shownValues(engine, label)) {
+      if (value === 'NaN') {
+        notNumbers.add(label);
+        continue;
+      }
       if ((value === 'true' || value === 'false') !== truth) {
         continue;
       }
@@ -63,8 +83,8 @@ async function pinned({ conditions, query, options, engine }: Checked): Promise<
     }
   }
   const shown = engine === '' ? 0 : engine.split(', ').length;
-  if (named !== shown) {
-    return `unmatched ${String(shown - named)}`;
+  if (named + notNumbers.size !== shown) {
+    return `unmatched ${String(shown - named - notNumbers.size)}`;
   }
   const solver = new z3.Solver();
   solver.add(...facts, z3.Not(asked), ...pins);

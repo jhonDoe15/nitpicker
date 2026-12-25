@@ -7,6 +7,7 @@ from boundary.path_taint import (
     path_factories,
     tainted_parameters,
 )
+from smells.leaving import always_leaves
 
 SINK_METHODS = {
     "read_text",
@@ -67,7 +68,6 @@ PATTERN_CALLS = {"glob.glob", "glob.iglob"}
 TWO_PATH_CALLS = {"os.rename", "os.replace"}
 NORMALIZERS = {"resolve", "realpath", "abspath", "normpath"}
 CONTAINMENT_METHODS = {"is_relative_to", "relative_to", "startswith", "commonpath"}
-EXITS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 
@@ -102,10 +102,6 @@ def contains_check(test, name):
     return False
 
 
-def ends_with_exit(body):
-    return bool(body) and isinstance(body[-1], EXITS)
-
-
 def is_normalizing(value, aliases):
     if not isinstance(value, ast.Call):
         return False
@@ -114,23 +110,23 @@ def is_normalizing(value, aliases):
     return (dotted_name(value.func, aliases) or "").rsplit(".", 1)[-1] in NORMALIZERS
 
 
-def has_containment(scope, name, assignments, aliases):
-    if not any(is_normalizing(v, aliases) for v in assignments.get(name, [])):
+def has_containment(scope, name, assignments, context):
+    if not any(is_normalizing(v, context.aliases) for v in assignments.get(name, [])):
         return False
     for node in own_nodes(scope):
         if isinstance(node, ast.If) and contains_check(node.test, name):
             return True
         if isinstance(node, ast.Try) and any(
-            ends_with_exit(h.body) for h in node.handlers
+            always_leaves(h.body, context) for h in node.handlers
         ):
             if any(contains_check(statement, name) for statement in node.body):
                 return True
     return False
 
 
-def is_contained(target, scope, assignments, aliases):
+def is_contained(target, scope, assignments, context):
     return isinstance(target, ast.Name) and has_containment(
-        scope, target.id, assignments, aliases
+        scope, target.id, assignments, context
     )
 
 
@@ -161,7 +157,7 @@ def scope_findings(context, scope, factories):
             continue
         for target in sink_paths(node, context.aliases):
             if taint.builds_from_parameter(target) and not is_contained(
-                target, scope, assignments, context.aliases
+                target, scope, assignments, context
             ):
                 found.append(
                     finding(context.path, "unsafe-path-join", scope_name(scope), node)

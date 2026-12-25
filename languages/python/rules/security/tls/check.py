@@ -10,6 +10,7 @@ from security.resolve.calls import (
 )
 from security.resolve.scopes import where_of
 from security.support import exempt
+from security.tls.flags import reaches_program
 from security.tls.keys import (
     CERT_KEYS,
     FALSE_DISABLES,
@@ -31,16 +32,6 @@ RUFF_VERIFY |= {f"httpx.{m}" for m in HTTP_METHODS - {"TLSConfig"}}
 UNVERIFIED = "ssl._create_unverified_context"
 ENVIRONMENT_SETTERS = ("putenv", "environ.setdefault", "setenv")
 PAIR_SETTERS = {"setattr": 1, "set_capability": 0, "setCapability": 0}
-LOOKUPS = {
-    "startswith",
-    "endswith",
-    "index",
-    "count",
-    "remove",
-    "discard",
-    "find",
-    "replace",
-}
 CONCATENATIONS = (ast.JoinedStr, ast.BinOp, ast.FormattedValue)
 
 
@@ -188,17 +179,9 @@ def text_problem(node, context):
             if "mongodb" in static_texts(node, context)
             else "connection URI"
         )
-    if FLAG_TEXT.match(text) and not is_lookup(node, parent):
+    if FLAG_TEXT.match(text) and reaches_program(node, context):
         return "--ignore-certificate-errors"
     return None
-
-
-def is_lookup(node, parent):
-    if isinstance(parent, (ast.Compare, ast.match_case, ast.MatchValue)):
-        return True
-    if isinstance(parent, ast.Call) and isinstance(parent.func, ast.Attribute):
-        return parent.func.attr in LOOKUPS and node in parent.args
-    return False
 
 
 def node_problem(node, context):

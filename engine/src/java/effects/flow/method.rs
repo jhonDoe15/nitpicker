@@ -162,10 +162,6 @@ impl MethodFlow {
         self.frames().is_some()
     }
 
-    pub fn kotlin(&self) -> bool {
-        self.file.ends_with(".kt")
-    }
-
     pub fn line(&self, index: usize) -> i32 {
         self.owner.method_lines(self.method).get(index).copied().unwrap_or(0)
     }

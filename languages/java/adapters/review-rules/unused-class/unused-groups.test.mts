@@ -115,3 +115,42 @@ describe('classes that only use each other', () => {
     expect(found.map(({ symbol }) => symbol)).toEqual(['shop.Leaf', 'shop.Tree']);
   });
 });
+
+describe('a nested type', () => {
+  const USED: Pair = ['shop.App', 'shop.Report'];
+
+  function nested(body: string, main: readonly Pair[] = []) {
+    const files = { Report: `class Report {\n${body}\n}\n` };
+    return summary(findingsOf({ files, main: [USED, ...main] }));
+  }
+
+  it.each([
+    ['record', 'record Page(int number) {}'],
+    ['enum', 'enum Page { SMALL, LARGE }'],
+    ['class', 'static class Page { int number; }'],
+    ['interface', 'interface Page { int number(); }'],
+  ])('is reported when nothing names the %s', (_kind, body) => {
+    expect(nested(`  ${body}`, [['shop.Report$Page', 'shop.Report']])).toEqual([
+      `${MAIN}/Report.java:3 class:shop.Report.Page`,
+    ]);
+  });
+
+  it.each([
+    ['its own file names it', '  record Page(int number) {}\n  Page first;'],
+    ['it is annotated', '  @JsonTypeName("page")\n  record Page(int number) {}'],
+    ['a string holds its name', '  record Page(int number) {}\n  String type = "Page";'],
+    ['the outer class is annotated by a library', '  static class Page {}\n  @Builder int size;'],
+  ])('is left alone when %s', (_reason, body) => {
+    expect(nested(body)).toEqual([]);
+  });
+
+  it('is left alone when another class uses it', () => {
+    expect(nested('  record Page(int number) {}', [['shop.App', 'shop.Report$Page']])).toEqual([]);
+  });
+
+  it('is left alone when the outer class is unused, which is one finding', () => {
+    const files = { Report: 'class Report {\n  record Page(int number) {}\n}\n' };
+
+    expect(findingsOf({ files, main: [] }).map(({ symbol }) => symbol)).toEqual(['shop.Report']);
+  });
+});

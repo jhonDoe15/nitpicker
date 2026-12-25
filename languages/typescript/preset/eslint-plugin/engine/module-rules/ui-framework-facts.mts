@@ -8,6 +8,7 @@ import {
   UI_FRAMEWORK,
 } from '../../rules/syntax/no-ui-framework-in-domain.mts';
 import { withoutParentheses } from '../../rules/typed/typescript-views.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 function textOf(node: TypeScript.Node | undefined): string | undefined {
   const plain = node !== undefined && ts.isExpression(node) ? withoutParentheses(node) : node;
@@ -33,7 +34,7 @@ function sourceOf(node: TypeScript.Node): string | undefined {
 }
 
 function moduleSources(file: string): Set<string> {
-  const text = readFileSync(file, 'utf8');
+  const text = decodedText(readFileSync(file));
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKindOf(file));
   const sources = new Set<string>();
   function visit(node: TypeScript.Node): void {

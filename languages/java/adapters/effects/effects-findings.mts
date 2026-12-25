@@ -136,10 +136,6 @@ function withoutFirstLine<Subject extends JavaFinding>(finding: Subject): Subjec
   return kept;
 }
 
-export function readEffectsFindings(reportRoot: string, options: ReadOptions): Finding[] {
-  return readEffectsReport(reportRoot, options).findings.map(withoutFirstLine);
-}
-
 function spanOf(source: object): { first: number; last: number } {
   const last = numberOr(
     fieldOf(fieldOf(source, 'location'), 'line'),

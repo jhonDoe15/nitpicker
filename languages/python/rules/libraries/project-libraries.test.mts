@@ -2,12 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import {
-  boundaryRoots,
-  dependencyNames,
-  detectLibraries,
-  validatorsOf,
-} from './project-libraries.mts';
+import { boundaryRoots, detectLibraries, validatorsOf } from './project-libraries.mts';
+import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
 import { DEFAULT_DATABASE, DEFAULT_VALIDATOR, validatorNamed } from './library-tables.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -16,6 +12,11 @@ function project(files: Readonly<Record<string, string>>): string {
   const root = temporaryRoot('nitpicker-libraries-');
   writeFiles(root, files);
   return root;
+}
+
+function dependencyNames(root: string): Set<string> {
+  const { runtime, development } = readPythonDependencies(root);
+  return new Set([...runtime, ...development]);
 }
 
 describe('the dependencies a project declares', () => {

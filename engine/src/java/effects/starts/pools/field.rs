@@ -35,7 +35,7 @@ fn declaring(program: &Program, field: &Member) -> Option<Arc<Loaded>> {
     None
 }
 
-fn read(pools: &Pools, program: &Program, method: &MethodFlow, at: usize, stores: &mut Stores) {
+fn read(pools: &Pools, method: &MethodFlow, at: usize, stores: &mut Stores) {
     let origins = Origins::new(method);
     let identity = origins.identity(method.operands(at).last().copied());
     if values::may_be_given(method, &identity) {
@@ -81,7 +81,7 @@ fn stores(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str) -> 
             for index in 0..method.len() {
                 let store = method.is(index, PUTFIELD) || method.is(index, PUTSTATIC);
                 if store && method.field(index).is_some_and(|put| same(put)) {
-                    read(pools, program, &method, index, &mut found);
+                    read(pools, &method, index, &mut found);
                 }
                 let setter = method.call(index).is_some_and(|call| call.name.starts_with("set"));
                 if setter {

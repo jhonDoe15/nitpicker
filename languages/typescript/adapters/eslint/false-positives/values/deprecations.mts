@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { scriptKind } from '../../syntax.mts';
@@ -91,7 +92,7 @@ function parsed(file: string, parsedFiles: ParsedFiles): TypeScript.SourceFile {
   }
   const sourceFile = ts.createSourceFile(
     file,
-    readFileSync(file, 'utf8'),
+    decodedText(readFileSync(file)),
     ts.ScriptTarget.Latest,
     true,
     scriptKind(file),
