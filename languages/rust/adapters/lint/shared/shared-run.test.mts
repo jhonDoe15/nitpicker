@@ -150,8 +150,13 @@ describe('the features of the crates', () => {
 
     sharedInvocation(first.context, workspace);
 
-    expect(sharedInvocation(second.context, workspace)).toBeDefined();
-    expect(second.calls.length).toBeGreaterThan(0);
+    expect(sharedInvocation(second.context, workspace)?.selection).toEqual([
+      '-p',
+      'app',
+      '-p',
+      'base',
+    ]);
+    expect(second.calls[0]).toEqual(first.calls[0]);
   });
 });
 

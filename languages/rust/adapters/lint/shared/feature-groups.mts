@@ -16,18 +16,21 @@ export function featureArguments(names: readonly string[]): string[] {
   ];
 }
 
+function featureLines(output: string): readonly (readonly [string, readonly string[]])[] {
+  return output
+    .replaceAll(REPEATED, '')
+    .split(/\r?\n/u)
+    .flatMap((line) => {
+      const [described = '', features] = line.split('\t');
+      const [name = ''] = described.split(' ');
+      return features === undefined ? [] : [[name, features.split(',')] as const];
+    });
+}
+
 export function featuresIn(output: string, members: ReadonlySet<string>): Features {
   const found = new Map<string, Set<string>>();
-  for (const line of output.replaceAll(REPEATED, '').split(/\r?\n/u)) {
-    const [described = '', features] = line.split('\t');
-    const [name = ''] = described.split(' ');
-    if (features !== undefined && members.has(name)) {
-      const own = found.get(name) ?? new Set<string>();
-      found.set(name, own);
-      for (const feature of features.split(',')) {
-        own.add(feature);
-      }
-    }
+  for (const [name, features] of featureLines(output).filter(([name]) => members.has(name))) {
+    found.set(name, new Set([...(found.get(name) ?? []), ...features]));
   }
   return new Map([...found].map(([name, own]) => [name, [...own].toSorted().join(',')]));
 }

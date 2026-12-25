@@ -30,8 +30,7 @@ function checkoutFlags({ workspaceRoot }: CargoWorkspace): string[] {
 function build(
   context: RustContext,
   workspace: CargoWorkspace,
-  invocation: Invocation,
-  extraFlags: readonly string[] = [],
+  { invocation, extraFlags = [] }: { invocation: Invocation; extraFlags?: readonly string[] },
 ): Build {
   const command = [
     'cargo',
@@ -97,7 +96,7 @@ function shared(context: RustContext, workspace: CargoWorkspace): Diagnostic[] |
   if (invocation === undefined) {
     return undefined;
   }
-  const { result, diagnostics } = build(context, workspace, invocation);
+  const { result, diagnostics } = build(context, workspace, { invocation });
   const complete =
     result.status === 0 || (result.status === BUILD_FAILED && !invocation.blocks(result.stderr));
   return complete ? [...diagnostics] : undefined;
@@ -108,11 +107,11 @@ function alone(context: RustContext, workspace: CargoWorkspace): Diagnostic[] {
     selection: workspaceArguments(context, workspace),
     execute: (command: readonly string[]) => execute(context, command),
   };
-  const first = build(context, workspace, invocation);
+  const first = build(context, workspace, { invocation });
   if (!first.stoppedByLint) {
     return finished(context, first);
   }
-  const whole = build(context, workspace, invocation, LINTS_NEVER_FAIL);
+  const whole = build(context, workspace, { invocation, extraFlags: LINTS_NEVER_FAIL });
   return [...first.diagnostics, ...finished(context, whole)];
 }
 

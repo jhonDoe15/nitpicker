@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { withWaitedLock } from '../../../../../core/tooling/file-lock.mts';
+import { containedPath } from '../../../../../shared/paths/contained-path.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { execute } from '../../execution/cargo-process.mts';
@@ -25,11 +26,14 @@ function stored(file: string): ProcessResult | undefined {
   }, undefined);
 }
 
+function inFolder(folder: string, name: string): string {
+  return containedPath(folder, name, { outside: (entry) => `${entry} leaves ${folder}` });
+}
+
 function removeEarlierRuns(folder: string, run: string): void {
-  for (const name of readdirSync(folder)) {
-    if (!name.startsWith(run)) {
-      rmSync(path.join(folder, name), { force: true });
-    }
+  const earlier = readdirSync(folder).filter((name) => !name.startsWith(run));
+  for (const name of earlier) {
+    rmSync(inFolder(folder, name), { force: true });
   }
 }
 
@@ -41,7 +45,8 @@ export function onceInRun(
   const folder = path.join(context.targetDirectory, FOLDER);
   mkdirSync(folder, { recursive: true });
   const run = hashOf(runId);
-  const file = path.join(folder, `${run}-${hashOf(JSON.stringify([cwd, command]))}.json`);
+  const file = inFolder(folder, `${run}-${hashOf(JSON.stringify([cwd, command]))}.json`);
+  const partial = inFolder(folder, `${path.basename(file)}.partial`);
   return withWaitedLock(
     `${file}.lock`,
     { timeoutMs: context.timeoutMs, describe: 'waiting for a shared cargo run' },
@@ -53,8 +58,8 @@ export function onceInRun(
       removeEarlierRuns(folder, run);
       const result = execute(context, command, { cwd });
       if (result.error === undefined && result.status !== null) {
-        writeFileSync(`${file}.partial`, JSON.stringify(result));
-        renameSync(`${file}.partial`, file);
+        writeFileSync(partial, JSON.stringify(result));
+        renameSync(partial, file);
       }
       return result;
     },

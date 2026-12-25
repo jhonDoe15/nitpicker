@@ -1,8 +1,9 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { runProjectsOf } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
-import { featureArguments, featuresIn, groupOf } from './feature-groups.mts';
+import { featureArguments, featuresIn, groupOf, type Features } from './feature-groups.mts';
 import { onceInRun } from './run-cache.mts';
 import type {
   CargoPackage,
@@ -43,13 +44,11 @@ function canonical(folder: string): string {
 }
 
 function hasOwnSetup(folder: string, root: string): boolean {
-  if (path.relative(root, folder) === '') {
-    return false;
-  }
-  return (
-    OWN_SETUP.some((file) => existsSync(path.join(folder, file))) ||
-    hasOwnSetup(path.dirname(folder), root)
-  );
+  const offset = path.relative(root, folder).split(path.sep);
+  return offset.some((_part, depth) => {
+    const between = insideFolder(root, offset.slice(0, depth + 1).join(path.sep), 'a crate');
+    return OWN_SETUP.some((file) => existsSync(insideFolder(between, file, 'a setup file')));
+  });
 }
 
 function folderOf({ manifestPath }: CargoPackage): string {
@@ -75,6 +74,39 @@ function selectedMembers(
   });
 }
 
+type Member = {
+  readonly name: string;
+  readonly names: readonly string[];
+};
+
+function groupFor(
+  workspace: CargoWorkspace,
+  { name, names }: Member,
+  once: Invocation['execute'],
+): SharedInvocation | undefined {
+  const members = new Set(workspace.packages.map((member) => member.name));
+  function featuresOf(selection: readonly string[]): Features {
+    const tree = once(featureArguments(selection));
+    if (tree.status !== 0) {
+      throw new Error(tree.stderr);
+    }
+    return featuresIn(tree.stdout, members);
+  }
+  const grouped = attempt(() => ({
+    group: groupOf(name, names, featuresOf),
+    builtOn: new Set(featuresOf([name]).keys()),
+  }));
+  if (!grouped.ok || grouped.value.group.length < 2) {
+    return undefined;
+  }
+  const { group, builtOn } = grouped.value;
+  return {
+    selection: group.flatMap((member) => ['-p', member]),
+    execute: once,
+    blocks: blocksOf(name, builtOn),
+  };
+}
+
 export function sharedInvocation(
   context: RustContext,
   workspace: CargoWorkspace,
@@ -89,27 +121,10 @@ export function sharedInvocation(
   if (mine === undefined || members.length < 2) {
     return undefined;
   }
-  const once = (command: readonly string[]) =>
-    onceInRun(context, command, { runId: run.id, cwd: workspace.workspaceRoot });
-  const names = new Set(workspace.packages.map(({ name }) => name));
-  const featuresOf = (selection: readonly string[]) => {
-    const tree = once(featureArguments(selection));
-    if (tree.status !== 0) {
-      throw new Error(tree.stderr);
-    }
-    return featuresIn(tree.stdout, names);
-  };
-  const grouped = attempt(() => ({
-    group: groupOf(mine.name, members.map(({ name }) => name).toSorted(), featuresOf),
-    builtOn: new Set(featuresOf([mine.name]).keys()),
-  }));
-  if (!grouped.ok || grouped.value.group.length < 2) {
-    return undefined;
+  const at = { runId: run.id, cwd: workspace.workspaceRoot };
+  function once(command: readonly string[]): ProcessResult {
+    return onceInRun(context, command, at);
   }
-  const { group, builtOn } = grouped.value;
-  return {
-    selection: group.flatMap((name) => ['-p', name]),
-    execute: once,
-    blocks: blocksOf(mine.name, builtOn),
-  };
+  const names = members.map(({ name }) => name).toSorted();
+  return groupFor(workspace, { name: mine.name, names }, once);
 }
