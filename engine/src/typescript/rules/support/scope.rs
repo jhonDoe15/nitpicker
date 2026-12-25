@@ -282,6 +282,11 @@ impl<'a, 's> Scopes<'a, 's> {
         self.identifiers.get(&start).map(|index| self.view.at(*index))
     }
 
+    /// The text of a node as it is written.
+    pub fn source(&self, node: Node) -> &'a str {
+        &self.semantic.source_text()[node.start() as usize..node.end() as usize]
+    }
+
     pub fn defs(&self, symbol: SymbolId) -> Vec<Def<'s>> {
         let scoping = self.semantic.scoping();
         let nodes = self.semantic.nodes();
