@@ -348,7 +348,7 @@ describe('errorProneOnEngine', () => {
     ];
 
     errorProneOnEngine(plan, compiling, {
-      run: engineWriting({ findings, syntaxErrorFiles: [source] }),
+      run: engineWriting({ findings, unparsed: [source] }),
       log: { write: (text: string) => notes.push(text) },
     });
 

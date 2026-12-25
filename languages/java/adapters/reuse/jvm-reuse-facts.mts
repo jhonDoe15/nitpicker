@@ -1,11 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fieldOf, optionalText, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import {
-  callUntyped,
-  findingsOf,
-  type JavaFinding,
-  type JavaPolicy,
-} from '../typed/java-values.mts';
+import { type JavaFinding, type JavaPolicy } from '../typed/java-values.mts';
 import { baselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { jvmStatedValueFindings } from './source/jvm-stated-values.mts';
@@ -229,18 +224,16 @@ export function readReusePart(
   return {
     findings: [
       ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, policy),
-      ...findingsOf(
-        callUntyped(sharedFactFindings, facts, {
-          language: kotlin ? 'kotlin' : 'java',
-          analyzerName: REUSE_TOOL,
-          rules: REUSE_RULES,
-          policy: { exceptions },
-          baseline: baselineOf(projectRoot, policy),
-          collisionFixFor: (importer: string) =>
-            importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
-          decisionWorkers,
-        }),
-      ),
+      ...sharedFactFindings(facts, {
+        language: kotlin ? 'kotlin' : 'java',
+        analyzerName: REUSE_TOOL,
+        rules: REUSE_RULES,
+        policy: { exceptions },
+        baseline: baselineOf(projectRoot, policy),
+        collisionFixFor: (importer: string) =>
+          importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
+        decisionWorkers,
+      }),
     ],
     entryFindings: kotlin ? kotlinEntryPointFindings(facts, exceptions) : [],
     usage: { modules: facts.modules, packages: facts.packages, imports: facts.imports },
@@ -252,13 +245,11 @@ export function withSharedUsage(
   { kotlin = false, policy = {} }: Omit<ReuseOptions, 'projects'>,
 ): { findings: JavaFinding[]; imports: unknown } {
   const layout = policy.layout === undefined ? {} : { layout: policy.layout };
-  const shared = findingsOf(
-    callUntyped(sharedFactFindings, usage, {
-      language: kotlin ? 'kotlin' : 'java',
-      analyzerName: COUPLING_TOOL,
-      rules: SHARED_USAGE_RULES,
-      policy: { exceptions: policy.exceptions ?? [], ...layout },
-    }),
-  );
+  const shared = sharedFactFindings(usage, {
+    language: kotlin ? 'kotlin' : 'java',
+    analyzerName: COUPLING_TOOL,
+    rules: SHARED_USAGE_RULES,
+    policy: { exceptions: policy.exceptions ?? [], ...layout },
+  });
   return { findings: [...findings, ...shared, ...entryFindings], imports: usage.imports };
 }

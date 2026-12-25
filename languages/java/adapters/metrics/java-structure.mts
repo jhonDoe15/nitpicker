@@ -34,12 +34,10 @@ export function readJavaStructureFindings(
   projectRoot: string,
   reactorRoot = projectRoot,
 ): JavaFinding[] {
-  return findingsOf(
-    callUntyped(readStructureFindings, reportRoot, projectRoot, {
-      textOf: (sources: SourceCache, root: string, entry: MethodEntry) =>
-        javaMethodText(sources, { projectRoot: root, reactorRoot }, entry),
-    }),
-  );
+  return readStructureFindings(reportRoot, projectRoot, {
+    textOf: (sources: SourceCache, root: string, entry: MethodEntry) =>
+      javaMethodText(sources, { projectRoot: root, reactorRoot }, entry),
+  });
 }
 
 export function javaMethodText(
@@ -50,12 +48,10 @@ export function javaMethodText(
   }: { readonly projectRoot: string; readonly reactorRoot?: string },
   entry: MethodEntry,
 ): string {
-  return String(
-    callUntyped(methodText, sources, reactorRoot, {
-      ...entry,
-      file: path.relative(reactorRoot, path.resolve(projectRoot, entry.file)),
-    }),
-  );
+  return methodText(sources, reactorRoot, {
+    ...entry,
+    file: path.relative(reactorRoot, path.resolve(projectRoot, entry.file)),
+  });
 }
 
 const SOURCE_ROOT_KEYS = { source: 'sourceRoots', test: 'testSourceRoots' } as const;
@@ -130,7 +126,7 @@ export function readJavaFileLimitFindings(
     ),
     ...javaLineLengthFindings(javaFiles(projectRoot, entries), {
       ...options,
-      lineLength: Number(callUntyped(javaLineLength, policy.conventions)),
+      lineLength: javaLineLength(policy.conventions),
     }),
     ...javaFolderDepthFindings(entries, { ...options, rootEntries }),
   ];
@@ -187,7 +183,7 @@ function codeFiles(
   const ownFiles = ownFilesOf(projectRoot, others);
   return [...new Set(roots)].flatMap((root) => {
     const isOwn = ownFiles(root);
-    return textsOf(callUntyped(projectFilePaths, path.join(projectRoot, root)))
+    return projectFilePaths(path.join(projectRoot, root))
       .filter((file) => extensions.includes(path.extname(file)))
       .map((file) => ({
         path: path.posix.join(root, file),

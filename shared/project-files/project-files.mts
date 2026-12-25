@@ -116,6 +116,17 @@ export function projectFilesUnderEach(
   return withFrozenListings(() => roots.flatMap((root) => projectFilesUnder(root, options)));
 }
 
+/**
+ * `withFrozenListings` with the listing of the whole project checked first, so that folders asked
+ * about one by one are not listed one by one. Outside a repository nothing is listed ahead.
+ */
+export function withFrozenProjectListing<T>(root: string, read: () => T): T {
+  return withFrozenListings(() => {
+    repositoryAround(path.resolve(root));
+    return read();
+  });
+}
+
 function realDirectory(directory: string): string {
   return existsSync(directory) ? realpathSync(directory) : directory;
 }

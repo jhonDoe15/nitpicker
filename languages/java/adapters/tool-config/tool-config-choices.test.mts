@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { callUntyped } from '../typed/java-values.mts';
-import { textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { textsOf } from '../../../../shared/values/readers.mts';
 import { toolConfigProperties as untypedToolConfigProperties } from './tool-config-choices.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 
 function toolConfigProperties(
   projectRoot: string,
@@ -14,10 +14,6 @@ function toolConfigProperties(
   options: { readonly directory: string; readonly checkstyleBase?: string },
 ): string[] {
   return textsOf(callUntyped(untypedToolConfigProperties, projectRoot, policy, options));
-}
-
-function linkSentence(key: string): string {
-  return textOf(callUntyped(untypedLinkSentence, key));
 }
 
 const { temporaryRoot } = useGitFixtures();

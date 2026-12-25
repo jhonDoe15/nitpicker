@@ -31,7 +31,9 @@ import {
 import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
 import { readFeatureGraph } from '../adapters/features/feature-findings.mts';
 import { readJavaFileLimitFindings } from '../adapters/metrics/java-structure.mts';
-import { inModule, underRoot } from './paths/module-path.mts';
+import { inModule } from './paths/module-path.mts';
+import { classFile, sourceLocator } from '../adapters/source-locator/source-locator.mts';
+import { jointSourceRoots } from '../adapters/metrics/other-languages/joint-roots.mts';
 import { readKotlinMetrics, kotlinModules } from '../adapters/kotlin/kotlin-metrics.mts';
 import { outerClass, qualifiedClass as qualified } from '../ingest/class-names.mts';
 import { readTestRuntimeFindings } from '../adapters/test-runtime/test-runtime-findings.mts';
@@ -68,16 +70,18 @@ function targetOf(
   return owners.length === 1 && only !== undefined ? qualified(only, target) : undefined;
 }
 
-function sourceFile(
+function classFiles(
   projectRoot: string,
-  sourceRoots: readonly string[],
-  className: string,
-): string | undefined {
-  const relative = `${outerClass(className).replaceAll('.', '/')}.java`;
-  const candidates = sourceRoots.map((root) => underRoot(root, relative));
-  return (
-    candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ?? candidates[0]
-  );
+  { classes, qualifier, sourceRoots }: ProjectClasses,
+): [string, string | undefined][] {
+  const roots = jointSourceRoots(projectRoot, sourceRoots);
+  const locate = sourceLocator(projectRoot, roots);
+  return classes
+    .map(outerClass)
+    .map((name) => [
+      qualified(qualifier, name),
+      roots.length === 0 ? undefined : classFile(name, { locate, sourceRoots: roots }),
+    ]);
 }
 
 function kotlinNodes(projects: readonly ReportProject[]): KotlinNodes {
@@ -153,14 +157,7 @@ function mergeProjects(
     edges.map(({ source, target }) => `   ${source} -> ${target}\n`).join(''),
   );
   writeFileSync(path.join(mergedRoot, PERMITS_REPORT), mergedPermits(projects, declared));
-  return new Map(
-    projects.flatMap((project) =>
-      project.classes.map((name): [string, string | undefined] => [
-        qualified(project.qualifier, outerClass(name)),
-        sourceFile(projectRoot, project.sourceRoots, name),
-      ]),
-    ),
-  );
+  return new Map(projects.flatMap((project) => classFiles(projectRoot, project)));
 }
 
 function withClassFiles(cycles: Cycles): Cycles & { readonly classFiles: Map<string, string> } {

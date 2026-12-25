@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
+import { findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import { readSarifReport, sarifFindings } from './sarif-reports.mts';
 
 type Context = {
@@ -23,7 +23,7 @@ type PmdExtra = {
 const roots: string[] = [];
 
 function sarifFindingsOf(context: Context): JavaFinding[] {
-  return findingsOf(callUntyped(sarifFindings, context));
+  return findingsOf(sarifFindings(context));
 }
 
 afterEach(() => {
@@ -141,6 +141,18 @@ describe('sarifFindings', () => {
     expect(sarifFindingsOf(context).map(({ rule, path: file }) => [rule, file])).toEqual([
       ['UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD', 'src/main/java/shop/Cart.java'],
     ]);
+  });
+
+  it('keeps a SpotBugs finding on a class that lies outside its package folder', () => {
+    const context = moduleReports({
+      'pmd.sarif': '',
+      'spotbugs.sarif': SPOTBUGS('demo/app/Lines.java', 'demo/other/Lines.java'),
+    });
+    const file = 'src/main/java/tools/Lines.java';
+    mkdirSync(path.dirname(path.join(context.projectRoot, file)), { recursive: true });
+    writeFileSync(path.join(context.projectRoot, file), 'package demo.app;\n\nclass Lines {}\n');
+
+    expect(sarifFindingsOf(context).map((finding) => finding.path)).toEqual([file]);
   });
 
   it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
@@ -294,13 +306,13 @@ describe('sarifFindings', () => {
   it('reads blank reports as empty logs and still rejects a truncated one', () => {
     const context = moduleReports({ 'blank.sarif': ' \n', 'broken.sarif': '{"runs": [' });
 
-    expect(callUntyped(readSarifReport, path.join(context.reportRoot, 'blank.sarif'))).toEqual({
+    expect(readSarifReport(path.join(context.reportRoot, 'blank.sarif'))).toEqual({
       version: '2.1.0',
       runs: [],
     });
-    expect(() =>
-      callUntyped(readSarifReport, path.join(context.reportRoot, 'broken.sarif')),
-    ).toThrow(SyntaxError);
+    expect(() => readSarifReport(path.join(context.reportRoot, 'broken.sarif'))).toThrow(
+      SyntaxError,
+    );
   });
 });
 

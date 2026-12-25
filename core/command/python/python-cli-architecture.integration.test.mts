@@ -96,6 +96,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
         exceptionList: 'python.exceptions',
         classification: 'enforceable',
         location: { line: 4 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });

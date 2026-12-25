@@ -64,16 +64,10 @@ final class PreparedStatementUse {
       return false;
     }
     Set<Symbol> inside = declared(loop);
-    if (!invariant(select.getExpression(), inside)) {
-      return false;
-    }
-    for (ExpressionTree argument : prepare.getArguments()) {
-      if (!invariant(argument, inside)) {
-        return false;
-      }
-    }
     int placeholders = placeholders(sql);
-    return placeholders >= 0
+    return invariant(select.getExpression(), inside)
+        && prepare.getArguments().stream().allMatch(argument -> invariant(argument, inside))
+        && placeholders >= 0
         && !mentions(headerOf(loop), resource.getName().toString())
         && usesAllowed(tryTree, statement, connection, placeholders)
         && jumpsAllowed(tryTree);

@@ -67,7 +67,7 @@ const RUNNERS: Readonly<Record<Preset, readonly [Runner, Reader]>> = {
     (root, options) => {
       callUntyped(runJavaDuplicates, root, options);
     },
-    (reportRoot) => findingsOf(callUntyped(readDuplicateFindings, reportRoot)),
+    (reportRoot) => readDuplicateFindings(reportRoot),
   ],
   kotlin: [
     runKotlinDuplicates,

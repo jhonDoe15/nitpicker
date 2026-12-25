@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { textOf } from '../../../../../shared/values/readers.mts';
 import {
   excludePattern,
   mypyExcludeArguments,
@@ -20,10 +19,6 @@ function temporary() {
 
 type Files = Readonly<Record<string, string>>;
 
-function writeConfig(options: Readonly<Record<string, unknown>>): string {
-  return textOf(Reflect.apply(writeMypyConfig, undefined, [options]));
-}
-
 function generated(
   files: Files,
   exclude: readonly string[] = [],
@@ -32,7 +27,7 @@ function generated(
   const projectRoot = temporary();
   const reportRoot = temporary();
   writeFiles(projectRoot, files);
-  const file = writeConfig({
+  const file = writeMypyConfig({
     projectRoot,
     reportRoot,
     exclude,
@@ -275,7 +270,7 @@ describe('the mypy config with tools.mypy listing the project', () => {
     for (const [name, text] of Object.entries(files)) {
       writeFileSync(path.join(projectRoot, name), text);
     }
-    const file = writeConfig({
+    const file = writeMypyConfig({
       projectRoot,
       reportRoot,
       exclude,
@@ -342,7 +337,7 @@ describe('the mypy config with tools.mypy listing the project', () => {
     const projectRoot = temporary();
     writeFileSync(path.join(projectRoot, 'pyproject.toml'), PYPROJECT);
     const reportRoot = temporary();
-    const file = writeConfig({
+    const file = writeMypyConfig({
       projectRoot,
       reportRoot,
       exclude: [],
@@ -442,7 +437,7 @@ describe('the project config of the head read for the snapshot', () => {
       path.join(head, 'mypy.ini'),
       '[mypy]\nplugins = tools/plugin.py\nmypy_path = $MYPY_CONFIG_FILE_DIR/stubs\n',
     );
-    const file = writeConfig({
+    const file = writeMypyConfig({
       projectRoot: snapshot,
       reportRoot: temporary(),
       exclude: [],

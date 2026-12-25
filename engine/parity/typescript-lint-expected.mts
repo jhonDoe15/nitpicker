@@ -1,5 +1,6 @@
 // Writes what ESLint reports for a list of files with the testing-library rules of the React preset, for
-// comparison with `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`.
+// comparison with `nitpicker-engine typescript-lint --files <list> --rules <the same rules>`.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/typescript-lint-expected.mts <list> <out.json> [rules] [options]
 // With `rules`, a comma-separated list of rules of nitpicker's own ESLint plugin, those are reported instead.
 // With `options`, a JSON object from rule name to its options array, those rules run with those options.

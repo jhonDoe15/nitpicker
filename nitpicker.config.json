@@ -290,6 +290,14 @@
     },
     {
       "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "core/tooling/tree-sitter/spans/spans-request.mts",
+        "shared/engine/spans/function-spans.mts"
+      ],
+      "reason": "The function spans only group findings in the report. When a file or its parser fails, its findings are still reported, listed by file and line instead of under a function."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/typescript/adapters/typecheck/globals/global-diagnostics.mts"],
       "reason": "A file that cannot be read or parsed counts as one that declares `using`, so the type check asks for global diagnostics, which is the safe answer."
     },

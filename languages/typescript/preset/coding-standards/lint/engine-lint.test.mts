@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { lintWithEngine } from './engine-lint.mts';
 import { parseOutcome } from './parse-failures.mts';
+import { lintReport } from '../../../../../shared/engine/report/test-support/written-report.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-lint-')));
 afterAll(() => {
@@ -13,7 +14,7 @@ afterAll(() => {
 
 const file = (name: string) => path.join(root, 'src', name);
 
-function stubEngine(name: string, rows: readonly unknown[], status = 0): string {
+function stubEngine(name: string, rows: readonly (readonly unknown[])[], status = 0): string {
   const stub = path.join(root, name);
   writeFileSync(
     stub,
@@ -23,7 +24,7 @@ function stubEngine(name: string, rows: readonly unknown[], status = 0): string 
       '  if [ "$1" = "--out" ]; then out="$2"; fi',
       '  shift',
       'done',
-      `echo '${JSON.stringify(rows)}' > "$out"`,
+      `echo '${JSON.stringify(lintReport(rows))}' > "$out"`,
       `exit ${String(status)}`,
     ].join('\n'),
   );

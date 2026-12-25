@@ -158,7 +158,7 @@ function reportBaseOf(root: string): string {
 
 function guardFindings(root: string): GuardRow[] {
   const reportBase = reportBaseOf(root);
-  const reported = callUntyped(readReportModules, reportBase, 'java');
+  const reported = readReportModules(reportBase, 'java');
   const modules = listOf(fieldOf(reported, 'modules'));
   const manifest = fieldOf(reported, 'manifest');
   const applied = callUntyped(
@@ -168,7 +168,7 @@ function guardFindings(root: string): GuardRow[] {
       ...listOf(
         callUntyped(readDuplicateFindings, reportBase, {
           projectRoot: root,
-          skip: callUntyped(coveredByCpd, modules, root),
+          skip: coveredByCpd(modules, root),
         }),
       ),
     ],
@@ -187,21 +187,21 @@ function moduleGuardFindings(projectRoot: string, module: unknown): unknown[] {
     manifest,
     sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
     module: { moduleDir: fieldOf(module, 'dir') },
-    locate: callUntyped(sourceLocator, projectRoot, [
+    locate: sourceLocator(projectRoot, [
       ...textsOf(fieldOf(manifest, 'sourceRoots')),
       ...textsOf(fieldOf(manifest, 'testSourceRoots')),
     ]),
-    mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, 'java'),
+    mainCheckstyle: readMainCheckstyle(projectRoot, module, 'java'),
   };
-  const pmd = callUntyped(prepareSarif, readPmdReport(reportRoot, readSarifReport), {
+  const pmd = prepareSarif(readPmdReport(reportRoot, readSarifReport), {
     ...context,
     identityKey: (result: unknown) => fieldOf(fieldOf(result, 'message'), 'text'),
   });
   return [
-    ...listOf(fieldOf(callUntyped(ingestSarif, pmd, { tool: 'pmd' }), 'findings')),
-    ...listOf(callUntyped(checkstyleFindings, context)),
+    ...ingestSarif(pmd, { tool: 'pmd' }).findings,
+    ...checkstyleFindings(context),
     ...readGuardFindings(context),
-    ...listOf(callUntyped(readCouplingFindings, reportRoot, context)),
+    ...readCouplingFindings(reportRoot, context),
   ];
 }
 
@@ -265,10 +265,7 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
       ['nitpickerJava', ...UNRELATED_TASKS.flatMap((task) => ['-x', task])],
       (root) => [`-Pnitpicker.reportDir=${reportBaseOf(root)}`],
     );
-    const manifest = fieldOf(
-      callUntyped(readReportModules, reportBaseOf(guardsRoot), 'java'),
-      'manifest',
-    );
+    const manifest = readReportModules(reportBaseOf(guardsRoot), 'java').manifest;
     callUntyped(runJavaDuplicates, guardsRoot, { reportRoot: reportBaseOf(guardsRoot), manifest });
     modesRoot = gradleTasks('guards-compile-modes', [
       'nitpickerLint',
@@ -339,12 +336,10 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
   });
 
   it('reads the coupling of a module whose descriptor requires a jar module', () => {
-    const findings = listOf(
-      callUntyped(readCouplingFindings, path.join(modesRoot, 'modular', 'build', 'nitpicker'), {
-        projectRoot: modesRoot,
-        sourceRoots: ['modular/src/main/java'],
-      }),
-    );
+    const findings = readCouplingFindings(path.join(modesRoot, 'modular', 'build', 'nitpicker'), {
+      projectRoot: modesRoot,
+      sourceRoots: ['modular/src/main/java'],
+    });
 
     expect(
       findings
@@ -385,13 +380,11 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
     expect(sources).toContain(path.join(module, 'src', 'main', 'java', 'module-info.java'));
     expect(modulePath.map((entry) => path.basename(entry))).toEqual(['commons-lang3-3.17.0.jar']);
     expect(
-      listOf(
-        callUntyped(readErrorProneFindings, {
-          reportRoot,
-          roots: [modesRoot],
-          lintedRoots: ['modular/src/main/java'],
-        }),
-      ).map(lineLabel),
+      readErrorProneFindings({
+        reportRoot,
+        roots: [modesRoot],
+        lintedRoots: ['modular/src/main/java'],
+      }).map(lineLabel),
     ).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useGitFixtures } from '../../../../../core/fix/test-support/git-fixtures.mts';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { applyRecipes } from '../test-support/apply-recipes.mts';
 import { projectPayload } from '../project/project-payload.mts';
 import { projectScriptRecipes } from '../project/project-recipes.mts';

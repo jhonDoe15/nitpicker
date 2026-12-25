@@ -3,7 +3,7 @@ import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.
 import { FOLDER_DEPTH_DEFAULTS } from '../../../../shared/project-rules/size-rules.mts';
 import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
 import { collectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
-import { structureFindings } from '../typed/shared-readers.mts';
+import { structureFindings } from '../../../../shared/function-reports/structure-report.mts';
 import type { FindingRow, GoFile, GoPolicy, GoType } from '../go-types.mts';
 
 const STRUCTURE_TOOL = 'structure';
@@ -18,7 +18,7 @@ const STRUCTURE_HINTS = {
 };
 type StructureReport = {
   files: readonly Pick<GoFile, 'path' | 'test' | 'generated'>[];
-  functions: readonly object[];
+  functions: Parameters<typeof structureFindings>[0];
   types: readonly GoType[];
 };
 type FileEntry = { path: string; kind: string; countsInFolder: boolean };

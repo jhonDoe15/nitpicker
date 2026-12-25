@@ -52,6 +52,9 @@ fn rules_name_only_node_types_pmd_has() {
         for query in queries(&text) {
             let (expr, _) = Parser::parse(&query, Vec::new()).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
             checked += 1;
+            if let Some(what) = super::attributes::unrecorded(&expr) {
+                unknown.insert(format!("{}: {what}, which the engine does not record", file.display()));
+            }
             let shape = format!("{expr:?}");
             let named = step.captures_iter(&shape).filter(|found| &found[1] != "Attribute" && !found[2].contains(':'));
             for name in named.map(|found| found[2].to_string()) {

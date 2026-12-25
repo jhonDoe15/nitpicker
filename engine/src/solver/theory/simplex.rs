@@ -118,8 +118,14 @@ pub fn model_of(variables: usize, constraints: &[Constraint], budget: &mut Budge
     if constraints.iter().any(|constraint| constraint.form.terms.is_empty() && !constraint.holds_for_constant()) {
         return Some(None);
     }
+    let cells = constraints.len().saturating_mul(variables + constraints.len());
+    budget.work.charge(cells);
+    if budget.work.is_spent() {
+        return None;
+    }
     let mut state = tableau(variables, constraints);
     while let Some(leaving) = state.broken() {
+        budget.work.charge(cells);
         if !budget.spend() {
             return None;
         }

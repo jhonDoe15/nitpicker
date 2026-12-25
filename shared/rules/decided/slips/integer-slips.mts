@@ -1,5 +1,6 @@
 import { RULE_IDS } from '../../../policy.mts';
 import { perFunction } from '../../crashes/rule-crashes.mts';
+import { settledAhead } from '../../../logic/sync/decide-sync.mts';
 import { slipReports } from '../../slips/slip-reports.mts';
 import { decidedConditions } from '../decided.mts';
 import { modelledUnit, sharedTables } from '../decided-conditions.mts';
@@ -32,6 +33,6 @@ export function integerSlipFindings(
     .filter((unit) => unit.tree.kind === 'function' && SLIP_FILE.test(unit.file))
     .filter((unit) => !isExcepted(RULE_IDS.integerSlip, unit.file));
   return perFunction(checked, { rule: RULE_IDS.integerSlip, analyzerName }, (unit) =>
-    unitFindings(unit, analyzerName, shared),
+    settledAhead(unit, () => unitFindings(unit, analyzerName, shared)),
   );
 }
