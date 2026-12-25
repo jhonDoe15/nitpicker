@@ -64,6 +64,8 @@ export type JobLoopFact = Method &
   CallPath & { readonly job: string; readonly kind: 'database' | 'remote' };
 export type UncommittedRowFact = Method &
   CallPath & { readonly scope: string; readonly entity: string; readonly write: string };
+export type SwallowedRollbackFact = Method &
+  CallPath & { readonly scope: string; readonly transaction: string; readonly caught: string };
 export type LostUpdateFact = Method & {
   readonly value: string;
   readonly library: 'jpa' | 'jdbc' | 'mybatis' | 'mongodb';

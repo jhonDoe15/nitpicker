@@ -78,6 +78,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PROJECT_CHECK_RULE_IDS.lossyJsonType, 'lossyJsonType'],
   [PROJECT_CHECK_RULE_IDS.failedReadAsEmpty, 'failedReadAsEmpty'],
   [PROJECT_CHECK_RULE_IDS.rescannedStreamText, 'rescannedStreamText'],
+  [PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop, 'unchangedSearchInLoop'],
   [PROJECT_CHECK_RULE_IDS.skippedRequestValidation, 'skippedRequestValidation'],
   [PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread, 'overwrittenOptionalSpread'],
   [PROJECT_CHECK_RULE_IDS.overwrittenMerge, 'overwrittenMerge'],

@@ -1,6 +1,7 @@
 //! `rust`, `rust-structure` and `rust-reuse`: custom rules and token duplicates as the findings report, the
 //! structure facts of each `fn`, and near-duplicate units per file.
 use super::Rust;
+use super::context::Listed;
 use crate::cli::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::engine::{self, Language};
@@ -94,9 +95,10 @@ pub fn run(rest: &[String]) {
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let only = (!named.is_empty()).then_some(named.as_slice());
     let mut options = engine::Options::default();
-    let tests = std::sync::Arc::new(super::test_modules::TestModules::of(&paths));
+    let files = listed(&given.files);
+    let tests = std::sync::Arc::new(super::test_modules::TestModules::of(&files));
     options.language_mut::<super::Settings>().tests = tests.clone();
-    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &options);
+    let result = engine::runner::run_read(&paths, &Rust, only, min_tokens, &options, |at| files[at].file());
     let shown = |path: &str| given.files.iter().find(|(read, _)| read == path).map_or(path.to_string(), |(_, shown)| shown.clone());
     let format = report::Format::given();
     if format == report::Format::Legacy {
@@ -119,14 +121,13 @@ pub fn run(rest: &[String]) {
         extra.insert("functions".into(), serde_json::to_value(functions).expect("json"));
         extra.insert("duplicates".into(), duplicates.into());
         if modelled {
-            let listed = listed(&given.files);
-            extra.insert("depth".into(), serde_json::to_value(depth(&listed, &tests)).expect("json"));
-            let (design, repeats) = super::design::facts(&listed, &tests);
+            extra.insert("depth".into(), serde_json::to_value(depth(&files, &tests)).expect("json"));
+            let (design, repeats) = super::design::facts(&files, &tests);
             extra.insert("design".into(), serde_json::to_value(design).expect("json"));
             extra.insert("repeats".into(), repeats.into());
         }
         if graphed {
-            let (rows, modules) = imports(&given.files, &tests);
+            let (rows, modules) = imports(files, &tests);
             extra.insert("imports".into(), rows.into());
             extra.insert("modules".into(), modules.into());
         }
@@ -136,20 +137,20 @@ pub fn run(rest: &[String]) {
     eprintln!("{} files, {} lines, {} findings, {} functions, {} duplicates; {:.0} ms", result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-fn listed(files: &[(String, String)]) -> Vec<super::context::Listed> {
-    files.iter().map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() }).collect()
+fn listed(files: &[(String, String)]) -> Vec<Listed> {
+    files.iter().map(|(path, shown)| Listed::new(PathBuf::from(path), shown.clone())).collect()
 }
 
-fn depth(listed: &[super::context::Listed], tests: &super::test_modules::TestModules) -> Vec<crate::context::depth::Depth> {
+fn depth(listed: &[Listed], tests: &super::test_modules::TestModules) -> Vec<crate::context::depth::Depth> {
     let model = super::context::model(listed, tests);
     crate::context::depth::depths(&model.units, &model.incomplete)
 }
 
 /// The module graph of the listed files: which file each `use` and path outside test code reaches, with the module
 /// paths of both ends when they are in one crate, and where each file sits in its crate.
-fn imports(files: &[(String, String)], tests: &super::test_modules::TestModules) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
-    let shown: std::collections::HashMap<PathBuf, &str> =
-        files.iter().map(|(path, shown)| (super::crates::normal(std::path::Path::new(path)), shown.as_str())).collect();
+fn imports(files: Vec<Listed>, tests: &super::test_modules::TestModules) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    let shown: std::collections::HashMap<PathBuf, String> =
+        files.iter().map(|listed| (super::crates::normal(&listed.path), listed.shown.clone())).collect();
     let found = each(files, "rust", |file, from| {
         let path = std::path::Path::new(&file.path);
         if tests.holds(path) {
@@ -174,21 +175,22 @@ fn imports(files: &[(String, String)], tests: &super::test_modules::TestModules)
     (rows.into_iter().flatten().collect(), placed.into_iter().flatten().collect())
 }
 
-/// Each file parsed and checked against the guard, or why it is left out.
-fn each<T: Send>(files: &[(String, String)], command: &'static str, work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync) -> Vec<Result<T, (String, String)>> {
+/// Each file parsed and checked against the guard, or why it is left out. A file is dropped when its work is done.
+fn each<T: Send>(files: Vec<Listed>, command: &'static str, work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync) -> Vec<Result<T, (String, String)>> {
     use rayon::prelude::*;
     files
-        .par_iter()
-        .map(|(path, shown)| {
+        .into_par_iter()
+        .map(|listed| {
+            let shown = &listed.shown;
             let parsed = || -> Result<T, String> {
-                let file = engine::runner::parse(&PathBuf::from(path), &Rust).ok_or("cannot read or parse")?;
+                let file = listed.file().ok_or("cannot read or parse")?;
                 if !engine::guard::within_limit(&file.tree) {
                     return Err(engine::guard::TOO_DEEP.to_string());
                 }
-                if Rust.broken(&file) {
+                if Rust.broken(file) {
                     return Err("syntax error".to_string());
                 }
-                Ok(work(&file, shown))
+                Ok(work(file, shown))
             };
             engine::guard::file(command, shown, parsed).and_then(|done| done).map_err(|reason| (shown.clone(), reason))
         })
@@ -203,14 +205,15 @@ pub fn structure(rest: &[String]) {
     let only_tests = rest.iter().any(|argument| argument == "--test-files");
     rest.retain(|argument| argument != "--test-files");
     let given = given("rust-structure", &rest, &[]);
-    let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
-    let tests = super::test_modules::TestModules::of(&paths);
+    let files = listed(&given.files);
     if only_tests {
+        let tests = super::test_modules::TestModules::alone(files);
         let declared: Vec<&String> = given.files.iter().filter(|(path, _)| tests.holds(std::path::Path::new(path))).map(|(_, shown)| shown).collect();
         args::emit(given.out.as_deref(), &serde_json::json!({ "testFiles": declared }).to_string());
         return;
     }
-    let counted = each(&given.files, "rust-structure", |file, shown| {
+    let tests = super::test_modules::TestModules::of(&files);
+    let counted = each(files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path))).into_iter().map(|function| super::structure::Function { source: shown.to_string(), ..function }).collect();
         (file.text.lines().count(), functions)
     });
@@ -241,7 +244,7 @@ struct ReuseLine<'r> {
 /// or `{path, unparsed}`.
 pub fn reuse(rest: &[String]) {
     let given = given("rust-reuse", rest, &[]);
-    let mut files = each(&given.files, "rust-reuse", |file, shown| (shown.to_string(), super::standing::read(file, shown)));
+    let mut files = each(listed(&given.files), "rust-reuse", |file, shown| (shown.to_string(), super::standing::read(file, shown)));
     super::standing::settle(&mut files.iter_mut().flatten().map(|(_, read)| read).collect::<Vec<_>>());
     let line = |file: Result<(String, super::standing::Read), (String, String)>| match file {
         Ok((path, read)) => serde_json::to_string(&ReuseLine { path: &path, units: &read.units }).expect("units are JSON"),

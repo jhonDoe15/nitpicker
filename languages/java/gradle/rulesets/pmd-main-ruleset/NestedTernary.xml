@@ -1,0 +1,14 @@
+  <rule name="NestedTernary" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//ConditionalExpression
+  [not(ancestor::*[not(self::CastExpression)][1][self::ConditionalExpression])]
+  [*[self::ConditionalExpression] or .//CastExpression[ancestor::*[not(self::CastExpression)][1]
+       [self::ConditionalExpression]]/ConditionalExpression]
+]]></value>
+      </property>
+    </properties>
+  </rule>
