@@ -12,7 +12,7 @@ import {
   repo,
   textAt,
 } from './github.mts';
-import { type History, localHistory } from './history/history.mts';
+import type { History } from './history/history.mts';
 import {
   COMMENT_PREFIX,
   LABEL,
@@ -27,6 +27,8 @@ const USAGE_EXIT_CODE = 2;
 type Writer = { write(text: string): unknown };
 
 type Streams = { readonly out: Writer; readonly err: Writer };
+
+type Context = Streams & { readonly history: () => History };
 
 type Run = {
   readonly github: GitHub;
@@ -82,7 +84,9 @@ function addComment(run: Run, number: number, pullRequest: number): void {
   call(run.github, route, ['-X', 'POST', '-f', `body=${fixedComment(pullRequest)}`]);
 }
 
-function labelIssue(run: Run, number: number, pullRequest: number, issue: Tracked): void {
+type Fix = readonly [issue: number, pullRequest: number];
+
+function labelIssue(run: Run, [number, pullRequest]: Fix, issue: Tracked): void {
   const commented = issue.fixedBy.has(pullRequest);
   if (issue.labelled && commented) {
     return;
@@ -115,11 +119,12 @@ function label(run: Run): void {
       },
     ]),
   );
-  for (const [number, pullRequest] of fixes) {
+  for (const fix of fixes) {
+    const [number] = fix;
     const issue = tracked.get(number);
     if (issue !== undefined) {
       attempt(run, number, () => {
-        labelIssue(run, number, pullRequest, issue);
+        labelIssue(run, fix, issue);
       });
     }
   }
@@ -171,21 +176,21 @@ function close(run: Run): void {
 export function main(
   argv: readonly string[],
   environment: NodeJS.ProcessEnv,
-  streams: Streams,
+  context: Context,
 ): void {
   const [mode] = argv;
   const run = {
     github: gitHub(environment['GITHUB_REPOSITORY'] || 'jhonDoe15/nitpicker'),
     apply: argv.includes('--apply'),
-    streams,
-    history: () => localHistory(),
+    streams: context,
+    history: context.history,
   };
   if (mode === 'label') {
     label(run);
   } else if (mode === 'close') {
     close(run);
   } else {
-    streams.err.write(
+    context.err.write(
       'Usage: node scripts/release/fixed-on-integration/cli.mts label|close [--apply]\n',
     );
     process.exitCode = USAGE_EXIT_CODE;

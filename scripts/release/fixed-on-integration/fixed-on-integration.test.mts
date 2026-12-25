@@ -18,13 +18,6 @@ const history = vi.hoisted(() => ({
   merges: new Map<string, string[]>(),
 }));
 
-vi.mock('./history/history.mts', () => ({
-  localHistory: () => ({
-    onMain: (commit: string) => history.main.has(commit),
-    messagesOfMerge: (commit: string) => history.merges.get(commit),
-  }),
-}));
-
 vi.mock('node:child_process', () => ({
   execFileSync: (
     _command: string,
@@ -55,6 +48,10 @@ const page = (route: string) => `GET ${route}${route.includes('?') ? '&' : '?'}p
 let output: string[];
 let errors: string[];
 const streams = {
+  history: () => ({
+    onMain: (commit: string) => history.main.has(commit),
+    messagesOfMerge: (commit: string) => history.merges.get(commit),
+  }),
   out: { write: (text: string) => output.push(text) },
   err: { write: (text: string) => errors.push(text) },
 };
@@ -80,12 +77,12 @@ const open = page(`${base}/issues?state=open&sort=created&direction=asc`);
 const comments = (window = '') =>
   page(`${base}/issues/comments?sort=updated&direction=asc${window}`);
 
-let commentCount = 0;
-
-function commentOn(issue: number, body: string): object {
-  commentCount += 1;
-  const url = `https://api.github.com/${base}/issues/${String(issue)}`;
-  return { id: commentCount, issue_url: url, body };
+function commentsOn(...entries: (readonly [number, string])[]): object[] {
+  return entries.map(([issue, body], id) => ({
+    id,
+    issue_url: `https://api.github.com/${base}/issues/${String(issue)}`,
+    body,
+  }));
 }
 
 function pullRequest(number: number, body: string, commit: string, mergedAt: string | null) {
@@ -123,10 +120,10 @@ describe('label mode', () => {
       { number: 8, labels: [] },
       { number: 9, labels: [], pull_request: {} },
     ]);
-    responses.set(comments('&since=2026-12-07T00:00:00Z'), [
-      commentOn(2, 'unrelated'),
-      commentOn(4, comment(30)),
-    ]);
+    responses.set(
+      comments('&since=2026-12-07T00:00:00Z'),
+      commentsOn([2, 'unrelated'], [4, comment(30)]),
+    );
     main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual([
       '#1: fixed by #30\n',
@@ -154,7 +151,7 @@ describe('label mode', () => {
       { number: 1, labels: [] },
       { number: 2, labels: [] },
     ]);
-    responses.set(comments('&since=2026-12-07T00:00:00Z'), [commentOn(2, comment(30))]);
+    responses.set(comments('&since=2026-12-07T00:00:00Z'), commentsOn([2, comment(30)]));
     main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
       `POST ${base}/issues/1/labels`,
@@ -186,12 +183,10 @@ describe('close mode', () => {
 
   it('closes labelled issues whose fixes are all on main and flags those without a comment', () => {
     responses.set(labelled, [{ number: 5 }, { number: 6 }, { number: 7 }, { number: 8 }]);
-    responses.set(comments(), [
-      commentOn(5, comment(40)),
-      commentOn(6, comment(40)),
-      commentOn(6, comment(41)),
-      commentOn(8, comment(42)),
-    ]);
+    responses.set(
+      comments(),
+      commentsOn([5, comment(40)], [6, comment(40)], [6, comment(41)], [8, comment(42)]),
+    );
     responses.set(merged, [
       pullRequest(40, '', 'aaa', '2026-12-18'),
       pullRequest(41, '', 'bbb', '2026-12-18'),
@@ -211,7 +206,7 @@ describe('close mode', () => {
 
   it('changes nothing in a dry run and reports a failing issue', () => {
     responses.set(labelled, [{ number: 5 }, { number: 10 }]);
-    responses.set(comments(), [commentOn(5, comment(40)), commentOn(10, comment(50))]);
+    responses.set(comments(), commentsOn([5, comment(40)], [10, comment(50)]));
     responses.set(merged, [pullRequest(40, '', 'aaa', '2026-12-18')]);
     history.main.add('aaa');
     const route = `GET ${base}/pulls/50`;
@@ -247,7 +242,7 @@ describe('github paging', () => {
   it('fails instead of dropping what is past the last page it reads', () => {
     const client = github.gitHub(repository);
     const full = Array.from({ length: 100 }, () => 0);
-    for (let number = 1; number <= 1000; number += 1) {
+    for (const number of Array.from({ length: 1000 }, (_, index) => index + 1)) {
       responses.set(`GET long?per_page=100&page=${String(number)}`, full);
     }
     expect(() => github.pages(client, 'long')).toThrow('long has more than 1000 pages');
@@ -262,7 +257,7 @@ describe('github paging', () => {
       updated_at: `t${String(id)}`,
     });
     const route = `GET ${base}/issues/comments?sort=updated&direction=asc`;
-    for (let number = 1; number <= 100; number += 1) {
+    for (const number of Array.from({ length: 100 }, (_, index) => index + 1)) {
       const first = (number - 1) * 100;
       responses.set(
         `${route}&per_page=100&page=${String(number)}`,

@@ -59,27 +59,42 @@ function pageRoute(route: string, page: number): string {
   return `${route}${separator}per_page=${String(PAGE_SIZE)}&page=${String(page)}`;
 }
 
+function pagesUpTo(
+  github: GitHub,
+  route: string,
+  {
+    limit,
+    more,
+  }: { readonly limit: number; readonly more: (batch: readonly unknown[]) => boolean },
+): { readonly items: unknown[]; readonly truncated: boolean } {
+  const items: unknown[] = [];
+  for (const page of pageNumbers(limit)) {
+    const batch = listOf(call(github, pageRoute(route, page)));
+    appendAll(items, batch);
+    if (batch.length < PAGE_SIZE || !more(batch)) {
+      return { items, truncated: false };
+    }
+  }
+  return { items, truncated: true };
+}
+
 export function pages(
   github: GitHub,
   route: string,
   more: (batch: readonly unknown[]) => boolean = () => true,
 ): unknown[] {
-  const items: unknown[] = [];
-  for (const page of pageNumbers(MAX_PAGES)) {
-    const batch = listOf(call(github, pageRoute(route, page)));
-    appendAll(items, batch);
-    if (batch.length < PAGE_SIZE || !more(batch)) {
-      return items;
-    }
+  const { items, truncated } = pagesUpTo(github, route, { limit: MAX_PAGES, more });
+  if (truncated) {
+    throw new Error(`${route} has more than ${String(MAX_PAGES)} pages`);
   }
-  throw new Error(`${route} has more than ${String(MAX_PAGES)} pages`);
+  return items;
 }
 
 export function textAt(value: unknown, key: string): string {
   return optionalText(fieldOf(value, key)) ?? '';
 }
 
-export function numberAt(value: unknown, key: string): number {
+function numberAt(value: unknown, key: string): number {
   return numberOr(fieldOf(value, key), 0);
 }
 
@@ -141,36 +156,38 @@ export function openIssues(github: GitHub, filter = ''): Map<number, unknown> {
   return new Map(issues.map((issue) => [numberAt(issue, 'number'), issue]));
 }
 
-function commentsSince(github: GitHub, since: string): Iterable<unknown> {
-  const found = new Map<number, unknown>();
-  let from = since;
-  let page = 1;
-  for (;;) {
+function laterWindow(items: readonly unknown[], from: string): string {
+  const next = textAt(items.at(-1), 'updated_at');
+  if (next === from) {
+    throw new Error(`Too many comments were updated at ${next} to list them all`);
+  }
+  return next;
+}
+
+function commentsSince(github: GitHub, since: string): unknown[] {
+  const found: unknown[] = [];
+  const windows = [since];
+  for (const from of windows) {
     const window = from === '' ? '' : `&since=${from}`;
     const route = repo(github, `issues/comments?sort=updated&direction=asc${window}`);
-    const batch = listOf(call(github, pageRoute(route, page)));
-    for (const comment of batch) {
-      found.set(numberAt(comment, 'id'), comment);
-    }
-    if (batch.length < PAGE_SIZE) {
-      return found.values();
-    }
-    if (page < PAGES_PER_WINDOW) {
-      page += 1;
-    } else {
-      const next = textAt(batch.at(-1), 'updated_at');
-      if (next === from) {
-        throw new Error(`Too many comments were updated at ${next} to list them all`);
-      }
-      from = next;
-      page = 1;
+    const { items, truncated } = pagesUpTo(github, route, {
+      limit: PAGES_PER_WINDOW,
+      more: () => true,
+    });
+    appendAll(found, items);
+    if (truncated) {
+      windows.push(laterWindow(items, from));
     }
   }
+  return found;
 }
 
 export function commentsByIssue(github: GitHub, since = ''): Map<number, string[]> {
   const found = new Map<number, string[]>();
-  for (const comment of commentsSince(github, since)) {
+  const unique = new Map(
+    commentsSince(github, since).map((comment) => [numberAt(comment, 'id'), comment]),
+  );
+  for (const comment of unique.values()) {
     const issue = Number(textAt(comment, 'issue_url').split('/').at(-1));
     const bodies = found.get(issue) ?? [];
     bodies.push(textAt(comment, 'body'));
