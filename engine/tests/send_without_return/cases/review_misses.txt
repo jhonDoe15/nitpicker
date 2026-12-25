@@ -1,0 +1,197 @@
+=== a_text_put_together_says_what_failed
+export function ask(agent, id, cb) {
+  const record = agent.records[id];
+  if (!record) {
+    cb('server ' + id + ' does not exist'); //~ if cb()
+  }
+  agent.request(record.id, cb);
+}
+
+=== an_object_with_an_error_code
+export function readAll(length, vector, callback) {
+  if (length === 0) {
+    callback({ errorCode: 2, text: 'Invalid length' }); //~ if callback()
+  }
+  vector.read(length, callback);
+}
+
+=== the_error_is_the_answer
+export function latest(cache, load, res) {
+  cache.get('version', async (err, version) => {
+    if (err) {
+      res.send(err); //~ if res response
+    }
+    if (version) {
+      res.json({ version });
+    } else {
+      await load((found) => res.json({ version: found }));
+    }
+  });
+}
+
+=== a_request_without_a_token_goes_on_twice
+export function auth(req, res, next) {
+  if (!req.headers.authorization) {
+    next(); //~ if next()
+  }
+  verify(req.headers.authorization).then((user) => {
+    req.user = user;
+    next();
+  });
+}
+
+=== a_server_that_is_not_ready_still_saves
+export function createApp(database) {
+  let ready = false;
+  database.once('open', () => {
+    ready = true;
+  });
+  return async (req, res) => {
+    if (!ready) {
+      res.status(503).json({ error: 'Starting' }); //~ if res response
+    }
+    await database.orders.insert(req.body);
+  };
+}
+
+=== a_message_to_a_closed_socket
+export function client(socket) {
+  let connected = false;
+  socket.on('connect', () => {
+    connected = true;
+  });
+  return function send(message, callback) {
+    if (!connected) {
+      callback(new Error('Not connected')); //~ if callback()
+    }
+    socket.write(message);
+  };
+}
+
+=== a_plain_done_of_a_node_stays_silent
+export function register(node, script) {
+  let finishes = true;
+  script.on('manual', () => {
+    finishes = false;
+  });
+  node.on('input', function (msg, send, done) {
+    script.run(msg);
+    if (finishes) {
+      done();
+    }
+    this.metric('duration', msg);
+  });
+}
+
+=== a_kind_of_failure_is_no_option
+export async function handler(req, res, next) {
+  try {
+    await run(req);
+    res.end('ok');
+  } catch (error) {
+    const isClient = isClientError(error);
+    if (isClient) {
+      next(error); //~ if next()
+    }
+    await queue.retry(req.body);
+  }
+}
+
+=== an_exception_by_a_short_name
+export function load(file) {
+  return new Promise((resolve, reject) => {
+    fs.readFile(file, 'utf8', (er, text) => {
+      if (er) {
+        reject(er); //~ promise reject()
+      }
+      resolve(JSON.parse(text));
+    });
+  });
+}
+
+=== an_object_without_an_error
+export function readAll(length, callback) {
+  if (length === 0) {
+    callback({ error: null, errors: [], text: 'nothing to read' });
+  }
+  saveRead(length);
+}
+
+=== another_answer_with_a_status
+export async function start(req, res) {
+  if (req.query.soon) {
+    res.status(202).send(req.body.plan);
+  }
+  await run(req.body.plan);
+}
+
+=== an_option_that_is_no_part_of_the_failure
+export async function handler(options, next) {
+  const report = options.report;
+  try {
+    await run(options);
+  } catch (error) {
+    if (report) {
+      next(error);
+    }
+    await queue.retry(options);
+  }
+}
+
+=== a_number_put_together
+export function add(left, right, cb) {
+  if (left > right) {
+    cb(left + right);
+  }
+  saveSum(left, right);
+}
+
+=== the_client_may_have_left
+export async function pass(req, res) {
+  let gone = false;
+  res.once('close', () => {
+    gone = true;
+  });
+  try {
+    await copy(req);
+  } catch (error) {
+    if (!gone) {
+      res.status(502).end();
+    }
+    usage.save(gone ? 499 : 502);
+  }
+}
+
+=== an_error_object_made_from_another
+export function readAll(length, base, callback) {
+  if (length === 0) {
+    callback({ ...base, 'error-code': 2 }); //~ if callback()
+  }
+  saveRead(length);
+}
+
+=== a_kind_of_failure_that_is_set_later
+export async function handler(req, res, next) {
+  let isClient;
+  let attempts;
+  try {
+    await run(req);
+    res.end('ok');
+  } catch (error) {
+    attempts = 1;
+    isClient = isClientError(error);
+    if (isClient) {
+      next(error); //~ if next()
+    }
+    await queue.retry(req.body, attempts);
+  }
+}
+
+=== a_list_that_is_read_again
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (rows.length === 0) {
+    res.status(404).end(); //~ if res response
+  }
+  load(req.body.id).forEach((row) => db.touch(row));
+}

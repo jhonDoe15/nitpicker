@@ -34,5 +34,7 @@
   "rust-rules/no-opposite-lock-order": ["bug", "reliability"],
   "rust-rules/no-blocking-call-in-async": ["reliability", "performance"],
   "rust-rules/no-unflushed-async-writer": ["bug"],
+  "rust-rules/no-unbuffered-file-io": ["performance"],
+  "rust-rules/no-http-client-per-call": ["performance"],
   "rust-rules/no-cancel-unsafe-select-in-loop": ["bug"]
 }
