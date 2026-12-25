@@ -148,8 +148,10 @@ impl Elements {
             || sites.iter().any(|site| {
                 let parent = site.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()));
                 let by_library = site.placement == Placement::Held
-                    || parent.is_some_and(|tag| is_component_name(tag) && !known.contains(tag));
-                (site.placement != Placement::Rendered && reads_all)
+                    || parent.is_some_and(|tag| {
+                        is_component_name(tag) && (site.placement == Placement::Passed || !known.contains(tag))
+                    });
+                (matches!(site.placement, Placement::Returned | Placement::Held) && reads_all)
                     || (by_library && site.fixed.contains(prop))
                     || site
                         .around

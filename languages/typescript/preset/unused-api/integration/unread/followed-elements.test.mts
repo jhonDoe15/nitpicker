@@ -9,11 +9,12 @@ const MARKED = '<Part label="a" tone="b" />';
 
 function unread(code: string, more: Readonly<Record<string, string>> = {}): string[] {
   const app = `import { type ReactElement, type ReactNode, Component, useCallback, useEffect } from 'react';
-import { List } from 'lists';
+import { List, useTabs } from 'lists';
 import { Part } from './part';
 type Kids = { children: ReactElement<Record<string, unknown>> };
 const Box = ({ children }: Kids) => <i {...children.props} />;
 const Plain = ({ children }: { children: ReactNode }) => <p>{children}</p>;
+const Wrap = ({ all }: { all: ReactNode }) => <List all={all} />;
 ${code}
 export const root = <><Box><b /></Box><App /></>;
 `;
@@ -52,6 +53,14 @@ return all.length > 0 && <Plain>{all}</Plain>; };`,
     [
       'a variable that a hook depends on',
       `const App = () => { const part = ${PART_MADE}; useEffect(() => {}, [part]); return <Plain>{part}</Plain>; };`,
+    ],
+    [
+      'a variable with the name of an HTML tag',
+      `const App = () => { const header = ${PART_MADE}; return <header>{header}</header>; };`,
+    ],
+    [
+      'a list of a project component',
+      `const App = () => { const all = [1].map(() => ${PART_MADE}); return <Wrap all={all} />; };`,
     ],
     ['a function below its parent', `const App = () => <List>{() => ${PART_MADE}}</List>;`],
     [
@@ -107,6 +116,25 @@ const App = () => <Plain>{show(() => ${PART_MADE})}</Plain>;`,
       `const Shown = (() => ${PART_MADE}) as () => any; const App = () => <Box>{Shown()}</Box>;`,
     ],
     [
+      'a list with a second name is filled',
+      `const App = () => { const all: any[] = []; const same = all; same.push(${PART_MADE});
+return <Box>{all[0]}</Box>; };`,
+    ],
+    [
+      'a list with a second name from an assignment is filled',
+      `const App = () => { const all: any[] = []; let same: any[] = []; same = all; same.push(${PART_MADE});
+return <Box>{all[0]}</Box>; };`,
+    ],
+    [
+      'the list of an object is filled',
+      `const App = () => { const by: any = { a: [] }; const all = by.a; all.push(${PART_MADE});
+return <Box>{by.a}</Box>; };`,
+    ],
+    [
+      'it is in a list that a hook gets after a name',
+      `const App = () => { const tab = useTabs('id', [${PART_MADE}]); return <Box>{tab}</Box>; };`,
+    ],
+    [
       'only other code calls the method',
       `export class App extends Component { part() { return ${PART_MADE}; } render() { return <b />; } }`,
     ],
@@ -129,6 +157,18 @@ const App = () => <Plain>{show(() => ${PART_MADE})}</Plain>;`,
     [
       'a function gives its marker to a library',
       `const App = () => { const part = () => ${MARKED}; return <List filter={part()} />; };`,
+    ],
+    [
+      'a project component may hand the marker in a list on to a library',
+      `const App = () => { const all = [${MARKED}]; return <Wrap all={all} />; };`,
+    ],
+    [
+      'a project component may hand the marker of a method on to a library',
+      `class App extends Component { part() { return ${MARKED}; } render() { return <Wrap all={this.part()} />; } }`,
+    ],
+    [
+      'a project component gets the marker in a list of its attribute',
+      `const App = () => <Wrap all={[${MARKED}]} />;`,
     ],
   ])('is left alone when %s', (_name, code) => {
     expect(unread(code)).toEqual([]);

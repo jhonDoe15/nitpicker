@@ -1,10 +1,13 @@
 //! Where the variables, functions and methods of a file are used, by name.
 use super::reads::{below, is_member_name};
-use super::syntax::text;
+use super::syntax::{text, unwrap_expression};
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as K;
 use std::cell::OnceCell;
 use std::collections::HashMap;
+
+pub const ASSIGNING: [u32; 4] =
+    [K::EQUALS_TOKEN, K::AMPERSAND_AMPERSAND_EQUALS_TOKEN, K::BAR_BAR_EQUALS_TOKEN, K::QUESTION_QUESTION_EQUALS_TOKEN];
 
 pub struct Uses<'t> {
     pub table: &'t NodeTable,
@@ -41,6 +44,21 @@ fn declared_in(table: &NodeTable, name: u32) -> Option<u32> {
         .then(|| function_around(table, declaration))
 }
 
+fn is_html_tag(table: &NodeTable, name: u32) -> bool {
+    table.parent(name).is_some_and(|element| {
+        matches!(table.kind(element), K::JSX_OPENING_ELEMENT | K::JSX_CLOSING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT)
+            && table.child(element, "tagName") == Some(name)
+    }) && text(table, name).starts_with(|first: char| first.is_ascii_lowercase())
+}
+
+/// The value that an assignment to the variable at `node` gives it.
+fn assigned_at(table: &NodeTable, node: u32) -> Option<u32> {
+    let assignment = table.parent(node).filter(|parent| table.kind(*parent) == K::BINARY_EXPRESSION)?;
+    let operator = table.child(assignment, "operatorToken").map(|operator| table.kind(operator));
+    let is_assigned = operator.is_some_and(|operator| ASSIGNING.contains(&operator));
+    (is_assigned && table.child(assignment, "left") == Some(node)).then(|| table.child(assignment, "right"))?
+}
+
 fn is_exported(table: &NodeTable, name: u32) -> bool {
     std::iter::successors(table.parent(name), |node| table.parent(*node))
         .take_while(|node| {
@@ -75,16 +93,34 @@ impl<'t> Uses<'t> {
         index.get(name).map(Vec::as_slice).unwrap_or_default()
     }
 
+    /// The declared name of the variable or function that `at` names, and the function it is declared in.
+    fn declaration_of(&self, at: u32) -> Option<(u32, u32)> {
+        let found = self.named(&text(self.table, at)).iter();
+        let declarations = found.filter_map(|name| declared_in(self.table, *name).map(|scope| (*name, scope)));
+        declarations
+            .filter(|(_, scope)| contains(self.table, *scope, at))
+            .max_by_key(|(_, scope)| self.table.pos(*scope))
+    }
+
+    /// Whether every value of the variable that `at` names is a list written where it is given, so that no other name
+    /// stands for the same list before.
+    pub fn holds_only_new_lists(&self, at: u32) -> bool {
+        let declaration = self.declaration_of(at).and_then(|(name, _)| self.table.parent(name));
+        let first = declaration.and_then(|declaration| self.table.child(declaration, "initializer"));
+        let later = self.of_variable(at).unwrap_or_default();
+        let mut values = first.into_iter().chain(later.into_iter().filter_map(|use_| assigned_at(self.table, use_)));
+        let is_new = |value| self.table.kind(unwrap_expression(self.table, value)) == K::ARRAY_LITERAL_EXPRESSION;
+        values.next().is_some_and(is_new) && values.all(is_new)
+    }
+
     /// Every use of the variable or function that `at` names, or nothing when other files or callers may use it too.
     pub fn of_variable(&self, at: u32) -> Option<Vec<u32>> {
         let found = self.named(&text(self.table, at));
-        let declarations = found.iter().filter_map(|name| declared_in(self.table, *name).map(|scope| (*name, scope)));
-        let (name, scope) = declarations
-            .filter(|(_, scope)| contains(self.table, *scope, at))
-            .max_by_key(|(_, scope)| self.table.pos(*scope))?;
+        let (name, scope) = self.declaration_of(at)?;
         let uses = found.iter().copied().filter(|node| {
             declared_in(self.table, *node).is_none()
                 && !is_member_name(self.table, *node)
+                && !is_html_tag(self.table, *node)
                 && contains(self.table, scope, *node)
         });
         (!is_exported(self.table, name)).then(|| uses.collect())
