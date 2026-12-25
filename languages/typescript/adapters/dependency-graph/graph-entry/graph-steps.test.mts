@@ -9,7 +9,7 @@ import { writeFileTree } from '../../test-support/file-tree.mts';
 import { type GraphRequest, cliSettings, fields, property } from './cli-steps.mts';
 import { cruiseGraph } from './cruise-steps.mts';
 import { call, cruiserAt } from './cruiser-source.mts';
-import { withGraphRequest } from '../shared-graph/cruiser-process.mts';
+import { withGraphRequestFile } from '../shared-graph/cruiser-process.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
@@ -171,14 +171,17 @@ describe('graph entry steps', () => {
     expect(listOf(fieldOf(own, 'modules')).map((item) => fieldOf(item, 'source'))).toEqual(sources);
   });
 
-  it('hands the entry a tree seed only for a project in a git checkout', () => {
+  it('hands the entry a tree seed only for a project in a git checkout', async () => {
     const seedOf = (projectRoot: string) =>
-      withGraphRequest({ ...request('base.mjs', ['src']), projectRoot }, (spawnArguments) => {
-        const sent: unknown = JSON.parse(readFileSync(String(spawnArguments.at(-1)), 'utf8'));
-        const seed = fieldOf(sent, 'treeSeed');
-        return typeof seed === 'string' ? readFileSync(seed, 'utf8').length > 0 : seed;
-      });
+      withGraphRequestFile(
+        { ...request('base.mjs', ['src']), projectRoot },
+        async (requestFile) => {
+          const sent: unknown = JSON.parse(readFileSync(requestFile, 'utf8'));
+          const seed = fieldOf(sent, 'treeSeed');
+          return typeof seed === 'string' ? readFileSync(seed, 'utf8').length > 0 : seed;
+        },
+      );
 
-    expect([seedOf(checkout), seedOf(root)]).toEqual([true, undefined]);
+    expect([await seedOf(checkout), await seedOf(root)]).toEqual([true, undefined]);
   });
 });

@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import { type KnipProcesses, knipReportOf, knipReports } from './knip-run.mts';
 import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
 import { WITH_KNIP } from './runs/test-support/hosted-packages.mts';

@@ -38,17 +38,3 @@ export function* eachCodeQualityIssue(
     }
   }
 }
-
-function codeQualityIssues(
-  findings: readonly ReportEntry[],
-  options: { readonly projectPath?: string | undefined } = {},
-): unknown[] {
-  return [...eachCodeQualityIssue(findings, options)];
-}
-
-export function renderCodeQualityReport(
-  findings: readonly ReportEntry[],
-  options: { readonly projectPath?: string | undefined } = {},
-): string {
-  return `${JSON.stringify(codeQualityIssues(findings, options), null, 2)}\n`;
-}

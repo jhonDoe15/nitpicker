@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRETTIER_CONVENTIONS } from './prettier-conventions.mts';
-import { measureOf } from './typed/convention-views.mts';
+import { measureOf } from './measures/test-support/convention-lookup.mts';
 
 const statements = Array.from({ length: 12 }, (_, index) => `const value${String(index)} = read()`);
 const shortLines = Array.from(

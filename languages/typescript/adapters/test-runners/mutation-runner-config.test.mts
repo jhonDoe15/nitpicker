@@ -12,7 +12,7 @@ import {
   mutationRunnerConfig,
   unsupportedMutationRunner,
 } from './mutation-runner-config.mts';
-import { testOptions } from './typed/test-options.mts';
+import { testOptions } from './test-support/test-options.mts';
 import type { RunnerCommand } from './typed/runner-types.mts';
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
 import type { StrykerConfig } from '../../preset/project-configs/project-config-types.mts';

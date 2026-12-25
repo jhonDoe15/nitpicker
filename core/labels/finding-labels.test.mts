@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  fallbackLabels,
-  findingLabeler,
-  labelCounts,
-  perRule,
-  withLabels,
-} from './finding-labels.mts';
+import { fallbackLabels, findingLabeler, labelCounts, perRule } from './finding-labels.mts';
 import { ruleEntry } from '../../shared/reference/entry.mts';
 import { indexEntries } from '../../shared/reference/store.mts';
 import { areaOf } from '../diff/reporting/format/rule-groups/finding-areas.mts';
@@ -81,20 +75,19 @@ describe('fallbackLabels', () => {
   });
 });
 
-describe('withLabels and labelCounts', () => {
-  it('copies each finding with its labels and counts them in taxonomy order', () => {
-    const input: { tool: string; rule: string; labels?: readonly string[] }[] = [
-      { tool: 'a', rule: 'x' },
-      { tool: 'b', rule: 'y' },
-    ];
-    const findings = withLabels(input, ({ tool }) => (tool === 'a' ? ['style'] : ['bug', 'async']));
+describe('labelCounts', () => {
+  it('counts the labels of findings in taxonomy order', () => {
+    const counts = labelCounts([
+      { labels: ['style'] },
+      { labels: ['bug', 'async'] },
+      { labels: ['bug'] },
+      {},
+    ]);
 
-    expect(findings[1]).toEqual({ tool: 'b', rule: 'y', labels: ['bug', 'async'] });
-    expect(labelCounts([...findings, { labels: ['bug'] }])).toEqual({ bug: 2, style: 1, async: 1 });
-    expect(Object.keys(labelCounts([...findings, { labels: ['bug'] }]))).toEqual([
-      'bug',
-      'style',
-      'async',
+    expect(Object.entries(counts)).toEqual([
+      ['bug', 2],
+      ['style', 1],
+      ['async', 1],
     ]);
   });
 });

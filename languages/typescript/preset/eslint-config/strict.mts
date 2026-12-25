@@ -243,14 +243,6 @@ function strictTypedConfigFor(
   ]);
 }
 
-function strictTypedConfig(parserOptions: ParserOptions) {
-  return strictTypedConfigFor(defaultResolvedLayout, parserOptions);
-}
-
-export function strictConfig(parserOptions: ParserOptions): Linter.Config[] {
-  return [...strictSyntaxConfig(), ...strictTypedConfig(parserOptions)];
-}
-
 export const strictProductionRules = {
   'nitpicker/no-branch-in-composition-root': 'error',
   'nitpicker/no-eager-relation': 'error',

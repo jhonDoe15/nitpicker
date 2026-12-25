@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { eslintMessageWithHint } from '../../../typescript/adapters/hints/eslint-hints.mts';
+import { eslintMessageWithHint } from '../../../typescript/adapters/hints/test-support/hint-input.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { typescriptApi } from '../../../typescript/adapters/typed/typescript-program.mts';
 import {

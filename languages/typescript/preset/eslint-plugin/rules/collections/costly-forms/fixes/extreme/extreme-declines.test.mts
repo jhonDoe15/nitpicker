@@ -1,7 +1,7 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
 import { rule } from '../../no-costly-collection-form.mts';
-import { wrapped } from './extreme-cases.mts';
+import { wrapped } from './test-support/extreme-cases.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-extreme-declines-', { lib: ['ES2023'] });
 afterAll(cleanup);

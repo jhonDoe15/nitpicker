@@ -1,6 +1,6 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { rule } from '../no-costly-collection-form.mts';
-import { silent } from '../forms/marked-cases.mts';
+import { silent } from '../forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 

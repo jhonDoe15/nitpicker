@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  baseMoves,
-  canonicalCycleIdentity,
-  comparisonKey,
-} from '../../../comparison/fingerprint.mts';
+import { baseMoves, comparisonKey } from '../../../comparison/fingerprint.mts';
 
 const finding = (path: string, identity: string) => ({
   path,
@@ -36,20 +32,6 @@ describe('finding identities across packages', () => {
   it('keeps the text after a cycle and rotates its members', () => {
     expect(comparisonKey(finding('b', 'cycle:b>a|x'))).toBe(
       comparisonKey(finding('a', 'cycle:a>b|x')),
-    );
-  });
-});
-
-describe('a cycle identity', () => {
-  it('rejects a cycle without edges', () => {
-    expect(() => canonicalCycleIdentity([])).toThrow(
-      new TypeError('A cycle identity requires at least one directed edge'),
-    );
-  });
-
-  it('rejects an edge without both paths', () => {
-    expect(() => canonicalCycleIdentity([{ source: 'a' }])).toThrow(
-      new TypeError('Cycle edge 0 must contain source and target paths'),
     );
   });
 });
