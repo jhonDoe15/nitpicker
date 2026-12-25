@@ -27,7 +27,11 @@ const UNIQUE_COLUMN = new Set<string | undefined>([PRIMARY_KEY, 'unique']);
 const UNIQUE_BUILDERS = new Set<string | undefined>(['uniqueIndex', 'unique']);
 const ALIASES = new Set<string | undefined>(['alias', 'aliasedTable']);
 const DECLARED: Tables = {
-  textOf: () => '',
+  module: undefined,
+  passed: new Map(),
+  depth: 0,
+  labelOf: () => '',
+  called: () => undefined,
   resolve: (node) => node,
   wanted: undefined,
   known: [],

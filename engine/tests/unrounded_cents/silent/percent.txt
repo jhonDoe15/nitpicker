@@ -1,0 +1,50 @@
+=== a share of a price in percent
+--- src/discount.ts
+type Product = { price: number; compareAtPrice: number; cost: number };
+export const off = (p: Product) => Math.floor(((p.compareAtPrice - p.price) / p.compareAtPrice) * 100);
+export const saved = (p: Product) => Math.floor((1 - p.price / p.compareAtPrice) * 100);
+export const margin = (p: Product) => Math.trunc((100 * (p.price - p.cost)) / p.price);
+=== a rate shown as percent
+--- src/rates.tsx
+export const Rate = ({ taxRate, feePercent }: { taxRate: number; feePercent: number }) => (
+  <p>{Math.floor(taxRate * 100)}% tax, {Math.floor(feePercent * 100)}% fee</p>
+);
+=== progress
+--- src/progress.ts
+export const progress = (total: number) => `${Math.floor(total * 100)}%`;
+export const bar = (amount: number) => ({ width: `${Math.floor(amount * 100)}%`, opacity: amount });
+=== a percentage for the payment service
+--- src/coupon.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const coupon = (share: number) => stripe.coupons.create({ percent_off: share * 100, duration: 'once' });
+=== a fee worked out from a rate may be cut on purpose
+--- src/fee.ts
+const FEE_RATE = 0.029;
+export const feeCents = (price: number) => Math.floor(price * FEE_RATE * 100);
+export const taxCents = (price: number, taxRate: number) => Math.floor(price * taxRate * 100);
+export const shareCents = (price: number, people: number) => Math.floor((price / people) * 100);
+export const basisPoints = (feeRate: number) => Math.floor(feeRate * 100 * 100);
+=== a change or a ratio of prices
+--- src/market.ts
+export const change = (priceChange: number) => Math.floor(priceChange * 100) / 100;
+export const impact = (priceImpact: number) => Math.floor(priceImpact * 100);
+export const ratio = (priceRatio: number) => Math.trunc(priceRatio * 100);
+export const fee = (feePct: number, pool: { fee: number }) => [Math.floor(feePct * 100), Math.floor(pool.fee * 100)];
+=== a tax rate for the payment service
+--- src/tax.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const tax = (taxRate: number) =>
+  stripe.taxRates.create({ display_name: 'VAT', inclusive: false, percentage: taxRate * 100 });
+=== a fee for the platform that is cut on purpose
+--- src/platform.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const FEE_RATE = 0.029;
+export const pay = (price: number) =>
+  stripe.paymentIntents.create({
+    amount: Math.round(price * 100),
+    currency: 'usd',
+    application_fee_amount: Math.floor(price * FEE_RATE * 100),
+  });

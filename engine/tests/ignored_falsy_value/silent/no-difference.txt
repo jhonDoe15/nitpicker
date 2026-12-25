@@ -1,0 +1,60 @@
+=== a new record without the value is the same
+--- src/orders.js
+const Order = require('./order.model');
+exports.create = async (req, res) => {
+  const order = new Order({ userId: req.user.id });
+  if (req.body.discount) order.discount = req.body.discount;
+  if (req.body.note) order.note = req.body.note;
+  if (req.body.isGift) order.isGift = req.body.isGift;
+  res.json(await order.save());
+};
+=== a flag that starts something
+--- src/tasks.js
+const Task = require('./task.model');
+exports.update = async (req, res) => {
+  const task = await Task.findById(req.params.id);
+  if (req.body.completed) task.completedAt = new Date();
+  if (req.body.notifyOwner) await req.mailer.send(task.ownerId);
+  if (req.body.done) task.done = true;
+  res.json(await task.save());
+};
+=== text from the address of the page
+--- src/products.js
+const Product = require('./product.model');
+exports.list = async (req, res) => {
+  const filter = {};
+  if (req.query.featured) filter.featured = req.query.featured;
+  if (req.query.minStock) filter.stock = { $gte: Number(req.query.minStock) };
+  if (req.query.stock) filter.stock = req.query.stock;
+  res.json(await Product.find(filter));
+};
+=== text from a form, where zero is '0'
+--- src/upload.js
+const multer = require('multer');
+const Product = require('./product.model');
+const upload = multer({ dest: 'uploads' });
+module.exports = (app) => {
+  app.put('/products/:id', upload.single('image'), async (req, res) => {
+    const product = await Product.findById(req.params.id);
+    if (req.body.stock) product.stock = req.body.stock;
+    if (req.body.isActive) product.isActive = req.body.isActive;
+    res.json(await product.save());
+  });
+};
+=== a form of a server action
+--- src/actions.ts
+'use server';
+import { db } from './db';
+export async function save(form: FormData) {
+  const stock = form.get('stock');
+  if (stock) await db.product.update({ where: { id: String(form.get('id')) }, data: { stock: Number(stock) } });
+}
+=== the amount that is added to a stored number
+--- src/wallet.js
+const Wallet = require('./wallet.model');
+exports.add = async (req, res) => {
+  const wallet = await Wallet.findById(req.params.id);
+  if (req.body.amount) wallet.balance += req.body.amount;
+  wallet.points = wallet.points + (req.body.points || 0);
+  res.json(await wallet.save());
+};

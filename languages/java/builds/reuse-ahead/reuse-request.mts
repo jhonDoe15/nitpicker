@@ -37,7 +37,7 @@ type WideInputs = {
 /** The inputs of the source-only review rules, as a review request carries them. */
 export type ReviewInputs = WideInputs & { readonly projectRoot: string };
 
-const REUSE_PART = 'reuse';
+export const REUSE_PART = 'reuse';
 export const REVIEW_PART = 'review';
 
 const pathInside: (root: string, file: string) => string = untypedPathInside;
@@ -56,7 +56,7 @@ function reuseProject(project: unknown, kotlin: boolean): ReuseProject {
   };
 }
 
-function reusePolicy(policy: JavaPolicy): JavaPolicy {
+export function reusePolicy(policy: JavaPolicy): JavaPolicy {
   return {
     exclude: policy.exclude,
     exceptions: policy.exceptions,
