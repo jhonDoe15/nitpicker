@@ -1,5 +1,5 @@
 import type * as ChildProcess from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { threadId } from 'node:worker_threads';
@@ -33,7 +33,8 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const ALLOWED: Readonly<Record<string, HostedTool>> = {
   'probe.Probe': PLAIN_TOOL,
-  'probe.Fresh': { paths: 'resolved', loader: 'fresh' },
+  'probe.Fresh': { paths: 'resolved', loader: 'fresh', pooled: false, launchedInCwd: false },
+  'probe.Pooled': { paths: 'resolved', loader: 'warm', pooled: true, launchedInCwd: true },
 };
 const LONG_MS = 20_000;
 const LATER_MS = 10 * 60 * 1000;
@@ -197,5 +198,21 @@ describe('the request of a hosted run', () => {
 
     expect(flags[0]).toBe('-Dprobe=1');
     expect(flags.filter((flag) => /^-Xmx|RAMPercentage/u.test(flag))).toEqual([]);
+  });
+});
+
+describe('a pooled tool', () => {
+  const pooled = { mainClass: 'probe.Pooled' };
+
+  it('starts its host in the working directory of the job', () => {
+    const cwd = realpathSync(trees.tree());
+    call('echo', LONG_MS, { ...pooled, cwd });
+
+    expect(host.directories()).toBe(`${cwd}\n`);
+  });
+
+  it('asks a second host when the first is busy, and gives up when both are', () => {
+    expect(call('busy', 4000, pooled)).toBeUndefined();
+    expect(host.starts()).toBe('first\nfirst\n');
   });
 });

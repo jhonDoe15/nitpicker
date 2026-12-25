@@ -195,10 +195,6 @@ def method_writes(call, where):
     return found
 
 
-def call_keywords(call, where):
-    return keyword_entries(call.keywords, where)
-
-
 def effective_calls(context, where_of):
     for node in ast.walk(context.tree):
         if not isinstance(node, ast.Call):
