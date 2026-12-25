@@ -22,9 +22,46 @@ function answeredAhead(questions: Questions, workers: number): [string, unknown]
     .filter(([, result]) => result !== undefined);
 }
 
+type Ahead = Required<Pick<DecidedAheadOptions, 'decisionWorkers'>> & DecidedAheadOptions;
+
+function answersTo(
+  questions: Questions,
+  { decisionWorkers, answerFirst }: Ahead,
+): [string, unknown][] {
+  const first = answerFirst?.(questions) ?? [];
+  const known = new Set(first.map(([id]) => id));
+  const rest = questions.filter(([id]) => !known.has(id));
+  return decisionWorkers >= 2 && rest.length > 0
+    ? [...first, ...answeredAhead(rest, decisionWorkers)]
+    : first;
+}
+
+function newQuestions(run: () => unknown, tried: Set<string>): Questions {
+  const questions = noteQuestions(run, { keepSettled: tried.size === 0 }).filter(
+    ([id]) => !tried.has(id),
+  );
+  for (const [id] of questions) {
+    tried.add(id);
+  }
+  return questions;
+}
+
+function answerRounds(run: () => unknown, options: Ahead): void {
+  const tried = new Set<string>();
+  const rounds = [newQuestions(run, tried)];
+  for (const questions of rounds) {
+    const found = questions.length === 0 ? [] : answersTo(questions, options);
+    if (found.length > 0) {
+      answerAhead(found);
+      rounds.push(newQuestions(run, tried));
+    }
+  }
+}
+
 /**
- * Runs `run` twice: once to note the questions it asks, once with the answers found ahead.
- * `answerFirst` answers first; Z3 (on several threads) answers what it leaves out.
+ * Notes the questions `run` asks and answers them ahead, again and again until an answer leads to no new
+ * question, and then runs it once with those answers. `answerFirst` answers first; Z3 (on several threads)
+ * answers what it leaves out.
  */
 export function decidedAhead<Result>(
   run: () => Result,
@@ -34,13 +71,7 @@ export function decidedAhead<Result>(
     return run();
   }
   try {
-    const questions = noteQuestions(run, { keepSettled: true });
-    const first = answerFirst?.(questions) ?? [];
-    const known = new Set(first.map(([id]) => id));
-    const rest = questions.filter(([id]) => !known.has(id));
-    const fromZ3 =
-      decisionWorkers >= 2 && rest.length > 0 ? answeredAhead(rest, decisionWorkers) : [];
-    answerAhead([...first, ...fromZ3]);
+    answerRounds(run, { decisionWorkers, answerFirst });
     return run();
   } finally {
     forgetAnswersAhead();

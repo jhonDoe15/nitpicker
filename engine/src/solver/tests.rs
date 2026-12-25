@@ -1,6 +1,8 @@
 //! Hand-written questions, one for each thing the solver has to know.
 use super::facts::solve_facts;
-use super::{decide, Options, Verdict};
+use super::theory::Outcome;
+use super::work::{Work, WORK_LIMIT};
+use super::{by_sums, decide, question, Options, Verdict};
 use crate::typescript::rules::logic_terms::{logical, not, Term, ValueModel};
 
 fn name(value: &str) -> Term {
@@ -173,4 +175,20 @@ fn arithmetic_on_literals_is_the_number_it_makes() {
 fn two_spellings_of_one_number_are_the_same_value() {
     let known = [binary("===", name("a"), number("1.5"))];
     assert_eq!(asked(&known, &binary("===", name("a"), number("1.50"))), Verdict::True);
+}
+
+#[test]
+fn a_search_ends_without_an_answer_when_its_work_is_spent() {
+    let text = |index: usize| number(&format!("\"k{index}\""));
+    let known = [binary("===", name("s"), number("\"other\""))];
+    let any = (0..40).map(|index| binary("===", name("s"), text(index)));
+    let any = any.reduce(|left, right| logical(Some("||"), vec![left, right])).expect("operands");
+    let outcome = |limit: u64| {
+        let (encoding, facts, asked) = question(&known, &any, Options::default(), &Work::new(WORK_LIMIT)).ok().expect("encodes");
+        by_sums(&encoding, &facts, &asked, true, &Work::new(limit)).map(|(outcome, _)| outcome).unwrap_or(Outcome::Unknown)
+    };
+    assert!(outcome(WORK_LIMIT) == Outcome::Unsatisfiable);
+    let spent: Vec<u64> = (1..=60).map(|step| step * 50_000).filter(|limit| outcome(*limit) != Outcome::Unsatisfiable).collect();
+    assert!(spent.len() > 10 && spent.len() < 60, "{spent:?}");
+    assert!(spent.iter().all(|limit| outcome(*limit) == Outcome::Unknown), "{spent:?}");
 }

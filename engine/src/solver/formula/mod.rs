@@ -47,6 +47,7 @@ pub enum Refusal {
     FractionAmongWholeNumbers,
     MissingOperand,
     TooManyCases,
+    TooMuchWork,
     UnknownOperator,
     MixedSorts,
 }

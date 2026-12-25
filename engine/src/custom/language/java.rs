@@ -88,3 +88,7 @@ pub fn unproven(query: &str) -> Option<String> {
     crate::java::pmd::xpath::vouched::outside(&facts)
 }
 
+pub fn unrecorded(query: &str) -> Option<String> {
+    let (expr, _) = crate::java::pmd::xpath::parse::Parser::parse(query, Vec::new()).ok()?;
+    crate::java::pmd::xpath::attributes::unrecorded(&expr)
+}

@@ -23,9 +23,13 @@ pub enum DeclaredType {
 /// What is done with a node that was reached, while the file that holds it is parsed.
 type Visit<'v> = &'v mut dyn FnMut(Module, Node, Vec<Step>);
 
-fn toward(step: Option<Step>, mut steps: Vec<Step>) -> Option<Vec<Step>> {
-    steps.insert(0, step?);
-    Some(steps)
+pub fn pushed(step: Step, mut steps: Vec<Step>) -> Vec<Step> {
+    steps.insert(0, step);
+    steps
+}
+
+fn toward(step: Option<Step>, steps: Vec<Step>) -> Option<Vec<Step>> {
+    step.map(|step| pushed(step, steps))
 }
 
 fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
@@ -34,7 +38,7 @@ fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
 }
 
 /// `patternRoute`: from a declared name or pattern to its type, the pattern around it or the value it takes apart.
-fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+pub fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
     let stated = node.node("typeAnnotation").filter(|_| !node.is("AssignmentPattern"));
     if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
         return Some((stated, steps));

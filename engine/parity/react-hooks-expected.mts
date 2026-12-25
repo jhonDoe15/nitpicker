@@ -1,5 +1,5 @@
-// Writes what eslint-plugin-react-hooks reports for a list of files, in the rows of
-// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rules>`: suggestions as the engine
+// Writes what eslint-plugin-react-hooks reports for a list of files, in the rows `engine/tests/lint_rows` reads from
+// `nitpicker-engine typescript-lint --files <list> --rules <rules>`: suggestions as the engine
 // writes a suggestion described by its text, and a `_HandBack` row where the rule throws.
 // Usage: node engine/parity/react-hooks-expected.mts <list> <out.json> <rules>
 // Each line of the list is the path to read, a tab, and the path to report.

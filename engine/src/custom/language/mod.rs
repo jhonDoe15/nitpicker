@@ -77,7 +77,11 @@ impl Language {
     /// Why a Java XPath query cannot be read, if it cannot.
     pub fn xpath(self, query: &str) -> Result<(), String> {
         match java::unknown_names(query)?.as_slice() {
-            [] => java::unproven(query).map_or(Ok(()), |what| Err(format!("the engine is not proven on {what}, and a custom rule has no PMD to fall back on"))),
+            [] => {
+                let unproven = java::unproven(query).map(|what| format!("the engine is not proven on {what}"));
+                let unrecorded = || java::unrecorded(query).map(|what| format!("the engine does not record {what}"));
+                unproven.or_else(unrecorded).map_or(Ok(()), |why| Err(format!("{why}, and a custom rule has no PMD to fall back on")))
+            }
             names => Err(format!("{} is no PMD 7 Java node kind", names.join(", "))),
         }
     }

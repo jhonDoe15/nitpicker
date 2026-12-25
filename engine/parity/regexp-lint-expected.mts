@@ -1,6 +1,7 @@
 // Writes what ESLint reports for a list of files with the eslint-plugin-regexp rules the engine runs, for comparison
-// with `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`. Rules run with the
+// with `nitpicker-engine typescript-lint --files <list> --rules <the same rules>`. Rules run with the
 // options the preset gives them, and with no TypeScript services, as oxlint's plugin host runs them.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/regexp-lint-expected.mts <list> <out.json> <rules> [globals]
 // `rules` is a comma-separated list of plugin rule names; `globals`, a comma-separated list of globals to declare
 // beside the built-in ones, as `regexp/globals` declares them to the engine.

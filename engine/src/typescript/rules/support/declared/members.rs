@@ -2,7 +2,7 @@
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Step {
     Element,
     Member(String),
@@ -42,14 +42,4 @@ pub fn property_value<'s>(node: Node<'s>, step: Option<&Step>) -> Option<Node<'s
     let mut named = properties.into_iter().filter(|property| key_of(*property).as_deref() == Some(name));
     let property = named.next().filter(|_| named.next().is_none())?;
     property.node("value").filter(|_| property.text("kind").as_deref() == Some("init"))
-}
-
-/// `literalOf`: the expression under `as const` and `satisfies`.
-pub fn literal_of(node: Node) -> Node {
-    let mut current = node;
-    while current.is("TSSatisfiesExpression") || (current.is("TSAsExpression") && is_const_assertion(current)) {
-        let Some(inner) = current.node("expression") else { break };
-        current = inner;
-    }
-    current
 }

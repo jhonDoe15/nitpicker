@@ -384,7 +384,7 @@ describe('finishedSpotbugsRun', () => {
     const plan = planIn();
 
     const added = finishedSpotbugsRun(plan, environment, {
-      run: engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
+      run: engineWriting({ findings: [], unparsed: ['/src/p/A.java'] }),
     });
 
     expect(added).toStrictEqual(spotbugsDroppedArguments(plan.reportDir));
