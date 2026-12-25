@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import {
   createProject,
@@ -12,7 +12,6 @@ import {
 import { logicRuleHints } from './logic-rule-hints.mts';
 
 const logicRuleIds = Object.keys(logicRuleHints);
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 
 type Findings = ReturnType<typeof normalizeEslintResults>;
 

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nameOf, nodeChildren, nodesWithoutNested } from '../../typed/node-views.mts';
-import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { nameOf, nodeChildren, nodesWithoutNested } from '../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 const ACQUIRES = new Set<string>([

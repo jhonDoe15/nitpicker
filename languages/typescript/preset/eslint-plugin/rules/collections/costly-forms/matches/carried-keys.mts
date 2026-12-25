@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../repeated-runs.mts';
 import type { Comparison } from './comparison.mts';
 

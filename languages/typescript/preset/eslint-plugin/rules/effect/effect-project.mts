@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
+import { librariesForFile } from '../../../libraries/file-libraries.mts';
 import type { LibraryChoices } from '../typed/policy-views.mts';
 
 type FileContext = { readonly filename: string; readonly cwd: string };
@@ -7,11 +7,6 @@ type Docs = { readonly requiresTypeChecking: boolean };
 type Visitors = TSESLint.RuleListener;
 
 export type EffectRule<MessageId extends string> = TSESLint.RuleModule<MessageId, [], Docs>;
-
-const librariesForFile: (
-  context: FileContext,
-  libraries: LibraryChoices | undefined,
-) => LibraryChoices | undefined = untypedLibrariesForFile;
 
 const EFFECT = 'effect';
 

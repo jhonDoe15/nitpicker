@@ -7,7 +7,7 @@ import { fieldOf } from '../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { parseArguments } from '../../typescript/adapters/quality-areas/arguments.mts';
 import { runQualityAreaReport } from '../../typescript/adapters/quality-areas-runner.mts';
-import { resolveHeadPolicy } from '../../typescript/adapters/dependency-graph/typed/head-policy-views.mts';
+import { resolveHeadPolicy } from '../../typescript/preset/head-policy.mts';
 
 const originalPolicy = process.env[HEAD_POLICY_ENV];
 const temporaryRoots: string[] = [];

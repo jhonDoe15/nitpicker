@@ -1,15 +1,15 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
+import {
+  resolveHeadPolicy,
+  readHeadPolicy,
+  readLayout,
+} from '../../../languages/typescript/preset/head-policy.mts';
 import { HEAD_POLICY_ENV } from '../../../shared/head-policy.mts';
 import { withCallFacts } from '../../../languages/typescript/preset/design/model/call-facts.mts';
 import type { DesignFacts } from '../../../languages/typescript/preset/design/design-types.mts';
-import {
-  loadPackages,
-  readHeadPolicy,
-  readLayout,
-} from '../../../languages/typescript/preset/design/typed/views.mts';
+import { loadPackages } from '../../../languages/typescript/preset/unused-api/workspace/packages.mts';
 import { repeatedCallerStepFindings } from '../../../shared/rules/design/results/callers/repeated-caller-step.mts';
 import { unreadResultFieldFindings } from '../../../shared/rules/design/results/callers/unread-result-field.mts';
 import { needlessParameterFindings } from '../../../shared/rules/design/results/needless-parameter.mts';

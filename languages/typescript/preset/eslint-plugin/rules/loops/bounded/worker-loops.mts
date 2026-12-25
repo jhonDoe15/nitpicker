@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import type { Context } from '../../security/security-values.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { calleeName, TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { chainStart, inputsSoFar, outerCalls, type Call } from '../builders/chain-execution.mts';
 import { isConsumingCall } from '../repeats/loop-names.mts';
@@ -15,8 +15,6 @@ import {
 import { isOpenLoop } from '../paging-calls.mts';
 import { endsByLeaving } from '../../support/flow/guard-forms.mts';
 import { readsChanging, unsteadyNames } from './steady-names.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const STOPS = new Set([
   'abort',

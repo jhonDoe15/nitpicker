@@ -8,23 +8,20 @@ import {
   resolveLayoutFor,
   sourceRoots,
   testRoots,
+  globMatcher,
 } from './layout.mts';
 import { detectLibraries } from './libraries/project-libraries.mts';
 import { hasPrettierConventions } from '../conventions/prettier-conventions.mts';
 import { withDetectedScopes } from './typed/detected-scopes.mts';
 import { customRulesFact } from '../../../shared/custom-rules/rule-files.mts';
 import { withTestRunnerFacts } from './test-runner/detect-runner.mts';
-import {
-  headToolConfigs,
-  jscpdPolicy,
-  matcherOf,
-  readPolicyFile,
-  readPolicySource,
-} from './typed/head-policy-views.mts';
+import { jscpdPolicy, readPolicyFile } from './typed/head-policy-views.mts';
 import {
   HEAD_POLICY_ENV,
   resolveHeadPolicy as resolveSharedPolicy,
+  readHeadPolicySource,
 } from '../../../shared/head-policy.mts';
+import { withHeadToolConfigs } from './project-configs/head-tool-configs.mts';
 import { isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
@@ -118,7 +115,11 @@ function withProjectFacts(
   const scoped = SCOPED_PRESETS.includes(preset);
   const disabled = config['disable'];
   const tools = withProjectToolConfigs(
-    headToolConfigs(withJscpdPolicy(policy.tools, projectRoot), { policy, config }, projectRoot),
+    withHeadToolConfigs(
+      withJscpdPolicy(policy.tools, projectRoot),
+      { policy, config },
+      projectRoot,
+    ),
     projectRoot,
     Array.isArray(disabled) ? { disabled: textsOf(disabled) } : {},
   );
@@ -157,7 +158,7 @@ function withToolFacts(tools: ToolSettingsMap, projectRoot: string): ToolSetting
 }
 
 function excludedPathMatcher(policy: HeadPolicyFile): FileMatcher {
-  const matchers = resolveLayoutFor(policy).excludedGlobs.map(matcherOf);
+  const matchers = resolveLayoutFor(policy).excludedGlobs.map(globMatcher);
   return (file) => matchers.some((matcher) => matcher.test(file));
 }
 
@@ -254,7 +255,7 @@ function policyKeys(): (environment: Environment) => string {
     if (seen.last?.identity === identity) {
       return seen.last.key;
     }
-    const { text } = readPolicySource(environment);
+    const { text } = readHeadPolicySource(environment);
     seen.last = { identity, key: JSON.stringify([policyFile, text]) };
     return seen.last.key;
   };

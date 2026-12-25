@@ -1,13 +1,5 @@
 import { fieldOf, fieldsOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
-import { resolveHeadPolicy } from '../../head-policy.mts';
-import { resolveLayout, resolveLayoutFor } from '../../layout.mts';
-import {
-  isCustomLayout,
-  layoutJscpdConfig,
-  layoutKnipConfig,
-  layoutStrykerTsconfig,
-  layoutTsconfig,
-} from '../../project-configs/typescript/layout-rewrites.mts';
+import { resolveLayout } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
 import type { TransformOptions } from '../../typed/tool-config/tool-config-types.mts';
 
@@ -74,17 +66,7 @@ export type ConfigEntry = {
   readonly rules?: Readonly<Record<string, unknown>>;
 };
 
-export {
-  isCustomLayout,
-  layoutJscpdConfig,
-  layoutKnipConfig,
-  layoutStrykerTsconfig,
-  layoutTransformFor,
-  layoutTsconfig,
-  resolveHeadPolicy,
-  resolveLayout,
-  resolveLayoutFor,
-};
+export { layoutTransformFor, resolveLayout };
 
 export function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;

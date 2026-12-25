@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calleeName } from '../../analysis/node/call-text.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { calleeNameOf, unwrapOf } from '../../typed/syntax-views.mts';
 
 export type Use = 'state' | 'input' | 'fallback';

@@ -1,15 +1,10 @@
 import type TypeScript from 'typescript';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../../modules/module-resolution.mts';
+import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { cachedValue } from '../../../../../../../../shared/values/caching/cached-value.mts';
 import { ts, withoutParentheses } from '../../../typed/typescript-views.mts';
 import { readTextFile } from '../../support/file-reads.mts';
 import { packageSourceMatches, projectSourceFiles } from '../../support/package-facts.mts';
-import { scriptKindOf } from '../../support/typed-sources.mts';
-
-type Resolution = { readonly kind: string; readonly path?: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
+import { scriptKindOf } from '../../../../../modules/module-sources.mts';
 
 const NO_SSR = /\bssr\s*:\s*false\b/u;
 const HYDRATES = /\bimport\s*\{[^}]*\bhydrateRoot\b[^}]*\}\s*from\s*['"]react-dom\/client['"]/u;

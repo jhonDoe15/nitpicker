@@ -1,10 +1,12 @@
 import type TypeScript from 'typescript';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
 import { ts, untypedExpression } from '../../typed/typescript-views.mts';
 import { DEFAULT_EXPORT } from '../../../../syntax/exported-components.mts';
 import { fileExports } from '../../../../syntax/module-facts.mts';
 import { readTextFile } from '../support/file-reads.mts';
-import { readStamped, scriptKindOf, type StampedCache } from '../support/typed-sources.mts';
+import type { StampedCache } from '../support/typed-sources.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
+import { scriptKindOf } from '../../../../modules/module-sources.mts';
 
 export type ImportedName = { readonly source: string; readonly name: string };
 export type CalleeShape =
@@ -28,16 +30,12 @@ export type ModuleFacts = {
 export type ResolvedValue =
   | { readonly kind: 'package'; readonly binding: ImportedName }
   | { readonly kind: 'value'; readonly facts: ModuleFacts; readonly shape: ValueShape };
-type Resolution = { readonly kind: string; readonly path?: string };
 type Lookup = {
   readonly facts: ModuleFacts;
   readonly name: string;
   readonly scope: 'local' | 'export';
 };
 type Step = { readonly next?: Lookup; readonly found?: ResolvedValue };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 
 const NAMESPACE_IMPORT = '*';
 const MAX_LOOKUPS = 8;

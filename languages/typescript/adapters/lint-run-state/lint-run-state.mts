@@ -1,10 +1,9 @@
 import path from 'node:path';
-import { shareSolverAnswers as untypedShareSolverAnswers } from '../../../../shared/logic/sync/decide-sync.mts';
+import { shareSolverAnswers } from '../../../../shared/logic/sync/decide-sync.mts';
 import {
   SOLVER_ANSWERS_ENVIRONMENT,
   answerStore,
 } from '../../../../shared/solver-answers/answer-store.mts';
-import type { AnswerStore } from '../../../../shared/logic/typed/solver-types.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
   ENGINE_FINDINGS_FILE,
@@ -14,8 +13,6 @@ import {
   SEEDED_TREE_VARIABLE,
   seedTreesFrom,
 } from '../../../../shared/project-files/seeded/seeded-trees.mts';
-
-const shareSolverAnswers: (store: AnswerStore) => void = untypedShareSolverAnswers;
 
 function environmentPath(environment: Environment, name: string): string | undefined {
   const value = environment[name];

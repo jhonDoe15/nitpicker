@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { variableOf } from '../caches/scope-names.mts';
 

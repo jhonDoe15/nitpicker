@@ -5,12 +5,9 @@ import type { Finding } from '../../adapters/static-checks/shared.mts';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { propertyName } from '../syntax/property-names.mts';
-import {
-  exceptionHint,
-  exceptionMatcher,
-  firstFileIn,
-  projectFilePaths,
-} from './typed/rule-views.mts';
+import { exceptionHint, exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { firstFileIn } from '../../../../shared/filesystem.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();

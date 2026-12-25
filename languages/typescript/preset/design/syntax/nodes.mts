@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { ts, chainOf, chainEnd, depthFirst, syntaxChildren } from './typed.mts';
+import { ts, chainOf, chainEnd, depthFirst } from './typed.mts';
+import { syntaxChildren } from '../../syntax/children.mts';
 
 type Node = TypeScript.Node;
 type Closure =

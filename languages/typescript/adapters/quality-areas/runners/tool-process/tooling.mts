@@ -1,13 +1,8 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
+import { toolNameForPath } from '../../../../../../core/tooling/tool-resolution.mts';
 import type { CruiseReport } from '../../../dependency-graph/project-dependency-graph.mts';
 import { loadProjectModules } from '../../../dependency-graph/shared-graph/project-modules.mts';
-import { existingRoots } from '../../../typed/checks/static-checks.mts';
-import {
-  spawnSyncWithOutputFile,
-  toolBinaryPath,
-  toolNameForPath,
-} from '../../../typed/tooling.mts';
+import { toolBinaryPath } from '../../../typed/tooling.mts';
 import type { Layout } from '../../../typed/head-policy.mts';
 import type { NodeToolResult } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
@@ -18,6 +13,8 @@ import { lstatSync } from 'node:fs';
 import { TOOL_RUN_CEILING_MS } from '../../../../../../shared/processes/deadlines.mts';
 import { describeProcessEnd } from '../../../../../../shared/processes/process-failure.mts';
 import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
+import { existingRoots } from '../../../../preset/layout.mts';
+import { spawnSyncWithOutputFile } from '../../../../../../core/tooling/output-file/output-file.mts';
 
 type NodeToolSpawn = {
   readonly options: QualityAreaOptions;
@@ -35,9 +32,6 @@ type NodeToolInvocation = NodeToolSpawn & {
 };
 
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
-const policyModulePath: (file: string) => string = checkoutModulePath;
-
-export const TRUSTED_TOOL_ROOT: string = PACKAGE_ROOT;
 
 export function runDependencyCruiser(
   options: QualityAreaOptions,
@@ -70,7 +64,7 @@ function nodeToolPaths(
   }: Pick<NodeToolSpawn, 'relativeToolPath' | 'absoluteToolPath'>,
 ): string[] {
   if (absoluteToolPath !== undefined) {
-    return [policyModulePath(absoluteToolPath)];
+    return [checkoutModulePath(absoluteToolPath)];
   }
   if (relativeToolPath === undefined) {
     return [];
@@ -123,7 +117,7 @@ export async function importPolicyModule(
   suffix = '',
 ): Promise<unknown> {
   const loaded: unknown = await import(
-    `${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}`
+    `${pathToFileURL(checkoutModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}`
   );
   return loaded;
 }

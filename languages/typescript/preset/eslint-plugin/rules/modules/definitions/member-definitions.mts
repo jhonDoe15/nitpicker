@@ -1,8 +1,8 @@
 import { containedValues } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { chainOf, depthFirst, isUndeclared } from '../../typed/node-views.mts';
-import { chainEnd } from '../../../../../../../shared/traversal.mts';
+import { isUndeclared } from '../../typed/node-views.mts';
+import { chainEnd, chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;

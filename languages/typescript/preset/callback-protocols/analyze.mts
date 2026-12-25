@@ -1,10 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
-import {
-  depthFirst,
-  projectFilesUnder,
-  syntaxChildren,
-} from '../architecture/typed/syntax-views.mts';
+import { depthFirst } from '../architecture/typed/syntax-views.mts';
 import type { Layout } from '../architecture/typed/boundary-types.mts';
 import { callbackProtocolContracts } from './contracts.mts';
 import type {
@@ -23,13 +19,13 @@ import {
   calleeName,
 } from './bindings.mts';
 import { accessPath, constructedTarget, optionProperties } from './bound-values.mts';
-import { defaultResolvedLayout as untypedDefaultLayout } from '../layout.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ts = typescriptApi();
-
-const defaultResolvedLayout: Layout = untypedDefaultLayout;
 
 type Report = (rule: string, node: TypeScript.Node, callee: string) => void;
 

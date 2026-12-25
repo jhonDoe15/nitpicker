@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant } from '../../analysis/constant-resolution.mts';
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { memberName, staticKey, type Context } from '../../security/security-values.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { constantList } from '../constant-arguments.mts';
 import { enclosingFunction } from '../kinds/per-call.mts';
 import { repeaterOf } from '../repeats/loops.mts';

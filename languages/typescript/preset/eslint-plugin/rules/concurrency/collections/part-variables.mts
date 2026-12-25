@@ -7,8 +7,9 @@ import {
 } from '../../analysis/constant-resolution.mts';
 import { annotationOf, functionAt } from '../../analysis/imported/source-modules.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, contains, nameOf } from '../../typed/node-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import { skipped } from '../io-origin.mts';
 import {
   calledName,
@@ -19,8 +20,6 @@ import {
 } from './fixed-collections.mts';
 
 type Part = { readonly parts: TSESTree.Node; readonly loop: TSESTree.Node };
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const { DefinitionType } = TSESLint.Scope;
 const PART_WORDS = new Set(['chunk', 'chunks', 'chunked', 'batch', 'batches']);
 const JOINING_WORDS = new Set(['merge', 'join', 'concat', 'combine', 'flatten', 'unchunk']);

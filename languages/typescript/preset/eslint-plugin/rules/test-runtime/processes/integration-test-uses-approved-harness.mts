@@ -1,6 +1,6 @@
 import { isInRootFolder } from '../../../../layout/source-root/root-paths.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { readLayout } from '../../typed/policy-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
 
 type Options = readonly [
   {

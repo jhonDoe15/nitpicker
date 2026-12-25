@@ -4,7 +4,8 @@ import {
   memberChain,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
-import { ancestorsOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;

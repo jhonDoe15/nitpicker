@@ -5,7 +5,8 @@ import { moduleReferences } from '../model/module-references.mts';
 import type { ModuleReference } from '../model/reference-types.mts';
 import { reachable } from '../graph/reachable.mts';
 import type { ProjectGraph } from '../typed/reuse-views.mts';
-import { declined, replaceEdit, verifyEdits } from '../typed/project-views.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 import type { FixContext, Project, ReplaceEdit } from '../typed/project-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 

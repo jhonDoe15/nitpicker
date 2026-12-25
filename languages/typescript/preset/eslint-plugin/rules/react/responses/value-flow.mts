@@ -1,11 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Variable } from '../../caches/scope-names.mts';
-import {
-  depthFirst,
-  nodeChildren,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import {
   isFunctionNode,
   isPropertyName,

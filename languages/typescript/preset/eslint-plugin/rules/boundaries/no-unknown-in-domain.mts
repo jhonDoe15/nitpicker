@@ -3,19 +3,13 @@ import type TypeScript from 'typescript';
 import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { librariesForFile } from '../../../libraries/file-libraries.mts';
 import { validationBehavior } from '../../../libraries/project-libraries.mts';
+import { jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import {
-  jsdocOptionSchema,
   unknownMemberTags,
   withJsdoc,
-  type JsdocOptions,
-} from '../typed/jsdoc-views.mts';
-import {
-  ancestorsOf,
-  nameOf,
-  outermostWrapper,
-  variableNamed,
-  type SourceCode,
-} from '../typed/node-views.mts';
+} from '../../../../../javascript/preset/documentation/jsdoc.mts';
+import { ancestorsOf, outermostWrapper, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { isParameterOwner } from './no-handwritten-boundary-guard.mts';

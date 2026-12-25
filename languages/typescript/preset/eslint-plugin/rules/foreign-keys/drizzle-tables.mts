@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKeyName } from '../analysis/static-shapes.mts';
 import { maybeValue, objectOf, propertiesOf } from '../persistence/orm-bindings.mts';
 import type { SourceCode } from '../typed/node-views.mts';
-import { initializer, libraryBinding, variableOf } from '../persistence/library-bindings.mts';
+import { libraryBinding } from '../persistence/library-bindings.mts';
+import { initializer, variableOf } from '../../../libraries/module-bindings.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 type Columns = (string | undefined)[];

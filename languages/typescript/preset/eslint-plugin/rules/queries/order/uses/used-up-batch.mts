@@ -12,7 +12,7 @@ import {
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { ancestorsOf } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { enclosingFunction } from '../../../typed/syntax-views.mts';
 import { chainSteps, nextStep, outermostCall, type Step } from '../../query-chains.mts';
 import { outerOf } from '../../result-uses.mts';

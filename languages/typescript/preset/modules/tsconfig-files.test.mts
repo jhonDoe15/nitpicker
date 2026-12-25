@@ -7,19 +7,12 @@ import {
   configFileNames,
   parsedTsconfig,
   projectRootFiles,
-  projectTsconfigs as untypedProjectTsconfigs,
+  projectTsconfigs,
   PROJECT_TSCONFIG,
-  tsconfigProblems as untypedTsconfigProblems,
+  tsconfigProblems,
 } from './tsconfig-files.mts';
 
 type Files = Readonly<Record<string, string>>;
-
-const projectTsconfigs: (
-  projectRoot: string,
-  files: readonly string[],
-  isHidden?: (file: string) => boolean,
-) => string[] = untypedProjectTsconfigs;
-const tsconfigProblems: (configFile: string) => string[] = untypedTsconfigProblems;
 
 const { temporaryRoot } = useGitFixtures();
 

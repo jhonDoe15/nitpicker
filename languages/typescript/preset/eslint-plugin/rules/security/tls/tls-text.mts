@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { callName, isTypeWrapper, memberName } from '../security-values.mts';
 
 const ENV_TEXT = /NODE_TLS_REJECT_UNAUTHORIZED=0/u;

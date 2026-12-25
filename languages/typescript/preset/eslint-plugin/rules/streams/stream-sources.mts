@@ -1,7 +1,9 @@
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
-import { chainOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { memberName } from '../analysis/test-code-analysis.mts';
 
 const { DefinitionType } = TSESLint.Scope;

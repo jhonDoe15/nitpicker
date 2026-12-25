@@ -1,10 +1,9 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { storyGlobs } from '../../eslint-config/scope-support.mts';
-import { globMatcher as untypedGlobMatcher } from '../../layout.mts';
+import { globMatcher } from '../../layout.mts';
 
 const NON_PRODUCTION_FOLDERS = new Set(['__mocks__', '__fixtures__', 'fixtures', 'stories']);
-const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 const STORY_FILES = storyGlobs.map(globMatcher);
 
 export function nonProductionFolders(): string[] {

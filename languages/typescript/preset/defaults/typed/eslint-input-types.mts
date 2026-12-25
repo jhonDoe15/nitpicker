@@ -37,7 +37,7 @@ export type ParserOptions = {
   readonly tsconfigRootDir: string;
 };
 
-export type SecurityFacts = { readonly browser: boolean };
+type SecurityFacts = { readonly browser: boolean };
 
 export type PresetPolicy = {
   readonly react: Readonly<Record<string, unknown>>;

@@ -3,9 +3,7 @@ import { findVariable, soleDefinition } from '../../analysis/constant-resolution
 import type { Context } from '../../security/security-values.mts';
 import { unwrapAwait } from '../../typed/node-views.mts';
 import { calleeName, TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 
 const MANY_PARTS = new Set(['chunks', 'chunked', 'batches', 'batched']);
 const PART_WORDS = new Set([...MANY_PARTS, 'chunk', 'batch']);

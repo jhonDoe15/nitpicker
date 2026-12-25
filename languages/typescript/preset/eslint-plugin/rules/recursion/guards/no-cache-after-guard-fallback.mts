@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { descendants, fileCalls, isRecursive, type FileFunction } from '../graph/file-calls.mts';
 import { keyedUses, type GuardUse } from './guard-uses.mts';
 

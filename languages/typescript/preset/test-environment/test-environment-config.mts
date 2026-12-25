@@ -4,7 +4,7 @@ import type { EnvironmentScope, Environments } from './typed/environment-types.m
 import {
   TEST_ENVIRONMENTS_VARIABLE,
   TEST_ENVIRONMENT_RULE,
-  isDomEnvironment as untypedIsDomEnvironment,
+  isDomEnvironment,
 } from './files/environments.mts';
 import { nitpickerRules } from '../eslint-config/registry/policy-plugins.mts';
 
@@ -32,8 +32,6 @@ type BlockContext = {
   readonly runner: string | undefined;
   readonly globalDom: string | undefined;
 };
-
-const isDomEnvironment: (environment: string | undefined) => boolean = untypedIsDomEnvironment;
 
 const UNKNOWN: Environments = { environment: undefined, scopes: [] };
 

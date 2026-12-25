@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { withHeadCheckoutFacts, resolveHeadPolicy } from './test-support/engine-views.mts';
+import { withHeadCheckoutFacts, resolveHeadPolicy } from '../../preset/head-policy.mts';
 import {
   headPolicyFor,
   lintLayered,

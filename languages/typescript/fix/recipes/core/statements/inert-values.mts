@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../shared/traversal.mts';
 
 const LEAVES = new Set<string>([
   AST_NODE_TYPES.Literal,
@@ -11,9 +11,6 @@ const LEAVES = new Set<string>([
 ]);
 
 type Parts = readonly TSESTree.Node[] | undefined;
-
-const expandsFully: (root: TSESTree.Node, children: (node: TSESTree.Node) => Parts) => boolean =
-  untypedExpandsFully;
 
 function propertyValue(property: TSESTree.ObjectLiteralElement): Parts {
   if (property.type !== AST_NODE_TYPES.Property || property.computed) {

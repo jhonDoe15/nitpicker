@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { depthFirst, syntaxChildren, ts } from '../syntax/typed.mts';
+import { depthFirst, ts } from '../syntax/typed.mts';
+import { syntaxChildren } from '../../syntax/children.mts';
 import type { OwnedFile, State, TypeEntry, TypeFact, TypeKind } from '../design-types.mts';
 import { isFunctionValue } from '../syntax/function-values.mts';
 import { heritageClausesOf, lineOf } from '../syntax/nodes.mts';

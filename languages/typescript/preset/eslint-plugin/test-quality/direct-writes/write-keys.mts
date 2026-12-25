@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, type SourceCode } from '../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { memberKeyOf } from '../../rules/typed/syntax-views.mts';
 import {
   COOKIE_KEY,

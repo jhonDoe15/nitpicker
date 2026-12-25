@@ -1,4 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { memoized } from '../../../../shared/values/caching/memoized.mts';
 import {
   FEATURES_FOLDER,
@@ -10,8 +10,6 @@ import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from '../layout/test-name
 import { perLayout, perPolicy } from '../head-policy.mts';
 import type { LayoutFeatures, TestPathLayout } from './typed/rule-types.mts';
 import type { RoleLayout } from '../../../../shared/rules/features/typed/role-types.mts';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 export function layoutFeaturesFor(sourceRoots: readonly string[]): LayoutFeatures {
   const sourceRoot = rootPattern(sourceRoots);

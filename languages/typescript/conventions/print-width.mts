@@ -1,11 +1,10 @@
-import { indentOf as untypedIndentOf } from '../../../shared/conventions/lines.mts';
+import { indentOf } from '../../../shared/conventions/lines.mts';
 import {
   largest as untypedLargest,
   smallest as untypedSmallest,
 } from '../../../shared/lists/items.mjs';
 import { textOf } from '../../../shared/values/readers.mts';
 
-const indentOf: (line: string) => number = untypedIndentOf;
 const largest: (values: readonly number[]) => number = untypedLargest;
 const smallest: (values: readonly number[]) => number = untypedSmallest;
 

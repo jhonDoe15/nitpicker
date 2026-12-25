@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { calleeNameOf, descendantsOf, hookName, isFunctionNode } from '../react-effects.mts';
 import { usesReactCompiler } from '../support/package-facts.mts';
 import { isLatched } from './effect-latch.mts';
