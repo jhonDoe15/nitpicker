@@ -39,25 +39,3 @@ pub fn modules_in_use<'a>(view: &View<'a>) -> HashSet<&'a str> {
     }
     found
 }
-
-pub struct Calls<'a>(HashSet<(&'a str, &'a str)>);
-
-impl<'a> Calls<'a> {
-    pub fn of(view: &'a View, wanted: HashSet<&str>) -> Calls<'a> {
-        let names = &view.index.names;
-        let mut found = HashSet::new();
-        for reference in view.index.modules.values().flat_map(|module| &module.references) {
-            let Some((owner, member)) = names.text(reference.target).split_once('#') else { continue };
-            let name = member.split('(').next().unwrap_or(member);
-            let from = outermost(names.text(reference.from));
-            if wanted.contains(name) && outermost(owner) != from {
-                found.insert((from, name));
-            }
-        }
-        Calls(found)
-    }
-
-    pub fn to_another_type(&self, from: &str, method: &str) -> bool {
-        self.0.contains(&(from, method))
-    }
-}

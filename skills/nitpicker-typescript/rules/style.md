@@ -11,7 +11,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `regex.exec(s)?.[0]` in one expression or a strict `!== null` check. Narrow with checks, and
   don't add `??`, `?.` or checks the types already rule out. Indexing (`list[0]`, `record[key]`)
   may be `undefined`: check the value you got.
-- `===` only. Early returns, no `else` after `return`, no nested ternaries, exhaustive `switch`
+- `===` only. Early returns, no `else` after a branch that always leaves (report-only after `throw`,
+  `continue` and `break`), no nested ternaries, exhaustive `switch`
   over unions, with no `default`. When you add a member to a union or an enum, add its case to every `switch` over it
   (`repository-hygiene/new-member-hits-default`, report-only).
 - A branch that handles a null or `undefined` value either leaves or is the whole story

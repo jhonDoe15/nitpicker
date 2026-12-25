@@ -1,0 +1,69 @@
+{
+  "id": "nested-ternary-java",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "gson",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "commons-lang",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6aa53fa671ff",
+          "rule": "NestedTernary",
+          "file": "src/main/java/org/apache/commons/lang3/ClassUtils.java",
+          "line": 912,
+          "message": "Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.",
+          "verdict": "true"
+        },
+        {
+          "key": "f3c1a84b3fe2",
+          "rule": "NestedTernary",
+          "file": "src/main/java/org/apache/commons/lang3/SystemProperties.java",
+          "line": 1978,
+          "message": "Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.",
+          "verdict": "true"
+        },
+        {
+          "key": "6f28b38139d3",
+          "rule": "NestedTernary",
+          "file": "src/main/java/org/apache/commons/lang3/SystemProperties.java",
+          "line": 3750,
+          "message": "Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
