@@ -1,5 +1,6 @@
-use crate::rust::rules::per_item::graph::called;
+use crate::rust::rules::methods::called;
 use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::pattern;
 use crate::rust::rules::support::{View, arguments, bound, callee, calls, reads, receiver};
 
 const BUILDS: &[&str] =
@@ -92,8 +93,7 @@ pub fn stops_early(view: &View, around: u32) -> bool {
 }
 
 fn item_names(view: &View, around: u32) -> Vec<String> {
-    let pattern = view.field(around, "pattern").or_else(|| view.field(around, "parameters"));
-    pattern.map(|pattern| bound(view, pattern)).unwrap_or_default()
+    pattern(view, around).map(|pattern| bound(view, pattern)).unwrap_or_default()
 }
 
 fn reads_outside(view: &View, node: u32, except: u32, item: &str) -> bool {
@@ -134,7 +134,15 @@ fn new_ids(view: &View, around: u32, call: u32) -> Vec<u32> {
     view.below(around).filter(named).collect()
 }
 
+fn reads_the_last_id(view: &View, around: u32) -> bool {
+    view.below(around).any(|node| view.kind(node) == "field_identifier" && view.text(node) == "last_insert_id")
+        && calls(view, around).into_iter().all(|call| callee(view, call) != Some("last_insert_id"))
+}
+
 pub fn keeps_new_id(view: &View, around: u32, call: u32) -> bool {
+    if reads_the_last_id(view, around) {
+        return true;
+    }
     let items = item_names(view, around);
     new_ids(view, around, call).into_iter().any(|used| holds_both(view, around, used, &items))
 }

@@ -1,16 +1,9 @@
 use crate::rust::rules::per_item::batch::around::record::saves_itself;
 use crate::rust::rules::per_item::queries::{connection, library};
-use crate::rust::rules::per_item::shape::{chain, few};
+use crate::rust::rules::per_item::shape::{chain, few, walked};
 use crate::rust::rules::support::{Origin, View, arguments, callee, calls, origin, receiver};
 
 const TEXT: &[&str] = &["split", "split_whitespace", "chars", "bytes"];
-
-fn walked(view: &View, around: u32) -> Option<u32> {
-    if view.kind(around) == "for_expression" {
-        return view.field(around, "value");
-    }
-    view.parent(around).and_then(|list| view.parent(list)).and_then(|call| receiver(view, call))
-}
 
 fn loaded(view: &View, link: u32) -> bool {
     match view.kind(link) {

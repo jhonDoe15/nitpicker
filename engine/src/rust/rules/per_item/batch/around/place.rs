@@ -1,8 +1,10 @@
 use crate::rust::rules::crates::model_of;
+use crate::rust::rules::methods;
 use crate::rust::rules::per_item::batch::{varies, within};
 use crate::rust::rules::per_item::graph::called;
-use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::deferred::in_package;
+use crate::rust::rules::per_item::shape::walked;
 use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
 
 const ONE_OFF: &[&str] = &[
@@ -66,13 +68,8 @@ fn within_crate(view: &View) -> Vec<String> {
 
 pub fn one_off(view: &View, node: u32) -> bool {
     let function = outer_function(view, node).and_then(|function| view.field(function, "name"));
-    let walked = match view.kind(node) {
-        "for_expression" => view.field(node, "value"),
-        "closure_expression" => {
-            view.parent(node).and_then(|list| view.parent(list)).and_then(|call| receiver(view, call))
-        }
-        _ => None,
-    };
+    let passes = ["for_expression", "while_expression", "closure_expression"];
+    let walked = passes.contains(&view.kind(node)).then(|| walked(view, node)).flatten();
     let named = within_crate(view).iter().any(|part| any_word(part, ONE_OFF) || any_word(part, FOR_TESTS));
     named
         || function.is_some_and(|name| {
@@ -91,7 +88,9 @@ fn only_sqlite(view: &View, library: &str) -> bool {
 
 pub fn embedded(view: &View) -> bool {
     let named = |text: &str| text.to_ascii_lowercase().contains("sqlite");
-    named(&view.file.path) || named(&view.file.text) || only_sqlite(view, "sqlx") || only_sqlite(view, "diesel")
+    named(&view.file.path)
+        || named(&view.file.text)
+        || ["sqlx", "diesel", "sea-orm"].iter().any(|library| only_sqlite(view, library))
 }
 
 pub fn passed_on(view: &View, call: u32) -> bool {
@@ -134,6 +133,11 @@ fn awaited(view: &View, node: u32) -> Option<u32> {
     Some(at)
 }
 
+fn boxed(view: &View, call: u32) -> u32 {
+    let pins = view.field(call, "function").is_some_and(|function| view.text(function).ends_with("Box::pin"));
+    arguments(view, call).first().copied().filter(|_| pins).unwrap_or(call)
+}
+
 fn given_the_same(view: &View, scope: u32, call: u32, other: u32) -> bool {
     let names = |node: u32| -> Vec<&str> {
         let given = arguments(view, node).into_iter().filter(|argument| !varies(view, scope, *argument));
@@ -155,16 +159,19 @@ fn blocking_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
 
 pub fn other_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
     let mut found = blocking_work(view, scope, call);
-    for node in view.below(scope).filter(|node| view.kind(*node) == "await_expression") {
+    let pulls = view.field(scope, "condition");
+    let body = |node: &u32| pulls.is_none_or(|pulls| !within(view, pulls, *node));
+    for node in view.below(scope).filter(|node| view.kind(*node) == "await_expression").filter(body) {
         let Some(other) = awaited(view, node) else {
             found.push(None);
             continue;
         };
+        let other = boxed(view, other);
         let itself = within(view, other, call) || within(view, call, node);
         let opens = callee(view, other).is_some_and(|name| OPENS.contains(&name));
         let queries = view.kind(other) == "call_expression" && (opens || library(view, other).is_some());
         if !itself && !queries {
-            found.push((view.kind(other) == "call_expression").then(|| called(view, other)).flatten());
+            found.push((view.kind(other) == "call_expression").then(|| methods::called(view, other)).flatten());
         }
     }
     found

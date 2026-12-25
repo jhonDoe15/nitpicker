@@ -2,16 +2,23 @@
 
 ## Query per item, Rust (`engine/src/rust/rules/per_item/`)
 
-`no-io-in-loop` (`io.rs`, `batch/`) reports a sqlx, diesel, tokio-postgres or postgres query run once per item of a
-`for` loop or iterator closure, only when one statement could do the same for all items. The query is in the loop or
-in a project function whose only work is that query and that gets the item.
+`no-io-in-loop` (`io/`, `batch/`) reports a sqlx, diesel, tokio-postgres, postgres, sea-orm or Redis query run once
+per item, only when one statement could do the same for all items. Items are walked by a `for` loop, an iterator
+closure, a stream (`stream::iter(ids).then(..)`, `.buffered(8)`), or a `while let` that takes the next value of an
+iterator or the next row of a query. The query is in the loop, or in a project function or method whose only work is
+that query and that gets the item.
 
-- **Statements** (`batch/sql.rs`, `batch/table.rs`): a lookup or a delete whose condition compares a column with `=`,
+- **Functions that only pass the call on** (`io/relay.rs`), such as a service method that calls a repository, are
+  followed up to four calls deep.
+- **A tree read one node at a time** (`io/tree.rs`): a function that reads the children of a node and calls itself for
+  each child is reported at its query, since one query per level would do.
+
+- **Statements** (`batch/statements/`): a lookup or a delete whose condition compares a column with `=`,
   an insert of one row, and an update by key that writes constants. Not a condition with a range, `LIKE`, `!=`, `NOT`,
   a list or a text search, an update with a value per item or that adds to a column, any diesel update or
   `do_update`, `clock_timestamp()` inserts, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
   checkpoint, watermark, offset or progress, an insert into a roles table, and SQL that differs per item, such as its
-  table.
+  table. For sea-orm a `find_by_id` and a `find` with one `eq` on a column (`is_in`), for Redis a `get` (`mget`).
 - **The list** (`batch/around/data.rs`) must be data: a parameter or a field of one, an awaited or queried value, or a
   list of `self` in a method that takes `self` or inserts a field of `self`. A constant, a fixed or capped list, a
   number range, chunks, split text, a call of unknown size, a parameter every caller writes out, `while` and `loop` are left.
@@ -21,11 +28,36 @@ in a project function whose only work is that query and that gets the item.
   pass uses what the previous one fetched, reads a table the loop writes, or changes or inserts into one twice; when a
   new id is used further; when it picks one item or stops early; when a failed write is handled per item; and when a
   write records what was sent. A write under another condition is reported. So is a lookup that asks elsewhere on a miss.
+- **A skipped item.** A write is left when an earlier call for the same item can fail and then skips it
+  (`if let Err(e) = store.delete(id).await { continue; }`), and so is a sea-orm insert whose `last_insert_id` is read.
 - **Names.** A path, function or list named after set-up work (`migrate`, `seed`, `config`, `schema`, `table`, `args`,
   `lock` and others in `ONE_OFF`), a function named as a per-row fallback, and lists of owners, admins or roles are
   left. So is every file that mentions SQLite, where a query is no round trip, and a function declared twice.
 
 HTTP requests are not reported: a batch endpoint does not show in the code.
+
+## Methods on another value, Rust (`engine/src/rust/rules/methods/`)
+
+`users.by_id(id)` names no function, so the rules ask this folder which project method it runs. `no-io-in-loop`,
+`no-regex-compiled-per-call`, `no-repeated-keyed-scan`, `no-unbuffered-file-io` and `no-http-client-per-call` use it.
+
+- `called` (`chain.rs`) writes down, while one file is read, what is known about the receiver as text: a type or the
+  result of a function, then fields, methods and an opened `Option` or `Result`. A call that names its function gives
+  the same path as before.
+- `Facts` (`facts.rs`) are the fields, return types, methods, traits and implementations of one file, without tests.
+- `Index` (`index.rs`) resolves the text once every file is read. References, `Arc`, `Rc`, `Box`, actix `Data` and
+  axum `State` and `Extension` are looked through. A trait object or a generic with a trait bound gives the method
+  only when the project has exactly one implementation.
+- There is no answer when a step is unknown, when two methods have the same name on the type, or when the method is
+  not declared on the type itself, which covers a project `Deref`.
+
+`no-repeated-keyed-scan` uses it for a function or method that searches a list by a key it is given
+(`loops/keyed_scan/searched.rs`): reported at the search when a loop calls it with a key from each item while the list
+stays the same. The key must be required for a match (`a == key && ..`), not one of several ways to match. Left alone:
+an array of fixed size, a list the loop changes, a `&mut` list parameter, and a caller that walks one value or a few
+written-out items.
+
+`no-http-client-per-call` still leaves a method that takes `self` by value, also when it is followed this way.
 
 ## Network calls without a time limit, Rust (`engine/src/rust/rules/timeouts/`)
 

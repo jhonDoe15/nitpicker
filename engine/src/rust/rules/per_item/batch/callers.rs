@@ -1,5 +1,5 @@
 use crate::rust::rules::per_item::graph::called;
-use crate::rust::rules::per_item::shape::chain;
+use crate::rust::rules::per_item::shape::{chain, walked};
 use crate::rust::rules::support::{View, arguments, callee, declaration, outer_function, receiver};
 
 #[derive(Clone)]
@@ -30,11 +30,7 @@ pub fn given(view: &View, call: u32) -> Option<Given> {
 }
 
 pub fn walked_parameter(view: &View, around: u32, call: u32) -> Option<Parameter> {
-    let walked = match view.kind(around) {
-        "for_expression" => view.field(around, "value"),
-        _ => view.parent(around).and_then(|list| view.parent(list)).and_then(|call| receiver(view, call)),
-    }?;
-    let base = *chain(view, walked).last()?;
+    let base = *chain(view, walked(view, around)?).last()?;
     let held = declaration(view, base, view.text(base)).filter(|held| view.kind(*held) == "parameter")?;
     let function = outer_function(view, call)?;
     let list = view.field(function, "parameters")?;

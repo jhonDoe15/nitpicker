@@ -10,18 +10,19 @@ use crate::rust::rules::support::{View, arguments, bound, calls, outer_function}
 #[derive(Clone)]
 pub struct Helper {
     pub statement: Statement,
+    pub library: Library,
     pub site: Site,
     pub keys: Vec<usize>,
     pub reads: Option<String>,
     pub writes: Option<String>,
 }
 
-fn parameters(view: &View, function: u32) -> Vec<u32> {
+pub fn parameters(view: &View, function: u32) -> Vec<u32> {
     let list = view.field(function, "parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
     list.into_iter().filter(|parameter| view.kind(*parameter) == "parameter").collect()
 }
 
-fn reads_parameter(view: &View, call: u32, library: Library, parameter: u32) -> bool {
+pub fn reads_parameter(view: &View, call: u32, library: Library, parameter: u32) -> bool {
     let names = view.field(parameter, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default();
     super::inputs(view, call, library).into_iter().any(|read| names.iter().any(|name| name == view.text(read)))
 }
@@ -44,7 +45,7 @@ pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
         .map(|(at, _)| at)
         .collect();
     let (reads, writes) = (read_table(view, call), written_table(view, call));
-    (!keys.is_empty()).then(|| Helper { statement, site: Site::of(view, call), keys, reads, writes })
+    (!keys.is_empty()).then(|| Helper { statement, library, site: Site::of(view, call), keys, reads, writes })
 }
 
 pub fn varying_arguments(view: &View, around: u32, call: u32) -> Vec<usize> {

@@ -1,3 +1,4 @@
+mod methods;
 mod quiet;
 mod reported;
 mod review;
