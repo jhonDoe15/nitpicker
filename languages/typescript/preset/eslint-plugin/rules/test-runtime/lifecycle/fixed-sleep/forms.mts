@@ -184,6 +184,18 @@ export function fakesTimers(program: TSESTree.Program): boolean {
   return descendantsOf(program).some(fakesTimer);
 }
 
+function coversTimeouts(method: TSESTree.Node): boolean {
+  const call = method.parent?.type === AST_NODE_TYPES.CallExpression ? method.parent : undefined;
+  const listed = (call === undefined ? [] : descendantsOf(call))
+    .flatMap((node) => (node.type === AST_NODE_TYPES.ArrayExpression ? node.elements : []))
+    .flatMap((element) =>
+      element?.type === AST_NODE_TYPES.Literal && typeof element.value === 'string'
+        ? [element.value]
+        : [],
+    );
+  return listed.length === 0 || listed.includes('setTimeout');
+}
+
 function fakesTimer(node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
@@ -193,7 +205,8 @@ function fakesTimer(node: TSESTree.Node): boolean {
     return ['FakeTimers', 'fakeTimers'].includes(nameOf(node.object) ?? '');
   }
   const enabled = name === 'enable' && node.object.type === AST_NODE_TYPES.MemberExpression;
-  return name === 'useFakeTimers' || (enabled && memberName(node.object) === 'timers');
+  const faked = name === 'useFakeTimers' || (enabled && memberName(node.object) === 'timers');
+  return faked && coversTimeouts(node);
 }
 
 function resolvesWithValue(timer: TSESTree.NewExpression): boolean {

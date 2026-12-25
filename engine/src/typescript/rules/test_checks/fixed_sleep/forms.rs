@@ -124,13 +124,26 @@ fn checks_in_a_timer(call: Node) -> bool {
 }
 
 /// `vi.useFakeTimers()`, `FakeTimers.install()` of sinon or `mock.timers.enable()` of `node:test`.
+/// Whether the call fakes `setTimeout`: it does, unless it lists what it fakes without it, as `apis: ['Date']`.
+fn covers_timeouts(method: Node) -> bool {
+    let call = method.parent().filter(|parent| parent.is("CallExpression"));
+    let listed: Vec<_> = call
+        .into_iter()
+        .flat_map(|call| call.descendants())
+        .filter(|node| node.is("ArrayExpression"))
+        .flat_map(|array| array.nodes("elements"))
+        .filter_map(|element| element.text("value"))
+        .collect();
+    listed.is_empty() || listed.iter().any(|name| name == "setTimeout")
+}
+
 pub fn fakes_timers(view: &View) -> bool {
     view.nodes().filter(|node| node.is("MemberExpression")).any(|node| {
         let object = node.node("object");
         match property_name(Some(node)).as_deref() {
-            Some("useFakeTimers") => true,
+            Some("useFakeTimers") => covers_timeouts(node),
             Some("install") => is_identifier_in(object, &["FakeTimers", "fakeTimers"]),
-            Some("enable") => property_name(object).as_deref() == Some("timers"),
+            Some("enable") => property_name(object).as_deref() == Some("timers") && covers_timeouts(node),
             _ => false,
         }
     })

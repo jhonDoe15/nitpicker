@@ -28,3 +28,9 @@ it('delays by name', async () => {
   await fake.sleep(10);
   expect(queue.size()).toBe(1);
 });
+
+it('fakes only the date', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  await clock.delayMs(10); // sleeps
+  expect(queue.size()).toBe(1);
+});
