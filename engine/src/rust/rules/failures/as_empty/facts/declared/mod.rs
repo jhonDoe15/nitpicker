@@ -1,9 +1,12 @@
+mod saving;
+
 use super::unique::made_tables;
 use super::{Declared, Key};
 use crate::rust::rules::failures::as_empty::calls::store_of;
 use crate::rust::rules::failures::as_empty::harms::is_harmless;
 use crate::rust::rules::per_item::graph::declared;
 use crate::rust::rules::support::{View, callee};
+use saving::only_inserts;
 
 const HELD: &[&str] = &["read", "lock", "write"];
 const FAILS: &[&str] = &["query_row", "first", "load", "map_err"];
@@ -41,24 +44,20 @@ fn is_of_a_trait(view: &View, function: u32) -> bool {
     holder.is_some_and(|holder| view.kind(holder) == "trait_item" || view.field(holder, "trait").is_some())
 }
 
-fn keeps_other_rows(text: &str) -> bool {
-    let bare: String = text.split(|letter: char| letter.is_whitespace() || letter == '"').collect();
-    bare.contains("onconflict(id)") || !is_harmless(text) && !text.contains("update ")
-}
-
 pub fn declaration_of(view: &View, function: u32) -> Option<Declared> {
     let gives = view.field(function, "return_type").map_or("", |ty| view.text(ty));
     let body = view.field(function, "body");
     let text = body.map_or("", |body| view.text(body));
     let lower = text.to_ascii_lowercase();
     let on_files = ON_FILES.iter().any(|sign| text.contains(sign)) && !text.contains("query");
+    let makes = made_tables(text);
     Some(Declared {
         key: key_of(view, function)?,
         gives_result: gives.contains("Result"),
         is_of_a_trait: is_of_a_trait(view, function),
         cannot_fail: body.is_some_and(|body| on_files || !may_fail(view, body)),
-        makes: made_tables(text),
-        keeps_other_rows: keeps_other_rows(&lower),
+        only_inserts: !makes.is_empty() && body.is_some_and(|body| only_inserts(view, body)),
+        makes,
         allows_duplicates: is_harmless(text) || REFUSED.iter().any(|sign| lower.contains(sign)),
     })
 }

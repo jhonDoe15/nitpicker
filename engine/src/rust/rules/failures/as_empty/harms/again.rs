@@ -1,6 +1,7 @@
 use super::Judge;
 use crate::rust::rules::failures::as_empty::calls::fate::{Fate, knows_duplicates};
 use crate::rust::rules::failures::as_empty::calls::{Called, Relation};
+use crate::rust::rules::failures::as_empty::facts::unique::parts;
 use crate::rust::rules::failures::as_empty::walk::state::{Event, Ran};
 use crate::wording::things::things;
 use crate::wording::verbs::Act;
@@ -45,6 +46,14 @@ pub fn is_harmless(text: &str) -> bool {
 
 fn sends(called: &Called) -> bool {
     !called.is_query() && SENDING.contains(&called.first_word().as_str()) && called.name != "post"
+}
+
+fn listed<'a>(given: &'a str) -> Vec<&'a str> {
+    let open = given.trim_start_matches("rusqlite::").trim_start_matches("params!");
+    let inner = open.strip_prefix(['[', '(', '{']).and_then(|rest| rest.strip_suffix([']', ')', '}']));
+    let Some(inner) = inner else { return vec![given] };
+    let plain = |part: &'a str| part.trim_start_matches(['&', '*']).trim_end_matches(".clone()");
+    parts(inner).into_iter().map(plain).filter(|part| !part.is_empty()).collect()
 }
 
 impl Judge<'_, '_> {
@@ -140,7 +149,8 @@ impl Judge<'_, '_> {
         let bare = |sql: &str| sql.split_whitespace().collect::<String>().to_ascii_lowercase();
         let is_by_id = bare(read).contains("whereid=");
         let gives_id = bare(made).split_once('(').is_some_and(|(_, columns)| columns.starts_with("id,"));
-        is_by_id && gives_id && self.read.given.iter().any(|given| called.given[1..].contains(given))
+        let made: Vec<&str> = called.given.iter().skip(1).flat_map(|given| listed(given)).collect();
+        is_by_id && gives_id && self.read.given.iter().flat_map(|given| listed(given)).any(|one| made.contains(&one))
     }
 
     fn statement(&self, call: u32) -> String {

@@ -131,3 +131,45 @@ pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
 }
 @@ 1.sql
 CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);
+== rusqlite, a row is made under the id that was asked for
+## rusqlite = "0.31"
+pub fn copy(conn: &Connection, shelf: &Shelf) -> Result<(), Error> {
+    let known = conn.query_row("SELECT 1 FROM shelves WHERE id = ?", rusqlite::params![shelf.id], |_| Ok(())).is_ok();
+    if known {
+        return Ok(());
+    }
+    conn.execute("INSERT INTO shelves (id, title) VALUES (?1, ?2)", rusqlite::params![&shelf.id, shelf.title])?;
+    Ok(())
+}
+pub fn open(conn: &Connection, shelf_id: i64, title: &str) -> Result<(), Error> {
+    if conn.query_row("SELECT 1 FROM shelves WHERE id = ?", [shelf_id], |_| Ok(())).is_ok() {
+        return Ok(());
+    }
+    conn.execute("INSERT INTO shelves (id, title) VALUES (?1, ?2)", (shelf_id, title))?;
+    Ok(())
+}
+== a storing helper only inserts, in a transaction, and the login is unique
+pub async fn get_member_by_login(pool: &PgPool, login: &str) -> Result<Option<Member>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM members WHERE login = $1").bind(login).fetch_optional(pool).await?)
+}
+pub async fn store_member(pool: &PgPool, member: &Member) -> Result<(), Error> {
+    let mut held = pool.acquire().await?;
+    let extra = serde_json::to_string(&member.extra)?;
+    sqlx::query("INSERT INTO members (id, login, extra, updated_at) VALUES ($1, $2, $3, now())")
+        .bind(member.id)
+        .bind(&member.login)
+        .bind(extra)
+        .execute(&mut *held)
+        .await
+        .map_err(|error| Error::Failed(format!("cannot store: {error}")))?;
+    Ok(())
+}
+pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
+    if get_member_by_login(pool, login).await.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    let member = Member { id: Uuid::new_v4(), login: login.to_string() };
+    store_member(pool, &member).await
+}
+@@ 1.sql
+CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);

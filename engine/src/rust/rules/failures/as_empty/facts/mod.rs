@@ -70,7 +70,7 @@ pub struct Declared {
     pub is_of_a_trait: bool,
     pub cannot_fail: bool,
     pub allows_duplicates: bool,
-    pub keeps_other_rows: bool,
+    pub only_inserts: bool,
     pub makes: Vec<String>,
 }
 

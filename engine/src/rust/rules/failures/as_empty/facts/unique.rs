@@ -31,12 +31,12 @@ fn columns(text: &str) -> Option<Vec<String>> {
     (!inner.contains('(')).then(|| inner.split(',').map(|column| name_of(column.trim())).collect())
 }
 
-fn parts(body: &str) -> Vec<&str> {
+pub fn parts(body: &str) -> Vec<&str> {
     let (mut depth, mut start, mut found) = (0_i32, 0, Vec::new());
     for (at, letter) in body.char_indices() {
         match letter {
-            '(' => depth += 1,
-            ')' => depth -= 1,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
             ',' if depth == 0 => {
                 found.push(body[start..at].trim());
                 start = at + 1;

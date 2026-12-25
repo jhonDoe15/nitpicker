@@ -62,7 +62,7 @@ impl<'a> Known<'a> {
         let tables: Vec<String> = wrong.table.iter().cloned().chain(made).collect();
         let may_be_refused = match wrong.harm {
             Harm::Again => true,
-            Harm::Replaced => !targets.is_empty() && targets.iter().all(|one| one.keeps_other_rows),
+            Harm::Replaced => !targets.is_empty() && targets.iter().all(|one| one.only_inserts),
             Harm::Skipped { .. } => false,
         };
         may_be_refused && self.unique.borrow_mut().refuse(file, &tables, &drop.asked)

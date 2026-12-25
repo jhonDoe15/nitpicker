@@ -18,6 +18,11 @@ fn shapes_of_public_code_that_do_no_harm_are_silent() {
 }
 
 #[test]
+fn a_helper_that_does_more_than_insert_still_replaces_what_is_stored() {
+    check(rule, "read-found-saved", include_str!("cases/found/saved.txt"));
+}
+
+#[test]
 fn an_insert_that_the_database_refuses_is_silent() {
     check_silent(rule, "read-found-refused", include_str!("cases/found/refused.txt"));
 }

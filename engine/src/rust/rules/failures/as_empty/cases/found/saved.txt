@@ -1,0 +1,108 @@
+== a saving helper updates the row through Diesel first, and the name is unique
+## diesel = { version = "2", features = ["postgres"] }
+## diesel-async = "0.5"
+pub async fn get_theme(db: &mut Conn, title: &str) -> Result<Theme, Error> {
+    Ok(themes::table.filter(themes::title.eq(title)).first(db).await?)
+}
+pub async fn save_theme(db: &mut Conn, title: &str, theme: &Theme) -> Result<(), Error> {
+    let changed = diesel::update(themes::table.filter(themes::title.eq(title))).set(theme).execute(db).await?;
+    if changed == 0 {
+        diesel::insert_into(themes::table).values(theme).execute(db).await?;
+    }
+    Ok(())
+}
+pub async fn tint(db: &mut Conn, title: &str, tone: &str) -> Result<(), Error> {
+    let mut theme = get_theme(db, title).await.unwrap_or_default(); //~
+    theme.tone = tone.to_string();
+    save_theme(db, title, &theme).await
+}
+@@ 1.sql
+CREATE TABLE themes (id INT PRIMARY KEY, title TEXT UNIQUE, tone TEXT);
+== a saving helper updates the row through a SeaORM model
+## sea-orm = "1"
+pub async fn get_theme(db: &Db, title: &str) -> Result<theme::Model, DbErr> {
+    theme::Entity::find().filter(theme::Column::Title.eq(title)).one(db).await?.ok_or(DbErr::Missing)
+}
+pub async fn save_theme(db: &Db, title: &str, tones: Tones) -> Result<(), DbErr> {
+    match theme::Entity::find().filter(theme::Column::Title.eq(title)).one(db).await? {
+        Some(row) => {
+            let mut row: theme::ActiveModel = row.into();
+            row.tones = Set(tones);
+            row.update(db).await?;
+        }
+        None => {
+            theme::ActiveModel { title: Set(title.into()), tones: Set(tones), ..Default::default() }.insert(db).await?;
+        }
+    }
+    Ok(())
+}
+pub async fn tint(db: &Db, title: &str, tone: &str) -> Result<(), DbErr> {
+    let mut theme = get_theme(db, title).await.unwrap_or_default(); //~
+    theme.tones.push(tone);
+    save_theme(db, title, theme).await
+}
+@@ 1.sql
+CREATE TABLE themes (id INT PRIMARY KEY, title TEXT UNIQUE, tones TEXT);
+== a saving helper leaves the update to a helper whose name does not say it
+pub async fn get_theme(pool: &PgPool, title: &str) -> Result<Theme, Error> {
+    Ok(sqlx::query_as("SELECT * FROM themes WHERE title = $1").bind(title).fetch_one(pool).await?)
+}
+pub async fn save_theme(pool: &PgPool, title: &str, theme: &Theme) -> Result<(), Error> {
+    if refreshed(pool, title, theme).await? == 0 {
+        sqlx::query("INSERT INTO themes (title, tone) VALUES ($1, $2)").bind(title).bind(&theme.tone).execute(pool).await?;
+    }
+    Ok(())
+}
+pub async fn tint(pool: &PgPool, title: &str, tone: &str) -> Result<(), Error> {
+    let mut theme = get_theme(pool, title).await.unwrap_or_default(); //~
+    theme.tone = tone.to_string();
+    save_theme(pool, title, &theme).await
+}
+@@ 1.sql
+CREATE TABLE themes (id INT PRIMARY KEY, title TEXT UNIQUE, tone TEXT);
+== the UPDATE of a saving helper starts with a line break after the word
+pub async fn get_theme(pool: &PgPool, title: &str) -> Result<Theme, Error> {
+    Ok(sqlx::query_as("SELECT * FROM themes WHERE title = $1").bind(title).fetch_one(pool).await?)
+}
+pub async fn save_theme(pool: &PgPool, title: &str, theme: &Theme) -> Result<(), Error> {
+    let done = sqlx::query(r#"
+        UPDATE
+          themes SET tone = $2 WHERE title = $1"#).bind(title).bind(&theme.tone).execute(pool).await?;
+    if done.rows_affected() == 0 {
+        sqlx::query("INSERT INTO themes (title, tone) VALUES ($1, $2)").bind(title).bind(&theme.tone).execute(pool).await?;
+    }
+    Ok(())
+}
+pub async fn tint(pool: &PgPool, title: &str, tone: &str) -> Result<(), Error> {
+    let mut theme = get_theme(pool, title).await.unwrap_or_default(); //~
+    theme.tone = tone.to_string();
+    save_theme(pool, title, &theme).await
+}
+@@ 1.sql
+CREATE TABLE themes (id INT PRIMARY KEY, title TEXT UNIQUE, tone TEXT);
+== a saving helper deletes the row and inserts it again
+pub async fn get_theme(pool: &PgPool, title: &str) -> Result<Theme, Error> {
+    Ok(sqlx::query_as("SELECT * FROM themes WHERE title = $1").bind(title).fetch_one(pool).await?)
+}
+pub async fn save_theme(pool: &PgPool, title: &str, theme: &Theme) -> Result<(), Error> {
+    sqlx::query("DELETE FROM themes WHERE title = $1").bind(title).execute(pool).await?;
+    sqlx::query("INSERT INTO themes (title, tone) VALUES ($1, $2)").bind(title).bind(&theme.tone).execute(pool).await?;
+    Ok(())
+}
+pub async fn tint(pool: &PgPool, title: &str, tone: &str) -> Result<(), Error> {
+    let mut theme = get_theme(pool, title).await.unwrap_or_default(); //~
+    theme.tone = tone.to_string();
+    save_theme(pool, title, &theme).await
+}
+@@ 1.sql
+CREATE TABLE themes (id INT PRIMARY KEY, title TEXT UNIQUE, tone TEXT);
+== rusqlite, another row is made than the one asked for by its id
+## rusqlite = "0.31"
+pub fn copy(conn: &Connection, shelf_id: i64, title: &str) -> Result<(), Error> {
+    let known = conn.query_row("SELECT 1 FROM shelves WHERE id = ?", params![shelf_id], |_| Ok(())).is_ok(); //~
+    if known {
+        return Ok(());
+    }
+    conn.execute("INSERT INTO shelves (id, title) VALUES (?1, ?2)", params![next_number(), title])?;
+    Ok(())
+}
