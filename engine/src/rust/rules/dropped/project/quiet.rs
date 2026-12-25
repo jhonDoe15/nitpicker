@@ -1,5 +1,5 @@
 //! Whether nothing is lost when the failure of a function of the project is dropped: nobody receives what it sends, it
-//! has logged or stored the failure before it returns it, it only sets a value once, or it only writes where it is told.
+//! has logged or stored the failure before it returns it, or it only writes where it is told.
 use super::super::branches::{logs_failure, records_failure};
 use super::super::sinks::{SENDS, is_channel};
 use super::super::types::Types;
@@ -122,35 +122,6 @@ pub fn nothing_lost(view: &View, types: &Types, function: u32) -> bool {
             _ => true,
         })
         && harmless(view, types, body)
-}
-
-/// Whether the only way to fail is that the value was set before: `get_or_init` or a `set` of a `static`, and no other
-/// result handed on.
-pub fn sets_once(view: &View, function: u32) -> bool {
-    let Some(body) = view.field(function, "body") else {
-        return false;
-    };
-    let once = |node: u32| {
-        view.kind(node) == "call_expression"
-            && match callee(view, node) {
-                Some("get_or_init") => true,
-                Some("set") => receiver(view, node).is_some_and(|cell| {
-                    let name = view.text(cell);
-                    name.chars().all(|letter| letter.is_uppercase() || letter == '_')
-                }),
-                _ => false,
-            }
-    };
-    let handed = |node: u32| match view.kind(node) {
-        "call_expression" => once(node) || receiver(view, node).is_some_and(once),
-        _ => false,
-    };
-    view.below(body).any(once)
-        && view.below(body).all(|node| view.kind(node) != "try_expression")
-        && view.children(body).last().is_some_and(|tail| {
-            let text = view.text(*tail);
-            handed(*tail) || text.starts_with("if ") || text.starts_with("match ") || text.starts_with("Ok(")
-        })
 }
 
 /// The names of the parameters that can be written to: a `&mut` one, or one whose type names `Write`.

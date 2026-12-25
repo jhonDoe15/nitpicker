@@ -110,3 +110,8 @@ pub fn star_source(start: &Path, name: &str) -> Option<PathBuf> {
     }
     None
 }
+
+/// The file that exports the name itself: this one, or one that its `export *` lead to.
+pub fn exporter(file: &Path, name: &str) -> Option<PathBuf> {
+    if exports_of(file)?.names.contains(name) { Some(file.to_path_buf()) } else { star_source(file, name) }
+}

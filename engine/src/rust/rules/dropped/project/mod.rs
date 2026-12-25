@@ -1,5 +1,8 @@
 //! The project's own functions by the path the crate model gives them, and the calls of them whose result is dropped.
+mod chat;
+mod once;
 mod quiet;
+mod removes;
 
 use super::form::Dropped;
 use super::sinks::terminal;
@@ -8,12 +11,13 @@ use crate::rust::bindings::is_async;
 use crate::rust::crates::module_name;
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, arguments, callee, receiver};
-use quiet::{nothing_lost, only_writes, sets_once};
+use chat::chat_reply;
+use once::sets_once;
+use quiet::{nothing_lost, only_writes};
+use removes::only_removes;
 use std::collections::HashMap;
 use std::path::Path;
 
-const PLACES: &[&str] = &["room", "rooms", "channel", "channels", "chat", "chats"];
-const CHAT: &[&str] = &["reply", "say", "send_reply", "send_msg", "send_message"];
 /// Calls `no-ignored-global-init` reports.
 const ONE_SHOT: &[&str] = &[
     "build_global",
@@ -22,28 +26,6 @@ const ONE_SHOT: &[&str] = &[
     "set_global_default",
     "try_init",
 ];
-
-/// Whether the name of a function says it sends a message to a chat; `reply_` covers `reply_fmt` and its like.
-fn replies(name: &str) -> bool {
-    CHAT.contains(&name) || name.starts_with("reply_")
-}
-
-/// Whether the parameters or the type of a function name a room, a channel or a chat.
-fn speaks_of_chat(view: &View, types: &Types, function: u32) -> bool {
-    let parameters = view.field(function, "parameters").map(|list| view.text(list));
-    let held = owner(view, types, function).unwrap_or_default();
-    let written = format!("{} {held}", parameters.unwrap_or_default());
-    let spaced = written.chars().fold(String::new(), |mut words, letter| {
-        if letter.is_uppercase() && words.ends_with(char::is_lowercase) {
-            words.push(' ');
-        }
-        words.push(letter);
-        words
-    });
-    spaced
-        .split(|letter: char| !letter.is_alphabetic())
-        .any(|word| PLACES.contains(&word.to_lowercase().as_str()))
-}
 
 #[derive(Clone)]
 pub struct Target {
@@ -167,9 +149,10 @@ pub fn definitions(view: &View, types: &Types) -> Definitions {
             Returns {
                 fails: returns,
                 nothing_lost: returns
-                    && ((replies(name) && speaks_of_chat(view, types, node))
+                    && (chat_reply(view, types, node, name, &owner(view, types, node).unwrap_or_default())
                         || nothing_lost(view, types, node)
-                        || sets_once(view, node)),
+                        || sets_once(view, node)
+                        || only_removes(view, node)),
                 only_writes: returns && only_writes(view, node),
                 asynchronous: is_async(view, node),
             },

@@ -153,11 +153,19 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
   `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
-  only a constant or a count, or that asks for one row by its `id`; rows that are only counted or
+  only a constant or a count, or that asks for one row by its `id` or by a unique key of a Drizzle
+  table; rows that are only counted or
   tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
   the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
-  `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. A chain
+  `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
+  unique keys are read from the table declaration, in the same file or behind an import:
+  `.primaryKey()` and `.unique()` on a column, and `primaryKey(...)`, `unique()` and `uniqueIndex()`
+  over several. The filter has to compare every column of one key with a value. An index with
+  `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
+  `inArray` with constants, or the same as SQL text), and each joined table has to give one row too.
+  `id` counts as a key unless the declaration states another primary key.
+  The unique columns of a Prisma schema or a TypeORM entity are not read. A chain
   that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
   function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin
