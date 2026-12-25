@@ -6194,7 +6194,7 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
     $passes := ('valueOf', 'format', 'join', 'parseLong', 'parseInt', 'fromString', 'hash', 'asList', 'of', 'concat',
                 'get', 'create', 'pair'),
     $fixedPart := concat('^(get|is)?(\w*(Class|Type|Kind|Status|State|Mode|Level|Locale|Tenant|TenantId|Role|Method|Topic|Protocol|AppName|ServiceName))$|',
-                         '^(get)?(DayOfWeek|Hour|length|size)$'),
+                         '^(get)?(DayOfWeek|DayOfMonth|DayOfYear|Month|MonthValue|Hour|Minute|Second|Nano|length|size)$'),
     $requestTypes := ('HttpServletRequest', 'ServletRequest', 'HttpSession', 'HttpSessionEvent', 'ServerHttpRequest',
                       'ServerWebExchange', 'ServerRequest', 'WebRequest', 'NativeWebRequest', 'ServletWebRequest',
                       'ContainerRequestContext', 'UriInfo', 'RoutingContext', 'HttpServerRequest', 'HttpServerExchange',
@@ -6231,13 +6231,19 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
       or exists($part/self::MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement')][
            *[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
                 or pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')]])
-      or exists($part/self::MethodCall[matches(@MethodName, '^(create|generate|issue|next|new|random)(\w*(Id|ID|Token|Uuid|UUID|Code|Ticket))?$')]
+      or exists($part/self::MethodCall[matches(@MethodName, '^(create|generate|issue|next|new|random)([A-Z]\w*)?(Id|ID|Token|Uuid|UUID|Code|Ticket)$')
+                                          and @MethodName != 'nextToken'
+                   or @MethodName = ('create', 'generate', 'issue')
+                      and matches(*[1]/@Name, '([Tt]oken|[Uu]uid|[Tt]icket|[Nn]once|[Oo]tp|^id|Id)s?([A-Z]|$)')]
                   [*[1][self::VariableAccess or self::FieldAccess][not(matches(@Name, 'key', 'i'))]]))
     },
     $newId := function($part) {
-      let $from := $part/self::MethodCall[matches(@MethodName, '^(get\w*(Id|ID|Uuid|UUID|Guid|GUID|Token)|id|uuid)$')]
-                     /*[1][self::VariableAccess] return
-      exists($member($from)//VariableDeclarator[VariableId/@Name = $from/@Name]/*[2][self::ConstructorCall])
+      let $from := $part/self::MethodCall/*[1][self::VariableAccess],
+          $made := $member($from)//VariableDeclarator[VariableId/@Name = $from/@Name]/*[2]/self::ConstructorCall/ClassType
+      return exists($made)
+        and ($part/@MethodName = ('getId', 'id', 'uuid', 'getUuid', 'getUUID', 'getGuid', 'getGUID', 'getToken')
+             or (some $type in $made satisfies $part/@MethodName = (concat('get', $type/@SimpleName, 'Id'),
+                                                                    concat('get', $type/@SimpleName, 'ID'))))
     },
     $keepsChanging := function($value, $local) {
       let $one := $flows($value), $two := $flows($origins($one, $local)), $three := $flows($origins($two, $local)),
@@ -6311,7 +6317,8 @@ return //FieldDeclaration[count(VariableDeclarator) = 1]
        $values := (VariableDeclarator/*[2] | $assigned/*[2])[not(self::NullLiteral)],
        $listed := exists(ClassType[pmd-java:typeIs('java.util.Collection')][not(pmd-java:typeIs('java.util.Set'))])
               and empty($calls[@MethodName = ('contains', 'indexOf')]),
-       $lists := exists(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Collection')]),
+       $lists := exists(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Collection')])
+              and (every $made in $calls/ArgumentList/*[2]/($results(.) | self::ConstructorCall) satisfies $grown($made)),
        $logs := $lists and empty(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Set')]),
        $nested := exists($calls[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
                     [some $outer in ancestor::MethodCall[@MethodName = $adding] satisfies

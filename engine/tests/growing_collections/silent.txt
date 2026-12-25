@@ -406,3 +406,59 @@
     static void remember(HttpSession session, String name) {
         BY_SESSION.put(session.getId(), name);
     }
+## the next element of something that is read
+    private final Map<String, String> named = new ConcurrentHashMap<>();
+    private final Map<String, String> scanned = new ConcurrentHashMap<>();
+    private final Map<String, String> cut = new ConcurrentHashMap<>();
+    void refresh(Set<String> names, String text) {
+        Iterator<String> all = names.iterator();
+        while (all.hasNext()) {
+            String name = all.next();
+            named.put(name, name);
+        }
+        Scanner scanner = new Scanner(text);
+        scanned.put(scanner.next(), "");
+        StringTokenizer parts = new StringTokenizer(text);
+        cut.put(parts.nextToken(), "");
+    }
+## something else than an id is created
+    interface CodecFactory {
+        String create();
+    }
+    private final Map<String, String> codecs = new ConcurrentHashMap<>();
+    void codec(CodecFactory codecFactory) {
+        codecs.put(codecFactory.create(), "");
+    }
+## the id of another thing, read through an object made here
+    static class Meta {
+        private final Class<?> plugin;
+        Meta(Class<?> plugin) {
+            this.plugin = plugin;
+        }
+        String getPluginId() {
+            return plugin.getName();
+        }
+    }
+    private final Map<String, String> plugins = new ConcurrentHashMap<>();
+    void plug(Class<?> plugin) {
+        Meta meta = new Meta(plugin);
+        plugins.put(meta.getPluginId(), "");
+    }
+## a part of a time that comes back
+    private final Map<Object, String> parts = new ConcurrentHashMap<>();
+    void at(LocalDateTime now) {
+        parts.put(now.getMonth(), "");
+        parts.put(now.getMonthValue(), "");
+        parts.put(now.getDayOfMonth(), "");
+        parts.put(now.getMinute(), "");
+    }
+## bounded lists in a map
+    private final Map<String, Queue<String>> last = new ConcurrentHashMap<>();
+    private final Map<String, Queue<UUID>> ids = new ConcurrentHashMap<>();
+    @PostMapping("/rooms")
+    void say(String room, String text) {
+        last.computeIfAbsent(room, key -> new LinkedBlockingDeque<>(50)).offer(text);
+        ids.computeIfAbsent(room, key -> {
+            return new ArrayBlockingQueue<>(50);
+        }).offer(UUID.randomUUID());
+    }

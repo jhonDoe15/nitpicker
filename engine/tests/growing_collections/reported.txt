@@ -31,11 +31,14 @@
         String newOrderId(String user);
     }
     private Tokens tokenService;
+    private Tokens accessTokenService;
+    private final Set<String> issued = ConcurrentHashMap.newKeySet(); // reported
     private final Map<String, String> byToken = new ConcurrentHashMap<>(); // reported
     private final Map<String, String> byOrder = new ConcurrentHashMap<>(); // reported
     void login(String user) {
         String token = tokenService.create(user);
         byToken.put(token, user);
+        issued.add(accessTokenService.create(user));
         byOrder.put(tokenService.newOrderId(user), user);
     }
 ## the id of an object made here
@@ -91,4 +94,15 @@
     }
     void keep(String text) {
         texts.put(UUID.randomUUID(), text);
+    }
+## the id that an object made here is named after
+    static class Order {
+        String getOrderId() {
+            return "" + System.nanoTime();
+        }
+    }
+    private final Map<String, Order> placed = new ConcurrentHashMap<>(); // reported
+    void place() {
+        Order order = new Order();
+        placed.put(order.getOrderId(), order);
     }
