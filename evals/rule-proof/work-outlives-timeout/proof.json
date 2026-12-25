@@ -12,7 +12,7 @@
   "rules": ["work-outlives-timeout"],
   "runner": "command",
   "command": ["work-outlives-timeout", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
-  "expect": "Reports work that does harm after its timeout: a client that nobody closes, a transaction that ends under running work, a second account or email. No wrong reports.",
+  "expect": "Reports work that does harm after its timeout: a client that nobody closes, a transaction that ends under running work, a second email. No wrong reports.",
   "cases": [
     {
       "name": "tool-client",

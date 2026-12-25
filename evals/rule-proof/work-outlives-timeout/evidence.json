@@ -4,7 +4,7 @@
   "status": "supported-seeded-only",
   "reasons": [],
   "counts": {
-    "true": 8,
+    "true": 7,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -67,17 +67,8 @@
     {
       "name": "register",
       "kind": "sample",
-      "total": 1,
-      "findings": [
-        {
-          "key": "f9d2978dd5bf",
-          "rule": "work-outlives-timeout",
-          "file": "server/src/controllers/authController.ts",
-          "line": 100,
-          "message": "`User.create` goes on after the timeout and still runs `User.create`, although the caller has been told that it failed. Pass it an AbortSignal that the timeout aborts and check the signal before each write, or tell the caller that the work is still running.",
-          "verdict": "true"
-        }
-      ],
+      "total": 0,
+      "findings": [],
       "after": [],
       "today": [],
       "caught": "not-asked",

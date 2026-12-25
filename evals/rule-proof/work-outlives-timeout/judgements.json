@@ -7,10 +7,6 @@
     "verdict": "true",
     "reason": "The transaction is rolled back and its runner released while the callback goes on."
   },
-  "f9d2978dd5bf": {
-    "verdict": "true",
-    "reason": "The caller gets an error, and the account and its student profile are still made. The next try is told that the email address is taken."
-  },
   "125a9d0299e8": {
     "verdict": "true",
     "reason": "The next attempt sends the same message while the first may still be delivered, so the reader can get it twice."

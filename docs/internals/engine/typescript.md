@@ -317,12 +317,12 @@ promise or function it is handed. The finding sits where the work starts, not in
 follows what the timeout turns into, an exception or a value, through `try`, `.catch`, tests on the value and up to five
 callers. A timer that starts the work itself is a delay, not a limit. `data.harm` says what goes wrong and `data.subject` which work does it:
 
-| `harm`             | What the code shows                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `taken-away`       | The connection, transaction or lock under the work is given back in the code that runs on the timeout.                                                                                               |
-| `never-given-back` | The work is taking a connection of a pool, a lock or a new client, and nobody is there to close it when it arrives.                                                                                  |
-| `done-twice`       | A loop, a function that calls itself, or a retry package starts work again that sends, charges, queues or inserts, without a key or with a new key for each try.                                     |
-| `goes-on-paying`   | A loop of model calls, or one call that runs several steps with tools, goes on without a signal.                                                                                                     |
+| `harm`             | What the code shows                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taken-away`       | The connection, transaction or lock under the work is given back in the code that runs on the timeout.                                                           |
+| `never-given-back` | The work is taking a connection of a pool, a lock or a new client, and nobody is there to close it when it arrives.                                              |
+| `done-twice`       | A loop, a function that calls itself, or a retry package starts work again that sends, charges, queues or inserts, without a key or with a new key for each try. |
+| `goes-on-paying`   | A loop of model calls, or one call that runs several steps with tools, goes on without a signal.                                                                 |
 
 What a call does comes from a table of packages (`known/`): database clients and query builders, mail, payment, queue,
 lock and model clients. A call of any other package, and a plain HTTP request, does nothing as far as the rule knows. `require-http-timeout` reports `fetch` and `axios`
