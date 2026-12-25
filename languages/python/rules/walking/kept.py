@@ -18,9 +18,10 @@ class KeptWalks:
     def walk(self, node: ast.AST) -> Generator[ast.AST, None, None]:
         kept = self.walk_of.get(id(node))
         if kept is None:
-            kept = self.walk_of[id(node)] = [node]
+            kept = [node]
             for reached in kept:
                 kept.extend(self.children(reached))
+            self.walk_of[id(node)] = kept
         yield from kept
 
 
