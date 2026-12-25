@@ -1,13 +1,12 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { type SourceCode } from '../typed/node-views.mts';
-import { isFunction, type Callback } from '../typed/syntax-views.mts';
+import { isFunction } from '../typed/syntax-views.mts';
 import {
   accumulatingSpreadMessageId,
   accumulatingSpreadMessages,
   propertyMessages,
   spreadSuggestionMessages,
   type RuleMessageId,
-  type SpreadKind,
   type SpreadMessageId,
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';

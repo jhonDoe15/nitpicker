@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { calledMember, memberName, outerOf, unwrapped } from './repeated-runs.mts';
 import { movesMeanwhile } from './scans/moving.mts';
@@ -18,8 +18,6 @@ import { lodashLookup } from './matches/lodash.mts';
 type Finding = TSESLint.ReportDescriptor<'lookupInLoop' | 'groupInLoop'> & {
   readonly fixable: boolean;
 };
-
-const { DefinitionType } = TSESLint.Scope;
 
 const FILTER = 'filter';
 const LOOKUPS = new Set([FILTER, 'find', 'findIndex', 'findLast', 'findLastIndex', 'some']);

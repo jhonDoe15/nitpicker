@@ -1,5 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import { memberName, methodCallOn } from '../repeated-runs.mts';
+import { methodCallOn } from '../repeated-runs.mts';
 import { isAssignmentTarget } from './read-only-uses.mts';
 
 export const MUTATORS: ReadonlySet<string> = new Set([

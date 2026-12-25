@@ -128,12 +128,12 @@ function isCollectedByKey(
   { variable, boundary }: Collected,
   { call, comparison }: { call: TSESTree.CallExpression; comparison: Comparison },
 ): boolean {
-  const addsOnly = (repeating: TSESTree.Node): boolean => {
+  function addsOnly(repeating: TSESTree.Node): boolean {
     const uses = variable.references
       .filter((reference) => !reference.init && contains(repeating, reference.identifier))
       .map((reference) => useOf(sourceCode, reference.identifier, comparison));
     return uses.includes('adds') && !uses.includes(OTHER);
-  };
+  }
   return sourceCode
     .getAncestors(call)
     .filter((node) => repeats(node) && !contains(node, boundary))

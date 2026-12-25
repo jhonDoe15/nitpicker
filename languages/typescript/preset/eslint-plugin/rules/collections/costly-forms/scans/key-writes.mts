@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { contains, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { calledMember, memberChain, memberName, someNode, unwrapped } from '../repeated-runs.mts';
+import { calledMember, memberChain, memberName, someNode } from '../repeated-runs.mts';
 import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
 
 export type Walked = { readonly node: TSESTree.Node; readonly list: TSESTree.Node };
