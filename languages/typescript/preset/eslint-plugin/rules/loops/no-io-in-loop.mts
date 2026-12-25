@@ -30,6 +30,8 @@ type Docs = { readonly requiresTypeChecking: boolean };
 type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;
 type Effect = NonNullable<ReturnType<typeof ioEffect>>;
 
+const QUERY = 'query';
+
 function messageIdOf(effect: Effect, concurrent: boolean, advice: Advice): ReportIds {
   if (advice === 'dependentQuery') {
     return advice;
@@ -40,10 +42,10 @@ function messageIdOf(effect: Effect, concurrent: boolean, advice: Advice): Repor
   if (effect.cache) {
     return 'cacheQuery';
   }
-  if (advice !== 'query') {
+  if (advice !== QUERY) {
     return advice;
   }
-  return concurrent ? 'concurrentQuery' : 'query';
+  return concurrent ? 'concurrentQuery' : QUERY;
 }
 
 function isLoopCall(node: Call, found: EnclosingLoop, context: Context): boolean {
@@ -126,7 +128,7 @@ function reportPassed(context: Context, call: TSESTree.CallExpression): void {
   const { node, effect, concurrent } = passed;
   context.report({
     node,
-    messageId: messageIdOf(effect, concurrent, 'query'),
+    messageId: messageIdOf(effect, concurrent, QUERY),
     data: { callee: describePath(effect.path), form: GENERIC_FORM },
   });
 }

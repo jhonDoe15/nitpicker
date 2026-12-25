@@ -204,3 +204,59 @@ fn a_new_java_array_of_an_enum_is_reported_and_a_reassigned_list_is_no_source() 
     );
     assert_eq!(found, [at("restated-list", "src/Roles.java", 1)]);
 }
+
+const CODE: &str = "\"[A-Z]{2}-\\\\d{4}-[a-z]+\"";
+
+fn java_formats(name: &str, members: &[&str]) -> Vec<String> {
+    let files: Vec<(String, String)> = members
+        .iter()
+        .enumerate()
+        .map(|(at, member)| (format!("src/main/java/a/A{at}.java"), format!("class A{at} {{\n  {member}\n}}\n")))
+        .collect();
+    let given: Vec<(&str, &str)> = files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
+    let named = |(_, file, line): (String, String, u64)| format!("{}:{line}", file.rsplit('/').next().expect("name"));
+    reported(name, &given).into_iter().map(named).collect()
+}
+
+#[test]
+fn java_formats_given_to_string_methods_and_annotations_are_read() {
+    let found = java_formats(
+        "string-methods",
+        &[
+            &format!("static final Pattern CODE = Pattern.compile({CODE});"),
+            &format!("boolean valid(String code) {{ return code.matches({CODE}); }}"),
+            &format!("String clean(String code) {{ return code.trim().replaceAll({CODE}, \"\"); }}"),
+            &format!("String first(Item item) {{ return item.code().replaceFirst({CODE}, \"?\"); }}"),
+            &format!("String[] parts(String line) {{ return line.split({CODE}, 2); }}"),
+            &format!("boolean known(String code) {{ return Pattern.matches({CODE}, code); }}"),
+            &format!("@Pattern(regexp = {CODE}, message = \"wrong code\") String code;"),
+        ],
+    );
+    assert_eq!(found, ["A0.java:2", "A1.java:2", "A2.java:2", "A3.java:2", "A4.java:2", "A5.java:2", "A6.java:2"]);
+}
+
+#[test]
+fn java_texts_that_are_no_format_are_not_read() {
+    let quiet = [
+        format!("String plain(String code) {{ return code.replace({CODE}, \"\"); }}"),
+        format!("boolean same(String code) {{ return code.equals({CODE}); }}"),
+        format!("boolean rule(Rules rules, String code) {{ return rules.matches({CODE}, code, 3); }}"),
+        "String[] words(String line) { return line.split(\"\\\\s*,\\\\s*\"); }".to_string(),
+        format!("@Size(message = {CODE}) String code;"),
+    ];
+    for (at, member) in quiet.iter().enumerate() {
+        assert_eq!(java_formats(&format!("no-format-{at}"), &[member, member]), [""; 0], "{member}");
+    }
+}
+
+#[test]
+fn a_java_format_with_flags_is_another_format_than_one_without() {
+    let found = java_formats(
+        "flags",
+        &[
+            &format!("Pattern any = Pattern.compile({CODE}, Pattern.CASE_INSENSITIVE);"),
+            &format!("boolean valid(String code) {{ return code.matches({CODE}); }}"),
+        ],
+    );
+    assert_eq!(found, [""; 0]);
+}
