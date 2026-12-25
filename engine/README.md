@@ -1320,9 +1320,10 @@ name;` (or one with `#[path]`) declares at the top of a listed file; a declarati
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
-- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
-  settle it; `shared/logic` then asks Z3.
+  settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
+  `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).

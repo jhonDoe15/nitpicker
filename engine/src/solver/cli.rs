@@ -1,6 +1,6 @@
 //! `logic-decide`: answers `shared/logic` decide questions with the engine solver, one JSON line in, one out.
 use super::questions::{options_of, term_of};
-use super::decide;
+use super::{counterexample, decide, Counterexample};
 use crate::typescript::rules::logic_terms::Term;
 use rayon::prelude::*;
 use serde_json::Value;
@@ -19,8 +19,23 @@ fn arguments(args: &[String]) -> (String, String) {
     (arguments.required(input, "--in"), arguments.required(out, "--out"))
 }
 
+fn answer(row: &Value) -> String {
+    let conditions: Vec<Term> = row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
+    let (query, options) = (term_of(&row["query"]), options_of(row));
+    if row["explain"] != Value::Bool(true) {
+        return decide(&conditions, &query, options).name().to_string();
+    }
+    match counterexample(&conditions, &query, options) {
+        Counterexample::Found(values) => values,
+        Counterexample::Impossible => "none".to_string(),
+        Counterexample::Unsettled => "open".to_string(),
+    }
+}
+
 /// Each non-empty input line is `{"conditions":[Term..],"query":Term,"options":{..}}`; the answer to line N is
-/// output line N: `{"result":"true"|"false"|"open"|"unreachable"}`. `resourceLimit` is Z3's and is ignored.
+/// output line N: `{"result":"true"|"false"|"open"|"unreachable"}`. With `"explain":true` the result is
+/// a counterexample as `counterexample` of `shared/logic/decide.mts` writes it, `none` when the engine proves there
+/// is none, and `open` when it cannot tell. `resourceLimit` is Z3's and is ignored.
 pub fn run(args: &[String]) {
     let (input, out) = arguments(args);
     let text = crate::cli::args::read(&input);
@@ -31,16 +46,10 @@ pub fn run(args: &[String]) {
             Err(problem) => crate::cli::fail(&format!("logic-decide input: {problem}")),
         }
     }
-    let verdicts: Vec<&'static str> = rows
-        .par_iter()
-        .map(|row| {
-            let conditions: Vec<Term> = row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
-            decide(&conditions, &term_of(&row["query"]), options_of(row)).name()
-        })
-        .collect();
+    let answers: Vec<String> = rows.par_iter().map(answer).collect();
     let mut sink = crate::cli::args::sink(Some(&out));
-    for verdict in verdicts {
-        writeln!(sink, "{}", serde_json::json!({ "result": verdict })).expect("write");
+    for answer in answers {
+        writeln!(sink, "{}", serde_json::json!({ "result": answer })).expect("write");
     }
     sink.flush().expect("write");
 }

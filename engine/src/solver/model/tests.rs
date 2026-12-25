@@ -1,13 +1,20 @@
 use super::shown::real;
 use crate::solver::numbers::Rational;
 use crate::solver::theory::Outcome;
-use crate::solver::{by_sums, counterexample, question, Options, EXPLAINING};
+use crate::solver::{self, by_sums, question, Counterexample, Options, EXPLAINING};
 use crate::solver::model::sampled;
 use crate::typescript::rules::logic_terms::Term;
 use num_bigint::BigInt;
 
 fn leaf(kind: &'static str, value: &str) -> Term {
     Term::new(kind, Some(value), Vec::new())
+}
+
+fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
+    match solver::counterexample(conditions, query, options) {
+        Counterexample::Found(values) => Some(values),
+        Counterexample::Impossible | Counterexample::Unsettled => None,
+    }
 }
 
 fn name(value: &str) -> Term {
@@ -39,7 +46,8 @@ fn a_refuted_bound_is_explained_by_a_value_that_breaks_it() {
 #[test]
 fn a_claim_the_conditions_settle_has_no_counterexample() {
     let conditions = [binary(">", name("x"), leaf("literal", "5"))];
-    assert_eq!(counterexample(&conditions, &binary(">", name("x"), leaf("literal", "3")), whole_numbers()), None);
+    let claim = binary(">", name("x"), leaf("literal", "3"));
+    assert_eq!(solver::counterexample(&conditions, &claim, whole_numbers()), Counterexample::Impossible);
 }
 
 fn octet(value: &str, signed: bool) -> Term {
@@ -74,6 +82,22 @@ fn yes_no_names_are_shown_and_their_unread_numbers_are_not() {
     let either = Term::new("logical", Some("||"), vec![name("a"), name("b")]);
     let found = counterexample(&[], &either, Options::default());
     assert_eq!(found.as_deref(), Some("name:\"a\" = false, name:\"b\" = false"));
+}
+
+#[test]
+fn a_number_that_only_fails_the_claim_as_not_a_number_is_shown_as_such() {
+    let above = binary(">", name("a"), leaf("literal", "10"));
+    let not_at_most = Term::new("unary", Some("!"), vec![binary("<=", name("a"), leaf("literal", "10"))]);
+    let found = counterexample(&[not_at_most], &above, Options::default());
+    assert_eq!(found.as_deref(), Some("name:\"a\" = NaN"));
+}
+
+#[test]
+fn a_not_a_number_value_is_shown_once_when_its_truth_is_read_too() {
+    let itself = binary("===", name("a"), name("a"));
+    let either = Term::new("logical", Some("||"), vec![name("a"), itself]);
+    let found = counterexample(&[], &either, Options::default());
+    assert_eq!(found.as_deref(), Some("name:\"a\" = NaN"));
 }
 
 #[test]
@@ -128,6 +152,27 @@ fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
     let found = counterexample(&[], &claim, Options::default()).expect("refuted");
     assert!(found.contains("name:\"a\" = ") && found.contains("name:\"b\" = "), "{found}");
     assert_eq!(counterexample(&[], &claim, Options::default()), Some(found));
+}
+
+#[test]
+fn a_number_the_claim_leaves_free_is_shown_as_a_small_one() {
+    let long = |term: Term| sized(term, 64, true);
+    let size = long(name("size"));
+    let conditions = [
+        binary(">=", size.clone(), long(leaf("literal", "0"))),
+        binary("<=", size.clone(), long(leaf("literal", "281474976710656"))),
+    ];
+    let int = |term: Term| sized(term, 32, true);
+    let cut = int(Term::new("cast", None, vec![size]));
+    let difference = int(binary("-", cut.clone(), int(name("a"))));
+    let positive = binary(">", difference, int(leaf("literal", "0")));
+    let above = binary(">", cut, int(name("a")));
+    let not = |term: &Term| Term::new("unary", Some("!"), vec![term.clone()]);
+    let both = |left: Term, right: Term| Term::new("logical", Some("&&"), vec![left, right]);
+    let neither = both(not(&positive), not(&above));
+    let claim = Term::new("logical", Some("||"), vec![both(positive, above), neither]);
+    let found = counterexample(&conditions, &claim, Options::default());
+    assert_eq!(found.as_deref(), Some("name:\"a\" = -2147483648, name:\"size\" = 0"));
 }
 
 #[test]

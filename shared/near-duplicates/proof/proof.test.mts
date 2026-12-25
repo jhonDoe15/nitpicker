@@ -9,6 +9,7 @@ import { logicPairs } from './candidates.mts';
 import { programOf } from './program.mts';
 import { proveSameLogicWith } from './prove.mts';
 import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
+import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
 
 function found(source: string, overridable: readonly string[] = [], proveLogic?: ProveLogic) {
   const refuted: Refutation[] = [];
@@ -199,19 +200,16 @@ describe('copies proved with the engine solver answering first', () => {
   });
 
   it('asks Z3 what the engine leaves open, so the proof is the one Z3 gives alone', () => {
-    const conditionalOrExplained: boolean[] = [];
+    const asked: DecisionQuestion[] = [];
     const settlesNothing: AnswerFirst = (questions) => {
-      for (const [, { explain, conditions }] of questions) {
-        conditionalOrExplained.push(explain || conditions.length > 0);
-      }
+      asked.push(...questions.map(([, question]) => question));
       return [];
     };
 
     expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
-    expect([conditionalOrExplained.length > 0, conditionalOrExplained.includes(true)]).toEqual([
-      true,
-      false,
-    ]);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every(({ conditions }) => conditions.length === 0)).toBe(true);
+    expect(asked.map(({ explain }) => explain)).toEqual(asked.map((_, index) => index % 2 === 1));
   });
 });
 

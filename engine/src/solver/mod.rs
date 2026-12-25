@@ -8,7 +8,6 @@ pub mod cli;
 pub mod facts;
 pub mod formula;
 mod lemmas;
-#[cfg_attr(not(test), allow(dead_code))]
 pub mod model;
 pub mod numbers;
 pub(crate) mod questions;
@@ -72,6 +71,14 @@ impl Verdict {
             Verdict::Unreachable => "unreachable",
         }
     }
+}
+
+/// What a search for numbers that break a claim came to: the numbers as text, a proof that there are none, or neither.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Counterexample {
+    Found(String),
+    Impossible,
+    Unsettled,
 }
 
 pub struct Budget {
@@ -249,11 +256,22 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
-    let (encoding, facts, asked) = question(conditions, query, options).ok()?;
-    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok()?;
-    model::explained(&encoding, &facts, &asked, &found.or_else(|| model::sampled(outcome, &encoding, &facts, &asked))?)
+fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Counterexample, Refusal> {
+    let (encoding, facts, asked) = question(conditions, query, options)?;
+    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING)?;
+    if outcome == Outcome::Unsatisfiable {
+        return Ok(Counterexample::Impossible);
+    }
+    let text = found
+        .or_else(|| model::sampled(outcome, &encoding, &facts, &asked))
+        .map(|model| model::simplified(&encoding, &facts, &asked, model))
+        .and_then(|model| model::explained(&encoding, &facts, &asked, &model));
+    Ok(text.map_or(Counterexample::Unsettled, Counterexample::Found))
+}
+
+/// `counterexample` of `shared/logic/decide.mts`: values for which the conditions hold and the query does not.
+pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Counterexample {
+    explained(conditions, query, options).unwrap_or(Counterexample::Unsettled)
 }
 
 #[cfg(test)]

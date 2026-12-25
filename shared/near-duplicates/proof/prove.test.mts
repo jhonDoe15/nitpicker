@@ -4,6 +4,7 @@ import { make, present } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import { proveSameLogic, proveSameLogicWith, readable } from './prove.mts';
 import type { Proof, ProofSide } from './prove.mts';
+import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
 
 function sidesOf(source: string): [ProofSide, ProofSide] {
   const [left, right] = javascriptUnits(source).map((unit) => ({ unit, tree: unit.tree }));
@@ -183,10 +184,27 @@ describe('the arithmetic and the counterexamples of a proof', () => {
     const source = guarded('a > 10');
     const sides = sidesOf(`function left(a, b) {${source}}\nfunction right(a, b) {${source}}`);
 
-    expect(proveSameLogicWith(() => [['0', 'false']])(sides)).toEqual({
+    expect(proveSameLogicWith(() => [['outcome 1', 'false']])(sides)).toEqual({
       proved: false,
       subject: 'outcome 1',
       counterexample: undefined,
+    });
+  });
+
+  it.each([
+    ['name:"$p0" = 11.0', 'a = 11.0'],
+    ['none', undefined],
+  ])('takes the answer %s to why a check failed before Z3 is asked', (answer, counterexample) => {
+    const sides = sidesOf(
+      `function left(a, b) {${guarded('a > 10')}}\nfunction right(a, b) {${guarded('a > 20')}}`,
+    );
+    const explainsAll: AnswerFirst = (questions) =>
+      questions.map(([id, { explain }]) => [id, explain ? answer : 'false']);
+
+    expect(proveSameLogicWith(explainsAll)(sides)).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample,
     });
   });
 });
