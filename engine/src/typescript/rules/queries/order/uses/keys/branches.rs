@@ -1,6 +1,5 @@
 //! `keys/branches.mts`: filters with a condition, read once for each way that the condition can go.
 use super::Tables;
-use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::view::Node;
 use std::cell::RefCell;
 

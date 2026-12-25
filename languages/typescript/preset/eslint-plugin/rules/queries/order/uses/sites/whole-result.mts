@@ -17,6 +17,8 @@ type Subject = { readonly rows: TSESTree.Node; readonly cap: Cap };
 type Bound = { readonly most: number } | { readonly isNot: true };
 
 const COUNTS = new Set<string | undefined>(['length', 'rowCount']);
+const LIMIT = /\blimit\s+(?<size>\d+)[\s;]*[`'"]$/iu;
+const DISTINCT_ON = /\bdistinct\s+on\b/iu;
 const NAMED = new Set<string>([AST_NODE_TYPES.Identifier, AST_NODE_TYPES.MemberExpression]);
 const TURNED = new Map([
   ['<', '>'],
@@ -41,19 +43,19 @@ const WHEN_FALSE = new Map<string, Bound>([
   ['===', { isNot: true }],
 ]);
 
-function isReassigned(context: Context, node: TSESTree.Node): boolean {
-  return (
-    node.type === AST_NODE_TYPES.Identifier &&
-    referencesOf(context, node, node.name).some(
-      (reference) => reference.isWrite() && reference.init !== true,
-    )
-  );
+function lastChange(context: Context, node: TSESTree.Node): number {
+  const references =
+    node.type === AST_NODE_TYPES.Identifier ? referencesOf(context, node, node.name) : [];
+  const changes = references
+    .filter((reference) => reference.isWrite() && reference.init !== true)
+    .map(({ identifier }) => identifier.range[0]);
+  return Math.max(0, ...changes.filter((position) => position < node.range[0]));
 }
 
 function baseOf(context: Context, node: TSESTree.Node): string {
   const target = unwrapped(resolveConstant(context, node));
-  return NAMED.has(target.type) && !isReassigned(context, target)
-    ? context.sourceCode.getText(target)
+  return NAMED.has(target.type)
+    ? `${context.sourceCode.getText(target)}@${String(lastChange(context, target))}`
     : String(target.range[0]);
 }
 
@@ -74,6 +76,13 @@ function amountOf(context: Context, node: TSESTree.Node): Amount {
 
 export function capOf(context: Context, limit: MaybeNode): Cap | undefined {
   return limit && { limit: amountOf(context, limit), end: limit.range[1] };
+}
+
+export function capOfText(text: TSESTree.Node, source: string): Cap | undefined {
+  const size = DISTINCT_ON.test(source) ? undefined : LIMIT.exec(source)?.groups?.['size'];
+  return size === undefined
+    ? undefined
+    : { limit: { base: '', offset: Number(size) }, end: text.range[1] };
 }
 
 export function asksForNone(cap: Cap | undefined): boolean {
