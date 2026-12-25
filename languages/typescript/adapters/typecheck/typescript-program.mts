@@ -84,10 +84,6 @@ export function loadTypeScript(projectRoot: string = PACKAGE_ROOT): typeof TypeS
   return projectTypeScript(projectRoot).ts;
 }
 
-export async function preEmitDiagnostics(options: PreEmitRequest): Promise<Diagnostics> {
-  return (await preEmitResult(options)).diagnostics;
-}
-
 export async function preEmitResult(options: PreEmitRequest): Promise<PreEmitResult> {
   try {
     return await engineDiagnostics(options);

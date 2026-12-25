@@ -92,13 +92,7 @@ fn stored(context: &Context, method: &Compiled, value: Node) -> Option<Vec<Strin
 /// Whether the classes merge into `RuntimeException`, their closest common superclass.
 fn merged(context: &Context, classes: &[String]) -> bool {
     let index = context.resolver.index;
-    let chain = |name: &str| {
-        let mut chain = vec![name.to_string()];
-        while let Some(next) = chain.last().and_then(|last| index.get_seen(last)).and_then(|info| info.superclass.clone()) {
-            chain.push(next);
-        }
-        chain
-    };
+    let chain = |name: &str| index.superclasses_seen(name);
     let Some(first) = classes.first() else { return false };
     let common = chain(first).into_iter().find(|candidate| classes.iter().all(|other| chain(other).contains(candidate)));
     common.as_deref() == Some(RUNTIME_CLASS)

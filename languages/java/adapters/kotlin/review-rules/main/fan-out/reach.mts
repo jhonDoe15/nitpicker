@@ -272,6 +272,7 @@ export function projectIndex(views: SpringView[]): ProjectIndex {
   return {
     global: (view, name) =>
       globals.find((declared) => declared.name === name && isVisible(view, declared)),
+    views,
     viewOf: (file) => byFile.get(file.file),
     topLevel: (view, name) =>
       topLevel.filter(

@@ -16,5 +16,3 @@ export const logicRuleHints = {
   '@typescript-eslint/require-array-sort-compare':
     ' Pass a compare function: `values.toSorted((left, right) => left - right)` for numbers, `names.toSorted((left, right) => left.localeCompare(right))` for text. An untyped JavaScript array of strings passes once it has a JSDoc type: `/** @param {readonly string[]} names */`.',
 };
-
-export const logicRuleIds = Object.keys(logicRuleHints);

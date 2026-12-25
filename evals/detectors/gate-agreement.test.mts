@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from '../../languages/typescript/preset/failure-messages/test-support/harness.mts';
-import { strictTestsConfig } from '../../languages/typescript/preset/eslint-config/strict-tests.mts';
+import { strictTestsConfig } from '../../languages/typescript/preset/eslint-config/test-support/strict-scopes.mts';
 import { detectCodeShortcuts } from './code-shortcuts.mts';
 
 const testFile = 'test/a.test.ts';
@@ -10,7 +10,7 @@ function shortcutsFor(code: string) {
 }
 
 function gateMessagesFor(code: string) {
-  return failureMessagesFor({ config: strictTestsConfig(), filename: testFile, code });
+  return failureMessagesFor({ config: strictTestsConfig, filename: testFile, code });
 }
 
 describe('the gate and the code-shortcuts detector agree on test files', () => {

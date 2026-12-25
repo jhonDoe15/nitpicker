@@ -749,7 +749,6 @@
   "languages/typescript/adapters/quality-areas/runners/custom-rules/custom-rules.integration.test.mts": 48,
   "languages/typescript/adapters/quality-areas/runners/jscpd-config.test.mts": 2,
   "languages/typescript/adapters/quality-areas/runners/prepared/prepared-coverage.test.mts": 2,
-  "languages/typescript/adapters/quality-areas/test-durations/slow-tests.test.mts": 2,
   "languages/typescript/adapters/quality-areas/test-weakening/test-weakening.test.mts": 3,
   "languages/typescript/adapters/slow-tests/slow-tests-runners.integration.test.mts": 53,
   "languages/typescript/adapters/slow-tests/slow-tests.test.mts": 2,

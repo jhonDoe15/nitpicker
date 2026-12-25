@@ -7,7 +7,7 @@ import {
   DETACHED_WORK_RUNNERS_CONVENTION,
   detachedWorkRunnerNames,
 } from './detached-work-runners.mts';
-import { detectedFor } from '../typed/convention-views.mts';
+import { detectedFor } from './test-support/convention-lookup.mts';
 
 const definition = DETACHED_WORK_RUNNERS_CONVENTION;
 

@@ -1,7 +1,11 @@
 import type { Rule } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { outsideRecords } from './list-records.mts';
-import { reactProject, reactProjectLint, removeReactProject } from '../react-project-lint.mts';
+import {
+  reactProject,
+  reactProjectLint,
+  removeReactProject,
+} from '../test-support/react-project-lint.mts';
 
 const root = reactProject({ react: '19.0.0', 'react-dom': '19.0.0' });
 const lint = await reactProjectLint(root);

@@ -85,6 +85,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PROJECT_CHECK_RULE_IDS.overwrittenMerge, 'overwrittenMerge'],
   [PROJECT_CHECK_RULE_IDS.unroundedCents, 'unroundedCents'],
   [PROJECT_CHECK_RULE_IDS.ignoredFalsyValue, 'ignoredFalsyValue'],
+  [PROJECT_CHECK_RULE_IDS.paymentAmountFromRequest, 'paymentAmountFromRequest'],
   [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
   [STATED_RULE_IDS.unreadSetting, STATED_TABLE],
   [STATED_RULE_IDS.libraryCopy, STATED_TABLE],

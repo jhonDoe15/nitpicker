@@ -114,6 +114,12 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
 
 /// Assignability that also compares type arguments: `Future<Void>` does not go into a `Future<String>`.
 fn assignable(context: &Context, at: Node, from: &Type, to: &Type) -> bool {
+    assignable_past(context, at, from, to, &mut Vec::new())
+}
+
+/// `assignable`, past the type variables whose bounds were already read: javac refuses bounds that go round, and
+/// here such a variable stands for `Object`.
+fn assignable_past(context: &Context, at: Node, from: &Type, to: &Type, replaced: &mut Vec<String>) -> bool {
     if matches!(to, Type::Wildcard) || matches!(from, Type::Wildcard) {
         return false;
     }
@@ -121,13 +127,17 @@ fn assignable(context: &Context, at: Node, from: &Type, to: &Type) -> bool {
         return from == to;
     }
     if let Type::Variable(name) = from {
+        if replaced.contains(name) {
+            return to.name() == "java.lang.Object";
+        }
+        replaced.push(name.clone());
         // A variable that no declaration around the call names is the callee's own: javac infers it, usually to its bound.
         let Some(declared) = crate::java::types::scope::type_parameter(context.file, at, name) else { return false };
         let bound = Some(declared)
             .and_then(|parameter| children(parameter).into_iter().find(|child| child.kind() == "type_bound"))
             .and_then(|bound| bound.named_child(0))
             .and_then(|bound| context.resolver.symbolic().type_node(bound));
-        return bound.is_some_and(|bound| assignable(context, at, &bound, to)) || to.name() == "java.lang.Object";
+        return bound.is_some_and(|bound| assignable_past(context, at, &bound, to, replaced)) || to.name() == "java.lang.Object";
     }
     if !context.resolver.assignable(from, to, false) {
         return false;

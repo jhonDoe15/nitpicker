@@ -12,7 +12,7 @@ import {
   messageOf,
   parseJson,
 } from '../../../../../../shared/values/readers.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { type KnipOutcome, knipReports } from '../knip-run.mts';
 
 const tree = scratchTrees('knip-engine-');

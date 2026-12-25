@@ -86,6 +86,7 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
             stop::family(|| {
                 let outlines: Vec<SourceFile> = if needed { positions.iter().filter_map(|at| outlined[(*at)?].clone()).collect() } else { Vec::new() };
                 let project = Java.project(&outlines, &call.call.options, needed);
+                rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
                 Lens { call, rules, project }
             })
         })
