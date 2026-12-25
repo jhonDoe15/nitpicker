@@ -8,6 +8,9 @@ import { skipped } from '../io-origin.mts';
 import { isConfigValue } from './config-values.mts';
 import { isFixedCollection } from './fixed-collections.mts';
 import { isPageOfRows } from './page-sizes.mts';
+import { isCheckedSize } from './outside/checked-sizes.mts';
+import { isImportedList } from './outside/imported-constants.mts';
+import { isTuple } from './outside/tuple-types.mts';
 import { isPartOfList } from './part-variables.mts';
 
 const { DefinitionType } = TSESLint.Scope;
@@ -61,14 +64,19 @@ export function isLimitedCollection(
   collection: TSESTree.Node,
   at: TSESTree.Node,
 ): boolean {
-  return isFixedCollection(
-    context,
-    collection,
-    (target) =>
-      isPartOfList(context, target, at) ||
-      isPageOfRows(context, target) ||
-      isConfigValue(context, target) ||
-      isClosedParameter(context, viewedObject(target)) ||
-      withDefault(target),
+  return (
+    isCheckedSize(context, collection, at) ||
+    isFixedCollection(
+      context,
+      collection,
+      (target) =>
+        isPartOfList(context, target, at) ||
+        isPageOfRows(context, target) ||
+        isConfigValue(context, target) ||
+        isClosedParameter(context, viewedObject(target)) ||
+        isTuple(context, target) ||
+        isImportedList(context, target) ||
+        withDefault(target),
+    )
   );
 }

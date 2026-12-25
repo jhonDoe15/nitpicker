@@ -5,7 +5,10 @@ import { ingestCrapFunctions } from '../../ingest/crap.mts';
 import { ownRange } from '../../ingest/units/unit-coverage.mts';
 import type { CoverageUnit, FunctionUnit } from '../../ingest/units/unit-types.mts';
 import { MESSAGES, RULE_IDS } from '../../../../shared/policy.mts';
-import { definedField as untypedDefinedField } from '../../../../shared/messages/messages.mts';
+import {
+  definedField as untypedDefinedField,
+  NESTING_FIX,
+} from '../../../../shared/messages/messages.mts';
 import { repeatsInSource as untypedRepeatsInSource } from '../../../../shared/rules/finding-parts.mts';
 import {
   methodText as untypedMethodText,
@@ -84,18 +87,17 @@ export function readKotlinMetrics(reportRoot: string): Metrics {
   return isMetrics(parsed) ? parsed : { functions: [], files: [] };
 }
 
-const RETURN_EARLY = 'Return early instead of nesting.';
 const EXTRACT_NESTED = 'Move the nested part into its own function.';
 
 function extractNested(text: string | undefined): string | undefined {
-  return text?.replace(RETURN_EARLY, EXTRACT_NESTED);
+  return text?.replace(NESTING_FIX, EXTRACT_NESTED);
 }
 
 function withExtractAdvice(finding: KotlinFinding): KotlinFinding {
   const ratchet = present(finding.ratchet);
   return {
     ...finding,
-    message: finding.message.replace(RETURN_EARLY, EXTRACT_NESTED),
+    message: finding.message.replace(NESTING_FIX, EXTRACT_NESTED),
     ...definedField('allowedForm', extractNested(finding.allowedForm)),
     ratchet: {
       ...ratchet,

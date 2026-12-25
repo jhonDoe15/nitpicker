@@ -18,7 +18,7 @@ use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
 use crate::java::effects::memo::Memo;
 use crate::java::effects::report::Report;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -51,6 +51,8 @@ struct LoopIo<'a> {
     outer: HashMap<usize, bool>,
     /// How many parameters each function-object body declares, by flow id; the ones before are captured locals.
     declared: HashMap<usize, usize>,
+    /// The function-object bodies run once per part of a known partition, by flow id.
+    partitioned: HashSet<usize>,
     /// The nodes of each method that only a `catch` handler reaches, by flow id (`flow::spared`).
     handled: HashMap<usize, Rc<Vec<bool>>>,
     quiet: HashMap<String, Option<Vec<String>>>,
@@ -60,8 +62,9 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, true).sparing_fixed().sparing_polls();
     let (batching, memo) = (Batching::new(program), Memo::new(program));
     let (entered, outer, declared) = (HashMap::new(), HashMap::new(), HashMap::new());
-    let (handled, quiet) = (HashMap::new(), HashMap::new());
-    let mut rule = LoopIo { program, batching, memo, summaries, report, entered, outer, declared, handled, quiet };
+    let (handled, quiet, partitioned) = (HashMap::new(), HashMap::new(), HashSet::new());
+    let mut rule =
+        LoopIo { program, batching, memo, summaries, report, entered, outer, declared, partitioned, handled, quiet };
     for entry in program.entries() {
         walker.walk(&entry, Ctx::NONE, &mut rule);
     }
@@ -105,6 +108,7 @@ impl Visitor for LoopIo<'_> {
         let per_item = |found: &&Loop| !found.paging && !found.fixed && !found.polling;
         let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.repeats(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
+        let parts = self.over_parts(flow, lambda);
         for body in &lambda.bodies {
             self.outer.insert(body.id, outer);
             let all = descriptor::argument_count(&body.def().desc);
@@ -112,6 +116,9 @@ impl Visitor for LoopIo<'_> {
             let anonymous = self.program.anonymous(body.owner_name());
             let declared = if anonymous { all } else { (all + receiver).saturating_sub(lambda.captured) };
             self.declared.insert(body.id, declared);
+            if parts {
+                self.partitioned.insert(body.id);
+            }
         }
         self.memo.once(flow, lambda)
     }
@@ -122,6 +129,14 @@ impl Visitor for LoopIo<'_> {
 }
 
 impl LoopIo<'_> {
+    /// Whether the lambda is run over the parts of a known partition.
+    fn over_parts(&self, flow: &MethodFlow, lambda: &Use) -> bool {
+        let steps = ["forEach", "forEachOrdered", "map", "flatMap"];
+        lambda.consumer.filter(|at| flow.analyzed() && flow.calls_one_of(*at, &steps)).is_some_and(|at| {
+            slices::partitions::partitioned(flow, &Origins::new(flow), flow.receiver(at))
+        })
+    }
+
     fn only_handled(&mut self, flow: &MethodFlow, index: usize) -> bool {
         let handled = self.handled.entry(flow.id).or_insert_with(|| Rc::new(handled_only(flow)));
         handled.get(index).copied().unwrap_or(false)

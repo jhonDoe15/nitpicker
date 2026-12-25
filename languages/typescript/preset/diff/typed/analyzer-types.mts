@@ -90,6 +90,7 @@ export type QualityAreaSettings = {
   readonly reportedTools: readonly string[] | undefined;
   readonly shardWeight: number;
   readonly publishesModuleImports: true | undefined;
+  readonly colocatedWith: readonly string[] | undefined;
 };
 
 export type StaticCheckSettings = {

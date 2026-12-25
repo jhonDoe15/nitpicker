@@ -45,6 +45,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.workOutlivesTimeout,
+    label: 'the check for work that does harm after its timeout',
+    unchecked: 'Work that goes on after its timeout',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop,
     label: 'the check for graph searches that a loop repeats',
     unchecked: 'Searches of a graph or tree that a loop repeats',

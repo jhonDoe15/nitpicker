@@ -1,0 +1,22 @@
+== include
+mod live { include!("shared.rs"); }
+== include-in-macro
+wrap! { include!(r"shared.rs"); }
+== include-std
+mod live { std::include!("shared.rs"); }
+== include-comment
+mod live { include!(/* all */ "shared.rs"); }
+== include-alone
+include!("../shared.rs");
+== integration
+include!("../../src/shared.rs");
+== test-function
+#[test]
+fn f() { include!("shared.rs") }
+== test-module
+#[cfg(test)]
+mod inner { fn f() { include!("../shared.rs") } }
+== comment
+// include!("shared.rs")
+/// include!("shared.rs")
+pub fn f() {}

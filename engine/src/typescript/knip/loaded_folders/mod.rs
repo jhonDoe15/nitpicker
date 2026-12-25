@@ -6,6 +6,7 @@
 mod bundler;
 mod exported;
 mod loads;
+pub mod packages;
 mod paths;
 mod sequelize;
 mod wanted;
@@ -43,6 +44,7 @@ fn read_module<R>(file: &Path, run: impl FnOnce(&Module) -> R) -> Option<R> {
 }
 
 struct Project<'p> {
+    command: &'static str,
     root: &'p Path,
     names: &'p [String],
     aliases: Aliases,
@@ -61,7 +63,7 @@ impl Project<'_> {
                 let text = read_text(&file).filter(|text| is_read(text))?;
                 with_side_parsed(&file.to_string_lossy(), &text, |parsed| find(&Module::of(parsed, &file)))
             };
-            let texts = crate::engine::guard::file(COMMAND, name, read).ok().flatten().unwrap_or_default();
+            let texts = crate::engine::guard::file(self.command, name, read).ok().flatten().unwrap_or_default();
             take_unread();
             texts.into_iter().map(move |text| (file.clone(), text))
         });
@@ -85,12 +87,19 @@ impl Project<'_> {
         }
     }
 
-    fn loaded(&self) -> Loaded {
-        let mut loaded = Loaded::new();
+    /// Hands every text that `first` or a call of a function on the way names to `keep`, with the file that names it.
+    /// `placed` reads what a call gives to a function of the module at the path.
+    fn followed(
+        &self,
+        first: Vec<(PathBuf, Text)>,
+        rounds: usize,
+        placed: impl Fn(&Path, Text) -> Vec<Text> + Sync,
+        mut keep: impl FnMut(&Path, Text),
+    ) {
         let mut seen: HashSet<(PathBuf, Text)> = HashSet::new();
-        let mut found = self.each(has_open_load, |module| loads(module, self.root));
+        let mut found = first;
         let exports = Exports::default();
-        for _ in 0..=MAX_ROUNDS {
+        for _ in 0..=rounds {
             let mut helpers = Helpers::new();
             for (file, text) in found {
                 if !seen.insert((file.clone(), text.clone())) {
@@ -98,16 +107,28 @@ impl Project<'_> {
                 }
                 match &text.start {
                     Some(slot) => helpers.entry((file, slot.function)).or_default().push(text),
-                    None => self.keep(&file, text, &mut loaded),
+                    None => keep(&file, text),
                 }
             }
             if helpers.is_empty() {
                 break;
             }
             let words = wanted::words(&helpers, |is_read, words| self.exported(is_read, words));
-            found = self
-                .each(|text| wanted::is_in(&words, text), |module| handed_on(module, self.root, &helpers, &exports));
+            found = self.each(
+                |text| wanted::is_in(&words, text),
+                |module| {
+                    let given = handed_on(module, self.root, &helpers, &exports);
+                    given.into_iter().flat_map(|(helper, text)| placed(&helper, text)).collect()
+                },
+            );
         }
+    }
+
+    fn loaded(&self) -> Loaded {
+        let mut loaded = Loaded::new();
+        let first = self.each(has_open_load, |module| loads(module, self.root));
+        let placed = |helper: &Path, text| loads::placed(text, helper, self.root);
+        self.followed(first, MAX_ROUNDS, placed, |file, text| self.keep(file, text, &mut loaded));
         for (start, tail) in sequelize::loaded(self.root) {
             let files = completed(self.names, self.root, &start, tail);
             loaded.entry(sequelize::FILE.to_string()).or_default().extend(files.into_iter().cloned());
@@ -121,7 +142,7 @@ fn answer(project: &Path, names: &[String]) -> Value {
     let root = project.canonicalize().unwrap_or_else(|_| project.to_path_buf());
     let config = root.join("tsconfig.json");
     let aliases = config.exists().then(|| mapped_paths(&config)).flatten().unwrap_or_default();
-    let loaded = Project { root: &root, names, aliases }.loaded();
+    let loaded = Project { command: COMMAND, root: &root, names, aliases }.loaded();
     let rows: Vec<Value> = loaded.into_iter().map(|(by, files)| json!({ "by": by, "files": files })).collect();
     json!({ "loaded": rows })
 }

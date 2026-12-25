@@ -1,5 +1,6 @@
 //! `no-filtered-positional-pairing` (#2129): a list that was filtered, paired by position with one that was not:
 //! zipped, indexed with one index, or indexed with a position found in the other.
+use super::passes::recorded::{Filled, filled, left_out_ends};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{Origin, View, arguments, bound, callee, calls, collection, in_test, origin, receiver, report};
@@ -8,7 +9,7 @@ use std::collections::HashSet;
 pub const ID: &str = "no-filtered-positional-pairing";
 const FILTERS: &[&str] = &["filter", "filter_map", "skip_while", "take_while", "dedup", "dedup_by_key"];
 const ITERATES: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "chars", "lines", "keys", "values"];
-const DROPS: &[&str] = &["retain", "retain_mut", "dedup", "dedup_by_key", "dedup_by", "remove", "swap_remove", "truncate"];
+pub const DROPS: &[&str] = &["retain", "retain_mut", "dedup", "dedup_by_key", "dedup_by", "remove", "swap_remove", "truncate"];
 
 const RESIZES: &[&str] =
     &["pop", "pop_front", "pop_back", "drain", "split_off", "clear", "push", "extend", "append", "insert"];
@@ -134,11 +135,46 @@ fn zips(view: &View, scope: &Scope, function: u32, out: &mut Vec<Finding>) {
             _ => continue,
         };
         let chained = receiver(view, call).is_some_and(|on| filters_in(view, on)) != given.first().is_some_and(|other| filters_in(view, *other));
-        if (scope.mismatched(first, second) || given.len() == 1 && chained) && !lengths_checked(view, function, call, first, second) {
+        let walked = filled_from(view, function, call, [first, second]);
+        let shorter = walked == Some(Filled::Fewer);
+        let uneven = scope.mismatched(first, second) && !nothing_left_out(view, function, call, [first, second]);
+        let apart = shorter || uneven && walked.is_none() || given.len() == 1 && chained;
+        if apart && !lengths_checked(view, function, call, first, second) {
             let message = format!("`{first}` and `{second}` are zipped by position, but one of them was filtered and the other was not, so the pairs no longer line up: pair them before filtering, or filter the pairs.");
             report(view, call, ID, message, out);
         }
     }
+}
+
+/// How a loop over one of the lists fills the other before the pairing, when neither changes in between.
+fn filled_from(view: &View, function: u32, pairing: u32, lists: [&str; 2]) -> Option<Filled> {
+    let start = view.nodes[pairing as usize].start;
+    let walks = view.below(function).filter(|node| view.kind(*node) == "for_expression");
+    let before = walks.filter(|walk| view.nodes[*walk as usize].end <= start);
+    let found = before.filter_map(|walk| {
+        let walked = view.field(walk, "value").map(|value| collection(view, value))?;
+        let other = if walked == lists[0] { lists[1] } else { lists[0] };
+        let steady = !changed_between(view, function, view.nodes[walk as usize].end..start, lists);
+        (lists.contains(&walked) && walked != other && steady)
+            .then(|| filled(view, function, walk, other, pairing))
+            .flatten()
+    });
+    found.last()
+}
+
+/// Whether one of the lists comes from a filter that writes down all it leaves out, in a list that ends the function
+/// before the pairing when it is filled.
+fn nothing_left_out(view: &View, function: u32, pairing: u32, lists: [&str; 2]) -> bool {
+    let start = view.nodes[pairing as usize].start;
+    let lets = view.below(function).filter(|node| view.kind(*node) == "let_declaration");
+    lets.into_iter().any(|holder| {
+        let names = view.field(holder, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default();
+        let list = lists.into_iter().find(|list| names.iter().any(|name| name == list));
+        let end = view.nodes[holder as usize].end;
+        end <= start
+            && list.is_some_and(|list| !changed_between(view, function, end..start, [list, list]))
+            && view.field(holder, "value").is_some_and(|value| left_out_ends(view, value, pairing))
+    })
 }
 
 /// Whether an iterator chain filters on the way: `a.iter().filter(..)`, the chain's own calls only. A chain that

@@ -88,7 +88,7 @@ export function structureChangeChecks(result: DiffResult): Comparison {
     },
     {
       actual: messageOf('function-control-nesting-limit', 'depth'),
-      expected: `depth nests control flow 3 deep (limit 2). Return early instead of nesting. ${routeOf('function-control-nesting-limit', 'change/Deep.kt', 'depth')}`,
+      expected: `depth nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. ${routeOf('function-control-nesting-limit', 'change/Deep.kt', 'depth')}`,
     },
     {
       actual: messageOf('function-parameters-limit', 'product'),

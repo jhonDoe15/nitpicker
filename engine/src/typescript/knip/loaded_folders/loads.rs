@@ -10,9 +10,10 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 use oxc_semantic::NodeId;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const CONSTRUCTOR: &str = "constructor";
+pub const CREATE_REQUIRE: &str = "createRequire";
 const LOADING_CALLBACKS: [&str; 3] = ["map", "forEach", "flatMap"];
 
 /// What the functions of the project load, by function: paths that start with a parameter.
@@ -40,18 +41,26 @@ pub fn has_open_load(text: &str) -> bool {
 }
 
 pub fn is_require(module: &Module, expression: &Expression) -> bool {
-    let Expression::Identifier(name) = expression.get_inner_expression() else {
-        return false;
+    let name = match expression.get_inner_expression() {
+        Expression::Identifier(name) => name,
+        other => return makes_require(other),
     };
     if module.symbol(name).is_none_or(|symbol| module.is_ambient(symbol)) {
         return name.name == "require";
     }
-    module.initializer(name).is_some_and(|init| match init.get_inner_expression() {
-        Expression::CallExpression(call) => {
-            matches!(&call.callee, Expression::Identifier(callee) if callee.name == "createRequire")
-        }
+    module.initializer(name).is_some_and(makes_require)
+}
+
+/// `createRequire(..)`, also as a member of `node:module`.
+fn makes_require(expression: &Expression) -> bool {
+    let Expression::CallExpression(call) = expression.get_inner_expression() else {
+        return false;
+    };
+    match call.callee.get_inner_expression() {
+        Expression::Identifier(callee) => callee.name == CREATE_REQUIRE,
+        Expression::StaticMemberExpression(member) => member.property.name == CREATE_REQUIRE,
         _ => false,
-    })
+    }
 }
 
 fn required<'b>(module: &Module<'b>, call: &'b CallExpression<'b>) -> Option<&'b Expression<'b>> {
@@ -118,7 +127,7 @@ fn called<'b>(
 }
 
 /// A path given to a function: a relative one is read from the working folder or beside the function's module.
-fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
+pub fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
     if text.is_absolute() {
         return vec![text];
     }
@@ -127,8 +136,8 @@ fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
     std::iter::once(from_root).chain(is_beside.then(|| beside(helper, text))).collect()
 }
 
-/// The paths that the calls of the module make the `helpers` load.
-pub fn handed_on(module: &Module, root: &Path, helpers: &Helpers, exports: &Exports) -> Texts {
+/// What the calls of the module make the `helpers` load, as it is written, with the module of the helper.
+pub fn handed_on(module: &Module, root: &Path, helpers: &Helpers, exports: &Exports) -> Vec<(PathBuf, Text)> {
     let reader = Reader::of(module, root);
     let mut found = Vec::new();
     for node in module.semantic.nodes().iter() {
@@ -142,7 +151,7 @@ pub fn handed_on(module: &Module, root: &Path, helpers: &Helpers, exports: &Expo
             };
             let known = |text: &&Text| text.start.is_some() || !text.fixed.is_empty();
             for text in reader.given(given, slot.key.as_deref()).iter().filter(known) {
-                found.extend(placed(load.with(text), &place.0, root));
+                found.push((place.0.clone(), load.with(text)));
             }
         }
     }

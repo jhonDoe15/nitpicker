@@ -1,0 +1,457 @@
+=== the_work_gets_the_signal_that_the_timer_aborts
+--- src/app.ts
+import OpenAI from 'openai';
+const openai = new OpenAI();
+async function read(texts: string[], signal: AbortSignal) {
+  for (const text of texts) {
+    signal.throwIfAborted();
+    await openai.responses.create({ model: 'small', input: text });
+  }
+}
+export async function run(texts: string[]) {
+  const controller = new AbortController();
+  const limit = new Promise((_, reject) =>
+    setTimeout(() => {
+      controller.abort();
+      reject(new Error('timed out'));
+    }, 5_000),
+  );
+  await Promise.race([read(texts, controller.signal), limit]);
+}
+=== the_helper_hands_a_signal_to_the_work
+--- src/deadline.ts
+export async function withDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
+  const limit = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new Error('timed out')));
+  });
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await Promise.race([run(controller.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+--- src/app.ts
+import OpenAI from 'openai';
+import { withDeadline } from './deadline';
+const openai = new OpenAI();
+export const copy = (ids: string[]) =>
+  withDeadline(async (signal) => {
+    for (const id of ids) {
+      if (signal.aborted) return;
+      await openai.responses.create({ model: 'small', input: id });
+    }
+  }, 5_000);
+=== the_work_reads_a_signal_from_the_code_around_it
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const openai = new OpenAI();
+export async function run(ids: string[]) {
+  const controller = new AbortController();
+  const work = async () => {
+    for (const id of ids) {
+      if (controller.signal.aborted) break;
+      await openai.responses.create({ model: 'small', input: id });
+    }
+  };
+  try {
+    await withTimeout(work(), 5_000);
+  } finally {
+    controller.abort();
+  }
+}
+=== the_work_checks_a_flag_that_the_timeout_sets
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const openai = new OpenAI();
+export async function run(ids: string[]) {
+  let stopped = false;
+  const work = async () => {
+    for (const id of ids) {
+      if (stopped) return;
+      await openai.responses.create({ model: 'small', input: id });
+    }
+  };
+  try {
+    await withTimeout(work(), 5_000);
+  } catch (error) {
+    stopped = true;
+    throw error;
+  }
+}
+=== the_timeout_ends_the_process
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const openai = new OpenAI();
+async function nightly() {
+  const users = [{ id: 'a' }, { id: 'b' }];
+  for (const user of users) await openai.responses.create({ model: 'small', input: user.id });
+}
+withTimeout(nightly(), 600_000).catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+=== the_result_of_the_late_work_is_taken_care_of
+--- src/app.ts
+import { prisma } from './prisma';
+import { summarize } from './summaries';
+import { withTimeout } from './timeout';
+export async function recap(parts: string[]) {
+  const work = summarize(parts);
+  try {
+    return await withTimeout(work, 5_000);
+  } catch (error) {
+    work.then(
+      (text) => prisma.recap.create({ data: { text } }),
+      () => {},
+    );
+    throw error;
+  }
+}
+=== the_helper_calls_back_to_stop_the_work
+--- src/limits.ts
+export function limited<T>(work: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+  const limit = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      onTimeout();
+      reject(new Error('timed out'));
+    }, ms);
+  });
+  return Promise.race([work, limit]);
+}
+--- src/app.ts
+import { limited } from './limits';
+import OpenAI from 'openai';
+const openai = new OpenAI();
+async function read(texts: string[], signal: AbortSignal) {
+  for (const text of texts) {
+    signal.throwIfAborted();
+    await openai.responses.create({ model: 'small', input: text });
+  }
+}
+export function run(texts: string[]) {
+  const controller = new AbortController();
+  return limited(read(texts, controller.signal), 5_000, () => controller.abort());
+}
+=== p_timeout_cancels_work_that_can_be_cancelled
+--- src/app.ts
+import PCancelable from 'p-cancelable';
+import pTimeout from 'p-timeout';
+import OpenAI from 'openai';
+const openai = new OpenAI();
+const copy = (ids: string[]) =>
+  new PCancelable(async (resolve, _reject, onCancel) => {
+    let stopped = false;
+    onCancel(() => (stopped = true));
+    for (const id of ids) if (!stopped) await openai.responses.create({ model: 'small', input: id });
+    resolve(ids.length);
+  });
+export const run = (ids: string[]) => pTimeout(copy(ids), { milliseconds: 5_000 });
+=== a_function_that_calls_itself_after_some_errors
+--- src/app.ts
+import nodemailer from 'nodemailer';
+import { withTimeout } from './timeout';
+const transport = nodemailer.createTransport(process.env.SMTP_URL);
+type Failed = { code?: string };
+const isDropped = (error: Failed) => error.code === 'ECONNECTION' || error.code === 'ESOCKET';
+export async function send(text: string, retry = true): Promise<boolean> {
+  try {
+    await withTimeout(transport.sendMail({ to: 'a@example.org', text }), 9_000);
+    return true;
+  } catch (caught) {
+    const error = caught as Failed;
+    if (retry && isDropped(error)) return send(text, false);
+    return false;
+  }
+}
+export async function sendAgain(text: string, retry = true): Promise<boolean> {
+  try {
+    await withTimeout(transport.sendMail({ to: 'a@example.org', text }), 9_000); //~ done-twice transport.sendMail
+    return true;
+  } catch (error) {
+    console.warn(error);
+    if (retry) return sendAgain(text, false);
+    return false;
+  }
+}
+=== a_query_that_another_connection_kills
+--- src/app.ts
+import { createPool } from 'mysql2/promise';
+const pool = createPool({ uri: process.env.DATABASE_URL });
+export async function read(sql: string) {
+  const conn = await pool.getConnection();
+  const [ids] = await conn.query('select connection_id() as id');
+  const limit = new Promise((_, reject) => {
+    setTimeout(async () => {
+      const other = await pool.getConnection();
+      await other.query(`KILL QUERY ${ids[0].id}`);
+      other.release();
+      reject(new Error('late'));
+    }, 5_000);
+  });
+  try {
+    return await Promise.race([conn.execute(sql), limit]);
+  } finally {
+    conn.release();
+  }
+}
+export async function readOn(sql: string) {
+  const conn = await pool.getConnection();
+  const limit = new Promise((_, reject) => {
+    setTimeout(async () => {
+      await pool.query('insert into misses (at) values (now())');
+      reject(new Error('late'));
+    }, 5_000);
+  });
+  try {
+    return await Promise.race([conn.execute(sql), limit]); //~ taken-away conn.execute
+  } finally {
+    conn.release();
+  }
+}
+=== a_row_that_a_prisma_schema_keeps_unique
+--- prisma/schema.prisma
+model MatchResult {
+  id          String @id @default(cuid())
+  candidateId String
+  jobId       String
+  score       Float
+  @@unique([candidateId, jobId])
+}
+model Seat {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+}
+model Visit {
+  id          String @id @default(cuid())
+  candidateId String
+}
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function again<T>(work: () => Promise<T>) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(work(), 5_000);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+}
+export const match = (candidateId: string, jobId: string, score: number) =>
+  again(() => prisma.matchResult.create({ data: { candidateId, jobId, score } }));
+export const sit = (id: string) => again(() => prisma.seat.create({ data: { user: { connect: { id } } } }));
+export const visit = (candidateId: string) =>
+  again(() => prisma.visit.create({ data: { candidateId } })); //~ done-twice prisma.visit.create
+=== a_provider_that_is_asked_after_a_bad_answer
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+const bad: string[] = [];
+async function complete(models: string[], content: string) {
+  for (const model of models) {
+    try {
+      const answer = await client.chat.completions.create({ model, messages: [{ role: 'user', content }] });
+      if (!answer.choices[0]?.message.content) {
+        bad.push(model);
+        continue;
+      }
+      return answer;
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  throw new Error('nobody answered');
+}
+export const answer = (models: string[], content: string) => withTimeout(complete(models, content), 30_000);
+=== a_late_row_that_is_rolled_back_before_the_next_try
+--- src/app.ts
+import { pool } from './db';
+import { withTimeout } from './timeout';
+const again = async <T>(work: () => Promise<T>, tries = 3): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (tries > 0) return again(work, tries - 1);
+    throw error;
+  }
+};
+const insert = 'insert into orders (item) values ($1)';
+export async function undone(item: string) {
+  const client = await pool.connect();
+  try {
+    await again(async () => {
+      try {
+        await client.query('BEGIN');
+        await withTimeout(client.query(insert, [item]), 5_000);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  } finally {
+    client.release();
+  }
+}
+export async function undoneInALoop(item: string) {
+  const client = await pool.connect();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await client.query('BEGIN');
+      await withTimeout(client.query(insert, [item]), 5_000);
+      await client.query('COMMIT');
+      break;
+    } catch (error) {
+      await client.query('ROLLBACK');
+    }
+  }
+}
+export async function undoneTooLate(item: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await again(() => withTimeout(client.query(insert, [item]), 5_000)); //~ done-twice client.query
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+export async function undoneElsewhere(item: string) {
+  const client = await pool.connect();
+  await again(async () => {
+    try {
+      await client.query('BEGIN');
+      await withTimeout(pool.query(insert, [item]), 5_000); //~ done-twice pool.query
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+}
+export async function neverUndone(item: string) {
+  const client = await pool.connect();
+  await again(async () => {
+    await client.query('BEGIN');
+    await withTimeout(client.query(insert, [item]), 5_000); //~ done-twice client.query
+    await client.query('COMMIT');
+  });
+}
+export async function undoneAfterAll(item: string, tries = 3): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await withTimeout(client.query(insert, [item]), 5_000); //~ done-twice client.query
+  } catch (error) {
+    if (tries > 0) return await undoneAfterAll(item, tries - 1);
+    await client.query('ROLLBACK');
+  }
+}
+=== answers_that_an_unknown_database_may_keep
+--- src/app.ts
+import OpenAI from 'openai';
+import { change } from './store';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+async function ask(topics: string[]) {
+  const texts: string[] = [];
+  for (const content of topics) {
+    const answer = await client.responses.create({ model: 'gpt-5', input: content });
+    texts.push(answer.output_text);
+  }
+  return texts;
+}
+async function refresh(topics: string[]) {
+  const texts = await ask(topics);
+  await change(async (tx) => {
+    for (const text of texts) await tx.insert('topics', { text });
+  });
+}
+export const kept = (topics: string[]) => withTimeout(refresh(topics), 30_000);
+async function count(topics: string[]) {
+  await change((tx) => tx.insert('runs', { size: topics.length }));
+  const texts = await ask(topics);
+  texts.push('end');
+  return texts.length;
+}
+export const lost = (topics: string[]) => withTimeout(count(topics), 30_000); //~ goes-on-paying count
+--- src/store.ts
+import { open } from './platform';
+let store: any = null;
+export function change(run: (tx: any) => Promise<unknown>) {
+  store ??= open();
+  return store.transaction(run);
+}
+--- src/platform.ts
+export const open = () => (globalThis as any).platform.database();
+=== limits_that_postgres_is_given_in_other_ways
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const url = process.env.DATABASE_URL;
+const plain = new Pool({ connectionString: url });
+export async function inTheQuery() {
+  const client = await plain.connect();
+  try {
+    return await withTimeout(client.query({ text: 'select * from orders', query_timeout: 4_000 }), 5_000);
+  } finally {
+    client.release();
+  }
+}
+export async function tooLongInTheQuery() {
+  const client = await plain.connect();
+  try {
+    return await withTimeout(client.query({ text: 'select * from orders', query_timeout: 60_000 }), 5_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}
+const short = new Pool({ connectionString: url, options: '-c lock_timeout=100 -c statement_timeout=4s' });
+export async function inTheOptions() {
+  const client = await short.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}
+const long = new Pool({ connectionString: url, options: '-c statement_timeout=60000' });
+export async function tooLongInTheOptions() {
+  const client = await long.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}
+const greeted = new Pool({ connectionString: url });
+greeted.on('connect', (client) => client.query('SET statement_timeout = 4000'));
+greeted.on('error', (error) => console.error(error));
+export async function onConnect() {
+  const client = await greeted.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}
+async function limited() {
+  const client = await plain.connect();
+  await client.query("set statement_timeout to '4s'");
+  return client;
+}
+export async function inTheHelper() {
+  const client = await limited();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}
