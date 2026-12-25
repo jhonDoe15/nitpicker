@@ -44,6 +44,9 @@ pub struct TypeIndex {
     lineages: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
     /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
     lineages_seen: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    /// What each constant field came to, by owner, name and how deep it was asked, kept like the ancestors: a
+    /// constant that uses the one before twice would otherwise be folded twice as often with every step.
+    pub(super) folded_fields: std::sync::RwLock<HashMap<(String, String, usize), Option<super::guards::Value>>>,
     /// The entries SpotBugs can load (`--spotbugs-classpath`), canonical where possible. `None`: every entry is visible.
     view: Option<HashSet<PathBuf>>,
     /// Classes whose winning entry is outside the view. SpotBugs cannot load them; a source class of the same name replaces them.
@@ -533,6 +536,10 @@ impl TypeIndex {
     /// `lineage` for the SpotBugs view: a hidden class is listed by name and not expanded, like an unknown one.
     pub fn lineage_seen(&self, name: &str) -> std::sync::Arc<Vec<String>> {
         self.lineage_in(name, true)
+    }
+
+    pub(super) fn settled(&self) -> bool {
+        self.settled
     }
 
     fn lineage_in(&self, name: &str, view: bool) -> std::sync::Arc<Vec<String>> {

@@ -336,6 +336,21 @@ impl TypeIndex {
     }
 
     fn field_constant(&self, owner: &str, field: &super::model::Field, depth: usize) -> Option<Value> {
+        if !self.settled() {
+            return self.fold_field(owner, field, depth);
+        }
+        let key = (owner.to_string(), field.name.clone(), depth);
+        if let Some(known) = self.folded_fields.read().ok().and_then(|known| known.get(&key).cloned()) {
+            return known;
+        }
+        let found = self.fold_field(owner, field, depth);
+        if let Ok(mut known) = self.folded_fields.write() {
+            known.insert(key, found.clone());
+        }
+        found
+    }
+
+    fn fold_field(&self, owner: &str, field: &super::model::Field, depth: usize) -> Option<Value> {
         let kind = field.kind.name();
         if !matches!(field.kind, Type::Primitive(_)) && kind != "java.lang.String" {
             return None;

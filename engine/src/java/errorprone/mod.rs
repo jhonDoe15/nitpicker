@@ -443,6 +443,7 @@ pub struct Context<'a> {
     /// asks about both sides of every operator of a chain.
     pub token_counts: std::cell::RefCell<std::collections::HashMap<usize, usize>>,
     pub constant_nodes: std::cell::RefCell<std::collections::HashMap<usize, bool>>,
+    pub initializers: consts::Initializers,
     /// The file's local declarations by name, built once: checks ask for the symbol of many names.
     scopes: crate::java::javac::locals::Scopes<'a>,
     /// Per class, where each of its methods sits by name and parameter count: checks look up the declaration of every
@@ -462,7 +463,7 @@ impl<'a> Context<'a> {
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
         let scopes = crate::java::javac::locals::Scopes::of(file, file.tree.root_node());
         let constants = consts::in_file(resolver, file, scopes.field_declarations());
-        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes, method_slots: Default::default(), constants }
+        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), initializers: Default::default(), scopes, method_slots: Default::default(), constants }
     }
 
     /// Where the methods of the class sit by name and parameter count, worked out once per class and file.

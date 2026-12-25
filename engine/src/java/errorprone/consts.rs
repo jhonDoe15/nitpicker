@@ -423,6 +423,21 @@ fn library_value(class: &str, name: &str) -> Option<Const> {
     })
 }
 
+/// What each constant's initializer came to, by how deep it was asked: a constant that uses the one before twice
+/// would otherwise be worked out twice as often with every step.
+#[derive(Default)]
+pub struct Initializers(std::cell::RefCell<std::collections::HashMap<(usize, usize), Option<Eval>>>);
+
+fn initializer(context: &Context, value: Node, depth: usize) -> Option<Eval> {
+    let key = (value.id(), depth);
+    if let Some(known) = context.initializers.0.borrow().get(&key) {
+        return known.clone();
+    }
+    let found = evaluate(context, value, depth);
+    context.initializers.0.borrow_mut().insert(key, found.clone());
+    found
+}
+
 fn field_value(context: &Context, class: &str, name: &str, declared: &Type, depth: usize) -> Option<Eval> {
     if let Some(found) = library_value(class, name) {
         return match declared {
@@ -431,7 +446,7 @@ fn field_value(context: &Context, class: &str, name: &str, declared: &Type, dept
         };
     }
     let value = context.constant_initializer(class, name)?;
-    let result = evaluate(context, value, depth + 1)?;
+    let result = initializer(context, value, depth + 1)?;
     match declared {
         Type::Primitive(kind) => Eval::typed(kind, result.value),
         Type::Class(own, _) if own == "java.lang.String" => matches!(result.value, Const::Str(_)).then_some(result),
@@ -527,7 +542,7 @@ fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
                     if !has_modifier(statement, "final") || crossed.iter().any(|body| binds_pattern(context, *body, name)) {
                         return None;
                     }
-                    let value = evaluate(context, declarator.child_by_field_name("value")?, depth + 1)?;
+                    let value = initializer(context, declarator.child_by_field_name("value")?, depth + 1)?;
                     if statement.child_by_field_name("type").is_some_and(|written| context.resolver.inferred_local(context.text(written))) {
                         return Some(value);
                     }
