@@ -31,6 +31,9 @@ const SELECTION_STEPS = new Set<string | undefined>([
 const COUNT_STEPS = new Set<string | undefined>(['count', 'countAll', 'countDistinct']);
 const CONSTANT_SELECTION =
   /\b(?:count(?:All|Distinct)?|max|min|sum|avg)\s*\(|\.lit\s*\(|\bexists\s*\(|\bsql(?:<[^>]*>)?\s*`\s*1\s*`|^['"`]\s*1\s*(?:as\s+\w+)?['"`]$/u;
+const SQL_AGGREGATE = /\b(?:COUNT|MAX|MIN|SUM|AVG)\s*\(/u;
+const ROW_BY_ROW = /\b(?:over|OVER)\s*\(|\b(?:select(?:From)?|SELECT)\b/u;
+const GROUP_STEP = /^(?:addGroupBy|groupBy)/u;
 const AGGREGATE_NAMES = new Set<string | undefined>(['array_agg', 'json_agg', 'jsonb_agg']);
 const AGGREGATE_STEPS = new Set<string | undefined>(['jsonAgg']);
 const FORM_LENGTH = 40;
@@ -45,7 +48,17 @@ function stepForm(context: Context, step: Step): string {
   return text.length > FORM_LENGTH || text.includes('\n') ? `${name}(...)` : text;
 }
 
+function selectsOneValue(context: Context, selection: TSESTree.Node): boolean {
+  const parts =
+    selection.type === AST_NODE_TYPES.ObjectExpression ? selection.properties : [selection];
+  const texts = parts.map((part) => context.sourceCode.getText(part));
+  return (
+    texts.length > 0 && texts.every((text) => SQL_AGGREGATE.test(text) && !ROW_BY_ROW.test(text))
+  );
+}
+
 function isConstantSelection(context: Context, steps: Step[]): boolean {
+  const isGrouped = steps.some(({ name }) => name !== undefined && GROUP_STEP.test(name));
   const selections = steps.filter(
     (step) => SELECTION_STEPS.has(step.name) || COUNT_STEPS.has(step.name),
   );
@@ -55,8 +68,10 @@ function isConstantSelection(context: Context, steps: Step[]): boolean {
       (step) =>
         COUNT_STEPS.has(step.name) ||
         (step.call.arguments.length > 0 &&
-          step.call.arguments.every((argument) =>
-            CONSTANT_SELECTION.test(context.sourceCode.getText(argument)),
+          step.call.arguments.every(
+            (argument) =>
+              CONSTANT_SELECTION.test(context.sourceCode.getText(argument)) ||
+              (!isGrouped && selectsOneValue(context, argument)),
           )),
     )
   );

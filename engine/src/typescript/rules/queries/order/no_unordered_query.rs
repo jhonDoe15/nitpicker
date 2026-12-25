@@ -33,6 +33,11 @@ static CONSTANT_SELECTION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&source).expect("pattern")
 });
 
+static SQL_AGGREGATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?-u:\b)(?:COUNT|MAX|MIN|SUM|AVG)[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*\(").expect("pattern"));
+static ROW_BY_ROW: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?-u:\b)(?:over|OVER)[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*\(|(?-u:\b)(?:select(?:From)?|SELECT)(?-u:\b)").expect("pattern"));
+
 #[derive(Clone, Copy, PartialEq)]
 enum Message {
     Page,
@@ -43,6 +48,10 @@ struct Tracker<'c, 'a, 's> {
     path: &'c Path,
     scope: QueryScope<'c, 'a, 's>,
     reported: Vec<(u32, u32, Message, String)>,
+}
+
+fn is_group_step(step: &Step) -> bool {
+    step.name.as_deref().is_some_and(|name| name.starts_with("groupBy") || name.starts_with("addGroupBy"))
 }
 
 fn utf16_length(text: &str) -> usize {
@@ -76,13 +85,20 @@ impl Tracker<'_, '_, '_> {
         }
     }
 
+    /// `selectsOneValue`: only SQL aggregates, which give one row when the query has no groups.
+    fn selects_one_value(&self, selection: Node) -> bool {
+        let parts = if selection.is("ObjectExpression") { selection.nodes("properties") } else { vec![selection] };
+        !parts.is_empty() && parts.into_iter().map(|part| self.source(part)).all(|text| SQL_AGGREGATE.is_match(text) && !ROW_BY_ROW.is_match(text))
+    }
+
     fn is_constant_selection(&self, steps: &[Step]) -> bool {
         let selections: Vec<&Step> = steps.iter().filter(|step| named(step, &SELECTION_STEPS) || named(step, &COUNT_STEPS)).collect();
+        let grouped = steps.iter().any(is_group_step);
         !selections.is_empty()
             && selections.iter().all(|step| {
                 let arguments = step.call.nodes("arguments");
                 named(step, &COUNT_STEPS)
-                    || (!arguments.is_empty() && arguments.iter().all(|argument| CONSTANT_SELECTION.is_match(self.source(*argument))))
+                    || (!arguments.is_empty() && arguments.iter().all(|argument| CONSTANT_SELECTION.is_match(self.source(*argument)) || (!grouped && self.selects_one_value(*argument))))
             })
     }
 }
