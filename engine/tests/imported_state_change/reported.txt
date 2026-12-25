@@ -1,0 +1,153 @@
+=== property 3
+import { settings } from './settings';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/settings.ts
+export const settings = { verbose: false, retries: 3 };
+=== nested-property 3
+import { settings } from './settings';
+export function useFrench() {
+  settings.locale.language = 'fr';
+}
+--- src/settings.ts
+export const settings = { locale: { language: 'en' } };
+=== counter-and-key 3
+import { counts } from './counts';
+export function counted(name: string) {
+  counts[name] = (counts[name] ?? 0) + 1;
+}
+--- src/counts.ts
+export const counts: Record<string, number> = {};
+=== update-operator 3
+import { totals } from './totals';
+export function failed() {
+  totals.failed++;
+}
+--- src/totals.ts
+export const totals = { failed: 0 };
+=== delete-key 3
+import { cache } from './cache';
+export function forget(id: string) {
+  delete cache[id];
+}
+--- src/cache.ts
+export const cache: Record<string, string> = {};
+=== object-assign 3
+import { settings } from './settings';
+export function configure(changes: Partial<typeof settings>) {
+  Object.assign(settings, changes);
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+=== array-push 3
+import { plugins } from './plugins';
+export function install(plugin: string) {
+  plugins.push(plugin);
+}
+--- src/plugins.ts
+export const plugins: string[] = [];
+=== sort-in-a-component 3
+import { languages } from './languages';
+export function LanguagePicker() {
+  const sorted = languages.sort((a, b) => a.label.localeCompare(b.label));
+  return <ul>{sorted.map((language) => <li key={language.code}>{language.label}</li>)}</ul>;
+}
+--- src/languages.ts
+export const languages = [{ code: 'fr', label: 'Français' }, { code: 'de', label: 'Deutsch' }];
+=== nested-collection 3
+import { state } from './state';
+export function seen(id: string) {
+  state.seen.add(id);
+}
+--- src/state.ts
+export const state = { seen: new Set<string>() };
+=== static-field 3
+import { Logger } from './logger';
+export function debug() {
+  Logger.debugEnabled = true;
+}
+--- src/logger.ts
+export class Logger {
+  static debugEnabled = false;
+}
+=== field-of-a-shared-instance 3
+import env from './env';
+export function useDiscovered(issuer: string) {
+  env.issuer = issuer;
+}
+--- src/env.ts
+class Environment {
+  public issuer = process.env.ISSUER;
+}
+export default new Environment();
+=== default-export 3
+import settings from './settings';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/settings.ts
+const settings = { verbose: false };
+export default settings;
+=== namespace-import 3
+import * as config from './config';
+export function beVerbose() {
+  config.settings.verbose = true;
+}
+--- src/config.ts
+export const settings = { verbose: false };
+=== renamed-import 3
+import { settings as shared } from './settings';
+export function beVerbose() {
+  shared.verbose = true;
+}
+--- src/settings.ts
+const values = { verbose: false };
+export { values as settings };
+=== through-an-entry-file 3
+import { settings } from './config';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/config/index.ts
+export * from './settings';
+--- src/config/settings.ts
+export const settings = { verbose: false };
+=== path-alias 3
+import { settings } from '@/settings';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./src/*"] } } }
+--- src/settings.ts
+export const settings = { verbose: false };
+=== local-name 4
+import { settings } from './settings';
+export function beVerbose() {
+  const current = settings;
+  current.verbose = true;
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+=== destructured-list 4
+import { registry } from './registry';
+export function install(plugin: string) {
+  const { plugins } = registry;
+  plugins.push(plugin);
+}
+--- src/registry.ts
+export const registry = { plugins: [] as string[] };
+=== once-per-object 3 4
+import { settings, totals } from './settings';
+export function reset() {
+  settings.verbose = false;
+  totals.failed = 0;
+  settings.retries = 3;
+}
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/settings.ts
+export const settings = { verbose: false, retries: 3 };
+export const totals = { failed: 0 };
