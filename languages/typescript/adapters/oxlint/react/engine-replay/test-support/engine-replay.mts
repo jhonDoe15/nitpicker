@@ -1,13 +1,13 @@
 import { beforeAll } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import type { Environment } from '../../../../../../shared/processes/environment.mts';
-import type { LintMessage } from '../../plan/oxlint-shapes.mts';
-import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
+import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
+import type { Environment } from '../../../../../../../shared/processes/environment.mts';
+import type { LintMessage } from '../../../plan/oxlint-shapes.mts';
+import { createProject, presetModule } from '../../../test-support/oxlint-project.mts';
 import {
   removedAfterAll,
   reportedLines,
   writeStubEngine,
-} from '../../test-support/engine-stub.mts';
+} from '../../../test-support/engine-stub.mts';
 
 const REACT_POLICY = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,

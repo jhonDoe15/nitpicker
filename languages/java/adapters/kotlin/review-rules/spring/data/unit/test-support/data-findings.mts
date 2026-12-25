@@ -1,5 +1,9 @@
-import { findingFactory, springFindings, type Loose } from '../../spring-test-facts.mts';
-import type { SpringRule } from '../../typed/spring-shapes.mts';
+import {
+  findingFactory,
+  springFindings,
+  type Loose,
+} from '../../../test-support/spring-test-facts.mts';
+import type { SpringRule } from '../../../typed/spring-shapes.mts';
 
 export function annotation(type: string, args: Record<string, string> = {}): Loose {
   const name = type.slice(type.lastIndexOf('.') + 1);

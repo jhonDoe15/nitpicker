@@ -2,21 +2,21 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { containedPath } from '../../../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { containedPath } from '../../../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import {
   ALLOWANCES_REPORT,
   RULES_REPORT,
   checkRules,
   readAllowances,
   readTestFiles,
-} from '../../../../adapters/analysis/python-ast-rules.mts';
-import { ruffFindings } from '../../../../adapters/python-reports.mts';
-import { RUFF_REPORT, lint } from '../../../../adapters/python-tools.mts';
-import type { IngestedFinding } from '../../../../ingest/typed/ingest-types.mts';
-import { createToolContext } from '../../../../adapters/test-support/typed/tool-context.mts';
-import { PROBE_TIMEOUT_MS } from '../../../../../../shared/processes/deadlines.mts';
+} from '../../../../../adapters/analysis/python-ast-rules.mts';
+import { ruffFindings } from '../../../../../adapters/python-reports.mts';
+import { RUFF_REPORT, lint } from '../../../../../adapters/python-tools.mts';
+import type { IngestedFinding } from '../../../../../ingest/typed/ingest-types.mts';
+import { createToolContext } from '../../../../../adapters/test-support/typed/tool-context.mts';
+import { PROBE_TIMEOUT_MS } from '../../../../../../../shared/processes/deadlines.mts';
 
-const RULES_DIR = path.resolve(import.meta.dirname, '../../..');
+const RULES_DIR = path.resolve(import.meta.dirname, '../../../../..');
 
 export type RuleRow = {
   readonly rule: string;

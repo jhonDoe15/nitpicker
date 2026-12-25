@@ -1,14 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-import { listOf, fieldOf, fieldsOf, parseJson } from '../../../../../../shared/values/readers.mts';
-import { findingFactory as untypedFindingFactory } from '../finding/review-finding.mts';
-import { springFindings as untypedSpringFindings } from './spring-findings.mts';
-import { springViews as untypedSpringViews } from './view/spring-view.mts';
-import { testMethod as baseTestMethod, type RuleFinding } from '../test-support/facts.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import {
+  listOf,
+  fieldOf,
+  fieldsOf,
+  parseJson,
+} from '../../../../../../../shared/values/readers.mts';
+import { findingFactory as untypedFindingFactory } from '../../finding/review-finding.mts';
+import { springFindings as untypedSpringFindings } from '../spring-findings.mts';
+import { springViews as untypedSpringViews } from '../view/spring-view.mts';
+import { testMethod as baseTestMethod, type RuleFinding } from '../../test-support/facts.mts';
 
-import { file as looseFile, type Loose } from '../test-support/loose-facts.mts';
-import type { SpringFile } from './typed/spring-facts.mts';
-import type { SpringView as TypedSpringView } from './typed/spring-shapes.mts';
+import { file as looseFile, type Loose } from '../../test-support/loose-facts.mts';
+import type { SpringFile } from '../typed/spring-facts.mts';
+import type { SpringView as TypedSpringView } from '../typed/spring-shapes.mts';
 
 export {
   file,
@@ -18,7 +23,7 @@ export {
   parameter,
   property,
   testFile,
-} from '../test-support/loose-facts.mts';
+} from '../../test-support/loose-facts.mts';
 export type { Loose };
 
 export type SpringView = {

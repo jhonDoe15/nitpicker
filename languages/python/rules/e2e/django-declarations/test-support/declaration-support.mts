@@ -1,4 +1,4 @@
-import { useScripts, pythonLines as code } from '../../test-support/python-rule-scripts.mts';
+import { useScripts, pythonLines as code } from '../../../test-support/python-rule-scripts.mts';
 
 export function useDeclarationScripts(enabled: boolean): ReturnType<typeof useScripts> {
   return useScripts({
