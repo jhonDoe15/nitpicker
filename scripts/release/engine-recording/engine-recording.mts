@@ -14,7 +14,7 @@ type Source = {
   readonly fromFolder: string;
 };
 
-export type Recording = {
+type Recording = {
   readonly engine: string;
   readonly root: string;
   readonly recordings: string;
@@ -22,6 +22,14 @@ export type Recording = {
   readonly environment: NodeJS.ProcessEnv;
 };
 
+type Output = { readonly write: (text: string) => unknown };
+
+type Context = Pick<Recording, 'root' | 'tracked' | 'environment'> & {
+  readonly out: Output;
+  readonly err: Output;
+};
+
+const USAGE_EXIT_CODE = 2;
 const CALL_TIMEOUT_MS = 900_000;
 const JAVA_FIXTURES = 'engine/tests/fixtures';
 const RUST_SOURCES = 'engine/src';
@@ -134,4 +142,21 @@ export function recordEngine(recording: Recording): number {
     }
   }
   return calls.length;
+}
+
+export function main(args: readonly string[], { out, err, ...context }: Context): number {
+  const [engine, recordings] = args;
+  if (engine === undefined || recordings === undefined) {
+    err.write(
+      'usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>\n',
+    );
+    return USAGE_EXIT_CODE;
+  }
+  const calls = recordEngine({
+    ...context,
+    engine: path.resolve(context.root, engine),
+    recordings: path.resolve(context.root, recordings),
+  });
+  out.write(`Recorded ${String(calls)} calls of the engine\n`);
+  return 0;
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../shared/engine/engine-binary.mts';
 import { engineEnvironment } from '../../../shared/engine/engine-environment.config.mts';
 import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
-import { recordEngine, recordingCalls } from './engine-recording.mts';
+import { main, recordEngine, recordingCalls } from './engine-recording.mts';
 
 const repository = temporaryRepositories('nitpicker-engine-recording-');
 const realEngine = findEngine(engineEnvironment());
@@ -137,5 +137,38 @@ describe('recordEngine', () => {
     expect(() => recordEngine(recordingWith('/missing/engine'))).toThrow(
       'spawnSync /missing/engine ENOENT',
     );
+  });
+});
+
+describe('main', () => {
+  function run(...args: readonly string[]) {
+    const root = repository(sources);
+    const [out, err]: [string[], string[]] = [[], []];
+    const code = main(args, {
+      root,
+      tracked: listing(),
+      environment: engineEnvironment(),
+      out: { write: (text) => out.push(text) },
+      err: { write: (text) => err.push(text) },
+    });
+    return { code, out, err, made: readdirSync(root).includes('recordings') };
+  }
+
+  it('records into the folder it is given', () => {
+    expect(run(engineWith(), 'recordings')).toEqual({
+      code: 0,
+      out: ['Recorded 20 calls of the engine\n'],
+      err: [],
+      made: true,
+    });
+  });
+
+  it.each([[[]], [['engine']]])('asks for what is missing after %j', (args) => {
+    expect(run(...args)).toEqual({
+      code: 2,
+      out: [],
+      err: ['usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>\n'],
+      made: false,
+    });
   });
 });
