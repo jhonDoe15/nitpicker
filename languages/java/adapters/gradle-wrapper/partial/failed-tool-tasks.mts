@@ -135,10 +135,11 @@ export function keptModuleFindings(
   modules: readonly SkippedModule[],
   { tasks }: FailedToolTasks,
 ): JavaFinding[] {
+  const moduleAt = new Map(modules.map((module) => [module.path, module]));
   return tasks
     .filter((task) => !skipsProject(task))
     .flatMap(({ project, task, reason }) => {
-      const module = modules.find(({ path: candidate }) => candidate === project);
+      const module = moduleAt.get(project);
       return module === undefined
         ? []
         : [

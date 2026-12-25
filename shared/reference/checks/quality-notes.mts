@@ -192,7 +192,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Add a case for the new member, also when it does what the default does, and let the default throw or call an exhaustiveness helper.',
   ],
   'pass-through-module': [
-    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. In Java, protected and package-private methods count too. Left alone: a public Java class in front of package-private code, a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
   ],

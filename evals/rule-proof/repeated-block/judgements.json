@@ -1,0 +1,62 @@
+{
+  "6f3281a14cec": {
+    "verdict": "true",
+    "reason": "Creates the execution context and tells the frame about it when it has a world name, the same for every browser; one function of the frame that takes the delegate and the world name does it."
+  },
+  "08417388b854": {
+    "verdict": "true",
+    "reason": "Creates the execution context and tells the frame about it when it has a world name, the same for every browser; one function of the frame that takes the delegate and the world name does it."
+  },
+  "809dd0b7e1af": {
+    "verdict": "true",
+    "reason": "Creates the execution context and tells the frame about it when it has a world name, the same for every browser; one function of the frame that takes the delegate and the world name does it."
+  },
+  "d573bdd6dedf": {
+    "verdict": "true",
+    "reason": "Creates the execution context and tells the frame about it when it has a world name, the same for every browser; one function of the frame that takes the delegate and the world name does it."
+  },
+  "140583ea0024": {
+    "verdict": "true",
+    "reason": "Adds a section with its cards only when there are cards; one helper that takes the sections, the section and the cards does it for every view."
+  },
+  "8f07320d1672": {
+    "verdict": "true",
+    "reason": "Collects the manufacturer and the model of a device, skipping what is missing; one helper that takes the device returns the list."
+  },
+  "6c88074aba93": {
+    "verdict": "true",
+    "reason": "Collects the manufacturer and the model of a device, skipping what is missing; one helper that takes the device returns the list."
+  },
+  "e83e4dd662c4": {
+    "verdict": "true",
+    "reason": "Collects the manufacturer and the model of a device, skipping what is missing; one helper that takes the device returns the list."
+  },
+  "d46b60ce02e2": {
+    "verdict": "true",
+    "reason": "Adds a section with its cards only when there are cards; one helper that takes the sections, the section and the cards does it for every view."
+  },
+  "0eecb504e886": {
+    "verdict": "true",
+    "reason": "Adds a section with its cards only when there are cards; one helper that takes the sections, the section and the cards does it for every view."
+  },
+  "b9fcd8dc6fef": {
+    "verdict": "true",
+    "reason": "Adds a section with its cards only when there are cards; one helper that takes the sections, the section and the cards does it for every view."
+  },
+  "695f65ee38e6": {
+    "verdict": "true",
+    "reason": "The library of a chunk's entry, or the one of the compilation when the entry sets none; one function of the chunk and the compilation returns it."
+  },
+  "6a30648cad63": {
+    "verdict": "true",
+    "reason": "The library of a chunk's entry, or the one of the compilation when the entry sets none; one function of the chunk and the compilation returns it."
+  },
+  "67b8a5dafede": {
+    "verdict": "true",
+    "reason": "The library of a chunk's entry, or the one of the compilation when the entry sets none; one function of the chunk and the compilation returns it."
+  },
+  "8c0238730e07": {
+    "verdict": "unrelated",
+    "reason": "Asks for a blank line before the condition, says nothing about the copies."
+  }
+}

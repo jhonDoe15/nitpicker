@@ -3,6 +3,7 @@ import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { caughtReferences } from './catch-handling/catch-shapes.mts';
 import { isUsed } from './silent-catch/flow.mts';
 import { patternNames } from './silent-catch/support/names.mts';
+import { fallsThroughToFailure } from './silent-catch/answers/after-try.mts';
 import { onlyParsesText } from './silent-catch/parse.mts';
 import { retriesUntilFlagFlips } from './silent-catch/support/retry-loops.mts';
 import {
@@ -181,6 +182,7 @@ export const rule: TSESLint.RuleModule<'silent'> = {
         const entry = open.pop();
         const used =
           onlyParsesText(node) ||
+          fallsThroughToFailure(sourceCode, node) ||
           retriesUntilFlagFlips(sourceCode, node) ||
           isUsed(sourceCode, node, caughtReferences(sourceCode, node));
         if (isSilent(entry, used)) {

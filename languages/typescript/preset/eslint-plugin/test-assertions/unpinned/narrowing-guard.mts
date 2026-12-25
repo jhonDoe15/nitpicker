@@ -33,12 +33,9 @@ export function isNarrowingGuard(sourceCode: SourceCode, call: TSESTree.CallExpr
     return false;
   }
   const text = sourceCode.getText(argument);
-  return laterStatements(call.parent).some((statement) => {
-    for (const current of depthFirst<object>(statement, objectChildren)) {
-      if (isNode(current) && readsValue(sourceCode, current, text)) {
-        return true;
-      }
-    }
-    return false;
-  });
+  return laterStatements(call.parent).some((statement) =>
+    [...depthFirst<object>(statement, objectChildren)].some(
+      (current) => isNode(current) && readsValue(sourceCode, current, text),
+    ),
+  );
 }

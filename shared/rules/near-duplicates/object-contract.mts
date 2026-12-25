@@ -1,28 +1,46 @@
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { textOf } from '../../values/readers.mts';
+import { isArgumentAs, sameLibraryType, simpleName } from './contracts/argument.mts';
+import { onlyCombinesFields } from './contracts/shared-lines.mts';
 import type { NearFinding, NearHole, NearPair, NearSide } from './near-types.mts';
 
 const CONTRACT_METHOD = /^(?<owner>.+)\.(?<method>equals|hashCode|toString)\(/u;
 const JVM_FILE = /\.(?:java|kts?)$/u;
 
-type Contract = { readonly owner: string; readonly method: string };
+type Contract = { readonly owner: string; readonly method: string; readonly tree: TreeNode };
 
-function contractOf({ file, name }: NearSide): Contract | undefined {
+function contractOf({ file, name, tree }: NearSide): Contract | undefined {
   const groups = JVM_FILE.test(file) ? CONTRACT_METHOD.exec(name)?.groups : undefined;
   const owner = groups?.['owner']?.split('.').at(-1);
   const method = groups?.['method'];
-  return owner === undefined || method === undefined ? undefined : { owner, method };
-}
-
-function simpleName(qualified: string): string {
-  return qualified.slice(qualified.search(/[^.$]*$/u));
+  return owner === undefined || method === undefined ? undefined : { owner, method, tree };
 }
 
 function ownMember(node: TreeNode, { owner }: Contract): string | undefined {
+  if (node.kind === 'member' && node.children[0]?.kind === 'this') {
+    return node.value;
+  }
   const [holder, member] = (node.value ?? '').split('#');
   return node.kind === 'name' && member !== undefined && simpleName(textOf(holder)) === owner
     ? member
     : undefined;
+}
+
+function argumentMember(node: TreeNode, { owner, tree }: Contract): string | undefined {
+  const [holder] = node.children;
+  return node.kind === 'member' && holder !== undefined && isArgumentAs(owner, holder, tree)
+    ? node.value
+    : undefined;
+}
+
+function plainName({ kind, binding, value }: TreeNode): string | undefined {
+  return kind === 'name' && binding === 'free' && value !== undefined && /^\w+$/u.test(value)
+    ? value
+    : undefined;
+}
+
+function ownName(node: TreeNode, contract: Contract): string | undefined {
+  return ownMember(node, contract) ?? plainName(node);
 }
 
 function isOwnType(node: TreeNode, { owner }: Contract): boolean {
@@ -42,13 +60,32 @@ type Sides = {
   readonly right: Contract;
   readonly leftNames: readonly string[];
   readonly rightNames: readonly string[];
+  readonly ownPairs: ReadonlySet<string>;
+  readonly argumentPairs: ReadonlySet<string>;
 };
 
-function isNameHole({ a, b }: NearHole, { left, right, leftNames, rightNames }: Sides): boolean {
-  if (ownMember(a, left) !== undefined && ownMember(b, right) !== undefined) {
-    return true;
-  }
-  if (isOwnType(a, left) && isOwnType(b, right)) {
+function pairOf(left: string | undefined, right: string | undefined): string | undefined {
+  return left === undefined || right === undefined ? undefined : `${left}|${right}`;
+}
+
+function isSameFieldOfArgument({ a, b }: NearHole, sides: Sides): boolean {
+  const { left, right, ownPairs, argumentPairs } = sides;
+  const read = pairOf(argumentMember(a, left), argumentMember(b, right));
+  const named = pairOf(ownName(a, left), ownName(b, right));
+  return (
+    (read !== undefined && ownPairs.has(read)) || (named !== undefined && argumentPairs.has(named))
+  );
+}
+
+function isNameHole(hole: NearHole, sides: Sides): boolean {
+  const { a, b } = hole;
+  const { left, right, leftNames, rightNames } = sides;
+  if (
+    pairOf(ownMember(a, left), ownMember(b, right)) !== undefined ||
+    (isOwnType(a, left) && isOwnType(b, right)) ||
+    isSameFieldOfArgument(hole, sides) ||
+    sameLibraryType(a, b)
+  ) {
     return true;
   }
   return isString(a) && isString(b) && withoutNames(a, leftNames) === withoutNames(b, rightNames);
@@ -59,24 +96,12 @@ function namesOf(holes: readonly TreeNode[], contract: Contract): string[] {
   return [contract.owner, ...members.filter((member) => member !== undefined)];
 }
 
-export function isObjectContractBoilerplate(
-  finding: NearFinding,
-  [here, other]: NearPair,
-): boolean {
-  const [first, second] = here.side === 0 ? [here, other] : [other, here];
-  const left = contractOf(first);
-  const right = contractOf(second);
-  const holes = finding.parameters ?? [];
-  if (
-    finding.verdict !== 'parameterizable' ||
-    left === undefined ||
-    right === undefined ||
-    left.method !== right.method ||
-    left.owner === right.owner
-  ) {
-    return false;
+function sidesOf(holes: readonly NearHole[], left: Contract, right: Contract): Sides {
+  function pairsOf(read: (node: TreeNode, contract: Contract) => string | undefined): Set<string> {
+    const pairs = holes.map(({ a, b }) => pairOf(read(a, left), read(b, right)));
+    return new Set(pairs.filter((pair) => pair !== undefined));
   }
-  const sides = {
+  return {
     left,
     right,
     leftNames: namesOf(
@@ -87,6 +112,31 @@ export function isObjectContractBoilerplate(
       holes.map(({ b }) => b),
       right,
     ),
+    ownPairs: pairsOf(ownName),
+    argumentPairs: pairsOf(argumentMember),
   };
-  return holes.every((hole) => isNameHole(hole, sides));
+}
+
+function separateContracts([here, other]: NearPair): [Contract, Contract] | undefined {
+  const [first, second] = here.side === 0 ? [here, other] : [other, here];
+  const left = contractOf(first);
+  const right = contractOf(second);
+  return left && right && left.method === right.method && left.owner !== right.owner
+    ? [left, right]
+    : undefined;
+}
+
+export function isObjectContractBoilerplate(finding: NearFinding, pair: NearPair): boolean {
+  const contracts = separateContracts(pair);
+  if (contracts === undefined) {
+    return false;
+  }
+  const [left, right] = contracts;
+  if (finding.verdict === 'parameterizable') {
+    const holes = finding.parameters ?? [];
+    const sides = sidesOf(holes, left, right);
+    return holes.every((hole) => isNameHole(hole, sides));
+  }
+  const run = finding.run?.[0];
+  return run !== undefined && onlyCombinesFields(left.method, left, run);
 }

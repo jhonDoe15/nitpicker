@@ -1,0 +1,108 @@
+## the same name removed from a map of another class
+    private final Map<String, String> entries = new HashMap<>(); // reported
+    void put(String value) {
+        entries.put(UUID.randomUUID().toString(), value);
+    }
+    static class Other {
+        private final Map<String, String> entries = new HashMap<>();
+        void drop(String userId) {
+            entries.remove(userId);
+        }
+    }
+## told once a day, one entry for each day and kind
+    private final Set<String> notified = ConcurrentHashMap.newKeySet(); // reported
+    boolean first(LocalDate day, Thread.State kind) {
+        return notified.add(day + "-" + kind);
+    }
+## a new id, also through a local variable and a joined text
+    private final Map<UUID, String> direct = new ConcurrentHashMap<>(); // reported
+    private final Map<String, String> joined = new ConcurrentHashMap<>(); // reported
+    private final Set<String> counted = ConcurrentHashMap.newKeySet(); // reported
+    void open(String text, String tableName, AtomicLong next) {
+        direct.put(UUID.randomUUID(), text);
+        String id = UUID.randomUUID().toString();
+        String key = tableName + ":" + id;
+        joined.put(key, text);
+        counted.add("run-" + next.incrementAndGet());
+    }
+## a token that another object creates
+    interface Tokens {
+        String create(String user);
+        String newOrderId(String user);
+    }
+    private Tokens tokenService;
+    private Tokens accessTokenService;
+    private final Set<String> issued = ConcurrentHashMap.newKeySet(); // reported
+    private final Map<String, String> byToken = new ConcurrentHashMap<>(); // reported
+    private final Map<String, String> byOrder = new ConcurrentHashMap<>(); // reported
+    void login(String user) {
+        String token = tokenService.create(user);
+        byToken.put(token, user);
+        issued.add(accessTokenService.create(user));
+        byOrder.put(tokenService.newOrderId(user), user);
+    }
+## the id of an object made here
+    static class Visit {
+        private final String user;
+        Visit(String user) {
+            this.user = user;
+        }
+        String getId() {
+            return user + System.nanoTime();
+        }
+    }
+    private final Map<String, Visit> visits = new ConcurrentHashMap<>(); // reported
+    void enter(String user) {
+        Visit visit = new Visit(user);
+        visits.put(visit.getId(), visit);
+    }
+## the time in the key
+    private final Set<String> days = ConcurrentHashMap.newKeySet(); // reported
+    private final Set<String> dates = ConcurrentHashMap.newKeySet(); // reported
+    void first(Date date, String eventType) {
+        days.add(LocalDate.now() + eventType);
+        dates.add(date + eventType);
+    }
+## a list that every request or every run of a timer adds to
+    private final List<String> lines = new CopyOnWriteArrayList<>(); // reported
+    private final Queue<String> runs = new ConcurrentLinkedQueue<>(); // reported
+    void log(HttpServletRequest request, String line) {
+        lines.add(line);
+    }
+    @Scheduled(fixedRate = 1000)
+    void run() {
+        runs.add(Thread.currentThread().getName());
+    }
+## a list in a map that gains new ids
+    private final Map<String, List<UUID>> history = new ConcurrentHashMap<>(); // reported
+    void happened(String topic) {
+        history.computeIfAbsent(topic, key -> new ArrayList<>()).add(UUID.randomUUID());
+    }
+## a list in a map that every request adds to
+    private final Map<String, List<String>> entries = new ConcurrentHashMap<>(); // reported
+    private final Map<String, Set<String>> names = new ConcurrentHashMap<>();
+    @PostMapping("/entries")
+    void record(String topic, String entry) {
+        entries.computeIfAbsent(topic, key -> new ArrayList<>()).add(entry);
+        names.computeIfAbsent(topic, key -> new HashSet<>()).add(entry);
+    }
+## a static cache and a cache of a bean without a limit
+    private static final Cache<String, String> USERS = CacheBuilder.newBuilder().recordStats().build(); // reported
+    private final Cache<UUID, String> texts = CacheBuilder.newBuilder().build(); // reported
+    static void remember(String name) {
+        USERS.put(UUID.randomUUID().toString(), name);
+    }
+    void keep(String text) {
+        texts.put(UUID.randomUUID(), text);
+    }
+## the id that an object made here is named after
+    static class Order {
+        String getOrderId() {
+            return "" + System.nanoTime();
+        }
+    }
+    private final Map<String, Order> placed = new ConcurrentHashMap<>(); // reported
+    void place() {
+        Order order = new Order();
+        placed.put(order.getOrderId(), order);
+    }
