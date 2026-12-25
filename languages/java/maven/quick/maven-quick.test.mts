@@ -67,9 +67,9 @@ function projectWithFakeMaven({ timesOut = false, archunit = true } = {}) {
 function buildArguments(quick: boolean, project = {}) {
   const { root, spawn, buildCalls } = projectWithFakeMaven(project);
 
-  expect(() => runMavenPreset(root, { maven: 'mvn', spawn, policy: { quick } })).toThrow(
-    'stop after the build goals',
-  );
+  expect(() =>
+    runMavenPreset(root, { maven: 'mvn', spawn, policy: quick ? { quick } : {} }),
+  ).toThrow('stop after the build goals');
   return buildCalls[0] ?? [];
 }
 

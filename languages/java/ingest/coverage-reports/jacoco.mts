@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import {
   coverageMetricFinding,
   normalizeReportPath,
@@ -21,7 +22,10 @@ type UncoveredMethod = {
   readonly tool: string;
 };
 
-export function ingestJacoco(xml: string, options: JacocoOptions = {}): { findings: unknown[] } {
+export function ingestJacoco(
+  xml: string,
+  options: JacocoOptions = {},
+): { findings: JavaFinding[] } {
   const report = parseXml(xml);
   if (report.name !== 'report') {
     throw new TypeError('JaCoCo report root element must be <report>');
@@ -37,7 +41,7 @@ function packageFindings(
   pkg: XmlElement,
   { sourceRoot, locate }: JacocoOptions,
   tool: string,
-): unknown[] {
+): JavaFinding[] {
   const packageName = pkg.attrs['name'] ?? '';
   function pathFor(fileName: string): string | undefined {
     if (locate !== undefined) {
@@ -55,7 +59,7 @@ function packageFindings(
   ];
 }
 
-function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: string): unknown[] {
+function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: string): JavaFinding[] {
   const filePath = pathFor(sourcefile.attrs['name'] ?? '');
   const counter = lineCounter(sourcefile);
   if (filePath === undefined || counter === undefined) {
@@ -64,7 +68,7 @@ function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: stri
   return [coverageMetricFinding({ tool, path: filePath, name: 'line-coverage', ...counter })];
 }
 
-function classFindings(cls: XmlElement, pathFor: PathFor, tool: string): unknown[] {
+function classFindings(cls: XmlElement, pathFor: PathFor, tool: string): JavaFinding[] {
   const filePath = pathFor(cls.attrs['sourcefilename'] ?? '');
   if (filePath === undefined) {
     return [];
@@ -79,7 +83,7 @@ function isUncoveredMethod(method: XmlElement): boolean {
   return counter !== undefined && counter.covered === 0;
 }
 
-function uncoveredMethodFinding({ cls, method, filePath, tool }: UncoveredMethod): unknown {
+function uncoveredMethodFinding({ cls, method, filePath, tool }: UncoveredMethod): JavaFinding {
   const className = (cls.attrs['name'] ?? '').replaceAll('/', '.');
   const symbol = `${className}#${method.attrs['name'] ?? ''}${method.attrs['desc'] ?? ''}`;
   return uncoveredFinding({

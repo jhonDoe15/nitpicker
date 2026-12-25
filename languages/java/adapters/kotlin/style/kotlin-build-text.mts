@@ -7,9 +7,9 @@ import type { Conventions } from './kotlin-style-files.mts';
 import { KOTLIN_INDENTATION } from '../../../catalog/conventions/kotlin-conventions.mts';
 import { type Formatter, mavenFormatters } from './kotlin-maven-text.mts';
 
-type KotlinFiles = { build: string; formatters: Formatter[]; editorconfig: string };
+export type KotlinFiles = { build: string; formatters: Formatter[]; editorconfig: string };
 type FormatterInput = { build: string; formatters?: Formatter[]; editorconfig: string };
-type MavenFacts = { formatter: string; build: string; ktfmtStyle?: string };
+export type MavenFacts = { formatter: string; build: string; ktfmtStyle?: string };
 
 export const BUILD_FILES = [
   'build.gradle',
@@ -63,7 +63,7 @@ function gradleText(texts: string[]): string {
   ).toLowerCase();
 }
 
-export function kotlinFilesOf(projectRoot: string, effectivePom: string | undefined): KotlinFiles {
+export function kotlinFilesOf(projectRoot: string, effectivePom?: string): KotlinFiles {
   return {
     build: gradleText(BUILD_FILES.map((file) => readIfExists(projectRoot, file))),
     formatters: mavenFormatters(effectivePom),
@@ -153,6 +153,6 @@ export function mavenBuildFacts(files: FormatterInput, configured: string | unde
   };
 }
 
-export function isMavenFacts(facts: unknown): boolean {
+export function isMavenFacts(facts: unknown): facts is MavenFacts {
   return fieldOf(facts, 'build') === MAVEN;
 }

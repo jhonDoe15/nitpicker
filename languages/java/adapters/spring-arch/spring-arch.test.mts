@@ -229,6 +229,7 @@ describe('readSpringArchFindings findings', () => {
     const rules = (demoModule: boolean) =>
       readSpringArchFindings(reportRoot, {
         resolvePath: (className) => `src/${className}.java`,
+        spring: true,
         demoModule,
       }).map((finding) => finding.rule);
 
@@ -319,7 +320,11 @@ describe('readSpringArchFindings findings', () => {
     const reportRoot = temporaryRoot('nitpicker-spring-arch-');
 
     expect(() =>
-      readSpringArchFindings(reportRoot, { resolvePath: () => 'x', demoModule: false }),
+      readSpringArchFindings(reportRoot, {
+        resolvePath: () => 'x',
+        spring: true,
+        demoModule: false,
+      }),
     ).toThrow('The Spring architecture report spring-arch.json is missing');
   });
 });
@@ -337,6 +342,7 @@ describe('readSpringArchFindings on an incomplete report', () => {
     expect(
       readSpringArchFindings(reportRoot, {
         resolvePath: (className) => (className === 'Gone' ? undefined : `src/${className}.java`),
+        spring: true,
         demoModule: false,
       }).map(({ path: file, symbol }) => [file, symbol]),
     ).toEqual([['src/Helper.java', 'Helper']]);

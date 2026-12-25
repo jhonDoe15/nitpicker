@@ -22,6 +22,7 @@ export function read(
   );
   return readSpringArchFindings(reportRoot, {
     resolvePath,
+    spring: true,
     demoModule: false,
     ...(isExcepted === undefined ? {} : { isExcepted }),
   });

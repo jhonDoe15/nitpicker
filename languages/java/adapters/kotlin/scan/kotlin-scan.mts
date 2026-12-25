@@ -1,3 +1,4 @@
+import type { JavaManifest } from '../../../builds/typed/java-manifest.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../../../../shared/filesystem.mts';
@@ -18,7 +19,7 @@ import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape
 
 type ScannedFile = { file: string; scanned: Scanned };
 type SourceFile = { file: string; absolute: string };
-type Manifest = { kotlinSourceRoots?: string[]; kotlinTestSourceRoots?: string[] };
+type Manifest = Pick<JavaManifest, 'kotlinSourceRoots' | 'kotlinTestSourceRoots'>;
 type FindingState = ScannedFile & { nextOccurrence: OccurrenceCounter };
 
 export type SourceFinding = {
@@ -41,7 +42,7 @@ export const KOTLIN_SOURCE_MESSAGES: Record<string, string> = Object.fromEntries
 const MAIN_RULES: SourceRule[] = directoryRules.flatMap(({ main = [] }) => main);
 const TEST_RULES: SourceRule[] = directoryRules.flatMap(({ test = [] }) => test);
 
-function kotlinFiles(projectRoot: string, sourceRoots: string[]): SourceFile[] {
+function kotlinFiles(projectRoot: string, sourceRoots: readonly string[]): SourceFile[] {
   const files = sourceRoots.flatMap((sourceRoot) => {
     const directory = pathInside(projectRoot, sourceRoot);
     if (directory === undefined) {
@@ -81,7 +82,7 @@ function withTemplateCode(scanned: Scanned): Scanned {
   return { ...scanned, code: scanned.contextCode };
 }
 
-function scannedFiles(projectRoot: string, sourceRoots: string[]): ScannedFile[] {
+function scannedFiles(projectRoot: string, sourceRoots: readonly string[]): ScannedFile[] {
   return kotlinFiles(projectRoot, sourceRoots)
     .map(({ file, absolute }) => ({
       file,

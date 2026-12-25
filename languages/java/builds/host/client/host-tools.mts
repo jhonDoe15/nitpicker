@@ -7,7 +7,7 @@ import { hostsDirectory } from '../config/host-config.mts';
 import { dispatchToHost, onlyPlainOptions } from './host-client.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
-type ToolOptions = Parameters<JavaSpawn>[2] & { readonly stdoutFile?: string };
+export type ToolOptions = Parameters<JavaSpawn>[2] & { readonly stdoutFile?: string };
 
 const HOSTED_PROVIDERS = new Set(['javac', 'jdeps']);
 const WINDOWS_SUFFIX = /\.exe$/u;

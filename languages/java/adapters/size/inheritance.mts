@@ -8,7 +8,7 @@ type ClassEntry = {
 
 type FileEntry = { readonly package: string; readonly imports: readonly string[] };
 
-type ClassReport = {
+export type ClassReport = {
   readonly classes: readonly ClassEntry[];
   readonly files: Readonly<Record<string, FileEntry>>;
 };

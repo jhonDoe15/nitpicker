@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { callUntyped } from '../typed/java-values.mts';
-import { listOf } from '../../../../shared/values/readers.mts';
 import { readDuplicateFindings, runJavaDuplicates } from '../metrics/java-duplicates.mts';
+import type { DuplicateRead } from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
+import type { Finding } from '../../../../shared/values/findings.mts';
 
 type DuplicateRun = {
   readonly reportRoot: string;
   readonly manifest: unknown;
-  readonly skippedFolders: unknown;
+  readonly skippedFolders: readonly string[] | undefined;
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
   readonly analyzeGeneratedSources: boolean;
 };
@@ -23,7 +23,7 @@ export function runKotlinDuplicates(
   projectRoot: string,
   { reportRoot, manifest, skippedFolders, environment, analyzeGeneratedSources }: DuplicateRun,
 ): void {
-  callUntyped(runJavaDuplicates, projectRoot, {
+  runJavaDuplicates(projectRoot, {
     ...KOTLIN_DUPLICATES,
     reportRoot,
     manifest,
@@ -33,10 +33,7 @@ export function runKotlinDuplicates(
   });
 }
 
-export function readKotlinDuplicateFindings(
-  reportRoot: string,
-  projectRoot: string,
-): readonly unknown[] {
+export function readKotlinDuplicateFindings(reportRoot: string, projectRoot: string): Finding[] {
   return existsSync(path.join(reportRoot, KOTLIN_DUPLICATES.reportFile))
     ? readDuplicateFindings(reportRoot, {
         reportFile: KOTLIN_DUPLICATES.reportFile,
@@ -48,10 +45,14 @@ export function readKotlinDuplicateFindings(
 
 export function readProjectDuplicateFindings(
   reportRoot: string,
-  { preset, projectRoot, skip }: { preset: string; projectRoot: string; skip: unknown },
-): readonly unknown[] {
+  {
+    preset,
+    projectRoot,
+    skip,
+  }: { preset: string; projectRoot: string; skip?: DuplicateRead['skip'] },
+): Finding[] {
   return [
-    ...listOf(callUntyped(readDuplicateFindings, reportRoot, { projectRoot, skip })),
+    ...readDuplicateFindings(reportRoot, { projectRoot, skip }),
     ...(preset === 'kotlin' ? readKotlinDuplicateFindings(reportRoot, projectRoot) : []),
   ];
 }

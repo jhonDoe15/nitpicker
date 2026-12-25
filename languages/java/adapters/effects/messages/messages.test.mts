@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { EFFECTS_RULE_NAMES } from '../../../catalog/rules/effects-rule-names.mts';
-import { EFFECTS_MESSAGES, callPath } from '../effects-messages.mts';
+import { EFFECTS_MESSAGES, callPath, effectsMessage } from '../effects-messages.mts';
 
 describe('the effects rule names', () => {
   it('has a message for exactly the effects rules of the catalog', () => {
     expect(Object.keys(EFFECTS_MESSAGES).toSorted()).toEqual(EFFECTS_RULE_NAMES.toSorted());
+  });
+
+  it('has none for a rule that does not exist', () => {
+    expect(effectsMessage('NoSuchRule', {}, 'java')).toBeUndefined();
   });
 });
 

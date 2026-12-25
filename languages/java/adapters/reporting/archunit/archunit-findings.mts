@@ -8,29 +8,24 @@ import { isGeneratedSourcePath } from '../../generated/generated-sources.mts';
 import { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 import { featureFaceMatcher } from '../../spring-arch/contract-types.mts';
 import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
-import { callUntyped } from '../../typed/java-values.mts';
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
-import {
-  fieldOf,
-  listOf,
-  optionalText,
-  textOf,
-  textsOf,
-} from '../../../../../shared/values/readers.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
+import type { ModuleContext } from '../typed/module-context.mts';
 
-type ReportContext = Readonly<Record<string, unknown>> & {
-  readonly projectRoot: string;
-  readonly reportRoot: string;
-};
+type ResolvePath = (className: string, fileName: string | undefined) => string | undefined;
 
-function classLocator(context: ReportContext): unknown {
-  const { manifest } = context;
-  return sourceLocator(context.projectRoot, [
-    ...textsOf(context['sourceRoots']),
-    ...textsOf(fieldOf(manifest, 'testSourceRoots')),
-    ...textsOf(fieldOf(manifest, 'kotlinSourceRoots')),
-    ...textsOf(fieldOf(manifest, 'kotlinTestSourceRoots')),
+function pathResolver({
+  projectRoot,
+  sourceRoots,
+  manifest,
+}: Pick<ModuleContext, 'projectRoot' | 'sourceRoots' | 'manifest'>): ResolvePath {
+  const locate = sourceLocator(projectRoot, [
+    ...sourceRoots,
+    ...(manifest.testSourceRoots ?? []),
+    ...(manifest.kotlinSourceRoots ?? []),
+    ...(manifest.kotlinTestSourceRoots ?? []),
   ]);
+  return (className, fileName) => sourceFileOf(locate, className, fileName);
 }
 
 const DEMO_SEGMENT =
@@ -43,30 +38,29 @@ export function isDemoModule(modulePath: string | undefined): boolean {
     .some((segment) => DEMO_SEGMENT.test(segment));
 }
 
-function pathResolver(locate: unknown): (className: unknown, fileName: unknown) => unknown {
-  return (className, fileName) => callUntyped(sourceFileOf, locate, className, fileName);
-}
+type SpringArchContext = Pick<
+  ModuleContext,
+  'projectRoot' | 'reportRoot' | 'sourceRoots' | 'manifest' | 'classLimits' | 'featureLayout'
+>;
 
-export function springArchFindings(context: ReportContext): unknown {
+export function springArchFindings(context: SpringArchContext): JavaFinding[] {
   const { manifest, classLimits } = context;
-  if (fieldOf(manifest, 'springArch') !== true) {
+  if (manifest['springArch'] !== true) {
     return [];
   }
-  const matches = callUntyped(exceptionMatcher, fieldOf(classLimits, 'exceptions') ?? []);
-  const modulePath = fieldOf(classLimits, 'modulePath');
-  const resolvePath = pathResolver(classLocator(context));
-  return callUntyped(readSpringArchFindings, context.reportRoot, {
+  const { exceptions = [], modulePath } = classLimits;
+  const matches = exceptionMatcher(exceptions);
+  const resolvePath = pathResolver(context);
+  return readSpringArchFindings(context.reportRoot, {
     resolvePath,
     isGeneratedTarget: (className: string) => {
       const file = resolvePath(className, undefined);
-      return typeof file === 'string' && isGeneratedSourcePath(context.projectRoot, file);
+      return file !== undefined && isGeneratedSourcePath(context.projectRoot, file);
     },
-    spring: fieldOf(manifest, 'spring') === true,
-    demoModule: isDemoModule(optionalText(modulePath)),
-    isFeatureFace: callUntyped(featureFaceMatcher, context['featureLayout']),
-    isExcepted: (rule: unknown, file: unknown) =>
-      file !== undefined &&
-      callUntyped(matches, rule, inModule(optionalText(modulePath), textOf(file))) === true,
+    spring: manifest['spring'] === true,
+    demoModule: isDemoModule(modulePath),
+    isFeatureFace: featureFaceMatcher(context.featureLayout),
+    isExcepted: (rule, file) => file !== undefined && matches(rule, inModule(modulePath, file)),
   });
 }
 
@@ -79,26 +73,21 @@ function archunitReportText(archunitRoot: string, name: string): string {
   return readFileSync(real, 'utf8');
 }
 
-export function archunitFindings(context: ReportContext): unknown[] {
+export function archunitFindings(
+  context: Pick<ModuleContext, 'projectRoot' | 'reportRoot' | 'sourceRoots' | 'manifest'>,
+): JavaFinding[] {
   const archunitRoot = path.join(context.reportRoot, 'archunit');
   const archunitReports = existsSync(archunitRoot)
     ? readdirSync(archunitRoot)
         .filter((name) => name.endsWith('.xml'))
         .sort()
     : [];
-  const resolvePath = pathResolver(classLocator(context));
+  const resolvePath = pathResolver(context);
   const publicUser = publicUserFinder(context.projectRoot, (className) =>
-    optionalText(resolvePath(className, undefined)),
+    resolvePath(className, undefined),
   );
-  return archunitReports.flatMap((name) =>
-    listOf(
-      fieldOf(
-        callUntyped(ingestArchunit, archunitReportText(archunitRoot, name), {
-          resolvePath,
-          publicUser,
-        }),
-        'findings',
-      ),
-    ),
+  return archunitReports.flatMap(
+    (name) =>
+      ingestArchunit(archunitReportText(archunitRoot, name), { resolvePath, publicUser }).findings,
   );
 }
