@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
 import { springArchSteps } from '../../builds/spring-arch/spring-arch-engine.mts';
-import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
+import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 
 type ArchOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
@@ -40,10 +40,6 @@ function* ranOnEngine(options: ArchOptions, output: string): EngineSteps<boolean
     timeoutMs: typeof options['timeoutMs'] === 'number' ? options['timeoutMs'] : undefined,
   };
   return yield* springArchSteps(plan, environment);
-}
-
-export function runSpringArch(options: ArchOptions): void {
-  runSteps(springArchTask(options));
 }
 
 export function* springArchTask(options: ArchOptions): EngineSteps<void> {

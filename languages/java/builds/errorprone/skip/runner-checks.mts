@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
 import { factOrThrow, jarFacts, scanOrThrow } from '../../jar-facts/jar-facts.mts';
 import { CHECKER_SERVICE, IMMUTABLE_CLASS } from '../../jar-facts/jar-scan.mts';
 import { entryHolds, javacSkips } from '../../spotbugs/processors/processor-entries.mts';
@@ -9,11 +8,6 @@ import {
   isFile,
   readTextIfExists,
 } from '../../../../../shared/filesystem.mts';
-
-const OFF = new Set([...CHECKS.defaultOff, ...CHECKS.disable]);
-export const ENABLED_CHECKS: readonly string[] = CHECKS.reviewedChecks.filter(
-  (check) => !OFF.has(check),
-);
 export const IMMUTABLE = 'Immutable';
 
 const ADD_SUPPRESS_WARNINGS = /^\s*lombok\.addSuppressWarnings\s*=\s*(\w+)/mu;
