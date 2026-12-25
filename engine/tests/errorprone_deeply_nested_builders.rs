@@ -15,7 +15,7 @@ fn deeply_nested_builder_chains_get_error_prones_fix() {
     let cases: BTreeMap<String, serde_json::Value> = serde_json::from_str(&listed).expect("cases");
     for (depth, case) in cases {
         let out = std::env::temp_dir().join(format!("nitpicker-engine-deep-builders-{depth}-{}.json", std::process::id()));
-        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
             .arg(&source)
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)
@@ -28,7 +28,7 @@ fn deeply_nested_builder_chains_get_error_prones_fix() {
         let _ = std::fs::remove_file(&out);
         let prefix = format!("{}/", source.display());
         let findings = report["findings"].as_array().expect("findings");
-        let handed: BTreeSet<String> = handed::handed_back(findings, &prefix).into_iter().map(|(file, _)| file).collect();
+        let handed: BTreeSet<String> = handed::handed_back(&report, &prefix).into_iter().map(|(file, _)| file).collect();
         let wanted: BTreeSet<String> = serde_json::from_value(case["handed"].clone()).expect("handed");
         assert_eq!(handed, wanted, "files handed back at depth {depth}");
         let found: BTreeSet<(String, i64, i64, String)> = findings

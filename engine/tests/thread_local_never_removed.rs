@@ -14,7 +14,7 @@ fn rows(name: &str, main_roots: &[PathBuf]) -> Vec<Row> {
     let source = fixture(name);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-threadlocals-{name}-{}-{}.json", main_roots.len(), std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]).arg(&source).args(["--rules", "ThreadLocalNeverRemoved", "--out"]).arg(&out);
+    command.arg(&source).args(["--rules", "ThreadLocalNeverRemoved", "--out"]).arg(&out);
     if !main_roots.is_empty() {
         command.arg("--main-roots").arg(std::env::join_paths(main_roots).expect("paths"));
     }
