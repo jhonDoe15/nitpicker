@@ -18,8 +18,11 @@ const MAX_NAMED = 3;
 const WHOLE_PROJECT = '.';
 
 function crashMessage(crashes: readonly [RuleCrash, ...RuleCrash[]]): string {
-  const [{ rule, error }] = crashes;
-  const reason = error instanceof Error ? error.message : String(error);
+  const [{ rule }] = crashes;
+  const reasons = new Set(
+    crashes.map(({ error }) => (error instanceof Error ? error.message : String(error))),
+  );
+  const reason = listedUpTo([...reasons], MAX_NAMED);
   const subjects = crashes.flatMap(({ subject }) => (subject === undefined ? [] : [subject]));
   const where = subjects.length === 0 ? '' : ` on ${listedUpTo(subjects, MAX_NAMED)}`;
   const unchecked = subjects.length === 0 ? 'it checked nothing' : 'it did not check that code';

@@ -36,6 +36,7 @@ export type AnalyzerTask = {
   readonly acceptedExitCodes: readonly number[];
   readonly reportedTools?: readonly string[] | undefined;
   readonly invocation: Invocation;
+  readonly projectRoot?: string | undefined;
   readonly progress?: unknown;
   readonly checkpoint?: TaskCheckpoint | undefined;
   readonly carried?: readonly CarriedTask[] | undefined;

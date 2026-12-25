@@ -10,6 +10,7 @@ import {
   COMPILE_FAILED_SKIPPED_RULE,
   TESTS_UNMEASURED_RULES,
   TOOL_SKIPPED_RULE,
+  RULE_CRASHED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import { withoutAnsi } from '../../../../shared/messages/terminal/terminal-text.mts';
 import { baseFailuresOf, baseNoteOf, redBaseAnalyzers } from './unknown-base.mts';
@@ -20,6 +21,7 @@ import {
   withoutUnmeasuredMutants,
 } from './unknown-findings.mts';
 import { isComparable } from './comparable.mts';
+import { baseOnlyCrashes } from './crashed-base.mts';
 import { type MetadataMap, mergeMetadata } from '../../execution/report/analyzer-metadata.mts';
 import type { AnalyzerReport, Finding, ReportEntry } from '../../../../shared/values/findings.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
@@ -128,12 +130,26 @@ function baseFindingsOf({ name, baseRun, toolErrors, notes, redBase }: NamedCont
   );
 }
 
+function crashNotes(
+  name: string,
+  baseRun: ComparisonRun,
+  headReport: AnalyzerReport | undefined,
+): ReportEntry[] {
+  return baseOnlyCrashes(baseRun.reports.get(name), headReport).map((crash) =>
+    noteOf(name, {
+      ...crash,
+      message: `${crash.message} Findings there that this change did not edit are not counted as new.`,
+    }),
+  );
+}
+
 function compareAnalyzer(context: AnalyzerContext): AnalyzerOutcome {
   const { analyzer, index, baseRun, headRun, toolErrors } = context;
   const name = nameOf(analyzer, index);
   const headReport = headRun.reports.get(name);
   const stopped = stoppedAtCompileErrors(headReport);
   const baseEmitted = baseFindingsOf({ ...context, name });
+  appendAll(context.notes, crashNotes(name, baseRun, headReport));
   const headEmitted = withoutEmittedToolErrors(headReport?.findings ?? [], 'head', toolErrors);
   const skipped = skippedToolsOf(toolErrors);
   const baseFindings = withoutTools(baseEmitted, skipped);
@@ -244,6 +260,9 @@ function withoutEmittedToolErrors(
   return findings.filter((finding) => {
     if (finding.classification !== 'tool-error') {
       return true;
+    }
+    if (snapshot === 'base' && finding.rule === RULE_CRASHED_RULE) {
+      return false;
     }
     toolErrors.push({
       tool: finding.tool,

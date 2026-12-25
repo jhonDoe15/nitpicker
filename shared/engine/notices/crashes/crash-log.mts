@@ -1,0 +1,85 @@
+import { listedUpTo } from '../../../text-order/listed-up-to.mts';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { addToGroup } from '../../../lists/lists.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  withTroubleshooting,
+} from '../../../messages/troubleshooting.mts';
+import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
+import type { Finding } from '../../../values/findings.mts';
+import { fieldOf, parseJson, textOf } from '../../../values/readers.mts';
+
+const CRASH_LOG_VARIABLE = 'NITPICKER_ENGINE_CRASHES';
+const MAX_NAMED = 3;
+
+type Crash = { readonly pass: string; readonly file: string; readonly reason: string };
+
+export type CrashLog = {
+  readonly environment: Readonly<Record<string, string>>;
+  readonly findings: (tool: string, root: string) => Finding[];
+  readonly remove: () => void;
+};
+
+function written(file: string): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function crashOf(line: string): Crash {
+  const value = parseJson(line);
+  return {
+    pass: textOf(fieldOf(value, 'pass')),
+    file: textOf(fieldOf(value, 'file')),
+    reason: textOf(fieldOf(value, 'reason')),
+  };
+}
+
+function shownFile(file: string, root: string): string {
+  const relative = path.isAbsolute(file) ? path.relative(root, file) : file;
+  return relative.replaceAll('\\', '/');
+}
+
+function crashMessage(file: string, crashes: readonly [Crash, ...Crash[]]): string {
+  const passes = [...new Set(crashes.map(({ pass }) => `\`${pass}\``))].join(', ');
+  const reasons = [...new Set(crashes.map(({ reason }) => reason))];
+  return withTroubleshooting(
+    `The engine crashed on \`${file}\` in ${passes} (${listedUpTo(reasons, MAX_NAMED)}), ` +
+      'so checks that read this file may be missing from this report. ' +
+      'This is a bug in nitpicker, not in your code: please report it.',
+    TROUBLESHOOTING_ANCHORS.ruleCrashes,
+  );
+}
+
+function crashedFileFindings(text: string, tool: string, root: string): Finding[] {
+  const byFile = new Map<string, [Crash, ...Crash[]]>();
+  for (const crash of text
+    .split('\n')
+    .filter((line) => line !== '')
+    .map(crashOf)) {
+    addToGroup(byFile, shownFile(crash.file, root), crash);
+  }
+  return [...byFile].map(([file, crashes]) => ({
+    tool,
+    rule: 'rule-crashed',
+    path: file,
+    identity: 'rule-crashed:engine',
+    message: crashMessage(file, crashes),
+    classification: 'tool-error',
+  }));
+}
+
+export function openCrashLog(): CrashLog {
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-crashes-'));
+  const file = path.join(folder, 'crashes.jsonl');
+  return {
+    environment: { [CRASH_LOG_VARIABLE]: file },
+    findings: (tool, root) => crashedFileFindings(written(file), tool, root),
+    remove: () => {
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}

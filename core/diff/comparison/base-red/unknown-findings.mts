@@ -4,6 +4,7 @@ import {
   unknownMutantsFor as unknownMutants,
   unknownOnBaseFor as unknownOnBase,
 } from './unknown-base.mts';
+import { baseOnlyCrashes, uncheckedOnBase } from './crashed-base.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
 import type { AnalyzerReport, Finding } from '../../../../shared/values/findings.mts';
 
@@ -23,17 +24,23 @@ function eitherOf(
 export function unknownOnBaseOf({
   name,
   baseRun,
+  headRun,
   touchedCode,
   unknownFailures,
 }: {
   readonly name: string;
   readonly baseRun: ReportsRun;
-  readonly touchedCode?: Pick<TouchedCode, 'testsRemoved' | 'removedTestTargets'> | undefined;
+  readonly headRun?: ReportsRun | undefined;
+  readonly touchedCode?: TouchedCode | undefined;
   readonly unknownFailures: readonly Finding[] | undefined;
 }): FindingTest | undefined {
+  const crashes = baseOnlyCrashes(baseRun.reports.get(name), headRun?.reports.get(name));
   return eitherOf(
-    unknownFailures === undefined ? undefined : unknownOnBase(unknownFailures, touchedCode),
-    unknownMutants(mutationFailures(baseRun.reports.get(name)), touchedCode),
+    eitherOf(
+      unknownFailures === undefined ? undefined : unknownOnBase(unknownFailures, touchedCode),
+      unknownMutants(mutationFailures(baseRun.reports.get(name)), touchedCode),
+    ),
+    uncheckedOnBase(crashes, touchedCode),
   );
 }
 

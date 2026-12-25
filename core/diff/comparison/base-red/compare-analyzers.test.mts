@@ -331,3 +331,51 @@ describe('a head whose tests fail in one module while the analyzer keeps its oth
     expect(comparedSides([PMD], [{ ...headFailure, tool: 'java' }, PMD, NEW_PMD]).new).toEqual([]);
   });
 });
+
+const CRASHED: Finding = {
+  tool: 'java',
+  rule: 'rule-crashed',
+  path: 'src/B.java',
+  identity: 'rule-crashed:shorter-condition',
+  message: '`shorter-condition` crashed.',
+  classification: 'tool-error',
+};
+
+describe('a rule that crashed on one function', () => {
+  it('keeps the comparison of the other findings and the error of the head', () => {
+    const { result, toolErrors } = comparedRuns(
+      [LEGACY],
+      [LEGACY, COMPILE_ERROR, CRASHED],
+      new Map(),
+    );
+
+    expect({
+      new: result.newFindings.map(({ rule }) => rule),
+      unchanged: result.unchangedFindings.map(({ rule }) => rule),
+      toolErrors: toolErrors.map(({ snapshot, rule }) => `${textOf(snapshot)} ${textOf(rule)}`),
+    }).toEqual({
+      new: ['compile-error'],
+      unchanged: ['UnusedPrivateField'],
+      toolErrors: ['head rule-crashed'],
+    });
+  });
+
+  it('is no error when only the base had it, and what the base did not check is not new', () => {
+    const inCrashedFile = { ...COMPILE_ERROR, rule: 'shorter-condition', path: 'src/B.java' };
+
+    const { result, notes, toolErrors } = comparedRuns([LEGACY, CRASHED], [LEGACY, inCrashedFile]);
+
+    expect({
+      new: result.newFindings,
+      unchanged: result.unchangedFindings.length,
+      notes: notes.map(({ rule }) => rule),
+      toolErrors,
+    }).toEqual({ new: [], unchanged: 2, notes: ['rule-crashed'], toolErrors: [] });
+  });
+
+  it('still counts a finding of another rule as new', () => {
+    const { result } = comparedRuns([CRASHED], [{ ...COMPILE_ERROR, path: 'src/B.java' }]);
+
+    expect(result.newFindings.map(({ rule }) => rule)).toEqual(['compile-error']);
+  });
+});

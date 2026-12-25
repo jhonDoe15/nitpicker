@@ -72,6 +72,26 @@ describe('analyzer process execution', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+  it('adds a tool error for each file the engine crashed on while the analyzer ran', async () => {
+    const script = [
+      "const { appendFileSync } = require('node:fs');",
+      "const crash = { pass: 'rust-reuse', file: '/snapshot/src/a.rs', reason: 'x' };",
+      "appendFileSync(process.env.NITPICKER_ENGINE_CRASHES, JSON.stringify(crash) + '\\n');",
+      'process.stdout.write(JSON.stringify({ findings: [] }));',
+    ].join('\n');
+    const base = task('probe');
+
+    const report = await executeAnalyzerTask({
+      ...base,
+      timeoutMs: 30_000,
+      projectRoot: '/snapshot',
+      invocation: { ...base.invocation, args: ['--eval', script] },
+    });
+
+    expect(
+      report.findings.map((found) => [fieldOf(found, 'rule'), fieldOf(found, 'path')]),
+    ).toEqual([['rule-crashed', 'src/a.rs']]);
+  });
   it('spawns a hosted analyzer that needs more memory than the host offers', async () => {
     const base = task('probe');
     const report = await executeAnalyzerTask({

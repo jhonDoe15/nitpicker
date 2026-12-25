@@ -23,6 +23,7 @@ export const TYPECHECK_FAILED_SKIPPED_RULE = 'typecheck-failed-skipped';
 export const COMPILE_ERROR_TOOL = 'build';
 export const COMPILE_ERROR_RULE = 'compile-error';
 export const COMPILE_FAILED_SKIPPED_RULE = 'compile-failed-skipped';
+export const RULE_CRASHED_RULE = 'rule-crashed';
 const COMPILE_ERROR_HINT = 'The code does not compile; fix it before anything else is checked.';
 
 export function compileErrorMessage(compilerText: string): string {
