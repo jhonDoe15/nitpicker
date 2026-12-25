@@ -1,7 +1,9 @@
 //! `forms/server-code.mts`: whether a file shows that it runs on a server and never in a browser.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::module_values::loaded_modules;
+use crate::typescript::rules::security_values::member_name;
 use crate::typescript::rules::support::view::{Node, View};
+use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -19,10 +21,28 @@ fn has_directive(program: Node, directive: &str) -> bool {
     program.nodes("body").iter().any(is_directive)
 }
 
-/// `testsWhereItRuns`: code that asks for its runtime, `typeof window`, is also loaded in a browser.
+fn is_global_this(node: Option<Node>) -> bool {
+    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some("globalThis"))
+}
+
+fn is_assigned(member: Node) -> bool {
+    member.parent().is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(member))
+}
+
+/// `askedGlobal`: the global that `typeof window`, `'window' in globalThis` or `globalThis.window` asks for.
+fn asked_global(node: Node) -> Option<String> {
+    let operator = |wanted: &str| node.text("operator").as_deref() == Some(wanted);
+    match node.kind() {
+        "UnaryExpression" if operator("typeof") => node.node("argument")?.name().map(|name| name.into_owned()),
+        "BinaryExpression" if operator("in") && is_global_this(node.node("right")) => string_value(node.node("left")),
+        "MemberExpression" if is_global_this(node.node("object")) && !is_assigned(node) => member_name(node),
+        _ => None,
+    }
+}
+
+/// `testsWhereItRuns`: code that asks for its runtime is also loaded in a browser.
 fn tests_where_it_runs(view: &View) -> bool {
-    let is_runtime = |name: Option<Node>| name.and_then(|name| name.name()).is_some_and(|name| RUNTIME_GLOBALS.contains(&name.as_ref()));
-    view.nodes().any(|node| node.is("UnaryExpression") && node.text("operator").as_deref() == Some("typeof") && is_runtime(node.node("argument")))
+    view.nodes().any(|node| asked_global(node).is_some_and(|name| RUNTIME_GLOBALS.contains(&name.as_str())))
 }
 
 pub fn is_server_code(context: &Context) -> bool {

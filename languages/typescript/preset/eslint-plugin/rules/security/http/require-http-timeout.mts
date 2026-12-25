@@ -65,9 +65,11 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
       owners: new Set<string | undefined>(),
     };
     const pending: { node: TSESTree.CallExpression; found: Found }[] = [];
+    const inServerCode = options[FETCH] === SERVER_CODE;
     const scope: ClientScope = {
       context,
-      checkFetch: options[FETCH] === SERVER_CODE ? isServerCode(context) : options[FETCH] !== false,
+      checkFetch: inServerCode ? isServerCode(context) : options[FETCH] !== false,
+      skipPagePaths: inServerCode,
       nodeFetchTimeout: options['nodeFetchTimeout'] !== false,
       ...clientBindings(context.sourceCode.ast),
     };

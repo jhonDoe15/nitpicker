@@ -61,11 +61,23 @@ pub fn is_callback<'s>(scopes: &Scopes<'_, 's>, arguments: &[Option<Node<'s>>], 
     after_options || (argument.is("Identifier") && argument.name().is_some_and(|name| CALLBACK_NAME.is_match(&name)))
 }
 
+fn leading_text(target: Node) -> Option<String> {
+    string_value(Some(target)).or_else(|| target.is("TemplateLiteral").then(|| quasi_text(target, 0)))
+}
+
+/// `isPagePath`: an address that starts with one slash, which has no server of its own and works only in a page.
+pub fn is_page_path<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
+    let mut first = constant_of(scopes, node);
+    while let Some(joined) = first.filter(|joined| joined.is("BinaryExpression")) {
+        first = constant_of(scopes, joined.node("left"));
+    }
+    first.and_then(leading_text).is_some_and(|text| text.starts_with('/') && !text.starts_with("//"))
+}
+
 /// `isLocalUrl`: a `data:` or `blob:` URL, an object URL, or a URL relative to `import.meta.url`.
 pub fn is_local_url<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let Some(target) = constant_of(scopes, node) else { return false };
-    let text = string_value(Some(target)).or_else(|| target.is("TemplateLiteral").then(|| quasi_text(target, 0)));
-    if let Some(text) = text {
+    if let Some(text) = leading_text(target) {
         return LOCAL_URL.is_match(&text);
     }
     if target.is("Identifier") {

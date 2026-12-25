@@ -3,7 +3,7 @@ import { resolveConstant } from '../../analysis/constant-resolution.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { bindingsOf, importedFunction, type ModuleBindings } from '../imported-names.mts';
 import { memberName, unwrapped, type Context } from '../security-values.mts';
-import { hasSetTimeoutCall } from './forms/request-limits.mts';
+import { hasOtherLimit } from './forms/request-limits.mts';
 import { unlimitedSuperagent } from './forms/superagent.mts';
 import {
   configNodes,
@@ -11,6 +11,7 @@ import {
   isAbsent,
   isCallback,
   isLocalUrl,
+  isPagePath,
   lacksLimit,
   lacksTimeout,
   typeNamed,
@@ -41,6 +42,7 @@ export type ClientBindings = {
 export type ClientScope = ClientBindings & {
   readonly context: Context;
   readonly checkFetch: boolean;
+  readonly skipPagePaths?: boolean;
   readonly nodeFetchTimeout: boolean;
 };
 const AXIOS = 'axios';
@@ -57,7 +59,7 @@ type AxiosBase = { readonly client: typeof AXIOS; readonly owner: string | undef
 const GOT_CALLS = new Set<string | undefined>(GOT_METHODS);
 const HTTP_METHODS = new Set<string | undefined>(HTTP_MODULE_FUNCTIONS);
 const REQUEST_NAME = /^(?:request|req)$/u;
-const GOT_ANSWER_LIMITS = ['request', 'response', 'read'];
+const GOT_ANSWER_LIMITS = ['request', 'response', 'read', 'socket'];
 const TIMEOUT_KEYS = ['timeout', 'signal'];
 
 export function clientBindings(program: TSESTree.Program): ClientBindings {
@@ -158,7 +160,7 @@ function checkHttp(
   const args = node.arguments;
   const options = args.slice(0, 2).filter((_, index) => !isCallback(context, args, index));
   const missing = lacksTimeout(context, options, TIMEOUT_KEYS);
-  return missing && !hasSetTimeoutCall(context, node)
+  return missing && !hasOtherLimit(context, node)
     ? { client: 'http', call: `http.${method}()` }
     : undefined;
 }
@@ -182,16 +184,24 @@ function isRequestValue(context: Context, node: TSESTree.Node | undefined): bool
   );
 }
 
+function needsNoServer(
+  { context, skipPagePaths }: ClientScope,
+  address: TSESTree.Node | undefined,
+): boolean {
+  return isLocalUrl(context, address) || (skipPagePaths === true && isPagePath(context, address));
+}
+
 function fetchInits(
-  context: Context,
+  scope: ClientScope,
   node: TSESTree.CallExpression,
 ): (TSESTree.Node | undefined)[] {
+  const { context } = scope;
   const [first, init] = node.arguments;
   const target = unwrapped(first);
   if (target?.type === AST_NODE_TYPES.NewExpression && nameOf(target.callee) === 'Request') {
     return [target.arguments[1], init];
   }
-  if (isLocalUrl(context, first)) {
+  if (needsNoServer(scope, first)) {
     return [];
   }
   if (isRequestValue(context, first)) {
@@ -210,7 +220,7 @@ function checkFetch(scope: ClientScope, node: TSESTree.CallExpression): Found | 
   if (client === undefined) {
     return undefined;
   }
-  const inits = fetchInits(scope.context, node);
+  const inits = fetchInits(scope, node);
   return inits.length > 0 && lacksTimeout(scope.context, inits, fetchKeys(scope, client))
     ? { client, call: 'fetch()' }
     : undefined;

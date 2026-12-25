@@ -2144,8 +2144,11 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `NODE_EXTRA_CA_CERTS`, and pin a browser certificate with `--ignore-certificate-errors-spki-list`.
   - `nitpicker/require-http-timeout`: a `fetch` without a `signal` or `dispatcher`, `axios` (`get`,
     `post`, `request`, `create`) and `got` without `timeout` or `signal`, and `http`/`https`
-    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, and with a
-    named callback). A call whose options come from a parameter or a spread is not reported, options
+    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, on the
+    variable or the field of `this` that holds the request, on the socket in a `socket` listener, and with a
+    named callback). A request that other code destroys also passes, such as a timer or an abort listener
+    that calls `req.destroy()`; a `destroy()` that runs only in the request's own `error` or `response`
+    listener does not end a request that is never answered. A call whose options come from a parameter or a spread is not reported, options
     built in steps (`init.signal = ...`) count, and a client made by `axios.create({ timeout })` or
     `got.extend({ timeout })` covers its calls, as does an `axios.create()` instance whose every call
     passes its own timeout. A timeout set once for the project counts: `axios.defaults.timeout` with a
@@ -2160,12 +2163,13 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `.then`, `.catch` or `.end` needs `.timeout(...)` on the chain or on the variable that holds it;
     one that is handed on is not reported. For got
     and superagent a limit on one phase that can still hang (`{ connect }`, `{ timeout: {} }`) is not
-    enough. In browser projects (React, Preact, Vue, Svelte, Solid, Angular, read from
+    enough; got's `{ socket }` is. In browser projects (React, Preact, Vue, Svelte, Solid, Angular, read from
     `package.json`) `fetch` is checked only in code that runs on the server: a file with
     `'use server'`, an `app/**/route.*` or `pages/api/**` file, or a file that loads a Node module
     (other than ones with a browser twin, such as `path`) or a server framework, type-only imports
-    left out. A file with `'use client'` or one that asks where it runs (`typeof window`) is not
-    server code. Allowed:
+    left out. A file with `'use client'` or one that asks where it runs (`typeof window`,
+    `'window' in globalThis`, `globalThis.window`) is not server code, and an address that starts with one
+    slash (`fetch('/api/orders')`) is a page's own call. Allowed:
     `fetch(url, { signal: AbortSignal.timeout(10_000) })`.
   - `nitpicker/require-client-timeout`: a database or AWS SDK client built without a timeout, whose
     default wait has no limit. An AWS SDK v3 client (any client class from `@aws-sdk/client-*`, such as

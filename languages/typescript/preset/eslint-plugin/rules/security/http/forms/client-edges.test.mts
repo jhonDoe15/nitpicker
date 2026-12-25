@@ -49,7 +49,7 @@ const REPORTED = [
   [get('path: string', 'const url: URL = make(path); https.get(url, () => {});'), 'http.get()'],
   [get('path: string', 'https.get(new URL(path), (res) => res.resume());'), 'http.get()'],
   [got('{ timeout: {} }'), 'got()'],
-  [got('{ timeout: { socket: 1000 }, signal: undefined }'), 'got()'],
+  [got('{ timeout: { lookup: 100, send: 1000 }, signal: undefined }'), 'got()'],
   ['export const run = (url) => self.fetch(url);', 'fetch()'],
   [
     'import { window } from "./window";\nexport const run = (url) => window["fetch"](url);',
@@ -64,6 +64,7 @@ typescriptRuleTester().run('require-http-timeout at the edges of each client', r
 
 const filename = 'src/shop.ts';
 const options = [{ fetch: 'server-code' }];
+const FILES = 'import fs from "fs";';
 const load = 'export const load = (url) => fetch(url);';
 
 typescriptRuleTester().run('require-http-timeout at the edges of server code', rule, {
@@ -74,6 +75,11 @@ typescriptRuleTester().run('require-http-timeout at the edges of server code', r
     `import { join } from "path";\n${load}`,
     `import { hc } from "hono/client";\n${load}`,
     `import os from "os-browserify";\n${load}`,
+    `${FILES}\nexport const like = () => fetch("/api/like", { method: "POST" });`,
+    `${FILES}\nexport const like = (id) => fetch(\`/api/like?id=\${id}\`);`,
+    `${FILES}\nconst LIKES = "/api/likes/";\nexport const like = (id) => fetch(LIKES + id + "/add");`,
+    `${FILES}\nconst isPage = "window" in globalThis;\n${load}`,
+    `${FILES}\nexport const load = (url) => (globalThis.window ? fetch(url) : fs.read(url));`,
   ].map((code) => ({ code, filename, options })),
   invalid: [
     { code: `import { lookup } from "dns/promises";\n${load}` },
@@ -82,5 +88,14 @@ typescriptRuleTester().run('require-http-timeout at the edges of server code', r
     { code: load, filename: 'pages/api/orders/index.ts' },
     { code: load, filename: 'app/route.js' },
     { code: load, options: [{ fetch: true }] },
+    { code: 'export const load = () => fetch("/api/orders");', options: [{ fetch: true }] },
+    { code: `${FILES}\nexport const load = () => fetch("//api.test/orders");` },
+    { code: `${FILES}\nexport const load = (host) => fetch(\`\${host}/orders\`);` },
+    { code: `${FILES}\nexport const load = (host) => fetch(host + "/orders");` },
+    {
+      code: `${FILES}\nexport const load = (url) => fetch(url, { keepalive: !(url.length > 5) });`,
+    },
+    { code: `${FILES}\nglobalThis.window = makeWindow();\n${load}` },
+    { code: `${FILES}\nconst found = globalThis.config ?? "window" in settings;\n${load}` },
   ].map((one) => ({ filename, options, ...one, errors: missing('fetch()') })),
 });

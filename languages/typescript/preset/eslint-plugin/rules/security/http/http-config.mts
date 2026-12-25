@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { chainOf } from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import {
   findVariable,
@@ -30,6 +31,7 @@ type Reader = {
 const NO_VALUE = new Set(['undefined', 'null']);
 const CALLBACK_NAME = /^(?:resolve|reject|cb|callback|done|next|listener|on[A-Z]\w*|handle\w*)$/u;
 const LOCAL_URL = /^(?:data|blob):/iu;
+const PAGE_PATH = /^\/(?!\/)/u;
 const LOCAL_URL_NAME = /^(?:data|blob|object)(?:Url|Uri|URL|URI)$/u;
 
 export function isAbsent(context: Context, node: TSESTree.Node | undefined): boolean {
@@ -103,12 +105,17 @@ function buildsLocalUrl(target: TSESTree.Node): boolean {
   return isMetaUrl || isObjectUrl;
 }
 
-function namesLocalUrl(target: TSESTree.Node): boolean {
-  const text =
+function leadingText(target: TSESTree.Node): string | undefined {
+  return (
     stringValue(target) ??
     (target.type === AST_NODE_TYPES.TemplateLiteral
       ? String(target.quasis[0]?.value.cooked)
-      : undefined);
+      : undefined)
+  );
+}
+
+function namesLocalUrl(target: TSESTree.Node): boolean {
+  const text = leadingText(target);
   if (text !== undefined) {
     return LOCAL_URL.test(text);
   }
@@ -120,6 +127,15 @@ function namesLocalUrl(target: TSESTree.Node): boolean {
 export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): boolean {
   const target = unwrapped(resolveConstant(context, unwrapped(node)));
   return target !== undefined && namesLocalUrl(target);
+}
+
+export function isPagePath(context: Context, node: TSESTree.Node | undefined): boolean {
+  const parts = chainOf(node, (part) => {
+    const target = unwrapped(resolveConstant(context, unwrapped(part)));
+    return target.type === AST_NODE_TYPES.BinaryExpression ? target.left : undefined;
+  });
+  const first = unwrapped(resolveConstant(context, unwrapped(parts.at(-1))));
+  return first !== undefined && PAGE_PATH.test(leadingText(first) ?? '');
 }
 
 function laterWrites(

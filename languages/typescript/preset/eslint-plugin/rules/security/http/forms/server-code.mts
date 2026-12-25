@@ -1,8 +1,15 @@
 import path from 'node:path';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { stringValue } from '../../../analysis/constant-resolution.mts';
 import { loadedModules } from '../../imported-names.mts';
-import { depthFirst, nameOf, nodeChildren, type SourceCode } from '../../../typed/node-views.mts';
-import type { Context } from '../../security-values.mts';
+import {
+  depthFirst,
+  isIdentifierNamed,
+  nameOf,
+  nodeChildren,
+  type SourceCode,
+} from '../../../typed/node-views.mts';
+import { memberName, type Context } from '../../security-values.mts';
 
 export const SERVER_FRAMEWORKS = [
   '@nestjs/core',
@@ -30,6 +37,7 @@ const RUNTIME_GLOBALS = new Set<string | undefined>([
   'self',
   'importScripts',
 ]);
+const GLOBAL_THIS = 'globalThis';
 const SERVER_PATH = /(?:^|\/)(?:app\/(?:.+\/)?route\.[jt]s$|pages\/api\/)/u;
 
 function runsOnServer(module: string): boolean {
@@ -43,12 +51,38 @@ function hasDirective(program: TSESTree.Program, directive: string): boolean {
   );
 }
 
+function isAssigned(node: TSESTree.MemberExpression): boolean {
+  return node.parent.type === AST_NODE_TYPES.AssignmentExpression && node.parent.left === node;
+}
+
+function askedByOperator(
+  node: TSESTree.UnaryExpression | TSESTree.BinaryExpression,
+): string | undefined {
+  if (node.type === AST_NODE_TYPES.UnaryExpression) {
+    return node.operator === 'typeof' ? nameOf(node.argument) : undefined;
+  }
+  return node.operator === 'in' && isIdentifierNamed(node.right, GLOBAL_THIS)
+    ? stringValue(node.left)
+    : undefined;
+}
+
+function askedGlobal(node: TSESTree.Node): string | undefined {
+  if (
+    node.type === AST_NODE_TYPES.UnaryExpression ||
+    node.type === AST_NODE_TYPES.BinaryExpression
+  ) {
+    return askedByOperator(node);
+  }
+  return node.type === AST_NODE_TYPES.MemberExpression &&
+    isIdentifierNamed(node.object, GLOBAL_THIS) &&
+    !isAssigned(node)
+    ? memberName(node)
+    : undefined;
+}
+
 function testsWhereItRuns(sourceCode: SourceCode): boolean {
-  return [...depthFirst<TSESTree.Node>(sourceCode.ast, nodeChildren)].some(
-    (node) =>
-      node.type === AST_NODE_TYPES.UnaryExpression &&
-      node.operator === 'typeof' &&
-      RUNTIME_GLOBALS.has(nameOf(node.argument)),
+  return [...depthFirst<TSESTree.Node>(sourceCode.ast, nodeChildren)].some((node) =>
+    RUNTIME_GLOBALS.has(askedGlobal(node)),
   );
 }
 

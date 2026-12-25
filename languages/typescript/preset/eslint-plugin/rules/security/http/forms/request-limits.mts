@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable } from '../../../analysis/constant-resolution.mts';
-import { chainOf } from '../../../typed/node-views.mts';
+import { referencesOf } from '../../../analysis/constant-resolution.mts';
+import { ancestorsOf, chainOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
 import { memberName, type Context } from '../../security-values.mts';
+import { endsWithoutAnswer } from './request-ends.mts';
 
 const CHAINED_LISTENERS = new Set<string | undefined>([
   'on',
@@ -11,10 +12,10 @@ const CHAINED_LISTENERS = new Set<string | undefined>([
   'setNoDelay',
 ]);
 
-function chainedListener(call: TSESTree.CallExpression): TSESTree.CallExpression | undefined {
-  const owner = call.parent;
-  return owner.type === AST_NODE_TYPES.MemberExpression &&
-    owner.object === call &&
+function chainedListener(request: TSESTree.Node): TSESTree.CallExpression | undefined {
+  const owner = request.parent;
+  return owner?.type === AST_NODE_TYPES.MemberExpression &&
+    owner.object === request &&
     CHAINED_LISTENERS.has(memberName(owner)) &&
     owner.parent.type === AST_NODE_TYPES.CallExpression &&
     owner.parent.callee === owner
@@ -22,24 +23,45 @@ function chainedListener(call: TSESTree.CallExpression): TSESTree.CallExpression
     : undefined;
 }
 
-function requestHolder(call: TSESTree.CallExpression): TSESTree.CallExpression {
-  return chainOf(call, chainedListener).reduce((_inner, outer) => outer, call);
+function chainFrom(request: TSESTree.Node): TSESTree.Node[] {
+  return chainOf<TSESTree.Node>(request, chainedListener);
 }
 
-export function hasSetTimeoutCall(context: Context, call: TSESTree.CallExpression): boolean {
-  const holder = requestHolder(call);
-  const owner = holder.parent;
-  if (owner.type === AST_NODE_TYPES.MemberExpression && memberName(owner) === 'setTimeout') {
-    return true;
+function holderOf(request: TSESTree.Node): TSESTree.Node | undefined {
+  const { parent } = request;
+  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
+    return parent.id;
   }
-  const id = owner.type === AST_NODE_TYPES.VariableDeclarator ? owner.id : undefined;
-  const variable =
-    id?.type === AST_NODE_TYPES.Identifier ? findVariable(context, id, id.name) : undefined;
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression ? parent.left : undefined;
+}
+
+function isOwnField(node: TSESTree.Node): node is TSESTree.MemberExpression {
   return (
-    variable?.references.some(
-      (reference) =>
-        reference.identifier.parent.type === AST_NODE_TYPES.MemberExpression &&
-        memberName(reference.identifier.parent) === 'setTimeout',
-    ) === true
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    node.object.type === AST_NODE_TYPES.ThisExpression
   );
+}
+
+function fieldUses(context: Context, field: TSESTree.MemberExpression): TSESTree.Node[] {
+  const name = memberName(field);
+  const owner =
+    ancestorsOf(field).find(({ type }) => type === AST_NODE_TYPES.ClassBody) ??
+    context.sourceCode.ast;
+  return [...depthFirst<TSESTree.Node>(owner, nodeChildren)].filter(
+    (node) => isOwnField(node) && memberName(node) === name,
+  );
+}
+
+function heldUses(context: Context, holder: TSESTree.Node | undefined): TSESTree.Node[] {
+  if (holder?.type === AST_NODE_TYPES.Identifier) {
+    return referencesOf(context, holder, holder.name).map(({ identifier }) => identifier);
+  }
+  return holder !== undefined && isOwnField(holder) ? fieldUses(context, holder) : [];
+}
+
+export function hasOtherLimit(context: Context, call: TSESTree.CallExpression): boolean {
+  const chain = chainFrom(call);
+  const holder = chain.map(holderOf).find((held) => held !== undefined);
+  const uses = heldUses(context, holder).flatMap(chainFrom);
+  return endsWithoutAnswer({ context, call, values: new Set([...chain, ...uses]) });
 }

@@ -3,10 +3,10 @@
 pub mod address_types;
 pub mod clients;
 mod fix;
+mod requests;
 mod server_code;
-mod superagent;
 
-use self::clients::{AXIOS, ClientScope, Found, axios_position, created_instance};
+use self::clients::{AXIOS, Checks, ClientScope, Found, axios_position, created_instance};
 use self::server_code::is_server_code;
 use super::config::{Config, config_state, constant_of, is_absent};
 use crate::typescript::rules::Context;
@@ -77,7 +77,8 @@ pub fn check(context: &mut Context) {
     let mut defaults = Defaults { axios: project.contains(&AXIOS), fetch: project.contains(&"fetch"), owners: HashSet::new() };
     let in_server_code = context.setting(&format!("{RULE}.fetch")) == Some("server-code");
     let check_fetch = if in_server_code { is_server_code(context) } else { !off("fetch") };
-    let scope = ClientScope::of(scopes, view.program(), check_fetch, !off("node-fetch-timeout"));
+    let checks = Checks { fetch: check_fetch, skip_page_paths: in_server_code, node_fetch_timeout: !off("node-fetch-timeout") };
+    let scope = ClientScope::of(scopes, view, checks);
     let mut pending: Vec<(Node, Found)> = Vec::new();
     for node in view.nodes() {
         if node.is("AssignmentExpression") {
