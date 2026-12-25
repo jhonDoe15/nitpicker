@@ -1,0 +1,126 @@
+=== a payment intent with a product that is not rounded
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function pay(order: { total: number }) {
+  return stripe.paymentIntents.create({ amount: «order.total * 100», currency: 'usd' });
+}
+=== the lines of a checkout session
+--- pages/api/stripe.js
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+export default async function handler(req, res) {
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: req.body.map((item) => ({
+      price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: «item.price * 100» },
+      quantity: item.quantity,
+    })),
+    shipping_options: [
+      { shipping_rate_data: { type: 'fixed_amount', fixed_amount: { amount: «req.query.fee * 100», currency: 'usd' } } },
+    ],
+  });
+  res.json(session);
+}
+=== an options object that is filled before the call
+--- src/orders.js
+const Razorpay = require('razorpay');
+const razorpay = new Razorpay({ key_id: process.env.KEY, key_secret: process.env.SECRET });
+exports.create = async (req, res) => {
+  const options = { currency: 'INR', receipt: req.body.receipt };
+  options.amount = «Number(req.body.amount) * 100»;
+  res.json(await razorpay.orders.create(options));
+};
+=== an amount in a variable
+--- src/pay.ts
+import { stripe } from './stripe';
+export async function pay(total: number) {
+  const amount = «total * 100»;
+  return stripe.paymentIntents.create({ amount, currency: 'eur' });
+}
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== a client that a class holds
+--- src/payments.service.ts
+import { Injectable } from '@nestjs/common';
+import Stripe from 'stripe';
+@Injectable()
+export class PaymentsService {
+  constructor(private readonly client: Stripe) {}
+  refund(payment: string, amount: number) {
+    return this.client.refunds.create({ payment_intent: payment, amount: «amount * 100» });
+  }
+}
+=== a request to the payment service without its package
+--- src/paystack.ts
+import axios from 'axios';
+const headers = { Authorization: `Bearer ${process.env.PAYSTACK_KEY}` };
+export const start = (email: string, amount: number) =>
+  axios.post('https://api.paystack.co/transaction/initialize', { email, amount: «amount * 100» }, { headers });
+export const again = (email: string, amount: number) =>
+  fetch('https://api.paystack.co/transaction/initialize', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email, amount: «amount * 100» }),
+  });
+=== the pay button of a page
+--- src/pay-button.tsx
+import { PaystackButton } from 'react-paystack';
+export function Pay({ email, total }: { email: string; total: number }) {
+  return <PaystackButton email={email} amount={«total * 100»} publicKey="pk_test" text="Pay" />;
+}
+=== the payment window of a page
+--- src/razorpay.js
+export function open(order) {
+  const options = { key: window.RAZORPAY_KEY, amount: «order.total * 100», currency: 'INR', order_id: order.paymentId };
+  new window.Razorpay(options).open();
+}
+=== text of the product is no rounding
+--- src/pay.ts
+import { stripe } from './stripe';
+export const pay = (total: number) =>
+  stripe.paymentIntents.create({ amount: Number(String(«total * 100»)), currency: 'usd' });
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== a sum in which one part is not rounded
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const SHIPPING = 499;
+export const pay = (total: number) =>
+  stripe.paymentIntents.create({ amount: «total * 100» + SHIPPING, currency: 'usd' });
+export const payAll = (items: { price: number; quantity: number }[]) =>
+  stripe.paymentIntents.create({
+    amount: items.reduce((sum, item) => sum + «item.price * item.quantity * 100», 0),
+    currency: 'usd',
+  });
+=== a price without tax has more than two decimals
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const pay = (price: number) =>
+  stripe.paymentIntents.create({ amount: «(price / 1.2) * 100», currency: 'gbp' });
+=== only some currencies have cents
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const WHOLE = new Set(['jpy', 'krw']);
+export const pay = (total: number, currency: string) =>
+  stripe.paymentIntents.create({ amount: WHOLE.has(currency) ? total : «total * 100», currency });
+=== a fixed price whose product is not whole
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const PLAN = 19.99;
+export const pay = () => stripe.paymentIntents.create({ amount: «PLAN * 100», currency: 'usd' });
+=== a value of a decimal library that became a number again
+--- src/pay.ts
+import Decimal from 'decimal.js';
+import { stripe } from './stripe';
+export const pay = (total: string) =>
+  stripe.paymentIntents.create({ amount: «new Decimal(total).toNumber() * 100», currency: 'usd' });
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);

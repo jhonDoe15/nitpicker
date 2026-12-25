@@ -1,0 +1,61 @@
+=== a comparison with zero shows that it can be meant
+--- src/halls.service.ts
+import type { Repository } from 'typeorm';
+import type { Hall } from './hall.entity';
+type HallInput = { rows?: number };
+export class HallsService {
+  constructor(private readonly halls: Repository<Hall>) {}
+  async update(id: string, dto: HallInput) {
+    const standing = dto.rows === 0;
+    const hall = await this.halls.findOneByOrFail({ id });
+    hall.rows = «dto.rows || 10»;
+    return this.halls.save(hall);
+  }
+}
+
+=== a default of zero in the type shows that it can be meant
+--- src/update-hall.dto.ts
+export class UpdateHallDto {
+  rows?: number = 0;
+}
+--- src/halls.service.ts
+import type { Repository } from 'typeorm';
+import type { Hall } from './hall.entity';
+import type { UpdateHallDto } from './update-hall.dto';
+export class HallsService {
+  constructor(private readonly halls: Repository<Hall>) {}
+  async update(id: string, dto: UpdateHallDto) {
+    const hall = await this.halls.findOneByOrFail({ id });
+    if («dto.rows») hall.rows = dto.rows;
+    return this.halls.save(hall);
+  }
+}
+
+=== a documented meaning of zero
+--- src/hall.entity.ts
+import { Column, Entity } from 'typeorm';
+@Entity()
+export class Hall {
+  @Column({ comment: '0 = standing room only' }) rows: number;
+}
+--- src/halls.service.ts
+import type { Repository } from 'typeorm';
+import type { Hall } from './hall.entity';
+export class HallsService {
+  constructor(private readonly halls: Repository<Hall>) {}
+  async update(id: string, change: Partial<Hall>) {
+    const hall = await this.halls.findOneByOrFail({ id });
+    if («change.rows») hall.rows = change.rows;
+    return this.halls.save(hall);
+  }
+}
+
+=== a caller in the same file that passes zero
+--- src/volume.ts
+'use server';
+import { db } from './db';
+export async function setVolume(id: string, change: { level?: number }) {
+  const room = await db.room.findUniqueOrThrow({ where: { id } });
+  await db.room.update({ where: { id }, data: { level: «change.level || room.level» } });
+}
+export const mute = (id: string) => setVolume(id, { level: 0 });

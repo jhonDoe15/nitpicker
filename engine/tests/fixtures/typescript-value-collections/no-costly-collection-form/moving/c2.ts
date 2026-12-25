@@ -1,0 +1,1 @@
+export function check(groups: Group[], users: User[]) { for (const g of groups) { if (g.bad) { const names = []; for (const o of g.orders) { names.push(users.find((u) => u.id === o.userId)); } throw new Error(names.join()); } } }
