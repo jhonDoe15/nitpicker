@@ -52,3 +52,9 @@ export const sum = ((a, b, c, d) => a + b + c + d)(1, 2, 3, 4); // reported 4
 export function make() {
   return (a, b, c, d) => a + b + c + d; // reported 4
 }
+## library-type-with-written-parameters.ts
+import type { Join } from 'join-kit';
+
+export const join: Join = (a: string, b: string, c: string, d: string) => a + b + c + d;
+## given-inside-a-fragment.tsx
+export const Names = () => <>{(a, b, c, d) => a + b + c + d}</>;
