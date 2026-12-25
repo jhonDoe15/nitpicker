@@ -6,6 +6,7 @@ import { workspaceArguments } from '../execution/cargo-scope.mts';
 import { COMPILE_ERROR_TOOL } from '../../../../shared/rules/finding-parts.mts';
 import { cargoDiagnostics } from './cargo-diagnostics.mts';
 import { clippyLintFlags } from '../../catalog/clippy-lints.mts';
+import { sharedInvocation, type Invocation } from './shared/shared-run.mts';
 import type { CargoWorkspace, Diagnostic, ProcessResult, RustContext } from '../rust-types.mts';
 
 const MANIFEST = 'Cargo.toml';
@@ -29,12 +30,13 @@ function checkoutFlags({ workspaceRoot }: CargoWorkspace): string[] {
 function build(
   context: RustContext,
   workspace: CargoWorkspace,
+  invocation: Invocation,
   extraFlags: readonly string[] = [],
 ): Build {
   const command = [
     'cargo',
     'clippy',
-    ...workspaceArguments(context, workspace),
+    ...invocation.selection,
     '--all-targets',
     '--keep-going',
     '--message-format=json',
@@ -43,7 +45,7 @@ function build(
     ...checkoutFlags(workspace),
     ...extraFlags,
   ];
-  const result = execute(context, command);
+  const result = invocation.execute(command);
   const { workspaceRoot } = workspace;
   const everywhere = cargoDiagnostics(result.stdout, { workspaceRoot, projectRoot: workspaceRoot });
   const { projectRoot } = context;
@@ -90,11 +92,30 @@ function checkFinished(context: RustContext, { command, result, diagnostics }: B
   }
 }
 
-export function clippy(context: RustContext, workspace: CargoWorkspace): Diagnostic[] {
-  const first = build(context, workspace);
+function shared(context: RustContext, workspace: CargoWorkspace): Diagnostic[] | undefined {
+  const invocation = sharedInvocation(context, workspace);
+  if (invocation === undefined) {
+    return undefined;
+  }
+  const { result, diagnostics } = build(context, workspace, invocation);
+  const complete =
+    result.status === 0 || (result.status === BUILD_FAILED && !invocation.blocks(result.stderr));
+  return complete ? [...diagnostics] : undefined;
+}
+
+function alone(context: RustContext, workspace: CargoWorkspace): Diagnostic[] {
+  const invocation = {
+    selection: workspaceArguments(context, workspace),
+    execute: (command: readonly string[]) => execute(context, command),
+  };
+  const first = build(context, workspace, invocation);
   if (!first.stoppedByLint) {
     return finished(context, first);
   }
-  const whole = build(context, workspace, LINTS_NEVER_FAIL);
+  const whole = build(context, workspace, invocation, LINTS_NEVER_FAIL);
   return [...first.diagnostics, ...finished(context, whole)];
+}
+
+export function clippy(context: RustContext, workspace: CargoWorkspace): Diagnostic[] {
+  return shared(context, workspace) ?? alone(context, workspace);
 }
