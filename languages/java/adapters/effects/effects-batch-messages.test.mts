@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { effectsRoot } from './__tests__/effects-roots.mts';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import {
-  readEffectsFindings,
   readEffectsReport,
   withEffectsFindings,
   withoutCoveredLines,
 } from './effects-findings.mts';
 import { JAVA_FILE, exception, sentence } from './test-support/effects-projects.mts';
+import { readEffectsFindings } from './test-support/located-findings.mts';
 
 const FETCH_ALL_FORM =
   'Fetch all the elements with one call (`findAllById`, `where id in (:ids)`, a batch endpoint), then join the';

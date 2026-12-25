@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { jvmReuseFacts, readJvmReuse, readJvmReuseFindings } from './jvm-reuse-facts.mts';
+import { jvmReuseFacts } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
   KOTLIN_ROOT,
   SINGLE_PROJECT,
 } from './test-support/reuse-projects.mts';
+import { readJvmReuse } from './test-support/whole-reuse.mts';
 
 const { project } = createReuseProjects();
 
@@ -32,11 +33,11 @@ function rows(findings: JavaFinding[]): [string, string, string][] {
 
 const hintFor: (rule: string, file: string) => string = untypedExceptionHint;
 
-type Options = Partial<Parameters<typeof readJvmReuseFindings>[1]>;
+type Options = Partial<Parameters<typeof readJvmReuse>[1]>;
 
 function findings(files: Record<string, string>, options: Options = {}) {
   const root = project(files);
-  return readJvmReuseFindings(root, { projects: SINGLE, ...options });
+  return readJvmReuse(root, { projects: SINGLE, ...options }).findings;
 }
 
 describe('duplicate-definition on Java and Kotlin', () => {
@@ -117,13 +118,13 @@ describe('duplicate-definition on Java and Kotlin', () => {
       }),
     ).toEqual([]);
     expect(
-      readJvmReuseFindings(
+      readJvmReuse(
         project({
           [`orders/${JAVA_ROOT}/shop/Orders.java`]: javaClass('shop', 'Orders', CLEAN),
           [`billing/${JAVA_ROOT}/shop/Billing.java`]: javaClass('shop', 'Billing', CLEAN),
         }),
         { projects: twoModules },
-      ),
+      ).findings,
     ).toEqual([]);
   });
 
@@ -318,15 +319,15 @@ describe('sibling-copy-edit on Java and Kotlin', () => {
     );
     const policy = { baseline: { snapshot: 'head' }, baselineRoot };
 
-    expect(rows(readJvmReuseFindings(head, { projects: SINGLE, policy }))).toEqual([
+    expect(rows(readJvmReuse(head, { projects: SINGLE, policy }).findings)).toEqual([
       ['sibling-copy-edit', `${JAVA_ROOT}/shop/a/A.java`, 'sibling-copy:A.total'],
     ]);
-    expect(readJvmReuseFindings(head, { projects: SINGLE })).toEqual([]);
+    expect(readJvmReuse(head, { projects: SINGLE }).findings).toEqual([]);
     expect(
-      readJvmReuseFindings(head, {
+      readJvmReuse(head, {
         projects: SINGLE,
         policy: { baseline: { snapshot: 'base' }, baselineRoot },
-      }),
+      }).findings,
     ).toEqual([]);
   });
 
@@ -348,13 +349,13 @@ describe('sibling-copy-edit on Java and Kotlin', () => {
     });
     const policy = { baseline: { snapshot: 'head' }, baselineRoot: base };
 
-    expect(readJvmReuseFindings(head, { projects: SINGLE, policy })).toEqual([]);
+    expect(readJvmReuse(head, { projects: SINGLE, policy }).findings).toEqual([]);
     expect(
       rows(
-        readJvmReuseFindings(head, {
+        readJvmReuse(head, {
           projects: SINGLE,
           policy: { ...policy, baselineMovesFile: path.join(movesRoot, 'moves.json') },
-        }),
+        }).findings,
       ),
     ).toEqual([['sibling-copy-edit', `${JAVA_ROOT}/shop/a/Renamed.java`, 'sibling-copy:A.total']]);
   });
@@ -487,7 +488,6 @@ describe('JVM imports for co-change dependencies', () => {
 
     const read = readJvmReuse(root, { projects: SINGLE, kotlin: true });
 
-    expect(read.findings).toEqual(readJvmReuseFindings(root, { projects: SINGLE, kotlin: true }));
     expect(
       listOf(read.imports)
         .map((entry) => `${textOf(fieldOf(entry, 'from'))} -> ${textOf(fieldOf(entry, 'to'))}`)

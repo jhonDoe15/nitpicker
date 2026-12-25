@@ -1,7 +1,7 @@
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { loadConfig as untypedLoadConfig } from '../../../../../../core/configuration/config.mts';
-import { readEffectsFindings as untypedReadEffectsFindings } from '../../../effects/effects-findings.mts';
+import { readEffectsFindings as untypedReadEffectsFindings } from '../../../effects/test-support/located-findings.mts';
 import { effectsSummary as untypedEffectsSummary } from '../../../effects/test-support/effects-projects.mts';
 import {
   sourceFileOf as untypedSourceFileOf,

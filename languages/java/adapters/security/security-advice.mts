@@ -10,10 +10,6 @@ const ADVICE = new Map(
   ),
 );
 
-export function securityPatterns(): string[] {
-  return [...ADVICE.keys()];
-}
-
 export function securityMessage(pattern: string | undefined): string | undefined {
   return pattern === undefined ? undefined : ADVICE.get(pattern);
 }

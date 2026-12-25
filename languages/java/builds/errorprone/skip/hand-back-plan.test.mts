@@ -10,7 +10,8 @@ import { argumentFilesToCompile, errorProneOnEngine, PLAN_RECORD } from '../erro
 import { engineWriting } from '../../test-support/engine-writing.mts';
 import { errorProneLayout, writeDemoSources } from '../../test-support/errorprone-layout.mts';
 import { announceHandBacks, HAND_BACKS_SWITCH, HANDED_BACK_REASON } from './hand-back-plan.mts';
-import { ENABLED_CHECKS, IMMUTABLE } from './runner-checks.mts';
+import { IMMUTABLE } from './runner-checks.mts';
+import { ENABLED_CHECKS } from './test-support/enabled-checks.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-hand-back-');
 const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];

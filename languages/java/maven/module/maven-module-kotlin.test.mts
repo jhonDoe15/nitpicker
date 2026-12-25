@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
-import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
+import { type ModuleDescription, reactorModules } from '../test-support/module-description.mts';
 
 const trees = temporaryTrees('nitpicker-maven-kotlin-');
 
