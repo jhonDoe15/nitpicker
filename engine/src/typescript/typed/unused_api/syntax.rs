@@ -44,7 +44,7 @@ pub fn text(table: &NodeTable, node: u32) -> String {
     table.text(node).map(|text| text.into_owned()).unwrap_or_default()
 }
 
-fn is_function_expression(table: &NodeTable, node: u32) -> bool {
+pub fn is_function_expression(table: &NodeTable, node: u32) -> bool {
     matches!(table.kind(node), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION)
 }
 

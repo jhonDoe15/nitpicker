@@ -57,7 +57,7 @@ pub fn is_named(table: &NodeTable, node: u32, name: &str) -> bool {
     table.kind(node) == K::IDENTIFIER && text(table, node) == name
 }
 
-fn below(table: &NodeTable, root: u32) -> Vec<u32> {
+pub fn below(table: &NodeTable, root: u32) -> Vec<u32> {
     let mut nodes = Vec::new();
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
@@ -163,7 +163,7 @@ fn place_reads(
 }
 
 /// Whether an identifier only names a member or a key, not the variable of the same name.
-fn is_member_name(table: &NodeTable, identifier: u32) -> bool {
+pub fn is_member_name(table: &NodeTable, identifier: u32) -> bool {
     let Some(parent) = table.parent(identifier) else { return false };
     let named = |property: &str| table.child(parent, property) == Some(identifier);
     match table.kind(parent) {
@@ -250,10 +250,13 @@ pub fn note_typed_targets(
     table: &NodeTable,
     may_be_target: impl Fn(u32) -> bool,
 ) -> Result<(), String> {
-    let queries =
-        (ROOT..table.count()).filter(|node| table.kind(*node) == K::TYPE_QUERY && !in_documentation(table, *node));
-    let named: Vec<u32> = queries
-        .filter_map(|query| table.child(query, "exprName"))
+    let nodes = (ROOT..table.count()).filter(|node| !in_documentation(table, *node));
+    let named: Vec<u32> = nodes
+        .filter_map(|node| match table.kind(node) {
+            K::TYPE_QUERY => table.child(node, "exprName"),
+            K::IMPORT_TYPE => table.child(node, "qualifier"),
+            _ => None,
+        })
         .filter(|name| may_be_target(*name))
         .filter_map(|name| if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) })
         .collect();
