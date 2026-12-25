@@ -68,12 +68,6 @@ nitpicker-engine rust <folder or file>... [flags]
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
-    public("structure", "the structure facts of one language's files", "\
-nitpicker-engine structure --language java|rust|typescript <the flags of that language's structure command>
-  the same run as java-structure, rust-structure or typescript-structure"),
-    public("reuse", "the reuse facts (near-duplicate units, and definitions and imports where the language has them) of one language's files", "\
-nitpicker-engine reuse --language java|rust|typescript <the flags of that language's reuse command>
-  the same run as java-reuse, rust-reuse or typescript-reuse"),
     public("rust-structure", "the structure facts of each Rust fn", "\
 nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--out <file>]
   --test-files    only {testFiles}: the files that another of the files declares as a test module
@@ -138,13 +132,6 @@ nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath 
 nitpicker-engine java-class-edges --out <file> <class folder>...
   one `   <from> -> <to>   classes` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
-    internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
-nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
-    internal("java-requests", "several Java calls in one process, each class path entry read once", "\
-nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...
-  each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
-  request settings and --rules
-  stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
     internal("rust-starts", "which calls leave a spawned task or thread running", "\
 nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
@@ -180,7 +167,7 @@ nitpicker-engine new-members --root <folder> --files <list> --base <folder> --ba
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
     internal("stale-prop-copy", "children that keep a prop their parent has replaced", "\
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
-    internal("no-imported-state-change", "objects of another module that a module changes (not built yet)", "\
+    internal("no-imported-state-change", "objects of another module that a module changes", "\
 nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
@@ -194,9 +181,9 @@ nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
 nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
-    internal("ignored-falsy-value", "a given 0, false or empty text treated as not given (not built yet)", "\
+    internal("ignored-falsy-value", "a given 0, false or empty text treated as not given", "\
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
-    internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
+    internal("unrounded-cents", "prices turned into cents without rounding", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
@@ -212,43 +199,20 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] [--release <n>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
-    internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
     internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
-    internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
-nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
-    internal("typescript-knip-installed", "knip's host dependencies, installed binaries and bundled types of a workspace", "\
-nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
-    internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
-nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
-    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum and namespace members and duplicates of a workspace", "\
-nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
-    internal("typescript-knip-dependencies", "knip's dependency, binary and unresolved import issues of a workspace", "\
-nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
 nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
-    internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
-nitpicker-engine typescript-knip-script-inputs < requests"),
-    internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
-nitpicker-engine typescript-knip-load < paths"),
-    internal("typescript-knip-picomatch", "picomatch's regular expression and matches, one request per stdin line", "\
-nitpicker-engine typescript-knip-picomatch < requests"),
-    internal("typescript-knip-glob", "knip's globs and gitignore answers for one workspace, one request per stdin line", "\
-nitpicker-engine typescript-knip-glob < requests"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
-    internal("typescript-type-replay", "ask the compiler recorded type questions again", "\
-nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
-    internal("checkstyle-javadoc-trees", "Checkstyle's Javadoc trees of listed files", "\
-nitpicker-engine checkstyle-javadoc-trees --files <list> --out <file>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\
 nitpicker-engine bytecode-dump <class, jar or folder>... [--digest] [--stats] [--skip-frames] [--interpreter source|basic|none] [--only <text>]"),
 ];
