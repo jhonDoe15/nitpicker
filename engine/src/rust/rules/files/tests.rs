@@ -37,6 +37,22 @@ fn holds_for_what_a_review_found() {
     check(rule, DEPENDENCIES, "files-review", include_str!("cases/review.txt"));
 }
 
+/// A generated syntax tree: every method hands a field that is no file to a call. It took minutes.
+#[test]
+fn a_large_file_whose_fields_are_no_files_is_quick() {
+    let node = |at: usize| {
+        format!(
+            "pub struct Node{at} {{ syntax: SyntaxNode }}\nimpl Node{at} {{\n    fn cast(syntax: SyntaxNode) -> Option<Self> {{ \
+             can(&syntax).then(|| Node{at} {{ syntax: syntax }}) }}\n    fn write_token(&self) -> Option<Token> {{ \
+             support::token(&self.syntax, KIND) }}\n    fn name(&self) -> Option<Name> {{ support::child(&self.syntax) }}\n}}\n"
+        )
+    };
+    let source = format!("use std::io::Write;\n{}", (0..1500).map(node).collect::<String>());
+    let started = std::time::Instant::now();
+    assert!(message("large", &source).is_empty());
+    assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());
+}
+
 fn message(name: &str, source: &str) -> Vec<String> {
     messages(&UnbufferedFileIo::default(), name, DEPENDENCIES, &[("src/a.rs", source)])
 }

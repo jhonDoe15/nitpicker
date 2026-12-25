@@ -1,0 +1,10 @@
+=== forty_nine_equal_tokens_are_no_copy_for_the_clone_check
+    if (request.size() == 1 || request.last()) { //~
+      store.rows().add(request.text("a-b"));
+    } else {
+      store.lost(1.5);
+    }
+=== a_setting_that_is_not_about_a_log
+    if (store.isCacheEnabled() && !rows.isEmpty()) { //~
+      store.keep(rows.size() + 1);
+    }

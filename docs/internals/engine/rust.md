@@ -27,6 +27,60 @@ in a project function whose only work is that query and that gets the item.
 
 HTTP requests are not reported: a batch endpoint does not show in the code.
 
+## Failed reads that look like nothing found, Rust (`engine/src/rust/rules/failures/as_empty/`)
+
+`failed-read-as-empty` is the Rust half of the [TypeScript rule](typescript.md) of the same name, and both take their
+verbs and things from `engine/src/wording/`. It starts at each awaited call that reads by its name, or query, whose
+failure is dropped, and goes through the function as it runs when that read has failed (`walk/`). Each value is worth
+something there: `Failed` (the `Result` itself), `Reason` (its error), `Empty`, `Full`, `Built` on an empty one, or
+nothing known. A branch that such a value decides is taken, any other one is followed both ways, and the walk ends as
+handled where the failure is passed on, asked for its kind, given to a call that is no log, or put into an answer.
+`harms/` then judges what ran on each path:
+
+- **Skipped** (`skipped.rs`, `claims.rs`): a removal did not run, and later code removes something else, marks
+  something as done, makes the thing anew, or answers with success.
+- **Again** (`again.rs`): something is made only because nothing was found, and names or tables say that it is what
+  was looked for.
+- **Replaced**: the stored value is written with one built on the empty value, or with a new random one.
+
+A function that hands the empty value on is a helper. `facts/join.rs` finds its calls in every file of the run, for up
+to two helpers in a row, and only when the name and number of parameters fit one function. Each file is reduced to
+`Facts` before that, so no syntax tree is kept.
+
+It stays silent for:
+
+- a failure that is told apart: an arm or `if let` that names one kind of error and answers differently, a flag
+  such as `failed = true` that later code reads, or a `bool` from a function named after work (`process_page`);
+- a read that can't fail: the function it names is in the run and holds no `?`, `.await` or query;
+- a second row that the store refuses: `ON CONFLICT`, an upsert, a caught duplicate, a lookup by primary key or
+  through the project's own `find_by_id` before a model with that id, an insert whose failure is answered by looking
+  again, a write in the PostgreSQL transaction that the failed read cancelled (`refused.rs`), or a unique key over the
+  columns that were asked for (`facts/unique.rs`);
+- things that exist once by name (buckets, tables, Kubernetes objects, key-value stores), limits and quotas, caches,
+  what is `expired` or `old`, files, locks, bodies of requests and schema versions;
+- skipped work that later code makes up for with a second look or a removal by condition.
+
+`facts/sources.rs` collects the unique keys, only when there is something to report. They come from `CREATE TABLE`,
+`CREATE UNIQUE INDEX` and `ALTER TABLE` in the `.sql` files and the strings of the `.rs` files, and from the tables and
+indexes that SeaORM migrations build in Rust (`facts/migrations.rs`). It reads below the outermost folder with a
+`Cargo.toml`, and for a table not found there below the folder with `.git`, or without one in folders beside the
+Cargo folder such as `database` and `migrations`. A SeaORM model stands for the table in its `table_name`, or for the
+table of the same name, singular or plural. Partial indexes don't count. A key also refuses
+the row of a saving helper such as `store_user`, but only when `facts/declared/saving.rs` finds that the helper does
+nothing but insert. An `ON CONFLICT (id)` still counts as an insert, because the id is new. An update, a removal, an
+upsert or a call into another helper that is given the store makes it a change, which stays reported.
+
+A walk stops after 40,000 steps and a file after 400,000, where copying what is known also costs steps, and both then
+report nothing more. A function of more than 50,000 syntax nodes (about 5,000 lines) is not read.
+
+Known limits:
+
+- An insert whose table name is put into the SQL from a constant (`INSERT INTO {USERS}`) names no table, so its unique
+  key is not seen and the place is reported.
+- Unique keys that are only written as attributes of a SeaORM model or in a Diesel `table!` are not read.
+- A saving helper that only inserts, but logs a text that starts with a word such as `update`, counts as one that changes
+  the row, so a refused insert through it is reported.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

@@ -1,0 +1,238 @@
+== the value is only shown
+pub async fn page(pool: &PgPool, searches: &Searches, user: i64) -> Html<String> {
+    let recent = searches.list_recent(user).await.unwrap_or_else(|_| vec![]);
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users").fetch_one(pool).await.unwrap_or(0);
+    Html(render(&recent, total))
+}
+== nothing found answers 404
+pub async fn show(teams: &Teams, id: i64) -> Response {
+    let Some(team) = teams.find_team(id).await.ok().flatten() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    Json(team).into_response()
+}
+== a second row is refused or left out by the statement
+pub async fn share(pool: &PgPool, file: i64) -> sqlx::Result<()> {
+    let shared: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM shares WHERE file = $1)")
+        .bind(file)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(false);
+    if !shared {
+        sqlx::query("INSERT INTO shares VALUES ($1) ON CONFLICT DO NOTHING").bind(file).execute(pool).await?;
+    }
+    Ok(())
+}
+== the code that makes it knows the duplicate
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    if let Some(customer) = billing.find_customer(email).await.ok().flatten() {
+        return Ok(customer);
+    }
+    match billing.create_customer(email).await {
+        Err(error) if error.is_unique_violation() => billing.find_customer(email).await?.ok_or(Error::Gone),
+        made => made,
+    }
+}
+== it is looked up again before it is made
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    if let Some(customer) = billing.find_customer(email).await.ok().flatten() {
+        return Ok(customer);
+    }
+    let _held = billing.lock(email).await;
+    if let Some(customer) = billing.find_customer(email).await? {
+        return Ok(customer);
+    }
+    billing.create_customer(email).await
+}
+== a cache is read and filled again
+pub async fn team(cache: &Cache, db: &Database, id: i64) -> Result<Team, Error> {
+    if let Some(team) = cache.get_team(id).await.ok().flatten() {
+        return Ok(team);
+    }
+    let team = db.load_team(id).await?;
+    cache.set_team(id, &team).await?;
+    Ok(team)
+}
+== a clean-up of what has expired runs again
+pub async fn sweep(sessions: &Sessions) -> Result<(), Error> {
+    let expired = sessions.list_expired().await.ok().unwrap_or_default();
+    for session in expired {
+        sessions.delete(session.id).await?;
+    }
+    Ok(())
+}
+== the removal may fail as well, so skipping it changes nothing
+pub async fn archive(workspaces: &Workspaces, servers: &Servers, id: i64) -> Result<(), Error> {
+    if let Ok(running) = servers.find_running(id).await {
+        for server in running {
+            if let Err(error) = servers.stop(server.id).await {
+                tracing::warn!(%error, "still running");
+            }
+        }
+    }
+    workspaces.set_archived(id).await
+}
+== the number of removed items is in the answer
+pub async fn revoke(keys: &Keys, user: i64) -> Result<usize, Error> {
+    let active = keys.find_active(user).await.ok().unwrap_or_default();
+    for key in &active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(active.len())
+}
+== the function returns nothing and claims nothing
+pub async fn revoke(keys: &Keys, user: i64) {
+    let active = keys.find_active(user).await.ok().unwrap_or_default();
+    for key in active {
+        keys.revoke(key.id).await;
+    }
+}
+== something that can exist only once by its name
+pub async fn ensure(storage: &Storage, name: &str) -> Result<(), Error> {
+    if storage.get_bucket(name).await.is_err() {
+        storage.create_bucket(name).await?;
+    }
+    let existing_queue = storage.get_queue(name).await.ok();
+    if existing_queue.is_none() {
+        storage.create_queue(name).await?;
+    }
+    Ok(())
+}
+== what is made is not what was looked for
+pub async fn greet(db: &Database, user: i64) -> Result<(), Error> {
+    let team = db.find_team(user).await.ok().flatten();
+    if team.is_none() {
+        db.create_reminder(user).await?;
+    }
+    Ok(())
+}
+== a default is built and not stored
+pub async fn settings(store: &Store, user: i64) -> Settings {
+    match store.load_settings(user).await {
+        Ok(settings) => settings,
+        Err(_) => Settings::create_default().await,
+    }
+}
+== a function that makes sure that a device is there
+pub async fn ensure_interface(name: &str) -> Result<Interface, Error> {
+    if let Ok(interface) = Interface::get_interface(name).await {
+        return Ok(interface);
+    }
+    Interface::create_interface(name).await
+}
+== the version of a schema whose table may not be there yet
+## rusqlite = "0.32"
+pub fn migrate(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    let current: i64 = conn.query_row("SELECT version FROM schema_version", [], |row| row.get(0)).unwrap_or(0);
+    if current == 0 {
+        conn.execute("INSERT INTO schema_version (version) VALUES (1)", [])?;
+    }
+    Ok(())
+}
+== only an entry that was found is changed and stored
+pub async fn reconnected(links: &Links, id: i64) -> Result<(), Error> {
+    let link = links.list_links().await.ok().unwrap_or_default().into_iter().find(|link| link.id == id);
+    if let Some(mut link) = link {
+        link.applied = true;
+        links.update_link(&link).await?;
+    }
+    Ok(())
+}
+== a limit lets the call through when it cannot count
+pub async fn log(pool: &PgPool, line: &str) -> sqlx::Result<()> {
+    let lines: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM logs").fetch_one(pool).await.unwrap_or(0);
+    if lines >= 1000 {
+        return Ok(());
+    }
+    sqlx::query("INSERT INTO logs VALUES ($1)").bind(line).execute(pool).await?;
+    Ok(())
+}
+== the failure itself is recorded
+pub async fn check(sites: &Sites, presence: &Presence) -> Result<(), Error> {
+    for site in sites.list_sites().await? {
+        match sites.fetch_state(&site).await {
+            Ok(state) => presence.insert(&site, state.people).await?,
+            Err(_) => presence.insert(&site, -1).await?,
+        }
+    }
+    Ok(())
+}
+== what is made may be refused, and that is let through
+pub async fn reading(db: &Database, web: &Web, day: Day) -> Result<Reading, Error> {
+    if let Ok(reading) = db.get_reading(day).await {
+        return Ok(reading);
+    }
+    let reading = web.download(day).await?;
+    if let Err(error) = db.insert_reading(&reading).await {
+        tracing::warn!(%error, "not stored");
+    }
+    Ok(reading)
+}
+== only a message is skipped and the removal runs
+pub async fn remove_team(teams: &Teams, mail: &Mailer, id: i64) -> Result<(), Error> {
+    let members = teams.list_members(id).await.ok().unwrap_or_default();
+    teams.delete_team(id).await?;
+    for member in members {
+        mail.send_goodbye(&member).await?;
+    }
+    Ok(())
+}
+== the old value is only compared and the new one is complete
+pub async fn replace(store: &Store, user: i64, settings: Settings) -> Result<(), Error> {
+    let previous = store.load_settings(user).await.ok();
+    store.save_settings(user, &settings).await?;
+    if previous.as_ref() != Some(&settings) {
+        tracing::info!(user, "settings changed");
+    }
+    Ok(())
+}
+== an insert that leaves out what is there
+## sea-orm = { version = "1.1", features = ["sqlx-postgres", "runtime-tokio-rustls"] }
+pub async fn add_tag(db: &DatabaseConnection, name: &str) -> Result<(), DbErr> {
+    let existing = tag::Entity::find().filter(tag::Column::Name.eq(name)).one(db).await.ok().flatten();
+    if existing.is_none() {
+        let new = tag::ActiveModel { name: Set(name.to_owned()), ..Default::default() };
+        let skip = OnConflict::column(tag::Column::Name).do_nothing().to_owned();
+        tag::Entity::insert(new).on_conflict(skip).exec_without_returning(db).await?;
+    }
+    Ok(())
+}
+== SQLite leaves out a second row
+## rusqlite = "0.32"
+pub fn add_tag(conn: &rusqlite::Connection, name: &str) -> rusqlite::Result<()> {
+    let existing: Option<i64> = conn.query_row("SELECT id FROM tags WHERE name = ?1", [name], |row| row.get(0)).ok();
+    if existing.is_none() {
+        conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?1)", [name])?;
+    }
+    Ok(())
+}
+== a pass that failed is made up for by the next one
+pub async fn watch(servers: &Servers, mut tick: Interval) -> Result<(), Error> {
+    loop {
+        tick.tick().await;
+        if let Ok(idle) = servers.list_idle().await {
+            for server in idle {
+                servers.stop(server.id).await?;
+            }
+        }
+    }
+}
+== a value in Redis is worked out again
+pub async fn stats(redis: &mut ConnectionManager, db: &Database, team: i64) -> Result<Stats, Error> {
+    let key = format!("stats:{team}");
+    let stored: Option<Stats> = redis.get(&key).await.unwrap_or(None);
+    if let Some(stats) = stored {
+        return Ok(stats);
+    }
+    let stats = db.load_stats(team).await?;
+    redis.set_ex(&key, &stats, 60).await?;
+    Ok(stats)
+}
+== the same value is sent, only the call depends on the answer
+pub async fn store_key(keys: &KeyApi, key: &Key) -> Result<(), Error> {
+    if keys.get_user_key().await.is_ok() {
+        keys.put_user_key(key).await
+    } else {
+        keys.post_user_key(key).await
+    }
+}

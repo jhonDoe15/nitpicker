@@ -24,6 +24,7 @@ function projectWith(files: Readonly<Record<string, string>>): string {
 export async function deadCodeIn(
   files: Readonly<Record<string, string>>,
   folder = '.',
+  rules: readonly string[] = ['files', 'exports', 'types', 'test-only-export'],
 ): Promise<string[]> {
   const root = projectWith(files);
   const policyFile = path.join(root, '.nitpicker-test-policy.json');
@@ -50,7 +51,7 @@ export async function deadCodeIn(
     environment: engineEnvironment(),
   });
   return findings
-    .filter(({ rule }) => ['files', 'exports', 'types', 'test-only-export'].includes(rule))
+    .filter(({ rule }) => rules.includes(rule))
     .map(({ rule, path: file, symbol }) =>
       rule === 'files' ? `${rule} ${file}` : `${rule} ${file} ${String(symbol)}`,
     )

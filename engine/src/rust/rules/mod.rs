@@ -20,6 +20,7 @@ pub mod repository;
 pub mod responses;
 pub mod serde;
 pub mod shape;
+pub mod sort_keys;
 pub mod sql;
 pub mod state;
 pub mod support;
@@ -61,6 +62,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
         Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
+        Box::new(failures::as_empty::FailedReadAsEmpty::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),
@@ -73,6 +75,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(files::UnbufferedFileIo::default()),
         Box::new(clients::HttpClientPerCall::default()),
         Box::new(dropped::SilentErrorDrop::default()),
+        Box::new(sort_keys::AllocatingSortKey),
     ];
     rules.extend(locks::rules());
     rules

@@ -77,10 +77,6 @@ typescriptRuleTester().run('no-unordered-query: one row by a unique key', rule, 
     many('sql`${other.code} = ${id}`'),
     many('other`${invites.code} = ${id}`'),
     many('and(eq(invites.teamId, id), inArray(invites.slot, [1, 2]))'),
-    {
-      code: query(TABLES, 'db.select().from(invites).where(eq(invites.code, id)).limit(2)'),
-      errors: page('limit(2)'),
-    },
   ],
 });
 
@@ -288,5 +284,57 @@ typescriptRuleTester().run('no-unordered-query: a table of another file', rule, 
     on('invites', 'and(eq(invites.teamId, id), isNotNull(invites.slot))'),
     on('places', 'eq(places.room, id)'),
     on('missing', 'eq(missing.code, id)'),
+  ]).map((form) => ({ ...form, errors: page('limit(1)') })),
+});
+
+const SLOTS = `${IMPORTS}
+const invites = pgTable('invites', { code: text('code').primaryKey(), email: text('email') });
+const slots = pgTable('slots', { org: text('org'), slug: text('slug'), gone: integer('gone') },
+  (t) => [unique('one').on(t.org, t.slug, t.gone).nullsNotDistinct()]);
+const spots = pgTable('spots', { org: text('org'), gone: integer('gone') }, (t) => [unique('one').on(t.org, t.gone)]);
+const schema = { invites, places: slots, made: pgTable('made', { code: text('code').unique() }) } as const;
+const more = { ...schema, invites, ...other };`;
+
+typescriptRuleTester().run('no-unordered-query: null keys, larger limits, listed tables', rule, {
+  valid: [
+    on('slots', 'and(eq(slots.org, id), eq(slots.slug, n), isNull(slots.gone))'),
+    on('slots', 'and(eq(slots.org, id), eq(slots.slug, n), eq(slots.gone, 1))'),
+    'db.select().from(invites).where(eq(invites.code, id)).limit(2)',
+    'db.select().from(invites).where(eq(invites.code, id)).limit(n)',
+    'db.query.invites.findMany({ where: { id }, limit: 101 })',
+    on('schema.invites', 'eq(schema.invites.code, id)'),
+    on('schema.invites', 'eq(invites.code, id)'),
+    on('schema.places', 'and(eq(slots.org, id), eq(slots.slug, n), isNull(slots.gone))'),
+  ].map((body) => query(SLOTS, body)),
+  invalid: [
+    on('slots', 'and(eq(slots.org, id), isNull(slots.gone))'),
+    'db.select().from(slots).where(and(eq(slots.org, id), eq(slots.slug, n))).limit(2)',
+    on('slots', 'and(eq(slots.org, id), eq(slots.slug, n), isNotNull(slots.gone))'),
+    on('spots', 'and(eq(spots.org, id), isNull(spots.gone))'),
+    'db.select().from(invites).where(eq(invites.code, id)).limit(2).offset(1)',
+    on('schema.invites', 'eq(schema.invites.email, id)'),
+    on('schema.invites', 'eq(schema.places.code, id)'),
+    on('schema.places', 'eq(schema.places.org, id)'),
+    on('schema.made', 'eq(schema.made.code, id)'),
+    on('schema.none', 'eq(schema.none.code, id)'),
+    on('more.invites', 'eq(more.invites.code, id)'),
+  ].map((body) => ({ code: query(SLOTS, body), errors: 1 })),
+});
+
+const LISTING = `import { eq } from 'drizzle-orm';
+import { listing } from './listing';
+import { invites } from './tables';`;
+
+typescriptRuleTester().run('no-unordered-query: a table in an object of another file', rule, {
+  valid: importedQueries(LISTING, [
+    on('listing.invites', 'eq(listing.invites.code, id)'),
+    on('listing.invites', 'eq(invites.code, id)'),
+    on('listing.seats', 'eq(listing.seats.place, id)'),
+    on('listing.teams', 'eq(listing.teams.slug, id)'),
+  ]),
+  invalid: importedQueries(LISTING, [
+    on('listing.invites', 'eq(listing.invites.email, id)'),
+    on('listing.seats', 'eq(listing.seats.room, id)'),
+    on('listing.none', 'eq(listing.none.code, id)'),
   ]).map((form) => ({ ...form, errors: page('limit(1)') })),
 });

@@ -15,6 +15,7 @@ import { normalizeCrap } from '../reporting/tests.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
 import { readLayout } from '../../typed/head-policy.mts';
 import { readSlowTestFindings } from '../../slow-tests/slow-tests.mts';
+import { retimeRecorded } from '../../slow-tests/rerun-timings.mts';
 import { runProjectTests } from '../../test-runners/run-project-tests.mts';
 import { projectTestRunner } from '../../test-runners/typed/runner-tools.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
@@ -47,6 +48,7 @@ export function runPolicyTests(options: QualityAreaOptions): Finding[] {
 async function preparedCoverage(
   options: QualityAreaOptions,
   directory: string,
+  runTests: typeof runProjectTests,
 ): Promise<Finding[]> {
   const prepared = preparedTestRun(options, directory);
   if (prepared.findings !== undefined) {
@@ -58,7 +60,9 @@ async function preparedCoverage(
   }
   return [
     ...readCoverageFindings(options, prepared.report),
-    ...(await readSlowTestFindings(options, prepared.report)),
+    ...(await readSlowTestFindings(options, prepared.report, (_, suspects) =>
+      retimeRecorded(options, suspects, runTests),
+    )),
   ];
 }
 
@@ -69,7 +73,7 @@ export async function runCoverage(
 ): Promise<Finding[]> {
   const prepared = options.preparedTestResults;
   if (prepared !== undefined && prepared !== '') {
-    return preparedCoverage(options, prepared);
+    return preparedCoverage(options, prepared, runTests);
   }
   const run = await runTests(options);
   if (run.failed) {

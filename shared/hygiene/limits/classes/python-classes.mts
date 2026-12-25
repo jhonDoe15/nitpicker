@@ -62,14 +62,16 @@ function classBodies(text: string): ClassBody[] {
   const lines = text.split(/\r?\n/u);
   return [...text.matchAll(CLASS)].map((match) => {
     const start = lineAt(text, match.index);
-    const bodyLines: string[] = [];
-    for (const line of lines.slice(start)) {
-      if (line.trim() !== '' && leadingSpaces(line) <= textOf(match[1]).length) {
-        break;
-      }
-      bodyLines.push(line);
-    }
-    return { name: textOf(match[2]), bases: match[3] ?? '', start, bodyLines };
+    const after = lines.slice(start);
+    const end = after.findIndex(
+      (line) => line.trim() !== '' && leadingSpaces(line) <= textOf(match[1]).length,
+    );
+    return {
+      name: textOf(match[2]),
+      bases: match[3] ?? '',
+      start,
+      bodyLines: end === -1 ? after : after.slice(0, end),
+    };
   });
 }
 
@@ -80,13 +82,16 @@ function patternBounds(text: string): { readonly min?: number; readonly max?: nu
 
 export function pythonFacts(file: string, source: string): Fact[] {
   const text = blankComments(source, { hash: true });
-  return classBodies(text).flatMap((entity) => {
-    const statements = statementsOf(entity.bodyLines, entity.start + 1);
-    const table = statements
-      .map(({ text: statement }) => TABLE.exec(statement)?.[1] ?? DB_TABLE.exec(statement)?.[1])
-      .find((name) => name !== undefined);
-    const isTable = entity.bases.includes('SQLModel') && /table\s*=\s*True/u.test(entity.bases);
-    return statements.flatMap(({ text: statement, line }) => {
+  return classBodies(text)
+    .flatMap((entity) => {
+      const statements = statementsOf(entity.bodyLines, entity.start + 1);
+      const table = statements
+        .map(({ text: statement }) => TABLE.exec(statement)?.[1] ?? DB_TABLE.exec(statement)?.[1])
+        .find((name) => name !== undefined);
+      const isTable = entity.bases.includes('SQLModel') && /table\s*=\s*True/u.test(entity.bases);
+      return statements.map((statement) => ({ ...statement, entity, table, isTable }));
+    })
+    .flatMap(({ text: statement, line, entity, table, isTable }) => {
       const field = STATEMENT.exec(statement)?.[1];
       if (field === undefined || field.startsWith('__')) {
         return [];
@@ -121,7 +126,6 @@ export function pythonFacts(file: string, source: string): Fact[] {
         ...(validated ? [makeFact({ ...names, kind: 'validation', bounds: finite(bounds) })] : []),
       ];
     });
-  });
 }
 
 function finite(bounds: Bounds): Bounds {

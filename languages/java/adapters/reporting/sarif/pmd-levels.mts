@@ -6,6 +6,7 @@ const HINT_RULES: ReadonlySet<unknown> = new Set([
   'ElseAfterJump',
   'NestedTernary',
   'QueueSearchedInLoop',
+  'UnboundedCollectionField',
 ]);
 
 function withoutLevel(entry: SarifResult): SarifResult {

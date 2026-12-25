@@ -49,10 +49,10 @@ function linkOf(source: SourceFile, call: MethodCall): Link | undefined {
   return { call, replacement, start: receiverStart(source, call.dot) };
 }
 
-function chainEndingAt(links: readonly Link[], call: Link): Link[] {
+function chainEndingAt(endingAt: ReadonlyMap<number, Link>, call: Link): Link[] {
   const chain = [call];
   for (const current of chain) {
-    const before = links.find(({ call: other }) => other.close === current.call.dot - 1);
+    const before = endingAt.get(current.call.dot - 1);
     if (before !== undefined) {
       chain.push(before);
     }
@@ -116,8 +116,9 @@ export function findTranslations(source: SourceFile): TranslationHit[] {
     const link = linkOf(source, call);
     return link === undefined ? [] : [link];
   });
+  const endingAt = new Map(links.map((link) => [link.call.close, link]));
   return links.flatMap((top) => {
-    const chain = chainEndingAt(links, top);
+    const chain = chainEndingAt(endingAt, top);
     const [first] = chain;
     if (first === undefined || isReceiverOfLink(links, top)) {
       return [];

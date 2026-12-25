@@ -92,7 +92,7 @@ pub fn changes(context: &Context, node: Node) -> bool {
     changes_within(context, node, &mut HashSet::new())
 }
 
-/// Bodies being judged, by file and node, so a call that goes round in a circle (also through other files) ends.
+/// Bodies being judged, by file and place (a node has a new id each time its file is parsed), so a call that goes round in a circle (also through other files) ends.
 type Visiting = HashSet<(String, usize)>;
 
 fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> bool {
@@ -166,7 +166,7 @@ fn declared_changes(context: &Context, class: Node, resolved: &crate::java::type
             })
     });
     let Some(code) = declared.and_then(|declared| declared.child_by_field_name("body")) else { return !making };
-    if !visiting.insert((context.file.path.clone(), code.id())) {
+    if !visiting.insert((context.file.path.clone(), code.start_byte())) {
         return false;
     }
     if !making && named_children(code).iter().all(|part| part.kind().ends_with("comment")) {

@@ -176,6 +176,21 @@ fn a_start_worked_out_from_the_item_makes_no_part() {
     assert_eq!(lines_of("IoCallInLoop", "slice-starts"), marked_lines("slice-starts/p/SliceStarts.java"));
 }
 
+/// A built request can take no limit any more, so one kept in a variable is as open as one built in the call. A wait
+/// with a limit on the answer, and a client whose requests all have a limit, are fine.
+#[test]
+fn an_http_wait_is_limited_on_the_request_or_on_the_answer() {
+    let requests = ["Quotes.java:18", "Quotes.java:23", "Quotes.java:27", "Quotes.java:33"];
+    let clients = ["Clients.java:34", "Clients.java:41", "Clients.java:46", "Clients.java:54"];
+    assert_eq!(locations_of("HttpWithoutTimeout", "http-limits"), [clients, requests].concat());
+}
+
+/// `timeout` in the chain limits the wait of `block`, unless a later step starts more remote work.
+#[test]
+fn a_blocking_wait_is_limited_by_a_timeout_in_the_chain() {
+    assert_eq!(lines_of("ReactorBlockWithoutTimeout", "block-limits"), [36, 40, 44, 51, 55]);
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
 /// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
 /// on purpose and is not reported.
@@ -490,4 +505,11 @@ fn a_container_image_with_no_fixed_version_is_reported() {
     let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 17, 22].map(|line| format!("Moving.java:{line}")).to_vec();
     expected.sort_unstable();
     assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
+}
+
+/// The same forms of a part for the source rule, and the shapes that only look like one.
+#[test]
+fn every_form_of_a_part_is_batched_in_source() {
+    assert_eq!(lines_of("IoCallInLoop", "part-forms"), marked_lines("part-forms/p/PartForms.java"));
+    assert_eq!(lines_of("IoCallInLoop", "part-shapes"), marked_lines("part-shapes/p/PartShapes.java"));
 }

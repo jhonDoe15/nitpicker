@@ -1,0 +1,175 @@
+== the project's own lookup by id, and a model is made under that id
+## sea-orm = "1"
+pub async fn open(db: &DatabaseConnection, login: &str) -> Result<member::Model, Failure> {
+    if let Ok(known) = find_by_id(db, login).await {
+        return Ok(known);
+    }
+    let member = member::ActiveModel { id: Set(login.to_owned()), ..Default::default() };
+    Ok(member.insert(db).await?)
+}
+pub async fn find_by_id(db: &DatabaseConnection, login: &str) -> Result<member::Model, Failure> {
+    member::Entity::find_by_id(login).one(db).await?.ok_or(Failure::Missing)
+}
+== a refused insert is answered by the same helper once more
+pub async fn list_shelves(pool: &PgPool, room: i64) -> Result<Vec<Shelf>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM shelves WHERE room = $1").bind(room).fetch_all(pool).await?)
+}
+pub async fn create_shelf(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    Ok(sqlx::query_as("INSERT INTO shelves (room) VALUES ($1) RETURNING *").bind(room).fetch_one(pool).await?)
+}
+async fn main_shelf(pool: &PgPool, room: i64) -> Option<Shelf> {
+    let all = list_shelves(pool, room).await.ok()?;
+    all.into_iter().find(|shelf| shelf.is_main)
+}
+pub async fn with_match(pool: &PgPool, room: i64) -> Option<Shelf> {
+    if let Some(shelf) = main_shelf(pool, room).await {
+        return Some(shelf);
+    }
+    match create_shelf(pool, room).await {
+        Ok(shelf) => Some(shelf),
+        Err(error) => match main_shelf(pool, room).await {
+            Some(shelf) => Some(shelf),
+            None => {
+                tracing::warn!(%error, "no shelf");
+                return None;
+            }
+        },
+    }
+}
+pub async fn with_if(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    if let Some(shelf) = main_shelf(pool, room).await {
+        return Ok(shelf);
+    }
+    if let Err(error) = create_shelf(pool, room).await {
+        return main_shelf(pool, room).await.ok_or(error);
+    }
+    Ok(Shelf::default())
+}
+== the failed read cancels the PostgreSQL transaction that the insert needs
+pub async fn join(pool: &PgPool, guest: &Guest) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = $1").bind(&guest.phone).fetch_optional(&mut *tx).await;
+    if known.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES ($1)").bind(&guest.phone).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+pub async fn join_in(tx: &mut Transaction<'_, Postgres>, guest: &Guest) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = $1").bind(&guest.phone).fetch_optional(&mut **tx).await;
+    if known.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES ($1)").bind(&guest.phone).execute(&mut **tx).await?;
+    Ok(())
+}
+== a failed read cancels a PostgreSQL transaction in every version of the library
+## sqlx = { version = "0", features = ["postgres"] }
+pub async fn join(rooms: &Rooms, guest: &Guest) -> Result<(), Error> {
+    let mut work = rooms.pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = $1").bind(&guest.phone).fetch_one(&mut *work).await;
+    match known {
+        Ok(_) => return Err(Error::Known),
+        Err(_) => {}
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES ($1)").bind(&guest.phone).execute(&mut *work).await?;
+    work.commit().await?;
+    Ok(())
+}
+== the unique key of a SeaORM model stands in an SQL file
+## sea-orm = "1"
+pub async fn has_build(db: &Db, package_id: i64, number: i64) -> Result<bool, DbErr> {
+    let query = build::Entity::find().filter(build::Column::PackageId.eq(package_id));
+    Ok(query.filter(build::Column::Number.eq(number)).one(db).await?.is_some())
+}
+pub async fn create_build(db: &Db, package_id: i64, number: i64) -> Result<build::Model, DbErr> {
+    build::ActiveModel { package_id: Set(package_id), number: Set(number), ..Default::default() }.insert(db).await
+}
+pub async fn sync(db: &Db, package_id: i64, number: i64) -> Result<(), DbErr> {
+    if !has_build(db, package_id, number).await.unwrap_or(false) {
+        create_build(db, package_id, number).await?;
+    }
+    Ok(())
+}
+@@ schema/1.sql
+CREATE TABLE builds (package_id BIGINT, number BIGINT, UNIQUE (package_id, number));
+== the unique key of a SeaORM model stands in a migration in Rust
+## sea-orm = "1"
+pub async fn sync(db: &Db, owner: i64, title: &str) -> Result<(), DbErr> {
+    let is_same = album::Column::Owner.eq(owner).and(album::Column::Title.eq(title));
+    let known = album::Entity::find().filter(is_same).one(db).await.ok().flatten();
+    if known.is_none() {
+        let album = album::ActiveModel { owner: Set(owner), title: Set(title.into()), ..Default::default() };
+        album.insert(db).await?;
+    }
+    Ok(())
+}
+@@ migration/m1.rs
+pub async fn up(manager: &SchemaManager) -> Result<(), DbErr> {
+    let key = Index::create().name("one").table(Albums::Table).col(Albums::Owner).col(Albums::Title).unique();
+    manager.create_index(key.to_owned()).await
+}
+== the new row replaces one with its own new id only, and the name is unique
+pub async fn get_member_by_login(pool: &PgPool, login: &str) -> Result<Option<Member>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM members WHERE login = $1").bind(login).fetch_optional(pool).await?)
+}
+pub async fn store_member(pool: &PgPool, member: &Member) -> Result<(), Error> {
+    sqlx::query("INSERT INTO members (id, login) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET login = EXCLUDED.login")
+        .bind(member.id)
+        .bind(&member.login)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
+    if get_member_by_login(pool, login).await.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    let member = Member { id: Uuid::new_v4(), login: login.to_string() };
+    store_member(pool, &member).await
+}
+@@ 1.sql
+CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);
+== rusqlite, a row is made under the id that was asked for
+## rusqlite = "0.31"
+pub fn copy(conn: &Connection, shelf: &Shelf) -> Result<(), Error> {
+    let known = conn.query_row("SELECT 1 FROM shelves WHERE id = ?", rusqlite::params![shelf.id], |_| Ok(())).is_ok();
+    if known {
+        return Ok(());
+    }
+    conn.execute("INSERT INTO shelves (id, title) VALUES (?1, ?2)", rusqlite::params![&shelf.id, shelf.title])?;
+    Ok(())
+}
+pub fn open(conn: &Connection, shelf_id: i64, title: &str) -> Result<(), Error> {
+    if conn.query_row("SELECT 1 FROM shelves WHERE id = ?", [shelf_id], |_| Ok(())).is_ok() {
+        return Ok(());
+    }
+    conn.execute("INSERT INTO shelves (id, title) VALUES (?1, ?2)", (shelf_id, title))?;
+    Ok(())
+}
+== a storing helper only inserts, in a transaction, and the login is unique
+pub async fn get_member_by_login(pool: &PgPool, login: &str) -> Result<Option<Member>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM members WHERE login = $1").bind(login).fetch_optional(pool).await?)
+}
+pub async fn store_member(pool: &PgPool, member: &Member) -> Result<(), Error> {
+    let mut held = pool.acquire().await?;
+    let extra = serde_json::to_string(&member.extra)?;
+    sqlx::query("INSERT INTO members (id, login, extra, updated_at) VALUES ($1, $2, $3, now())")
+        .bind(member.id)
+        .bind(&member.login)
+        .bind(extra)
+        .execute(&mut *held)
+        .await
+        .map_err(|error| Error::Failed(format!("cannot store: {error}")))?;
+    Ok(())
+}
+pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
+    if get_member_by_login(pool, login).await.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    let member = Member { id: Uuid::new_v4(), login: login.to_string() };
+    store_member(pool, &member).await
+}
+@@ 1.sql
+CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);

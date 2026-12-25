@@ -90,6 +90,11 @@ const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
   evidence: /parameter\.type_annotation\.as_ref\(\)\?/u,
 };
 
+const BLOCKS_NOT_READ_IN_RUST = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /Family::Rust => read_tree\(&path, &crate::rust::Rust, true, false,/u,
+};
+
 const JSON_TYPES_ONLY_IN_TYPESCRIPT = {
   file: 'shared/engine-checks/project-checks/script-checks.mts',
   evidence: /reads: TYPESCRIPT_FILE,/u,
@@ -102,6 +107,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-block': BLOCKS_NOT_READ_IN_RUST,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'unread-setting': SETTINGS_READ_ONLY_IN_SCRIPTS,
@@ -124,6 +130,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'restated-list': KOTLIN_FILES_NOT_READ,
     'restated-schema': KOTLIN_FILES_NOT_READ,
     'repeated-hook-logic': KOTLIN_FILES_NOT_READ,
+    'repeated-block': KOTLIN_FILES_NOT_READ,
     'repeated-condition': KOTLIN_FILES_NOT_READ,
     'repeated-conversion': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,

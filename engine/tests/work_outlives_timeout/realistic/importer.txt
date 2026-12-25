@@ -1,0 +1,90 @@
+=== an_importer_mixes_connections_locks_and_signals
+--- src/importer/run.ts
+import { Mutex } from 'async-mutex';
+import { Pool, type PoolClient } from 'pg';
+import { withTimeout } from '../timeout';
+import { withDeadline } from './deadline';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1_000 });
+const archive = new Pool({ connectionString: process.env.ARCHIVE_URL });
+const oneImport = new Mutex();
+
+async function insertRows(client: PoolClient, rows: string[][], signal?: AbortSignal) {
+  for (const [id, name] of rows) {
+    signal?.throwIfAborted();
+    await client.query('insert into contacts (id, name) values ($1, $2)', [id, name]);
+  }
+}
+
+export async function importRows(rows: string[][]) {
+  const client = await withTimeout(pool.connect(), 2_000);
+  let broken: Error | undefined;
+  try {
+    await client.query('begin');
+    await withTimeout(insertRows(client, rows), 30_000);
+    await client.query('commit');
+  } catch (error) {
+    broken = error as Error;
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}
+
+export async function importStepByStep(rows: string[][]) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await withTimeout(insertRows(client, rows), 30_000); //~ taken-away insertRows
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function importWithSignal(rows: string[][]) {
+  const client = await pool.connect();
+  try {
+    await withDeadline((signal) => insertRows(client, rows, signal), 30_000);
+  } finally {
+    client.release();
+  }
+}
+
+export async function copyToArchive(year: number) {
+  const target = await withTimeout(archive.connect(), 2_000); //~ never-given-back archive.connect
+  try {
+    await target.query('insert into copies (year) values ($1)', [year]);
+  } finally {
+    target.release();
+  }
+}
+
+export const cleanUp = () =>
+  oneImport.runExclusive(async () => {
+    const { rows } = await withTimeout(pool.query('select id from contacts where stale'), 5_000);
+    await withTimeout(removeAll(rows), 20_000); //~ taken-away removeAll
+  });
+
+async function removeAll(rows: { id: string }[]) {
+  for (const { id } of rows) await pool.query('delete from contacts where id = $1', [id]);
+}
+--- src/importer/deadline.ts
+export async function withDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`stopped after ${ms} ms`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(controller.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

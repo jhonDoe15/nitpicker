@@ -1,0 +1,146 @@
+== sessions are not ended and the answer is success
+pub async fn sign_out_everywhere(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    let open = sessions.list_for_user(user).await.ok().unwrap_or_default(); //~
+    for session in open {
+        sessions.revoke(session.id).await?;
+    }
+    Ok(())
+}
+== a default straight in the head of the loop
+pub async fn sign_out_everywhere(pool: &PgPool, sessions: &Sessions, user: i64) -> Result<(), Error> {
+    for id in sqlx::query_scalar::<_, i64>("SELECT id FROM sessions WHERE user_id = $1")
+        .bind(user)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default() //~
+    {
+        sessions.revoke(id).await?;
+    }
+    Ok(())
+}
+== a log line does not make the answer right
+pub async fn sign_out_everywhere(sessions: &Sessions, user: i64) -> Result<Json<Value>, Error> {
+    let open = sessions.list_for_user(user).await.unwrap_or_else(|error| { //~
+        tracing::warn!(%error, "could not list the sessions");
+        Vec::new()
+    });
+    for session in &open {
+        sessions.revoke(session.id).await?;
+    }
+    Ok(Json(json!({ "success": true, "message": "All devices are signed out" })))
+}
+== a list that is walked only when the read worked
+pub async fn archive(workspaces: &Workspaces, servers: &Servers, id: i64) -> Result<(), Error> {
+    workspaces.set_archived(id).await?;
+    if let Ok(running) = servers.find_running(id).await { //~
+        for server in running {
+            servers.stop(server.id).await?;
+        }
+    }
+    Ok(())
+}
+== one row is looked up, its children stay and the parent goes
+pub async fn purge(pool: &PgPool, person: i64) -> Result<(), Error> {
+    if let Ok(user) = LocalUser::read_person(pool, person).await { //~
+        LoginToken::invalidate_all(pool, user.id).await?;
+    }
+    Person::delete_account(pool, person).await?;
+    Ok(())
+}
+== the work is marked as done although the user is still there
+pub async fn delete_due(db: &Database) -> Result<(), Error> {
+    for mut account in db.fetch_accounts_due_for_deletion().await? {
+        if let Ok(mut user) = db.fetch_user(&account.id).await { //~
+            user.delete(db).await?;
+        }
+        account.mark_deleted(db).await?;
+    }
+    Ok(())
+}
+== the old hooks stay and a new one is added
+pub async fn reconnect(client: &Client, url: &str) -> Result<Hook, Error> {
+    let hooks = match client.list_hooks().await {
+        Ok(hooks) => hooks,
+        Err(_) => vec![], //~
+    };
+    for hook in hooks {
+        client.delete_hook(&hook.id).await?;
+    }
+    client.create_hook(url).await
+}
+== an early exit that claims success
+pub async fn disable(keys: &Keys, user: i64) -> Result<(), Error> {
+    let Ok(active) = keys.find_active(user).await else { //~
+        return Ok(());
+    };
+    for key in active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(())
+}
+== an empty list ends the function with success
+pub async fn disable(keys: &Keys, user: i64) -> Result<bool, Error> {
+    let active = keys.find_active(user).await.ok().unwrap_or_default(); //~
+    if active.is_empty() {
+        return Ok(true);
+    }
+    keys.revoke_all(&active).await?;
+    Ok(true)
+}
+== the files of a folder are left behind
+pub async fn remove_folder(pool: &PgPool, storage: &Storage, id: i64) -> anyhow::Result<()> {
+    let keys: Vec<String> = sqlx::query_scalar("SELECT key FROM files WHERE folder = $1")
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .unwrap_or(vec![]); //~
+    for key in &keys {
+        storage.delete(key).await?;
+    }
+    sqlx::query("DELETE FROM folders WHERE id = $1").bind(id).execute(pool).await?;
+    Ok(())
+}
+== an axum handler that answers 204
+pub async fn revoke_tokens(State(app): State<App>, Path(user): Path<i64>) -> Result<StatusCode, Error> {
+    let tokens = app.tokens.list(user).await.ok(); //~
+    if let Some(tokens) = tokens {
+        for token in tokens {
+            app.tokens.revoke(token.id).await?;
+        }
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+== the signature says that the read can fail
+use crate::sessions::Sessions;
+pub async fn sign_out(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    for id in sessions.list_ids(user).await.unwrap_or_default() { //~
+        sessions.revoke(id).await?;
+    }
+    Ok(())
+}
+@@ src/sessions.rs
+pub struct Sessions { pool: PgPool }
+impl Sessions {
+    pub async fn list_ids(&self, user: i64) -> Result<Vec<i64>, sqlx::Error> {
+        sqlx::query_scalar("SELECT id FROM sessions WHERE user_id = $1").bind(user).fetch_all(&self.pool).await
+    }
+    pub async fn revoke(&self, id: i64) -> Result<(), sqlx::Error> {
+        sqlx::query("DELETE FROM sessions WHERE id = $1").bind(id).execute(&self.pool).await.map(|_| ())
+    }
+}
+@@ src/lib.rs
+mod a;
+mod sessions;
+== the removals are awaited together
+pub async fn sign_out(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    let open = sessions.list_for_user(user).await.ok().unwrap_or_default(); //~
+    futures::future::try_join_all(open.iter().map(|session| sessions.revoke(session.id))).await?;
+    Ok(())
+}
+== a removal that asks with is_ok whether there is something
+pub async fn delete_container(store: &Store, name: &str) -> Result<(), Error> {
+    if store.get_container(name).await.is_ok() { //~
+        store.delete_container(name).await?;
+    }
+    Ok(())
+}

@@ -62,7 +62,7 @@ impl Summary {
     }
 }
 
-pub(super) fn declaring(method: &str) -> &str {
+pub(in crate::java::index) fn declaring(method: &str) -> &str {
     let Some(rest) = method.strip_prefix("lambda$") else { return method };
     match rest.rsplit_once('$').map_or(rest, |(name, _)| name) {
         "new" => "<init>",

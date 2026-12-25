@@ -77,6 +77,7 @@ export type DesignCallable = {
   readonly line: number;
   readonly kind: string;
   readonly exported: boolean;
+  readonly packaged?: true | false;
   readonly owner?: string | undefined;
   readonly entry?: true | false;
   readonly published?: true | false;

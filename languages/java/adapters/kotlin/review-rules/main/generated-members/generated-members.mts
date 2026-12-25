@@ -224,35 +224,34 @@ function superFindings(
   own: KotlinFile[],
   finding: FindingFactory,
 ): ReviewFinding[] {
-  return own.flatMap((file) =>
-    file.classes
-      .filter((klass) => klass.data && !klass.local)
-      .flatMap((klass) => {
-        const entry: EntryLike = { klass, file };
-        const inherited = declaresAll(entry, MEMBERS.equals.declared)
-          ? []
-          : inheritedState(classes, entry);
-        const [first] = inherited;
-        if (first === undefined) {
-          return [];
-        }
-        const parent = first.parent.klass.qualified;
-        const names = inherited.filter((item) => item.parent === first.parent);
-        return [
-          finding({
-            rule: SKIPPED_SUPER_RULE,
-            file: file.file,
-            line: klass.line,
-            symbol: klass.qualified,
-            message: superMessage({
-              owner: klass.qualified,
-              parent,
-              names: names.map(({ name }) => name),
-            }),
+  return own
+    .flatMap((file) => file.classes.map((klass): EntryLike => ({ klass, file })))
+    .filter(({ klass }) => klass.data && !klass.local)
+    .flatMap((entry) => {
+      const { klass, file } = entry;
+      const inherited = declaresAll(entry, MEMBERS.equals.declared)
+        ? []
+        : inheritedState(classes, entry);
+      const [first] = inherited;
+      if (first === undefined) {
+        return [];
+      }
+      const parent = first.parent.klass.qualified;
+      const names = inherited.filter((item) => item.parent === first.parent);
+      return [
+        finding({
+          rule: SKIPPED_SUPER_RULE,
+          file: file.file,
+          line: klass.line,
+          symbol: klass.qualified,
+          message: superMessage({
+            owner: klass.qualified,
+            parent,
+            names: names.map(({ name }) => name),
           }),
-        ];
-      }),
-  );
+        }),
+      ];
+    });
 }
 
 export function generatedMemberFindings(

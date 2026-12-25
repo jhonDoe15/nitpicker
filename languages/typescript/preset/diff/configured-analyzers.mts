@@ -171,6 +171,7 @@ export function createQualityAreaCheckAnalyzer(
         reportedTools: check.reportedTools,
         shardWeight: check.shardWeight,
         publishesModuleImports: check.publishesModuleImports,
+        colocatedWith: check.colocatedWith,
       }),
   );
 }

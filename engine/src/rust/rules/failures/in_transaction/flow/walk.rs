@@ -4,8 +4,7 @@ use super::super::scope::Kind;
 use super::{Effect, Flow, Walker};
 use crate::rust::rules::support::{LOOPS, View, callee};
 
-pub const STOPS: &[&str] = &["panic", "bail", "unreachable", "todo", "unimplemented"];
-pub const EXITS: &[&str] = &["exit", "abort", "resume_unwind"];
+pub use crate::rust::rules::loops::passes::leaving::{EXITS, STOPS};
 
 impl Walker<'_, '_> {
     pub fn run(&self, node: u32, in_handler: bool) -> Flow {

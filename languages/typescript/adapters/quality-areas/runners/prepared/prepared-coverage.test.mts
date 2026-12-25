@@ -129,6 +129,41 @@ describe('coverage from test results recorded before the run', () => {
     expect(existsSync(kept)).toBe(false);
   });
 
+  it('times a slow recorded test again in the live checkout, where it was recorded', async () => {
+    const live = tree(PROJECT);
+    const options = { ...optionsFor('head', undefined), liveProjectRoot: live };
+    const testResults = (seconds: number) => [
+      {
+        name: path.join(live, 'src/a.test.ts'),
+        assertionResults: [{ fullName: 'runs', status: 'passed', duration: seconds * 1000 }],
+      },
+    ];
+    const results = tree({
+      'test-report.json': JSON.stringify({ numTotalTests: 1, testResults: testResults(9) }),
+      'coverage-final.json': '{}',
+    });
+    const runIn = async (secondsAgain: number) => {
+      const roots: string[] = [];
+      const { run } = countingTestRun();
+      const findings = await runCoverage(
+        { ...options, preparedTestResults: results },
+        output,
+        async (timed) => {
+          roots.push(timed.projectRoot);
+          return { ...(await run()), report: { testResults: testResults(secondsAgain) } };
+        },
+      );
+      return { roots, slow: findings.filter(({ rule }) => rule === 'slow-test').length };
+    };
+
+    expect(await runIn(1)).toEqual({ roots: [live], slow: 0 });
+    expect(await runIn(8)).toEqual({ roots: [live], slow: 1 });
+
+    writeFileSync(path.join(live, 'src/a.test.ts'), '');
+
+    expect((await runIn(1)).roots).toEqual([options.projectRoot]);
+  });
+
   it('runs the project tests when no results are recorded', async () => {
     const { projectRun, run } = countingTestRun();
     const findings = await runCoverage(optionsFor('head', ''), output, run);

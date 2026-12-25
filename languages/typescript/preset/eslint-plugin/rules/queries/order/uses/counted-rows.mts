@@ -11,23 +11,40 @@ import {
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { chainSteps, nextStep, outermostCall } from '../../query-chains.mts';
+import { chainSteps, nextStep, outermostCall, type Step } from '../../query-chains.mts';
 import { outerOf } from '../../result-uses.mts';
+import {
+  calledName,
+  carrierCall,
+  isPassedOn,
+  isWait,
+  mappingCallback,
+  thenCall,
+} from './sites/carried-rows.mts';
+import { isCountedSource } from './sites/counted-source.mts';
 import {
   choiceOf,
   isLengthAssertion,
   isPresenceTest,
   parallelPattern,
   runnerCall,
-  thenCall,
 } from './sites/value-sites.mts';
+import { asksForNone, capOf, capOfText, isWholeResult, type Cap } from './sites/whole-result.mts';
 
 const QUERY = 'query';
 const ROWS = 'rows';
 const ROW = 'row';
+const PIPE = 'pipe';
+const ENDS = new Set<string | undefined>(['then', PIPE]);
 
 type Mode = typeof QUERY | typeof ROWS | typeof ROW;
-type Held = { readonly node: TSESTree.Node; readonly mode: Mode; readonly result: Mode };
+type Held = {
+  readonly node: TSESTree.Node;
+  readonly mode: Mode;
+  readonly result: Mode;
+  readonly cap: Cap | undefined;
+  readonly rows?: TSESTree.Node;
+};
 type Uses = readonly Held[] | undefined;
 type MaybeNode = TSESTree.Node | undefined;
 
@@ -60,12 +77,16 @@ function joined(parts: readonly Uses[]): Uses {
   return known.length === parts.length && parts.length > 0 ? known.flat() : undefined;
 }
 
+function rowOf(held: Held): Held {
+  return { ...held, mode: ROW, rows: outerOf(held.node) };
+}
+
 function firstRowUses(context: Context, pattern: TSESTree.ArrayPattern, held: Held): Uses {
   const elements = pattern.elements.filter((element) => element !== null);
   return joined(
     elements.map((element) =>
       element.type === AST_NODE_TYPES.Identifier
-        ? identifierUses(context, element, { ...held, mode: ROW })
+        ? identifierUses(context, element, rowOf(held))
         : undefined,
     ),
   );
@@ -100,38 +121,52 @@ function patternUses(context: Context, pattern: MaybeNode, held: Held): Uses {
     : undefined;
 }
 
-function callbackUses(context: Context, callback: MaybeNode, result: Mode): Uses {
+function callbackUses(context: Context, callback: MaybeNode, { result, cap }: Held): Uses {
   return isFunctionNode(callback)
-    ? patternUses(context, callback.params[0], { node: callback, mode: result, result })
+    ? patternUses(context, callback.params[0], { node: callback, mode: result, result, cap })
     : undefined;
 }
 
-function heldBy(call: TSESTree.CallExpression, last: string): Held {
+type Query = { readonly call: TSESTree.CallExpression; readonly cap: Cap | undefined };
+
+function heldBy({ call, cap }: Query, last: string): Held {
   const result = SINGLE_ROW_STEPS.has(last) ? ROW : ROWS;
-  return { node: call, mode: SYNCHRONOUS_STEPS.has(last) ? result : QUERY, result };
+  return { node: call, mode: SYNCHRONOUS_STEPS.has(last) ? result : QUERY, result, cap };
 }
 
-function queryUses(context: Context, call: TSESTree.CallExpression): Uses {
-  const { steps } = chainSteps(call);
-  const then = steps.findIndex((step) => step.name === 'then');
-  const last = steps.at(then === -1 ? -1 : then - 1)?.name;
+function endUses(context: Context, { name, call }: Step, held: Held): Uses {
+  if (name === PIPE && isPassedOn(call)) {
+    return [{ ...held, node: call, mode: QUERY }];
+  }
+  const callback = name === PIPE ? mappingCallback(call) : call.arguments[0];
+  return callbackUses(context, callback, held);
+}
+
+function queryUses(context: Context, query: Query): Uses {
+  const { root, steps } = chainSteps(query.call);
+  const end = steps.findIndex((step) => ENDS.has(step.name));
+  const last = end === 0 ? calledName(root) : steps.at(end === -1 ? -1 : end - 1)?.name;
   if (last === undefined || PAIR_STEP.test(last)) {
     return undefined;
   }
-  const held = heldBy(call, last);
-  return then === -1 ? [held] : callbackUses(context, steps[then]?.call.arguments[0], held.result);
+  const held = heldBy(query, last);
+  const step = steps[end];
+  return step === undefined ? [held] : endUses(context, step, held);
 }
 
 function pendingUses(context: Context, held: Held): Uses {
   const site = outerOf(held.node);
+  if (isCountedSource(context, site)) {
+    return [];
+  }
   const run = runnerCall(site);
   if (run !== undefined) {
-    return [{ node: run, mode: ROWS, result: ROWS }];
+    return [{ node: run, mode: ROWS, result: ROWS, cap: held.cap }];
   }
   const call = nextStep(site);
   return call === undefined
-    ? patternUses(context, parallelPattern(site), { ...held, mode: held.result })
-    : queryUses(context, outermostCall(call));
+    ? patternUses(context, parallelPattern(context, site), { ...held, mode: held.result })
+    : queryUses(context, { call: outermostCall(call), cap: held.cap });
 }
 
 function isWritten(member: TSESTree.Node): boolean {
@@ -161,16 +196,17 @@ function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
     return [{ ...held, node: member }];
   }
   const element = elementOf(member, name);
-  return element && [{ ...held, node: element, mode: ROW }];
+  return element && [{ ...rowOf(held), node: element }];
 }
 
-function passedOn(site: TSESTree.Node, held: Held): Held | undefined {
+function passedOn(context: Context, site: TSESTree.Node, held: Held): Held | undefined {
   const choice = choiceOf(site);
   if (choice !== undefined) {
     return { ...held, node: choice };
   }
-  const call = held.mode === QUERY ? undefined : thenCall(site);
-  return call && { node: call, mode: QUERY, result: held.mode };
+  const result = held.mode === QUERY ? held.result : held.mode;
+  const call = carrierCall(context, site) ?? (held.mode === QUERY ? undefined : thenCall(site));
+  return call && { ...held, node: call, mode: QUERY, result };
 }
 
 function rowsUses(site: TSESTree.Node, held: Held): Uses {
@@ -187,20 +223,29 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
   if (held.mode !== QUERY && isRead) {
     return [];
   }
-  const passed = passedOn(site, held);
+  const passed = passedOn(context, site, held);
   if (passed !== undefined) {
     return [passed];
   }
   return held.mode === QUERY ? pendingUses(context, held) : rowsUses(site, held);
 }
 
+function isWhole(context: Context, site: TSESTree.Node, { mode, cap, rows }: Held): boolean {
+  return (
+    mode !== QUERY && cap !== undefined && isWholeResult(context, site, { rows: rows ?? site, cap })
+  );
+}
+
 function heldUses(context: Context, held: Held): Uses {
   const site = outerOf(held.node);
+  if (isWhole(context, site, held)) {
+    return [];
+  }
   const { parent } = site;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === site) {
     return patternUses(context, parent.id, held);
   }
-  if (parent?.type === AST_NODE_TYPES.AwaitExpression) {
+  if (isWait(parent)) {
     return [{ ...held, node: parent, mode: held.result }];
   }
   return valueUses(context, site, held);
@@ -218,8 +263,15 @@ function allCounted(context: Context, start: Uses): boolean {
   return start !== undefined;
 }
 
-export function onlyCounted(context: Context, query: TSESTree.CallExpression): boolean {
-  return allCounted(context, queryUses(context, outermostCall(query)));
+export function readsNoOrder(
+  context: Context,
+  query: TSESTree.CallExpression,
+  limit: MaybeNode,
+): boolean {
+  const cap = capOf(context, limit);
+  return (
+    asksForNone(cap) || allCounted(context, queryUses(context, { call: outermostCall(query), cap }))
+  );
 }
 
 function runningCall(text: TSESTree.Node): TSESTree.CallExpression | undefined {
@@ -233,9 +285,10 @@ export function onlyCountedText(context: Context, text: TSESTree.Node): boolean 
   const call = runningCall(text);
   const source = context.sourceCode.getText(text);
   const isSingleSelect = source.split(SELECT).length === 2 && !OFFSET.test(source);
+  const cap = capOfText(text, source);
   const start =
     call === undefined
-      ? [{ node: text, mode: QUERY, result: ROWS } as const]
-      : queryUses(context, outermostCall(call));
-  return isSingleSelect && allCounted(context, start);
+      ? [{ node: text, mode: QUERY, result: ROWS, cap } as const]
+      : queryUses(context, { call: outermostCall(call), cap });
+  return isSingleSelect && (asksForNone(cap) || allCounted(context, start));
 }
