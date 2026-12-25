@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createRunnerProjects } from '../test-support/runner-project.mts';
 import { recordLoadedSources } from './loaded-sources.cjs';
 import { startV8Coverage } from './v8-coverage-run.mts';
-import { testOptions } from '../typed/test-options.mts';
+import { testOptions } from '../test-support/test-options.mts';
 import type { Environment } from '../typed/runner-types.mts';
 
 const projects = createRunnerProjects();

@@ -51,7 +51,7 @@ fn is_harmless(module: Module, decorator: &Expression) -> bool {
         return true;
     }
     let file = Modules::shared().followed(source, Path::new(module.path));
-    let text = file.and_then(|file| std::fs::read_to_string(file).ok());
+    let text = file.and_then(|file| crate::engine::encoding::read_typescript(file).ok());
     text.is_some_and(|text| DESCRIBING.iter().any(|package| {
         text.contains(&format!("'{package}'")) || text.contains(&format!("\"{package}\""))
     }))

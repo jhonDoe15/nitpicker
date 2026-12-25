@@ -6,7 +6,7 @@ import {
   javascriptAnalyzers,
 } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
 import { withoutCrossToolOverlaps, withoutSharedCrossToolOverlaps } from './cross-tool.mts';
-import { CROSS_TOOL_OVERLAPS, overlapTools } from './pairs.mts';
+import { CROSS_TOOL_OVERLAPS } from './pairs.mts';
 
 type Found = {
   tool: string;
@@ -187,7 +187,11 @@ describe('analyzers whose findings overlap', () => {
   ])('are planned into one shard in the %s preset', (_name, analyzersOf) => {
     const analyzers = analyzersOf({});
     const names = new Set(analyzers.map(({ name }) => name));
-    expect(overlapTools().every((tool) => names.has(tool))).toBe(true);
+    const overlapTools = CROSS_TOOL_OVERLAPS.flatMap(({ primary, secondary }) => [
+      primary.tool,
+      secondary.tool,
+    ]);
+    expect(overlapTools.every((tool) => names.has(tool))).toBe(true);
     const sharing = [2, 3, 4].flatMap((shardCount) => {
       const shards = planAnalyzerShards(analyzers, shardCount);
       return CROSS_TOOL_OVERLAPS.map(({ primary, secondary }) =>

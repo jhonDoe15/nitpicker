@@ -7,7 +7,10 @@ import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { PRESET_TOOLS } from '../../../shared/exceptions/rule-tools.mts';
 import { SUPPORTED_PRESETS } from '../validate.mts';
 import { toolSettingKeysOf } from '../tool-settings.mts';
-import { precedenceExemption, precedenceExemptions } from './precedence-exempt-tools.mts';
+import {
+  precedenceExemption,
+  precedenceExemptions,
+} from './test-support/precedence-exempt-tools.mts';
 
 const EXTERNAL_TOOLS: Readonly<Record<string, readonly string[]>> = {
   typescript: ['oxlint', 'eslint', 'prettier', 'knip', 'dependency-cruiser', 'stryker', 'vitest'],

@@ -5,8 +5,6 @@ const HELP = '--help';
 const AGENTS_MD = '--agents-md';
 const CI = '--ci';
 
-export const INIT_OPTIONS = [AGENTS_MD, CI, HELP];
-
 function ciProvider(value: string | undefined): string {
   if (value === undefined || !CI_PROVIDERS.includes(value)) {
     throw new Error(`--ci takes one of: ${CI_PROVIDERS.join(', ')}`);

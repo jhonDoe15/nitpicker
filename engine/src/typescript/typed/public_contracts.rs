@@ -40,7 +40,6 @@ struct Method {
     name: String,
     declarations: HashSet<String>,
     implementations: HashSet<(usize, u32)>,
-    used: bool,
 }
 
 struct Contract {
@@ -137,7 +136,6 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
                                     name: member.name,
                                     declarations: member.declarations.into_iter().collect(),
                                     implementations: HashSet::new(),
-                                    used: false,
                                 });
                             }
                         }

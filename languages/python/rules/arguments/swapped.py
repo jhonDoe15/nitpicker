@@ -8,6 +8,7 @@ from concurrency.remote import is_self
 RULE = "swapped-arguments"
 GUARDED = True
 TRANSPARENT_DECORATORS = {"staticmethod", "classmethod", "override", "abstractmethod"}
+CONSTANT = re.compile(r"[A-Z][A-Z0-9_]+")
 SUFFIX = re.compile(r"(?:_[a-z]|\d+)$")
 PAIRS = [
     {"left", "right"},
@@ -81,7 +82,37 @@ def slots(call, function):
     return parameters, given, taken
 
 
-def swaps_in(parameters, given, recursive):
+def is_called(function, name):
+    return any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
+        for node in ast.walk(function)
+    )
+
+
+def differ(function, first, second):
+    """Whether two parameters take different kinds of value: by annotation, or one is a function to call."""
+    annotations = {
+        argument.arg: argument.annotation and ast.unparse(argument.annotation)
+        for argument in function.args.posonlyargs + function.args.args
+    }
+    one, two = annotations.get(first), annotations.get(second)
+    if one is not None and two is not None:
+        return one != two
+    return is_called(function, first) != is_called(function, second)
+
+
+def is_moved(function, parameters, swap, given):
+    index, other = swap
+    names = [plain(name) for name in parameters]
+    return (
+        other < index
+        and plain(given[other]) not in names
+        and not CONSTANT.fullmatch(given[index])
+        and differ(function, parameters[index], parameters[other])
+    )
+
+
+def swaps_in(function, parameters, given, recursive):
     count = min(len(parameters), len(given))
     names = [plain(name) for name in parameters]
     if len(set(names[:count])) != count:
@@ -96,13 +127,14 @@ def swaps_in(parameters, given, recursive):
         if other == index or slot is None or plain(slot) == names[other]:
             continue
         exchange = plain(slot) == names[index]
-        moved = other < index and plain(slot) not in names and not recursive
+        swap = (index, other)
+        moved = not recursive and is_moved(function, parameters, swap, given)
         if not (exchange or moved):
             continue
         if interchangeable(parameters[index], parameters[other]):
             continue
         if (other, index) not in swaps:
-            swaps.append((index, other))
+            swaps.append(swap)
     return swaps
 
 
@@ -134,6 +166,32 @@ def is_local_name(call, enclosing):
     )
 
 
+def is_question(node, parents):
+    """Whether only the truth of a call matters: it is a condition, an operand of `and` or `not`, or compared."""
+    parent = parents.get(id(node))
+    if isinstance(parent, (ast.BoolOp, ast.Compare)):
+        return True
+    if isinstance(parent, ast.UnaryOp):
+        return isinstance(parent.op, ast.Not)
+    if isinstance(parent, ast.comprehension):
+        return node in parent.ifs
+    return isinstance(parent, (ast.If, ast.IfExp, ast.While, ast.Assert)) and node is parent.test
+
+
+def is_asked_both_ways(call, given, swap, scope, parents):
+    """Whether the code around asks the same question with the two arguments the other way round."""
+    if not is_question(call, parents):
+        return False
+    index, other = swap
+    wanted = (given[other], given[index])
+    for node in own_nodes(scope):
+        is_same = isinstance(node, ast.Call) and ast.dump(node.func) == ast.dump(call.func)
+        if is_same and len(node.args) > max(swap) and is_question(node, parents):
+            if (argument_name(node.args[index]), argument_name(node.args[other])) == wanted:
+                return True
+    return False
+
+
 def check(context):
     if context.tests:
         return []
@@ -152,7 +210,10 @@ def check(context):
         if taken & set(parameters):
             continue
         recursive = any(function is outer for outer in enclosing)
-        for swap in swaps_in(parameters, given, recursive):
+        scope = enclosing[0] if enclosing else context.tree
+        for swap in swaps_in(function, parameters, given, recursive):
+            if is_asked_both_ways(call, given, swap, scope, context.parents):
+                continue
             subject = subject_of(parameters, given, swap)
             found.append(finding(context.path, RULE, subject, call))
     return found

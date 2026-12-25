@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { eagerLanguageFiles } from './closure/language-closure.mts';
+import { eagerLanguageFiles } from './test-support/language-closure.mts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
 

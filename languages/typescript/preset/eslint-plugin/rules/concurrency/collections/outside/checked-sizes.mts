@@ -26,8 +26,10 @@ type TextOf = (node: TSESTree.Node) => string;
 type List = { readonly text: string; readonly root: TSESTree.Node };
 
 function listOf(collection: TSESTree.Node): TSESTree.Node {
-  const chain = [skipped(collection)];
+  let list = skipped(collection);
+  const chain = [list];
   for (const node of chain) {
+    list = node;
     if (
       node.type === AST_NODE_TYPES.CallExpression &&
       node.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -36,17 +38,19 @@ function listOf(collection: TSESTree.Node): TSESTree.Node {
       chain.push(skipped(node.callee.object));
     }
   }
-  return chain.at(-1) ?? collection;
+  return list;
 }
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
+  let root = node;
   const chain = [node];
   for (const current of chain) {
+    root = current;
     if (current.type === AST_NODE_TYPES.MemberExpression) {
       chain.push(current.object);
     }
   }
-  return chain.at(-1) ?? node;
+  return root;
 }
 
 function declarationName(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {

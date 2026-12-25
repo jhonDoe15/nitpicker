@@ -11,6 +11,7 @@ import {
   unwrapped,
 } from '../report-nodes.mts';
 import { importedFrom, moduleFile } from '../module-files.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Node = TypeScript.Node;
 
@@ -97,7 +98,7 @@ function exportsExtendedTest(file: string, name: string): boolean {
     `\\b${escapeRegExp(name)}\\s*(?::[^=]*)?=\\s*[\\w$.]+\\.extend\\s*[<(]`,
     'u',
   );
-  return pattern.test(readFileSync(file, 'utf8'));
+  return pattern.test(decodedText(readFileSync(file)));
 }
 
 function isImportedTest(report: Report, name: string): boolean {

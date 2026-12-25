@@ -27,10 +27,10 @@ pub enum Element {
     Constant(Expr),
     /// A class literal: the class's full name with `.` before a member class.
     Class(String),
-    /// An enum constant: the enum's full name and the constant's name.
-    Enum(String, String),
     Array(Vec<Element>),
-    Annotation(Box<Kept>),
+    /// An enum constant.
+    Enum,
+    Annotation,
     /// A value no check reads yet: a number or boolean from a class file, or an expression the engine cannot fold.
     Other,
 }
@@ -141,12 +141,7 @@ impl Resolver<'_> {
                 let written: String = self.file.text_of(kind).split_whitespace().collect();
                 Element::Class(self.class_name(declaration, &written).unwrap_or(written))
             }
-            "annotation" | "marker_annotation" => {
-                let Some(name) = value.child_by_field_name("name") else { return Element::Other };
-                let written = self.file.text_of(name);
-                let full = self.class_name(declaration, written).unwrap_or_else(|| written.to_string());
-                Element::Annotation(Box::new(if value.kind() == "annotation" { self.kept(declaration, value, full) } else { Kept { name: full, elements: Vec::new() } }))
-            }
+            "annotation" | "marker_annotation" => Element::Annotation,
             _ => self.fold(value).map_or(Element::Other, Element::Constant),
         }
     }

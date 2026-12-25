@@ -1,4 +1,4 @@
-import { reachableFrom } from '../../../../../shared/lists/lists.mts';
+import { reachable } from '../../../../../shared/lists/cycles/counted-cycles.mts';
 import type { Call } from './calls.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 
@@ -23,12 +23,6 @@ export type Recursion = {
   readonly call: Call;
   readonly mutual: boolean;
 };
-
-function reachable(start: Frame, calls: readonly Call[]): Set<Frame> {
-  return reachableFrom([start], (current) =>
-    calls.filter(({ source }) => source === current).map(({ target }) => target),
-  );
-}
 
 function startsCycle({ source, target }: Call, calls: readonly Call[]): boolean {
   if (!reachable(target, calls).has(source)) {

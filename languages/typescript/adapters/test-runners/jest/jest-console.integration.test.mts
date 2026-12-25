@@ -8,7 +8,7 @@ import {
   newConsoleOutput,
   runArea,
 } from '../test-support/runner-project.mts';
-import type { PickLanguage } from '../area-options.mts';
+import type { PickLanguage } from '../test-support/area-options.mts';
 
 const projects = createRunnerProjects();
 

@@ -114,7 +114,7 @@ fn is_integer_schema(text: &str) -> bool {
 pub fn prisma(file: &Path) -> Whole {
     let mut whole = Whole::default();
     let schema = file.ancestors().skip(1).map(|folder| folder.join("prisma/schema.prisma")).find(|path| path.is_file());
-    let Some(text) = schema.and_then(|path| std::fs::read_to_string(path).ok()) else { return whole };
+    let Some(text) = schema.and_then(|path| crate::engine::encoding::read_typescript(path).ok()) else { return whole };
     let mut model = String::new();
     for line in text.lines() {
         let mut parts = line.split_whitespace();

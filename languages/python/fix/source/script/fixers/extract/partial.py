@@ -33,7 +33,7 @@ def parts_of(function, span):
     return {"run": body[begin : finish + 1], "before": body[:begin], "after": body[finish + 1 :]}
 
 
-def input_pairs(alignment, sides, function_pair):
+def input_pairs(alignment, sides):
     pairs = []
     for name in sides[0]["inputs"]:
         partner = alignment.forward.get(name)
@@ -103,7 +103,7 @@ def extract(source, request):
     parts, sides = checked(source, request)
     alignment, holes, method = aligned(request, parts, sides)
     first = functions[0]
-    pairs = input_pairs(alignment, sides, functions)
+    pairs = input_pairs(alignment, sides)
     if method:
         pairs = [pair for pair in pairs if pair[0] != first.args.args[0].arg]
     taken = identifiers(source.tree) | request["claimed"]

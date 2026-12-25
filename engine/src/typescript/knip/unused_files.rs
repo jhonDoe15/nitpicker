@@ -213,7 +213,7 @@ impl Tree {
 }
 
 fn manifest_of(dir: &Path) -> Value {
-    let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
+    let text = crate::engine::encoding::read_typescript(dir.join("package.json")).unwrap_or_default();
     serde_json::from_str(&text).ok().filter(Value::is_object).unwrap_or(json!({}))
 }
 
@@ -559,7 +559,7 @@ fn declarations(tree: &Tree, dir: &Path, project: &BTreeSet<String>) -> Result<(
 
 /// `more_reads` of the file, or that it imports `module` and has the word `register`.
 fn reads_more(file: &Path) -> Option<&'static str> {
-    let text = std::fs::read_to_string(file).ok()?;
+    let text = crate::engine::encoding::read_typescript(file).ok()?;
     let names_module = || Modules::shared().sources(file).iter().any(|name| name == "module" || name == "node:module");
     let joined: String = text.split_whitespace().collect();
     more_reads(&joined).or_else(|| (text.contains("register") && names_module()).then_some("module register"))

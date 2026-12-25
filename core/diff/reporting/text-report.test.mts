@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { absoluteTextReportPath, writeDiffReports } from './reporters.mts';
-import { renderTextReport } from './text.mts';
+import { textReport } from './test-support/report-reading.mts';
 import {
   expectValidSarif,
   expectWellFormedXml,
@@ -130,7 +130,7 @@ describe('absoluteTextReportPath', () => {
   });
 });
 
-describe('renderTextReport', () => {
+describe('textReport', () => {
   it('marks an analyzer that was skipped instead of showing it as clean', () => {
     const tool = (name: string, extra: object = {}): object => ({
       name,
@@ -143,7 +143,7 @@ describe('renderTextReport', () => {
       elapsedMs: 0,
       ...extra,
     });
-    const text = renderTextReport({
+    const text = textReport({
       summary: {
         requestedBaseRef: 'main',
         mergeBaseSha: 'a',
@@ -167,10 +167,10 @@ describe('renderTextReport', () => {
   it('ends the new findings with a link to the rule reference, only when one of them has an entry', () => {
     const line = /^Rule reference: https:\/\/\S+\/docs\/rules\/README\.md \(.*\)$/mu;
 
-    expect(renderTextReport(report({ newFindings: [KNOWN_FINDING] }))).toMatch(line);
-    expect(renderTextReport(report())).not.toMatch(/Rule reference/u);
+    expect(textReport(report({ newFindings: [KNOWN_FINDING] }))).toMatch(line);
+    expect(textReport(report())).not.toMatch(/Rule reference/u);
     expect(
-      renderTextReport(report({ newFindings: [finding({ tool: 'custom', rule: 'text-file' })] })),
+      textReport(report({ newFindings: [finding({ tool: 'custom', rule: 'text-file' })] })),
     ).not.toMatch(/Rule reference/u);
   });
 
@@ -178,7 +178,7 @@ describe('renderTextReport', () => {
     const known = referenceLinks();
     const reference = { index: () => known.index(), root: () => undefined };
 
-    expect(renderTextReport(report({ newFindings: [KNOWN_FINDING] }), { reference })).not.toMatch(
+    expect(textReport(report({ newFindings: [KNOWN_FINDING] }), { reference })).not.toMatch(
       /Rule reference/u,
     );
   });

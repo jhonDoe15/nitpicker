@@ -274,12 +274,8 @@ fn element_value<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u8]
         b's' => text(reader.u2()?).map_or(Element::Other, Element::Text),
         b'c' => utf8(reader.u2()?).and_then(annotation_name).map_or(Element::Other, Element::Class),
         b'e' => {
-            let kind = utf8(reader.u2()?).and_then(annotation_name);
-            let name = text(reader.u2()?);
-            match (kind, name) {
-                (Some(kind), Some(name)) => Element::Enum(kind, name),
-                _ => Element::Other,
-            }
+            reader.skip(4)?;
+            Element::Enum
         }
         b'[' => {
             let mut values = Vec::new();
@@ -288,7 +284,10 @@ fn element_value<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u8]
             }
             Element::Array(values)
         }
-        b'@' => kept_annotation(reader, utf8).map_or(Element::Other, |kept| Element::Annotation(Box::new(kept))),
+        b'@' => {
+            skip_annotation(reader)?;
+            Element::Annotation
+        }
         _ => {
             reader.skip(2)?;
             Element::Other

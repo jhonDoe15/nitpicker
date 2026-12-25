@@ -5,7 +5,6 @@ use super::fixes::Fix;
 use super::parts::{arguments, preferred};
 use super::Context;
 use crate::engine::source::parent;
-use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const JAVA_OPTIONAL: &str = "java.util.Optional";

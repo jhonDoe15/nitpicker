@@ -20,7 +20,10 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   shared code), not in tests. A reference counts when it is called, constructed or passed to an
   array method (`map`, `flatMap`, `forEach`, `filter`, `reduce`, `sort` and the like); a
   component that renders itself in JSX, `setTimeout(poll)` and an event handler that removes
-  itself are not reported. A call inside a callback counts as the enclosing function's call when
+  itself are not reported. A recursion that stops at a fixed depth is not reported: every call of the
+  cycle passes on one parameter that counts the calls (`depth + 1`), and no way around the cycle misses
+  a comparison of it with a number, or a constant of the same file, of at most 500
+  (`if (depth > MAX_DEPTH) return undefined;`). A call inside a callback counts as the enclosing function's call when
   the callback is an array-method callback or is passed to a call whose result is used
   (`await limit(() => crawl(link))`); a callback handed to a timer or an event registration
   (`setTimeout`, `on`, `addEventListener`, `subscribe` and the like) or to a call written as a bare
@@ -991,10 +994,10 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot and the argument in
   its own slot is not named like any parameter (`pipe_(pipe, docs, kwargs)`) and the two parameters have
   different type annotations; a name that moved to an earlier slot, a recursive call (`walk(child, node)`), a
-  moved constant (`OPTIONS`) and a moved name between parameters with the same or no annotation are not
+  moved constant (`OPTIONS`), a moved name between parameters with the same or no annotation and a question that the same function also asks the other way round (`holds(a, b) && holds(b, a)`, both as conditions) are not
   reported, and neither is a JSDoc function type. The allowed form is the arguments in the order of the parameters. The same
-  check runs as `swapped-arguments` (Python) and Error Prone `ArgumentSelectionDefectChecker` (Java), which
-  do not make these moved-name exceptions.
+  check runs as `swapped-arguments` (Python), which without annotations looks at which parameter the function calls,
+  and Error Prone `ArgumentSelectionDefectChecker` (Java), which does not make these exceptions.
 - `nitpicker/no-interpolated-log-message` (needs pino, bunyan or winston in `package.json`): a log call
   (`trace` to `fatal`) whose message is a template literal with expressions or a `+` concatenation with a
   non-literal part. The message is the first argument, or the second when the first is an object (pino and
