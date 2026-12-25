@@ -46,14 +46,14 @@ function isDjangoConvention(file: string): boolean {
   );
 }
 
-function moduleImports(statement: FactsImport, resolver: Resolver): LinkTarget[] {
+function moduleImports(file: string, statement: FactsImport, resolver: Resolver): LinkTarget[] {
   return statement.aliases.flatMap(({ name, alias }) => {
     const parts = name.split('.');
     const loads = parts.slice(0, -1).map((_, index) => ({
-      to: resolver.fileOf(resolver.moduleStem(parts.slice(0, index + 1).join('.'))),
+      to: resolver.fileOf(resolver.moduleStem(parts.slice(0, index + 1).join('.'), file)),
       names: [],
     }));
-    const to = resolver.fileOf(resolver.moduleStem(name));
+    const to = resolver.fileOf(resolver.moduleStem(name, file));
     return [...loads, { to, names: [named(ANY_NAME, alias)] }];
   });
 }
@@ -120,7 +120,7 @@ function importFacts(entry: ScannedEntry, context: FactsContext): ImportRecord[]
   const statements = written.flatMap((statement) => {
     const entries =
       statement.module === null && statement.level === 0
-        ? moduleImports(statement, context.resolver)
+        ? moduleImports(file, statement, context.resolver)
         : fromImports(entry, statement, context);
     return mergedStatements(entries, statement, { file, role });
   });
@@ -153,7 +153,7 @@ function bindingText(
   const statement = { level: binding.level, module: binding.module };
   const stem =
     binding.kind === 'module'
-      ? context.resolver.moduleStem(textOf(binding.module))
+      ? context.resolver.moduleStem(textOf(binding.module), file)
       : context.resolver.baseStem(file, statement);
   const source =
     context.resolver.fileOf(stem) ??
@@ -200,7 +200,7 @@ function entryPointNames(
   for (const entryPoint of entryPoints) {
     const [module = '', ...rest] = entryPoint.split(':');
     const attribute = rest.join(':');
-    const file = resolver.fileOf(resolver.moduleStem(module));
+    const file = resolver.fileOf(resolver.moduleStem(module, ''));
     if (file !== undefined) {
       names.set(file, new Set([...(names.get(file) ?? []), topPackage(attribute)]));
     }
@@ -265,7 +265,9 @@ export function factsBundle({
 }: BundleInput): FactsBundle {
   const entries = scannedEntries(scanned);
   const files = entries.map(({ file }) => file);
-  const resolver = createResolver(modules, files);
+  const scripts = entries.filter(({ file, facts }) => facts.script && !isTest(file));
+  const scriptFolders = [...new Set(scripts.map(({ file }) => path.posix.dirname(file)))];
+  const resolver = createResolver(modules, files, scriptFolders);
   function roleOf(file: string): string {
     return isTest(file) ? 'test' : 'production';
   }

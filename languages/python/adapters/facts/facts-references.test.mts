@@ -73,3 +73,32 @@ describe('the stem an import starts from', () => {
     expect(resolver.baseStem(file, reference)).toBe(stem);
   });
 });
+
+describe('the stem of a module that the project root does not hold', () => {
+  const files = ['rules/run.py', 'rules/walking/kept.py', 'rules/app/one.py', 'app/one.py'];
+  const modules = files.map((file) => ({
+    file,
+    module: file.slice(0, -'.py'.length).replaceAll('/', '.'),
+    isPackage: false,
+  }));
+  const beside = createResolver(modules, files, ['rules']);
+
+  it.each<[string, string, string | undefined]>([
+    ['a module beside a script', 'walking.kept', 'rules/walking/kept'],
+    ['a package beside a script', 'walking', 'rules/walking'],
+    ['nothing for a name no script folder holds', 'json', undefined],
+    ['the module of the root first', 'app.one', 'app/one'],
+  ])('is %s', (_, name, stem) => {
+    expect(beside.moduleStem(name, 'rules/run.py')).toBe(stem);
+  });
+
+  it('is nothing for a file outside the folder of the script', () => {
+    expect(beside.moduleStem('walking.kept', 'app/one.py')).toBeUndefined();
+  });
+
+  it('is nothing without a script', () => {
+    expect(
+      createResolver(modules, files).moduleStem('walking.kept', 'rules/run.py'),
+    ).toBeUndefined();
+  });
+});
