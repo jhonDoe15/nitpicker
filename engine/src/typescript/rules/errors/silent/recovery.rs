@@ -208,7 +208,7 @@ pub fn recovers<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>) -> bool {
     !discarded_getter && (returned || own_call(call)) && recovers_by_name(logs, call) && asks_a_source(logs, call, waited)
 }
 
-fn says_failed(value: Node) -> bool {
+pub fn says_failed(value: Node) -> bool {
     value.is("ObjectExpression")
         && value.nodes("properties").into_iter().any(|property| {
             let key = property.node("key").and_then(|key| key.name()).unwrap_or_default();

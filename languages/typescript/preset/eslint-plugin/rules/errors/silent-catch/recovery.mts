@@ -187,7 +187,7 @@ function keyName(property: TSESTree.ObjectLiteralElement): string {
   return property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : '';
 }
 
-function saysFailed(argument: TSESTree.Node): boolean {
+export function saysFailed(argument: TSESTree.Node): boolean {
   const value = unwrap(argument);
   return (
     value.type === AST_NODE_TYPES.ObjectExpression &&
