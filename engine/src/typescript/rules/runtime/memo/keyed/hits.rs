@@ -111,12 +111,18 @@ impl Lookup<'_, '_> {
     }
 
     pub fn is_stored_once_and_served(&self, call: Node) -> bool {
-        let cleared = self
+        let is_retried = |name: &String| {
+            self.reads
+                .retried_from
+                .get(name)
+                .is_some_and(|start| *start < call.start())
+        };
+        let retried = self
             .reads
             .names
             .get(&self.entry)
-            .is_some_and(|names| !names.is_disjoint(&self.reads.cleared_names));
-        self.reads.asked.contains(&self.entry) && !cleared && self.is_stored_on_miss(call) && self.serves_hits()
+            .is_some_and(|names| names.iter().any(is_retried));
+        self.reads.asked.contains(&self.entry) && !retried && self.is_stored_on_miss(call) && self.serves_hits()
     }
 }
 

@@ -17,7 +17,8 @@ pub struct FunctionReads {
     pub served_names: HashSet<String>,
     pub served_entries: HashSet<Entry>,
     pub handled_apart: HashSet<String>,
-    pub cleared_names: HashSet<String>,
+    /// Where a name is first cleared because its promise failed.
+    pub retried_from: HashMap<String, u32>,
 }
 
 pub fn value_of(node: Node) -> Node {
@@ -98,7 +99,10 @@ impl FunctionReads {
                 .asked
                 .extend(entry_asked(source, node, "get").or_else(|| entry_asked(source, node, "has")));
             reads.handled_apart.extend(handled_apart(node));
-            reads.cleared_names.extend(retried_name(node, function));
+            if let Some(name) = retried_name(node, function) {
+                let first = reads.retried_from.entry(name).or_insert(node.start());
+                *first = node.start().min(*first);
+            }
             if let Some(argument) = node.node("argument").filter(|_| node.is("AwaitExpression")) {
                 served_parts(argument, &mut served);
             }

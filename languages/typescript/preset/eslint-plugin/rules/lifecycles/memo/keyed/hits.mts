@@ -128,7 +128,7 @@ export function isStoredOnceAndServed(lookup: Lookup, call: TSESTree.Node): bool
   const names = [...(reads.names.get(entry) ?? [])];
   return (
     reads.asked.has(entry) &&
-    !names.some((name) => reads.clearedNames.has(name)) &&
+    !names.some((name) => (reads.retriedFrom.get(name) ?? Infinity) < call.range[0]) &&
     isStoredOnMiss(lookup, call) &&
     servesHits(lookup)
   );

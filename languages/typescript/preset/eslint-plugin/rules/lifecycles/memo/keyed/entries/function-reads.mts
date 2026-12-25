@@ -12,7 +12,7 @@ export type FunctionReads = {
   readonly servedNames: ReadonlySet<string>;
   readonly servedEntries: ReadonlySet<string>;
   readonly handledApart: ReadonlySet<string>;
-  readonly clearedNames: ReadonlySet<string>;
+  readonly retriedFrom: ReadonlyMap<string, number>;
 };
 export type KnownReads = WeakMap<FunctionNode, FunctionReads>;
 
@@ -96,6 +96,17 @@ function known(values: readonly (string | undefined)[]): Set<string> {
   return new Set(values.filter((value) => value !== undefined));
 }
 
+function retriedFrom(nodes: readonly TSESTree.Node[], fn: FunctionNode): Map<string, number> {
+  const starts = new Map<string, number>();
+  for (const node of nodes) {
+    const name = retriedName(node, fn);
+    if (name !== undefined) {
+      starts.set(name, Math.min(node.range[0], starts.get(name) ?? Infinity));
+    }
+  }
+  return starts;
+}
+
 export function functionReads(sourceCode: SourceCode, fn: FunctionNode): FunctionReads {
   const nodes = ownNodes(fn.body);
   const awaited = nodes.flatMap((node) =>
@@ -117,6 +128,6 @@ export function functionReads(sourceCode: SourceCode, fn: FunctionNode): Functio
     ),
     servedEntries: known(served.map((value) => entryAsked(sourceCode, value, 'get'))),
     handledApart: known(nodes.map(handledApart)),
-    clearedNames: known(nodes.map((node) => retriedName(node, fn))),
+    retriedFrom: retriedFrom(nodes, fn),
   };
 }

@@ -56,17 +56,25 @@ impl Retry<'_> {
     }
 }
 
+/// `isStraight`: nothing but the `then` side of an `if` and plain blocks lie around the assignment.
+fn is_straight(steps: &[Node]) -> bool {
+    steps.iter().all(|step| match step.kind() {
+        "IfStatement" => step.node("consequent").is_some_and(|taken| steps.contains(&taken)),
+        kind => matches!(kind, "BlockStatement" | "ExpressionStatement"),
+    })
+}
+
 /// `retriedName`: the name an assignment clears only because its promise failed, so the next lines load again.
 pub fn retried_name(node: Node, function: Node) -> Option<String> {
     let cleared = node.is("AssignmentExpression") && node.node("right").is_some_and(is_nothing);
     let name = name_of(node.node("left").filter(|_| cleared))?;
-    let mut tests = node
-        .ancestors()
-        .take_while(|ancestor| *ancestor != function)
-        .filter(|ancestor| ancestor.is("IfStatement"))
+    let steps: Vec<Node> = node.ancestors().take_while(|ancestor| *ancestor != function).collect();
+    let mut tests = steps
+        .iter()
+        .filter(|step| step.is("IfStatement"))
         .filter_map(|choice| choice.node("test"));
     let nearest = tests.next()?;
     let only_when_found = tests.all(|test| name_of(Some(unwrap_expression(test))).as_ref() == Some(&name));
     let retry = Retry { name, function };
-    (only_when_found && retry.is_on_failure(nearest)).then_some(retry.name)
+    (only_when_found && is_straight(&steps) && retry.is_on_failure(nearest)).then_some(retry.name)
 }

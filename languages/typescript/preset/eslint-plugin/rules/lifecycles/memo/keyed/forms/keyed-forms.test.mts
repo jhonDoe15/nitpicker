@@ -86,7 +86,12 @@ const CLEARED_FOR_ANOTHER_REASON = [
     'if (id) { user = undefined; }',
     'user = undefined;',
     `if (id) { const found = await user?.catch(() => undefined); if (!found) { user = undefined; } }`,
+    `if (user) { ${CAUGHT} if (!found) { report(id); } else { user = undefined; } }`,
+    `switch (id) { case '1': if (user) { ${CAUGHT} if (!found) { user = undefined; } } }`,
   ].map((cleared) => inAsync(`let user = users.get(id); ${cleared} ${RELOAD}`)),
+  inAsync(
+    `let user = users.get(id); if (!user) { user = fetchUser(id); users.set(id, user); } ${CAUGHT} if (!found) { user = undefined; } return await user;`,
+  ),
 ];
 const REMOVED_WHERE_STORED = [
   inClass('private readonly users', 'users').replace(

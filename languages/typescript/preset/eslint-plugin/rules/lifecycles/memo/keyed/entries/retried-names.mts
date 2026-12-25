@@ -5,6 +5,8 @@ import { unwrapExpression, type FunctionNode } from '../../../scope/close-scopes
 import { ownNodes } from '../makers.mts';
 import { isNothing, valueOf } from './values.mts';
 
+const PLAIN = new Set<string>([AST_NODE_TYPES.BlockStatement, AST_NODE_TYPES.ExpressionStatement]);
+
 type Retry = { readonly name: string; readonly fn: FunctionNode };
 
 function isCaught(written: TSESTree.Node, name: string): boolean {
@@ -48,17 +50,25 @@ function isOnFailure(written: TSESTree.Node, retry: Retry): boolean {
     : asksForFailure(test, retry);
 }
 
+function isStraight(steps: readonly TSESTree.Node[]): boolean {
+  return steps.every((step) =>
+    step.type === AST_NODE_TYPES.IfStatement
+      ? steps.includes(step.consequent)
+      : PLAIN.has(step.type),
+  );
+}
+
 export function retriedName(node: TSESTree.Node, fn: FunctionNode): string | undefined {
   if (node.type !== AST_NODE_TYPES.AssignmentExpression || !isNothing(node.right)) {
     return undefined;
   }
   const name = nameOf(node.left);
   const around = ancestorsOf(node);
-  const [nearest, ...outer] = around
-    .slice(0, around.indexOf(fn))
-    .filter((each) => each.type === AST_NODE_TYPES.IfStatement);
+  const steps = around.slice(0, around.indexOf(fn));
+  const [nearest, ...outer] = steps.filter((each) => each.type === AST_NODE_TYPES.IfStatement);
   return name !== undefined &&
     nearest !== undefined &&
+    isStraight(steps) &&
     isOnFailure(nearest.test, { name, fn }) &&
     outer.every(({ test }) => nameOf(unwrapExpression(test)) === name)
     ? name
