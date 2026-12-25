@@ -24,7 +24,7 @@ function unified(selection: readonly string[]): Features {
 }
 
 describe('featuresIn', () => {
-  it('unites the features of each member and of what the selected crates depend on directly', () => {
+  it('unites the features of each member and of what a member depends on directly', () => {
     const output = [
       '0base v0.1.0 (/work/base)\tz,a',
       '1serde v1.0.0\tstd',
@@ -36,11 +36,25 @@ describe('featuresIn', () => {
 
     const members = new Set(['base', 'derive']);
 
-    expect([...featuresIn(output, members, new Set(['base']))]).toEqual([
+    expect([...featuresIn(output, members)]).toEqual([
       ['base', 'a,b,z'],
       ['serde', 'std'],
       ['derive', ''],
     ]);
+  });
+});
+
+describe('featuresIn and a re-export', () => {
+  it('counts what a member depends on when only another crate reaches that member', () => {
+    const output = [
+      '0app v0.1.0 (/work/app)\t',
+      '1reexports v0.1.0 (/work/reexports)\t',
+      '2serde v1.0.0\tderive',
+    ].join('\n');
+
+    const found = featuresIn(output, new Set(['app', 'reexports']));
+
+    expect(found.get('serde')).toBe('derive');
   });
 });
 

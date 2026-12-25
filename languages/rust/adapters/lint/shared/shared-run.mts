@@ -117,7 +117,7 @@ function groupFor(
     if (tree.status !== 0) {
       throw new Error(tree.stderr);
     }
-    return featuresIn(tree.stdout, members, new Set(selection));
+    return featuresIn(tree.stdout, members);
   }
   const group = groupOf(name, names, featuresOf);
   if (group.length < 2) {

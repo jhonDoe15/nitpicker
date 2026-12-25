@@ -32,14 +32,10 @@ function featureLines(output: string): readonly Line[] {
     });
 }
 
-export function featuresIn(
-  output: string,
-  members: ReadonlySet<string>,
-  selected: ReadonlySet<string>,
-): Features {
+export function featuresIn(output: string, members: ReadonlySet<string>): Features {
   const found = new Map<string, Set<string>>();
   const above: string[] = [];
-  const parents: ReadonlySet<unknown> = selected;
+  const parents: ReadonlySet<unknown> = members;
   for (const { depth, name, features } of featureLines(output)) {
     above[depth] = name;
     if (members.has(name) || parents.has(above[depth - 1])) {

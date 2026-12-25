@@ -20,8 +20,9 @@ nothing tells Cargo to build such a package again.
 
 A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS`
 (`{"id", "folders"}`, absolute live paths). The crates of one workspace among them share clippy runs
-(`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates whose workspace dependencies and direct
-dependencies get the same features in one build as alone, so the same code is linted either way, and one `cargo clippy -p ...` run in the
+(`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
+get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
+those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
 workspace folder serves a group. Its output, like that of `cargo tree`, is kept for the run in
 `<hash>/head/nitpicker-shared-runs` (or `base`). A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
