@@ -1,4 +1,5 @@
 import { FIELD_LOCKING_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { ClassScope, FieldWrite, LockedCall } from './locking-types.mts';
@@ -19,6 +20,8 @@ type Entry = {
   member: string;
 };
 
+type LockedWrite = { readonly member: string; readonly lock: string };
+
 function message({
   member,
   name,
@@ -26,9 +29,9 @@ function message({
 }: {
   member: string;
   name: string;
-  locked: { member: string; lock: string | undefined };
+  locked: LockedWrite;
 }): string {
-  return `\`${member}\` writes \`${name}\` without a lock, while \`${locked.member}\` writes it holding \`${String(locked.lock)}\`: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the same lock for every write of the property (\`synchronized(lock) { }\`, \`lock.withLock { }\` or \`@Synchronized\`), or make it an atomic or concurrent type (\`AtomicLong\`, \`LongAdder\`, \`ConcurrentHashMap\`).`;
+  return `\`${member}\` writes \`${name}\` without a lock, while \`${locked.member}\` writes it holding \`${locked.lock}\`: a thread that writes here races with the locked writer, so an update is lost or another thread sees a stale value. Hold the same lock for every write of the property (\`synchronized(lock) { }\`, \`lock.withLock { }\` or \`@Synchronized\`), or make it an atomic or concurrent type (\`AtomicLong\`, \`LongAdder\`, \`ConcurrentHashMap\`).`;
 }
 
 function isConcurrent(property: {
@@ -128,6 +131,27 @@ function singleWrite({ write }: Entry): boolean {
   return write.operator === '=' && !write.readsTarget;
 }
 
+function fieldKey({ klass, write }: Entry): string {
+  return `${klass.qualified}\0${write.target}`;
+}
+
+function lockedWrites(writes: readonly Entry[]): Map<string, LockedWrite> {
+  const locked = new Map<string, LockedWrite>();
+  for (const entry of writes) {
+    const lock = entry.held.find((key) => key !== '?');
+    if (lock !== undefined && !locked.has(fieldKey(entry))) {
+      locked.set(fieldKey(entry), { member: entry.member, lock });
+    }
+  }
+  return locked;
+}
+
+function isGuarded(entry: Entry, file: KotlinFile): boolean {
+  return (
+    entry.held.length > 0 || (entry.volatile && singleWrite(entry)) || calledLocked(entry, file)
+  );
+}
+
 export function fieldLockingFindings(
   files: KotlinFile[],
   { finding, declaredIn = files }: RuleOptions,
@@ -135,34 +159,21 @@ export function fieldLockingFindings(
   const view = classView(declaredIn);
   return files.flatMap((file) => {
     const writes = writesOf(file, view);
-    return writes.flatMap((entry) => {
-      if (
-        entry.held.length > 0 ||
-        (entry.volatile && singleWrite(entry)) ||
-        calledLocked(entry, file)
-      ) {
-        return [];
-      }
-      const locked = writes
-        .filter(
-          (other) =>
-            other.klass.qualified === entry.klass.qualified &&
-            other.write.target === entry.write.target,
-        )
-        .map((other) => ({ member: other.member, lock: other.held.find((key) => key !== '?') }))
-        .find(({ lock }) => lock !== undefined);
-      if (locked === undefined) {
-        return [];
-      }
-      return [
+    const lockedAt = lockedWrites(writes);
+    return writes
+      .filter((entry) => lockedAt.has(fieldKey(entry)) && !isGuarded(entry, file))
+      .map((entry) =>
         finding({
           rule: FIELD_LOCKING_RULE,
           file: file.file,
           line: entry.write.line,
           symbol: `${entry.klass.qualified}.${entry.write.target} in ${entry.member}`,
-          message: message({ member: entry.member, name: entry.write.target, locked }),
+          message: message({
+            member: entry.member,
+            name: entry.write.target,
+            locked: present(lockedAt.get(fieldKey(entry))),
+          }),
         }),
-      ];
-    });
+      );
   });
 }
