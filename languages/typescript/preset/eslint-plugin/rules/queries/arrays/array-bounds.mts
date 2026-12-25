@@ -1,6 +1,6 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { isFixedCollection } from '../../concurrency/collections/fixed-collections.mts';
+import { isFixedList } from './sources/fixed-lists.mts';
 import { descendants } from '../../concurrency/io-origin.mts';
 import {
   callName,
@@ -9,18 +9,23 @@ import {
   unwrapped,
   type Context,
 } from '../../security/security-values.mts';
-import { ancestorsOf, isNode, nameOf } from '../../typed/node-views.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../typed/node-views.mts';
 import { chainSteps } from '../query-chains.mts';
+import { grownParts, type Parts } from './grown-lists.mts';
 import { copiedSource, sameSizeSource } from './same-size.mts';
+import {
+  chunkedCallback,
+  chunkedLoop,
+  constInit,
+  decorated,
+  isLimitedLoader,
+} from './sources/chunks.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
-type FunctionNode =
-  TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
-type RuntimeOptions = { readonly needsEvidence: boolean };
+/** What shows that a value is a list: nothing for a spread one, its form for a query value, its type for rows. */
+export type Evidence = 'spread' | 'value' | 'rows';
 
-const { DefinitionType } = TSESLint.Scope;
-
-const CHUNK_NAME = /chunk|batch|partition|paginat/iu;
 const FLAT_MAP = 'flatMap';
 const ARRAY_MAKERS = new Set<string | undefined>([
   'map',
@@ -33,14 +38,6 @@ const ARRAY_MAKERS = new Set<string | undefined>([
   'toReversed',
 ]);
 const ARRAY_STATICS = new Set<string | undefined>(['from', 'keys', 'values', 'entries']);
-const ITERATING = new Set<string | undefined>([
-  'map',
-  'forEach',
-  FLAT_MAP,
-  'reduce',
-  'every',
-  'some',
-]);
 const ARRAY_ANNOTATIONS = new Set<string | undefined>([AST_NODE_TYPES.TSArrayType]);
 const EVIDENT_TYPES: readonly AST_NODE_TYPES[] = [
   AST_NODE_TYPES.Identifier,
@@ -102,14 +99,6 @@ function hasArrayAnnotation(context: Context, identifier: TSESTree.Identifier): 
   return ARRAY_ANNOTATIONS.has(annotation?.type) || ARRAY_TYPE_NAMES.has(nameOf(reference));
 }
 
-function constInit(context: Context, identifier: TSESTree.Identifier): MaybeNode {
-  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  const variable = definition?.type === DefinitionType.Variable ? definition : undefined;
-  return variable?.node.id.type === AST_NODE_TYPES.Identifier && variable.parent.kind === 'const'
-    ? unwrapped(variable.node.init ?? undefined)
-    : undefined;
-}
-
 function isArrayMethodResult(target: MaybeNode): boolean {
   const callee =
     target?.type === AST_NODE_TYPES.CallExpression ? unwrapped(target.callee) : undefined;
@@ -146,13 +135,9 @@ function isSubquery(context: Context, node: TSESTree.Node): boolean {
 }
 
 /** Whether `node` holds an array whose length is only known at run time (not a literal or a fixed window). */
-export function isRuntimeArray(
-  context: Context,
-  node: TSESTree.Node,
-  { needsEvidence }: RuntimeOptions,
-): boolean {
+export function isRuntimeArray(context: Context, node: TSESTree.Node, evidence: Evidence): boolean {
   const target = unwrapped(node);
-  if (isSubquery(context, target) || isFixedCollection(context, target)) {
+  if (isSubquery(context, target) || isFixedList(context, target)) {
     return false;
   }
   if (target.type === AST_NODE_TYPES.ArrayExpression && !isArrayMaking(target)) {
@@ -162,10 +147,10 @@ export function isRuntimeArray(
   if (kind !== undefined) {
     return kind === 'array';
   }
-  if (!needsEvidence) {
-    return EVIDENT_TYPES.includes(target.type);
+  if (evidence === 'rows') {
+    return hasArrayEvidence(context, target);
   }
-  return hasArrayEvidence(context, target);
+  return evidence === 'spread' || EVIDENT_TYPES.includes(target.type);
 }
 
 function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
@@ -175,98 +160,62 @@ function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
   return isArrayMaking(target);
 }
 
-function sourcesOf(context: Context, node: TSESTree.Node): Set<string> {
-  const pending: TSESTree.Node[] = [unwrapped(node)];
-  for (const current of pending) {
-    const next =
-      current.type === AST_NODE_TYPES.Identifier
-        ? constInit(context, current)
-        : sameSizeSource(current);
-    if (next !== undefined && pending.length < MAX_SOURCES) {
-      pending.push(next);
-    }
-  }
-  return new Set(pending.map((current) => context.sourceCode.getText(current)));
-}
-
 function enclosingFunctions(node: TSESTree.Node): FunctionNode[] {
   return ancestorsOf(node).filter(isFunctionNode);
 }
 
-function checksSize(context: Context, fn: FunctionNode, texts: Set<string>): boolean {
-  return [...descendants(fn.body)]
-    .filter(isNode)
-    .some(
-      (child) =>
-        (child.type === AST_NODE_TYPES.MemberExpression &&
-          SIZE_MEMBERS.has(memberName(child)) &&
-          texts.has(context.sourceCode.getText(unwrapped(child.object)))) ||
-        (child.type === AST_NODE_TYPES.CallExpression &&
-          EMPTY_CHECKS.has(callName(child)) &&
-          child.arguments.length === 1 &&
-          texts.has(context.sourceCode.getText(unwrapped(child.arguments[0])))),
-    );
-}
-
-function isChunkCall(node: MaybeNode): boolean {
-  const target = unwrapped(node);
-  return target?.type === AST_NODE_TYPES.CallExpression && CHUNK_NAME.test(callName(target) ?? '');
-}
-
-function chunkedCallback(context: Context, fn: FunctionNode): boolean {
-  const call = fn.parent;
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    !call.arguments.some((argument) => argument === fn)
-  ) {
-    return false;
+function checkedList(child: TSESTree.Node): MaybeNode {
+  if (child.type === AST_NODE_TYPES.MemberExpression) {
+    return SIZE_MEMBERS.has(memberName(child)) ? unwrapped(child.object) : undefined;
   }
-  if (isChunkCall(call)) {
-    return true;
-  }
-  const callee = unwrapped(call.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || !ITERATING.has(memberName(callee))) {
-    return false;
-  }
-  const owner = unwrapped(callee.object);
-  return (
-    isChunkCall(owner) ||
-    (owner.type === AST_NODE_TYPES.Identifier && isChunkCall(constInit(context, owner)))
-  );
+  return child.type === AST_NODE_TYPES.CallExpression &&
+    EMPTY_CHECKS.has(callName(child)) &&
+    child.arguments.length === 1
+    ? unwrapped(child.arguments[0])
+    : undefined;
 }
 
-function chunkedLoop(node: TSESTree.Node): boolean {
-  return ancestorsOf(node).some(
-    (ancestor) => ancestor.type === AST_NODE_TYPES.ForOfStatement && isChunkCall(ancestor.right),
-  );
+function checkedLists(context: Context, call: TSESTree.CallExpression): Set<string> {
+  const lists = enclosingFunctions(call)
+    .flatMap((fn) => [...descendants(fn.body)].filter(isNode))
+    .map(checkedList)
+    .filter((list) => list !== undefined);
+  return new Set(lists.map((list) => context.sourceCode.getText(list)));
 }
 
-function decorated(fn: FunctionNode): boolean {
-  const method = fn.parent.type === AST_NODE_TYPES.MethodDefinition ? fn.parent : undefined;
-  return (method?.decorators ?? []).some((decorator) => CHUNK_NAME.test(decoratorName(decorator)));
-}
-
-function decoratorName(decorator: TSESTree.Decorator): string {
-  const expression = unwrapped(decorator.expression);
-  const callee =
-    expression.type === AST_NODE_TYPES.CallExpression ? unwrapped(expression.callee) : expression;
-  const name =
-    callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : nameOf(callee);
-  return name ?? '';
-}
-
-/** Whether the code around `call` checks the array's size or splits it into chunks first. */
-export function isBounded(
+/**
+ * The lists that were added to `array` after its size was known, when the code around `call` checks the size of it or
+ * of the list it is made from. `undefined` without such a check.
+ */
+export function checkedParts(
   context: Context,
   call: TSESTree.CallExpression,
   array: TSESTree.Node,
-): boolean {
-  const texts = sourcesOf(context, array);
-  const functions = enclosingFunctions(call);
+): Parts {
+  const checked = checkedLists(context, call);
+  const sources: TSESTree.Node[] = [unwrapped(array)];
+  const parts: TSESTree.Node[] = [];
+  for (const source of sources) {
+    if (checked.has(context.sourceCode.getText(source))) {
+      return parts;
+    }
+    const grown = grownParts(context, source);
+    const isName = source.type === AST_NODE_TYPES.Identifier;
+    const next = isName ? constInit(context, source) : sameSizeSource(source);
+    if (grown !== undefined && next !== undefined && sources.length < MAX_SOURCES) {
+      appendAll(parts, grown);
+      sources.push(next);
+    }
+  }
+  return undefined;
+}
+
+/** Whether `call` only gets chunks of a list. */
+export function isChunked(context: Context, call: TSESTree.CallExpression): boolean {
   return (
-    chunkedLoop(call) ||
-    functions.some(
-      (fn) => checksSize(context, fn, texts) || chunkedCallback(context, fn) || decorated(fn),
+    chunkedLoop(context, call) ||
+    enclosingFunctions(call).some(
+      (fn) => chunkedCallback(context, fn) || isLimitedLoader(context, fn) || decorated(fn),
     )
   );
 }

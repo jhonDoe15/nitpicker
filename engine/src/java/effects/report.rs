@@ -121,6 +121,13 @@ impl Report {
         self.violations.push(entry);
     }
 
+    /// Whether a rule has a finding on the line of a node.
+    pub fn reported(&self, rule: &str, flow: &MethodFlow, index: usize) -> bool {
+        let class_name = top_level(flow.owner_name()).replace('/', ".");
+        let place = [("rule", Value::from(rule)), ("className", class_name.into()), ("line", flow.line(index).into())];
+        self.violations.iter().any(|entry| place.iter().all(|member| entry.contains(member)))
+    }
+
     /// A call a rule looked at: `owned` when the rule reports such calls, exempt otherwise.
     pub fn cover(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, kind: &str, form: &str, owned: bool) {
         self.fact(rule, flow, index, vec![

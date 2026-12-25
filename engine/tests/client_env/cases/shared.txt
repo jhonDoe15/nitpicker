@@ -1,0 +1,288 @@
+=== a_request_client_gets_no_address
+--- lib/http.ts
+import axios from 'axios';
+import ky from 'ky';
+import { ApolloClient, InMemoryCache } from '@apollo/client';
+export const http = axios.create({
+  timeout: 5000,
+  baseURL: process.env.API_URL, //~ API_URL
+});
+export const files = ky.create({ prefixUrl: process.env.FILES_URL }); //~ FILES_URL
+export const graph = new ApolloClient({ uri: process.env.GRAPH_URL, cache: new InMemoryCache() }); //~ GRAPH_URL
+--- app/view.tsx
+'use client';
+import { http, files, graph } from '../lib/http';
+export const View = () => <button onClick={() => [http.get('/a'), files.get('b'), graph.refetch()]}>load</button>;
+=== a_request_client_that_no_browser_code_uses_is_fine
+--- lib/http.ts
+import axios from 'axios';
+export const server = axios.create({ baseURL: process.env.API_URL });
+export const browser = axios.create({ baseURL: '/api' });
+--- app/view.tsx
+'use client';
+import { browser } from '../lib/http';
+export const View = () => <button onClick={() => browser.get('/a')}>load</button>;
+=== a_setting_taken_out_of_a_shared_object_is_missing
+--- lib/config.ts
+export const config = { apiUrl: process.env.API_URL, secret: process.env.SECRET_KEY, title: 'Shop' }; //~ API_URL
+--- app/view.tsx
+'use client';
+import { config } from '../lib/config';
+export function View() {
+  const { apiUrl, title } = config;
+  return <a href={apiUrl}>{title}</a>;
+}
+=== a_setting_taken_out_of_what_a_function_returns_is_missing
+--- lib/config.ts
+export function getConfig() {
+  return {
+    apiUrl: process.env.API_URL, //~ API_URL
+    host: process.env.API_HOST, //~ API_HOST
+    secret: process.env.SECRET_KEY,
+    title: 'Shop',
+  };
+}
+--- app/view.tsx
+'use client';
+import { getConfig } from '../lib/config';
+export function View() {
+  const { host, title } = getConfig();
+  return <a href={getConfig().apiUrl}>{host}{title}</a>;
+}
+=== other_settings_of_a_shared_object_are_fine
+--- lib/config.ts
+export const config = { site: { title: 'Shop' }, stripe: { key: process.env.STRIPE_KEY } };
+export const getConfig = () => ({ title: 'Shop', secret: process.env.SECRET_KEY });
+--- app/view.tsx
+'use client';
+import { config, getConfig } from '../lib/config';
+export function View() {
+  const { site } = config;
+  const { title } = getConfig();
+  return <p>{site.title}{config.site.title}{title}{getConfig().title}</p>;
+}
+=== only_the_methods_that_browser_code_calls_run_there
+--- lib/api.ts
+export class Api {
+  static origin() { return process.env.API_ORIGIN; }
+  static label() { return 'Api'; }
+}
+class Store {
+  key() { return process.env.STORE_KEY; }
+  title() { return 'Store'; }
+}
+export const store = new Store();
+--- app/view.tsx
+'use client';
+import { Api, store } from '../lib/api';
+export const View = () => <p>{Api.label()}{store.title()}</p>;
+=== what_a_class_sets_up_and_calls_itself_runs_with_it
+--- lib/api.ts
+export class Api {
+  private base = process.env.API_URL; //~ API_URL
+  private key() { return process.env.API_KEY; } //~ API_KEY
+  load() { return fetch(`${this.base}/items?key=${this.key()}`); }
+  remove() { return fetch(`${process.env.ADMIN_URL}/items`); }
+}
+--- app/view.tsx
+'use client';
+import { Api } from '../lib/api';
+export const View = () => <button onClick={() => new Api().load()}>load</button>;
+=== a_module_that_throws_without_its_variable_breaks_every_importer
+--- lib/db.ts
+if (!process.env.DATABASE_URL) { //~ DATABASE_URL
+  throw new Error('DATABASE_URL is not set');
+}
+export const pageSize = 20;
+--- app/view.tsx
+'use client';
+import { pageSize } from '../lib/db';
+export const View = () => <p>{pageSize}</p>;
+=== a_module_behind_a_barrel_loads_with_it
+--- lib/index.ts
+export * from './format';
+export * from './db';
+--- lib/format.ts
+export const format = (value: number) => value.toFixed(2);
+--- lib/db.ts
+const url = process.env.DATABASE_URL; //~ DATABASE_URL
+if (!url) throw new Error('DATABASE_URL is not set');
+export const query = (text: string) => fetch(url, { body: text });
+--- app/view.tsx
+'use client';
+import { format } from '../lib';
+export const View = () => <p>{format(1)}</p>;
+=== a_check_of_the_environment_on_load_breaks_every_importer
+--- lib/env.ts
+import { z } from 'zod';
+export const env = z.object({ DATABASE_URL: z.string() }).parse(process.env); //~ DATABASE_URL
+export const pageSize = 20;
+--- lib/keys.ts
+const need = (name: string) => {
+  const value = process.env[name];
+  if (!value) throw new Error(name);
+  return value;
+};
+export const keys = { stripe: need('STRIPE_KEY') }; //~ STRIPE_KEY
+export const currency = 'EUR';
+--- app/view.tsx
+'use client';
+import { pageSize } from '../lib/env';
+import { currency } from '../lib/keys';
+export const View = () => <p>{pageSize}{currency}</p>;
+=== a_module_that_loads_without_its_variable_is_fine
+--- lib/mail.ts
+import { z } from 'zod';
+const read = (name: string) => process.env[name];
+export const keys = { mail: read('MAIL_KEY') };
+export const parsed = z.object({ SMTP_HOST: z.string() }).safeParse(process.env);
+export const loose = z.object({ SMTP_PORT: z.string().optional() }).parse(process.env);
+if (!process.env.SMTP_USER) console.warn('no mail user');
+if (typeof window === 'undefined' && !process.env.SMTP_KEY) throw new Error('SMTP_KEY is not set');
+export function send() {
+  if (!process.env.SMTP_URL) throw new Error('SMTP_URL is not set');
+}
+export const subject = 'Hello';
+--- app/view.tsx
+'use client';
+import { subject } from '../lib/mail';
+export const View = () => <p>{subject}</p>;
+=== a_module_imported_for_its_types_never_loads
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+export type Row = { id: string };
+export interface Page { rows: Row[] }
+--- app/view.tsx
+'use client';
+import type { Row } from '../lib/db';
+import { type Page } from '../lib/db';
+export const View = ({ page, row }: { page: Page; row: Row }) => <p>{page.rows.length}{row.id}</p>;
+=== a_checked_environment_package_keeps_server_names_to_itself
+--- env.ts
+import { createEnv } from '@t3-oss/env-nextjs';
+import { z } from 'zod';
+export const env = createEnv({
+  server: { DATABASE_URL: z.string() },
+  client: { NEXT_PUBLIC_API: z.string() },
+  runtimeEnv: { DATABASE_URL: process.env.DATABASE_URL, NEXT_PUBLIC_API: process.env.NEXT_PUBLIC_API },
+  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+});
+--- app/view.tsx
+'use client';
+import { env } from '../env';
+export const View = () => <p>{env.NEXT_PUBLIC_API}</p>;
+=== a_module_that_needs_node_never_reaches_the_browser
+--- lib/files.ts
+import { readFile } from 'node:fs/promises';
+export const load = () => readFile(`${process.env.DATA_DIR}/items.json`);
+--- app/view.tsx
+'use client';
+import { load } from '../lib/files';
+export const View = () => <button onClick={load}>load</button>;
+=== a_package_of_the_same_repository_runs_in_the_app_that_imports_it
+--- apps/web/package.json
+{ "dependencies": { "next": "16.0.0", "@acme/api": "workspace:*" }, "scripts": { "dev": "next dev" } }
+--- packages/api/package.json
+{ "name": "@acme/api", "main": "src/index.ts" }
+--- packages/api/src/index.ts
+export const browserUrl = () => process.env.API_URL; //~ API_URL
+export const serverUrl = () => process.env.INTERNAL_URL;
+--- package.json
+{ "private": true, "workspaces": ["apps/*", "packages/*"] }
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@acme/api": ["packages/api/src/index.ts"] } } }
+--- apps/web/app/view.tsx
+'use client';
+import { browserUrl } from '@acme/api';
+export const View = () => <button onClick={() => fetch(browserUrl())}>load</button>;
+--- apps/web/app/page.tsx
+import { serverUrl } from '@acme/api';
+export default async function Page() { return <p>{await fetch(serverUrl()).then((answer) => answer.text())}</p>; }
+=== an_environment_module_that_validates_each_side_on_its_own_is_fine
+--- env.mjs
+import { z } from 'zod';
+const server = z.object({ DATABASE_URL: z.string().url() });
+const client = z.object({ NEXT_PUBLIC_API: z.string() });
+const processEnv = { DATABASE_URL: process.env.DATABASE_URL, NEXT_PUBLIC_API: process.env.NEXT_PUBLIC_API };
+const merged = server.merge(client);
+let env = process.env;
+if (!process.env.SKIP_ENV_VALIDATION) {
+  const isServer = typeof window === 'undefined';
+  const parsed = isServer ? merged.safeParse(processEnv) : client.safeParse(processEnv);
+  if (parsed.success === false) throw new Error('Invalid environment variables');
+  env = parsed.data;
+}
+export { env };
+--- app/view.tsx
+'use client';
+import { env } from '../env.mjs';
+export const View = () => <p>{env.NEXT_PUBLIC_API}</p>;
+=== a_check_on_load_that_passes_without_the_variable_is_fine
+--- lib/checks.ts
+import { z } from 'zod';
+if (process.env.API_URL && !process.env.API_URL.startsWith('https')) throw new Error('API_URL is not safe');
+const need = (name: string) => {
+  const value = process.env[name];
+  if (!value && typeof window === 'undefined') throw new Error(name);
+  return value;
+};
+export const keys = { stripe: need('STRIPE_KEY') };
+export const env = z.object({ DATABASE_URL: z.string().default('file:dev.db'), MAIL: z.string().nullish() }).parse(process.env);
+export const admins = process.env.ADMIN_EMAILS?.split(',');
+export const editors = (process.env.EDITOR_EMAILS ?? '').split(',');
+export const pageSize = 20;
+--- app/view.tsx
+'use client';
+import { pageSize } from '../lib/checks';
+export const View = () => <p>{pageSize}</p>;
+=== a_checked_result_that_throws_on_load_breaks_every_importer
+--- lib/env.ts
+import { z } from 'zod';
+const parsed = z.object({ DATABASE_URL: z.string() }).safeParse(process.env); //~ DATABASE_URL
+if (!parsed.success) throw new Error('Invalid environment');
+export const env = parsed.data;
+export const pageSize = 20;
+--- app/view.tsx
+'use client';
+import { pageSize } from '../lib/env';
+export const View = () => <p>{pageSize}</p>;
+=== a_value_used_on_load_as_if_it_were_there_breaks_every_importer
+--- lib/admins.ts
+export const admins = process.env.ADMIN_EMAILS!.split(','); //~ ADMIN_EMAILS
+export const site = new URL(process.env.SITE_URL!); //~ SITE_URL
+export const pageSize = 20;
+--- app/view.tsx
+'use client';
+import { pageSize } from '../lib/admins';
+export const View = () => <p>{pageSize}</p>;
+=== a_type_imported_without_the_word_type_never_loads_its_module
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+export type Row = { id: string };
+--- app/view.tsx
+'use client';
+import { Row } from '../lib/db';
+export const View = ({ row }: { row: Row }) => <p>{row.id}</p>;
+=== an_unused_module_of_a_package_without_side_effects_is_dropped
+--- packages/tools/package.json
+{ "name": "@acme/tools", "main": "index.ts", "sideEffects": false }
+--- packages/tools/index.ts
+export * from './format';
+export * from './db';
+--- packages/tools/format.ts
+export const format = (value: number) => value.toFixed(2);
+--- packages/tools/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+export const query = (text: string) => fetch(process.env.DATABASE_URL!, { body: text });
+--- app/view.tsx
+'use client';
+import { format } from '../packages/tools';
+export const View = () => <p>{format(1)}</p>;
+=== settings_of_a_call_that_sends_no_requests_are_left_alone
+--- lib/auth.ts
+import { betterAuth } from 'better-auth';
+export const auth = betterAuth({ secret: process.env.AUTH_SECRET, baseURL: process.env.AUTH_URL });
+--- app/view.tsx
+'use client';
+import { auth } from '../lib/auth';
+export const View = () => <p>{auth.options.appName}</p>;

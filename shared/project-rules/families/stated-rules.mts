@@ -25,7 +25,7 @@ const JAVA: readonly PresetId[] = ['java'];
 const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   repeatedFormat: {
     limit:
-      'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile` and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
+      'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile`, `Pattern.matches`, the `String` methods `matches`, `replaceAll`, `replaceFirst` and `split` and the `regexp` of `@Pattern`, and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
     languages: SCRIPT_JAVA_AND_RUST,
   },
   restatedList: {

@@ -196,6 +196,12 @@ impl Modules {
         (!is_installed(&found) && !is_declaration(&found)).then_some(found)
     }
 
+    /// Whether the compiler keeps an import of `file` that nothing uses. A config it may read otherwise says nothing.
+    pub fn keeps_unused_imports(&self, file: &Path) -> bool {
+        let project = file.parent().map(|directory| self.nearest(directory));
+        project.is_some_and(|project| project.options.unsure.is_none() && project.options.keeps_unused_imports)
+    }
+
     /// Whether `resolveModuleSpecifier` calls `specifier` a package whose source is not in this repository.
     pub fn names_library(&self, specifier: &str, containing: &Path) -> bool {
         let Some(project) = containing.parent().and_then(|directory| self.usable(directory)) else { return false };

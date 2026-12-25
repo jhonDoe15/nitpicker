@@ -80,6 +80,8 @@ fn run(command: &str, rest: &[String]) {
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "no-imported-state-change" => typescript::imported_state::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
+        "overwritten-merge" => typescript::overwritten::merges::run(rest),
+        "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
