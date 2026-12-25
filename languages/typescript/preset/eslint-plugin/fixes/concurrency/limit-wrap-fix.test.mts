@@ -14,7 +14,7 @@ function wrapped(code: string, output: string) {
   ]);
 }
 
-project.tester.run('Promise.allSettled gets a per-call limiter', rule, {
+project.tester.run('unbounded-fan-out: Promise.allSettled gets a per-call limiter', rule, {
   valid: [
     typed(
       `${IMPORT}export async function d(us: string[]) { const limit = pLimit(8); return Promise.allSettled(us.map((u) => limit(() => fetch(u)))); }`,

@@ -400,7 +400,7 @@ ruleTester.run('structured-catch-logging', withoutFixes(ruleModule(structuredCat
   ],
 });
 ruleTester.run(
-  'keep caught causes in the Pino serializer',
+  'structured-catch-logging: keep caught causes in the Pino serializer',
   withoutFixes(ruleModule(structuredCatchLogging)),
   {
     valid: [
@@ -419,66 +419,70 @@ ruleTester.run(
     ],
   },
 );
-ruleTester.run('preserve wrapped error causes', withoutFixes(ruleModule(preserveErrorCause)), {
-  valid: [
-    'try { load(); } catch (error) { throw normalizeFailure(error); }',
-    "export const failure = new Error('failed');",
-    "try { load(); } catch (error) { throw new Error('failed', { cause: error }); }",
-    {
-      code: "try { load(); } catch (error) { throw new DomainFailure('invalid-input'); }",
-      options: [
-        {
-          wrappers: [
-            {
-              name: 'DomainFailure',
-              optionsIndex: 2,
-              classificationIndex: 0,
-              unclassifiedValue: 'unknown',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      code: "try { load(); } catch (error) { throw new DomainFailure('unknown', undefined, { cause: error }); }",
-      options: [
-        {
-          wrappers: [
-            {
-              name: 'DomainFailure',
-              optionsIndex: 2,
-              classificationIndex: 0,
-              unclassifiedValue: 'unknown',
-            },
-          ],
-        },
-      ],
-    },
-  ],
-  invalid: [
-    {
-      code: "try { load(); } catch (error) { throw new Error('bounded external failure'); }",
-      errors: [{ messageId: 'lostCause' }],
-    },
-    {
-      code: 'try { load(); } catch (error) { throw new Error(error.message); }',
-      errors: [{ messageId: 'lostCause' }],
-    },
-    {
-      code: "try { load(); } catch (error) { throw new DomainFailure('unknown'); }",
-      options: [
-        {
-          wrappers: [
-            {
-              name: 'DomainFailure',
-              optionsIndex: 2,
-              classificationIndex: 0,
-              unclassifiedValue: 'unknown',
-            },
-          ],
-        },
-      ],
-      errors: [{ messageId: 'lostCause' }],
-    },
-  ],
-});
+ruleTester.run(
+  'preserve-error-cause: wrapped error causes',
+  withoutFixes(ruleModule(preserveErrorCause)),
+  {
+    valid: [
+      'try { load(); } catch (error) { throw normalizeFailure(error); }',
+      "export const failure = new Error('failed');",
+      "try { load(); } catch (error) { throw new Error('failed', { cause: error }); }",
+      {
+        code: "try { load(); } catch (error) { throw new DomainFailure('invalid-input'); }",
+        options: [
+          {
+            wrappers: [
+              {
+                name: 'DomainFailure',
+                optionsIndex: 2,
+                classificationIndex: 0,
+                unclassifiedValue: 'unknown',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        code: "try { load(); } catch (error) { throw new DomainFailure('unknown', undefined, { cause: error }); }",
+        options: [
+          {
+            wrappers: [
+              {
+                name: 'DomainFailure',
+                optionsIndex: 2,
+                classificationIndex: 0,
+                unclassifiedValue: 'unknown',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    invalid: [
+      {
+        code: "try { load(); } catch (error) { throw new Error('bounded external failure'); }",
+        errors: [{ messageId: 'lostCause' }],
+      },
+      {
+        code: 'try { load(); } catch (error) { throw new Error(error.message); }',
+        errors: [{ messageId: 'lostCause' }],
+      },
+      {
+        code: "try { load(); } catch (error) { throw new DomainFailure('unknown'); }",
+        options: [
+          {
+            wrappers: [
+              {
+                name: 'DomainFailure',
+                optionsIndex: 2,
+                classificationIndex: 0,
+                unclassifiedValue: 'unknown',
+              },
+            ],
+          },
+        ],
+        errors: [{ messageId: 'lostCause' }],
+      },
+    ],
+  },
+);

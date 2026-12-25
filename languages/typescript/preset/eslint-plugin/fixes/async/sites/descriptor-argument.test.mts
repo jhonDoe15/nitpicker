@@ -4,7 +4,7 @@ import { declines, fixes, FS } from '../test-support/sync-fs-cases.mts';
 
 const PATH = "import path from 'node:path';\n";
 
-typescriptRuleTester().run('descriptor arguments without types', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: descriptor arguments without types', rule, {
   valid: [],
   invalid: [
     declines(

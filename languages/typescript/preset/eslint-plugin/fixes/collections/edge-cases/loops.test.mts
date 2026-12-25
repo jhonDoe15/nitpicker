@@ -31,12 +31,12 @@ const concatBodies = [
   local('let out: string[] = [];', 'out = out.concat(x);\n    out[0] = x;'),
   local('let out: string[] = [];', 'out = out.concat(x);\n    out.length = 0;'),
 ];
-tester.run('loop concat suggestions that are not offered', noConcat, {
+tester.run('no-accumulator-concat: loop concat suggestions that are not offered', noConcat, {
   valid: [],
   invalid: concatBodies.map((body) => declines(body, 'loopConcat')),
 });
 
-tester.run('a module level list', noConcat, {
+tester.run('no-accumulator-concat: a module level list', noConcat, {
   valid: [],
   invalid: [
     {

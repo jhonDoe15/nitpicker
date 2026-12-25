@@ -28,7 +28,7 @@ const paused = lines(
   'await container.unpause();',
 );
 
-tester.run('paused work that awaits a value', containerPause, {
+tester.run('container-pause-requires-finally-unpause: awaited values', containerPause, {
   valid: [],
   invalid: [
     {
@@ -114,7 +114,7 @@ const literalHole = ['$', "{'x'}"].join('');
 const imports = "import { execSync, execFileSync } from 'node:child_process';";
 const command = `${imports} execSync(\`git log ${literalHole}\`);`;
 
-typescriptRuleTester().run('literal placeholders in a shell string', noShell, {
+typescriptRuleTester().run('no-shell-string-command: literal placeholders', noShell, {
   valid: [],
   invalid: [
     {

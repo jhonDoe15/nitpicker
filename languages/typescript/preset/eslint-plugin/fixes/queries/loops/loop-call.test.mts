@@ -85,7 +85,7 @@ const SEQ = 'for-of ids id sequential inert:true uses:true extra:-';
 const CALLBACK = 'callback ids id concurrent inert:true uses:true extra:-';
 const NONE = 'none';
 
-project.tester.run('loopCall', rule, {
+project.tester.runWithoutEngine('loopCall', rule, {
   valid: [],
   invalid: [
     found('for (const id of ids) { const u = await load(id); out.push(u); }', SEQ),

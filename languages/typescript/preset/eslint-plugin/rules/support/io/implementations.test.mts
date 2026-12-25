@@ -63,7 +63,7 @@ function reaches(body: string, path: string) {
 
 const POOL = 'which calls `pool.query()`';
 
-tester.run('calls through an interface or abstract member', effectsProbe, {
+tester.runWithoutEngine('calls through an interface or abstract member', effectsProbe, {
   valid: [
     run('await dangling.missing();'),
     run('await absent.find();'),

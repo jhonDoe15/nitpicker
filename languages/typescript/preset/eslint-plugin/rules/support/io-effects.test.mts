@@ -56,7 +56,7 @@ function caseOf(statement: string, kind: string, path: string) {
   return { ...typed(body(statement)), errors: [{ messageId: 'effect', data: { kind, path } }] };
 }
 
-tester.run('io effects resolution', probe, {
+tester.runWithoutEngine('io effects resolution', probe, {
   valid: [
     body('await viaAny(apiClient, id);'),
     body('subscribe(id);'),

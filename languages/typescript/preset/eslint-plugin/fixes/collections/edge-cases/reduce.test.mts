@@ -21,7 +21,7 @@ const concat = fixCases({ typed, header, errors: [{ messageId: 'concat' }] });
 const spread = fixCases({ typed, header, errors: [{ messageId: 'reduceArray' }] });
 const object = fixCases({ typed, header, errors: [{ messageId: 'reduceObject' }] });
 
-tester.run('concat reducers that keep their shape', noConcat, {
+tester.run('no-accumulator-concat: concat reducers that keep their shape', noConcat, {
   valid: [],
   invalid: [
     concat.declines(fn('rows.reduce((acc, r) => (use(r), acc.concat(r.tags)), [])')),
@@ -37,7 +37,7 @@ tester.run('concat reducers that keep their shape', noConcat, {
   ],
 });
 
-tester.run('array spread reducers without a callback to rewrite', noSpread, {
+tester.run('no-accumulating-spread: reducers without a callback', noSpread, {
   valid: [],
   invalid: [
     spread.declines(
@@ -46,7 +46,7 @@ tester.run('array spread reducers without a callback to rewrite', noSpread, {
   ],
 });
 
-tester.run('object spread reducers that keep their shape', noSpread, {
+tester.run('no-accumulating-spread: object spread reducers that keep their shape', noSpread, {
   valid: [],
   invalid: [
     object.declines(fn('rows.reduce((acc, r) => ({ ...acc, get [r.id]() { return 1; } }), {})')),

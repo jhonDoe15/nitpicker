@@ -16,7 +16,7 @@ const fixes = (before: string, after: string) => ({
 });
 const declines = (before: string) => ({ ...typed(code(before)), errors: sorted, output: null });
 
-tester.run('sorting a fresh array', rule, {
+tester.run('no-mutating-method-in-domain: sorting a fresh array', rule, {
   valid: [],
   invalid: [
     fixes("[...xs]['sort']()", "[...xs]['toSorted']()"),

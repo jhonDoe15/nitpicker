@@ -25,7 +25,7 @@ const unknown = insertCases(
   INSERT_HEAD,
 );
 
-postgres.project.tester.run('typeorm inserts that stay as they are', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: typeorm inserts that stay as they are', ioInLoop, {
   valid: [],
   invalid: [
     postgres.declines(`export async function run() {
@@ -145,17 +145,17 @@ postgres.project.tester.run('typeorm inserts that stay as they are', ioInLoop, {
   ],
 });
 
-sqlite.project.tester.run('typeorm inserts when SQLite is a dependency', ioInLoop, {
+sqlite.project.tester.run('no-io-in-loop: typeorm inserts when SQLite is a dependency', ioInLoop, {
   valid: [],
   invalid: [sqlite.declines(body)],
 });
 
-sqlServer.project.tester.run('typeorm inserts on SQL Server', ioInLoop, {
+sqlServer.project.tester.run('no-io-in-loop: typeorm inserts on SQL Server', ioInLoop, {
   valid: [],
   invalid: [sqlServer.declines(body)],
 });
 
-unknown.project.tester.run('typeorm inserts with no known driver', ioInLoop, {
+unknown.project.tester.run('no-io-in-loop: typeorm inserts with no known driver', ioInLoop, {
   valid: [],
   invalid: [unknown.declines(body)],
 });

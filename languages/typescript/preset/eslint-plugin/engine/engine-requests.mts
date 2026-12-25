@@ -77,6 +77,7 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
   'nitpicker/no-unused-dom-environment',
   'nitpicker/no-whole-rows-for-one-value',
   'nitpicker/preserve-error-cause',
+  'nitpicker/require-http-timeout',
   'nitpicker/require-readable-spacing',
   'nitpicker/require-test-process-timeout',
   'nitpicker/shorter-boolean-logic',

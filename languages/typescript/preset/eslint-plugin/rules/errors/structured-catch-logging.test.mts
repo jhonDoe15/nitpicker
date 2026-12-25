@@ -9,10 +9,15 @@ function flagged(call: string, messageId: string) {
   return { code: caught(call), output: null, errors: [{ messageId }] };
 }
 
-tester.run('structured-catch-logging for a logger that reads an err field', rules(['pino']), {
-  valid: [caught("logger.error({ 'err': error }, 'failed')")],
-  invalid: [],
-});
+tester.run(
+  'structured-catch-logging for a logger that reads an err field',
+  rules(['pino']),
+  {
+    valid: [caught("logger.error({ 'err': error }, 'failed')")],
+    invalid: [],
+  },
+  { libraries: { validation: [], logger: ['pino'] } },
+);
 
 tester.run(
   'structured-catch-logging for a logger that takes the caught value',
@@ -28,12 +33,18 @@ tester.run(
       flagged("logger.error('failed', { ...error })", 'caughtValueShape'),
     ],
   },
+  { libraries: { validation: [], logger: ['winston'] } },
 );
 
-tester.run('structured-catch-logging for both logger shapes', rules(['pino', 'winston']), {
-  valid: [
-    caught("logger.error({ err: error }, 'failed')"),
-    caught("logger.error('failed', error)"),
-  ],
-  invalid: [flagged("logger.error('failed', error.message)", 'caughtEitherShape')],
-});
+tester.run(
+  'structured-catch-logging for both logger shapes',
+  rules(['pino', 'winston']),
+  {
+    valid: [
+      caught("logger.error({ err: error }, 'failed')"),
+      caught("logger.error('failed', error)"),
+    ],
+    invalid: [flagged("logger.error('failed', error.message)", 'caughtEitherShape')],
+  },
+  { libraries: { validation: [], logger: ['pino', 'winston'] } },
+);

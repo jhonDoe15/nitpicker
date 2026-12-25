@@ -13,7 +13,7 @@ const HOOKED_ENTITIES: readonly (readonly [string, string])[] = [
   ['Stamped', 'stamped'],
 ];
 
-project.tester.run('typeorm deletes and updates that stay as they are', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm deletes and updates that stay as they are', ioInLoop, {
   valid: [],
   invalid: [
     ...HOOKED_ENTITIES.flatMap(([entity, name]) =>
@@ -157,7 +157,7 @@ export async function run() {
   ],
 });
 
-typescriptRuleTester().run('typeorm deletes without type information', ioInLoop, {
+typescriptRuleTester().run('no-io-in-loop: typeorm deletes without type information', ioInLoop, {
   valid: [],
   invalid: [
     {

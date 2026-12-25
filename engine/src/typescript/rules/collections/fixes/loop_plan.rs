@@ -251,13 +251,21 @@ pub fn loop_plan<'s>(
 }
 
 impl<'s> Facts<'_, '_, 's> {
-    /// `loopPlan` over `concat` writes, the array proven to have `push` by its type.
+    /// `loopPlan` over `concat` writes, the array proven to have `push` by its type, or by having no
+    /// written type where no types are known.
     pub fn loop_plan(
         &self,
         symbol: SymbolId,
         statement_of: impl Fn(&Write<'s>, &str) -> Option<String>,
     ) -> Option<Vec<Edit>> {
-        let pushable = |id: Node<'s>| super::proofs::has_property(self.types, id, "push");
+        let typed = self.types.borrow_mut().asks_types();
+        let pushable = |id: Node<'s>| {
+            if typed {
+                super::proofs::has_property(self.types, id, "push")
+            } else {
+                id.node("typeAnnotation").is_none()
+            }
+        };
         let rewrite = Rewrite {
             parse: &concat_write,
             pushable: &pushable,

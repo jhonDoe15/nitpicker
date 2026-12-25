@@ -149,7 +149,7 @@ describe('requests for plugin rules on the engine', () => {
     expect([
       fixesOnEngine('nitpicker/no-comments'),
       fixesOnEngine('nitpicker/no-wasted-collection-step'),
-      fixesOnEngine('nitpicker/require-http-timeout'),
+      fixesOnEngine('nitpicker/no-mutating-method-in-domain'),
     ]).toEqual([true, false, false]);
   });
 
