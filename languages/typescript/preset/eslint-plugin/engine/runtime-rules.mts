@@ -1,4 +1,5 @@
 import { jsonFacts, optionFacts } from './fact-builders.mts';
+import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 const TYPED = { needs: 'types' } as const;
@@ -46,6 +47,6 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
   ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
-  ['unbounded-fan-out', {}],
+  ['unbounded-fan-out', TEST_SOURCES],
   ['unbounded-reactive-fan-out', {}],
 ];

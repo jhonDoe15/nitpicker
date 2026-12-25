@@ -1,0 +1,378 @@
+# Engine, TypeScript
+
+## List rows that fetch (`engine/src/typescript/row_fetches/`)
+
+`nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>` reads the listed `.tsx` and
+`.jsx` files and reports, at the element inside the list's `.map`, a row that asks for its own data. It starts at a
+list over runtime data, follows the elements the row renders and the hooks they call into other project files, and
+tracks which values hold data of the list entry.
+
+A finding needs all of this:
+
+- A `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery` of TanStack Query, or `useSWR`,
+  whose key holds a field of the entry that tells rows apart (the entry itself, or a field named like `id`, `ids`,
+  `slug`, `key`, `name`, `sha`, `email`, `url` or `handle`).
+- A request the project could answer in bulk: a path of its own server (`'/...'`) or `fetch`/`axios` reached from
+  the query's arguments, and no `http://` or `https://` URL.
+
+It stays silent for literal and constant lists and `slice(0, n)` with `n` up to 5; for elements behind a condition
+on anything but the entry and query answers, passed as a prop, or wrapped in a component whose name says it may not
+render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` that reads more than the requested
+value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
+lookups. It does not see requests made in effects, render props, class components or other query libraries.
+
+## Environment variables in browser code (`engine/src/typescript/client_env/`)
+
+`nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>` reads the listed files of each
+app and reports, at the read, an environment variable that browser code reaches and the bundler leaves undefined, when
+nothing gives the browser a value of its own. The app of a file is the nearest folder above it with a `next.config.*`,
+a `vite.config.*` or a `package.json`. Without a bundler config it is a Next.js app when `dependencies` lists `next`,
+and a Create React App when the `package.json` uses `react-scripts`; otherwise nothing is read. Each finding carries
+the variable in `data.subject`, which is what identifies it.
+
+Where the browser code starts:
+
+- Next.js: modules with the `'use client'` directive (a text that only mentions it does not count),
+  `instrumentation-client.*`, and the default export and `getInitialProps` of pages.
+- Vite: `import.meta.env` in every module, except in files that a server run by Bun is made of. `process.env` counts
+  only in what the script of `index.html` reaches.
+- Create React App: `src/`, without `setupProxy`, `setupTests` and tests.
+
+From there it follows, through up to 7 imports, only what is used: named exports, members of objects and of what
+functions return, called methods with what their class sets up, and `import()`. Loading a module also runs its top
+level, so a variable without which that certainly throws is reported there: an explicit throw, a required schema key,
+a lookup helper that throws, also over a list of names, or a use such as `.split()` or `new URL()`. One statement that
+throws is one finding: it is for the variable whose test settles the throw, and names the others that the same check
+wants. A module imported only for its side effects (`import './monitor'`) also runs what its statements use, unless
+they do without the value. Modules that never load in the browser are not read: type-only imports, imports that
+nothing uses in a TypeScript file (unless `verbatimModuleSyntax` keeps them), imports that only `getServerSideProps`
+and `getStaticProps` use, unused modules of a package with `"sideEffects": false`, and modules that import
+`server-only`, `next/headers` or a Node built-in. What a name of another module gives is remembered for the run.
+
+A variable is left out when it lacks the public prefix (`NEXT_PUBLIC_`, Vite's `envPrefix` or `VITE_`, `REACT_APP_`),
+and in Next.js also when a public name is not spelled out as `process.env.NEXT_PUBLIC_NAME`: copied, exported, handed
+on, a default parameter or looked up by name. Names that `env`, `define`, `DefinePlugin` or `EnvironmentPlugin` spell
+out are there, and so are names that a replace plugin lists and names that the app's own code assigns. An app whose
+configuration takes names from somewhere it does not show is not judged: that includes a Babel plugin that puts
+variables in, and a Vite plugin of the project that sets `envPrefix` or `define`. A package whose `vite.config.*` is
+for its tests or a library build, with no page and no script that runs Vite, is judged as part of the app that
+imports it.
+
+It stays silent for:
+
+- modules with `'use server'`, and code behind a test that only the server passes, such as
+  `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name like `isServer` or `req`;
+- a read next to a public variable or a browser value, a path of the same site (`?? '/api'`), and in a shared module
+  any other real default; `''` and a `localhost` address are not real defaults;
+- an entry of a settings object, unless browser code takes it out or the object is handed to a request client from a
+  package as its address;
+- `process?.env`, `import process from 'process'` and `const { env } = process` with a public name, which differ
+  between bundlers;
+- `process.env` in a Vite app whose code sets `window.process`, or that lists `electron` or `nw`, and the whole of
+  other apps that list one of these;
+- a value that a check on load cannot settle, such as a parameter that is set again, or an object or list that any code
+  of the module may change. A list that code only adds to counts once an entry surely went in
+  (`missing.push(name)`, then `if (missing.length) throw`);
+- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names).
+
+It does not see `globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit,
+Nuxt, Wasp and similar) have their own rules for names and are not read.
+
+## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
+
+`nitpicker-engine server-action-without-auth --out <file> --project <folder> --files <list>` reads the listed files
+that start with `'use server'`, by the package they belong to, and follows each exported function through the
+project's own modules: everything it mentions, and what that mentions in turn. An action of an app falls into one of
+these groups:
+
+- it asks who is signed in: something it reaches calls a function named like `auth`, `requireUser`, `withAuth` or
+  `getSession`, or `getUser()` without arguments;
+- nobody can tell: it reaches a name or package that may have to do with the caller (`cookies`, `permission`, `owner`,
+  `token`), or calls an import that cannot be resolved;
+- it asks nothing, and it changes stored records.
+
+The actions of the last group are reported when three or more writing actions of the app ask, and they are more than
+half of all that write. Such an action must also itself update or delete a record by an id (`id`, `userId`, `slug`)
+that comes from its parameters. The rule knows Prisma, Drizzle, Kysely, Mongoose, Supabase, Firestore's
+`collection().doc()` and SQL text. Each finding has the name of the action in `data.subject`, or the name of its file
+for a default export without one.
+
+It stays silent for:
+
+- an action that no component or hook imports, also through a barrel, because Next.js gives it no address;
+- an action that only creates, or only moves a counter (`views: { increment: 1 }`, `lastSeenAt: new Date()`);
+- a filter on a secret (`token`, `code`, `password`), and an action that reads one or runs in development only;
+- names that start like part of signing in or like something visitors do (`signUp`, `verify`, `subscribe`, `accept`,
+  `track`, `vote`), and names with `guest`, `anonymous`, `newsletter`, `waitlist`, `cart`, `cron` or `demo`;
+- a Supabase client that acts as the signed-in user, because the database checks. A client made with the service role
+  key, or named after one, counts as a write.
+
+It does not see actions declared inside a component, a change by id that the action leaves to a helper, checks in
+`proxy.ts` or `middleware.ts` (a check there covers pages, and an action can be called from any page that is open), or
+an action that checks who is signed in but not whether the record is theirs. Like the other `structure` rules it reads
+the configured source roots only.
+
+## Props kept in state (`engine/src/typescript/stale_copy/`)
+
+`nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and
+reports, at the element, a child component that keeps the first value of a prop. Both sides must hold:
+
+- The child copies the prop, a member of it, or an object or choice built from it into `useState`, reads that state, and
+  never sets it from the prop again: not in an effect, while rendering, in a handler, or through a hook that gets the
+  setter.
+- The parent passes a value from its own state (also through a plain variable or an entry looked up by it), without a
+  `key` on the child or on an element around it or a `ref` on the child, and picks another entry for that state from an
+  event or an effect while the child stays where it is. Another entry is one that comes from a list (`users.map((user) =>
+... setPicked(user))`, `users[1]`, `users.find(...)`), a new key of a looked-up entry, or what a component hands to
+  `onSelect={setPicked}`. The setter of a state that starts empty also counts when it is handed on as a setter
+  (`setEditing={setEditing}`) and the child is always on screen.
+- When the child is shown only for some values, the control that picks must be on screen beside it: conditions that read
+  different things count as independent, unless what they read was taken from one value.
+
+It stays silent for:
+
+- props named as a starting value (`initialName`, `defaultTab`), state about how the component looks (`isOpen`, `tab`,
+  `step`), and inputs that take both a value and a starting value;
+- a dialog, drawer or other cover that is shown only while the value is there, because nothing beside it can be
+  clicked. Covers are known by the names of components, classes, styles and roles, and a component of a package counts
+  as one when it is the root of the child;
+- children inside tabs, menus, routes and other wrappers that may unmount them, children in a list, and JSX that is kept
+  in a variable, a table or a property;
+- controls that are disabled or hidden by the state, and handlers that return while it is set;
+- a state that is only emptied, or replaced by a new version of the same entry.
+
+It does not see a prop that is handed on through a component in between, state held in a store, a context or the URL,
+an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
+`user.name.trim()`, and class components.
+
+## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
+
+`nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>` reads the TypeScript and
+JavaScript files and reports, at the key that is lost, two optional spreads of one object literal that set the same key.
+An optional spread is `...(c && {..})`, `...(c ? {..} : {})` and its mirror, or a constant with such a value. All of
+these hold:
+
+- The two values are halves of one condition: objects with one operator each, on different sides (lower `gt gte min`,
+  `from after start since`, upper `lt lte max to before end until`, `in`, and `not notIn ne nin`, also with `$` or as
+  `[Op.gte]`), or two lists under `AND`, `OR`, `$and`, `$or` or `$nor`.
+- Each condition asks for an input of its own, such as `from`, `from != null`, `typeof from === 'number'` or
+  `ids?.length`, and its value reads that input. A term that both conditions share is ignored.
+- Nothing shows that both cannot be given or that the case is handled.
+
+It stays silent when:
+
+- one condition asks for what the other rules out, or the two compare one input with values or ranges;
+- one input is computed from the other, or a condition of one reads the other;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns, throws, breaks or continues before;
+  `invariant` or `assert` demands the same; or a branch around the object rules one out;
+- a union type written in the file types one of the two inputs `never` in each of its members;
+- a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
+  the object;
+- the file is a test.
+
+For `orderBy`, `sort` and `order` the message advises one list and shows no code.
+
+It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
+statements.
+
+## Merged values that a spread replaces (`engine/src/typescript/overwritten/merges/`)
+
+`nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
+or a path such as `this.options`, also as `x ?? {}` or `x || {}`, and all of these hold:
+
+- The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
+  or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
+  `combine..`, `chain..`, `deepMerge..`, `deepmerge..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String`, `Number`, `BigInt`, `parseInt` or `parseFloat`; meant to win, as in `denied || x.disabled`; or a function
+  that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
+  `useMemo` gives back is read the same way.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
+  `Reflect.set` or `Reflect.deleteProperty`.
+- `k` is not set again after the spread.
+- No still later spread is of something the value falls back from, which would set `k` as it was meant to be.
+
+A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
+`concat()`), `Boolean`, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
+variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
+
+## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
+
+`nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
+value from `<response>.json()` or `JSON.parse(text)` that is given a type with a `Date`, `Map`, `Set`, `ReadonlyMap` or
+`ReadonlySet` in it. The type is given by `as` or `<T>value`, by the declared type of the variable, or by the return type
+of the function (`Promise<T>` too), also when the value sits in a variable first or comes from
+`.then((response) => response.json())`. The type is followed through aliases, interfaces and what they extend, unions,
+intersections, arrays, the values of a `Record`, `Partial` and similar, and into the project's other modules.
+
+It stays silent for:
+
+- a member whose type also allows something JSON holds, such as `string | Date`, and a cast of which only other members
+  are read;
+- a member that the code around it writes again, or hands to `new Date`, `new Map`, `new Set` or a function named after
+  dates;
+- a value handed to a reviver, to a function or class of the project that makes dates, maps or sets, or to a function
+  named after reviving, converting or parsing;
+- `.json()` of an own client: a receiver whose declared type is no response or request, or that was made with `new`;
+- files that use `superjson`, `devalue`, `class-transformer` or `serialize-javascript`.
+
+It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
+inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
+function that converts what another one returns does not silence the other one: its declared type is still wrong.
+
+## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
+
+`nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript
+file at a time, without types. It reports the assignment that adds a chunk to text or bytes which live longer than the
+chunk (`+=`, `a + b`, a template, `Buffer.concat`, `concat`, a copy into a new array of both sizes), where all of it is
+then read again for every chunk and the message can be long:
+
+- its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
+- whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
+  `node:tls` socket or a file stream, or a `stdout` or `stderr` that a type in the file declares as a stream; a line
+  whose parsed value the code types as numbers and booleans only is short;
+- all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
+  where it is emptied afterwards.
+
+Names are resolved by symbol: a variable that holds a length, or a function of the file that returns or is handed
+one, says nothing about another of the same name. A member of another object than `this` is
+matched by the name of the object and its own, so `header.size` says nothing about `options.size`. A
+number read with `Number`, `parseInt` or unary plus is a length only where the code that reads it names
+`Content-Length` or runs only for it. A mask, a shift of 8 bits or more or `Math.min` with a small number leaves it
+short. For text, functions of the file that the handler calls are read too, two calls deep.
+
+It stays silent:
+
+- where the chunk is tested first: `includes`, `indexOf`, `lastIndexOf`, `endsWith`, a pattern's `test`, its last
+  element, or a count of bytes;
+- where the length is remembered: the search stands behind a test of it, or in a branch or `case` that stores it and
+  moves the state that chose the branch;
+- where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
+  conditional, an assertion, a count that runs down, keeping the last part, or a function of the file that checks the
+  text it is handed or answers whether it is too long;
+- where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
+  it sets or clears after reading, and a handler that reads one line and then empties the rest or closes the source.
+  A listener taken off only where something fails does not count;
+- where bytes are only collected: nothing cuts them, resets them or takes a part;
+- in test files.
+
+A stream handed on through another file is not followed.
+
+## Changes to what another module exports (`engine/src/typescript/imported_state/`)
+
+`nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>` reports, once per object in a
+file, the first write inside a function to a value another module exports. A write is an assignment, `++`, `--`,
+`delete`, `Object.assign` and its kind, or a method that changes an array, `Map` or `Set`. The object is found through
+named, default, renamed and namespace imports, re-exports, path aliases and a local `const`.
+
+The written value decides:
+
+- an object or array literal, followed into the parts that it writes out itself;
+- an instance of a class of the project: a declared field, not an accessor or method, not a Svelte `$state` field, and
+  with no decorator other than one from `class-validator`, `class-transformer` or a module of the project that
+  imports one of them;
+- a class of the project: a declared static field.
+
+It stays silent for a literal whose only property is `current` or `value` (a holder made for others to write), a call's result, a library class or one that extends it, a class that is made observable
+(`makeAutoObservable(this)`, `@observable`), a `Map` or `Set` that is the export itself, another package of the workspace, a
+computed step on the way, elements reached through a loop, writes while the module loads (also in a function called on the spot there), test helpers (`test-utils`, `test-helpers`, `*TestUtils`, `spec/`), start-up files (by the
+default names of `no-module-level-mutable-state`), stories, tests, mocks and test set-up.
+
+## Request rules that never run (`engine/src/typescript/request_rules/`)
+
+`nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of
+the listed NestJS controllers, resolvers and websocket gateways. It takes each class that `@Body`, `@Query`, `@Param`,
+`@Args`, `@Payload` or `@MessageBody` binds, and, in a `@MessagePattern` or `@EventPattern` handler without parameter
+decorators, the first parameter, or in such a `@SubscribeMessage` handler the second. It follows fields into other
+classes, through imports, files that pass names on, `extends`, and `PartialType`, `PickType`, `OmitType` and
+`IntersectionType`. Where `ValidationPipe` stands before the handler (on it, on its controller or a class that one
+extends, on the parameter, or for all handlers), it reports class-validator rules that the pipe never gets to:
+
+- at a field whose class has rules and which lacks `@ValidateNested`;
+- at a field with `@ValidateNested` but no `@Type`: the value stays a plain object, on which no rules are found. A
+  GraphQL `@Field(() => Item)` does not build the class either. One object is fine with `enableImplicitConversion`, and
+  both forms are refused with `forbidUnknownValues`;
+- at a parameter that holds a list of a class with rules, because the type of the items is lost in the compiled code;
+- at a parameter whose written type is gone in the compiled code: a type-only import, `Partial`, `Pick`, `Omit`,
+  `Required`, `Readonly`, `A & B`, a union of classes, and `A | undefined` or `A | null` where the nearest
+  `tsconfig.json`, with what it extends, turns `strictNullChecks` on, and no `tsconfig.app.json` or
+  `tsconfig.build.json` on the way there says otherwise.
+
+It reports where no pipe stands at all: a websocket handler without `@UsePipes`, a handler without a pipe in an
+application that puts `ValidationPipe` on single handlers, the `NestFactory.create` or
+`NestFactory.createMicroservice` call of an application that names no pipe and imports nothing that may bring one, and
+each `connectMicroservice` call whose messages take over no pipe, or only one registered after it. A list is reported
+for `ParseArrayPipe` also where no pipe stands.
+
+A websocket handler is reported only when the `@nestjs/websockets` installed for its file is below 12, from which the
+pipes of the application reach gateways (`nestjs/global-pipes-skip-gateways` in the table of library behaviours). No
+missing pipe is reported where a file of the application calls class-validator, which may be for whatever class a
+handler takes, nor anywhere when a file that may create an application cannot be parsed. A pipe registered after
+`connectMicroservice` is reported only when `useGlobalPipes` is written once. Each finding carries `data.subject`, the place it is recognised by:
+`Order.lines`, `OrdersController.create.0`, `application` or `messages`.
+
+### Which application a handler belongs to (`engine/src/typescript/nest/`)
+
+The module graph is a fact of its own, so that other rules can use it. `applications` reads the calls that create an
+application or connect a microservice, and `modules::members` follows the root module through `imports` (also
+`forwardRef`, `X.forRoot()` and `{ module: X }`, by the class `X`) to the classes named as `controllers` and `providers` and those they
+extend. It does not read what a call adds while the application runs.
+
+An application serves when the file that creates it calls `listen` or `startAllMicroservices`, or exports `handler`.
+The only application, or the only one that serves, has the settings and pipes of every listed file. Each of several
+serving applications has those of the listed files it imports. An application takes the handlers that its modules name,
+because NestJS serves no other. If the only serving application's modules cannot be read, it takes every handler that no
+other creating call names. They cannot be read when the root module or a module of the project on the way is not found,
+the settings of `@Module` or one of its lists hold something computed, or a call or an object builds a module of a
+class of the project. A module from a
+package, such as `ConfigModule.forRoot()`, says nothing about the project's handlers. A handler that no application
+names is judged by the settings of all pipes together and is never reported as without a pipe.
+
+It stays silent for:
+
+- a field with a decorator it does not know, such as one of the project's own, or with `@Transform`, `@IsString` or
+  another rule for a single value;
+- a field without any rule when a pipe has `whitelist`, or settings from a package or read at start-up, because the
+  pipe may drop that field, and a field without `@Expose` under `excludeExtraneousValues`. It does not look inside such
+  a field;
+- a parameter, handler or controller with another pipe, a parameter with a second decorator or with an argument that is
+  no text, object or function, and, on a handler whose decorators (or the files that declare them) name a pipe or whose
+  controller extends a class it cannot read, every finding about the parameter itself;
+- a class that takes fields from something it cannot read (a mixin, a package, a list of keys in a constant) or that has
+  a class decorator other than those of NestJS, class-validator and class-transformer;
+- a nested class that is stored (`@Entity`, `@Schema`, `@ObjectType` and similar), that is handed to a call or named in
+  a file calling class-validator itself, or whose required fields include `id`, `_id` or `uuid` and another one with a
+  rule, because it may stand for a stored object sent by its key;
+- rules on a GraphQL input that only repeat the type in the schema, such as `@IsString`;
+- a `connectMicroservice` call whose settings are not written out, or with a pipe set on its result.
+
+A project's own pipe that calls class-validator counts as `forbidUnknownValues`. Tests, `e2e` folders and declaration
+files are not read; `example` folders and JavaScript files count only for what they say about pipes. It does not see
+`@GrpcMethod` handlers, generic base controllers, type aliases, `export type` in an index file, `Record`, `Map` and
+`Set` fields, fields that hold a union, and classes of installed packages.
+
+## Engine leftover work (`engine/src/typescript/rules/starts/`)
+
+What a TypeScript or JavaScript call leaves running when it returns, on the compiler's trees. A rule asks
+`starts::at` about a call or `starts::left_running` about a function and gets starts: `via` (`promise`, `callback`,
+`timer`, `listener`), `waited` (a field or a timer's handle keeps it), the `task` that runs apart, the `site` and the
+call `path`. A function that returns or passes on a promise leaves it to whoever holds it. Of several
+implementations only the kinds of start every one of them makes count.
+
+`typescript-lint --rules _LeftoverWork` lists every start; no run includes it unless named. The optional setting
+`_LeftoverWork.tests=<listing>` names the test sources, whose classes are not taken as implementations; without
+it a file is a test source when its path says so. `evals/rule-proof/leftover-async-work-typescript/oracle.mts`
+(`node oracle.mts <project> <engine> <tsc>`) compares the direct starts with `no-floating-promises`.
+
+Known limits:
+
+- A promise is a value of the built-in `Promise`, also inside a union, an intersection or a type parameter. Other
+  thenables, a subclass or a `then` chain that returns one are not starts.
+- A local assigned after its declaration and never read is taken as handed on.
+- `new` follows only a constructor the named class writes: not an inherited one, `super()` or field initializers.
+- Generator bodies, getters, tagged templates and overrides of a method the named class has are not followed.
+- Callbacks of array iteration are read as part of the caller; what a timer's or listener's task leaves running is
+  not added to the caller. A method named like a runner (`map`, `request`, `using`) is taken to run its callback.
+- Unreachable code is read like any other, and `off` does not remove a listener.
+- A path longer than 8 calls keeps its first 7 and its last.

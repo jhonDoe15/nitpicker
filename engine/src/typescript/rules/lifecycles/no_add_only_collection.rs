@@ -1,13 +1,16 @@
 use super::close_scopes::{closers_of, function_name, is_function, name_of};
+use super::closed_keys::has_closed_keys;
 use super::collections::{Use, added_value, collections_of, destructured_from_this, use_kind, uses_of};
 use super::pending_values::holds_settlers;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::LazyLock;
 
-static REGISTRATION_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:init|register)|^on[A-Za-z0-9_]*Init").expect("pattern"));
+static REGISTRATION_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:init|register|define|set[Uu]p|configure|install)|^on[A-Za-z0-9_]*Init").expect("pattern"));
 static SERVICE_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(?:Service|Manager|Registry|Store|Cache|Client|Server|Gateway|Repository)$").expect("pattern"));
 
@@ -104,7 +107,8 @@ pub fn check(context: &mut Context) {
             let owned = holds_settlers(&binding, &settlers) && closers > 0;
             let aliased = container.is("ClassBody") && destructured_from_this(container, binding.name.as_deref());
             let Some(first) = adds.first() else { continue };
-            if owned || aliased || is_removed(&uses) {
+            let module = Module { scopes, path: Path::new(context.file.path), imported: false };
+            if owned || aliased || is_removed(&uses) || has_closed_keys(module, &binding) {
                 continue;
             }
             let plain = binding.name.clone().unwrap_or_else(|| "undefined".to_string());
