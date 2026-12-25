@@ -1,7 +1,8 @@
 use super::signature::Signature;
 use crate::engine::nodes::sitter::below_root;
-use crate::engine::source::{SourceFile, walk};
+use crate::engine::source::{SourceFile, parent, walk};
 use crate::java::index::settle::binary_name;
+use std::collections::HashSet;
 use std::path::Path;
 use tree_sitter::Node;
 
@@ -107,7 +108,8 @@ fn declared(file: &SourceFile, method: Node) -> Option<Declared> {
         _ => None,
     });
     let mut cursor = list.walk();
-    let inputs = list.named_children(&mut cursor).filter_map(|parameter| input(file, method, parameter)).collect();
+    let read = variables_in(file, method);
+    let inputs = list.named_children(&mut cursor).filter_map(|parameter| input(file, &read, parameter)).collect();
     Some(Declared {
         inputs,
         is_annotated: annotations(method).any(|found| !HARMLESS.contains(&annotation_name(file, found).as_str())),
@@ -120,7 +122,25 @@ fn declared(file: &SourceFile, method: Node) -> Option<Declared> {
     })
 }
 
-fn input(file: &SourceFile, method: Node, parameter: Node) -> Option<Input> {
+/// The names a body uses for variables, not those of methods or of fields of another object.
+fn variables_in<'a>(file: &'a SourceFile, method: Node) -> HashSet<&'a str> {
+    let mut found = HashSet::new();
+    if let Some(body) = method.child_by_field_name("body") {
+        walk(body, |node| {
+            let is_member = parent(node).is_some_and(|above| {
+                let named = |field: &str| above.child_by_field_name(field).is_some_and(|name| name.id() == node.id());
+                (above.kind() == "method_invocation" && named("name"))
+                    || (above.kind() == "field_access" && named("field"))
+            });
+            if node.kind() == "identifier" && !is_member {
+                found.insert(file.text_of(node));
+            }
+        });
+    }
+    found
+}
+
+fn input(file: &SourceFile, read: &HashSet<&str>, parameter: Node) -> Option<Input> {
     let name = match parameter.kind() {
         "formal_parameter" => parameter.child_by_field_name("name")?,
         "spread_parameter" => {
@@ -132,11 +152,7 @@ fn input(file: &SourceFile, method: Node, parameter: Node) -> Option<Input> {
     };
     let is_annotated = annotations(parameter).next().is_some();
     let text = file.text_of(name);
-    let mut is_named = false;
-    if let Some(body) = method.child_by_field_name("body") {
-        walk(body, |node| is_named |= node.kind() == "identifier" && file.text_of(node) == text);
-    }
-    Some(Input { name: text.to_string(), line: file.line(name), is_annotated, is_named })
+    Some(Input { name: text.to_string(), line: file.line(name), is_annotated, is_named: read.contains(text) })
 }
 
 fn last_name(file: &SourceFile, reference: Node) -> Option<String> {

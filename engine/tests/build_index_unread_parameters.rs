@@ -155,5 +155,9 @@ fn a_parameter_that_only_the_source_reads_is_left_alone() {
         ("a marked method", &[RATE, AIR, &method, USER]),
     ]);
     let commented = sea("", "/* channel */", "String");
-    assert_eq!(found(&[RATE, AIR, &commented, USER]), ["4 app.Rate#quote(int, String, String):channel"]);
+    let method = sea("void channel() {}", "channel();", "String");
+    let field = sea("SeaRate other; int channel;", "other.channel = 1;", "String");
+    for form in [commented, method, field] {
+        assert_eq!(found(&[RATE, AIR, &form, USER]), ["4 app.Rate#quote(int, String, String):channel"], "{form}");
+    }
 }
