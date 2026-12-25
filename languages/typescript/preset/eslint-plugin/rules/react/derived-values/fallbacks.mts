@@ -1,7 +1,14 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { calleeName } from '../../../test-assertions/dropped-callback/no-dropped-test-callback.mts';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import type { FunctionNode } from '../../typed/syntax-views.mts';
-import { freshValue, plainExpression, returnedExpressions } from '../stores/fresh-values.mts';
+import {
+  freshValue,
+  plainExpression,
+  returnedExpressions,
+} from '../module-values/fresh-values.mts';
+import { leafItems, chainEnd } from '../../../../../../../shared/traversal.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 const HOOK_NAME = /^use(?:$|[A-Z])/u;
 
@@ -46,15 +53,18 @@ function isFixedName(sourceCode: SourceCode, name: TSESTree.Identifier): boolean
   );
 }
 
+function keyRoot(key: TSESTree.Node): TSESTree.Node {
+  const start = plainExpression(key);
+  return chainEnd(start, (node) =>
+    node.type === AST_NODE_TYPES.MemberExpression ? plainExpression(node.object) : undefined,
+  );
+}
+
 function isChangingKey(sourceCode: SourceCode, key: TSESTree.Node): boolean {
-  const plain = plainExpression(key);
-  if (plain.type === AST_NODE_TYPES.MemberExpression) {
-    return isChangingKey(sourceCode, plain.object);
-  }
-  if (plain.type === AST_NODE_TYPES.Identifier) {
-    return !isFixedName(sourceCode, plain);
-  }
-  return !isWritten(plain);
+  const root = keyRoot(key);
+  return root.type === AST_NODE_TYPES.Identifier
+    ? !isFixedName(sourceCode, root)
+    : !isWritten(root);
 }
 
 function isGetByKey(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
@@ -69,51 +79,39 @@ function isGetByKey(sourceCode: SourceCode, call: TSESTree.CallExpression): bool
   );
 }
 
-function isKeyedMember(
-  sourceCode: SourceCode,
-  member: TSESTree.MemberExpression,
-  seen: Set<TSESTree.Node>,
-): boolean {
+function isKeyedAccess(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   return (
-    (member.computed && isChangingKey(sourceCode, member.property)) ||
-    isLookupByKey(sourceCode, member.object, seen)
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    node.computed &&
+    isChangingKey(sourceCode, node.property)
   );
 }
 
-function isLookupByKey(
-  sourceCode: SourceCode,
-  node: TSESTree.Node,
-  seen = new Set<TSESTree.Node>(),
-): boolean {
-  const plain = plainExpression(node);
-  if (seen.has(plain)) {
-    return false;
+function lookupSource(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return isKeyedAccess(sourceCode, node) ? undefined : node.object;
   }
-  seen.add(plain);
-  switch (plain.type) {
-    case AST_NODE_TYPES.MemberExpression:
-      return isKeyedMember(sourceCode, plain, seen);
-    case AST_NODE_TYPES.CallExpression:
-      return isGetByKey(sourceCode, plain);
-    case AST_NODE_TYPES.LogicalExpression:
-      return isLookupByKey(sourceCode, plain.right, seen);
-    case AST_NODE_TYPES.Identifier: {
-      const init = localValue(sourceCode, plain);
-      return init !== undefined && isLookupByKey(sourceCode, init, seen);
-    }
-    default:
-      return false;
+  if (node.type === AST_NODE_TYPES.LogicalExpression) {
+    return node.right;
   }
+  return node.type === AST_NODE_TYPES.Identifier ? localValue(sourceCode, node) : undefined;
 }
 
-function calledName(callee: TSESTree.Node): string {
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return callee.name;
-  }
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.property.type === AST_NODE_TYPES.Identifier
-    ? callee.property.name
-    : '';
+function isLookupByKey(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const start = plainExpression(node);
+  const seen = new Set<TSESTree.Node>([start]);
+  const last = chainEnd(start, (current) => {
+    const source = lookupSource(sourceCode, current);
+    const next = source === undefined ? undefined : plainExpression(source);
+    if (next === undefined || seen.has(next)) {
+      return undefined;
+    }
+    seen.add(next);
+    return next;
+  });
+  return last.type === AST_NODE_TYPES.CallExpression
+    ? isGetByKey(sourceCode, last)
+    : isKeyedAccess(sourceCode, last);
 }
 
 function declaredValue(sourceCode: SourceCode, name: TSESTree.Identifier): TSESTree.Node[] {
@@ -125,28 +123,23 @@ function declaredValue(sourceCode: SourceCode, name: TSESTree.Identifier): TSEST
 }
 
 function operands(node: TSESTree.Node): TSESTree.Node[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.LogicalExpression:
-    case AST_NODE_TYPES.BinaryExpression:
-      return [node.left, node.right];
-    case AST_NODE_TYPES.UnaryExpression:
-      return [node.argument];
-    default:
-      return [];
+  if (
+    node.type === AST_NODE_TYPES.LogicalExpression ||
+    node.type === AST_NODE_TYPES.BinaryExpression
+  ) {
+    return [node.left, node.right];
   }
+  return node.type === AST_NODE_TYPES.UnaryExpression ? [node.argument] : [];
 }
 
 function hookSources(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.MemberExpression:
-      return [node.object];
-    case AST_NODE_TYPES.CallExpression:
-      return node.callee.type === AST_NODE_TYPES.MemberExpression ? [node.callee.object] : [];
-    case AST_NODE_TYPES.Identifier:
-      return declaredValue(sourceCode, node);
-    default:
-      return operands(node);
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return [node.object];
   }
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return node.callee.type === AST_NODE_TYPES.MemberExpression ? [node.callee.object] : [];
+  }
+  return node.type === AST_NODE_TYPES.Identifier ? declaredValue(sourceCode, node) : operands(node);
 }
 
 function isFromHook(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -160,11 +153,11 @@ function isFromHook(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     seen.add(plain);
     if (
       plain.type === AST_NODE_TYPES.CallExpression &&
-      HOOK_NAME.test(calledName(plainExpression(plain.callee)))
+      HOOK_NAME.test(calleeName(plainExpression(plain.callee)))
     ) {
       return true;
     }
-    pending.push(...hookSources(sourceCode, plain));
+    appendAll(pending, hookSources(sourceCode, plain));
   }
   return false;
 }
@@ -173,39 +166,45 @@ function isLoadingGuard(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   return isFromHook(sourceCode, node) && !isLookupByKey(sourceCode, node);
 }
 
+type Side = { readonly node: TSESTree.Node; readonly filled: boolean };
+
+function propSides(sourceCode: SourceCode, { node, filled }: Side): Side[] | undefined {
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    const guarded = filled || isLoadingGuard(sourceCode, node.test);
+    return [node.consequent, node.alternate].map((side) => ({
+      node: plainExpression(side),
+      filled: guarded,
+    }));
+  }
+  if (node.type !== AST_NODE_TYPES.LogicalExpression || node.operator === '&&') {
+    return undefined;
+  }
+  const sides = isLoadingGuard(sourceCode, node.left) ? [node.left] : [node.left, node.right];
+  return sides.map((side) => ({ node: plainExpression(side), filled }));
+}
+
 export function propBranches(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
-  const plain = plainExpression(node);
-  if (plain.type === AST_NODE_TYPES.ConditionalExpression) {
-    const sides = [plain.consequent, plain.alternate].flatMap((side) =>
-      propBranches(sourceCode, side),
-    );
-    return isLoadingGuard(sourceCode, plain.test)
-      ? sides.filter((side) => !isEmptyLiteral(side))
-      : sides;
+  const root = { node: plainExpression(node), filled: false };
+  return leafItems<Side>(root, (side) => propSides(sourceCode, side))
+    .filter((side) => !(side.filled && isEmptyLiteral(side.node)))
+    .map((side) => side.node);
+}
+
+function selectedSides(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] | undefined {
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [node.consequent, node.alternate]
+      .filter((side) => !isEmptyLiteral(side))
+      .map((side) => plainExpression(side));
   }
-  if (plain.type !== AST_NODE_TYPES.LogicalExpression || plain.operator === '&&') {
-    return [plain];
+  if (node.type !== AST_NODE_TYPES.LogicalExpression || node.operator === '&&') {
+    return undefined;
   }
-  const fallback = isLoadingGuard(sourceCode, plain.left)
-    ? []
-    : propBranches(sourceCode, plain.right);
-  return [...propBranches(sourceCode, plain.left), ...fallback];
+  const sides = isLookupByKey(sourceCode, node.left) ? [node.left, node.right] : [node.left];
+  return sides.map((side) => plainExpression(side));
 }
 
 function selectedBranches(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
-  const plain = plainExpression(node);
-  if (plain.type === AST_NODE_TYPES.ConditionalExpression) {
-    return [plain.consequent, plain.alternate]
-      .filter((side) => !isEmptyLiteral(side))
-      .flatMap((side) => selectedBranches(sourceCode, side));
-  }
-  if (plain.type !== AST_NODE_TYPES.LogicalExpression || plain.operator === '&&') {
-    return [plain];
-  }
-  const fallback = isLookupByKey(sourceCode, plain.left)
-    ? selectedBranches(sourceCode, plain.right)
-    : [];
-  return [...selectedBranches(sourceCode, plain.left), ...fallback];
+  return leafItems(plainExpression(node), (side) => selectedSides(sourceCode, side));
 }
 
 export function freshStored(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {

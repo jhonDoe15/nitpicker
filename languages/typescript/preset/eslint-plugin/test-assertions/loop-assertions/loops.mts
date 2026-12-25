@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, nameOf } from '../../rules/typed/node-views.mts';
 import { isCallLike } from '../unowned-async/node-facts/node-facts.mts';
 import { propertyName } from '../unowned-async/nodes.mts';
+import { firstDeclarator } from '../../rules/typed/syntax-views.mts';
 
 export type Construct = {
   readonly node: TSESTree.Node;
@@ -115,12 +116,6 @@ function literalNumber(node: Initial | TSESTree.Node | undefined): number | unde
   return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'number'
     ? node.value
     : undefined;
-}
-
-function firstDeclarator(
-  init: TSESTree.ForStatement['init'],
-): TSESTree.VariableDeclarator | undefined {
-  return init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
 }
 
 function holdsAtStart(init: Initial, { operator, right }: TSESTree.BinaryExpression): boolean {
