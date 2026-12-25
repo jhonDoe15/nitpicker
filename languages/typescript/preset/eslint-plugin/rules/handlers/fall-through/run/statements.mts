@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isLoop, type Loop } from '../../../decided/statement-flow.mts';
 import { shownText, writtenIn } from '../file-view.mts';
-import { caseEntries, intoHandler } from './assume.mts';
+import { caseEntries, intoCaught } from './assume.mts';
 import {
   afterLabel,
   caughtJumps,
@@ -64,7 +64,7 @@ function runTry(run: Run, statement: TSESTree.TryStatement, states: States): Flo
   const caught =
     handler === null
       ? NOWHERE
-      : quietly(run, handler.body, intoHandler(run.file, statement, states));
+      : quietly(run, handler.body, intoCaught(run.file, statement, states));
   return runFinally(run, statement, either(tried, caught));
 }
 

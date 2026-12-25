@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { inside, syntaxChildren } from '../../../decided/syntax.mts';
 import { enclosingFunction, isFunction } from '../../../typed/syntax-views.mts';
 import { isAnyAnswer, settledPlace, type Answer } from '../answers/answers.mts';
+import { continuationOwner } from '../answers/continuation.mts';
 import { onlyCloses } from '../answers/response.mts';
 import { verdictOf } from '../conditions.mts';
 import {
@@ -48,13 +49,30 @@ function chosenOf({ file, state }: Look, node: TSESTree.Node): readonly TSESTree
   return isDone ? [node.left] : [node.left, node.right];
 }
 
+function endsStep({ file, answer, state }: Look, call: TSESTree.CallExpression): boolean {
+  const { callee } = call;
+  const [error, ...others] = call.arguments;
+  return (
+    answer.channel === 'response' &&
+    callee.type === AST_NODE_TYPES.Identifier &&
+    callee.name !== 'next' &&
+    continuationOwner(file, callee) !== undefined &&
+    error?.type === AST_NODE_TYPES.Identifier &&
+    others.length === 0 &&
+    verdictOf(file, error, state) === 'fails'
+  );
+}
+
 export function answersAgain(look: Look, node: TSESTree.Node): boolean {
   if (isFunction(node)) {
     return false;
   }
   return (
     (isAnyAnswer(look.file, node) &&
-      !(node.type === AST_NODE_TYPES.CallExpression && onlyCloses(look.file, node))) ||
+      !(
+        node.type === AST_NODE_TYPES.CallExpression &&
+        (onlyCloses(look.file, node) || endsStep(look, node))
+      )) ||
     chosenOf(look, node).some((child) => answersAgain(look, child))
   );
 }
@@ -116,6 +134,9 @@ function callWorks(look: Look, call: TSESTree.CallExpression): boolean {
     return answer.channel === 'rejection'
       ? given.some((argument) => throwsOnMissing(look, argument))
       : given.some((argument) => hasWork(look, argument));
+  }
+  if (endsStep(look, call)) {
+    return false;
   }
   if (isQuiet(file, call)) {
     return given.some(awaits);

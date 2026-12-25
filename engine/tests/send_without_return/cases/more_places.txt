@@ -206,7 +206,7 @@ stream._destroy = function (err, callback) {
     callback(error);
   });
   socket.once('close', () => {
-    if (!called) callback(err); //~ if callback()
+    if (!called) callback(err);
     saveClosed(stream);
   });
 };

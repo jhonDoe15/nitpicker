@@ -1,8 +1,10 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
+import { isLoop } from '../../../decided/statement-flow.mts';
+import { ancestorsOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import { enclosingFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
 import {
   definitionOf,
+  enclosingStatement,
   isNullish,
   namedMember,
   parameterOf,
@@ -52,7 +54,11 @@ export function continuationOwner(file: File, node: TSESTree.Identifier): Functi
     return undefined;
   }
   const place = parameterPlace(file, node);
-  return place !== undefined && place.index === place.fn.params.length - 1 ? place.fn : undefined;
+  if (place === undefined || place.index !== place.fn.params.length - 1) {
+    return undefined;
+  }
+  const isGivingBack = node.name === 'done' && isIdentifierNamed(place.fn.params.at(-2), 'client');
+  return isGivingBack ? undefined : place.fn;
 }
 
 export function isErrorName(name: string | undefined): boolean {
@@ -103,6 +109,39 @@ function goesOnLater(call: TSESTree.CallExpression, name: string, fn: FunctionNo
   return isWaitedFor || enclosingFunction(call) !== fn || isKept(fn, name);
 }
 
+function leaves(statement: TSESTree.Node): boolean {
+  const { parent } = statement;
+  const siblings: readonly TSESTree.Node[] =
+    parent?.type === AST_NODE_TYPES.BlockStatement ? parent.body : [];
+  const next = siblings[siblings.indexOf(statement) + 1]?.type;
+  return (
+    statement.type === AST_NODE_TYPES.ReturnStatement ||
+    (siblings.length > 0 &&
+      (next === AST_NODE_TYPES.ReturnStatement || next === AST_NODE_TYPES.BreakStatement))
+  );
+}
+
+function isInLoop(call: TSESTree.Node, fn: FunctionNode): boolean {
+  const around = ancestorsOf(call);
+  return around.slice(0, around.indexOf(fn)).some((parent) => isLoop(parent));
+}
+
+function isCalledOften(file: File, fn: FunctionNode, name: string): boolean {
+  return subtree(fn).some((call) => {
+    if (
+      call.type !== AST_NODE_TYPES.CallExpression ||
+      !isIdentifierNamed(call.callee, name) ||
+      enclosingFunction(call) !== fn
+    ) {
+      return false;
+    }
+    const [first] = call.arguments;
+    const statement = enclosingStatement(call);
+    const isPassedOn = first !== undefined && isError(file, first);
+    return !isPassedOn && isInLoop(call, fn) && !(statement !== undefined && leaves(statement));
+  });
+}
+
 export function continuationWeight(
   file: File,
   call: TSESTree.CallExpression,
@@ -116,6 +155,10 @@ export function continuationWeight(
   if (first !== undefined && isError(file, first)) {
     return 'refusal';
   }
-  const isPlainStep = STEPS.has(callee.name) || first === undefined || isPlain(first);
+  const isStep = STEPS.has(callee.name);
+  if (!isStep && isCalledOften(file, fn, callee.name)) {
+    return undefined;
+  }
+  const isPlainStep = isStep || first === undefined || isPlain(first);
   return isPlainStep && !goesOnLater(call, callee.name, fn) ? 'plain' : undefined;
 }

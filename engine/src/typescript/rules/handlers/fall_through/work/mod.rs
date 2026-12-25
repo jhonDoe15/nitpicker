@@ -2,7 +2,7 @@
 mod quiet;
 
 use super::File;
-use super::answers::{Answer, Channel, is_any_answer, response, settles};
+use super::answers::{Answer, Channel, continuation, is_any_answer, response, settles};
 use super::conditions::{Conditions, bare, plain_text};
 use super::run::state::State;
 use crate::typescript::rules::handlers::walk::{any_inside, is_function, named_member};
@@ -54,7 +54,7 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
         if is_function(node) {
             return false;
         }
-        (is_any_answer(self.file, node) && !response::only_closes(self.file, node))
+        (is_any_answer(self.file, node) && !response::only_closes(self.file, node) && !self.ends_the_step(node))
             || self.any_chosen(node, &|child| self.answers(child))
     }
 
@@ -97,6 +97,9 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
                 _ => self.any_argument_works(call),
             };
         }
+        if self.ends_the_step(call) {
+            return false;
+        }
         if quiet::is_quiet(self.file, call) {
             return call.nodes("arguments").into_iter().any(awaits);
         }
@@ -105,6 +108,18 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
             return self.any_argument_works(call) || object.is_some_and(|object| self.has_work(object));
         }
         true
+    }
+
+    /// `done(error)` without an error after a sent response: it ends a step of a list of tasks, not the request.
+    fn ends_the_step(&self, call: Node<'s>) -> bool {
+        let given = call.nodes("arguments");
+        self.answer.channel == Channel::Response
+            && call.is("CallExpression")
+            && call.node("callee").is_some_and(|callee| {
+                callee.name().as_deref() != Some("next") && continuation::owner(self.file, callee).is_some()
+            })
+            && matches!(given.as_slice(), [error] if error.is("Identifier")
+                && Conditions { file: self.file }.verdict(*error, self.state) == Some(false))
     }
 
     fn is_absent(&self, node: Node<'s>) -> bool {

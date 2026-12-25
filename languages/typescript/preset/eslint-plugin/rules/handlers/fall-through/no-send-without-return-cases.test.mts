@@ -17,6 +17,7 @@ const CASE_FILES = [
   'more_places',
   'conditions',
   'statements',
+  'real_places',
 ];
 const MARK = ' //~ ';
 

@@ -6,7 +6,7 @@ import { ancestorsOf, depthFirst, nameOf, type SourceCode } from '../../typed/no
 import { enclosingFunction, isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
-const RESPONSES = new Set<string>(['res', 'response', 'reply']);
+export const RESPONSES = new Set<string>(['res', 'response', 'reply']);
 const WRAPPERS = new Set<string>([
   AST_NODE_TYPES.TSAsExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,
@@ -102,6 +102,13 @@ export function parameterOf(file: File, node: TSESTree.Node): FunctionNode | und
 
 export function calledBy(fn: TSESTree.Node): TSESTree.Expression | undefined {
   return fn.parent?.type === AST_NODE_TYPES.CallExpression ? fn.parent.callee : undefined;
+}
+
+export function isCaught(file: File, node: TSESTree.Node): boolean {
+  const fn = parameterOf(file, node);
+  return fn === undefined
+    ? definitionOf(file, node)?.type === DefinitionType.CatchClause
+    : namedMember(calledBy(fn)) === 'catch';
 }
 
 export function isResponse(file: File, node: TSESTree.Node): boolean {

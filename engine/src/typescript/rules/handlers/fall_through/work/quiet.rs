@@ -11,6 +11,17 @@ const METRICS: [&str; 3] = ["inc", "dec", "observe"];
 const METRIC_OBJECTS: [&str; 3] = ["metrics", "statsd", "telemetry"];
 const CLEAN_UPS: [&str; 8] =
     ["release", "close", "end", "off", "removeListener", "removeEventListener", "$disconnect", "endSession"];
+const CLEAN_UP_NAMES: [&str; 9] = [
+    "cleanup",
+    "clean_up",
+    "teardown",
+    "dispose",
+    "release",
+    "releaselock",
+    "releaseconnection",
+    "releaseclient",
+    "unlock",
+];
 const TIMER_ENDS: [&str; 3] = ["clearTimeout", "clearInterval", "clearImmediate"];
 const DROPPED: [&str; 7] = ["req", "res", "conn", "request", "response", "socket", "stream"];
 const REMOVERS: [&str; 5] = ["unlink", "unlinkSync", "rm", "rmSync", "remove"];
@@ -37,6 +48,10 @@ fn objects(callee: Node) -> Vec<String> {
 fn is_logging(callee: Node) -> bool {
     let bare_name = callee.name().filter(|_| callee.is("Identifier")).map(|name| name.into_owned());
     bare_name.into_iter().chain(objects(callee)).any(|name| LOGGERS.contains(&name.as_str()))
+}
+
+fn is_clean_up(name: &str) -> bool {
+    CLEAN_UP_NAMES.contains(&name.to_ascii_lowercase().as_str())
 }
 
 fn drops_connection(objects: &[String]) -> bool {
@@ -80,7 +95,7 @@ pub fn is_quiet<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
     let Some(method) = named_member(callee) else {
         let name = callee.name().filter(|_| callee.is("Identifier")).unwrap_or_default();
         let removes = REMOVERS.contains(&name.as_ref()) && first.is_some_and(|path| is_upload(file, path));
-        return TIMER_ENDS.contains(&name.as_ref()) || removes;
+        return TIMER_ENDS.contains(&name.as_ref()) || is_clean_up(&name) || removes;
     };
     if response::sent_by(file, call, true).is_some() {
         return response::only_closes(file, call);
@@ -88,7 +103,9 @@ pub fn is_quiet<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
     let objects = objects(callee);
     METRICS.contains(&method.as_str())
         || objects.iter().any(|name| METRIC_OBJECTS.contains(&name.as_str()))
+        || method == "log"
         || CLEAN_UPS.contains(&method.as_str())
+        || is_clean_up(&method)
         || (method == "destroy" && drops_connection(&objects))
         || (REMOVERS.contains(&method.as_str()) && first.is_some_and(|path| is_upload(file, path)))
 }

@@ -52,6 +52,20 @@ pub fn only_closes<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
             .is_some_and(|object| file.is_response(bare(object)))
 }
 
+const BEGINNINGS: [&str; 3] = ["writeHead", "write", "flushHeaders"];
+
+/// Whether the expression works on the response itself: `res.status(500)`, `res.write(..)`.
+pub fn prepares<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> bool {
+    let object = call_of(expression).and_then(|call| call.node("callee")?.node("object").map(bare));
+    chain_of(object, chained_object).last().is_some_and(|root| file.is_response(*root))
+}
+
+/// Whether the expression sends the first part of the response: `res.writeHead(..)`, `res.write(..)`.
+pub fn begins<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> bool {
+    let name = call_of(expression).and_then(method);
+    name.is_some_and(|name| BEGINNINGS.contains(&name.as_str())) && prepares(file, expression)
+}
+
 fn status_weight(file: &File, status: Node) -> Weight {
     let shown = plain_text(file.text, bare(status));
     if status.is("Literal") {

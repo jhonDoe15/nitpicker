@@ -1,8 +1,9 @@
 //! The ways through loops, `switch` and labels, and what a condition tells the way that passes it.
+use super::super::File;
 use super::super::answers::continuation::is_error_name;
-use super::super::conditions::plain_text;
+use super::super::conditions::{bare, is_open_check, plain_text};
 use super::super::work;
-use super::state::{State, settled};
+use super::state::{Stage, State, settled};
 use super::{Flow, Jump, Run};
 use crate::typescript::rules::handlers::walk::named_member;
 use crate::typescript::rules::support::scope::DefKind;
@@ -25,12 +26,25 @@ fn pattern_names(pattern: Node) -> Vec<Node> {
     pattern.subtree().filter(bound).collect()
 }
 
+/// Whether the condition itself says that the response is gone: `res.headersSent`.
+fn says_answered(file: &File, test: Node, holds: bool) -> bool {
+    let test = bare(test);
+    match test.node("argument").filter(|_| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"))
+    {
+        Some(inner) => says_answered(file, inner, !holds),
+        None => holds && is_open_check(file, test),
+    }
+}
+
 impl<'s> Run<'_, '_, 's> {
     /// The state of a way for which the condition held or failed.
     pub fn assume(&self, test: Node<'s>, holds: bool, state: &State) -> State {
         let conditions = self.conditions();
         let mut after = state.clone();
         after.learn(conditions.fact(test, holds, state));
+        if after.stage == Stage::Open && says_answered(self.file, test, holds) {
+            after.stage = Stage::Answered;
+        }
         let nodes = std::iter::once(test).chain(test.subtree());
         for error in nodes.filter(|node| node.is("Identifier") && node.name().is_some_and(|name| is_error_name(&name)))
         {

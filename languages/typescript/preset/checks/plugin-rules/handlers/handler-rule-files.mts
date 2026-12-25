@@ -5,6 +5,7 @@ export const HANDLER_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/answers.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/continuation.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/options.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/response.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/branches.mjs',
   'languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mjs',

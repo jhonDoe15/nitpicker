@@ -3,10 +3,11 @@
 mod answers;
 mod branches;
 mod conditions;
+mod flags;
 mod run;
 mod work;
 
-use super::walk::{enclosing_function, first_def, is_function};
+use super::walk::{enclosing_function, first_def, is_function, named_member};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -58,8 +59,20 @@ impl<'s> File<'_, '_, 's> {
             return false;
         }
         let call = |function: Node<'s>| function.parent().filter(|parent| parent.is("CallExpression"))?.node("callee");
-        self.parameter_of(node)
-            .is_some_and(|function| call(function).and_then(super::walk::named_member).as_deref() != Some("then"))
+        self.parameter_of(node).is_some_and(|function| call(function).and_then(named_member).as_deref() != Some("then"))
+    }
+
+    /// Whether the name holds what a `catch` or a `.catch(..)` callback caught.
+    pub fn is_caught(&self, node: Node<'s>) -> bool {
+        let caught = self.definition(node).filter(|_| node.is("Identifier"));
+        caught.is_some_and(|definition| match definition.kind {
+            DefKind::CatchClause => true,
+            DefKind::Parameter => {
+                let call = definition.node.parent().filter(|parent| parent.is("CallExpression"));
+                call.and_then(|call| call.node("callee")).and_then(named_member).as_deref() == Some("catch")
+            }
+            _ => false,
+        })
     }
 
     pub fn function_around(&self, node: Node<'s>) -> Option<Node<'s>> {
@@ -177,10 +190,15 @@ fn is_meant_for_others(file: &File, answer: &Answer, branch: Branch, met: &Met) 
         Weight::Success => !met.answers_again,
         Weight::Plain => !met.answers_again && met.keeps_an_answer_away,
     };
-    if met.works.is_empty() || on_purpose {
+    let is_optional = || {
+        !met.answers_again
+            && (flags::is_too_late_check(file, branch, answer) || flags::stays_in_failure(branch, answer, &met.works))
+    };
+    if met.works.is_empty() || on_purpose || is_optional() {
         return false;
     }
     let mut all = Run::new(file, answer, branch);
+    all.begun_counts = !met.answers_again;
     let function = file.function_around(branch.node);
     let body = function.and_then(|function| function.node("body")).filter(|body| body.is("BlockStatement"));
     let Some(body) = body else { return false };

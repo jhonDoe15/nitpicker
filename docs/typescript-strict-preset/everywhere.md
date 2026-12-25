@@ -2250,9 +2250,12 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   Work is a call, an `await`, or a write that outlives the function, and it counts only when a run without an answer
   reaches it too. Not reported: logging, metrics, timers and clean-up after the answer; code in a `catch` or `finally`
   met later; code that a condition known from the branch rules out; work after an answer that every run gives; a check
-  whether the answer is still open (`res.headersSent`, or a flag that is switched next to the answer); and a success
-  answer (`202`) with work and no second answer after it. In a function with too many ways
-  to follow, the later branches are left alone. Allowed forms: `return res.status(400).json(...)`, `return next()`, a `return;` after the call, an `else` around
+  whether the answer is still open (`res.headersSent`, `ctx.response.sent`, or a flag that is switched next to the
+  answer); and a success answer (`202`) with work and no second answer after it. When no second answer follows, these are
+  not reported either: a flag that a listener switches once it is too late to answer (`if (!connected) reject(error)`), a
+  setting that only decides whether a failure is passed on (`if (options.throwError) done(error)` inside `if (error)`),
+  and an other run that has already begun its response with `writeHead` or `write`. In a function with too many ways to
+  follow, the later branches are left alone. Allowed forms: `return res.status(400).json(...)`, `return next()`, a `return;` after the call, an `else` around
   the rest, or a check of the result of the awaited `.catch(...)`.
 - `nitpicker/no-error-response-without-status` (production files): a `catch` block of a request handler that answers
   with an error body and no status, so the failure is sent as `200 OK`: the caller's `response.ok` is true, a scheduler

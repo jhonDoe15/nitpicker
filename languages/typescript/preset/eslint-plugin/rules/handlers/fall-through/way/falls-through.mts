@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { enclosingFunction, isFunction } from '../../../typed/syntax-views.mts';
 import { answerOf, type Answer } from '../answers/answers.mts';
+import { isOptional } from '../answers/options.mts';
 import { awaitedCatch, awaitedTarget, type Branch, type Kind } from '../branches.mts';
 import { heldFact } from '../conditions.mts';
 import { bare, isNullish, shownText, type File } from '../file-view.mts';
@@ -56,7 +57,11 @@ function isMeantForOthers({ file, answer, branch, met, scope }: Run): boolean {
   ) {
     return false;
   }
+  if (!met.answersAgain && isOptional(file, { branch, answer }, met.works)) {
+    return false;
+  }
   const all = newRun(file, answer, branch);
+  all.isBegunEnough = !met.answersAgain;
   runList(all, scope.body, [START]);
   return stepsOf(all) < MOST_STEPS && [...met.works].some((statement) => all.open.has(statement));
 }

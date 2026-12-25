@@ -34,6 +34,8 @@ const CLEAN_UPS = new Set([
   '$disconnect',
   'endSession',
 ]);
+const CLEAN_UP =
+  /^(?:cleanup|clean_up|teardown|dispose|release|releaselock|releaseconnection|releaseclient|unlock)$/iu;
 const TIMER_ENDS = new Set<string | undefined>(['clearTimeout', 'clearInterval', 'clearImmediate']);
 const DROPPED = /^(?:req|res|conn)$|(?:request|response|socket|stream|connection)$/u;
 const REMOVERS = new Set<string | undefined>(['unlink', 'unlinkSync', 'rm', 'rmSync', 'remove']);
@@ -98,6 +100,7 @@ function isQuietFunction(
   return (
     LOGGERS.has(name) ||
     TIMER_ENDS.has(name) ||
+    CLEAN_UP.test(name ?? '') ||
     (REMOVERS.has(name) && isUpload(file, call.arguments[0]))
   );
 }
@@ -109,7 +112,9 @@ function isQuietMethod(
 ): boolean {
   return (
     METRICS.has(method) ||
+    method === 'log' ||
     CLEAN_UPS.has(method) ||
+    CLEAN_UP.test(method) ||
     objects.some((name) => METRIC_OBJECTS.has(name)) ||
     (method === 'destroy' && objects.slice(0, 1).some((name) => DROPPED.test(name))) ||
     (REMOVERS.has(method) && isUpload(file, call.arguments[0]))

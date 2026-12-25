@@ -66,6 +66,10 @@ export function forget(state: State, written: ReadonlySet<string>): State {
   };
 }
 
+export function handed(states: readonly State[]): readonly State[] {
+  return states.map((state) => (state.stage === 'open' ? { ...state, stage: 'handed' } : state));
+}
+
 function markOf(state: State): string {
   const facts = state.facts.map(({ id }) => id).toSorted();
   return [state.stage, ...facts, '', ...[...state.missing].toSorted()].join('\n');

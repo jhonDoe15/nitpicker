@@ -1,0 +1,463 @@
+=== a_listener_that_ends_the_wait
+const connect = (socket) =>
+  new Promise((resolve, reject) => {
+    let welcomed = false;
+    socket.on('message', () => {
+      welcomed = true;
+      resolve();
+    });
+    socket.on('close', (event) => {
+      if (!welcomed) {
+        reject(new Error('Refused'));
+      }
+      connectionLost(event.code);
+    });
+  });
+
+=== a_first_message_that_never_came
+const readTask = (input) =>
+  new Promise((resolve, reject) => {
+    let first = true;
+    input.on('line', () => {
+      first = false;
+    });
+    input.on('end', () => {
+      if (input.ended && first) reject(new Error('No task'));
+      stopRun('ended');
+    });
+  });
+
+=== a_client_that_left_early
+app.post('/chat', async (req, res) => {
+  let clientGone = false;
+  req.on('close', () => {
+    clientGone = true;
+  });
+  const usage = await streamChat(req.body, res.locals.model);
+  if (!clientGone) {
+    res.end(usage.text);
+  }
+  reportUsage(usage);
+});
+
+=== a_member_that_a_listener_switches
+class Client {
+  open() {
+    return new Promise((resolve, reject) => {
+      this.socket.on('open', () => {
+        this.isConnected = true;
+        resolve();
+      });
+      this.socket.on('error', (error) => {
+        if (!this.isConnected) {
+          reject(error);
+        }
+        this.showError(error);
+      });
+    });
+  }
+}
+
+=== a_member_that_says_the_object_is_gone
+class Client {
+  open() {
+    return new Promise((resolve, reject) => {
+      if (this.isDestroyed) {
+        reject(new Error('Destroyed')); //~ promise reject()
+      }
+      this.connect(resolve);
+    });
+  }
+  destroy() {
+    this.isDestroyed = false;
+  }
+}
+
+=== a_flag_that_a_loop_switches
+app.get('/search', async (req, res) => {
+  let found = false;
+  rows.forEach((row) => {
+    if (row.name === req.query.name) {
+      found = true;
+    }
+  });
+  if (!found) {
+    res.status(404).json({ error: 'Not found' }); //~ if res response
+  }
+  await saveSearch(req.query.name);
+});
+
+=== a_flag_with_the_value_a_listener_gives
+app.post('/orders', async (req, res) => {
+  let failed = false;
+  req.on('error', () => {
+    failed = true;
+  });
+  await readBody(req);
+  if (failed) {
+    res.status(400).json({ error: 'Broken body' }); //~ if res response
+  }
+  await saveOrder(req.body);
+});
+
+=== a_listener_flag_before_a_second_answer
+app.get('/rows', (req, res) => {
+  let found = false;
+  const rows = openRows(req.query);
+  rows.on('data', () => {
+    found = true;
+  });
+  rows.on('end', () => {
+    if (!found) {
+      res.status(404).json({ error: 'Not found' }); //~ if res response
+    }
+    res.json({ done: true });
+  });
+});
+
+=== a_flag_of_the_whole_module
+let ready = false;
+startUp().then(() => {
+  ready = true;
+});
+app.post('/orders', async (req, res) => {
+  if (!ready) {
+    res.status(503).json({ error: 'Starting' }); //~ if res response
+  }
+  await saveOrder(req.body);
+});
+
+=== a_flag_in_the_other_arm
+app.post('/chat', async (req, res) => {
+  let clientGone = false;
+  req.on('close', () => {
+    clientGone = true;
+  });
+  const usage = await readChat(req.body);
+  if (clientGone) {
+    markLost(usage);
+  } else {
+    res.status(400).end(usage.text); //~ if res response
+  }
+  reportUsage(usage);
+});
+
+=== a_lock_that_is_released
+app.get('/file', (req, res) => {
+  store.download(res, req.query.path, (err) => {
+    if (err) {
+      res.status(503).send(err.message);
+    }
+    releaseLock();
+  });
+});
+
+=== a_clean_up_of_its_own
+const pickFile = (input) =>
+  new Promise((resolve, reject) => {
+    if (input.files.length === 0) {
+      reject(new Error('Nothing picked'));
+    }
+    input.cleanUp();
+  });
+
+=== a_log_of_another_object
+app.use((req, res, next) => {
+  if (req.body) {
+    if (req.is('json')) {
+      next();
+    } else {
+      res.status(403).send('Forbidden');
+    }
+  }
+  api.log('Checked');
+});
+
+=== a_count_that_picks_the_answer
+let count = 0;
+const server = createServer((req, res) => {
+  if (count === 0) {
+    res.end('hello');
+  }
+  if (count === 1) {
+    res.end('world');
+  }
+  count++;
+});
+
+=== a_second_try_to_answer
+app.use((error, req, res, next) => {
+  try {
+    res.status(error.status).json(error.body);
+  } catch {
+    try {
+      res.status(500).send('Internal server error');
+    } catch {}
+  }
+  queueExport(error);
+});
+
+=== a_last_part_that_may_not_arrive
+const relay = async (req, res) => {
+  try {
+    await pipeParts(req, res);
+    res.end();
+  } catch (error) {
+    try {
+      res.write('data: failed');
+      res.end();
+    } catch {
+      showLost();
+    }
+    meta.error = error.message;
+  }
+};
+
+=== a_try_that_loads_before_it_answers
+app.post('/orders', async (req, res) => {
+  if (req.body.draft) {
+    try {
+      const draft = await loadDraft(req.body.id);
+      res.status(409).json(draft); //~ if res response
+    } catch {
+      showLost();
+    }
+  }
+  await saveOrder(req.body);
+});
+
+=== a_try_with_another_call_before_the_answer
+app.post('/orders', async (req, res) => {
+  if (req.body.draft) {
+    try {
+      loadDraft(req.body.id);
+      res.status(409).json({ error: 'Draft' }); //~ if res response
+    } catch {
+      showLost();
+    }
+  }
+  await saveOrder(req.body);
+});
+
+=== the_other_branch_begins_the_response
+const perform = (task, res) => {
+  if (task.broken) {
+    res.writeHead(500);
+    res.write(task.text, () => task.socket.destroy());
+  } else {
+    res.writeHead(200);
+    res.end(task.text);
+  }
+  finishTask(task);
+};
+
+=== a_response_begun_in_one_branch_and_ended_for_both
+const show = (error, res) => {
+  if (error) {
+    res.writeHead(500);
+    res.end('Failed'); //~ if res response
+  } else {
+    res.writeHead(200);
+  }
+  res.end('Done');
+};
+
+=== a_callback_for_every_line
+exports.runMode = (text, callback) => {
+  const lines = text.split('\n');
+  for (let index = 0; index < lines.length; index++) {
+    if (index > 0) callback('\n');
+    showLine(lines[index]);
+    callback(lines[index]);
+  }
+};
+
+=== a_callback_that_ends_the_loop
+exports.readLines = (lines, callback) => {
+  for (const line of lines) {
+    if (line === 'end') {
+      callback(); //~ if callback()
+      break;
+    }
+  }
+  saveLines(lines);
+};
+
+=== a_callback_at_the_end_of_a_loop_body
+exports.readLines = (lines, callback) => {
+  for (const line of lines) {
+    if (line === 'end') callback();
+    saveLine(line);
+  }
+};
+
+=== a_context_that_knows_whether_it_was_answered
+class Application {
+  async handle(req, res) {
+    const ctx = this.contextOf(req, res);
+    if (!ctx.response.sent) {
+      if (this.notFound) {
+        await this.notFound(ctx);
+      } else {
+        res.writeHead(404);
+        res.end('Not found');
+      }
+    }
+    onFinish(res.statusCode);
+  }
+}
+
+=== a_context_without_a_response
+app.post('/orders', async (req, res) => {
+  const context = contextOf(req);
+  if (context.isBlocked) {
+    res.status(403).json({ error: 'Blocked' }); //~ if res response
+  } else {
+    await prepare(context);
+  }
+  await saveOrder(req.body);
+});
+
+=== a_step_that_ends_without_an_error
+app.post('/forgot', (req, res, next) => {
+  runSteps([
+    (done) => {
+      sendMail(req.body.email, (err) => {
+        if (!err) {
+          res.send({ message: 'Mail sent' });
+        }
+        done(err);
+      });
+    },
+  ], next);
+});
+
+=== the_next_handler_without_an_error
+app.post('/forgot', (req, res, next) => {
+  sendMail(req.body.email, (err) => {
+    if (!err) {
+      res.send({ message: 'Mail sent' }); //~ if res response
+    }
+    next(err);
+  });
+});
+
+=== an_option_to_pass_the_failure_on
+const upload = (options, done) => {
+  connection.put(options.path, (error) => {
+    if (error) {
+      if (options.throwError) done(error);
+      showStatus('Upload failed');
+      connection.end();
+      return;
+    }
+    showStatus('Uploaded');
+    done();
+  });
+};
+
+=== an_option_to_pass_a_caught_failure_on
+const upload = async (options, done) => {
+  try {
+    await connection.put(options.path);
+  } catch (error) {
+    if (options.throwError) done(error);
+    showStatus('Upload failed');
+    return;
+  }
+  done();
+};
+
+=== an_option_that_does_not_end_the_work
+const upload = (options, done) => {
+  connection.put(options.path, (error) => {
+    if (error) {
+      if (options.throwError) done(error); //~ if done()
+      showStatus('Upload failed');
+    }
+    saveUpload(options.path);
+  });
+};
+
+=== a_failure_compared_before_another_try
+const makeFolder = (path, done) => {
+  connection.mkdir(path, (error) => {
+    if (error) {
+      const parent = parentOf(path);
+      if (parent === path) {
+        done(error); //~ if done()
+      }
+      makeFolder(parent, done);
+    }
+  });
+};
+
+=== an_error_that_nothing_around_asks_for
+const check = (options, done) => {
+  const error = findError(options);
+  if (options.strict) {
+    done(error); //~ if done()
+  }
+  saveOptions(options);
+};
+
+=== a_caught_error_that_is_kept_for_later
+const push = async (files, cb) => {
+  let failure = null;
+  await uploadAll(files).catch((e) => {
+    failure = e;
+    cb(e);
+  });
+  if (failure) {
+    return;
+  }
+  await showLinks(files);
+  cb();
+};
+
+=== a_caught_error_kept_by_a_catch
+const push = async (files, cb) => {
+  let failure = null;
+  try {
+    await uploadAll(files);
+  } catch (e) {
+    failure = e;
+    cb(e);
+  }
+  if (!failure) {
+    await showLinks(files);
+  }
+};
+
+=== another_value_that_is_kept_for_later
+const push = async (files, cb) => {
+  let failure = null;
+  await uploadAll(files).catch((e) => {
+    failure = files;
+    cb(e); //~ callback cb()
+  });
+  if (failure) {
+    return;
+  }
+  await showLinks(files);
+};
+
+=== a_client_that_goes_back_to_its_pool
+const connect = (pool, report) => {
+  pool.connect((err, client, done) => {
+    if (!err) {
+      done();
+    }
+    report(err);
+  });
+};
+
+=== a_last_step_beside_another_value
+const connect = (pool, report) => {
+  pool.connect((err, row, done) => {
+    if (!row) {
+      done(err); //~ if done()
+    }
+    report(row);
+  });
+};

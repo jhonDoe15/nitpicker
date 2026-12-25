@@ -1,12 +1,57 @@
-//! The way of one answer: from the start of the function to the answer, and from the answer to the end.
-use super::state::State;
+//! The way of one answer: from the start of the function to the answer, and from the answer to the end. Also the ways
+//! through a `try`.
+use super::super::answers::tries_to_answer;
+use super::state::{Stage, State, settled};
 use super::{Exit, Flow, Run};
 use crate::typescript::rules::handlers::walk::is_function;
 use crate::typescript::rules::support::view::Node;
 
 const LOOPS: [&str; 5] = ["WhileStatement", "DoWhileStatement", "ForStatement", "ForInStatement", "ForOfStatement"];
 
+pub fn is_loop(node: Node) -> bool {
+    LOOPS.contains(&node.kind())
+}
+
 impl<'s> Run<'_, '_, 's> {
+    /// The ways into a `catch`: what the `try` was to set is missing.
+    pub fn into_handler(&self, statement: Node<'s>, states: Vec<State>) -> Vec<State> {
+        let Some(block) = statement.node("block") else { return states };
+        let written = self.file.written(block);
+        let unset = self.file.set_by(block);
+        let enter = |mut state: State| {
+            state.forget(&written);
+            state.missing.extend(unset.iter().cloned());
+            state
+        };
+        states.into_iter().map(enter).collect()
+    }
+
+    pub fn try_statement(&mut self, statement: Node<'s>, states: Vec<State>) -> Flow<'s> {
+        let mut flow = Flow::default();
+        let mut caught = self.into_handler(statement, states.clone());
+        if statement.node("block").is_some_and(|block| tries_to_answer(self.file, block)) {
+            caught.iter_mut().filter(|state| state.stage == Stage::Open).for_each(|state| state.stage = Stage::Handed);
+        }
+        let mut next = self.arm(statement.node("block"), states, &mut flow);
+        if let Some(body) = statement.node("handler").and_then(|handler| handler.node("body")) {
+            self.quiet += 1;
+            next.extend(self.arm(Some(body), caught, &mut flow));
+            self.quiet -= 1;
+        }
+        flow.next = settled(next);
+        self.finish(statement, flow)
+    }
+
+    /// Runs the `finally` of a `try`, whose work is there for every way.
+    fn finish(&mut self, statement: Node<'s>, mut flow: Flow<'s>) -> Flow<'s> {
+        let Some(finalizer) = statement.node("finalizer") else { return flow };
+        let next = std::mem::take(&mut flow.next);
+        self.quiet += 1;
+        flow.next = self.arm(Some(finalizer), next, &mut flow);
+        self.quiet -= 1;
+        flow
+    }
+
     /// What the ways that reach a statement of the function know.
     pub fn arrive(&mut self, target: Node<'s>, start: State) -> Vec<State> {
         let around = target.ancestors().take_while(|parent| !is_function(*parent) && !parent.is("Program"));

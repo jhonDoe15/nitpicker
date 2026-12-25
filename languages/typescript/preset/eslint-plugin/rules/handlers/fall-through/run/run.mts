@@ -2,13 +2,15 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../../typed/node-views.mts';
 import { enclosingFunction } from '../../../typed/syntax-views.mts';
 import { isAnyAnswer, type Answer } from '../answers/answers.mts';
+import { isPosition } from '../answers/options.mts';
+import { begins } from '../answers/response.mts';
 import type { Branch } from '../branches.mts';
 import { assignedFact, repeats, verdictOf } from '../conditions.mts';
 import { bare, shownText, subtree, writtenIn, type File } from '../file-view.mts';
 import { answersAgain, awaits, hasWork } from '../work/work.mts';
 import { assume } from './assume.mts';
 import { stagesAfter } from './stages.mts';
-import { forget, learn, settled, type State } from './state.mts';
+import { forget, handed, learn, settled, type State } from './state.mts';
 
 type States = readonly State[];
 type Assigned = { readonly target: TSESTree.Node; readonly value: TSESTree.Node | undefined };
@@ -25,6 +27,7 @@ export type Run = {
   readonly met: Met;
   readonly open: Set<TSESTree.Node>;
   isCounting: boolean;
+  isBegunEnough: boolean;
   quiet: number;
   lastAnswer: number | undefined;
 };
@@ -38,6 +41,7 @@ export function newRun(file: File, answer: Answer, branch: Branch): Run {
     met: { works: new Set(), answersAgain: false, keepsAnAnswerAway: false },
     open: new Set(),
     isCounting: false,
+    isBegunEnough: false,
     quiet: 0,
     lastAnswer: undefined,
   };
@@ -60,7 +64,7 @@ function countWork(
   at: { readonly statement: TSESTree.Node; readonly expression: TSESTree.Node },
   states: States,
 ): void {
-  if (!run.isCounting || run.quiet > 0) {
+  if (!run.isCounting || run.quiet > 0 || isPosition(run.file, run.branch, at.expression)) {
     return;
   }
   const { file, answer, met } = run;
@@ -73,11 +77,13 @@ function countWork(
   }
 }
 
-export function pass({ file }: Run, expression: TSESTree.Node, states: States): States {
+export function pass(run: Run, expression: TSESTree.Node, states: States): States {
+  const { file } = run;
   const written = writtenIn(file, expression);
-  return states.flatMap((state) =>
+  const after = states.flatMap((state) =>
     stagesAfter(file, expression, state.stage).map((stage) => forget({ ...state, stage }, written)),
   );
+  return run.isBegunEnough && begins(file, expression) ? handed(after) : after;
 }
 
 export function evaluate(

@@ -1,11 +1,10 @@
 //! The branch an answer belongs to: an arm of an `if`, a `catch`, or the callback of an awaited `.catch(..)`.
 use super::File;
-use super::answers::{Answer, Channel, answer_of};
-use super::conditions::{bare, is_open_check, plain_text};
+use super::answers::{Answer, Channel};
+use super::conditions::{bare, is_open_check};
+use super::flags::is_answered_flag;
 use crate::typescript::rules::handlers::walk::{is_function, name_of, named_member};
-use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
-use std::collections::HashSet;
 
 const ORDINARY: [&str; 3] = ["locals", "statusCode", "getHeader"];
 
@@ -29,43 +28,6 @@ enum Asks {
     Nothing,
     WhetherOpen,
     Something,
-}
-
-/// The variables that are switched right next to an answer, with the name that answers: `sent = true; done(error);`.
-fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> {
-    let mut found = HashSet::new();
-    for node in root.subtree().filter(|node| node.is("AssignmentExpression")) {
-        let is_switch =
-            node.node("right").is_some_and(|right| matches!(plain_text(file.text, right).as_str(), "true" | "false"));
-        let block =
-            node.parent().and_then(|parent| parent.parent()).filter(|block| is_switch && block.is("BlockStatement"));
-        let variable = node.node("left").filter(|left| left.is("Identifier")).and_then(|left| file.definition(left));
-        let (Some(block), Some(variable)) = (block, variable.filter(|variable| variable.kind == DefKind::Variable))
-        else {
-            continue;
-        };
-        for statement in block.nodes("body") {
-            let given = match statement.kind() {
-                "ExpressionStatement" => statement.node("expression"),
-                "ReturnStatement" => statement.node("argument"),
-                _ => None,
-            };
-            found.extend(
-                given.and_then(|given| answer_of(file, given)).map(|answer| (variable.node.index, answer.name)),
-            );
-        }
-    }
-    found
-}
-
-/// Whether the identifier is a flag that remembers that the answer was given.
-fn is_answered_flag<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &Answer) -> bool {
-    let variable = Some(node).filter(|node| node.is("Identifier")).and_then(|node| file.definition(node));
-    variable.filter(|variable| variable.kind == DefKind::Variable).is_some_and(|variable| {
-        let root = node.ancestors().last().unwrap_or(node);
-        let flags = file.memory.flags.get_or_init(|| flags(file, root));
-        flags.contains(&(variable.node.index, answer.name.clone()))
-    })
 }
 
 /// What a condition asks about the response or the callback that the branch answers with.

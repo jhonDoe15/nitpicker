@@ -1,8 +1,10 @@
 //! Answers through a continuation: `next()`, `done(error)` and callbacks that are the last parameter.
-use super::super::File;
 use super::super::conditions::is_nullish;
+use super::super::run::is_loop;
+use super::super::{File, enclosing_statement};
 use super::{Weight, parameter_place};
 use crate::typescript::rules::handlers::walk::{enclosing_function, named_member};
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -24,14 +26,17 @@ const KEEPERS: [&str; 12] = [
 ];
 const TIMERS: [&str; 5] = ["setTimeout", "setInterval", "setImmediate", "requestAnimationFrame", "queueMicrotask"];
 
-/// The function whose last parameter the identifier names, when it is named as a continuation.
+/// The function whose last parameter the identifier names, when it is named as a continuation. The `done` of
+/// `pool.connect((err, client, done) => ..)` only gives the client back.
 pub fn owner<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let name = identifier.name().filter(|_| identifier.is("Identifier"))?;
     if !STEPS.contains(&name.as_ref()) && !CALLBACKS.contains(&name.as_ref()) {
         return None;
     }
     let (function, place) = parameter_place(file, identifier)?;
-    (place + 1 == function.list("params").len()).then_some(function)
+    let params = function.nodes("params");
+    let gives_back = name == "done" && place > 0 && is_identifier(params.get(place - 1).copied(), "client");
+    (place + 1 == params.len() && !gives_back).then_some(function)
 }
 
 pub fn is_error_name(name: &str) -> bool {
@@ -76,6 +81,26 @@ fn is_kept<'s>(function: Node<'s>, name: &str) -> bool {
     function.subtree().filter(keeps).any(|call| call.nodes("arguments").into_iter().any(passes))
 }
 
+/// Whether the function calls the callback for each of many things: in a loop that goes on after the call.
+fn is_called_often<'s>(file: &File<'_, '_, 's>, function: Node<'s>, name: &str) -> bool {
+    let leaves = |statement: Node<'s>| {
+        let after = statement
+            .parent()
+            .filter(|parent| parent.is("BlockStatement"))
+            .and_then(|block| block.nodes("body").into_iter().skip_while(|sibling| *sibling != statement).nth(1));
+        statement.is("ReturnStatement")
+            || after.is_some_and(|next| next.is("ReturnStatement") || next.is("BreakStatement"))
+    };
+    function.subtree().any(|call| {
+        call.is("CallExpression")
+            && is_identifier(call.node("callee"), name)
+            && enclosing_function(call) == Some(function)
+            && !call.nodes("arguments").first().is_some_and(|first| is_error(file, *first))
+            && call.ancestors().take_while(|parent| *parent != function).any(|parent| is_loop(parent))
+            && !enclosing_statement(call).is_some_and(leaves)
+    })
+}
+
 /// How much a call of a continuation says, when it is the final answer at all.
 pub fn weight<'s>(file: &File<'_, '_, 's>, call: Node<'s>, callee: Node<'s>) -> Option<Weight> {
     let function = owner(file, callee)?;
@@ -91,6 +116,10 @@ pub fn weight<'s>(file: &File<'_, '_, 's>, call: Node<'s>, callee: Node<'s>) -> 
     if first.is_none() && is_awaited {
         return None;
     }
-    let decides = STEPS.contains(&name.as_ref()) || first.is_none_or(is_literal);
+    let is_step = STEPS.contains(&name.as_ref());
+    if !is_step && is_called_often(file, function, &name) {
+        return None;
+    }
+    let decides = is_step || first.is_none_or(is_literal);
     decides.then_some(Weight::Plain)
 }

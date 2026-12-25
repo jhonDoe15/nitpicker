@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { nameOf } from '../../../typed/node-views.mts';
 import type { FunctionNode } from '../../../typed/syntax-views.mts';
 import { isErrorName } from '../answers/continuation.mts';
+import { saysAnswered } from '../answers/flags.mts';
 import { conditionFact, matchFact, settledBy, verdictOf } from '../conditions.mts';
 import {
   calledBy,
@@ -13,7 +14,8 @@ import {
   writtenIn,
   type File,
 } from '../file-view.mts';
-import { forget, learn, opposite, type State } from './state.mts';
+import { triesToAnswer } from '../answers/answers.mts';
+import { forget, handed, learn, opposite, type State } from './state.mts';
 
 type States = readonly State[];
 type Entry = { readonly switchCase: TSESTree.SwitchCase; readonly state: State };
@@ -77,10 +79,17 @@ export function assume(
   const errors = subtree(test).flatMap((node) =>
     node.type === AST_NODE_TYPES.Identifier && isErrorName(node.name) ? [node] : [],
   );
+  const learned = learn(known.state, conditionFact(file, test, known));
+  const isGone = learned.stage === 'open' && saysAnswered(file, test, known.holds);
   return errors.reduce(
     (state, error) => withoutResults(file, state, error),
-    learn(known.state, conditionFact(file, test, known)),
+    isGone ? { ...learned, stage: 'answered' } : learned,
   );
+}
+
+export function intoCaught(file: File, statement: TSESTree.TryStatement, states: States): States {
+  const caught = intoHandler(file, statement, states);
+  return triesToAnswer(file, statement.block) ? handed(caught) : caught;
 }
 
 export function intoHandler(file: File, { block }: TSESTree.TryStatement, states: States): States {

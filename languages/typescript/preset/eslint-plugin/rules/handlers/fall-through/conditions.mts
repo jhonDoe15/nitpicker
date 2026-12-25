@@ -8,7 +8,7 @@ import { foldTerm, term, type Term } from '../../analysis/logic/term-views.mts';
 import { solveFacts } from '../../decided/facts.mts';
 import { depthFirst, isIdentifierNamed } from '../../typed/node-views.mts';
 import { isOpenCheck } from './answers/flags.mts';
-import { bare, isNullish, shownText, subtree, type File } from './file-view.mts';
+import { bare, isCaught, isNullish, shownText, subtree, type File } from './file-view.mts';
 import { factOf, isPartOf, key, not, START, type Fact, type State } from './run/state.mts';
 
 const isBooleanLiteral: (node: Term | undefined) => boolean = untypedIsBooleanLiteral;
@@ -186,7 +186,7 @@ function conditionTerm(file: File, condition: TSESTree.Node, state: State): Term
   return builtTerm(node, { file, state }) ?? atom(shownText(file, node));
 }
 
-function readsOf(file: File, root: TSESTree.Node): ReadonlySet<string> {
+export function readsOf(file: File, root: TSESTree.Node): ReadonlySet<string> {
   const reads = subtree(root).filter((node) => {
     const isRead =
       node.type === AST_NODE_TYPES.Identifier || node.type === AST_NODE_TYPES.MemberExpression;
@@ -254,7 +254,7 @@ function assignedTerm(
   if (value === undefined || isNullish(value)) {
     return not(atom(shown));
   }
-  if (VALUES.has(value.type)) {
+  if (VALUES.has(value.type) || isCaught(file, value)) {
     return atom(shown);
   }
   if (!isLiteral(value)) {

@@ -1,8 +1,9 @@
 //! What a run knows: conditions as terms of the shared solver, and which way a later condition goes for it.
-use super::File;
 use super::run::state::{Fact, State, is_part_of};
+use super::{File, RESPONSES};
 use crate::solver::Verdict;
 use crate::solver::facts::solve_facts;
+use crate::typescript::rules::handlers::walk::named_member;
 use crate::typescript::rules::logic_terms::{Term, any_node, key, logical, not};
 use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_identifier};
 use crate::typescript::rules::support::view::Node;
@@ -45,7 +46,8 @@ pub fn is_open_check(file: &File, node: Node) -> bool {
             .node("property")
             .and_then(|property| property.name())
             .is_some_and(|name| OPEN_CHECKS.contains(&name.as_ref()));
-    named && node.node("object").is_some_and(|object| file.is_response(bare(object)))
+    let is_held = |object: Node| named_member(object).is_some_and(|name| RESPONSES.contains(&name.as_str()));
+    named && node.node("object").map(bare).is_some_and(|object| file.is_response(object) || is_held(object))
 }
 
 fn literal(value: &str) -> Term {
@@ -198,7 +200,7 @@ impl<'s> Conditions<'_, '_, 's> {
     }
 
     /// The names and members the condition reads, each member as a whole.
-    fn reads(&self, node: Node<'s>) -> HashSet<String> {
+    pub fn reads(&self, node: Node<'s>) -> HashSet<String> {
         let is_object = |inner: Node| {
             inner.parent().is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(inner))
         };
@@ -260,6 +262,7 @@ impl<'s> Conditions<'_, '_, 's> {
         let term = match value.map(bare) {
             None => not(named()),
             Some(value) if is_nullish(value) => not(named()),
+            Some(value) if self.file.is_caught(value) => named(),
             Some(value) if matches!(value.kind(), "ObjectExpression" | "ArrayExpression" | "NewExpression") => named(),
             Some(value) if value.is("Literal") => match plain_text(self.file.text, value).as_str() {
                 "true" => named(),

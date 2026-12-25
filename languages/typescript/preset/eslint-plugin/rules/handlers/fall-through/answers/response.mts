@@ -37,6 +37,7 @@ const CHAINED = new Set([
   'clearCookie',
 ]);
 const WITH_STATUS = new Set([STATUS, 'code', 'writeHead', 'sendStatus']);
+const BEGINNINGS = new Set(['writeHead', 'write', 'flushHeaders']);
 const SUCCESSES = new Set([
   'OK',
   'CREATED',
@@ -99,6 +100,16 @@ export function sentOrLoadedBy(file: File, call: TSESTree.Node): TSESTree.Node |
 export function onlyCloses(file: File, call: TSESTree.CallExpression): boolean {
   const link = linkOf(call);
   return link?.method === 'end' && call.arguments.length === 0 && isResponse(file, link.receiver);
+}
+
+export function prepares(file: File, expression: TSESTree.Node): boolean {
+  const receiver = linkOf(callOf(expression) ?? expression)?.receiver;
+  return receiver !== undefined && isResponse(file, chainEnd(receiver, chainedObject));
+}
+
+export function begins(file: File, expression: TSESTree.Node): boolean {
+  const link = linkOf(callOf(expression) ?? expression);
+  return link !== undefined && BEGINNINGS.has(link.method) && prepares(file, expression);
 }
 
 function statusWeight(file: File, status: TSESTree.Node): Weight {

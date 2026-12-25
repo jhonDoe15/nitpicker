@@ -7,11 +7,13 @@ pub mod stages;
 pub mod state;
 
 use super::File;
-use super::answers::{Answer, is_any_answer};
+use super::answers::{Answer, is_any_answer, response};
 use super::branches::{Branch, Kind};
 use super::conditions::{Conditions, bare, plain_text};
+use super::flags;
 use super::work;
 use crate::typescript::rules::support::view::Node;
+pub use climb::is_loop;
 pub use flow::{Exit, Flow, Jump, Met};
 use state::{Stage, State, settled};
 use std::collections::HashSet;
@@ -26,6 +28,8 @@ pub struct Run<'r, 'a, 's> {
     /// The statements some way reaches without an answer.
     pub open: HashSet<u32>,
     last_answer: Option<u32>,
+    /// Whether a run that only began its response, as with `res.write(..)`, has done its part.
+    pub begun_counts: bool,
 }
 
 impl<'r, 'a, 's> Run<'r, 'a, 's> {
@@ -39,6 +43,7 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
             met: Met::default(),
             open: HashSet::new(),
             last_answer: None,
+            begun_counts: false,
         }
     }
 
@@ -60,7 +65,7 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
 
     /// Counts the work of an expression of this statement for the ways that have answered.
     fn count(&mut self, statement: Node<'s>, expression: Node<'s>, states: &[State]) {
-        if !self.counting || self.quiet > 0 {
+        if !self.counting || self.quiet > 0 || flags::is_position(self.file, self.branch, expression) {
             return;
         }
         for state in states.iter().filter(|state| state.is_answered()) {
@@ -88,6 +93,9 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
         after
             .map(|mut state| {
                 state.forget(&written);
+                if state.stage == Stage::Open && self.begun_counts && response::begins(self.file, expression) {
+                    state.stage = Stage::Handed;
+                }
                 state
             })
             .collect()
@@ -186,42 +194,6 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
         let Some(arm) = arm.filter(|_| !states.is_empty()) else { return states };
         let left = self.statement(arm, states);
         flow.leave(left)
-    }
-
-    /// The ways into a `catch`: what the `try` was to set is missing.
-    pub fn into_handler(&self, statement: Node<'s>, states: Vec<State>) -> Vec<State> {
-        let Some(block) = statement.node("block") else { return states };
-        let written = self.file.written(block);
-        let unset = self.file.set_by(block);
-        let enter = |mut state: State| {
-            state.forget(&written);
-            state.missing.extend(unset.iter().cloned());
-            state
-        };
-        states.into_iter().map(enter).collect()
-    }
-
-    fn try_statement(&mut self, statement: Node<'s>, states: Vec<State>) -> Flow<'s> {
-        let mut flow = Flow::default();
-        let caught = self.into_handler(statement, states.clone());
-        let mut next = self.arm(statement.node("block"), states, &mut flow);
-        if let Some(body) = statement.node("handler").and_then(|handler| handler.node("body")) {
-            self.quiet += 1;
-            next.extend(self.arm(Some(body), caught, &mut flow));
-            self.quiet -= 1;
-        }
-        flow.next = settled(next);
-        self.finish(statement, flow)
-    }
-
-    /// Runs the `finally` of a `try`, whose work is there for every way.
-    fn finish(&mut self, statement: Node<'s>, mut flow: Flow<'s>) -> Flow<'s> {
-        let Some(finalizer) = statement.node("finalizer") else { return flow };
-        let next = std::mem::take(&mut flow.next);
-        self.quiet += 1;
-        flow.next = self.arm(Some(finalizer), next, &mut flow);
-        self.quiet -= 1;
-        flow
     }
 
     pub fn list(&mut self, statements: &[Node<'s>], states: Vec<State>) -> Flow<'s> {

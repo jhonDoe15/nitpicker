@@ -395,7 +395,8 @@ branch that gives the final answer of its function and lets it go on to work mea
 branch is an `if` arm, a `catch` or the callback of an awaited `.catch`. The answer is a sent response (`res.json`,
 `res.status(...).send`, `reply.send`, `res.redirect`), a call of the function's own `next`, `callback`, `cb` or `done`, or
 `reject` of a `new Promise`. Logging, metrics and clean-up after the answer, work after a success status, and a check
-whether the answer is still open are allowed, as are `return res.status(400).json(...)`, `return next()`, a `return;` after
+whether the answer is still open are allowed, as are, when no second answer follows, a flag that a listener switches and
+a setting that only decides whether a failure is passed on. Also allowed are `return res.status(400).json(...)`, `return next()`, a `return;` after
 the call and an `else`.
 
 Error answers without a status: `nitpicker/no-error-response-without-status` (production source, in `eslint-lint`)
