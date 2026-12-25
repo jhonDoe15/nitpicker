@@ -76,16 +76,17 @@ fn judged(
     let meanings = if quiet { vec![None; blocks.len()] } else { meaning(&blocks) };
     let place = |((block, meaning), group): ((Block, Meaning), usize)| {
         let (from, to) = (source.tree.part(block.first()).from, source.tree.part(block.last()).to);
+        let meaning = meaning.filter(|_| worth::sharing(source, &block));
         Place {
             file,
             group,
             from,
             to,
             line: source.line(from),
-            column: source.column(from),
+            column: meaning.as_ref().map_or(0, |_| source.column(from)),
             end_line: source.line(to - 1),
             tokens: source.tokens(&block),
-            meaning: meaning.filter(|_| worth::sharing(source, &block)),
+            meaning,
             around: Surroundings::of(copied, file, from..to),
         }
     };

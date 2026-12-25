@@ -47,8 +47,9 @@ language family and one package (the nearest folder with a `package.json`, `pom.
   5.0 does: 50 equal tokens with the text around the block, over a start and an end line that are 5 or more apart.
   With more than 50 tokens the end is the line of the token after the copy. In TypeScript and JavaScript a
   token is one of the parser (`===`, a string, a regular expression, a piece of a template) and comments are
-  nothing. In Java every sign is a token, so are a word, a number, the suffix of a number and a line comment, and a
-  block comment is one token for each character, so a comment in only one of the files ends the copy. Places are
+  nothing. In Java every sign is a token, so are a word, a number, the suffix of a number and a line comment. The `/*`
+  and the `*/` of a block comment are one token each, and so is each character between them except line ends. A
+  comment that differs ends the copy, so the parts before, between and after such comments are each compared. Places are
   sorted by the text after them, and in large groups also by the text before them, and each is compared with the next 60.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the

@@ -105,3 +105,11 @@ fn one_statement_written_two_thousand_times_in_a_function_is_compared_in_a_short
     let block = "  if (data.open && data.size > 3) { store.push(data.a * 2, page[1], data.c, data.e); }\n".repeat(2000);
     in_a_short_time(SCRIPTS.iter().map(|name| script(name, block.trim_end())).collect(), 0);
 }
+
+#[test]
+fn eight_thousand_statements_on_one_line_are_read_in_a_short_time() {
+    let step = |at: usize| format!("if(a{at}>b){{c.push(a{at}*2,b[{at}]);}}else{{d.set(a{at},b?c:e.f({at}));}}");
+    let line: String = (0..8000).map(step).collect();
+    let file = |name: &&str| (format!("src/{name}.js"), format!("function {name}(b,c,d,e){{{line}}}\n"));
+    in_a_short_time(SCRIPTS.iter().map(file).collect(), 0);
+}
