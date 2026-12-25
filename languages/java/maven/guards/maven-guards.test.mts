@@ -1,3 +1,7 @@
+import { compilerOf } from '../compile-sets/compiler-types.mts';
+import type { GuardProject } from '../typed/module-run.mts';
+import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
+import { mavenModule } from '../test-support/maven-module.mts';
 import {
   chmodSync,
   existsSync,
@@ -54,17 +58,13 @@ function moduleOf(root: string, files: readonly string[]) {
   writeFileSync(path.join(basedir, 'pom.xml'), '<project><artifactId>app</artifactId></project>');
   mkdirSync(path.join(basedir, 'target/nitpicker'), { recursive: true });
   return {
-    module: {
-      basedir,
-      buildDirectory: path.join(basedir, 'target'),
-      pomFile: path.join(basedir, 'pom.xml'),
-      outputDirectory,
-      sourceRoots: [],
-      testSourceRoots: [],
-      compiler: { release: undefined, source: undefined, target: undefined, compilerArgs: [] },
-    },
+    module: mavenModule({ basedir }),
     reportDir: path.join(basedir, 'target/nitpicker'),
   };
+}
+
+function projectAt(projectRoot: string): GuardProject {
+  return { projectRoot, baselineRoot: undefined, reactor: [] };
 }
 
 function guards(
@@ -73,23 +73,24 @@ function guards(
     files,
     mainCompile,
     stale = false,
-    environment,
-  }: { files: string[]; mainCompile: string[]; stale?: boolean; environment?: object },
+    environment = {},
+  }: { files: string[]; mainCompile: string[]; stale?: boolean; environment?: JavaEnvironment },
 ): string {
   const { module, reportDir } = moduleOf(root, files);
   if (stale) {
     writeFileSync(path.join(reportDir, 'forbidden-apis.txt'), 'forbidden: from an earlier run\n');
   }
-  runGuards(
-    {
-      module,
-      reportDir,
-      tools: TOOLS,
-      classpaths: { mainCompile, testCompile: [], dependencies: [] },
-      environment,
-    },
-    { projectRoot: root, baselineRoot: undefined, reactor: [] },
-  );
+  runGuards({
+    engineFamilies: false,
+    module,
+    reportDir,
+    tools: TOOLS,
+    configs: {},
+    pinned: {},
+    classpaths: { mainCompile, testCompile: [], dependencies: [] },
+    environment,
+    project: projectAt(root),
+  });
   return reportDir;
 }
 
@@ -127,14 +128,14 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
-  it('hands only the text variables of its environment to the lint engine', () => {
+  it('runs the lint of a module whose environment turns the engine off', () => {
     const root = workspace();
     fakeJava(root, 0);
 
     const reportDir = guards(root, {
       files: [],
       mainCompile: [],
-      environment: { NITPICKER_ENGINE: 'off', RETRIES: 3 },
+      environment: { NITPICKER_ENGINE: 'off' },
     });
 
     expect(existsSync(path.join(reportDir, 'javac-lint.txt'))).toBe(true);
@@ -173,16 +174,17 @@ describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
       'forbiddenapis runs: old\n',
     );
 
-    runGuards(
-      {
-        module,
-        reportDir,
-        tools: TOOLS,
-        classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
-        environment: { NITPICKER_ENGINE: engine, JAVA_HOME: home },
-      },
-      { projectRoot: root, baselineRoot: undefined, reactor: [] },
-    );
+    runGuards({
+      engineFamilies: false,
+      module,
+      reportDir,
+      tools: TOOLS,
+      configs: {},
+      pinned: {},
+      classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
+      environment: { NITPICKER_ENGINE: engine, JAVA_HOME: home },
+      project: projectAt(root),
+    });
 
     expect(readFileSync(path.join(reportDir, 'forbidden-apis.txt'), 'utf8')).toBe(
       'from the engine\n',
@@ -258,14 +260,21 @@ describe.skipIf(process.platform === 'win32')('runGuards forbiddenapis', () => {
 });
 
 describe('lintPlan processor path', () => {
-  const classpaths = { mainCompile: ['/m2/lombok.jar', '/m2/guava.jar'], testCompile: [] };
+  const classpaths = {
+    mainCompile: ['/m2/lombok.jar', '/m2/guava.jar'],
+    testCompile: [],
+    dependencies: [],
+  };
 
   function plan(compiler: object, tools: Record<string, string[]> = {}): unknown {
     const root = workspace();
     const { module } = moduleOf(root, []);
-    return lintPlan({ module: { ...module, compiler }, reportDir: root, classpaths, tools }, root)[
-      'processorPath'
-    ];
+    return lintPlan({
+      module: { ...module, compiler: compilerOf(compiler) },
+      classpaths,
+      tools,
+      project: projectAt(root),
+    })['processorPath'];
   }
 
   it('takes the compile classpath when the pom names no processors', () => {
@@ -275,7 +284,7 @@ describe('lintPlan processor path', () => {
   it('takes only the configured processors when the pom names some', () => {
     const compiler = { processorPaths: ['org.projectlombok:lombok:1.18.30'] };
     const tools: Record<string, string[]> = {};
-    const name = textOf(fieldOf(processorTool(compiler), 'name'));
+    const name = textOf(processorTool(compiler)?.name);
     tools[name] = ['/m2/lombok-processor.jar'];
 
     expect(plan(compiler, tools)).toEqual(['/m2/lombok-processor.jar']);
@@ -297,16 +306,14 @@ describe('lintPlan processor path', () => {
     const lintClasspaths = {
       mainCompile: ['/m2/a.jar'],
       testCompile: ['/m2/a.jar', '/m2/junit.jar'],
+      dependencies: [],
     };
-    const { test } = lintPlan(
-      {
-        module: { ...module, compiler, testOutputDirectory },
-        reportDir: root,
-        classpaths: lintClasspaths,
-        tools: {},
-      },
-      root,
-    );
+    const { test } = lintPlan({
+      module: { ...module, compiler: compilerOf(compiler), testOutputDirectory },
+      classpaths: lintClasspaths,
+      tools: {},
+      project: projectAt(root),
+    });
 
     expect(test).toEqual({
       classDirectory: testOutputDirectory,
@@ -317,6 +324,25 @@ describe('lintPlan processor path', () => {
       ],
       processorPath: ['/m2/a.jar', '/m2/junit.jar'],
       sources: [],
+    });
+  });
+
+  it('lints the tests at the level of the main code when the test compiler names none', () => {
+    const root = workspace();
+    const { module } = moduleOf(root, []);
+    const compiler = compilerOf({ release: '17', test: { source: '8', target: '8' } });
+    const { test: compiled } = lintPlan({
+      module: { ...module, compiler },
+      classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
+      tools: {},
+      project: projectAt(root),
+    });
+
+    expect(fieldOf(compiled, 'compiler')).toEqual({
+      release: '17',
+      source: '8',
+      target: '8',
+      args: [],
     });
   });
 });

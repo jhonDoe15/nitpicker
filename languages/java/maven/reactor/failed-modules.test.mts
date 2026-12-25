@@ -1,3 +1,4 @@
+import { mavenModule } from '../test-support/maven-module.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,12 +13,8 @@ import {
 } from './failed-modules.mts';
 
 const ROOT = path.resolve('/repo');
-const module = (name: string) => ({
-  coordinates: `demo:${name}:1.0`,
-  packaging: 'jar',
-  basedir: path.join(ROOT, name),
-  buildDirectory: path.join(ROOT, name, 'target'),
-});
+const module = (name: string) =>
+  mavenModule({ coordinates: `demo:${name}:1.0`, basedir: path.join(ROOT, name) });
 const [CORE, UI, APP] = [module('core'), module('ui'), module('app')];
 const OUTPUT =
   'Maven failed in /repo:\n' +

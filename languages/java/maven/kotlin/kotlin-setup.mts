@@ -2,21 +2,36 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { kotlinTools } from './tools/kotlin-dependencies.mts';
-import { isKotlinModule } from './kotlin-module.mts';
-import { objectOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import type { KotlinOptions, KotlinStyle } from '../typed/kotlin-types.mts';
-import {
-  type KotlinSetup,
-  type KotlinSetupRequest,
-  type OptionsRequest,
-  type ResolvedTools,
-  styleOf,
-  toolsOf,
-} from '../typed/kotlin-setup-views.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
+import type { KotlinOptions, ProjectModule } from '../typed/kotlin-types.mts';
+import type { SpawnSettings } from '../typed/module-run.mts';
+import type { JavaEnvironment, JavaPolicy } from '../../adapters/typed/java-values.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
+import type { DetektSettings, StyleFile } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
+import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import { writeDetektLists } from '../../adapters/kotlin/detekt/detekt-lists.mts';
 import { kotlinFormatAdvice } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
-import { detektLayers } from '../../adapters/kotlin/style/kotlin-style-files.mts';
+import { detektLayers, textConventions } from '../../adapters/kotlin/style/kotlin-style-files.mts';
+
+export type KotlinSetup = {
+  readonly options: KotlinOptions | undefined;
+  readonly extraTools: ReturnType<typeof kotlinTools>;
+};
+type KotlinSetupRequest = SpawnSettings & {
+  readonly projectRoot: string;
+  readonly mavenRoot?: string;
+  readonly policy: JavaPolicy;
+  readonly modules: readonly Pick<ProjectModule, 'kotlin'>[];
+  readonly effectivePom: string;
+  readonly work: string;
+  readonly pinned: PinnedTools;
+  readonly maven: string | undefined;
+  readonly environment: JavaEnvironment;
+};
+type OptionsRequest = Pick<
+  KotlinSetupRequest,
+  'projectRoot' | 'policy' | 'effectivePom' | 'work'
+> & { readonly toolchains: KotlinOptions['toolchains'] };
 
 const PSI_CLASSES = 'kotlin-psi-classes';
 const LISTS_FILE = 'detekt-lists.yml';
@@ -32,8 +47,8 @@ function detektSettings({
   configRoot,
   work,
 }: {
-  readonly tools: ResolvedTools;
-  readonly style: KotlinStyle;
+  readonly tools: DetektSettings;
+  readonly style: StyleFile;
   readonly configRoot: string;
   readonly work: string;
 }): Pick<KotlinOptions, 'detektLayers' | 'detektLists'> {
@@ -71,18 +86,18 @@ function resolveKotlinOptions({
   work,
   toolchains,
 }: OptionsRequest): KotlinOptions {
-  const conventions = objectOf(policy.conventions) ?? {};
-  const tools = toolsOf(projectRoot, {
+  const conventions = textConventions(policy.conventions);
+  const tools = resolveKotlinTools(projectRoot, {
     formatter: policy.kotlinFormatter,
-    detektConfig: policy['kotlinDetektConfig'],
+    detektConfig: policy.kotlinDetektConfig,
     snapshot: policy.snapshot,
     conventions,
     policyRoot: policy.policyRoot,
-    toolPrecedence: policy['toolPrecedence'],
+    toolPrecedence: policy.toolPrecedence,
     effectivePom,
     facts: policy['kotlinFacts'],
   });
-  const style = styleOf(tools.raw, conventions) ?? {};
+  const style = kotlinStyleFile(tools, conventions) ?? {};
   return {
     projectRoot,
     toolchains,
@@ -92,13 +107,13 @@ function resolveKotlinOptions({
     formatter: tools.formatter,
     ktfmtStyle: tools.ktfmtStyle,
     ktfmtMaxWidth: tools.ktfmtMaxWidth,
-    ktfmtEditorconfig: tools.ktfmtEditorconfig === true,
+    ktfmtEditorconfig: tools.ktfmtEditorconfig,
     style,
-    advice: callUntyped(kotlinFormatAdvice, tools.raw),
+    advice: kotlinFormatAdvice(tools),
     ...detektSettings({
       tools,
       style,
-      configRoot: optionalText(policy.policyRoot) ?? projectRoot,
+      configRoot: policy.policyRoot ?? projectRoot,
       work,
     }),
   };
@@ -120,7 +135,7 @@ export function kotlinSetup({
   if (policy.preset !== 'kotlin') {
     return NO_KOTLIN;
   }
-  if (!modules.some(isKotlinModule)) {
+  if (modules.every((module) => module.kotlin === undefined)) {
     throw new Error(
       'The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources',
     );

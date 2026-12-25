@@ -43,10 +43,10 @@ function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
  * caller in another module counts. The one constructor that counts as startup code is a private
  * one that only the static initialiser of its class runs.
  */
-export function withoutStartupOnlyState(
-  findings: readonly unknown[],
+export function withoutStartupOnlyState<Found>(
+  findings: readonly Found[],
   startup: () => StartupFacts,
-): unknown[] {
+): Found[] {
   if (!findings.some((finding) => isStateFinding(viewOf(finding)))) {
     return [...findings];
   }

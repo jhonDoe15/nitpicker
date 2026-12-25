@@ -1,4 +1,3 @@
-import type { SpawnSyncReturns } from 'node:child_process';
 import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-folder.mts';
 import { spawnSyncWithOutputFile } from '../../../core/tooling/output-file/output-file.mts';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -11,8 +10,8 @@ import { withCompileErrors } from '../builds/compile-errors/compile-findings.mts
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { mavenBudget } from '../adapters/gradle-wrapper/gradle-budget.mts';
 import { describeProcessEnd } from '../../../shared/processes/process-failure.mts';
-import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
-import type { JavaSpawn } from '../adapters/typed/java-values.mts';
+import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import type { JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
 import { mavenWrapperFailure } from './programs/wrapper/maven-wrapper.mts';
@@ -26,7 +25,7 @@ type MavenRunRequest = {
   readonly timeoutMs?: number | undefined;
   readonly spawn?: JavaSpawn | undefined;
 };
-type JavaRunRequest = {
+export type JavaRunRequest = {
   readonly java?: string | undefined;
   readonly tool: string;
   readonly classpath?: readonly string[] | undefined;
@@ -34,12 +33,12 @@ type JavaRunRequest = {
   readonly jvmArgs?: readonly string[];
   readonly args: readonly string[];
   readonly cwd: string;
-  readonly accept?: (result: SpawnSyncReturns<string>) => boolean;
+  readonly accept?: (result: SpawnResult) => boolean;
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
 };
 function commandTimeoutMs(): number {
-  return numberOr(fieldOf(mavenBudget(), 'commandTimeoutMs'), 0);
+  return mavenBudget().commandTimeoutMs;
 }
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
@@ -170,11 +169,7 @@ export function runMaven({
   return result.stdout;
 }
 
-function mavenFailureMessage(
-  result: SpawnSyncReturns<string>,
-  projectRoot: string,
-  output: string,
-): string {
+function mavenFailureMessage(result: SpawnResult, projectRoot: string, output: string): string {
   return typeof result.signal === 'string'
     ? describeProcessEnd('Maven', result, {
         where: projectRoot,
@@ -183,11 +178,7 @@ function mavenFailureMessage(
     : `Maven failed in ${projectRoot}:\n${mavenErrorSummary(output)}`;
 }
 
-function javaFailureMessage(
-  tool: string,
-  result: SpawnSyncReturns<string>,
-  detail: string,
-): string {
+function javaFailureMessage(tool: string, result: SpawnResult, detail: string): string {
   return typeof result.signal === 'string'
     ? describeProcessEnd(tool, result, { detail })
     : `${tool} failed with exit code ${String(result.status)}: ${detail === '' ? 'no diagnostic output' : detail}`;
@@ -230,7 +221,7 @@ export function runJava({
   accept = () => true,
   spawn = spawnSyncWithOutputFile,
   timeoutMs = commandTimeoutMs(),
-}: JavaRunRequest): SpawnSyncReturns<string> {
+}: JavaRunRequest): SpawnResult {
   const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-java-'));
   try {
     const argumentFile = path.join(directory, 'arguments');

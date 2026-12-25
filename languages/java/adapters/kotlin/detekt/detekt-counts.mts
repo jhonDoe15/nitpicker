@@ -11,7 +11,13 @@ import type { JavaFinding } from '../../typed/java-values.mts';
 type CountedRule = { pattern: RegExp; unit: string; remedy: string };
 type Measured = { unit: string; remedy?: string };
 type Count = { value: number; subject: string; unit: string; remedy?: string | undefined };
-type DetektCount = { file: string; rule: string; line?: number; column?: number; value: number };
+export type DetektCount = {
+  file: string;
+  rule: string;
+  line?: number;
+  column?: number;
+  value: number;
+};
 type Locate = (file: string, line: number) => unknown;
 
 const DETEKT_TOOL = 'detekt';

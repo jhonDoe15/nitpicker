@@ -1,3 +1,4 @@
+import type { SourceProject } from '../../adapters/review-rules/review-types.mts';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -44,13 +45,8 @@ type Result = {
   readonly warnings: readonly string[];
 };
 type Settled = { readonly result: Result | undefined; readonly failure?: unknown };
-type ReviewOptions<Project> = {
+type ReviewOptions<Project extends SourceProject> = {
   readonly projects: readonly Project[];
-  readonly kotlin: boolean;
-  readonly policy: JavaPolicy;
-};
-type WideOptions = {
-  readonly projects: readonly unknown[];
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
 };
@@ -154,7 +150,7 @@ function storedPart(part: ReusePart): ReusePart {
 
 export function jvmReuseAhead(
   projectRoot: string,
-  options: WideOptions,
+  options: ReviewOptions<SourceProject>,
 ): { findings: JavaFinding[]; imports: unknown } {
   const request = reuseRequest(projectRoot, options);
   const part = takeReuseAhead(request) ?? computeReusePart(request);
@@ -177,7 +173,7 @@ function reviewFindingsOf(part: unknown): JavaFinding[] | undefined {
  * failed, late past its silence limit, stale or cannot carry the inputs. Both get the same
  * `reviewPolicy` subset of the policy.
  */
-export function reviewRulesAhead<Project>(
+export function reviewRulesAhead<Project extends SourceProject>(
   projectRoot: string,
   { projects, kotlin, policy }: ReviewOptions<Project>,
   compute: (projectRoot: string, options: ReviewOptions<Project>) => JavaFinding[],

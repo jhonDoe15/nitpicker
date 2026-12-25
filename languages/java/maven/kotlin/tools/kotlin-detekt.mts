@@ -11,8 +11,7 @@ import { writeKotlinNotes } from '../../../adapters/reporting/kotlin-notes/kotli
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { toolchainJdkHome } from '../../configuration/toolchain/toolchain-jdk.mts';
 import type { JdkRequirements, ToolchainContext } from '../../typed/toolchain-types.mts';
-import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
-import { fieldOf, numberOr, optionalText } from '../../../../../shared/values/readers.mts';
+import { type JavaSpawn } from '../../../adapters/typed/java-values.mts';
 import { resolvedTool } from '../../typed/kotlin-types.mts';
 import type {
   KotlinClasspaths,
@@ -48,14 +47,14 @@ export function jdkHome(
   { jdkToolchain }: { readonly jdkToolchain?: JdkRequirements | undefined },
   context?: ToolchainContext,
 ): { readonly home: string; readonly note?: string } {
-  if (jdkToolchain === undefined) {
+  if (jdkToolchain === undefined || context === undefined) {
     return { home: runningJdkHome(context?.spawn ?? spawnSync) };
   }
-  const home = optionalText(callUntyped(toolchainJdkHome, jdkToolchain, context));
+  const home = toolchainJdkHome(jdkToolchain, context);
   if (home !== undefined) {
     return { home };
   }
-  const fallback = runningJdkHome(context?.spawn ?? spawnSync);
+  const fallback = runningJdkHome(context.spawn ?? spawnSync);
   return {
     home: fallback,
     note: `The build selects the JDK toolchain ${JSON.stringify(jdkToolchain)}, which no toolchains file lists, so detekt resolves JDK types against ${fallback}`,
@@ -118,8 +117,7 @@ export function detektArguments({
   ];
 }
 
-function detektFinished(result: unknown, report: string): boolean {
-  const status = numberOr(fieldOf(result, 'status'), -1);
+function detektFinished(status: ReturnType<typeof runJava>['status'], report: string): boolean {
   return (status === 0 || status === FINDINGS_EXIT_CODE) && existsSync(report);
 }
 
@@ -154,7 +152,7 @@ export function runDetekt({
   skipWithoutJdk(
     { reportDir, file: DETEKT_SKIPPED, placeholders: { 'detekt.sarif': EMPTY_SARIF } },
     () => {
-      callUntyped(runJava, {
+      runJava({
         java: detektJava({
           spawn: options.spawn,
           environment: options.toolchains.environment,
@@ -166,7 +164,7 @@ export function runDetekt({
         cwd: module.basedir,
         spawn: options.spawn,
         timeoutMs: options.timeoutMs,
-        accept: (result: unknown) => detektFinished(result, report),
+        accept: ({ status }) => detektFinished(status, report),
       });
     },
   );

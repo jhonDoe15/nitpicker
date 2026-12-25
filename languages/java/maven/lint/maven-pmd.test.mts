@@ -186,6 +186,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     }
     writeFileSync(path.join(mainRoot, 'Demo.kt'), 'class Demo\n');
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot] }),
       reportDir,
       tools: { pmd: ['pmd.jar'] },
@@ -215,6 +216,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     writeFileSync(pmdJar, zipOf(shippedCategories()));
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools: { pmd: [pmdJar] },
@@ -246,6 +248,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     writeFileSync(path.join(mainRoot, 'Demo.java'), 'class Demo {}\n');
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools,
@@ -296,6 +299,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     );
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools: { pmd: [pmdJar] },

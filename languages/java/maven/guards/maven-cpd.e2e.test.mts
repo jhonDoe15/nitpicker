@@ -99,7 +99,15 @@ function cpdOver(files: Readonly<Record<string, string>>, extraRoots: string[] =
       testSourceRoots: [],
     },
     reportDir,
-    tools: resolveTools({ projectRoot: root, maven, pinned: readPinnedTools() }),
+    tools: resolveTools({
+      quick: false,
+      mutationOff: false,
+      projectRoot: root,
+      maven,
+      pinned: readPinnedTools(),
+    }),
+    pinned: readPinnedTools(),
+    configs: {},
   });
   const report = path.join(reportDir, 'cpd.xml');
   return {

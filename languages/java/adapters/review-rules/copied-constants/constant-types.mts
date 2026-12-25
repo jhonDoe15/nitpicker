@@ -30,4 +30,4 @@ export type TestLiteral = {
 
 export type ConstantProject = SourceProject;
 
-export type ConstantPolicy = { readonly exclude?: readonly string[] };
+export type ConstantPolicy = { readonly exclude?: readonly string[] | undefined };

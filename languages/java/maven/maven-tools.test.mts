@@ -65,6 +65,8 @@ function resolvedWith(javaStyle: string) {
   chmodSync(maven, 0o755);
   return Object.keys(
     resolveTools({
+      quick: false,
+      mutationOff: false,
       projectRoot: root,
       maven,
       environment: { XDG_CACHE_HOME: path.join(root, 'cache') },
@@ -259,7 +261,7 @@ describe.skipIf(process.platform === 'win32')('the resolved tool set', () => {
   it('is taken from the cache under HOME without running Maven again', () => {
     const { root, maven } = workspaceWith(RESOLVES_ITSELF);
     vi.stubEnv('HOME', root);
-    const request = { projectRoot: root, maven, pinned };
+    const request = { projectRoot: root, maven, pinned, quick: false, mutationOff: false };
     const first = resolveTools(request);
     writeFileSync(maven, '#!/bin/sh\nexit 1\n');
 
@@ -272,7 +274,14 @@ describe.skipIf(process.platform === 'win32')('the resolved tool set', () => {
     const environment = { XDG_CACHE_HOME: path.join(root, 'cache') };
 
     const tools = Object.keys(
-      resolveTools({ projectRoot: root, maven, pinned, environment, quick: true }),
+      resolveTools({
+        mutationOff: false,
+        projectRoot: root,
+        maven,
+        pinned,
+        environment,
+        quick: true,
+      }),
     );
 
     expect(tools).toEqual([
@@ -289,9 +298,16 @@ describe.skipIf(process.platform === 'win32')('the resolved tool set', () => {
     const { root, maven } = workspaceWith('#!/bin/sh\n');
     const environment = { XDG_CACHE_HOME: path.join(root, 'cache') };
 
-    expect(() => resolveTools({ projectRoot: root, maven, pinned, environment })).toThrow(
-      'Maven resolved no jars for pmd, ',
-    );
+    expect(() =>
+      resolveTools({
+        quick: false,
+        mutationOff: false,
+        projectRoot: root,
+        maven,
+        pinned,
+        environment,
+      }),
+    ).toThrow('Maven resolved no jars for pmd, ');
   });
 
   it('asks for XDG_CACHE_HOME when no cache folder can be written', () => {

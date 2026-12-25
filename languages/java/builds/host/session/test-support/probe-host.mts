@@ -103,6 +103,7 @@ export function startProbeHost(maven: string | undefined): ProbeHost {
   }
   const pinned = readPinnedTools();
   const tools = resolveTools({
+    mutationOff: false,
     projectRoot: work,
     maven,
     pinned,

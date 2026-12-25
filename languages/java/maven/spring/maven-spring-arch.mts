@@ -1,49 +1,53 @@
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
+import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
+import type { Classpaths } from '../typed/maven-values.mts';
 import { springArchSteps } from '../../builds/spring-arch/spring-arch-engine.mts';
 import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 
-type ArchOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
-
-const OUTPUT_DIRECTORY = 'outputDirectory';
-const TEST_OUTPUT_DIRECTORY = 'testOutputDirectory';
-const BASEDIR = 'basedir';
+type ArchOptions = {
+  readonly module: { readonly basedir: string } & ClassFolders;
+  readonly reportDir: string;
+  readonly classpaths: Pick<Classpaths, 'mainCompile' | 'testCompile'>;
+  readonly springArch: boolean;
+  readonly springRoles: string | undefined;
+  readonly environment: JavaEnvironment;
+  readonly timeoutMs?: number | undefined;
+};
+type ClassFolders = { readonly outputDirectory: string; readonly testOutputDirectory: string };
 
 function existing(entries: readonly string[]): string[] {
   return entries.filter((entry) => existsSync(entry));
 }
 
-function projectPathOf(module: unknown, classpaths: unknown): string[] {
-  return existing([
-    textOf(fieldOf(module, OUTPUT_DIRECTORY)),
-    textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY)),
-    ...textsOf(fieldOf(classpaths, 'mainCompile')),
-    ...textsOf(fieldOf(classpaths, 'testCompile')),
-  ]);
-}
-
 function* ranOnEngine(options: ArchOptions, output: string): EngineSteps<boolean> {
-  const { module, classpaths, springRoles } = options;
-  const environment = environmentOf(options['environment']);
-  const basedir = textOf(fieldOf(module, BASEDIR));
+  const { module, classpaths, springRoles, environment } = options;
+  const { basedir, outputDirectory, testOutputDirectory } = module;
   const plan = {
     output,
-    main: existing([textOf(fieldOf(module, OUTPUT_DIRECTORY))]),
-    unitTests: existing([textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY))]),
+    main: existing([outputDirectory]),
+    unitTests: existing([testOutputDirectory]),
     otherTests: [],
-    classpath: [...new Set(projectPathOf(module, classpaths))],
-    roles: springRoles === undefined ? undefined : path.resolve(basedir, textOf(springRoles)),
+    classpath: [
+      ...new Set(
+        existing([
+          outputDirectory,
+          testOutputDirectory,
+          ...classpaths.mainCompile,
+          ...classpaths.testCompile,
+        ]),
+      ),
+    ],
+    roles: springRoles === undefined ? undefined : path.resolve(basedir, springRoles),
     javaHome: jdkHome(environment),
-    timeoutMs: typeof options['timeoutMs'] === 'number' ? options['timeoutMs'] : undefined,
+    timeoutMs: options.timeoutMs,
   };
   return yield* springArchSteps(plan, environment);
 }
 
 export function* springArchTask(options: ArchOptions): EngineSteps<void> {
-  if (options['archRules'] !== true) {
+  if (!options.springArch) {
     return;
   }
   const output = path.join(options.reportDir, 'spring-arch.json');
