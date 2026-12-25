@@ -37,17 +37,27 @@ struct Place {
 }
 
 impl Place {
-    /// A file reached by `#[path]` finds its modules in its own folder, which its name does not show.
-    fn named(&self, name: &str) -> PathBuf {
+    /// A file reached by `#[path]` finds its modules in its own folder, which its name does not show. When both folders
+    /// hold the module, production code counts as using both.
+    fn named(&self, name: &str) -> Vec<PathBuf> {
         let exists = |folder: &Path| folder.join(format!("{name}.rs")).is_file() || folder.join(name).join("mod.rs").is_file();
-        let moved = self.beside != self.below && !exists(&self.below) && exists(&self.beside);
-        if moved { self.beside.join(name) } else { self.below.join(name) }
+        let (below, beside) = (self.below.join(name), self.beside.join(name));
+        if below == beside || !exists(&self.beside) {
+            return vec![below];
+        }
+        match exists(&self.below) {
+            false => vec![beside],
+            true if self.test => vec![below],
+            true => vec![below, beside],
+        }
     }
 
-    fn files(&self, name: &str, attributes: &[&str]) -> Vec<PathBuf> {
+    fn add(&self, name: &str, attributes: &[&str], found: &mut Found) {
         let (paths, by_name) = written::paths(attributes);
-        let named = by_name.then(|| self.named(name));
-        paths.iter().map(|path| self.beside.join(path)).chain(named).map(|path| module_of(&path)).collect()
+        let named = if by_name { self.named(name) } else { Vec::new() };
+        for path in paths.iter().map(|path| self.beside.join(path)).chain(named) {
+            found.add(module_of(&path), self.test);
+        }
     }
 }
 
@@ -89,9 +99,7 @@ fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, fou
     let Some(name) = item.child_by_field_name("name") else { return };
     let name = file.text_of(name).trim_start_matches("r#");
     let Some(body) = item.child_by_field_name("body") else {
-        for module in place.files(name, attributes) {
-            found.add(module, place.test);
-        }
+        place.add(name, attributes, found);
         return;
     };
     let (paths, _) = written::paths(attributes);
@@ -102,9 +110,8 @@ fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, fou
 
 fn scanned(text: &str, place: &Place, found: &mut Found) {
     for Declaration { attributes, name } in written::declarations(text).into_iter().filter(|one| !one.name.starts_with('$')) {
-        for module in place.files(name, &attributes) {
-            found.add(module, place.test || crate::rust::is_test(&attributes));
-        }
+        let test = place.test || crate::rust::is_test(&attributes);
+        Place { test, ..place.clone() }.add(name, &attributes, found);
     }
 }
 
@@ -157,10 +164,11 @@ fn elsewhere(file: &SourceFile, root: Node, place: &Place, found: &mut Found) {
 }
 
 fn included(file: &SourceFile, name: Node) -> Option<String> {
-    let mark = name.next_sibling().filter(|mark| mark.kind() == "!")?;
-    let given = named_children(mark.next_sibling()?);
-    let literal = given.first().filter(|given| matches!(given.kind(), "string_literal" | "raw_string_literal"))?;
-    written::string(file.text_of(*literal))
+    let path = name.parent().filter(|path| path.kind() == "scoped_identifier").unwrap_or(name);
+    let mark = path.next_sibling().filter(|mark| mark.kind() == "!")?;
+    let given = named_children(mark.next_sibling()?).into_iter().find(|given| !given.kind().ends_with("_comment"));
+    let literal = given.filter(|given| matches!(given.kind(), "string_literal" | "raw_string_literal"))?;
+    written::string(file.text_of(literal))
 }
 
 fn in_test(file: &SourceFile, node: Node) -> bool {

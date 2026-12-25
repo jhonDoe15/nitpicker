@@ -13,7 +13,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 const PASS: &str = "test-modules";
-const MANIFEST_FOLDER: &str = "tests";
 
 #[derive(Default, PartialEq)]
 pub struct TestModules {
@@ -21,8 +20,8 @@ pub struct TestModules {
     production: HashSet<PathBuf>,
 }
 
-/// A listed file: its module path, whether production code starts in it (a crate root that is no integration
-/// test), and what it declares.
+/// A listed file: its module path, whether production code starts in it (a crate root that is no test
+/// target), and what it declares.
 struct Source {
     module: PathBuf,
     root: bool,
@@ -89,12 +88,12 @@ fn source(listed: &Listed, declares: bool) -> Source {
     let path = crate::rust::crates::normal(&listed.path);
     let package = crate::rust::crates::manifest::of(&path);
     let crate_root = package.as_ref().is_some_and(|package| package.crates.iter().any(|held| held.root == path));
-    let integration = package.is_some_and(|package| path.starts_with(package.directory.join(MANIFEST_FOLDER)));
+    let for_tests = package.is_some_and(|package| crate::rust::crates::manifest::for_tests(&package, &path));
     let read = || declares.then(|| declared::of(listed, &path, crate_root)).flatten();
     let mut found = crate::engine::guard::file(PASS, &listed.shown, read).ok().flatten().unwrap_or_default();
-    if integration {
+    if for_tests {
         found.production.clear();
         found.handed.clear();
     }
-    Source { module: module_of(&path), root: crate_root && !integration, found }
+    Source { module: module_of(&path), root: crate_root && !for_tests, found }
 }

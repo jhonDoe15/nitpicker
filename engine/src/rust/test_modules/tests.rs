@@ -52,6 +52,8 @@ fn a_file_that_production_code_uses_is_never_for_tests() {
         ("include", "mod live { include!(\"shared.rs\"); }\n", &[]),
         ("include-in-macro", "wrap! { include!(r\"shared.rs\"); }\n", &[]),
         ("include-alone", "", &[("src/bin/tool.rs", "include!(\"../shared.rs\");\n")]),
+        ("include-std", "mod live { std::include!(\"shared.rs\"); }\n", &[]),
+        ("include-comment", "mod live { include!(/* all */ \"shared.rs\"); }\n", &[]),
         ("macro", "macro_rules! load { ($($n:ident)*) => { $(pub mod $n;)* } }\nload! { shared }\n", &[]),
         (
             "macro-elsewhere",
@@ -90,6 +92,30 @@ fn a_crate_root_and_what_it_declares_are_never_for_tests() {
             assert_eq!(held(&format!("root-{at}-{marked}"), manifest, &files), ["src/tests.rs"], "{root} {marked}");
         }
     }
+}
+
+#[test]
+fn a_test_target_outside_the_test_folder_brings_nothing_into_production() {
+    let target = |table: &str| format!("[[{table}]]\nname = \"all\"\npath = \"test/all.rs\"\n");
+    let lib = "#[cfg(test)]\nmod shared;\n";
+    let files = [("src/lib.rs", lib), ("src/shared.rs", ""), ("test/all.rs", AGAIN)];
+    assert_eq!(held("target", &target("test"), &files), ["src/shared.rs"]);
+    assert!(held("target-binary", &(target("test") + &target("bin")), &files).is_empty());
+    let library = "[[test]]\nname = \"all\"\npath = \"src/lib.rs\"\n";
+    let files = [("src/lib.rs", "mod live;\n#[cfg(test)]\n#[path = \"live.rs\"]\nmod again;\n"), ("src/live.rs", "")];
+    assert!(held("target-library", library, &files).is_empty());
+}
+
+#[test]
+fn a_file_reached_by_a_path_finds_its_modules_in_its_own_folder() {
+    let lib = "#[path = \"live.rs\"]\nmod moved;\n#[cfg(test)]\nmod shared;\n";
+    let live = ("src/live.rs", "mod shared;\n");
+    let files = [("src/lib.rs", lib), live, ("src/shared.rs", "")];
+    assert!(held("moved", "", &files).is_empty());
+    assert!(held("moved-both", "", &[&files[..], &[("src/live/shared.rs", "")]].concat()).is_empty());
+    let marked = [("src/lib.rs", "mod live;\nmod shared;\n"), ("src/live.rs", "#[cfg(test)]\nmod shared;\n")];
+    let both = [("src/shared.rs", ""), ("src/live/shared.rs", "")];
+    assert_eq!(held("moved-marked", "", &[marked, both].concat()), ["src/live/shared.rs"]);
 }
 
 #[test]
