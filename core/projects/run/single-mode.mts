@@ -33,7 +33,7 @@ export function singleMode(
   const listFile = writeUndeclaredProjects(outputRoot, undeclared, currentProjectRoot);
   const notices = [
     ...undeclaredHint(undeclared, ['.'], { listFile }),
-    ...uncheckedHint(inspection.unchecked ?? []),
+    ...uncheckedHint(inspection.unchecked),
   ];
   for (const notice of notices) {
     cli.stderr.write(`nitpicker: ${notice}\n`);

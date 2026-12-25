@@ -197,7 +197,7 @@ export function unlistedHint(folders: readonly string[]): string[] {
       ];
 }
 
-export function uncheckedHint(folders: readonly string[]): string[] {
+export function uncheckedHint(folders: readonly string[] = []): string[] {
   return folders.length === 0
     ? []
     : [

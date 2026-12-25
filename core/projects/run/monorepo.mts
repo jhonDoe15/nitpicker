@@ -59,7 +59,7 @@ function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): st
       plan.projects.map(({ path: folder }) => folder),
       { listFile },
     ),
-    ...uncheckedHint(plan.unchecked ?? []),
+    ...uncheckedHint(plan.unchecked),
     ...unlistedHint(unlistedFolders(plan, comparison.changed)),
     ...submoduleHint(submodulePaths(plan).filter((folder) => comparison.changed.includes(folder))),
     ...derivedLayoutHint(
