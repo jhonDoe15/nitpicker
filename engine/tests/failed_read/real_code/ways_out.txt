@@ -1,0 +1,121 @@
+=== a log line alone leaves the wrong answer
+--- src/reset.ts
+import { logger } from './logger';
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch((error) => {
+    logger.error('Could not load the sessions', error);
+    return «[]»;
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== the failure is logged and goes on to the caller
+--- src/reset.ts
+import { logger } from './logger';
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch((error) => {
+    logger.error('Could not load the sessions', error);
+    throw error;
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== the clause answers that it failed
+--- src/routes.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(req, res) {
+  let sessions;
+  try {
+    sessions = await listSessions(req.user.id);
+  } catch (error) {
+    return res.status(503).json({ success: false, error: 'Could not load your sessions' });
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  res.json({ success: true });
+}
+=== null is answered with a failure
+--- src/routes.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(req, res) {
+  const sessions = await listSessions(req.user.id).catch(() => null);
+  if (!sessions) return res.status(502).json({ error: 'Could not load your sessions' });
+  for (const session of sessions) await revokeSession(session.id);
+  res.json({ success: true });
+}
+=== an object of the project tells the failure
+--- src/sessions.ts
+import { db } from './db';
+import { err, ok } from './result';
+export async function sessionsOf(userId: string) {
+  try {
+    return ok(await db.session.findMany({ where: { userId } }));
+  } catch (error) {
+    return err(error);
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const result = await sessionsOf(userId);
+  if (result.isErr()) return result;
+  for (const session of result.value) await revokeSession(session.id);
+  return { success: true };
+}
+=== a status text tells the failure
+--- src/sessions.ts
+import { db } from './db';
+export async function sessionsOf(userId: string) {
+  try {
+    return { status: 'loaded', sessions: await db.session.findMany({ where: { userId } }) };
+  } catch {
+    return { status: 'failed', sessions: [] };
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const { status, sessions } = await sessionsOf(userId);
+  if (status === 'failed') return { success: false };
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== the work stops without an answer
+--- src/customers.ts
+import { db } from './db';
+export async function customerFor(email: string) {
+  let customer = null;
+  try {
+    customer = await db.customer.findFirst({ where: { email } });
+  } catch (error) {
+    console.error(error);
+    return;
+  }
+  if (!customer) await db.customer.create({ data: { email } });
+}
+=== the settled result is asked for its state
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const [result] = await Promise.allSettled([listSessions(userId)]);
+  if (result.status === 'rejected') return { success: false };
+  for (const session of result.value) await revokeSession(session.id);
+  return { success: true };
+}
+=== a flag beside the list tells the failure
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  let sessions = [];
+  let hasFailed = false;
+  try {
+    sessions = await listSessions(userId);
+  } catch {
+    hasFailed = true;
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: !hasFailed };
+}

@@ -43,7 +43,7 @@ fn parse(path: &str) -> SourceFile {
 
 fn source(path: &str, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+    SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default() }
 }
 
 /// What the model answers for each node of a kind with the given text, in document order.

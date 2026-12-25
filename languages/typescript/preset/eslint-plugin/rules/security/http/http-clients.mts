@@ -1,9 +1,21 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, resolveConstant } from '../../analysis/constant-resolution.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { resolveConstant } from '../../analysis/constant-resolution.mts';
+import { nameOf } from '../../typed/node-views.mts';
 import { bindingsOf, importedFunction, type ModuleBindings } from '../imported-names.mts';
 import { memberName, unwrapped, type Context } from '../security-values.mts';
-import { configNodes, isCallback, isLocalUrl, lacksTimeout, typeNamed } from './http-config.mts';
+import { hasOtherLimit, ownFieldsReader, type OwnFields } from './forms/request-limits.mts';
+import { unlimitedSuperagent } from './forms/superagent.mts';
+import {
+  configNodes,
+  configState,
+  isAbsent,
+  isCallback,
+  isLocalUrl,
+  isPagePath,
+  lacksLimit,
+  lacksTimeout,
+  typeNamed,
+} from './http-config.mts';
 import { axiosPosition, createdInstance } from './http-defaults.mts';
 import {
   AXIOS_MODULES,
@@ -13,6 +25,7 @@ import {
   HTTP_MODULE_FUNCTIONS,
   HTTP_MODULES,
   NODE_FETCH_MODULES,
+  SUPERAGENT_MODULES,
   UNDICI_MODULES,
   isGlobalFetch,
 } from './http-modules.mts';
@@ -24,17 +37,20 @@ export type ClientBindings = {
   readonly axios: ModuleBindings;
   readonly got: ModuleBindings;
   readonly http: ModuleBindings;
+  readonly superagent: ModuleBindings;
+  readonly ownFields: OwnFields;
 };
 export type ClientScope = ClientBindings & {
   readonly context: Context;
   readonly checkFetch: boolean;
+  readonly skipPagePaths: boolean;
   readonly nodeFetchTimeout: boolean;
 };
 const AXIOS = 'axios';
 
 type FetchClient = 'fetch' | 'node-fetch' | 'fetch-module';
 export type Found = {
-  readonly client: FetchClient | typeof AXIOS | 'got' | 'http';
+  readonly client: FetchClient | typeof AXIOS | 'got' | 'http' | 'superagent';
   readonly call: string;
   readonly owner?: string | undefined;
   readonly instance?: string | undefined;
@@ -43,48 +59,9 @@ type AxiosBase = { readonly client: typeof AXIOS; readonly owner: string | undef
 
 const GOT_CALLS = new Set<string | undefined>(GOT_METHODS);
 const HTTP_METHODS = new Set<string | undefined>(HTTP_MODULE_FUNCTIONS);
-const CHAINED_LISTENERS = new Set<string | undefined>([
-  'on',
-  'once',
-  'prependListener',
-  'setHeader',
-  'setNoDelay',
-]);
 const REQUEST_NAME = /^(?:request|req)$/u;
+const GOT_ANSWER_LIMITS = ['request', 'response', 'read', 'socket'];
 const TIMEOUT_KEYS = ['timeout', 'signal'];
-
-function chainedListener(call: TSESTree.CallExpression): TSESTree.CallExpression | undefined {
-  const owner = call.parent;
-  return owner.type === AST_NODE_TYPES.MemberExpression &&
-    owner.object === call &&
-    CHAINED_LISTENERS.has(memberName(owner)) &&
-    owner.parent.type === AST_NODE_TYPES.CallExpression &&
-    owner.parent.callee === owner
-    ? owner.parent
-    : undefined;
-}
-
-function requestHolder(call: TSESTree.CallExpression): TSESTree.CallExpression {
-  return chainOf(call, chainedListener).reduce((_inner, outer) => outer, call);
-}
-
-function hasSetTimeoutCall(context: Context, call: TSESTree.CallExpression): boolean {
-  const holder = requestHolder(call);
-  const owner = holder.parent;
-  if (owner.type === AST_NODE_TYPES.MemberExpression && memberName(owner) === 'setTimeout') {
-    return true;
-  }
-  const id = owner.type === AST_NODE_TYPES.VariableDeclarator ? owner.id : undefined;
-  const variable =
-    id?.type === AST_NODE_TYPES.Identifier ? findVariable(context, id, id.name) : undefined;
-  return (
-    variable?.references.some(
-      (reference) =>
-        reference.identifier.parent.type === AST_NODE_TYPES.MemberExpression &&
-        memberName(reference.identifier.parent) === 'setTimeout',
-    ) === true
-  );
-}
 
 export function clientBindings(program: TSESTree.Program): ClientBindings {
   return {
@@ -94,6 +71,8 @@ export function clientBindings(program: TSESTree.Program): ClientBindings {
     axios: bindingsOf(program, new Set(AXIOS_MODULES)),
     got: bindingsOf(program, new Set(GOT_MODULES)),
     http: bindingsOf(program, new Set(HTTP_MODULES)),
+    superagent: bindingsOf(program, new Set(SUPERAGENT_MODULES)),
+    ownFields: ownFieldsReader(),
   };
 }
 
@@ -155,6 +134,10 @@ function checkAxios(
     : undefined;
 }
 
+function endsBeforeAnswer(context: Context, limit: TSESTree.Node): boolean {
+  return isAbsent(context, limit) || configState(context, limit, GOT_ANSWER_LIMITS) === 'missing';
+}
+
 function checkGot({ context, got }: ClientScope, node: TSESTree.CallExpression): Found | undefined {
   const callee = unwrapped(node.callee);
   const method = importedFunction(context, callee, got);
@@ -163,13 +146,13 @@ function checkGot({ context, got }: ClientScope, node: TSESTree.CallExpression):
     return undefined;
   }
   const config = method === 'extend' ? [node.arguments[0]] : configNodes(context, node.arguments);
-  return lacksTimeout(context, config, TIMEOUT_KEYS) ? { client: 'got', call: 'got()' } : undefined;
+  return lacksLimit({ context, isNone: endsBeforeAnswer }, config, TIMEOUT_KEYS)
+    ? { client: 'got', call: 'got()' }
+    : undefined;
 }
 
-function checkHttp(
-  { context, http }: ClientScope,
-  node: TSESTree.CallExpression,
-): Found | undefined {
+function checkHttp(scope: ClientScope, node: TSESTree.CallExpression): Found | undefined {
+  const { context, http } = scope;
   const method = importedFunction(context, node.callee, http);
   if (method === undefined || !HTTP_METHODS.has(method)) {
     return undefined;
@@ -177,9 +160,17 @@ function checkHttp(
   const args = node.arguments;
   const options = args.slice(0, 2).filter((_, index) => !isCallback(context, args, index));
   const missing = lacksTimeout(context, options, TIMEOUT_KEYS);
-  return missing && !hasSetTimeoutCall(context, node)
+  return missing && !hasOtherLimit(scope, node)
     ? { client: 'http', call: `http.${method}()` }
     : undefined;
+}
+
+function checkSuperagent(
+  { context, superagent }: ClientScope,
+  node: TSESTree.CallExpression,
+): Found | undefined {
+  const call = unlimitedSuperagent(context, superagent, node);
+  return call === undefined ? undefined : { client: 'superagent', call };
 }
 
 function isRequestValue(context: Context, node: TSESTree.Node | undefined): boolean {
@@ -193,16 +184,25 @@ function isRequestValue(context: Context, node: TSESTree.Node | undefined): bool
   );
 }
 
+function needsNoServer(
+  { context, skipPagePaths }: ClientScope,
+  address: TSESTree.Node | undefined,
+): boolean {
+  return isLocalUrl(context, address) || (skipPagePaths && isPagePath(context, address));
+}
+
 function fetchInits(
-  context: Context,
+  scope: ClientScope,
   node: TSESTree.CallExpression,
 ): (TSESTree.Node | undefined)[] {
+  const { context } = scope;
   const [first, init] = node.arguments;
   const target = unwrapped(first);
   if (target?.type === AST_NODE_TYPES.NewExpression && nameOf(target.callee) === 'Request') {
-    return [target.arguments[1], init];
+    const [address, options] = target.arguments;
+    return needsNoServer(scope, address) ? [] : [options, init];
   }
-  if (isLocalUrl(context, first)) {
+  if (needsNoServer(scope, first)) {
     return [];
   }
   if (isRequestValue(context, first)) {
@@ -221,7 +221,7 @@ function checkFetch(scope: ClientScope, node: TSESTree.CallExpression): Found | 
   if (client === undefined) {
     return undefined;
   }
-  const inits = fetchInits(scope.context, node);
+  const inits = fetchInits(scope, node);
   return inits.length > 0 && lacksTimeout(scope.context, inits, fetchKeys(scope, client))
     ? { client, call: 'fetch()' }
     : undefined;
@@ -232,7 +232,8 @@ export function clientCall(scope: ClientScope, node: TSESTree.CallExpression): F
     checkFetch(scope, node) ??
     checkAxios(scope, node) ??
     checkGot(scope, node) ??
-    checkHttp(scope, node)
+    checkHttp(scope, node) ??
+    checkSuperagent(scope, node)
   );
 }
 

@@ -83,6 +83,19 @@ pub fn calls_of<'v>(worker: &Worker<'v>) -> Vec<Invocation<'v>> {
     body.descendants().into_iter().filter(|node| node.is("CallExpression") && runs_inside(*node, body)).map(Invocation::Call).collect()
 }
 
+/// What `projectCall` finds behind a call of a function in another file: the kind and the call that leaves the process.
+pub type Elsewhere = Option<(Kind, String)>;
+
+/// The first remote call among a worker's calls, with the call behind it when another file makes it.
+struct Hit<'v> {
+    call: Invocation<'v>,
+    kind: Kind,
+    via: Option<String>,
+}
+
+/// The helpers of the file that a worker calls, each with its call.
+type Helpers<'v> = Vec<(Invocation<'v>, Node<'v>)>;
+
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
 const FETCH: &str = "fetch";
 const MAX_HELPER_DEPTH: usize = 3;
@@ -181,7 +194,7 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
         helper.filter(|helper| is_function_node(*helper))
     }
 
-    fn inspect(&self, worker: &Worker<'v>, depth: usize) -> Result<Vec<(Invocation<'v>, Node<'v>)>, (Invocation<'v>, Kind)> {
+    fn inspect(&self, worker: &Worker<'v>, depth: usize, calls: &mut dyn FnMut(&Invocation<'v>, usize) -> Elsewhere) -> Result<Helpers<'v>, Hit<'v>> {
         let mut helpers = Vec::new();
         if worker.function.is_some_and(|function| self.bounds().acquires_in(function)) {
             return Ok(helpers);
@@ -191,10 +204,12 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
                 continue;
             }
             if let Some(kind) = self.io_kind(&call) {
-                return Err((call, kind));
+                return Err(Hit { call, kind, via: None });
             }
             if let Some(helper) = (depth < MAX_HELPER_DEPTH).then(|| self.helper_of(&call)).flatten() {
                 helpers.push((call, helper));
+            } else if let Some((kind, via)) = calls(&call, depth) {
+                return Err(Hit { call, kind, via: Some(via) });
             }
         }
         Ok(helpers)
@@ -208,18 +223,23 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
 
     /// `remoteIn`: the first remote or broker call the worker makes outside a limiter, through helpers too.
     pub fn remote_in(&self, worker: Worker<'v>) -> Option<Found> {
+        self.remote_through(worker, &mut |_, _| None)
+    }
+
+    /// `remoteIn` with `calls`, asked about each call, at its depth, that the file does not explain.
+    pub fn remote_through(&self, worker: Worker<'v>, calls: &mut dyn FnMut(&Invocation<'v>, usize) -> Elsewhere) -> Option<Found> {
         let mut seen: Vec<Node<'v>> = Vec::new();
         let mut pending: Vec<(Worker<'v>, usize, Option<Invocation<'v>>)> = vec![(worker, 0, None)];
         let mut at = 0;
         while at < pending.len() {
             let (worker, depth, origin) = pending[at];
             at += 1;
-            match self.inspect(&worker, depth) {
-                Err((call, kind)) => {
+            match self.inspect(&worker, depth, calls) {
+                Err(Hit { call, kind, via }) => {
                     let operation = self.label_of(&call);
                     return Some(match origin.filter(|_| depth > 0) {
                         Some(origin) => Found { kind, operation: self.label_of(&origin), via: Some(operation) },
-                        None => Found { kind, operation, via: None },
+                        None => Found { kind, operation, via },
                     });
                 }
                 Ok(helpers) => {

@@ -135,8 +135,10 @@ pub fn records_failure(view: &View, statement: u32) -> bool {
         .filter(|list| view.kind(*list) == "field_expression")
         .and_then(|list| view.field(list, "field"))
         .map(|field| view.text(field).to_lowercase());
+    let failure =
+        |word: &str| FAILURES.contains(&word) || word.strip_suffix('s').is_some_and(|one| FAILURES.contains(&one));
     callee(view, call).is_some_and(|name| KEEPING.contains(&name))
-        && kept.is_some_and(|field| FAILURES.iter().any(|failure| field.contains(failure)))
+        && kept.is_some_and(|field| field.split('_').any(failure))
 }
 
 /// Whether the failure that led into `block` was logged before its statement `from`.
