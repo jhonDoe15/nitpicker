@@ -1,4 +1,6 @@
 use crate::behaviours::{Answer, for_crate_of};
+use crate::engine::source::SourceFile;
+use crate::rust::crates::manifest::{self, Dependency};
 use crate::rust::is_test;
 use crate::rust::rules::crates::{model_of, resolved};
 use crate::rust::rules::support::{View, attributes, callee, in_test};
@@ -74,8 +76,16 @@ const NAMES: &[&str] = &[
     "trace",
 ];
 
+const LIBRARIES: &[&str] = &["reqwest", "ureq", "tonic"];
+
 pub fn mentions(text: &str) -> bool {
-    ["reqwest", "ureq", "tonic"].iter().any(|name| text.contains(name))
+    LIBRARIES.iter().any(|name| text.contains(name))
+}
+
+pub fn may_run_a_request(file: &SourceFile) -> bool {
+    let package = manifest::of(Path::new(&file.path));
+    let near = |one: &Dependency| one.path.is_some() || LIBRARIES.contains(&one.package.as_str());
+    package.is_none_or(|package| package.dependencies.values().any(near))
 }
 
 pub struct Sites<'v, 'f> {

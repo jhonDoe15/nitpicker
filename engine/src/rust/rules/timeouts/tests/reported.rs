@@ -21,6 +21,26 @@ fn handed(u: &str) -> R { let answer = ureq::get(u).call()?; parse(answer) }
 }
 
 #[test]
+fn a_request_that_a_function_of_the_file_leaves_unlimited() {
+    let signed = "
+fn sign(request: &mut Builder, key: &str) { request.headers_mut().insert(KEY, key); }
+fn read(u: &str) { let mut request = ureq::get(u); sign(&mut request, KEY); request.call(); }
+";
+    expect("signed", signed, &[3]);
+    let limited = signed.replace("request.headers_mut().insert(KEY, key)", "*request = request.timeout(LIMIT)");
+    expect("signed-limited", &limited, &[]);
+    expect("signed-further", &signed.replace("request.headers_mut().insert(KEY, key)", "tune(request, key)"), &[]);
+    let chained = "
+struct Api;
+impl Api {
+    fn attach(request: Request, key: &str) -> Result<Request> { Ok(request.set(\"a\", key)) }
+    fn read(u: &str) { Ok(ureq::get(u)).and_then(|request| Self::attach(request, KEY)).and_then(|request| Ok(request.call()?)) }
+}
+";
+    expect("attached", chained, &[5]);
+}
+
+#[test]
 fn an_endpoint_that_connects() {
     let source = "
 use tonic::transport::{Channel, Endpoint};

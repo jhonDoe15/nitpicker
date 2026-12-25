@@ -64,9 +64,13 @@ pub struct Flow<'v, 'f> {
     own: HashSet<u32>,
 }
 
+pub fn holds(view: &View, call: u32) -> bool {
+    let head = view.field(call, "function").map_or("", |head| view.text(head));
+    HOLDS.iter().any(|name| head.ends_with(name))
+}
+
 fn still_it(view: &View, node: u32) -> bool {
-    let head = || view.parent(node).and_then(|call| view.field(call, "function")).map_or("", |head| view.text(head));
-    let given = view.kind(node) == "arguments" && !HOLDS.iter().any(|name| head().ends_with(name));
+    let given = view.kind(node) == "arguments" && !view.parent(node).is_some_and(|call| holds(view, call));
     !given && !BODIES.contains(&view.kind(node))
 }
 
@@ -99,16 +103,18 @@ impl<'v, 'f> Flow<'v, 'f> {
         })
     }
 
-    pub fn passed_on(&self) -> bool {
-        calls(self.view, self.scope).into_iter().flat_map(|call| arguments(self.view, call)).any(|given| {
-            let inner = match self.view.kind(given) {
-                "reference_expression" if self.view.text(given).starts_with("&mut ") => {
-                    self.view.field(given, "value").unwrap_or(given)
-                }
-                _ => given,
-            };
-            self.names.contains(&inner)
-        })
+    pub fn given_to(&self) -> Vec<(u32, usize)> {
+        let mut found = Vec::new();
+        for call in calls(self.view, self.scope).into_iter().filter(|call| !holds(self.view, *call)) {
+            let given = arguments(self.view, call).into_iter().enumerate();
+            found.extend(given.filter(|(_, given)| self.names.contains(&self.lent(*given))).map(|(at, _)| (call, at)));
+        }
+        found
+    }
+
+    fn lent(&self, given: u32) -> u32 {
+        let changeable = self.view.kind(given) == "reference_expression" && self.view.text(given).starts_with("&mut ");
+        self.view.field(given, "value").filter(|_| changeable).unwrap_or(given)
     }
 }
 

@@ -47,6 +47,9 @@ asks whether something limits the wait.
   every call of its function outside tests is under a time limit, or in a function for which that holds. A function given
   by name (`urls.iter().map(load)`) counts as called there. A call goes to every function it may run: a method call to
   methods, `Type::name(..)` to that type, and with the same number of arguments; the same file or the named module first.
+  Calls are only read in packages that use one of the libraries or depend on another package by its path.
+- **A value given to a function** may get its limit there, so the request, builder or endpoint is accepted, unless that
+  function is in the same file, names no limit and does not hand the value on.
 - A file with no time limit at all reports each client where it is built, without these questions.
 - `Endpoint::connect_with_connector` and HTTP/2 keep-alive pings are accepted, as is code for a browser
   (`cfg(target_arch = "wasm32")`).

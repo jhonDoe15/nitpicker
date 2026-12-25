@@ -1,4 +1,4 @@
-use super::flow::{BODIES, Covered, Flow, Values};
+use super::flow::{BODIES, Covered, Flow, Values, holds};
 use super::site::Sites;
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::per_item::batch::within;
@@ -200,6 +200,28 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         calls(self.view, flow.scope).into_iter().any(|call| {
             receiver(self.view, call).is_some() && self.limits_requests(call) && self.reaches(call, flow.site)
         })
+    }
+
+    pub fn passed_on(&self, flow: &Flow) -> bool {
+        flow.given_to().into_iter().any(|(call, at)| !self.stays_unlimited_in(call, at))
+    }
+
+    fn stays_unlimited_in(&self, call: u32, at: usize) -> bool {
+        let view = self.view;
+        let Some(name) = callee(view, call) else { return false };
+        let functions = view.all().filter(|item| view.kind(*item) == "function_item");
+        let mut same = functions.filter(|item| view.field(*item, "name").is_some_and(|own| view.text(own) == name));
+        let (Some(item), None) = (same.next(), same.next()) else { return false };
+        let taken = view.field(item, "parameters").map(|list| view.children(list)).unwrap_or_default();
+        let taken = taken.iter().filter(|one| view.kind(**one) == "parameter").nth(at);
+        let Some(taken) = taken.and_then(|one| view.field(*one, "pattern")).map(|one| view.text(one)) else {
+            return false;
+        };
+        let given = |call: u32| {
+            let named = arguments(view, call).into_iter().map(|given| view.text(given).trim_start_matches("&mut "));
+            !holds(view, call) && named.into_iter().any(|name| name == taken)
+        };
+        !waits_with_a_limit(view.text(item)) && !calls(view, item).into_iter().any(given)
     }
 
     pub fn kept_alive(&self, flow: &Flow) -> bool {
