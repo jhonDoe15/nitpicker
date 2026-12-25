@@ -2,6 +2,7 @@ import type { ImmediateLease, Release } from '../../../../shared/processes/memor
 
 export type IdleHost = {
   readonly key: string;
+  readonly doneWork: ReadonlySet<string>;
   readonly idleExitMs: number;
   readonly residentMegabytes: () => number;
   readonly referenced: (referenced: boolean) => void;
@@ -138,9 +139,13 @@ export function shelveHost(host: IdleHost): void {
   }
 }
 
-/** Takes the idle host with `key` that went idle first, if any. */
-export function takeIdleHost(key: string): IdleHost | undefined {
-  const entry = shelf.find((candidate) => candidate.host.key === key);
+/**
+ * Takes an idle host with `key`, if any: the one that went idle first among those that have done `work`,
+ * or among all when none has.
+ */
+export function takeIdleHost(key: string, work: string): IdleHost | undefined {
+  const fitting = shelf.filter(({ host }) => host.key === key);
+  const entry = fitting.find(({ host }) => host.doneWork.has(work)) ?? fitting[0];
   if (entry === undefined) {
     return undefined;
   }
