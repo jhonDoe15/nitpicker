@@ -3,9 +3,18 @@ import { execFileSync } from 'node:child_process';
 const MAIN = 'origin/main';
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 const GIT_TIMEOUT_MS = 120_000;
+const MERGE_SUBJECT = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)$/u;
+const NUMBERED_SUBJECT = / \(#(\d+)\)$/u;
+
+export type Landing = {
+  readonly number: number;
+  readonly title: string;
+  readonly branch: string;
+  readonly mergeCommit: string;
+};
 
 export type History = {
-  readonly onMain: (commit: string) => boolean;
+  readonly onMain: (pullRequest: Landing) => boolean;
   readonly messagesOfMerge: (commit: string, head: string) => string[] | undefined;
 };
 
@@ -33,14 +42,48 @@ function parentsByCommit(directory: string): Map<string, string[]> {
   );
 }
 
+type MainHistory = {
+  readonly commits: ReadonlySet<string>;
+  readonly mergedBranches: ReadonlySet<string>;
+  readonly subjects: ReadonlyMap<number, readonly string[]>;
+};
+
+function mainHistory(directory: string): MainHistory {
+  const commits = new Set<string>();
+  const mergedBranches = new Set<string>();
+  const subjects = new Map<number, string[]>();
+  for (const line of git(directory, ['log', '--format=%H%x09%P%x09%s', MAIN]).split('\n')) {
+    const [commit = '', parents = '', subject = ''] = line.split('\t');
+    commits.add(commit);
+    const merge = MERGE_SUBJECT.exec(subject);
+    if (merge !== null && words(parents).length > 1) {
+      mergedBranches.add(`${String(merge[1])} ${String(merge[2])}`);
+    }
+    const numbered = NUMBERED_SUBJECT.exec(subject);
+    if (numbered !== null) {
+      const number = Number(numbered[1]);
+      subjects.set(number, [...(subjects.get(number) ?? []), subject]);
+    }
+  }
+  return { commits, mergedBranches, subjects };
+}
+
+function landed(main: MainHistory, { number, title, branch, mergeCommit }: Landing): boolean {
+  if (main.commits.has(mergeCommit) || main.mergedBranches.has(`${String(number)} ${branch}`)) {
+    return true;
+  }
+  const subjects = main.subjects.get(number) ?? [];
+  return title !== '' && subjects.some((subject) => subject.startsWith(title));
+}
+
 export function localHistory(directory: string = process.cwd()): History {
   if (git(directory, ['rev-parse', '--is-shallow-repository']).trim() === 'true') {
     throw new Error('A full clone is needed: run `git fetch --unshallow` first');
   }
-  const main = new Set(words(git(directory, ['rev-list', MAIN])));
+  const main = mainHistory(directory);
   const parents = parentsByCommit(directory);
   return {
-    onMain: (commit) => main.has(commit),
+    onMain: (pullRequest) => landed(main, pullRequest),
     messagesOfMerge: (commit, head) => {
       if (parents.get(commit)?.[1] !== head) {
         return undefined;

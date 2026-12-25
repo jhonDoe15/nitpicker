@@ -4,6 +4,9 @@ on:
   push:
     branches: [integration, main]
   workflow_dispatch:
+  # Scheduled runs use main: they go on closing what one run's write limit left open.
+  schedule:
+    - cron: '23 * * * *'
 
 permissions:
   contents: read

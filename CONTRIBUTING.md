@@ -259,7 +259,10 @@ requests start fewer CI runs, and every change still passes the same checks.
   runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
   `integration` it gives each open issue that a merged pull request names with a closing keyword
   the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
-  `main` it closes the labelled issues whose fixing pull requests are now on `main`. It reads
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`: their merge
+  commit is there, or, where the history was rewritten, a merge of their branch or a commit with
+  their title and number. A run writes at most 400 times, a second apart, and stops at a rate
+  limit; the next run does the rest, so on `main` the workflow also runs every hour. It reads
   commits from the clone and everything else from GitHub in whole lists. Only a pull request that
   the clone can't answer (not a merge commit of its head, or a commit no longer in the history)
   costs a call of its own. A run by hand needs a full clone and an up-to-date `origin/main`. Without

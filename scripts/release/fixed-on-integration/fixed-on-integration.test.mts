@@ -1,9 +1,10 @@
-import { writeSync } from 'node:fs';
+import { readFileSync, writeSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const responses = new Map<string, unknown>();
 const calls: string[] = [];
-const failing = new Set<string>();
+const failing = new Map<string, string>();
+const bodies: unknown[] = [];
 
 function keyOf(args: readonly string[]): string {
   const route = args.at(-1) ?? '';
@@ -26,8 +27,13 @@ vi.mock('node:child_process', () => ({
   ) => {
     const key = keyOf(args);
     calls.push(key);
-    if (failing.has(key)) {
-      throw new Error('gh failed');
+    const failure = failing.get(key);
+    if (failure !== undefined) {
+      throw new Error(failure);
+    }
+    const input = args.indexOf('--input');
+    if (input !== -1) {
+      bodies.push(JSON.parse(readFileSync(args[input + 1] ?? '', 'utf8')));
     }
     const body = responses.get(key);
     if (body !== undefined) {
@@ -48,8 +54,9 @@ const page = (route: string) => `GET ${route}${route.includes('?') ? '&' : '?'}p
 let output: string[];
 let errors: string[];
 const streams = {
+  pause: () => undefined,
   history: () => ({
-    onMain: (commit: string) => history.main.has(commit),
+    onMain: (found: { mergeCommit: string }) => history.main.has(found.mergeCommit),
     messagesOfMerge: (commit: string) => history.merges.get(commit),
   }),
   out: { write: (text: string) => output.push(text) },
@@ -60,6 +67,7 @@ beforeEach(() => {
   responses.clear();
   calls.length = 0;
   failing.clear();
+  bodies.length = 0;
   history.main.clear();
   history.merges.clear();
   output = [];
@@ -176,45 +184,113 @@ describe('label mode', () => {
   });
 });
 
+describe('write limits', () => {
+  it('leaves what a rate limit refused to a later run, without failing this one', () => {
+    mergedPullRequests();
+    responses.set(open, [
+      { number: 1, labels: [] },
+      { number: 2, labels: [] },
+    ]);
+    failing.set(`POST ${base}/issues/1/comments`, 'secondary rate limit');
+    main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      `POST ${base}/issues/1/labels`,
+      `POST ${base}/issues/1/comments`,
+    ]);
+    expect(output).toEqual([
+      '2 issues are left for a later run: GitHub refused a write over a rate limit: ' +
+        'Error: secondary rate limit\n',
+    ]);
+    expect(process.exitCode).toBeUndefined();
+  });
+});
+
 describe('close mode', () => {
   const labelled = page(
     `${base}/issues?state=open&sort=created&direction=asc&labels=${encodeURIComponent(label)}`,
   );
 
-  it('closes labelled issues whose fixes are all on main and flags those without a comment', () => {
-    responses.set(labelled, [{ number: 5 }, { number: 6 }, { number: 7 }, { number: 8 }]);
+  function fixedOnMain(numbers: readonly number[]): void {
+    responses.set(
+      labelled,
+      numbers.map((number) => ({ number, labels: [{ name: label }] })),
+    );
+    responses.set(merged, [pullRequest(40, '', 'aaa', '2026-12-18')]);
+    history.main.add('aaa');
     responses.set(
       comments(),
-      commentsOn([5, comment(40)], [6, comment(40)], [6, comment(41)], [8, comment(42)]),
+      commentsOn(...numbers.map((number) => [number, comment(40)] as const)),
+    );
+  }
+
+  const patches = () => calls.filter((call) => call.startsWith('PATCH'));
+
+  it('closes labelled issues whose fixes are all on main and flags the rest', () => {
+    responses.set(labelled, [
+      { number: 5, labels: [{ name: label }, { name: 'kept' }] },
+      { number: 6 },
+      { number: 7 },
+      { number: 8 },
+      { number: 9 },
+    ]);
+    responses.set(
+      comments(),
+      commentsOn(
+        [5, comment(40)],
+        [6, comment(40)],
+        [6, comment(41)],
+        [8, comment(42)],
+        [9, comment(43)],
+      ),
     );
     responses.set(merged, [
       pullRequest(40, '', 'aaa', '2026-12-18'),
       pullRequest(41, '', 'bbb', '2026-12-18'),
     ]);
-    responses.set(`GET ${base}/pulls/42`, { merged_at: '', merge_commit_sha: 'aaa' });
+    responses.set(`GET ${base}/issues/42`, { number: 42 });
+    responses.set(`GET ${base}/issues/43`, { number: 43, pull_request: {} });
+    responses.set(`GET ${base}/pulls/43`, { number: 43, merged_at: null, merge_commit_sha: 'aaa' });
     history.main.add('aaa');
     main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(output).toEqual([
       '#5: on main through #40\n',
       '#7: labelled without a "Fixed on `integration` by #N" comment, check by hand\n',
+      '#8: names #42, not a merged pull request, check by hand\n',
+      '#9: names #43, not a merged pull request, check by hand\n',
+      'Closed 1 of 5 labelled issues\n',
     ]);
-    expect(calls.filter((call) => !call.startsWith('GET'))).toEqual([
-      `PATCH ${base}/issues/5`,
-      `DELETE ${base}/issues/5/labels/${encodeURIComponent(label)}`,
-    ]);
+    expect(patches()).toEqual([`PATCH ${base}/issues/5`]);
+    expect(bodies).toEqual([{ state: 'closed', state_reason: 'completed', labels: ['kept'] }]);
   });
 
-  it('changes nothing in a dry run and reports a failing issue', () => {
-    responses.set(labelled, [{ number: 5 }, { number: 10 }]);
-    responses.set(comments(), commentsOn([5, comment(40)], [10, comment(50)]));
-    responses.set(merged, [pullRequest(40, '', 'aaa', '2026-12-18')]);
-    history.main.add('aaa');
-    const route = `GET ${base}/pulls/50`;
-    responses.set(route, { merged_at: '2026-12-18', merge_commit_sha: 'aaa' });
-    failing.add(route);
+  it('closes up to the write limit, and the next run closes only what is left', () => {
+    const numbers = Array.from({ length: 401 }, (_, index) => index + 100);
+    fixedOnMain(numbers);
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toHaveLength(400);
+    expect(output.slice(-2)).toEqual([
+      'Closed 400 of 401 labelled issues\n',
+      '1 issues are left for a later run: a run writes at most 400 times\n',
+    ]);
+    calls.length = 0;
+    fixedOnMain([500]);
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toEqual([`PATCH ${base}/issues/500`]);
+  });
+
+  it('changes nothing in a dry run, counting past the write limit', () => {
+    fixedOnMain(Array.from({ length: 401 }, (_, index) => index + 100));
     main(['close'], { GITHUB_REPOSITORY: repository }, streams);
-    expect(output).toEqual(['#5: on main through #40 (dry run)\n']);
-    expect(errors).toEqual(['#10 failed: Error: gh failed\n']);
+    expect(patches()).toEqual([]);
+    expect(output.at(-1)).toBe('Would close 401 of 401 labelled issues\n');
+  });
+
+  it('reports a failing issue and goes on', () => {
+    fixedOnMain([5, 10]);
+    failing.set(`PATCH ${base}/issues/5`, 'gh failed');
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toEqual([`PATCH ${base}/issues/5`, `PATCH ${base}/issues/10`]);
+    expect(errors).toEqual(['#5 failed: Error: gh failed\n']);
     expect(process.exitCode).toBe(1);
   });
 });
