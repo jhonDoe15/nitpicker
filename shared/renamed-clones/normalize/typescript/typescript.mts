@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
-import { expandsFully } from '../../traversal.mts';
-import { newlines } from './scanner.mts';
-import { appendAll } from '../../lists/lists.mts';
+import { expandsFully } from '../../../traversal.mts';
+import { newlines } from '../scanner.mts';
+import { appendAll } from '../../../lists/lists.mts';
 
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 
@@ -17,6 +17,7 @@ type Context = {
   readonly blanked: ReadonlySet<TypeScript.SyntaxKind>;
   readonly tokens: ReadonlyMap<TypeScript.SyntaxKind, string>;
   readonly simple: ReadonlySet<TypeScript.SyntaxKind>;
+  readonly dropsRows: boolean;
 };
 
 const COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|^#![^\n]*/gu;
@@ -28,11 +29,16 @@ function withoutComments(gap: string): string {
   return gap.replace(COMMENT, (comment) => `${newlines(comment)} `);
 }
 
-function createContext(ts: typeof TypeScript, source: TypeScript.SourceFile): Context {
+function createContext(
+  ts: typeof TypeScript,
+  source: TypeScript.SourceFile,
+  dropsRows: boolean,
+): Context {
   const { SyntaxKind: kind } = ts;
   return {
     ts,
     source,
+    dropsRows,
     edits: [],
     blanked: new Set([
       kind.ImportDeclaration,
@@ -99,10 +105,33 @@ function isSimple(context: Context, node: TypeScript.Node): boolean {
   );
 }
 
+function isRowValue(context: Context, node: TypeScript.Node): boolean {
+  const { ts } = context;
+  const holder = ts.isPropertyAssignment(node.parent) ? node.parent.parent : node.parent;
+  const isRow = ts.isArrayLiteralExpression(holder) || ts.isObjectLiteralExpression(holder);
+  return isRow && ts.isArrayLiteralExpression(holder.parent);
+}
+
+function rowChildren(context: Context, node: TypeScript.Node): TypeScript.Node[] | undefined {
+  const { ts } = context;
+  if (ts.isTemplateExpression(node)) {
+    return node.templateSpans.map((span) => span.expression);
+  }
+  return ts.isCallExpression(node) &&
+    isSimple(context, node.expression) &&
+    isRowValue(context, node)
+    ? [...node.arguments]
+    : undefined;
+}
+
 function dataChildren(context: Context, node: TypeScript.Node): TypeScript.Node[] | undefined {
   const { ts } = context;
   if (isSimple(context, node)) {
     return [];
+  }
+  const built = context.dropsRows ? rowChildren(context, node) : undefined;
+  if (built !== undefined) {
+    return built;
   }
   if (ts.isArrayLiteralExpression(node)) {
     return [...node.elements];
@@ -214,9 +243,13 @@ function applyEdits(text: string, edits: Edit[]): string {
   return output + withoutComments(text.slice(cursor));
 }
 
-export function normalizeTypescript(text: string, fileName: string, ts: typeof TypeScript): string {
-  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, false);
-  const context = createContext(ts, source);
+export function normalizeTypescript(
+  text: string,
+  fileName: string,
+  { ts, dropsRows = false }: { readonly ts: typeof TypeScript; readonly dropsRows?: boolean },
+): string {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, dropsRows);
+  const context = createContext(ts, source, dropsRows);
   const pending: TypeScript.Node[] = [source];
   for (const node of pending) {
     appendAll(pending, visitNode(context, node));
