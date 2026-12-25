@@ -22,7 +22,9 @@ function canonicalValue(key: string, value: unknown): unknown {
 }
 
 function normalized(text: string, root: string, name: string): string {
-  const canonical = name.endsWith('.json') ? JSON.stringify(JSON.parse(text), canonicalValue) : text;
+  const canonical = name.endsWith('.json')
+    ? JSON.stringify(JSON.parse(text), canonicalValue)
+    : text;
   return withoutNotices(canonical)
     .replaceAll(root, '<root>')
     .replaceAll(WORK_DIRECTORY, '<work>')

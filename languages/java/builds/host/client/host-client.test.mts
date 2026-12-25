@@ -9,7 +9,7 @@ const { hasRelativePath, hostedRun, hostedSpawnFor, onlyPlainOptions, privateDir
   await import('./host-client.mts');
 
 import { HOST_CONFIG_FILE, PLAIN_TOOL } from '../config/host-config.mts';
-import { inFreeSlot } from './host-polling.mts';
+import { inFreeSlot, pooledSlots } from './host-polling.mts';
 
 const ALLOWED = { 'probe.Probe': PLAIN_TOOL };
 const roots: string[] = [];
@@ -199,5 +199,27 @@ describe('hostedRun', () => {
     hostsDirectoryWithConfig();
 
     expect(hostedRun(run(fakeJava('21.0.1', { starts: false })), 5000, ALLOWED)).toBeUndefined();
+  });
+});
+
+describe('pooledSlots', () => {
+  it('pools as many hosts as tool JVMs fit, up to half the host cap', () => {
+    expect([pooledSlots(14, 4), pooledSlots(14, 32), pooledSlots(4, 8)]).toEqual([4, 7, 2]);
+  });
+
+  it('keeps one host under a cap that allows no pool', () => {
+    expect(pooledSlots(1, 8)).toBe(1);
+  });
+});
+
+describe('a single host', () => {
+  it('is asked once, and waited for', () => {
+    const calls: [number, boolean][] = [];
+    inFreeSlot(1, (slot, waits) => {
+      calls.push([slot, waits]);
+      return 'busy';
+    });
+
+    expect(calls).toEqual([[0, true]]);
   });
 });

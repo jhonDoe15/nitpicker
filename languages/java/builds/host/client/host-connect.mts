@@ -49,7 +49,12 @@ export type Outcome =
 const START_TIMEOUT_MS = 60_000;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
-const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
+const HOST_FLAGS = [
+  '-XX:+UseG1GC',
+  '-XX:MaxHeapFreeRatio=30',
+  '-XX:MinHeapFreeRatio=10',
+  '-XX:+ExitOnOutOfMemoryError',
+];
 
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);

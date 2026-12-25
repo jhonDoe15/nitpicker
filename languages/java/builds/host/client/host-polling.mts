@@ -1,6 +1,7 @@
 import { access, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { toolSlots } from '../../../maven/parallel/slots/tool-slots.mts';
 
 export const POLL_MS = 25;
 
@@ -41,12 +42,16 @@ export async function modifiedAt(file: string): Promise<Stats | undefined> {
   return result.status === 'fulfilled' ? result.value : undefined;
 }
 
+export function pooledSlots(maxHosts: number, wanted = toolSlots()): number {
+  return Math.max(1, Math.min(wanted, Math.floor(maxHosts / 2)));
+}
+
 export function inFreeSlot<Reply>(
   slots: number,
   converseIn: (slot: number, waits: boolean) => Reply | 'busy',
 ): Reply | undefined {
   let result: Reply | 'busy' = 'busy';
-  for (let slot = 0; result === 'busy' && slot < slots; slot += 1) {
+  for (let slot = 0; slots > 1 && result === 'busy' && slot < slots; slot += 1) {
     result = converseIn(slot, false);
   }
   if (result === 'busy') {

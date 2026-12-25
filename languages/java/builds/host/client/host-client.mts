@@ -1,7 +1,6 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { SHARE_ENV } from 'node:worker_threads';
 import { spawnSyncWithOutputFile } from '../../../../../core/tooling/output-file/output-file.mts';
@@ -25,7 +24,7 @@ import {
 import { hostEnvironment } from '../config/host-environment.config.mts';
 import { stopHost, takeLease } from '../config/host-files.mts';
 import { traceHosting } from '../config/host-trace.mts';
-import { inFreeSlot } from './host-polling.mts';
+import { inFreeSlot, pooledSlots } from './host-polling.mts';
 import type { ExchangeJob } from './host-exchange-worker.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
@@ -170,7 +169,7 @@ export type Dispatch = {
   readonly timeout: number | undefined;
   readonly label: string;
   readonly waitWhenBusy: boolean;
-  readonly slots?: number;
+  readonly pooled?: boolean;
   readonly launchIn?: string | undefined;
 };
 
@@ -223,7 +222,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     maxHosts: config.maxHosts,
     cwd: job.launchIn,
   };
-  const slots = job.slots ?? 1;
+  const slots = job.pooled === true ? pooledSlots(config.maxHosts) : 1;
   const reply = inFreeSlot(slots, (slot, waits) =>
     exchange(
       {
@@ -272,7 +271,7 @@ export function hostedRun(
     timeout,
     label: run.mainClass,
     waitWhenBusy: false,
-    ...(tool.pooled === true ? { slots: availableParallelism() } : {}),
+    ...(tool.pooled === true ? { pooled: true } : {}),
     ...(tool.launchedInCwd === true ? { launchIn: run.cwd } : {}),
   });
 }

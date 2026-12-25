@@ -219,9 +219,7 @@ gradle.ext.nitpickerToolHost = [
     compiled   : compiled,
     // Lets a JavaExec task try a warm JVM first. finish(status, stdout, stderr) writes what the
     // task's own actions write after a forked run. Call it before the task adds its own doFirst
-    // actions, so that they have set the arguments when this one reads them. A tool that tells the JDK
-    // of the code it reads by an argument runs on Gradle's Java when its own is too old for a warm JVM.
-    // A status outside accepted starts the task's own JVM instead.
+    // actions, so that they have set the arguments when this one reads them.
     exec       : { task, Closure finish, List<Integer> accepted ->
         task.doFirst {
             def own = task.javaLauncher.orNull

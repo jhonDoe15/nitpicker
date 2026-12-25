@@ -69,7 +69,7 @@ def registerLint = { Map lint ->
             report.get().asFile.text = groovy.json.JsonOutput.toJson([exitCode: code, output: output])
         }
         onlyIf { !lint.present().isEmpty() }
-        gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors -> written(status, output + errors) }, [0, 1])
+        gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors -> written(status, output + errors) }, [0])
         doFirst {
             reportDir.get().asFile.mkdirs()
             standardOutput = log
