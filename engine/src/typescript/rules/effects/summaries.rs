@@ -59,6 +59,11 @@ fn prefixed(label: &str, effects: &Effects) -> Effects {
     effects.iter().map(|(tag, path)| (*tag, std::iter::once(label.to_string()).chain(path.iter().cloned()).collect())).collect()
 }
 
+/// `referencedFunction`: the function with a body that a reference names.
+pub fn referenced_function(types: &mut Types, node: &At) -> Option<At> {
+    callee_declaration(types, node).and_then(|declaration| function_like(&declaration))
+}
+
 impl State {
     /// The run's test sources, read from the first file that names the listing: a file whose settings name
     /// none leaves the next file free to name it, and the index it builds is not kept for the run.
@@ -147,7 +152,7 @@ impl State {
     /// `typedReferenceEffects`: what calling the function a reference names does, each path starting with
     /// `<text>()`; nothing when the reference names no function with a body.
     pub fn reference_effects(&mut self, types: &mut Types, node: &At, text: &str) -> Effects {
-        let Some(function) = callee_declaration(types, node).and_then(|declaration| function_like(&declaration)) else { return Vec::new() };
+        let Some(function) = referenced_function(types, node) else { return Vec::new() };
         let summary = self.summary(types, &function.handle(), MAX_HOPS);
         prefixed(&format!("{text}()"), &summary)
     }

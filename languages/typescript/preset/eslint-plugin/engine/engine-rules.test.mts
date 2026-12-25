@@ -124,6 +124,7 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.fake-clock=`vi.useFakeTimers()` and `vi.setSystemTime(...)`',
       'no-real-time-random-or-network.fix-random=`vi.spyOn(Math, "random")`',
       'no-real-time-random-or-network.network=false',
+      'no-uncleared-shared-mock.restores-all=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
       'no-unused-dom-environment.runnable=false',

@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import type TypeScript from 'typescript';
 import { importedBindings, isBindCall } from '../security/imported-names.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { isEstreeConsumed, isTerminalMethod } from './flow/consumed.mts';
@@ -13,6 +14,7 @@ import {
 import {
   programMayPublish,
   programState,
+  referencedFunction,
   typedCallEffects,
   typedMethodsReached,
   typedReferenceEffects,
@@ -51,14 +53,17 @@ export function callEffects(call: IoCall, context: Context): Effects {
     : typedCallEffects(services.esTreeNodeToTSNodeMap.get(call), services.program);
 }
 
-export function ioEffect(call: IoCall, context: Context): IoEffect | undefined {
-  const effects = callEffects(call, context);
+export function effectOf(effects: Effects): IoEffect | undefined {
   const kind = KINDS.find((each) => effects.has(each));
   const path = kind === undefined ? undefined : effects.get(kind);
   if (kind === undefined || path === undefined) {
     return undefined;
   }
   return { kind, path, cache: effects.get('cache')?.join() === path.join() };
+}
+
+export function ioEffect(call: IoCall, context: Context): IoEffect | undefined {
+  return effectOf(callEffects(call, context));
 }
 
 export function ioKind(call: IoCall, context: Context): IoKind | undefined {
@@ -83,9 +88,42 @@ export function mayPublish(context: Context): boolean {
   return messagePackages().some((name) => modules.has(name));
 }
 
+function referenceTarget(node: TSESTree.Node): TSESTree.Node {
+  return isBindCall(node) ? node.callee.object : node;
+}
+
+type PassedSignature = {
+  readonly checker: TypeScript.TypeChecker;
+  readonly parameter: TypeScript.Type | undefined;
+  readonly result: TypeScript.Type;
+};
+
+export function passedSignature(
+  node: TSESTree.Node,
+  context: Context,
+): PassedSignature | undefined {
+  const services = typeServices(context);
+  if (services === undefined) {
+    return undefined;
+  }
+  const target = services.esTreeNodeToTSNodeMap.get(referenceTarget(node));
+  const fn = referencedFunction(target, services.program);
+  const checker = services.program.getTypeChecker();
+  const signature = fn === undefined ? undefined : checker.getSignatureFromDeclaration(fn);
+  if (fn === undefined || signature === undefined) {
+    return undefined;
+  }
+  const [first] = fn.parameters;
+  const parameter =
+    first === undefined
+      ? undefined
+      : checker.getNonNullableType(checker.getTypeAtLocation(first.name));
+  return { checker, parameter, result: checker.getReturnTypeOfSignature(signature) };
+}
+
 export function referenceEffects(node: TSESTree.Node, context: Context): Effects {
   const services = typeServices(context);
-  const target = isBindCall(node) ? node.callee.object : node;
+  const target = referenceTarget(node);
   return services === undefined
     ? new Map<string, string[]>()
     : typedReferenceEffects(services.esTreeNodeToTSNodeMap.get(target), services.program);

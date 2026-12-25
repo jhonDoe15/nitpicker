@@ -1172,6 +1172,7 @@ allprojects {
                 }
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('pmd.sarif').asFile.text = '{"version":"2.1.0","runs":[]}'
+                reportDir.get().file('pmd-log.txt').asFile.delete()
                 false
             }
             doLast {

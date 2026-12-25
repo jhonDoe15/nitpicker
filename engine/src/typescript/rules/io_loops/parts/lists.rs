@@ -23,10 +23,19 @@ fn has_word(words: &[String], known: &[&str]) -> bool {
     words.iter().any(|word| known.contains(&word.as_str()))
 }
 
+/// `isPageIterator`: the whole pages of `octokit.paginate.iterator(...)`.
+fn is_page_iterator(call: Node) -> bool {
+    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"));
+    callee.is_some_and(|callee| {
+        callee_name(Some(callee)) == "iterator" && callee_name(callee.node("object")) == "paginate"
+    })
+}
+
 fn splits_into_parts(call: Node) -> bool {
     let words = words_of_call(call);
     !has_word(&words, &JOINING_VERBS)
-        && (has_word(&words, &MANY_PARTS) || (has_word(&words, &ONE_PART) && !has_word(&words, &FETCHING_VERBS)))
+        && (is_page_iterator(call)
+            || has_word(&words, &MANY_PARTS) || (has_word(&words, &ONE_PART) && !has_word(&words, &FETCHING_VERBS)))
 }
 
 /// `makesParts`: a call named like a chunk helper that is given a list, but not one that names a label of the part (`batchId(row)`).
