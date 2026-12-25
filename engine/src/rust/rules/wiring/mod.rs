@@ -1,6 +1,6 @@
 //! `no-bypassed-collaborator` (#5058): a type that is given a clock or an HTTP client and still calls the ambient
 //! one. The field and the call are both in one file, so each file answers for itself.
-mod fields;
+pub(in crate::rust::rules) mod fields;
 #[cfg(test)]
 mod tests;
 mod timing;

@@ -179,6 +179,7 @@ export const LATER_GROUPS: readonly Group[] = [
     rust: 'no-shrinking-worklist-join',
   },
   { java: 'BypassedCollaborator', rust: 'no-bypassed-collaborator' },
+  { java: 'SpringHttpClientPerCall', rust: 'no-http-client-per-call' },
   {
     java: 'HttpWithoutTimeout',
     python: 'http-without-timeout',

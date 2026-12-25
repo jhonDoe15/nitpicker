@@ -11,6 +11,7 @@ import {
 } from './unit-views.mts';
 import { calleeText, propertyName, unwrap } from './unit-nodes.mts';
 import { isNarrowing, mismatch, valueUnit, type UnitValue } from './unit-values.mts';
+import { writtenKey } from '../../typed/syntax-views.mts';
 
 type MessageId = 'mixedUnits' | 'assignedUnit' | 'argumentUnit' | 'epochNarrowed';
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
@@ -81,18 +82,6 @@ function targetName(node: TSESTree.Node): string | undefined {
   return target.type === AST_NODE_TYPES.Identifier ? target.name : propertyName(target);
 }
 
-function keyName(property: TSESTree.Property | TSESTree.PropertyDefinition): string | undefined {
-  if (property.computed) {
-    return undefined;
-  }
-  if (property.key.type === AST_NODE_TYPES.Identifier) {
-    return property.key.name;
-  }
-  return property.key.type === AST_NODE_TYPES.Literal && typeof property.key.value === 'string'
-    ? property.key.value
-    : undefined;
-}
-
 function checkNamed(
   context: Context,
   node: TSESTree.Node,
@@ -114,7 +103,7 @@ type Renamed = { local: string; localUnit: Unit; key: string; keyUnit: Unit };
 function renamedUnits(property: TSESTree.Property): Renamed | undefined {
   const local =
     property.value.type === AST_NODE_TYPES.AssignmentPattern ? property.value.left : property.value;
-  const key = keyName(property);
+  const key = writtenKey(property);
   if (local.type !== AST_NODE_TYPES.Identifier || key === undefined) {
     return undefined;
   }
@@ -221,7 +210,7 @@ function checkProperty(context: Context, node: TSESTree.Property): void {
   if (node.parent.type === AST_NODE_TYPES.ObjectPattern) {
     checkPattern(context, node);
   } else if (node.kind === 'init' && !node.shorthand && !node.method) {
-    checkNamed(context, node, { name: keyName(node), value: node.value });
+    checkNamed(context, node, { name: writtenKey(node), value: node.value });
   }
 }
 
@@ -272,7 +261,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         checkProperty(context, node);
       },
       PropertyDefinition(node) {
-        checkNamed(context, node, { name: keyName(node), value: node.value ?? undefined });
+        checkNamed(context, node, { name: writtenKey(node), value: node.value ?? undefined });
       },
       CallExpression(node) {
         checkCall(context, node);

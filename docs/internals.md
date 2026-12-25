@@ -1760,24 +1760,23 @@ in a project function whose only work is that query and that gets the item.
 - **Statements** (`batch/sql.rs`, `batch/table.rs`): a lookup or a delete whose condition compares a column with `=`,
   an insert of one row, and an update by key that writes constants. Not a condition with a range, `LIKE`, `!=`, `NOT`,
   a list or a text search, an update with a value per item or that adds to a column, any diesel update or
-  `do_update`, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
+  `do_update`, `clock_timestamp()` inserts, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
   checkpoint, watermark, offset or progress, an insert into a roles table, and SQL that differs per item, such as its
   table.
 - **The list** (`batch/around/data.rs`) must be data: a parameter or a field of one, an awaited or queried value, or a
   list of `self` in a method that takes `self` or inserts a field of `self`. A constant, a fixed or capped list, a
-  number range, chunks, split text and a call of unknown size are left, as are `while` and `loop`.
+  number range, chunks, split text, a call of unknown size, a parameter every caller writes out, `while` and `loop` are left.
 - **The pass** (`batch/around/`): left when it awaits work that is not a query, hands the same connection to a project
   function that does more than query, sleeps, prints, opens a transaction or runs a script; when the query runs only
   after a lookup missed, in a branch that then leaves the pass, or beside a branch that does something else; when a
-  pass uses what the previous one fetched, reads a table the loop writes, or changes one table twice; when a failed
-  write is handled per item; and when a write records what was just sent. A write under any other condition is
-  reported.
+  pass uses what the previous one fetched, reads a table the loop writes, or changes or inserts into one twice; when a
+  new id is used further; when it picks one item or stops early; when a failed write is handled per item; and when a
+  write records what was sent. A write under another condition is reported. So is a lookup that asks elsewhere on a miss.
 - **Names.** A path, function or list named after set-up work (`migrate`, `seed`, `config`, `schema`, `table`, `args`,
   `lock` and others in `ONE_OFF`), a function named as a per-row fallback, and lists of owners, admins or roles are
   left. So is every file that mentions SQLite, where a query is no round trip, and a function declared twice.
 
-HTTP requests are not reported: the code cannot show whether the service has a batch endpoint. The TypeScript
-and Go rules for I/O in a loop do report them and do not share these limits.
+HTTP requests are not reported: a batch endpoint does not show in the code.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
