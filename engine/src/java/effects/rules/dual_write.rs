@@ -90,13 +90,13 @@ pub fn run(program: &Program, report: &mut Report) -> Summaries {
         outers: OnceCell::new(),
     };
     rule.effects.compute(program);
-    for entry in program.entries() {
+    for entry in program.entries().iter() {
         let mut visitor = Found {
             rule: &rule,
             found: Vec::new(),
         };
-        rule.walker.walk(&entry, Ctx::NONE, &mut visitor);
-        rule.check(&entry, &visitor.found, report);
+        rule.walker.walk(entry, Ctx::NONE, &mut visitor);
+        rule.check(entry, &visitor.found, report);
     }
     rule.effects
 }
@@ -141,7 +141,7 @@ impl DualWrite<'_> {
         let message = inline.unwrap_or(first);
         let form = if inline.is_some() { MESSAGE } else { DEFERRED };
         let (written, sent) = (write.path(WRITE), message.path(form));
-        let detail = format!("{}|{}|{}", entry.name, written.join(">"), sent.join(">"));
+        let detail = format!("{}|{}|{}", entry.name(), written.join(">"), sent.join(">"));
         let extra = vec![
             ("form", if inline.is_some() { "inline" } else { "afterCommit" }.into()),
             ("write", written.into()),
@@ -196,8 +196,8 @@ impl DualWrite<'_> {
     fn outer_rows(&self, body: &MethodFlow) -> HashSet<(usize, usize)> {
         let outers = self.outers.get_or_init(|| {
             let mut outers = HashMap::new();
-            for flow in self.program.all() {
-                for lambda in self.program.lambdas(&flow).iter() {
+            for flow in self.program.all().iter() {
+                for lambda in self.program.lambdas(flow).iter() {
                     for inner in &lambda.bodies {
                         outers
                             .entry(inner.id)

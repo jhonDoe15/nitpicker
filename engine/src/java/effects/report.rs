@@ -104,7 +104,7 @@ impl Report {
     fn place(flow: &MethodFlow, index: usize, line: i32) -> Row {
         vec![
             ("className", top_level(flow.owner_name()).replace('/', ".").into()),
-            ("fileName", flow.file.clone().into()),
+            ("fileName", flow.file().into()),
             ("line", line.into()),
             ("firstLine", first_line(flow, index, line).into()),
         ]
@@ -114,13 +114,13 @@ impl Report {
     pub fn add(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, detail: String, extra: Row) {
         let class_name = top_level(flow.owner_name()).replace('/', ".");
         let line = flow.line(index);
-        let key = [rule, &class_name, &flow.file, &line.to_string(), &detail].join("\0");
+        let key = [rule, &class_name, flow.file(), &line.to_string(), &detail].join("\0");
         if flow.external || line <= 0 || !self.seen.insert(key) {
             return;
         }
         let mut entry: Row = vec![("rule", rule.into())];
         entry.extend(Report::place(flow, index, line));
-        entry.extend([("method", flow.name.clone().into()), ("detail", detail.into())]);
+        entry.extend([("method", flow.name().into()), ("detail", detail.into())]);
         entry.extend(extra);
         self.violations.push(entry);
     }

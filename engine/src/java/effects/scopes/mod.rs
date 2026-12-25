@@ -173,12 +173,12 @@ impl<'a> Scopes<'a> {
 
     pub fn transactions(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             if annotated(&flow.owner.class, flow.def(), TRANSACTIONAL).is_some_and(active) {
                 found.push(Scope::whole("@Transactional", flow.clone()));
             }
-            for lambda in self.program.lambdas(&flow).iter() {
-                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else {
+            for lambda in self.program.lambdas(flow).iter() {
+                let Some(call) = Self::consumer_call(flow, lambda.consumer) else {
                     continue;
                 };
                 if self.callback(call) {
@@ -224,7 +224,7 @@ impl<'a> Scopes<'a> {
 
     pub fn retries(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             if let Some(annotation) = annotated(&flow.owner.class, flow.def(), RETRYABLE) {
                 let desc = &annotation.desc;
                 let label = format!(
@@ -233,12 +233,12 @@ impl<'a> Scopes<'a> {
                 );
                 found.push(Scope::whole(&label, flow.clone()));
             }
-            for lambda in self.program.lambdas(&flow).iter() {
-                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else {
+            for lambda in self.program.lambdas(flow).iter() {
+                let Some(call) = Self::consumer_call(flow, lambda.consumer) else {
                     continue;
                 };
                 let at = lambda.consumer.unwrap_or_default();
-                if retrying(self.program, call) && self.with_retry_policy(&flow, at, call) {
+                if retrying(self.program, call) && self.with_retry_policy(flow, at, call) {
                     let label = summaries::label(&call.owner, &call.name, &call.desc);
                     found.push(Scope {
                         label,
@@ -251,7 +251,7 @@ impl<'a> Scopes<'a> {
             if !flow.analyzed() {
                 continue;
             }
-            for found_loop in self.program.loops(&flow).iter() {
+            for found_loop in self.program.loops(flow).iter() {
                 for (from, to) in &found_loop.attempts {
                     let end = to.wrapping_sub(1);
                     found.push(Scope {

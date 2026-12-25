@@ -69,28 +69,28 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         open: HashSet::new(),
         cut: false,
     };
-    for flow in program.all() {
+    for flow in program.all().iter() {
         let component = beans::stereotype(&program.index, &flow.owner.class);
-        if flow.external || !component || !flow.analyzed() || static_context(&flow) {
+        if flow.external || !component || !flow.analyzed() || static_context(flow) {
             continue;
         }
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
-            let Some((kind, path)) = access.io(&flow, index, call) else {
+            let Some((kind, path)) = access.io(flow, index, call) else {
                 continue;
             };
-            let Some(holder) = access.holder(&flow, index, call) else {
+            let Some(holder) = access.holder(flow, index, call) else {
                 continue;
             };
             let holder = holder.replace(['/', '$'], ".");
             let holder = holder.rsplit('.').next().unwrap_or_default().to_string();
-            let detail = format!("{}|{}", flow.name, path.join(">"));
+            let detail = format!("{}|{}", flow.name(), path.join(">"));
             let extra = vec![
                 ("holder", holder.into()),
                 ("kind", kind.into()),
                 ("path", (*path).clone().into()),
             ];
-            report.add(RULE, &flow, index, detail, extra);
+            report.add(RULE, flow, index, detail, extra);
         }
     }
 }

@@ -85,14 +85,14 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         summaries,
         report,
     };
-    for flow in program.entries() {
+    for flow in program.entries().iter() {
         if !flow.analyzed() {
             continue;
         }
-        if rule.returns_future(&flow) && !rule.is_async(&flow) {
-            rule.completed(&flow);
+        if rule.returns_future(flow) && !rule.is_async(flow) {
+            rule.completed(flow);
         }
-        rule.twin(&flow);
+        rule.twin(flow);
     }
 }
 
@@ -166,7 +166,7 @@ impl AsyncBlocking<'_> {
                     continue;
                 };
                 let path = self.path(&blocking);
-                let detail = format!("{}|{}", flow.name, path.join(">"));
+                let detail = format!("{}|{}", flow.name(), path.join(">"));
                 let extra = vec![
                     ("wrapper", summaries::label(&call.owner, &call.name, &call.desc).into()),
                     ("path", path.into()),
@@ -240,7 +240,7 @@ impl AsyncBlocking<'_> {
                 continue;
             }
             let simple = &call.owner[call.owner.rfind('/').map_or(0, |slash| slash + 1)..];
-            let detail = format!("{}|{}.{}", flow.name, call.owner, call.name);
+            let detail = format!("{}|{}.{}", flow.name(), call.owner, call.name);
             let extra = vec![
                 ("async", format!("{simple}.{}()", call.name).into()),
                 ("sync", sync.into()),

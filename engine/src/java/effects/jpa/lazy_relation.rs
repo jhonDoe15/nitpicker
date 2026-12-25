@@ -74,9 +74,9 @@ pub fn run(program: &Program, entities: &Entities, report: &mut Report) {
     let flows = if entities.any_relation() {
         program.all()
     } else {
-        Vec::new()
+        Rc::default()
     };
-    for flow in &flows {
+    for flow in flows.iter() {
         let uses = program.lambdas(flow);
         for (at, lambda) in uses.iter().enumerate() {
             for body in &lambda.bodies {
@@ -226,7 +226,7 @@ impl LazyRelation<'_> {
         if let Some(via) = via {
             extra.push(("via", summaries::label(&via.owner, &via.name, &via.desc).into()));
         }
-        let detail = format!("{}|{entity}.{}", flow.name, relation.name);
+        let detail = format!("{}|{entity}.{}", flow.name(), relation.name);
         self.report.add(RULE, flow, index, detail, extra);
     }
 

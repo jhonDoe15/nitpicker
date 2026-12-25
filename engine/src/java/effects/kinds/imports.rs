@@ -3,11 +3,11 @@
 //! such a class among its in-build dependencies reads the summary here and does not go over the class's call
 //! sites again, so each class of a build is summarised once, by the module that compiled it.
 use super::summaries::Sum;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
 /// The summaries of one kind, by method key: each kind of I/O with the call path to it.
-pub type Table = HashMap<String, Vec<(String, Vec<String>)>>;
+pub type Table = FxHashMap<String, Vec<(String, Vec<String>)>>;
 
 /// Which summaries: the kinds of I/O, the writes a retry repeats, or the rows and messages of a dual write.
 #[derive(Debug, Clone, Copy, PartialEq)]

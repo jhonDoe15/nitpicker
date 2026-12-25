@@ -16,12 +16,14 @@ use std::collections::BTreeMap;
 pub const RULE: &str = "LastDayLeftOut";
 const DAY: &str = "java/time/LocalDate";
 const CONVERSIONS: &[&str] = &["atStartOfDay", "atTime"];
+const JOINS: &str = "of";
 
 fn converts_a_day(program: &Program) -> bool {
     program
         .index
         .project_classes()
         .iter()
+        .filter(|class| class.named().calls_any(CONVERSIONS) || class.named().calls_any(&[JOINS]))
         .flat_map(|class| &class.class.methods)
         .any(|method| {
             let nodes = method.code.as_ref().map_or(&[][..], |code| &code.nodes);
@@ -31,7 +33,7 @@ fn converts_a_day(program: &Program) -> bool {
                 .any(|insn| match &insn.operand {
                     Operand::Method(call) => {
                         &*call.owner == DAY && CONVERSIONS.contains(&&*call.name)
-                            || &*call.name == "of"
+                            || &*call.name == JOINS
                                 && call.desc.starts_with("(Ljava/time/LocalDate;Ljava/time/LocalTime;")
                     }
                     _ => false,
@@ -62,7 +64,7 @@ pub fn run(program: &Program, report: &mut Report, shared: bool) {
         let Some(flow) = eval.flows.iter().find(|flow| flow.id == one.place.flow) else {
             continue;
         };
-        let detail = format!("{}|{value}", flow.name);
+        let detail = format!("{}|{value}", flow.name());
         let facts = vec![("value", value.clone().into()), ("reason", one.reason.text().into())];
         report.add(RULE, flow, one.place.index, detail, facts);
     }

@@ -100,10 +100,10 @@ fn spring_parent(entry: &MethodFlow, mapping: &Annotation) -> Option<String> {
 
 pub fn run(program: &Program, summaries: &Summaries, list_types: Option<&HashSet<String>>, report: &mut Report) {
     let walker = Walker::new(program, false);
-    for entry in program.entries() {
+    for entry in program.entries().iter() {
         let (spring, dgs) = (entry.def().annotation(SPRING), entry.def().annotation(DGS));
         let parent = match (spring, dgs) {
-            (Some(spring), _) => spring_parent(&entry, spring),
+            (Some(spring), _) => spring_parent(entry, spring),
             (None, Some(dgs)) => text(Some(dgs), "parentType"),
             (None, None) => continue,
         };
@@ -118,11 +118,11 @@ pub fn run(program: &Program, summaries: &Summaries, list_types: Option<&HashSet
             summaries,
             hit: None,
         };
-        walker.walk(&entry, Ctx::NONE, &mut first);
+        walker.walk(entry, Ctx::NONE, &mut first);
         let Some((call, kinds)) = first.hit else { continue };
         let kind = if kinds.contains(DATABASE) { DATABASE } else { REMOTE };
         let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
-        let detail = format!("{}|{}", entry.name, path.join(">"));
+        let detail = format!("{}|{}", entry.name(), path.join(">"));
         let framework = if spring.is_some() { "spring" } else { "dgs" };
         let extra = vec![
             ("framework", framework.into()),

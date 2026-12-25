@@ -79,7 +79,7 @@ impl<'a> Permits<'a> {
             return *known;
         }
         let mut count = None;
-        for flow in self.program.all() {
+        for flow in self.program.all().iter() {
             for index in 0..flow.len() {
                 if !flow.analyzed() {
                     break;
@@ -92,8 +92,8 @@ impl<'a> Permits<'a> {
                 }
                 let operands = flow.operands(index);
                 let Some(stored) = operands.last() else { continue };
-                for source in Origins::new(&flow).identity(Some(stored)).terminals.items() {
-                    if let Some(found) = created(&flow, *source as usize) {
+                for source in Origins::new(flow).identity(Some(stored)).terminals.items() {
+                    if let Some(found) = created(flow, *source as usize) {
                         count = Some(found);
                     }
                 }

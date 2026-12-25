@@ -6,8 +6,8 @@ pub mod source;
 use crate::java::bytecode::analysis;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::{Node, Operand};
+use rustc_hash::FxHashMap;
 use source::{Ordered, OrderedInterpreter};
-use std::collections::HashMap;
 
 /// `Budget.MAX_INSTRUCTIONS` and `Budget.MAX_BACK_EDGES`.
 pub const MAX_INSTRUCTIONS: usize = 30_000;
@@ -38,7 +38,7 @@ pub enum Analysis {
 #[derive(Default)]
 struct Builder {
     frames: Frames,
-    known: HashMap<Vec<u32>, u32>,
+    known: FxHashMap<Vec<u32>, u32>,
 }
 
 impl Builder {

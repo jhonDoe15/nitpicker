@@ -8,8 +8,8 @@ use super::summaries::Call;
 use crate::java::bytecode::descriptor;
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::program::{self, Program};
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,7 +48,7 @@ pub enum Target {
 }
 
 #[derive(Default)]
-pub struct Targets(RefCell<HashMap<String, Rc<Target>>>);
+pub struct Targets(RefCell<FxHashMap<String, Rc<Target>>>);
 
 impl Targets {
     pub fn get(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Rc<Target> {

@@ -27,9 +27,9 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use replaced::Replaced;
 use resolve::Known;
+use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -85,7 +85,7 @@ enum Read {
 #[derive(Default)]
 struct Trace {
     reads: Vec<Read>,
-    at: HashMap<String, usize>,
+    at: FxHashMap<String, usize>,
 }
 
 impl Trace {
@@ -136,21 +136,21 @@ pub struct Summaries {
     /// Whether a call that passes literals sees its target without the branches they rule out.
     pruning: bool,
     classifier: Classifier,
-    sums: RefCell<HashMap<String, Rc<RefCell<Sum>>>>,
-    memo: RefCell<HashMap<String, Known>>,
+    sums: RefCell<FxHashMap<String, Rc<RefCell<Sum>>>>,
+    memo: RefCell<FxHashMap<String, Known>>,
     /// What `pruned` worked out this round for a target and the literals passed to it at a depth, with the summaries
     /// it read, so a second call with the same literals reads them too.
-    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Rc<[Seen]>)>>,
+    pruned: RefCell<FxHashMap<(String, Fixed, usize), (Option<Sum>, Rc<[Seen]>)>>,
     trace: RefCell<Option<Trace>>,
     targets: Targets,
-    imports: RefCell<HashMap<String, Rc<Sum>>>,
+    imports: RefCell<FxHashMap<String, Rc<Sum>>>,
     replaced: Replaced,
     /// While the rounds run: the longest path of another module's summary that this round reads, and whether a
     /// longer one was left out.
     depth: Cell<Option<usize>>,
     held: Cell<bool>,
     /// The position of each method's sites in `Program::summary_sites`, by key.
-    positions: OnceCell<HashMap<String, usize>>,
+    positions: OnceCell<FxHashMap<String, usize>>,
     /// Whether a literal left a site out since the flag was last cleared.
     cut: Cell<bool>,
     /// The most summaries one site read, for the tests.

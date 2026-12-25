@@ -83,7 +83,7 @@ pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
             continue;
         }
         let value = finding.values.join(", ");
-        let detail = format!("{}|{value}", finding.flow.name);
+        let detail = format!("{}|{value}", finding.flow.name());
         let mut facts = vec![("value", value.into()), ("library", finding.library.text().into())];
         facts.extend(finding.reason.facts());
         let store = finding.stored.as_ref();

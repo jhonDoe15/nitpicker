@@ -270,7 +270,10 @@ pub fn report(program: &Program, summaries: &Summaries, report: &mut Report) {
                 let size = start.pool.size.text();
                 let detail = format!(
                     "{}|{}|{}|{}|{size}",
-                    call.flow.name, start.via, start.task, start.executor
+                    call.flow.name(),
+                    start.via,
+                    start.task,
+                    start.executor
                 );
                 let extra = vec![
                     ("via", start.via.into()),

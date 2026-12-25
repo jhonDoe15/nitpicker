@@ -137,7 +137,7 @@ impl<'a> QueryReads<'a> {
 
     pub fn inline(&self) -> Vec<Read> {
         let mut reads = Vec::new();
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             if flow.external || !flow.analyzed() {
                 continue;
             }
@@ -145,7 +145,7 @@ impl<'a> QueryReads<'a> {
                 let Some(call) = flow.call(index).filter(|call| self.query_call(call)) else {
                     continue;
                 };
-                let Some(text) = constant(&flow, index) else { continue };
+                let Some(text) = constant(flow, index) else { continue };
                 for entity in self.entities(&text) {
                     reads.push(Read {
                         entity,

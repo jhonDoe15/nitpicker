@@ -1,10 +1,10 @@
 //! What every module view of one engine run shares: each class file is decoded once, and its lines and frames are
 //! worked out once, however many modules have it on their class path or among their in-build dependencies.
-use super::lines::Lines;
-use crate::java::bytecode::class::{ClassFile, Method, Options};
-use crate::java::effects::frames::{self, Analysis};
+pub use super::loaded::Loaded;
+use super::path::found::Found;
+use crate::java::bytecode::class::{ClassFile, Options};
 use crate::java::types::jimage;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::hash::Hash;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -13,51 +13,12 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 
-/// A class with its method bodies, and the facts about it that do not depend on a module's class path.
-pub struct Loaded {
-    pub class: ClassFile,
-    lines: OnceLock<Lines>,
-    method_lines: Vec<OnceLock<Vec<i32>>>,
-    analyses: Vec<OnceLock<Analysis>>,
-}
-
-impl Loaded {
-    pub fn new(class: ClassFile) -> Loaded {
-        let cells = class.methods.len();
-        let mut loaded = Loaded {
-            class,
-            lines: OnceLock::new(),
-            method_lines: Vec::new(),
-            analyses: Vec::new(),
-        };
-        loaded.method_lines.resize_with(cells, OnceLock::new);
-        loaded.analyses.resize_with(cells, OnceLock::new);
-        loaded
-    }
-
-    pub fn lines(&self) -> &Lines {
-        self.lines.get_or_init(|| Lines::of(&self.class))
-    }
-
-    pub fn method(&self, method: usize) -> &Method {
-        &self.class.methods[method]
-    }
-
-    pub fn method_lines(&self, method: usize) -> &[i32] {
-        self.method_lines[method].get_or_init(|| self.lines().of_method(self.method(method)))
-    }
-
-    pub fn analysis(&self, method: usize) -> &Analysis {
-        self.analyses[method].get_or_init(|| frames::analyze(&self.class.name, self.method(method)))
-    }
-}
-
 /// An open jar or `jmod` and its entry names in the order of its directory.
 pub struct Jar {
     pub path: PathBuf,
     archive: Mutex<Archive>,
     pub names: Vec<String>,
-    by_name: HashMap<String, usize>,
+    by_name: FxHashMap<String, usize>,
 }
 
 impl Jar {
@@ -103,7 +64,7 @@ impl Jar {
 /// The classes of the JDK the engine was pointed at, which stand in for "the classes of the running JVM".
 enum Jdk {
     Modules(Vec<Arc<Jar>>),
-    Image(Arc<jimage::Opened>, HashMap<String, usize>),
+    Image(Arc<jimage::Opened>, FxHashMap<String, usize>),
 }
 
 /// What a class path entry is: a folder, a jar that can be opened, or nothing a class can come from.
@@ -114,7 +75,7 @@ pub enum Entry {
     Neither,
 }
 
-type Cells<K, V> = Mutex<HashMap<K, Arc<OnceLock<V>>>>;
+type Cells<K, V> = Mutex<FxHashMap<K, Arc<OnceLock<V>>>>;
 
 fn cell<K: Hash + Eq, V>(cells: &Cells<K, V>, key: K) -> Arc<OnceLock<V>> {
     cells
@@ -144,12 +105,12 @@ pub fn entry_key(entry: &str) -> String {
 pub struct Store {
     jars: Cells<PathBuf, Option<Arc<Jar>>>,
     entries: Cells<String, Entry>,
-    folders: Cells<PathBuf, Arc<HashSet<String>>>,
-    loaded: Mutex<HashMap<String, Arc<Classes>>>,
-    forgotten: Mutex<HashSet<String>>,
+    folders: Cells<PathBuf, Arc<FxHashSet<String>>>,
+    loaded: Mutex<FxHashMap<String, Arc<Classes>>>,
+    forgotten: Mutex<FxHashSet<String>>,
     decoded_again: AtomicUsize,
     reads: AtomicUsize,
-    headers: Cells<String, Option<Arc<ClassFile>>>,
+    headers: Cells<String, Option<Option<Arc<ClassFile>>>>,
     jdk: OnceLock<Jdk>,
 }
 
@@ -182,7 +143,7 @@ impl Store {
     }
 
     /// The class files under a folder, as the resource names a class path asks for (`a/B.class`).
-    pub fn files_in(&self, folder: &Path) -> Arc<HashSet<String>> {
+    pub fn files_in(&self, folder: &Path) -> Arc<FxHashSet<String>> {
         let list = || {
             let walked = walkdir::WalkDir::new(folder)
                 .follow_links(true)
@@ -230,7 +191,7 @@ impl Store {
         cell(&entry.classes, origin.to_string()).get_or_init(read).clone()
     }
 
-    fn classes(&self) -> MutexGuard<'_, HashMap<String, Arc<Classes>>> {
+    fn classes(&self) -> MutexGuard<'_, FxHashMap<String, Arc<Classes>>> {
         self.loaded.lock().expect("no thread panics while it holds the map")
     }
 
@@ -258,10 +219,12 @@ impl Store {
         self.decoded_again.load(Ordering::Relaxed)
     }
 
-    /// The class of a library class file without its code, as `ClassIndex` reads headers and libraries.
-    pub fn header(&self, origin: &str, bytes: &[u8]) -> Option<Arc<ClassFile>> {
-        let read = || ClassFile::read(bytes, HEADER).ok().map(Arc::new);
-        cell(&self.headers, origin.to_string()).get_or_init(read).clone()
+    /// The class of a library class file without its code, as `ClassIndex` reads headers and libraries. Its bytes
+    /// are read once per origin, whatever number of modules ask for the class; the outer `None` is a class file whose
+    /// bytes cannot be read, the inner one a class ASM cannot read.
+    pub fn header(&self, found: &Found) -> Option<Option<Arc<ClassFile>>> {
+        let read = || Some(ClassFile::read(&found.bytes()?, HEADER).ok().map(Arc::new));
+        cell(&self.headers, found.origin()).get_or_init(read).clone()
     }
 
     fn jdk(&self) -> &Jdk {
@@ -283,18 +246,15 @@ impl Store {
         })
     }
 
-    /// The bytes of a JDK class and where they come from.
-    pub fn jdk_class(&self, name: &str) -> Option<(String, Vec<u8>)> {
+    /// Where the class file of a JDK class is.
+    pub fn jdk_class(&self, name: &str) -> Option<Found> {
         match self.jdk() {
             Jdk::Modules(modules) => {
                 let entry = format!("classes/{name}.class");
                 let module = modules.iter().find(|module| module.has(&entry))?;
-                Some((format!("jdk!{name}"), module.read(&entry)?))
+                Some(Found::Module(module.clone(), name.to_string()))
             }
-            Jdk::Image(opened, names) => {
-                let entry = &opened.entries[*names.get(name)?];
-                Some((format!("jdk!{name}"), opened.image.read(entry.offset, entry.size)?))
-            }
+            Jdk::Image(opened, names) => Some(Found::Image(opened.clone(), *names.get(name)?)),
         }
     }
 }

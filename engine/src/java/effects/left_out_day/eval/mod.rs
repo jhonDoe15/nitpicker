@@ -50,8 +50,9 @@ impl<'a> Eval<'a> {
             exprs: Exprs::default(),
             flows: program
                 .all()
-                .into_iter()
+                .iter()
                 .filter(|flow| !callers::is_made_by_the_compiler(flow.def()))
+                .cloned()
                 .collect(),
             nodes: RefCell::default(),
             returned: RefCell::default(),

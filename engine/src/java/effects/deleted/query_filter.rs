@@ -58,14 +58,14 @@ impl QueryFilter<'_> {
 
     fn calls_of(&mut self, read: &Read, count: (usize, usize)) {
         let declaring = read.declaring.as_deref().unwrap_or("");
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             for index in 0..flow.len() {
                 let Some(call) = flow.call(index) else { continue };
                 if *call.name == *read.name
                     && *call.desc == *read.desc
                     && self.program.index.is_subtype(&call.owner, declaring)
                 {
-                    self.add(read, count, &flow, index);
+                    self.add(read, count, flow, index);
                 }
             }
         }
@@ -81,7 +81,7 @@ impl QueryFilter<'_> {
             program::key(flow.owner_name(), &def.name, &def.desc)
         ));
         let entity = simple(&read.entity);
-        let detail = format!("{}|{entity}|{}", flow.name, read.label);
+        let detail = format!("{}|{entity}|{}", flow.name(), read.label);
         let extra = vec![
             ("entity", entity.into()),
             ("column", flag.property.clone().into()),

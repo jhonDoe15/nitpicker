@@ -61,15 +61,15 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         isolation: Isolation::new(program, summaries),
     };
     let walker = Walker::new(program, true);
-    for entry in program.entries() {
-        let Some(job) = rule.job(&entry) else { continue };
-        for flow in rule.with_helpers(&entry) {
+    for entry in program.entries().iter() {
+        let Some(job) = rule.job(entry) else { continue };
+        for flow in rule.with_helpers(entry) {
             if !flow.analyzed() {
                 break;
             }
             let mut check = Check {
                 rule: &rule,
-                entry: &entry,
+                entry: entry,
                 job,
                 report,
                 reported: false,
@@ -111,7 +111,7 @@ impl JobLoops<'_> {
             return false;
         }
         let path = kinds.get(kind).map(|path| (**path).clone()).unwrap_or_default();
-        let detail = format!("{}|{}", entry.name, path.join(">"));
+        let detail = format!("{}|{}", entry.name(), path.join(">"));
         let extra = vec![("job", job.into()), ("kind", kind.into()), ("path", path.into())];
         report.add(RULE, at, index, detail, extra);
         true

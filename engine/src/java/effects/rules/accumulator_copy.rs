@@ -59,29 +59,29 @@ struct Copy {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if !flow.analyzed() {
             continue;
         }
-        for found in program.loops(&flow).iter() {
+        for found in program.loops(flow).iter() {
             let mut reported: HashSet<u32> = HashSet::new();
             for index in found.start..=found.end {
                 let Some(slot) = flow
                     .var(index)
-                    .filter(|_| flow.is(index, ASTORE) && !guarded(&flow, found, index))
+                    .filter(|_| flow.is(index, ASTORE) && !guarded(flow, found, index))
                 else {
                     continue;
                 };
-                let copy = copied(&flow, flow.top(index), |identity| identity.slots.contains(slot));
+                let copy = copied(flow, flow.top(index), |identity| identity.slots.contains(slot));
                 let slots = copy.as_ref().map_or(&[][..], |copy| copy.slots.items());
-                if carried(&flow, found, index, slot) && !slots.iter().any(|slot| reported.contains(slot)) {
+                if carried(flow, found, index, slot) && !slots.iter().any(|slot| reported.contains(slot)) {
                     reported.extend(slots);
-                    record(report, &flow, index, slots, "loop");
+                    record(report, flow, index, slots, "loop");
                 }
             }
         }
-        for lambda in program.lambdas(&flow).iter() {
-            reduce_lambda(program, report, &flow, lambda);
+        for lambda in program.lambdas(flow).iter() {
+            reduce_lambda(program, report, flow, lambda);
         }
     }
 }
@@ -144,7 +144,7 @@ fn record(report: &mut Report, flow: &MethodFlow, index: usize, slots: &[u32], f
         })
         .to_string();
     let extra = vec![("variable", name.clone().into()), ("form", form.into())];
-    report.add(RULE, flow, index, format!("{}|{name}", flow.name), extra);
+    report.add(RULE, flow, index, format!("{}|{name}", flow.name()), extra);
 }
 
 /// The copying call a value comes from, through the receivers of the calls in between, when it copies what

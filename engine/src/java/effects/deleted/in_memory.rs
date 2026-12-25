@@ -82,11 +82,11 @@ pub fn run(
         }
     }
     let mut units: Vec<(String, Vec<Unit>)> = Vec::new();
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if !flow.analyzed() || flow.external || program.index.is_external(flow.owner_name()) {
             continue;
         }
-        for unit in rule.units(&flow) {
+        for unit in rule.units(flow) {
             match units.iter_mut().find(|(entity, _)| *entity == unit.entity) {
                 Some((_, known)) => known.push(unit),
                 None => units.push((unit.entity.clone(), vec![unit])),
@@ -323,7 +323,7 @@ impl InMemory<'_> {
             ("guarded", guarded.into()),
             ("units", total.into()),
         ];
-        let detail = format!("{}|{entity}", unit.flow.name);
+        let detail = format!("{}|{entity}", unit.flow.name());
         self.report.add(RULE, &unit.flow, unit.source, detail, extra);
     }
 }

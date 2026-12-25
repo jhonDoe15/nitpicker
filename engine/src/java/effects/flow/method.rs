@@ -6,6 +6,7 @@ use crate::java::bytecode::code::opcodes::*;
 use crate::java::bytecode::code::{Insn, InvokeDynamic, NOT_IN_LIST, Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
+use crate::java::effects::classes::index::ClassIndex;
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::frames::{Analysis, Frames};
 use std::cell::{Cell, OnceCell};
@@ -50,9 +51,9 @@ pub struct MethodFlow {
     pub id: usize,
     pub owner: Arc<Loaded>,
     pub method: usize,
-    pub file: String,
-    pub name: String,
     pub external: bool,
+    index: Rc<ClassIndex>,
+    name: OnceCell<String>,
     budget: Rc<Budget>,
     asked: OnceCell<bool>,
     pub(super) loops: OnceCell<Rc<[Loop]>>,
@@ -63,27 +64,33 @@ impl MethodFlow {
         id: usize,
         owner: Arc<Loaded>,
         method: usize,
-        name: String,
-        external: bool,
+        index: Rc<ClassIndex>,
         budget: Rc<Budget>,
     ) -> MethodFlow {
-        let file = owner
-            .lines()
-            .file()
-            .or(owner.class.source_file.as_deref())
-            .unwrap_or("")
-            .to_string();
         MethodFlow {
             id,
+            external: index.is_external(&owner.class.name),
             owner,
             method,
-            file,
-            name,
-            external,
+            index,
+            name: OnceCell::new(),
             budget,
             asked: OnceCell::new(),
             loops: OnceCell::new(),
         }
+    }
+
+    /// The source file the method is reported in; empty when the class file names none.
+    pub fn file(&self) -> &str {
+        let class = &self.owner.class;
+        let file = self.owner.lines().file().or(class.source_file.as_deref());
+        file.unwrap_or("")
+    }
+
+    /// The method as a report names it: `Type.method`, a body the compiler made by the method it was written in.
+    pub fn name(&self) -> &str {
+        let shown = || super::program::display_name(&self.index, &self.owner, &self.def().name);
+        self.name.get_or_init(shown)
     }
 
     pub fn def(&self) -> &Method {

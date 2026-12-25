@@ -55,15 +55,15 @@ impl Visitor for Calls {
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, false);
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if flow.external || !flow.analyzed() {
             continue;
         }
-        let origins = Origins::new(&flow);
-        for lambda in program.lambdas(&flow).iter() {
-            let consumer = lambda.consumer.or_else(|| adapted(&flow, &origins, lambda.index));
-            if let Some(consumer) = consumer.filter(|consumer| operator(program, &flow, *consumer)) {
-                check(program, summaries, &walker, &flow, lambda, consumer, report);
+        let origins = Origins::new(flow);
+        for lambda in program.lambdas(flow).iter() {
+            let consumer = lambda.consumer.or_else(|| adapted(flow, &origins, lambda.index));
+            if let Some(consumer) = consumer.filter(|consumer| operator(program, flow, *consumer)) {
+                check(program, summaries, &walker, flow, lambda, consumer, report);
             }
         }
     }
@@ -165,7 +165,7 @@ fn check(
             continue;
         };
         let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
-        let detail = format!("{}|{}", flow.name, path.join(">"));
+        let detail = format!("{}|{}", flow.name(), path.join(">"));
         let extra = vec![
             ("kind", kind.into()),
             ("limited", limited.into()),

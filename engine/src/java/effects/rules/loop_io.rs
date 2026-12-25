@@ -99,8 +99,8 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         handled,
         quiet,
     };
-    for entry in program.entries() {
-        walker.walk(&entry, Ctx::NONE, &mut rule);
+    for entry in program.entries().iter() {
+        walker.walk(entry, Ctx::NONE, &mut rule);
     }
 }
 
@@ -251,7 +251,7 @@ impl LoopIo<'_> {
         if exempt {
             return;
         }
-        let detail = format!("{}|{}", flow.name, path.join(">"));
+        let detail = format!("{}|{}", flow.name(), path.join(">"));
         let mut extra = vec![("kind", kind.into()), ("form", form.into()), ("path", path.into())];
         if self.program.kinds.is_redis(&last) {
             extra.push(("store", "redis".into()));

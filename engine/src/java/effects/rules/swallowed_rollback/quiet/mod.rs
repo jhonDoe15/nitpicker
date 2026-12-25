@@ -138,7 +138,7 @@ fn handlers(blocks: &[TryCatch]) -> BTreeMap<u32, Vec<(u32, u32)>> {
 pub fn run(program: &Program, report: &mut Report) {
     let mut facts = None;
     let (mut quiet, mut loud) = (Vec::new(), HashSet::new());
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
         let caught = handlers(blocks);
         for block in blocks.iter().filter(|block| block.kind.is_some()) {
@@ -154,7 +154,7 @@ pub fn run(program: &Program, report: &mut Report) {
                     seen: HashSet::new(),
                 };
                 let mut covered = ranges.iter().flat_map(|(start, end)| *start as usize..*end as usize);
-                flow.analyzed() && covered.all(|at| reads.node(&flow, at))
+                flow.analyzed() && covered.all(|at| reads.node(flow, at))
             });
             if reads_only {
                 quiet.push((line, flow.clone(), first));

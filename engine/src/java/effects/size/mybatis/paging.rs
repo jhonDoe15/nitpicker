@@ -65,11 +65,11 @@ impl Paging {
         }
         let mut callees: HashMap<usize, Vec<usize>> = HashMap::new();
         let mut seeds = Vec::new();
-        for flow in program.all() {
-            if entry(&flow) {
+        for flow in program.all().iter() {
+            if entry(flow) {
                 found.entries.insert(flow.id);
             }
-            for target in found.edges(program, &flow, &mut seeds) {
+            for target in found.edges(program, flow, &mut seeds) {
                 callees.entry(flow.id).or_default().push(target);
                 found.callers.entry(target).or_default().push(flow.id);
             }
