@@ -32,9 +32,9 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
     found
 }
 
-/// An entry that `compute` or `computeIfPresent` can drop, and a key that only code can add, don't grow. A
-/// cache built without a limit is a plain map. Static maps and lists are left out: too few of their findings are right.
+/// Nothing here shows that the keys keep changing: every one is a plain parameter, a class or a constant. The cases
+/// that must be reported are in `growing_collections`.
 #[test]
-fn a_collection_grows_when_input_adds_keys_and_nothing_drops_them() {
-    assert_eq!(locations("UnboundedCollectionField", "growing"), ["Rooms.java:15", "Rooms.java:16"]);
+fn a_key_of_unknown_origin_is_not_reported() {
+    assert_eq!(locations("UnboundedCollectionField", "growing"), Vec::<String>::new());
 }
