@@ -17,7 +17,7 @@ import { isClosure, isNew, usesOf } from '../local-names.mts';
 import { argumentFor, nameInside } from './options.mts';
 import {
   ENDS,
-  UNKNOWN,
+  UNTOLD,
   goesTo,
   localStep,
   namedStep,
@@ -65,7 +65,7 @@ function parameterFor(
 function insideStep(value: Node, call: Call, { enter, checker }: Walk): Step {
   const parameter = parameterFor(argumentFor(value), call, checker);
   if (parameter === undefined) {
-    return UNKNOWN;
+    return UNTOLD;
   }
   enter(parameter.parent);
   return namedStep(nameInside(value, parameter), parameter);
@@ -75,12 +75,12 @@ function guessedStep(taken: Next, inside: Step): Step {
   if (inside === 'kept') {
     return 'kept';
   }
-  return inside === UNKNOWN ? taken : goesTo(taken.values, inside.values);
+  return inside === UNTOLD ? taken : goesTo(taken.values, inside.values);
 }
 
 function takenStep(call: Call): Step {
   const receiver = receiverOf(call);
-  const taken = receiver === undefined ? UNKNOWN : localStep(receiver);
+  const taken = receiver === undefined ? UNTOLD : localStep(receiver);
   const isDropped = ts.isExpressionStatement(call.parent);
   if (typeof taken !== 'string') {
     return isDropped ? taken : goesTo([call, ...taken.values]);
@@ -88,16 +88,16 @@ function takenStep(call: Call): Step {
   if (keeps(call) && !isNew(receiver)) {
     return taken;
   }
-  return isDropped ? UNKNOWN : goesTo([call]);
+  return isDropped ? UNTOLD : goesTo([call]);
 }
 
 function handedStep(value: Node, call: Call, walk: Walk): Step {
   const inside = insideStep(value, call, walk);
-  if (inside !== UNKNOWN) {
+  if (inside !== UNTOLD) {
     return inside === 'kept' ? inside : goesTo([call, ...inside.values]);
   }
   const isHandler = isClosure(value) && receiverOf(call) !== undefined;
-  return isHandler && ts.isExpressionStatement(call.parent) ? 'kept' : UNKNOWN;
+  return isHandler && ts.isExpressionStatement(call.parent) ? 'kept' : UNTOLD;
 }
 
 function isFollowUp(call: Call): boolean {
@@ -141,16 +141,16 @@ function takenInStep(value: Node, call: Call, walk: Walk): Step {
     return ENDS;
   }
   const inside = insideStep(value, call, walk);
-  return inside === UNKNOWN ? 'kept' : guessedStep(goesTo([call]), inside);
+  return inside === UNTOLD ? 'kept' : guessedStep(goesTo([call]), inside);
 }
 
 function passedStep(value: Node, call: Call, walk: Walk): Step {
   const isGivenAway = isClosure(value) && isKeptOrDropped(call) && !isFollowUp(call);
-  const taken = isGivenAway ? UNKNOWN : takenStep(call);
+  const taken = isGivenAway ? UNTOLD : takenStep(call);
   if (taken === 'kept') {
     return taken;
   }
-  return taken === UNKNOWN
+  return taken === UNTOLD
     ? handedStep(value, call, walk)
     : guessedStep(taken, insideStep(value, call, walk));
 }
@@ -173,7 +173,7 @@ export function givenStep(value: Node, call: Call, walk: Walk): Step {
 
 export function callbackStep(callback: Node, call: Call, { enter, checker }: Walk): Step {
   if (keepsResult(call)) {
-    return UNKNOWN;
+    return UNTOLD;
   }
   const parameter = parameterFor(callback, call, checker);
   if (parameter === undefined) {

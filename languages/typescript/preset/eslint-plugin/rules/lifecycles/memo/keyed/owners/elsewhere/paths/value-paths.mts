@@ -20,7 +20,7 @@ import { argumentFor } from './options.mts';
 import {
   ENDING,
   ENDS,
-  UNKNOWN,
+  UNTOLD,
   goesTo,
   heldBy,
   localStep,
@@ -39,13 +39,13 @@ function assignedStep(value: Node, target: Node): Step {
     return namedStep(target, target);
   }
   if (!(ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))) {
-    return UNKNOWN;
+    return UNTOLD;
   }
   if (target.expression.kind === ts.SyntaxKind.ThisKeyword) {
     return heldBy(ts.findAncestor(target, ts.isClassLike));
   }
   const step = localStep(target.expression);
-  return isClosure(value) && step !== 'kept' ? UNKNOWN : step;
+  return isClosure(value) && step !== 'kept' ? UNTOLD : step;
 }
 
 function binaryStep(value: Node, parent: TypeScript.BinaryExpression): Step {
@@ -77,7 +77,7 @@ function operandStep(value: Node, parent: Node): Step {
   if (ts.isConditionalExpression(parent)) {
     return parent.condition === value ? ENDS : goesTo([parent]);
   }
-  return PASSING.has(parent.kind) ? goesTo([parent]) : UNKNOWN;
+  return PASSING.has(parent.kind) ? goesTo([parent]) : UNTOLD;
 }
 
 function isStatic({ modifiers }: TypeScript.PropertyDeclaration): boolean {
@@ -99,7 +99,7 @@ function functionStep(value: Node): Step {
   if (ts.isFunctionDeclaration(value) && value.name !== undefined) {
     return namedStep(value.name, value);
   }
-  return ts.isObjectLiteralExpression(value.parent) ? goesTo([value.parent]) : UNKNOWN;
+  return ts.isObjectLiteralExpression(value.parent) ? goesTo([value.parent]) : UNTOLD;
 }
 
 function resultsOf(fn: Node, walk: Walk): Step {
@@ -120,7 +120,7 @@ function resultsOf(fn: Node, walk: Walk): Step {
 function returnedStep(value: Node, walk: Walk): Step {
   const fn = functionAround(value);
   if (fn === undefined) {
-    return UNKNOWN;
+    return UNTOLD;
   }
   if (walk.entered.has(fn)) {
     return ENDS;
@@ -137,7 +137,7 @@ function stepFrom(value: Node, walk: Walk): Step {
     return returnedStep(value, walk);
   }
   if (isDroppedCreation(value)) {
-    return UNKNOWN;
+    return UNTOLD;
   }
   return ENDING.has(value.parent.kind) ? ENDS : keptStep(value, walk);
 }
@@ -200,10 +200,10 @@ export function holdersOf(
   for (const value of walk.seen) {
     const isGuess = walk.guessed.has(value);
     const next = isOver(value, creation, checker) ? ENDS : stepFrom(value, walk);
-    if (next === 'kept' || (next === UNKNOWN && !isGuess)) {
+    if (next === 'kept' || (next === UNTOLD && !isGuess)) {
       return undefined;
     }
-    if (next !== UNKNOWN) {
+    if (next !== UNTOLD) {
       follow(walk, next, isGuess);
       addHolders(kept, next, isGuess);
     }
