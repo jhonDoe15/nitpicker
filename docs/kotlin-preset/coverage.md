@@ -21,8 +21,7 @@ The rule and its differential mechanics are the Java ones (see
 and missed branch outcomes; a line below 95% is an enforceable `jacoco` finding whose identity is a
 hash of the line's source text without formatting (tokens: spacing and a trailing comma do not
 count, so a ktlint or ktfmt run keeps it), and it is new when its line is in a changed range.
-For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots` (before KT4 only
-`.java` files were read), so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
+For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots`, so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
 lines.
 
 **Generated branches (decision and measurement).** The Kotlin compiler emits branches that have no

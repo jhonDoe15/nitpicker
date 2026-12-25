@@ -1197,14 +1197,19 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
   `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
-  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), a loop or `Array.from`
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`; a `size` read from `config`,
+  `options`, `opts`, `params` or `settings` counts as one), a loop or `Array.from`
   that ends at `Math.min(LIMIT, urls.length)`, and a part of a list
   that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
   from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
   is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
   (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
   is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
-  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
+  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`), after a `continue`
+  until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
+  an array or object literal, or an `enum`, exported by another file of the project; a list whose length
+  is checked first (`if (parts.length > MAX) throw ...`, or `return`), unless `MAX` is a written number
+  above 100; the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A
@@ -1333,18 +1338,30 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
   the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
   `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk, and so does a page of
-  `for await (const page of octokit.paginate.iterator(...))`. The items
+  `for await (const page of octokit.paginate.iterator(...))`. A part may also be picked from its
+  list: `parts[i]` in a `for` loop that counts from 0 to `parts.length`, `[index, part]` over
+  `parts.entries()`, `parts.shift()` or `parts.pop()` in a loop whose test reads `parts.length`, and
+  the parameter of a `_.map` or `_.forEach` callback over the parts. Two lists made from a part count
+  as the part: a list declared empty in the pass that an inner `for...of` or `forEach` over the part
+  pushes values of its items onto, and the awaited result of a call that takes the part, such as the
+  rows of one query that the next query takes all of. The items
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
   is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
-  and the length of the result ends the loop. The same goes for pages that start after the last row of
+  and the length of the result ends the loop. A page number compared with a count that does not change
+  in the loop (`page < pages`, where `pages` may be `Math.ceil(total / size)`) may end it instead,
+  when the offset is the page number times the page size and the number is used nowhere else in the
+  call. The offset may also rise by the length of the page or by the page size (`offset += list.length`),
+  and a write that takes the whole page is then not reported. The same goes for pages that start after the last row of
   the page before (`.gt('id', last).limit(500)` with `last = rows[rows.length - 1].id`). A query that
   takes one row of the page, or an item that the page number picks from a list
   (`const row = rows[page]`), is reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
-  either: it ends on an abort signal or a stop flag only,
+  either: it ends on an abort signal or a stop flag only, in its test or, in a `while (true)` or
+  `for (;;)` loop, in a statement of the body such as `if (signal.aborted) return;`,
   and the call takes the same input on every pass, or the task that such a call returned
-  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
+  (`const task = await claimNext(db)`), or a field of that task, converted or not (`String(task.id)`,
+  `task.id.toString()`). An item taken from a list in memory (`ids.pop()`) is reported.
   Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not

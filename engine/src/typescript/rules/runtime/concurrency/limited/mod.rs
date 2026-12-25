@@ -4,6 +4,7 @@ mod config;
 pub mod flushed;
 mod pages;
 pub mod parts;
+mod short;
 
 use crate::typescript::rules::fan_out::resolve::{Env, member_name, name_of, skipped};
 use crate::typescript::rules::lookups::fixed::{Fixed, Step};
@@ -54,11 +55,13 @@ impl<'a, 'v> Limited<'_, '_, 'a, 'v> {
 
     pub fn is_limited(&self, collection: Node<'v>, at: Node<'v>) -> bool {
         let fixed = Fixed { env: self.env };
-        fixed.is_fixed_or(collection, &|target| {
+        short::is_checked_size(self.env, self.module(), collection, at) || fixed.is_fixed_or(collection, &|target| {
             let known = parts::is_part_of_list(&fixed, self.module(), target, at)
                 || pages::is_page_of_rows(&fixed, target)
                 || config::is_config_value(self.env, target)
-                || viewed_object(target).is_some_and(|object| self.is_closed_parameter(object));
+                || viewed_object(target).is_some_and(|object| self.is_closed_parameter(object))
+                || short::is_tuple(self.env, self.module(), target)
+                || short::is_imported_list(self.module(), target);
             if known { Step::Done(true) } else { with_default(target) }
         })
     }

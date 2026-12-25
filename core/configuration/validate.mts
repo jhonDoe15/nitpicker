@@ -32,6 +32,7 @@ import {
   validateExceptions,
 } from './views/validation-views.mts';
 import { validateExtends, validateProjects } from './layers/settings.mts';
+import { validateRules } from './scopes/rules/rule-settings.mts';
 import { validateCustomRules } from '../../shared/custom-rules/settings.mts';
 
 type OptionalValidator = (value: unknown, key: string, preset: string | undefined) => void;
@@ -50,6 +51,7 @@ const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   ['duplicates', validateDuplicates],
   [ANALYZERS, validateCustomAnalyzers],
   ['customRules', validateCustomRules],
+  ['rules', validateRules],
   ['analyzerTimeoutMinutes', validateAnalyzerTimeouts],
   ['extends', validateExtends],
   ['projects', (projects: unknown) => validateProjects(projects, SUPPORTED_PRESETS)],
@@ -68,6 +70,7 @@ export const KEYS = [
   'i18n',
   ANALYZERS,
   'customRules',
+  'rules',
   'analyzerTimeoutMinutes',
   'legacyInventory',
   'duplicates',

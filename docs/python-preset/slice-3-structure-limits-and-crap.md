@@ -105,7 +105,7 @@ Part of the [Python preset guide](../python-preset.md).
   them from `structure.json`; a failing
   structure step is the only failure, `structure-failed`, and CRAP then has nothing to score.
 - **Coverage join.** `languages/python/ingest/crap.mts` takes the per-function entries of the
-  coverage.py JSON report PY1 already produces (`files.<path>.functions`, coverage.py 7.6 or newer)
+  coverage.py JSON report the test run already produces (`files.<path>.functions`, coverage.py 7.6 or newer)
   and joins each function to the entry with the same qualified name (`A.m`, `A.m.inner`, the
   names coverage.py reports) whose lines (`executed_lines`, `missing_lines`, `excluded_lines`) lie
   inside the range from the `def` line to the last line of the function. `start_line` is not used, because only recent coverage.py

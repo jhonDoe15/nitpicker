@@ -26,6 +26,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
     not `dialog`), `logger[level]?.()`, `debug.warn`, a function made by the `debug` package or
     `process.stderr.write`.
 
+  A `catch` that is empty, or only logs, also passes when the statement right after the `try` in the same
+  block is a failure answer: a `throw`, `Promise.reject(...)` or `reject(...)`, `process.exit` with a code
+  other than 0, a status of 400 or more, or a returned failure call, constant, `...Error` or
+  `{ ok: false }`. A default, `null`, a success, or a failure that comes later or under an `if` does not count.
+
   A `catch` passes when the value is returned, stored or sent on, or when its body (nested functions and
   classes aside) does one of these:
   - throws, or returns a failure result: an object with a value or `ok: false`, a `new` value other than
@@ -169,7 +174,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   and `if (rows.length > MAX) throw ...`;
   not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
-  the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
+  the filter of the query reads. Rows are followed through `await`, `yield*`, `Promise.all` and `Effect.all`, a
+  callback that a call runs as its first argument and gives on (`retry(() => query)`,
+  `Effect.tryPromise(...)`, but not `map` and the like, a call that gets a second function, or a
+  callback that reads page by page with `gt(table.id, after)` or `offset(from)`), and `.pipe(...)` with steps such as
+  `Effect.mapError` or `Effect.map`. A single row (`limit(1)`) counts as such a batch only inside a
   `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
   unique keys are read from the table declaration, in the same file or behind an import:
   `.primaryKey()` and `.unique()` on a column, and `primaryKey(...)`, `unique()` and `uniqueIndex()`

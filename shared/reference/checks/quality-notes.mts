@@ -41,6 +41,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
     'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
   ],
+  'work-outlives-timeout': [
+    'Work that the code stops waiting for after a time limit (`Promise.race` with a timer, `p-timeout`, a `withTimeout` helper) and that then does harm: it runs a second time beside the first, uses a connection or lock that was given back, takes a connection or lock that nobody gives back, or goes on asking a paid model.',
+    'A timeout only ends the waiting. The mail that is sent again arrives twice, and each connection that comes too late is missing from its pool until the pool is empty.',
+    'Stop the work: hand it an `AbortSignal` that the timeout aborts and check it before each step, use the time limit of the client itself, give each try the same idempotency key, or wait for the work before its connection or lock goes back.',
+  ],
   'unchanged-search-in-loop': [
     'A function that searches a graph or tree, such as everything below a folder, called on every turn of a loop with inputs that the loop never changes.',
     'Every turn walks the same graph to the same answer, so the time grows with the size of the graph times the length of the loop.',

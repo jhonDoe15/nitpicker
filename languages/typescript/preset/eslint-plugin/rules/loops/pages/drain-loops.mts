@@ -15,6 +15,8 @@ import {
 } from '../shapes/loop-shapes.mts';
 import { isWholePart, withMadeValues } from '../parts/part-values.mts';
 import { numberedPageNames } from './numbered-pages.mts';
+import { isCountedPage } from './counted/counted-pages.mts';
+import { passNodes } from '../bounded/pass-changes.mts';
 import { bodyDeclaredNames, itemNames, referencedNames } from '../repeats/loop-names.mts';
 
 type Variable = TSESLint.Scope.Variable;
@@ -141,6 +143,11 @@ function passesOn(call: Call, { drained: rows, walked }: Pages, context: Context
 export function isDrainCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
   if (!isTestedLoop(loop)) {
     return false;
+  }
+  const { visitorKeys } = context.sourceCode;
+  const nodes = passNodes({ loop, child: loop.body }, visitorKeys);
+  if (isCountedPage(call, { loop, nodes, visitorKeys })) {
+    return true;
   }
   const pages = pagesOf(loop, context);
   return (

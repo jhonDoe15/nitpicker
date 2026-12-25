@@ -19,6 +19,7 @@ mod rust;
 mod solver;
 mod stated;
 mod typescript;
+mod wording;
 
 /// `use tree_sitter::Node` in a check means the engine's own node (`engine::tree`), not the library's.
 extern crate self as tree_sitter;
@@ -77,6 +78,7 @@ fn run(command: &str, rest: &[String]) {
         "stated-values" => stated::run(rest),
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
+        "work-outlives-timeout" => typescript::outlived_timeout::run(rest),
         "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "no-imported-state-change" => typescript::imported_state::run(rest),
@@ -133,6 +135,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-dependencies" => typescript::knip::dependencies::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-loaded-folders" => typescript::knip::loaded_folders::run(rest),
+        "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
         "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),

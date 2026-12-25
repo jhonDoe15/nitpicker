@@ -24,6 +24,7 @@ export type NitpickerConfig = {
   readonly base?: string;
   readonly analyzers?: readonly CustomAnalyzerEntry[];
   readonly customRules?: readonly string[];
+  readonly rules?: unknown;
   readonly disable?: readonly string[];
   readonly exceptions?: readonly ExceptionConfig[];
   readonly thresholds?: Readonly<Record<string, number>>;

@@ -1,0 +1,153 @@
+=== a_helper_of_a_package_whose_behaviour_is_not_shown
+--- src/app.ts
+import { withTimeout } from '@shop/async';
+import { placeOrder } from './orders';
+export const checkout = (cart: Cart) => withTimeout(placeOrder(cart), 5_000);
+=== a_helper_with_the_name_that_does_no_race
+--- src/limits.ts
+export async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  const started = Date.now();
+  const result = await work;
+  if (Date.now() - started > ms) console.warn('slow work');
+  return result;
+}
+--- src/app.ts
+import { withTimeout } from './limits';
+import { placeOrder } from './orders';
+export const checkout = (cart: Cart) => withTimeout(placeOrder(cart), 5_000);
+=== a_race_without_a_timer
+--- src/app.ts
+import { placeOrder } from './orders';
+export async function inTurns(carts: Cart[], size: number) {
+  const running = new Set<Promise<unknown>>();
+  for (const cart of carts) {
+    const work = placeOrder(cart).finally(() => running.delete(work));
+    running.add(work);
+    if (running.size >= size) await Promise.race(running);
+  }
+  await Promise.all(running);
+}
+=== work_of_a_package_or_of_the_caller
+--- src/app.ts
+import { syncStock } from '@shop/stock';
+import { withTimeout } from './timeout';
+export const sync = (shop: string) => withTimeout(syncStock(shop), 20_000);
+export async function attempt(task: () => Promise<void>) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(task(), 1_000);
+    } catch {}
+  }
+}
+=== a_method_with_the_name_of_a_write_on_something_else
+--- src/app.ts
+import { withTimeout } from './timeout';
+export async function run(socket: any, bus: any, seen: Set<string>, id: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      await withTimeout(socket.send(id), 1_000);
+      await withTimeout(bus.create(id), 1_000);
+      await withTimeout(Promise.resolve(seen.add(id)), 1_000);
+      return;
+    } catch {}
+  }
+}
+=== a_post_whose_effect_is_not_shown
+--- src/app.ts
+import { withTimeout } from './timeout';
+export async function search(query: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(fetch('/api/search', { method: 'POST', body: query }), 5_000);
+    } catch {}
+  }
+}
+=== a_pool_whose_settings_are_not_shown
+--- src/app.ts
+import { Pool } from 'pg';
+import { settings } from '@shop/config';
+import { withTimeout } from './timeout';
+const pool = new Pool(settings.database);
+export const connect = () => withTimeout(pool.connect(), 1_000);
+export const from = (other: Pool) => withTimeout(other.connect(), 1_000);
+=== a_failure_that_becomes_a_default_value
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function visit(user: string) {
+  const known = await prisma.visit.count({ where: { user } });
+  await prisma.visit.create({ data: { user } });
+  return known;
+}
+export const visits = (user: string) => withTimeout(visit(user), 500).catch(() => 0);
+=== a_job_whose_tries_are_not_shown
+--- src/app.ts
+import { Worker } from 'bullmq';
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export const worker = new Worker('mail', async (job) => {
+  await withTimeout(resend.emails.send(job.data), 5_000);
+});
+=== files_written_late
+--- src/app.ts
+import { readFile, writeFile } from 'node:fs/promises';
+import { withTimeout } from './timeout';
+async function format(file: string) {
+  const text = await readFile(file, 'utf8');
+  await writeFile(file, text.trimEnd() + '\n');
+}
+export const run = (file: string) => withTimeout(format(file), 2_000);
+=== a_signal_that_is_only_looked_at_before_the_first_write
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function add(rows: Row[], signal: AbortSignal) {
+  const known = await prisma.contact.count();
+  signal.throwIfAborted();
+  for (const row of rows) await prisma.contact.create({ data: { ...row, known } });
+}
+export const run = (rows: Row[], signal: AbortSignal) => withTimeout(add(rows, signal), 2_000);
+=== the_time_limit_of_a_whole_request
+--- src/app.ts
+import express from 'express';
+import { placeOrder } from './orders';
+const app = express();
+app.use((req, res, next) => {
+  res.setTimeout(5_000, () => res.status(503).end());
+  next();
+});
+app.post('/orders', async (req, res) => {
+  res.json(await placeOrder(req.body));
+});
+=== work_of_a_package_under_a_lock
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+import { fetchToken } from '@shop/auth';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+export const token = () => mutex.runExclusive(() => withTimeout(fetchToken(), 5_000));
+=== a_pool_whose_settings_are_only_partly_shown
+--- src/app.ts
+import { Pool } from 'pg';
+import { settings } from '@shop/config';
+import { withTimeout } from './timeout';
+const pool = new Pool({ ...settings.database, max: 10 });
+export const connect = () => withTimeout(pool.connect(), 1_000);
+=== limits_whose_length_is_not_shown
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionTimeoutMillis: Number(process.env.POOL_WAIT) });
+export const connect = (ms: number) => withTimeout(pool.connect(), ms);
+=== a_failure_that_becomes_null
+--- src/app.ts
+import { placeOrder } from './orders';
+import { withTimeout } from './timeout';
+export async function checkout(cart: Cart) {
+  try {
+    return await withTimeout(placeOrder(cart), 5_000);
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,42 @@
+=== a_loop_of_model_calls
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const openai = new OpenAI();
+async function solve(messages: any[]) {
+  for (let step = 0; step < 20; step++) {
+    const answer = await openai.chat.completions.create({ model: 'gpt-5', messages });
+    const { message } = answer.choices[0];
+    messages.push(message);
+    if (!message.tool_calls) return message.content;
+  }
+}
+export async function ask(question: string) {
+  try {
+    return await withTimeout(solve([{ role: 'user', content: question }]), 60_000); //~ goes-on-paying solve
+  } catch {
+    return 'That took too long, please ask again.';
+  }
+}
+=== one_call_that_runs_many_steps_with_tools
+--- src/app.ts
+import { generateText, isStepCount, stepCountIs } from 'ai';
+import { model, tools } from './model';
+import { withTimeout } from './timeout';
+export const plan = (prompt: string) =>
+  withTimeout(generateText({ model, tools, prompt, stopWhen: isStepCount(8) }), 30_000); //~ goes-on-paying generateText
+export const replan = (prompt: string) =>
+  withTimeout(generateText({ model, tools, prompt, stopWhen: stepCountIs(8) }), 30_000); //~ goes-on-paying generateText
+=== an_agent_that_takes_several_steps_by_default
+--- src/app.ts
+import { Agent, run } from '@openai/agents';
+import { ToolLoopAgent } from 'ai';
+import { agentTools, model, tools } from './model';
+import { withTimeout } from './timeout';
+const researcher = new ToolLoopAgent({ model, tools });
+const support = new Agent({ name: 'Support', tools: agentTools });
+export async function research(prompt: string) {
+  const { text } = await withTimeout(researcher.generate({ prompt }), 45_000); //~ goes-on-paying researcher.generate
+  return text;
+}
+export const help = (question: string) => withTimeout(run(support, question), 45_000); //~ goes-on-paying run
