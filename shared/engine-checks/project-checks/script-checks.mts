@@ -33,6 +33,12 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.failedReadAsEmpty,
+    label: 'the check for failed reads that look like nothing found',
+    unchecked: 'Failed reads that later code takes for nothing found',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.rescannedStreamText,
     label: 'the check for messages that are read again for every chunk',
     unchecked: 'Streamed messages that are searched or copied again for every chunk',

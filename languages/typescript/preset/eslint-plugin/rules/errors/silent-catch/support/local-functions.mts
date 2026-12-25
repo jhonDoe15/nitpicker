@@ -13,36 +13,55 @@ function functionOf(node: TSESTree.Node | undefined): FunctionNode | undefined {
   return value !== undefined && isFunction(value) ? value : undefined;
 }
 
+function isSealed(member: TSESTree.ClassElement): boolean {
+  return (
+    ('static' in member && member.static) ||
+    ('accessibility' in member && member.accessibility === 'private') ||
+    ('key' in member && member.key.type === AST_NODE_TYPES.PrivateIdentifier)
+  );
+}
+
 function mayBeOverridden(
   member: TSESTree.ClassElement,
   found: FunctionNode,
   name: string,
 ): boolean {
   const empty = found.body.type === AST_NODE_TYPES.BlockStatement && found.body.body.length === 0;
-  const sealed =
-    ('static' in member && member.static) ||
-    ('accessibility' in member && member.accessibility === 'private') ||
-    ('key' in member && member.key.type === AST_NODE_TYPES.PrivateIdentifier);
   const offered =
     'accessibility' in member && member.accessibility === 'protected' && !SAYS_LOG.test(name);
-  return offered || (empty && !sealed);
+  return offered || (empty && !isSealed(member));
+}
+
+type Member = TSESTree.MethodDefinition | TSESTree.PropertyDefinition;
+
+function isNamedMember(member: TSESTree.ClassElement, name: string): member is Member {
+  const holds =
+    member.type === AST_NODE_TYPES.MethodDefinition ||
+    member.type === AST_NODE_TYPES.PropertyDefinition;
+  if (!holds) {
+    return false;
+  }
+  const { key } = member;
+  const written =
+    key.type === AST_NODE_TYPES.Identifier || key.type === AST_NODE_TYPES.PrivateIdentifier;
+  return written && key.name === name;
 }
 
 function classMember(call: TSESTree.CallExpression, name: string): FunctionNode | undefined {
   const body = ancestorsOf(call).find((ancestor) => ancestor.type === AST_NODE_TYPES.ClassBody);
-  for (const member of body?.body ?? []) {
-    const named =
-      (member.type === AST_NODE_TYPES.MethodDefinition ||
-        member.type === AST_NODE_TYPES.PropertyDefinition) &&
-      (member.key.type === AST_NODE_TYPES.Identifier ||
-        member.key.type === AST_NODE_TYPES.PrivateIdentifier) &&
-      member.key.name === name;
-    if (named) {
-      const found = functionOf(member.value ?? undefined);
-      return found === undefined || mayBeOverridden(member, found, name) ? undefined : found;
-    }
+  const member = body?.body.find((each) => isNamedMember(each, name));
+  if (member === undefined) {
+    return undefined;
   }
-  return undefined;
+  const found = functionOf(member.value ?? undefined);
+  return found === undefined || mayBeOverridden(member, found, name) ? undefined : found;
+}
+
+function definedFunction(def: TSESLint.Scope.Definition): FunctionNode | undefined {
+  if (def.type === DefinitionType.Variable) {
+    return functionOf(def.node.init ?? undefined);
+  }
+  return def.type === DefinitionType.FunctionName ? functionOf(def.name.parent) : undefined;
 }
 
 function declaredFunction(
@@ -50,12 +69,7 @@ function declaredFunction(
   callee: TSESTree.Identifier,
 ): FunctionNode | undefined {
   for (const def of variableOf(sourceCode, callee)?.defs ?? []) {
-    let found: FunctionNode | undefined;
-    if (def.type === DefinitionType.Variable) {
-      found = functionOf(def.node.init ?? undefined);
-    } else if (def.type === DefinitionType.FunctionName) {
-      found = functionOf(def.name.parent);
-    }
+    const found = definedFunction(def);
     if (found !== undefined && def.name !== callee) {
       return found;
     }

@@ -6,6 +6,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   serverActionWithoutAuth: 'server-action-without-auth',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
+  failedReadAsEmpty: 'failed-read-as-empty',
   rescannedStreamText: 'rescanned-stream-text',
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
@@ -29,6 +30,15 @@ const IN_SCRIPTS = { check: 'structure', enforcedBy: SCRIPTS, reportOnly: true a
 
 const IN_TYPESCRIPT = { ...IN_SCRIPTS, enforcedBy: { ...SCRIPTS, javascript: false } };
 
+function failedReadAsEmptyRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
+  };
+}
+
 function rescannedStreamTextRule(id: string): RuleEntry {
   return {
     id,
@@ -51,6 +61,23 @@ function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEnt
       ...IN_SCRIPTS,
       limit:
         'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
+    },
+  ];
+}
+
+function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.unroundedCents,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
+    },
+    {
+      id: ids.ignoredFalsyValue,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
     },
   ];
 }
@@ -87,6 +114,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
+    failedReadAsEmptyRule(ids.failedReadAsEmpty),
     rescannedStreamTextRule(ids.rescannedStreamText),
     ...overwrittenRules(ids),
     {
@@ -101,17 +129,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
     },
-    {
-      id: ids.unroundedCents,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
-    },
-    {
-      id: ids.ignoredFalsyValue,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
-    },
+    ...changedValueRules(ids),
   ];
 }

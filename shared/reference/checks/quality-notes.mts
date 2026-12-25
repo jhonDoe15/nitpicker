@@ -31,6 +31,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'failed-read-as-empty': [
+    'A read whose failure becomes `[]`, `null` or another empty value, where the code then acts as if nothing had been found.',
+    'Nobody can tell "there is nothing" from "I could not look": the user reads that all devices are signed out while no session was removed, a second row is made, or the stored settings are replaced by one new entry.',
+    'Let the failure through, stop with an answer that says it failed, or return a result that tells "none" from "could not load". A log line alone does not change what happens next.',
+  ],
   'rescanned-stream-text': [
     'A message that arrives in chunks and is searched, copied or parsed again from its start for every chunk.',
     'The work grows with the square of the length, so one long message blocks the event loop for seconds.',

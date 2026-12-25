@@ -1,0 +1,17 @@
+diff --git a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+index bc734259..cc771792 100644
+--- a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
++++ b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+@@ -274,4 +274,12 @@ public class CSVImporter {
+       return seriesName;
+     }
+   }
++
++  static String joinedNames(java.util.List<String> names) {
++    String joined = "";
++    for (String name : names) {
++      joined = joined.concat(name).concat(",");
++    }
++    return joined;
++  }
+ }
