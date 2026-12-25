@@ -1,12 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
-import {
-  isCallback,
-  isFunction,
-  TYPE_ASSERTIONS,
-  unwrapOf,
-  type Callback,
-} from '../typed/syntax-views.mts';
+import { type SourceCode } from '../typed/node-views.mts';
+import { isFunction, type Callback } from '../typed/syntax-views.mts';
 import {
   accumulatingSpreadMessageId,
   accumulatingSpreadMessages,
@@ -18,10 +12,11 @@ import {
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
 import { isFixedShape } from './spreads/spread-shapes.mts';
-import { iteratesFixedList, onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
-import { addsEntry, keepsSnapshots } from './growing-copies/kept-short.mts';
+import { innerExpression, reduceReport, type Report } from './spreads/reducer-spreads.mts';
+import { onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
+import { keepsSnapshots } from './growing-copies/kept-short.mts';
 import { repeatedRegion } from './growing-copies/regions.mts';
-import { grownProperty, helpedCopy, namedReduceCall } from './growing-copies/spread-sites.mts';
+import { grownProperty, helpedCopy } from './growing-copies/spread-sites.mts';
 import { reduceArrayFix } from '../../fixes/collections/reduce/reduce-array-fix.mts';
 import { reduceObjectFix } from '../../fixes/collections/reduce/reduce-object-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
@@ -32,13 +27,6 @@ import type { FixPlans } from '../../fixes/edits/plans.mts';
 type Variable = TSESLint.Scope.Variable;
 type ParameterDefinition = TSESLint.Scope.Definitions.ParameterDefinition;
 type VariableDefinition = TSESLint.Scope.Definitions.VariableDefinition;
-type Report = {
-  readonly kind: SpreadKind;
-  readonly descriptor: { readonly node: TSESTree.Node };
-  readonly callback?: Callback;
-  readonly variable?: Variable;
-  readonly primary: boolean;
-};
 type LoopFinding = {
   readonly definition: VariableDefinition;
   readonly variable: Variable;
@@ -47,115 +35,6 @@ type LoopFinding = {
 };
 
 const { DefinitionType } = TSESLint.Scope;
-
-const REDUCE_METHODS = new Set(['reduce', 'reduceRight']);
-const FUNCTION_TYPES = new Set<string>([
-  AST_NODE_TYPES.FunctionDeclaration,
-  AST_NODE_TYPES.FunctionExpression,
-  AST_NODE_TYPES.ArrowFunctionExpression,
-]);
-const WRAPPERS = [
-  ...TYPE_ASSERTIONS,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSInstantiationExpression,
-];
-const REDUCE_KINDS = new Map<string, SpreadKind>([
-  [AST_NODE_TYPES.ArrayExpression, 'reduceArray'],
-  [AST_NODE_TYPES.ObjectExpression, 'reduceObject'],
-]);
-
-function innerExpression(node: TSESTree.Node): TSESTree.Node {
-  return unwrapOf(node, WRAPPERS);
-}
-
-function staticPropertyName(member: TSESTree.MemberExpression): string | undefined {
-  const { property } = member;
-  if (!member.computed) {
-    return property.type === AST_NODE_TYPES.Identifier ? property.name : undefined;
-  }
-  return constantKey(property);
-}
-
-function constantKey(property: TSESTree.Expression | TSESTree.PrivateIdentifier) {
-  if (property.type === AST_NODE_TYPES.Literal) {
-    return typeof property.value === 'string' ? property.value : undefined;
-  }
-  return property.type === AST_NODE_TYPES.TemplateLiteral && property.expressions.length === 0
-    ? String(property.quasis[0]?.value.cooked)
-    : undefined;
-}
-
-function isReduceCall(node: TSESTree.Node): node is TSESTree.CallExpression {
-  if (
-    node.type !== AST_NODE_TYPES.CallExpression ||
-    node.arguments.length < 1 ||
-    node.arguments.length > 2
-  ) {
-    return false;
-  }
-  const callee =
-    node.callee.type === AST_NODE_TYPES.ChainExpression ? node.callee.expression : node.callee;
-  const name =
-    callee.type === AST_NODE_TYPES.MemberExpression ? staticPropertyName(callee) : undefined;
-  return name !== undefined && REDUCE_METHODS.has(name);
-}
-
-function bindingIdentifier(parameter: TSESTree.Node | undefined): TSESTree.Identifier | undefined {
-  if (parameter?.type === AST_NODE_TYPES.Identifier) {
-    return parameter;
-  }
-  return parameter?.type === AST_NODE_TYPES.AssignmentPattern &&
-    parameter.left.type === AST_NODE_TYPES.Identifier
-    ? parameter.left
-    : undefined;
-}
-
-function formalParameters(fn: ParameterDefinition['node']): TSESTree.Parameter[] {
-  return fn.params.filter(
-    (parameter) => parameter.type !== AST_NODE_TYPES.Identifier || parameter.name !== 'this',
-  );
-}
-
-function reduceKind(call: TSESTree.CallExpression): SpreadKind {
-  const initial = call.arguments[1];
-  const kind =
-    initial === undefined || initial.type === AST_NODE_TYPES.SpreadElement
-      ? undefined
-      : REDUCE_KINDS.get(innerExpression(initial).type);
-  return kind ?? 'reduce';
-}
-
-function inlineReduce(fn: Callback): TSESTree.CallExpression | undefined {
-  const call = fn.parent;
-  return isReduceCall(call) && call.arguments[0] === fn ? call : undefined;
-}
-
-function reduceReport(
-  definition: ParameterDefinition,
-  spread: TSESTree.SpreadElement,
-  sourceCode: SourceCode,
-): Report | undefined {
-  const fn = definition.node;
-  const parameters = formalParameters(fn);
-  if (
-    !isFunction(fn) ||
-    parameters.length !== 2 ||
-    bindingIdentifier(parameters[0]) !== definition.name ||
-    ancestorsOf(spread).find((node) => FUNCTION_TYPES.has(node.type)) !== fn
-  ) {
-    return undefined;
-  }
-  const inline = isCallback(fn) ? inlineReduce(fn) : undefined;
-  if (inline === undefined && !addsEntry(sourceCode, spread.parent)) {
-    return undefined;
-  }
-  const call = inline ?? namedReduceCall(sourceCode, fn);
-  if (call === undefined || (isCallback(fn) && iteratesFixedList(sourceCode, fn))) {
-    return undefined;
-  }
-  const callback = inline && isCallback(fn) ? { callback: fn } : {};
-  return { kind: reduceKind(call), descriptor: { node: spread }, ...callback, primary: false };
-}
 
 function parameterReport(
   definition: ParameterDefinition,
@@ -178,11 +57,24 @@ function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): 
   }
   const sites = loopSites(variable, declaration, { sourceCode, inner: innerExpression });
   const site = sites?.find((candidate) => candidate.spread === spread);
-  const region = site && repeatedRegion(spread, false);
-  const kept = region !== undefined && keepsSnapshots(sourceCode, region, variable.name);
-  return site === undefined || kept || onlyFixedRepeats(sourceCode, spread, definition.name)
-    ? undefined
-    : { variable, kind: site.kind, primary: site === sites?.[0], descriptor: { node: spread } };
+  if (site === undefined || isHarmless(sourceCode, spread, definition.name)) {
+    return undefined;
+  }
+  const primary = site === sites?.[0];
+  return { variable, kind: site.kind, primary, descriptor: { node: spread } };
+}
+
+function isHarmless(
+  sourceCode: SourceCode,
+  spread: TSESTree.SpreadElement,
+  name: TSESTree.BindingName,
+): boolean {
+  const region = repeatedRegion(spread, false);
+  const kept =
+    region !== undefined &&
+    name.type === AST_NODE_TYPES.Identifier &&
+    keepsSnapshots(sourceCode, region, name.name);
+  return kept || onlyFixedRepeats(sourceCode, spread, name);
 }
 
 function resolvedVariable(

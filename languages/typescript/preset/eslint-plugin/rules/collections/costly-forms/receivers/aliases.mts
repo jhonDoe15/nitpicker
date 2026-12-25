@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import { memberName, outerOf } from '../repeated-runs.mts';
 
@@ -60,8 +60,8 @@ export function aliasedReferences(sourceCode: SourceCode, held: Held): Held[] {
   if (found?.alias.type !== AST_NODE_TYPES.Identifier) {
     return [];
   }
-  const references = variableNamed(sourceCode, found.alias)?.references ?? [];
-  return references
+  const variable = variableNamed(sourceCode, found.alias) as TSESLint.Scope.Variable;
+  return variable.references
     .filter((reference) => !reference.init && !reference.isWrite())
     .map(({ identifier }) => ({ reference: identifier, path: found.path }));
 }

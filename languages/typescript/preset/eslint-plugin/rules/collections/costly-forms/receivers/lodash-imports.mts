@@ -36,7 +36,7 @@ function namedMethod(sourceCode: SourceCode, identifier: TSESTree.Identifier): s
       ? imported.name
       : undefined;
   }
-  return isWholeImport(specifier) ? METHOD_MODULE.exec(source)?.[1] : undefined;
+  return METHOD_MODULE.exec(source)?.[1];
 }
 
 export function methodOf(sourceCode: SourceCode, callee: TSESTree.Node): string | undefined {

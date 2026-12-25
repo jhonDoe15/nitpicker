@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { calledMember, memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
 import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
@@ -28,7 +28,7 @@ function localWrite(
   ) {
     return undefined;
   }
-  const references = variableNamed(sourceCode, declarator.id)?.references ?? [];
+  const { references } = variableNamed(sourceCode, declarator.id) as TSESLint.Scope.Variable;
   const writes: TSESTree.AssignmentExpression[] = [];
   let grows = false;
   const onlyAdds = references.every((reference) => {

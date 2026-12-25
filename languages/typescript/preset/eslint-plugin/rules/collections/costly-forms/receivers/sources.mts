@@ -145,14 +145,7 @@ function stepped({ reference, path }: Held): Held {
   return { reference: node, path: [] };
 }
 
-function changesThrough(
-  sourceCode: SourceCode,
-  reference: TSESTree.Node,
-  path: readonly string[],
-): boolean {
-  if (path.length === 0 && readsAsLodashList(sourceCode, reference)) {
-    return false;
-  }
+function walkPath(reference: TSESTree.Node, path: readonly string[]): boolean | TSESTree.Node {
   let node = reference;
   for (const name of path) {
     const step = stepAbove(node);
@@ -164,7 +157,19 @@ function changesThrough(
     }
     node = step.member;
   }
-  return handsOver(node) || writesBelow(node);
+  return node;
+}
+
+function changesThrough(
+  sourceCode: SourceCode,
+  reference: TSESTree.Node,
+  path: readonly string[],
+): boolean {
+  if (path.length === 0 && readsAsLodashList(sourceCode, reference)) {
+    return false;
+  }
+  const reached = walkPath(reference, path);
+  return typeof reached === 'boolean' ? reached : handsOver(reached) || writesBelow(reached);
 }
 
 function pathOf(node: TSESTree.Node): { root: TSESTree.Identifier; path: string[] } | undefined {

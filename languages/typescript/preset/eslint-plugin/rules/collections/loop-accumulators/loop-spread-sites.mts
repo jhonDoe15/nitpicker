@@ -32,6 +32,26 @@ function selfSpreads(
   });
 }
 
+function selfAssignment(reference: Reference): TSESTree.AssignmentExpression | undefined {
+  const assignment = reference.identifier.parent;
+  return assignment.type === AST_NODE_TYPES.AssignmentExpression &&
+    assignment.operator === '=' &&
+    assignment.left === reference.identifier
+    ? assignment
+    : undefined;
+}
+
+function isInLoop(assignment: TSESTree.Node, declaration: TSESTree.Node): boolean {
+  const around = ancestorsOf(assignment).find(
+    (node) => LOOP_TYPES.has(node.type) || (isFunction(node) && !isCalledAtOnce(node)),
+  );
+  return (
+    around !== undefined &&
+    !contains(around, declaration) &&
+    (!isFunction(around) || callbackRole(around) === 'callback')
+  );
+}
+
 function siteOf(
   reference: Reference,
   context: {
@@ -40,25 +60,16 @@ function siteOf(
     readonly inner: Inner;
   },
 ): LoopSite | undefined {
-  const assignment = reference.identifier.parent;
-  if (
-    assignment.type !== AST_NODE_TYPES.AssignmentExpression ||
-    assignment.operator !== '=' ||
-    assignment.left !== reference.identifier
-  ) {
+  const assignment = selfAssignment(reference);
+  if (assignment === undefined) {
     return undefined;
   }
   const value = context.inner(assignment.right);
   const kind = LOOP_KINDS.get(value.type);
   const spread = context.spreads.find((candidate) => contains(value, candidate));
-  const around = ancestorsOf(assignment).find(
-    (node) => LOOP_TYPES.has(node.type) || (isFunction(node) && !isCalledAtOnce(node)),
-  );
-  const inLoop =
-    around !== undefined &&
-    !contains(around, context.declaration) &&
-    (!isFunction(around) || callbackRole(around) === 'callback');
-  return kind === undefined || spread === undefined || !inLoop ? undefined : { spread, kind };
+  return kind === undefined || spread === undefined || !isInLoop(assignment, context.declaration)
+    ? undefined
+    : { spread, kind };
 }
 
 export function loopSites(

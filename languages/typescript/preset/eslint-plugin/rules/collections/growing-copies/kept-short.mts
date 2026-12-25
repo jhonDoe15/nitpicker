@@ -232,8 +232,8 @@ export function addsEntry(sourceCode: SourceCode, container: TSESTree.Node): boo
   }
   const spread = container.properties.find(
     (property) => property.type === AST_NODE_TYPES.SpreadElement,
-  );
-  const base = spread === undefined ? '' : sourceCode.getText(spread.argument);
+  ) as TSESTree.SpreadElement;
+  const base = sourceCode.getText(spread.argument);
   return container.properties.some((property) => {
     if (property.type !== AST_NODE_TYPES.Property || !property.computed) {
       return false;

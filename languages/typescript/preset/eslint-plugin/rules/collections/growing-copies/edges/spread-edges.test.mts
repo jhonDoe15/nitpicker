@@ -133,3 +133,10 @@ tester.run('no-accumulating-spread: edge forms', rule, {
     },
   ],
 });
+
+tester.run('no-accumulating-spread: a helper that fills a field', rule, {
+  valid: [
+    `const add = (acc: O, k: string) => ({ ...acc, [k]: 1 }); for (const k of keys) { this.acc = add(this.acc, k); }`,
+  ],
+  invalid: [],
+});

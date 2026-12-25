@@ -110,7 +110,7 @@ function isLiveGlobal(sourceCode: SourceCode, root: TSESTree.Node): boolean {
 }
 
 function setsUp(write: TSESTree.Node, listener: TSESTree.Node): boolean {
-  const added = listener.parent ?? listener;
+  const added = listener.parent as TSESTree.Node;
   const within = (node: TSESTree.Node) =>
     ancestorsOf(node).find((ancestor) => isFunction(ancestor));
   return write.range[1] <= added.range[0] && within(write) === within(added);

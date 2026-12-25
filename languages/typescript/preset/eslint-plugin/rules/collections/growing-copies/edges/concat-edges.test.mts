@@ -136,3 +136,11 @@ tester.run('no-accumulator-concat: edge forms', rule, {
     },
   ],
 });
+
+tester.run('no-accumulator-concat: a join that keeps nothing', rule, {
+  valid: [
+    `let acc = Buffer.alloc(0); s.on('data', (chunk) => { acc = Buffer.concat([chunk, other]); });`,
+    `let acc = Buffer.alloc(0); s.on('data', (chunk) => { acc = Buffer.concat([, chunk]); });`,
+  ],
+  invalid: [],
+});

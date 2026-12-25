@@ -78,21 +78,24 @@ function selfConcatTarget(node: TSESTree.AssignmentExpression): TSESTree.Identif
     : undefined;
 }
 
+function declaredStart(definition: TSESLint.Scope.Definition): TSESTree.Node | undefined {
+  return definition.type === DefinitionType.Variable
+    ? (definition.node.init ?? undefined)
+    : undefined;
+}
+
 function loopCopyVariable(
   context: Context,
   node: TSESTree.AssignmentExpression,
 ): TSESLint.Scope.Variable | undefined {
   const left = selfConcatTarget(node);
-  if (left === undefined) {
+  const found = left && enclosingLoop(node, context);
+  const definition = left && found && outsideDefinition(context, left, found);
+  if (!left || !definition) {
     return undefined;
   }
-  const found = enclosingLoop(node, context);
-  const definition = found && outsideDefinition(context, left, found);
-  const start =
-    definition?.type === DefinitionType.Variable ? (definition.node.init ?? undefined) : undefined;
-  return definition !== undefined &&
-    !onlyFixedRepeats(context.sourceCode, node, definition.name) &&
-    isArrayValue(context, left, start)
+  return !onlyFixedRepeats(context.sourceCode, node, definition.name) &&
+    isArrayValue(context, left, declaredStart(definition))
     ? findVariable(context, left, left.name)
     : undefined;
 }
