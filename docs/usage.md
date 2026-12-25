@@ -3425,7 +3425,7 @@ mutants of code the Kotlin compiler generated (the PSI program that reads the Ko
 the facts the filter needs). The project's
 detekt config is found in the usual places or set with `"kotlin": { "detektConfig": "path" }`. Config keys, Gradle
 or Maven requirements, exit codes and the Gradle-failure or Maven-failure tool error are those of the Java preset, with the
-analyzer named `kotlin`. Details and the remaining slices: [kotlin-preset.md](kotlin-preset.md).
+analyzer named `kotlin`. Details: [kotlin-preset.md](kotlin-preset.md).
 
 With `--fix`, the changed `.kt` files in the build's source sets are rewritten with the formatter the
 check uses, the pinned ktlint 1.8.0 or ktfmt 0.64 with the same style and `.editorconfig` handling,
@@ -3475,7 +3475,7 @@ unlisted requirements. Tools nitpicker pins (gofumpt, goimports, deadcode) are b
 `~/.cache/nitpicker`; a `tool` directive in the project's `go.mod` for the same tool wins.
 Build tags for the tests go in `"go": { "buildTags": ["integration"] }`. Exceptions name a finding
 as printed, `{ "rule": "vet/printf", "paths": ["shop/label.go"], "reason": "..." }`, or a shared
-rule. Details and the remaining slices: [go-preset.md](go-preset.md).
+rule. Details: [go-preset.md](go-preset.md).
 
 Troubleshooting: the failures this preset meets are listed in the
 [Go preset guide](go-preset/troubleshooting.md).
@@ -3501,8 +3501,8 @@ unknown registry sources, duplicate versions; the project's own `deny.toml` wins
 cargo-machete (`dependencies/unused-dependency`). These cargo tools are not bundled; a missing one
 is a tool error that names its install command.
 Exceptions name a finding as printed, `{ "rule": "clippy/unwrap_used", "paths": ["src/cli.rs"],
-"reason": "..." }` or `cargo-deny/<code>`, or a shared rule. Details, the lint list with a reason
-for each and the remaining slices: [rust-preset.md](rust-preset.md).
+"reason": "..." }` or `cargo-deny/<code>`, or a shared rule. Details, and the lint list with a reason
+for each: [rust-preset.md](rust-preset.md).
 
 ## JavaScript preset
 
