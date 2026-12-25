@@ -108,7 +108,7 @@ it('fails the build step when detekt, type resolution included, ends with an err
     );
 
   expect(lines).toEqual([
-    'if (!(code in [0, 2]) || !report.get().asFile.exists()) {',
+    'while (!(code in [0, 2]) || !report.get().asFile.exists()) {',
     `throw new GradleException("detekt failed with exit code \${code}: \${text.trim()}")`,
     "'--classpath', typeResolutionClasspath,",
   ]);
