@@ -1,0 +1,227 @@
+== let _ on a write between two that are kept
+pub async fn place(pool: &PgPool, order: &Order) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders (id) VALUES ($1)").bind(order.id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO order_notes (id) VALUES ($1)").bind(order.id).execute(&mut *tx).await; //~
+    tx.commit().await?;
+    Ok(())
+}
+== an unused result with a name
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders (id) VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _noted = sqlx::query("INSERT INTO order_notes (id) VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== ok() after the statement, over several lines
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders (id) VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE customers SET last_order = $1") //~
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .ok();
+    tx.commit().await
+}
+== the failure is only logged
+pub async fn remove(pool: &PgPool, ids: &[i64]) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM jobs WHERE id = ANY($1)").bind(ids).execute(&mut *tx).await?;
+    if let Err(error) = sqlx::query("DELETE FROM job_logs WHERE id = ANY($1)") //~
+        .bind(ids)
+        .execute(&mut *tx)
+        .await
+    {
+        tracing::error!(?error, "could not delete the logs");
+    }
+    tx.commit().await?;
+    Ok(())
+}
+== a match whose Err arm goes on
+pub async fn remove(pool: &PgPool, ids: &[i64]) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM jobs WHERE id = ANY($1)").bind(ids).execute(&mut *tx).await?;
+    match sqlx::query("DELETE FROM job_logs WHERE id = ANY($1)").bind(ids).execute(&mut *tx).await { //~
+        Ok(done) => tracing::info!("{} logs", done.rows_affected()),
+        Err(error) => tracing::error!("could not delete the logs: {error}"),
+    }
+    tx.commit().await?;
+    Ok(())
+}
+== the result is held first and matched later
+pub async fn upload(pool: &PgPool, games: &[Game]) -> sqlx::Result<()> {
+    let mut transaction = pool.begin().await?;
+    for game in games {
+        let res = sqlx::query("INSERT INTO games (id, name) VALUES ($1, $2)") //~
+            .bind(game.id)
+            .bind(&game.name)
+            .execute(&mut *transaction)
+            .await;
+        match res {
+            Ok(_) => {}
+            Err(error) => tracing::error!("Failed to insert game: {error}"),
+        }
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+== a loop loses the items that worked, and counts them as saved
+pub async fn import(pool: &PgPool, rows: &[Row]) -> sqlx::Result<usize> {
+    let mut tx = pool.begin().await?;
+    let mut saved = 0;
+    for row in rows {
+        if sqlx::query("INSERT INTO items (id) VALUES ($1)").bind(row.id).execute(&mut *tx).await.is_ok() { //~
+            saved += 1;
+        }
+    }
+    tx.commit().await?;
+    Ok(saved)
+}
+== a failed read cancels the transaction as well
+pub async fn rename(pool: &PgPool, id: i64, name: &str) -> sqlx::Result<Option<String>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = $1 WHERE id = $2").bind(name).bind(id).execute(&mut *tx).await?;
+    let plan = sqlx::query_scalar("SELECT plan FROM plans WHERE team = $1") //~
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .unwrap_or_default();
+    tx.commit().await?;
+    Ok(plan)
+}
+== work is done only when the read worked
+pub async fn expire(pool: &PgPool, tasks: &Tasks) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE tasks SET status = 'failed' WHERE due < now()").execute(&mut *tx).await?;
+    if let Ok(rows) = sqlx::query("SELECT id FROM tasks WHERE status = 'failed'").fetch_all(&mut *tx).await { //~
+        for row in rows {
+            tasks.forget(row.get("id")).await;
+        }
+    }
+    tx.commit().await
+}
+== a duplicate key is let through by its code
+pub async fn join(pool: &PgPool, team: i64, user: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET size = size + 1 WHERE id = $1").bind(team).execute(&mut *tx).await?;
+    match sqlx::query("INSERT INTO members VALUES ($1, $2)").bind(team).bind(user).execute(&mut *tx).await { //~
+        Ok(_) => {}
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => {}
+        Err(error) => return Err(error),
+    }
+    tx.commit().await
+}
+== a duplicate key is let through by an if in the handler
+pub async fn join(pool: &PgPool, team: i64, user: i64) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET size = size + 1 WHERE id = $1").bind(team).execute(&mut *tx).await?;
+    let added = sqlx::query("INSERT INTO members VALUES ($1, $2)").bind(team).bind(user).execute(&mut *tx).await; //~
+    if let Err(error) = added {
+        if is_duplicate_key(&error) {
+            tracing::debug!("already a member");
+        } else {
+            return Err(error.into());
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}
+== the failed items are counted, and the count is wrong
+pub async fn import(pool: &PgPool, rows: &[Row]) -> sqlx::Result<Report> {
+    let mut tx = pool.begin().await?;
+    let mut report = Report::default();
+    for row in rows {
+        match sqlx::query("INSERT INTO items (id) VALUES ($1)").bind(row.id).execute(&mut *tx).await { //~
+            Ok(_) => report.saved += 1,
+            Err(error) => report.failed.push((row.id, error.to_string())),
+        }
+    }
+    tx.commit().await?;
+    Ok(report)
+}
+== continue goes on with the same transaction
+pub async fn import(pool: &PgPool, rows: &[Row]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for row in rows {
+        if let Err(error) = sqlx::query("INSERT INTO a VALUES ($1)").bind(row.id).execute(&mut *tx).await { //~
+            tracing::warn!(%error, "skipped");
+            continue;
+        }
+        tracing::debug!("saved {}", row.id);
+    }
+    tx.commit().await
+}
+== the later statement that would fail runs only sometimes
+pub async fn place(pool: &PgPool, order: &Order) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders (id) VALUES ($1)").bind(order.id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO order_notes (id) VALUES ($1)").bind(order.id).execute(&mut *tx).await; //~
+    if order.is_gift {
+        sqlx::query("INSERT INTO gifts (id) VALUES ($1)").bind(order.id).execute(&mut *tx).await?;
+    }
+    tx.commit().await
+}
+== each dropped failure is a finding of its own
+pub async fn remove(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let _ = sqlx::query("DELETE FROM codes WHERE id = $1").bind(id).execute(&mut *tx).await; //~
+    let _ = sqlx::query("DELETE FROM tokens WHERE id = $1").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== the commit is in the last expression of a branch
+pub async fn push(pool: &PgPool, dry_run: bool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO deployments DEFAULT VALUES").execute(&mut *tx).await?;
+    let _ = sqlx::query("NOTIFY reload").execute(&mut *tx).await; //~
+    if dry_run {
+        tx.rollback().await?;
+    } else {
+        tx.commit().await?;
+    }
+    Ok(())
+}
+== return Ok from the closure commits
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn place(conn: &mut PgConnection, order: &NewOrder, note: &NewNote) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::insert_into(orders::table).values(order).execute(conn)?;
+        if let Err(error) = diesel::insert_into(notes::table).values(note).execute(conn) { //~
+            tracing::warn!(%error, "no note");
+            return Ok(());
+        }
+        Ok(())
+    })
+}
+== break leaves the loop and not the transaction
+pub async fn import(pool: &PgPool, rows: &[Row]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for row in rows {
+        if let Err(error) = sqlx::query("INSERT INTO items VALUES ($1)").bind(row.id).execute(&mut *tx).await { //~
+            tracing::warn!(%error, "stopped early");
+            break;
+        }
+    }
+    tx.commit().await
+}
+== the last pass has no later statement
+pub async fn import(pool: &PgPool, rows: &[Row]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for row in rows {
+        sqlx::query("INSERT INTO items VALUES ($1)").bind(row.id).execute(&mut *tx).await?;
+        let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(row.id).execute(&mut *tx).await; //~
+    }
+    tx.commit().await
+}
+== the failure branch commits and returns
+pub async fn run(pool: &PgPool, id: i64) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE jobs SET tries = tries + 1 WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    if let Err(error) = sqlx::query("INSERT INTO results VALUES ($1)").bind(id).execute(&mut *tx).await { //~
+        tracing::warn!(%error, "tried");
+        tx.commit().await?;
+        return Ok(false);
+    }
+    tx.commit().await?;
+    Ok(true)
+}

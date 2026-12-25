@@ -40,6 +40,12 @@ An ecosystem needs a lookup before a rule can use its entries. Four have one so 
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
 
+- `cargo`: `behaviours::for_crate_of` starts from the source file, whose package is the nearest `Cargo.toml`. The
+  version `Cargo.lock` holds answers. Without a lock file the requirement does, read as Cargo reads it (`1.2` means
+  `^1.2`), and only when all of it lies on one side of the table's range. When the manifest doesn't declare
+  the library, every copy in the lock file counts. These are unknown: locked versions that disagree, and a library
+  from a folder, a Git repository, another registry or a `[patch]`. `fixtures/cargo-source-cases.json` and `cargo-range-cases.json` hold the cases. Only the engine has
+  this lookup: no TypeScript rule reads Rust code.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `maven`, for the rules of the effects engine: `by_manifest` in `engine/src/behaviours/` reads
