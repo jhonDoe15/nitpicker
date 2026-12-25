@@ -49,7 +49,12 @@ function allOnMain(run: Run, number: number, fixes: readonly (MergedPullRequest 
 function waitingFixes(fixes: readonly Fix[]): Map<number, number[]> {
   const waiting = new Map<number, number[]>();
   for (const [issue, pullRequest] of fixes) {
-    waiting.set(issue, [...(waiting.get(issue) ?? []), pullRequest]);
+    const group = waiting.get(issue);
+    if (group) {
+      group.push(pullRequest);
+    } else {
+      waiting.set(issue, [pullRequest]);
+    }
   }
   return waiting;
 }

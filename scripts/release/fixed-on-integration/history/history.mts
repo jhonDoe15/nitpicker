@@ -6,7 +6,7 @@ const GIT_TIMEOUT_MS = 120_000;
 const MERGE_SUBJECT = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)$/u;
 const NUMBERED_SUBJECT = / \(#(\d+)\)$/u;
 
-export type Landing = {
+type Landing = {
   readonly number: number;
   readonly title: string;
   readonly branch: string;
@@ -48,6 +48,20 @@ type MainHistory = {
   readonly subjects: ReadonlyMap<number, readonly string[]>;
 };
 
+function addNumbered(subjects: Map<number, string[]>, subject: string): void {
+  const numbered = NUMBERED_SUBJECT.exec(subject);
+  if (numbered === null) {
+    return;
+  }
+  const number = Number(numbered[1]);
+  const group = subjects.get(number);
+  if (group) {
+    group.push(subject);
+  } else {
+    subjects.set(number, [subject]);
+  }
+}
+
 function mainHistory(directory: string): MainHistory {
   const commits = new Set<string>();
   const mergedBranches = new Set<string>();
@@ -62,11 +76,7 @@ function mainHistory(directory: string): MainHistory {
     if (merge !== null && words(parents).length > 1) {
       mergedBranches.add(`${String(merge[1])} ${String(merge[2])}`);
     }
-    const numbered = NUMBERED_SUBJECT.exec(subject);
-    if (numbered !== null) {
-      const number = Number(numbered[1]);
-      subjects.set(number, [...(subjects.get(number) ?? []), subject]);
-    }
+    addNumbered(subjects, subject);
   }
   return { commits, mergedBranches, subjects };
 }
