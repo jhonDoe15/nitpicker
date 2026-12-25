@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { CODE_FILE, DECLARATION_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
@@ -8,8 +9,6 @@ const ES2018 = 5;
 const ES_NEXT = 99;
 const MODERN_LIB = /^lib\.(?:es20(?:1[89]|[2-9]\d)|esnext)(?:\.full)?\.d\.ts$/u;
 const DISPOSABLE_LIB = /^lib\.esnext(?:\.full|\.disposable)?\.d\.ts$/u;
-const UTF16_LE_MARK = Buffer.from([0xff, 0xfe]);
-const UTF16_BE_MARK = Buffer.from([0xfe, 0xff]);
 
 function libraryMatches(lib: unknown, pattern: RegExp, unlisted: boolean): boolean {
   if (!Array.isArray(lib)) {
@@ -22,18 +21,6 @@ function holdsSource(fileName: string): boolean {
   return (
     !fileName.startsWith('bundled:') && CODE_FILE.test(fileName) && !DECLARATION_FILE.test(fileName)
   );
-}
-
-function decoded(bytes: Buffer): string {
-  return new TextDecoder(encodingOf(bytes)).decode(bytes);
-}
-
-function encodingOf(bytes: Buffer): string {
-  const mark = bytes.subarray(0, UTF16_LE_MARK.length);
-  if (mark.equals(UTF16_LE_MARK)) {
-    return 'utf-16le';
-  }
-  return mark.equals(UTF16_BE_MARK) ? 'utf-16be' : 'utf-8';
 }
 
 function hasUsing(ts: typeof TypeScript, node: TypeScript.Node): boolean {
@@ -51,7 +38,7 @@ function hasUsing(ts: typeof TypeScript, node: TypeScript.Node): boolean {
 
 async function declaresUsing(fileName: string): Promise<boolean> {
   try {
-    const text = decoded(await readFile(fileName));
+    const text = decodedText(await readFile(fileName));
     if (!text.includes('using')) {
       return false;
     }

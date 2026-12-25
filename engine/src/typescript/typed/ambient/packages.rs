@@ -42,7 +42,7 @@ impl Homes {
         if let Some(known) = self.0.get(folder) {
             return known.clone();
         }
-        let manifest = std::fs::read_to_string(folder.join("package.json")).ok();
+        let manifest = crate::engine::encoding::read_typescript(folder.join("package.json")).ok();
         let name = manifest.and_then(|text| serde_json::from_str::<Value>(&text).ok()).and_then(|json| json["name"].as_str().map(String::from));
         let found = name.or_else(|| folder.parent().and_then(|parent| self.of_folder(parent)));
         self.0.insert(folder.to_path_buf(), found.clone());
@@ -56,7 +56,7 @@ const DEPENDENCIES: [&str; 3] = ["dependencies", "peerDependencies", "optionalDe
 static NAMED: LazyLock<Mutex<HashMap<PathBuf, Arc<Vec<String>>>>> = LazyLock::new(Mutex::default);
 
 fn dependencies(folder: &Path, groups: &[&str]) -> Vec<String> {
-    let text = std::fs::read_to_string(folder.join("package.json")).unwrap_or_default();
+    let text = crate::engine::encoding::read_typescript(folder.join("package.json")).unwrap_or_default();
     let manifest: Value = serde_json::from_str(&text).unwrap_or_default();
     groups.iter().filter_map(|group| manifest[*group].as_object()).flat_map(|group| group.keys().cloned()).collect()
 }
@@ -81,7 +81,7 @@ fn installed(from: &Path, name: &str) -> impl Iterator<Item = PathBuf> {
 /// Whether the package is a linked one of the repository that offers no command, so that its sources are loaded from
 /// where it is used, as those of test helpers are.
 fn is_linked_library(place: &Path) -> bool {
-    let read = || std::fs::read_to_string(place.join("package.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let read = || crate::engine::encoding::read_typescript(place.join("package.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     !place.components().any(|part| part.as_os_str() == "node_modules") && read().is_some_and(|manifest| manifest["bin"].is_null())
 }
 

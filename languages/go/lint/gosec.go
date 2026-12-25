@@ -46,18 +46,6 @@ func fileModes() map[string]string {
 	return map[string]string{"G301": "0750", "G302": "0600", "G306": "0600", "G307": "0600"}
 }
 
-func gosecRules() []string {
-	off := gosecDisabled()
-	var ids []string
-	for id := range rules.Generate(false).Rules {
-		ids = append(ids, id)
-	}
-	for id := range gosecanalyzers.Generate(false).Analyzers {
-		ids = append(ids, id)
-	}
-	return slices.Sorted(slices.Values(slices.DeleteFunc(ids, func(id string) bool { return off[id] })))
-}
-
 func gosecConfigure() error {
 	return os.Setenv(gosecVersionKey, "1.21.0")
 }

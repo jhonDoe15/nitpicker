@@ -141,7 +141,7 @@ pub fn of(file: &Path, name: &str, hops: usize, then: &mut Then) -> Option<Key> 
     if LOOKING.with_borrow(|looking| looking.contains(&wanted)) {
         return None;
     }
-    let Ok(text) = std::fs::read_to_string(file) else {
+    let Ok(text) = crate::engine::encoding::read_typescript(file) else {
         note_unread(file);
         return None;
     };

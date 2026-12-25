@@ -2,7 +2,6 @@ package translation
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 
@@ -10,14 +9,6 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
 )
-
-func stringOf(pass *analysis.Pass, expr ast.Expr) (string, bool) {
-	value := pass.TypesInfo.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
 
 func replacerPairs(pass *analysis.Pass, call *ast.CallExpr) ([]string, bool) {
 	selector, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
@@ -30,7 +21,7 @@ func replacerPairs(pass *analysis.Pass, call *ast.CallExpr) ([]string, bool) {
 	}
 	var replacements []string
 	for index := 1; index < len(constructor.Args); index += 2 {
-		text, constantText := stringOf(pass, constructor.Args[index])
+		text, constantText := support.ConstString(pass.TypesInfo, constructor.Args[index])
 		if !constantText {
 			text = "\x00"
 		}
@@ -48,7 +39,7 @@ func linkOf(pass *analysis.Pass, call *ast.CallExpr) ([]string, ast.Expr, bool) 
 	if !isReplace || len(call.Args) < 3 {
 		return nil, nil, false
 	}
-	text, _ := stringOf(pass, call.Args[2])
+	text, _ := support.ConstString(pass.TypesInfo, call.Args[2])
 	return []string{text}, call.Args[0], true
 }
 

@@ -24,7 +24,7 @@ fn found(project: &Path, list: &str) -> HashSet<PathBuf> {
     let mut handlers = HashSet::new();
     for relative in list.lines() {
         let file = project.join(relative);
-        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
         if !text.contains("multer") {
             continue;
         }
@@ -36,7 +36,7 @@ fn found(project: &Path, list: &str) -> HashSet<PathBuf> {
 
 pub fn scan(args: &[String]) {
     let (Some(project), Some(files)) = (option(args, "--project"), option(args, "--files")) else { return };
-    let Ok(list) = std::fs::read_to_string(files) else { return };
+    let Ok(list) = crate::engine::encoding::read_typescript(files) else { return };
     let _ = HANDLERS.set(found(Path::new(project), &list));
 }
 

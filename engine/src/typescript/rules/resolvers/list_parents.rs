@@ -67,7 +67,7 @@ fn collect(table: &NodeTable, names: &mut HashSet<String>) {
 }
 
 fn is_candidate(path: &str) -> bool {
-    !is_declaration_file(path) && !path.contains("/node_modules/") && std::fs::read(path).is_ok_and(|bytes| LIST_HINT.is_match(&String::from_utf8_lossy(&bytes)))
+    !is_declaration_file(path) && !path.contains("/node_modules/") && std::fs::read(path).is_ok_and(|bytes| LIST_HINT.is_match(&crate::engine::encoding::typescript_lossy(&bytes)))
 }
 
 impl Types {

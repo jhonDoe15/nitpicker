@@ -3,6 +3,7 @@ import path from 'node:path';
 import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/filesystem.mts';
 import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
 import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 const UNKNOWN = 'unknown';
 const VERSION_DEFAULT = 'version-default';
@@ -39,7 +40,10 @@ function configText(directory: string, name: string): string {
   const file = firstFileIn(directory, [name]);
   return file === undefined
     ? ''
-    : readFileSync(file, 'utf8').replaceAll(TEXT_OR_COMMENT, (_match, text?: string) => text ?? '');
+    : decodedText(readFileSync(file)).replaceAll(
+        TEXT_OR_COMMENT,
+        (_match, text?: string) => text ?? '',
+      );
 }
 
 function driverOf({ runtime, development }: ReadManifest): Driver {

@@ -3,7 +3,7 @@ import ast
 from checks.common import finding
 from null_branches.branch import branch_facts
 from null_branches.later_use import first_use, use_text
-from null_branches.targets import is_shared, null_target, raising_names
+from null_branches.targets import is_shared, null_target
 
 GUARDED = True
 RULE = "null-branch-fall-through"
@@ -19,11 +19,11 @@ def following_statements(node, context):
     return []
 
 
-def branch_use(node, context, raisers):
+def branch_use(node, context):
     key = null_target(node.test) if not node.orelse else None
     if key is None:
         return None, None
-    facts = branch_facts(node.body, key, raisers)
+    facts = branch_facts(node.body, key, context)
     quiet = facts["initialises"] and is_shared(key, node, context.parents)
     if not facts["acts"] or facts["leaves"] or quiet:
         return None, None
@@ -35,10 +35,9 @@ def check(context):
     if context.tests:
         return []
     found = []
-    raisers = raising_names(context.tree)
     for node in ast.walk(context.tree):
         if isinstance(node, ast.If):
-            key, use = branch_use(node, context, raisers)
+            key, use = branch_use(node, context)
             if use is not None:
                 found.append(
                     finding(

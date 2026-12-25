@@ -248,7 +248,7 @@ fn is_set_by_own_plugin(file: &Path) -> bool {
     let files =
         sources.iter().filter(|source| is_local(source)).filter_map(|source| Modules::shared().followed(source, file));
     let signs = ["envPrefix", "import.meta.env", "define:", "'process.env", "\"process.env"];
-    files.filter_map(|file| std::fs::read_to_string(file).ok()).any(|text| signs.iter().any(|sign| text.contains(sign)))
+    files.filter_map(|file| crate::engine::encoding::read_typescript(file).ok()).any(|text| signs.iter().any(|sign| text.contains(sign)))
 }
 
 /// A config that does not parse says nothing about what it puts into the browser.
