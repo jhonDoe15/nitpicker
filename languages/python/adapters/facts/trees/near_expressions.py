@@ -58,7 +58,7 @@ class ExpressionConverter(BaseConverter):
         return self.chained(parts, "&&", source)
 
     def span(self, first, last):
-        segment = ast.get_source_segment(self.text, SimpleNamespace(
+        segment = self.source_lines.segment(SimpleNamespace(
             lineno=first.lineno, col_offset=first.col_offset,
             end_lineno=last.end_lineno, end_col_offset=last.end_col_offset,
         ))
