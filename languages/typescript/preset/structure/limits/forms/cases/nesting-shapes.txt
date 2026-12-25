@@ -8,3 +8,9 @@
     }
   }
 });
+## shallow-list-callback-outside-any-function.ts
+[1, 2].forEach((value) => {
+  if (value) {
+    console.log(value);
+  }
+});

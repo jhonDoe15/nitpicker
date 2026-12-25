@@ -118,7 +118,9 @@ function changeable(written: TypeScript.TypeNode, names: Names): boolean {
     if (declaredHere(type, names)) {
       return true;
     }
-    pending.push(...writtenParts(type));
+    for (const part of writtenParts(type)) {
+      pending.push(part);
+    }
   }
   return false;
 }
@@ -162,7 +164,9 @@ function outermost(node: TypeScript.Node): {
     const parent = parentOf(current);
     if (parent !== undefined && isWrapper(parent)) {
       chain.push(parent);
-      checked.push(...writtenOn(parent));
+      for (const written of writtenOn(parent)) {
+        checked.push(written);
+      }
     }
   }
   return { top, checked };
