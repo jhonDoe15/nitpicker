@@ -27,6 +27,12 @@ fn a_method_of_a_repository() {
     let shards = "async fn all(shards: &[Customers], at: i64) -> Result<()> { for shard in shards { \
         shard.name(at).await?; } Ok(()) }\n";
     assert_eq!(stored("repository-shards", shards), Vec::<usize>::new());
+    let own = "async fn all(sites: &[Site], open: &Open) -> Result<()> { for site in sites { \
+        let customers: &Customers = open.of(&site.name); customers.name(site.owner).await?; } Ok(()) }\n";
+    assert_eq!(stored("repository-own", own), Vec::<usize>::new());
+    let shared = "async fn all(sites: &[Site], open: &Open) -> Result<()> { for site in sites { \
+        let customers: &Customers = open.of(1); customers.name(site.owner).await?; } Ok(()) }\n";
+    assert_eq!(stored("repository-shared", shared), vec![1]);
     let unknown = "async fn all(ids: &[i64]) -> Result<()> { let customers = open(); for id in ids { \
         customers.name(*id).await?; } Ok(()) }\n";
     assert_eq!(stored("repository-unknown", unknown), Vec::<usize>::new());

@@ -30,6 +30,7 @@ const CHANGES: &[&str] = &[
     "sort_by_key",
     "reverse",
 ];
+const ADDS: &[&str] = &["push", "extend", "append"];
 
 #[derive(PartialEq)]
 pub(super) enum List {
@@ -85,6 +86,11 @@ fn list(view: &View, source: u32, given: &[Option<String>]) -> Option<List> {
     }
 }
 
+fn overlaps(view: &View, test: u32) -> bool {
+    let written = arguments(view, test).first().is_some_and(|given| view.kind(*given) == "string_literal");
+    !written && matches!(callee(view, test), Some("starts_with" | "ends_with"))
+}
+
 fn required(view: &View, test: u32) -> Vec<u32> {
     let (mut open, mut found) = (vec![test], Vec::new());
     while let Some(node) = open.pop() {
@@ -95,6 +101,7 @@ fn required(view: &View, test: u32) -> Vec<u32> {
             ("call_expression", _) if matches!(callee(view, node), Some("then" | "then_some")) => {
                 open.extend(receiver(view, node));
             }
+            ("call_expression", _) if overlaps(view, node) => return Vec::new(),
             _ => {}
         }
     }
@@ -106,6 +113,16 @@ fn grows(view: &View, function: u32, list: &List) -> bool {
     let parameters = view.field(function, "parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
     let mut given = parameters.into_iter().filter(|one| view.kind(*one) == "parameter");
     given.nth(*at).and_then(|one| view.field(one, "type")).is_some_and(|kind| view.text(kind).starts_with("&mut "))
+}
+
+fn shifts(view: &View, function: u32, list: &List) -> bool {
+    let List::Own(field) = list else { return false };
+    let shifting = calls(view, function).into_iter().filter(|call| callee(view, *call).is_some_and(moves));
+    shifting.filter_map(|call| receiver(view, call)).any(|on| view.text(on) == format!("self.{field}"))
+}
+
+fn moves(name: &str) -> bool {
+    CHANGES.contains(&name) && !ADDS.contains(&name)
 }
 
 fn search(view: &View, scan: u32) -> Option<Search> {
@@ -122,7 +139,7 @@ fn search(view: &View, scan: u32) -> Option<Search> {
         let own = name.as_ref().map(std::slice::from_ref);
         own.is_some_and(|own| tests.iter().any(|test| keyed(view, *test, &scanned, own)))
     })?;
-    if list == List::Given(key) || grows(view, function, &list) {
+    if list == List::Given(key) || shifts(view, function, &list) || grows(view, function, &list) {
         return None;
     }
     let (line, column) = view.place(&view.file.text, view.nodes[scan as usize].start);

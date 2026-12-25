@@ -11,6 +11,9 @@ impl Users {
     pub fn role(&self, id: u64) -> Option<&User> {
         self.roles.iter().find(|user| user.id == id)
     }
+    pub fn drop(&mut self, id: u64) {
+        if let Some(at) = self.all.iter().position(|user| user.id == id) { self.all.remove(at); }
+    }
 }
 pub fn seen(users: &mut Vec<User>, id: u64) {
     if !users.iter().any(|user| user.id == id) { users.push(User::of(id)); }
@@ -21,13 +24,16 @@ pub fn linked(users: &[User], id: u64) -> usize {
 pub fn covers(users: &[User], id: u64) -> bool {
     users.iter().any(|user| { if user.all { return true; } user.id == id })
 }
+pub fn under(users: &[User], id: u64, path: &str) -> bool {
+    users.iter().any(|user| user.path.starts_with(path) && user.id == id)
+}
 pub fn user(users: &[User], id: u64) -> Option<&User> {
     users.iter().find(|user| user.id == id)
 }
 ";
 
 fn found(name: &str, text: &str) -> Vec<(String, usize)> {
-    let text = format!("use crate::users::{{User, Users, covers, linked, seen, user}};\n{text}");
+    let text = format!("use crate::users::{{User, Users, covers, linked, seen, under, user}};\n{text}");
     let sources = [("src/lib.rs", LIB), ("src/users.rs", USERS), ("src/report.rs", text.as_str())];
     run(&RepeatedKeyedScan::default(), name, "", &sources)
 }
@@ -54,7 +60,7 @@ let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id)); any(&[1, 2])
 #[test]
 fn a_function_that_searches_a_list_it_is_given_is_reported() {
     let given = "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(user(all, *id)); } }";
-    assert_eq!(found("scan-given", given), in_users(21));
+    assert_eq!(found("scan-given", given), in_users(27));
 }
 
 #[test]
@@ -69,6 +75,8 @@ fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
             "pub fn mails(users: &Users) { let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id));
             any(&[1, 2]); any(&[3]); }",
         ),
+        ("under", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(under(all, *id, \"a\")); } }"),
+        ("removed", "pub fn mails(users: &mut Users, ids: &[u64]) { for id in ids { users.drop(*id); } }"),
         ("array", "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }"),
         ("each", "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }"),
         ("fresh", "pub fn mails(ids: &[u64]) { for id in ids { let all: Users = load(id); send(all.by_id(*id)); } }"),
