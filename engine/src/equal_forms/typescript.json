@@ -1,0 +1,261 @@
+{
+  "pairs": [
+    {
+      "id": "filter-some",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.filter($A).some($B)",
+          "fast": "$LIST.some((item, at, all) => $A(item, at, all) && $B(item))"
+        },
+        {
+          "slow": "$LIST?.filter($A).some($B)",
+          "fast": "$LIST?.some((item, at, all) => $A(item, at, all) && $B(item))"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short"],
+        "$A": ["silent"],
+        "$B": ["element-only", "quiet"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`filter` tests all of `$LIST` and builds a list, although `some` can stop at the first match. Ask both tests in one `some`: `some((item) => first(item) && second(item))`."
+    },
+    {
+      "id": "filter-every",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.filter($A).every($B)",
+          "fast": "$LIST.every((item, at, all) => !$A(item, at, all) || $B(item))"
+        },
+        {
+          "slow": "$LIST?.filter($A).every($B)",
+          "fast": "$LIST?.every((item, at, all) => !$A(item, at, all) || $B(item))"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short"],
+        "$A": ["silent"],
+        "$B": ["element-only", "quiet"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`filter` tests all of `$LIST` and builds a list, although `every` can stop at the first failure. Ask both tests in one `every`: `every((item) => !first(item) || second(item))`."
+    },
+    {
+      "id": "filter-find",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.filter($A).find($B)",
+          "fast": "$LIST.find((item, at, all) => $A(item, at, all) && $B(item))"
+        },
+        {
+          "slow": "$LIST?.filter($A).find($B)",
+          "fast": "$LIST?.find((item, at, all) => $A(item, at, all) && $B(item))"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short", "dense"],
+        "$A": ["silent", "no-narrowing"],
+        "$B": ["element-only", "quiet", "no-narrowing"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`filter` tests all of `$LIST` and builds a list, although `find` can stop at the first match. Ask both tests in one `find`: `find((item) => first(item) && second(item))`."
+    },
+    {
+      "id": "filter-last",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        { "slow": "$LIST.filter($A).at(-1)", "fast": "$LIST.findLast($A)" },
+        { "slow": "$LIST.filter($A).pop()", "fast": "$LIST.findLast($A)" },
+        { "slow": "$LIST?.filter($A).at(-1)", "fast": "$LIST?.findLast($A)" },
+        { "slow": "$LIST?.filter($A).pop()", "fast": "$LIST?.findLast($A)" }
+      ],
+      "where": { "$LIST": ["array", "not-short", "dense"], "$A": ["silent"] },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`filter` tests all of `$LIST` and builds a list to read its last element. `findLast` with the same test starts at the end and stops at the first match."
+    },
+    {
+      "id": "map-includes",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.map($F).includes($K)",
+          "fast": "$LIST.some((item, at, all) => $F(item, at, all) === $K)"
+        },
+        {
+          "slow": "$LIST?.map($F).includes($K)",
+          "fast": "$LIST?.some((item, at, all) => $F(item, at, all) === $K)"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short"],
+        "$F": ["silent"],
+        "$K": ["not-nan", "not-undefined", "fixed"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`map` builds a second list from all of `$LIST` to look for one value in it. `some` with a comparison stops at the first match: `some((item) => value(item) === $K)`."
+    },
+    {
+      "id": "map-some",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.map($F).some($B)",
+          "fast": "$LIST.some((item, at, all) => $B($F(item, at, all)))"
+        },
+        {
+          "slow": "$LIST?.map($F).some($B)",
+          "fast": "$LIST?.some((item, at, all) => $B($F(item, at, all)))"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short"],
+        "$F": ["silent"],
+        "$B": ["element-only", "reads-once", "quiet"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`map` builds a second list from all of `$LIST`, although `some` can stop at the first match. Ask the question about the element itself in one `some`."
+    },
+    {
+      "id": "map-every",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.map($F).every($B)",
+          "fast": "$LIST.every((item, at, all) => $B($F(item, at, all)))"
+        },
+        {
+          "slow": "$LIST?.map($F).every($B)",
+          "fast": "$LIST?.every((item, at, all) => $B($F(item, at, all)))"
+        }
+      ],
+      "where": {
+        "$LIST": ["array", "not-short"],
+        "$F": ["silent"],
+        "$B": ["element-only", "reads-once", "quiet"]
+      },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "`map` builds a second list from all of `$LIST`, although `every` can stop at the first failure. Ask the question about the element itself in one `every`."
+    },
+    {
+      "id": "reverse-find",
+      "rule": "no-full-list-for-early-answer",
+      "forms": [
+        {
+          "slow": "$LIST.slice().reverse().find($B)",
+          "fast": "$LIST.findLast((item) => $B(item))"
+        },
+        { "slow": "[...$LIST].reverse().find($B)", "fast": "$LIST.findLast((item) => $B(item))" },
+        {
+          "slow": "Array.from($LIST).reverse().find($B)",
+          "fast": "$LIST.findLast((item) => $B(item))"
+        },
+        { "slow": "$LIST.toReversed().find($B)", "fast": "$LIST.findLast((item) => $B(item))" }
+      ],
+      "where": { "$LIST": ["array", "not-short"], "$B": ["element-only", "quiet"] },
+      "cost": {
+        "slow": { "lists": 1, "reads": "all" },
+        "fast": { "lists": 0, "reads": "until-answer" }
+      },
+      "message": "All of `$LIST` is copied and reversed to search it from the end. `findLast` with the same test does that without a copy."
+    },
+    {
+      "id": "object-keys-includes",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [{ "slow": "Object.keys($O).includes($K)", "fast": "Object.hasOwn($O, $K)" }],
+      "where": { "$O": ["plain-object"], "$K": ["string", "effect-free"] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every key of `$O` is listed on each pass to test for one. Ask the object: `Object.hasOwn($O, $K)`."
+    },
+    {
+      "id": "object-keys-some",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [
+        { "slow": "Object.keys($O).some(($X) => $X === $K)", "fast": "Object.hasOwn($O, $K)" },
+        { "slow": "Object.keys($O).some(($X) => $K === $X)", "fast": "Object.hasOwn($O, $K)" }
+      ],
+      "where": { "$O": ["plain-object"], "$K": ["string", "fixed"], "$X": [] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every key of `$O` is listed on each pass to test for one. Ask the object: `Object.hasOwn($O, $K)`."
+    },
+    {
+      "id": "map-keys-includes",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [
+        { "slow": "[...$MAP.keys()].includes($K)", "fast": "$MAP.has($K)" },
+        { "slow": "Array.from($MAP.keys()).includes($K)", "fast": "$MAP.has($K)" }
+      ],
+      "where": { "$MAP": ["map-or-set"], "$K": ["effect-free"] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every key of `$MAP` is listed on each pass to test for one. Ask it directly: `$MAP.has($K)`."
+    },
+    {
+      "id": "map-keys-some",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [
+        { "slow": "[...$MAP.keys()].some(($X) => $X === $K)", "fast": "$MAP.has($K)" },
+        { "slow": "[...$MAP.keys()].some(($X) => $K === $X)", "fast": "$MAP.has($K)" },
+        { "slow": "Array.from($MAP.keys()).some(($X) => $X === $K)", "fast": "$MAP.has($K)" },
+        { "slow": "Array.from($MAP.keys()).some(($X) => $K === $X)", "fast": "$MAP.has($K)" }
+      ],
+      "where": { "$MAP": ["map-or-set"], "$K": ["not-nan", "fixed"], "$X": [] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every key of `$MAP` is listed on each pass to test for one. Ask it directly: `$MAP.has($K)`."
+    },
+    {
+      "id": "set-values-includes",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [
+        { "slow": "[...$SET].includes($K)", "fast": "$SET.has($K)" },
+        { "slow": "[...$SET.values()].includes($K)", "fast": "$SET.has($K)" },
+        { "slow": "Array.from($SET).includes($K)", "fast": "$SET.has($K)" },
+        { "slow": "Array.from($SET.values()).includes($K)", "fast": "$SET.has($K)" }
+      ],
+      "where": { "$SET": ["set"], "$K": ["effect-free"] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every value of `$SET` is listed on each pass to test for one. Ask the set: `$SET.has($K)`."
+    },
+    {
+      "id": "set-values-some",
+      "rule": "no-key-list-lookup",
+      "place": "repeated",
+      "forms": [
+        { "slow": "[...$SET].some(($X) => $X === $K)", "fast": "$SET.has($K)" },
+        { "slow": "[...$SET].some(($X) => $K === $X)", "fast": "$SET.has($K)" },
+        { "slow": "Array.from($SET).some(($X) => $X === $K)", "fast": "$SET.has($K)" },
+        { "slow": "Array.from($SET).some(($X) => $K === $X)", "fast": "$SET.has($K)" }
+      ],
+      "where": { "$SET": ["set"], "$K": ["not-nan", "fixed"], "$X": [] },
+      "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
+      "message": "Every value of `$SET` is listed on each pass to test for one. Ask the set: `$SET.has($K)`."
+    }
+  ]
+}

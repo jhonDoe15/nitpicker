@@ -24,13 +24,17 @@ pub fn always(flow: &MethodFlow, index: usize, then: usize) -> bool {
     then == index + 1 || !(0..flow.len()).any(|at| around[at] && returns(at))
 }
 
+/// The nodes the entry reaches along jumps and fall-through alone, without an exception.
+pub fn unhandled(flow: &MethodFlow) -> Vec<bool> {
+    reach_from(flow, 0, &|_| None, false, &|_, _| true)
+}
+
 /// The nodes only a `catch` (or `finally`) handler reaches: those the entry reaches through a handler but not along
 /// jumps and fall-through alone. A `finally` body that also runs on the normal path keeps its inline copy there.
 /// A loop that starts inside the handler runs per item of its own, so its nodes are not taken as handled only.
 pub fn handled_only(flow: &MethodFlow) -> Vec<bool> {
-    let along = |handlers: bool| reach_from(flow, 0, &|_| None, handlers, &|_, _| true);
-    let plain = along(false);
-    let mut only: Vec<bool> = along(true).into_iter().zip(plain).map(|(all, plain)| all && !plain).collect();
+    let all = reach(flow, &|_| None);
+    let mut only: Vec<bool> = all.into_iter().zip(unhandled(flow)).map(|(all, plain)| all && !plain).collect();
     for index in 0..flow.len() {
         let back = flow.jump(index).filter(|target| *target <= index && only.get(*target).copied().unwrap_or(false));
         if let Some(start) = back {

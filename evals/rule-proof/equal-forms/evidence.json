@@ -1,0 +1,133 @@
+{
+  "id": "equal-forms",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "hono-language",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "33416831f5e3",
+          "rule": "no-key-list-lookup",
+          "file": "src/middleware/language/language.ts",
+          "line": 218,
+          "message": "Every key of `detectors` is listed on each pass to test for one. Ask the object: `Object.hasOwn(detectors, detector)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "excalidraw-element",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "73decc765271",
+          "rule": "no-full-list-for-early-answer",
+          "file": "packages/element/src/groups.ts",
+          "line": 74,
+          "message": "`filter` tests all of `element.groupIds` and builds a list, although `find` can stop at the first match. Ask both tests in one `find`: `find((item) => first(item) && second(item))`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "outline-editor",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "279b8c5df6da",
+          "rule": "no-key-list-lookup",
+          "file": "shared/editor/lib/ExtensionManager.ts",
+          "line": 77,
+          "message": "Every key of `this.marks` is listed on each pass to test for one. Ask the object: `Object.hasOwn(this.marks, m)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5af94bd89539",
+          "rule": "no-key-list-lookup",
+          "file": "shared/editor/lib/ExtensionManager.ts",
+          "line": 99,
+          "message": "Every key of `marks` is listed on each pass to test for one. Ask the object: `Object.hasOwn(marks, m)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "trpc-docs-build",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "185f33207bec",
+          "rule": "no-full-list-for-early-answer",
+          "file": "www/build/hidden-paths.ts",
+          "line": 176,
+          "message": "`map` builds a second list from all of `(robotsTagAt(routes, pathname) ?? '') .split(',')` to look for one value in it. `some` with a comparison stops at the first match: `some((item) => value(item) === 'noindex')`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mermaid-layout",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "448f6eeb02d4",
+          "rule": "no-full-list-for-early-answer",
+          "file": "packages/core/src/layout/layered/grid.spec.ts",
+          "line": 158,
+          "message": "`map` builds a second list from all of `e.points`, although `every` can stop at the first failure. Ask the question about the element itself in one `every`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
