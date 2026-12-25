@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -59,7 +59,12 @@ function javaProject(): string {
 }
 
 function kotlinProject(): string {
-  return fixtureProject('kotlin-multi-project', path.join(base, 'kotlin'));
+  const root = fixtureProject('kotlin-multi-project', path.join(base, 'kotlin'));
+  appendFileSync(
+    path.join(root, 'lib', 'build.gradle.kts'),
+    '\nkotlin {\n    jvmToolchain(11)\n}\n',
+  );
+  return root;
 }
 
 function analyze(root: string, preset: string, trace: string | undefined): ParityRun {

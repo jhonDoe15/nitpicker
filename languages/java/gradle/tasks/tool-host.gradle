@@ -224,7 +224,7 @@ gradle.ext.nitpickerToolHost = [
         task.doFirst {
             def own = task.javaLauncher.orNull
             def current = new File(System.getProperty('java.home'), 'bin/java').absolutePath
-            def launcher = own != null && own.metadata.languageVersion.asInt() < 17 && JavaVersion.current().java17Compatible
+            def launcher = own != null && own.metadata.languageVersion.asInt() < 17 && JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)
                 ? current
                 : own?.executablePath?.asFile?.absolutePath
             def reply = launcher == null ? null : hosted('run', task.project, [
