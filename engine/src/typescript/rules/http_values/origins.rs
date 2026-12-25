@@ -1,6 +1,7 @@
 //! `http-origins.mts`, `header-tables.mts` and `receivers.mts` of the ESLint plugin: where a value comes from, a
 //! request header by its lowercase name or a file extension, followed back through `String`, trims, `??`, `||` and
 //! single-write names in the same function. Run without type information, receivers are known by name alone.
+use crate::typescript::rules::runtime::processes::timeouts::keys::variable_scope;
 use crate::typescript::rules::security_values::{defs, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -136,20 +137,6 @@ fn extension_of(node: Node) -> bool {
     let callee = unwrapped(callee);
     let split = matches!(method.as_str(), "pop" | "at") && callee.is("MemberExpression") && is_split_on_dot(callee.node("object"));
     split || (matches!(method.as_str(), "slice" | "substring" | "substr") && uses_last_dot(argument(call, 0)))
-}
-
-/// The function, static block, field initializer, namespace or program whose scope holds a node's variables.
-fn variable_scope(node: Node) -> Option<Node> {
-    let mut child = node;
-    for ancestor in node.ancestors() {
-        let field = (ancestor.is("PropertyDefinition") || ancestor.is("AccessorProperty")) && ancestor.node("value") == Some(child);
-        let holds = matches!(ancestor.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock" | "TSModuleDeclaration" | "Program");
-        if field || holds {
-            return Some(ancestor);
-        }
-        child = ancestor;
-    }
-    None
 }
 
 /// Whether a reference writes the name as ESLint counts writes: not the `var` of a catch body that writes the

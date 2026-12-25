@@ -1,17 +1,9 @@
 import {
-  isCovered as untypedIsCovered,
+  isCovered,
   restatesItsName,
 } from '../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
-import type {
-  DocComment,
-  FileRecipe,
-  PlanContext,
-  Planned,
-  RecipeInputs,
-} from '../typed/fix-types.mts';
+import type { DocComment, FileRecipe, PlanContext, Planned } from '../typed/fix-types.mts';
 import type { ReplaceEdit } from '../../../../shared/fix/recipes/hygiene/typed/hygiene-types.mts';
-
-const isCovered: (inputs: RecipeInputs, name: string) => boolean = untypedIsCovered;
 
 const STRING_STATEMENT = new RegExp(
   '^[rRuUbB]{0,2}(?:' +

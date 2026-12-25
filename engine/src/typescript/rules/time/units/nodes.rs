@@ -1,6 +1,6 @@
 //! `unit-nodes.mts`: wrappers, property names and the dotted text of a callee.
-use super::names::is_js_space;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 use std::borrow::Cow;
 
 const WRAPPERS: [&str; 5] =
@@ -57,7 +57,7 @@ pub fn shown(source: &str, node: Node) -> String {
     let mut collapsed = String::with_capacity(raw.len());
     let mut in_space = false;
     for c in raw.chars() {
-        if is_js_space(c) {
+        if is_space(c) {
             if !in_space {
                 collapsed.push(' ');
             }

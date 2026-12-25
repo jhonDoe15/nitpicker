@@ -168,6 +168,7 @@ export async function runTestRuntime(options: QualityAreaOptions): Promise<Findi
   const report = analyzeTestRuntime(graph, {
     layout,
     productionRoots: layout.sourceRoots,
+    projectRoot: options.projectRoot,
     sourceTexts,
   });
   return normalizeTestRuntime(
@@ -206,6 +207,7 @@ export async function runStructure(options: QualityAreaOptions): Promise<Finding
       ...normalizeStructure(
         withFunctionSourceHashes(analysis, options.projectRoot),
         options.analyzerName,
+        [root],
       ),
       ...unparsedSourceNotes(analysis, options.analyzerName),
     ];

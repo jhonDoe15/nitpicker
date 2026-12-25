@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readPinnedTools } from '../../../../catalog/java-build.mts';
-import { javaCommand } from '../../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../../maven/maven-command.mts';
 import { hostAsmTool, resolveTools } from '../../../../maven/maven-tools.mts';
 import { PLAIN_TOOL, type HostedTool } from '../../config/host-config.mts';
 import { hostedRun, type HostedRun } from '../../client/host-client.mts';

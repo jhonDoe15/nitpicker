@@ -1,5 +1,6 @@
 //! What one file's walk shares: the tree, its scopes, the compiler's answers, the effects found so far, and
 //! the facts each function captures where it is created.
+use crate::typescript::rules::support::nodes::is_function;
 use super::effects::Effects;
 use super::facts::Fact;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
@@ -31,10 +32,6 @@ pub struct Scan<'s, 'a> {
     pub found: RefCell<Vec<(u32, u32, String)>>,
     /// The conditions already reported, which an outer chain or an inner one of its own may reach again.
     pub reported: RefCell<HashSet<u32>>,
-}
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
 }
 
 /// `inside`: the node and the syntax below it, not entering the functions nested in it.

@@ -3,6 +3,7 @@ import ast
 from checks.common import call_name, dotted_name, finding
 from credentials.hardcoded import check as secret_check
 from environment.environment import check as environment_check
+from nodes.values import is_none
 
 RULE = "env-none-only-check"
 OWNERS = {"process-env-access", "hardcoded-secret"}
@@ -10,10 +11,6 @@ READERS = {"os.getenv", "os.environ.get", "os.getenvb", "os.environb.get"}
 ENVIRONS = {"os.environ", "os.environb"}
 MEASURES = {"len", "bool"}
 STRIPS = {"strip", "lstrip", "rstrip"}
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def is_empty_text(node):

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource } from '../../typed/typed-scan.mts';
+import { scanKotlinSource } from '../../kotlin-source.mts';
 import type { Forest, Tree } from '../../typed/operand-shapes.mts';
 import { expressionForest } from '../operand-terms.mts';
 

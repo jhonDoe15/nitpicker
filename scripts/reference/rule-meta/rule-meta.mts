@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as prettier from 'prettier';
 import { eslintPluginRules } from '../eslint-registry.mjs';
 import {
@@ -125,6 +125,18 @@ function sharedConfigs(modules: ReadonlyMap<string, unknown>): Fields {
   );
 }
 
+function installRoot(): string {
+  const entry = fileURLToPath(import.meta.resolve('eslint'));
+  return entry.slice(0, entry.indexOf(`${path.sep}node_modules${path.sep}`));
+}
+
+export function withoutRoots(text: string, roots: readonly string[]): string {
+  return roots
+    .map((root) => JSON.stringify(`${root}${path.sep}`).slice(1, -1))
+    .toSorted((left, right) => right.length - left.length)
+    .reduce((shortened, prefix) => shortened.replaceAll(prefix, ''), text);
+}
+
 async function ruleMetaText(repositoryRoot: string): Promise<string> {
   const collected: Collected = { references: new Map(), modules: new Map() };
   const packages = await eachSorted(Object.keys(PLUGIN_PACKAGES), (key) =>
@@ -135,11 +147,10 @@ async function ruleMetaText(repositoryRoot: string): Promise<string> {
   );
   const plugins = { [NITPICKER]: await nitpickerPlugin(repositoryRoot), ...packages };
   const configs = sharedConfigs(collected.modules);
-  const checkoutPrefix = JSON.stringify(`${repositoryRoot}${path.sep}`).slice(1, -1);
-  return encodedText({ plugins, parsers, configs }, collected.references).replaceAll(
-    checkoutPrefix,
-    '',
-  );
+  return withoutRoots(encodedText({ plugins, parsers, configs }, collected.references), [
+    repositoryRoot,
+    installRoot(),
+  ]);
 }
 
 /** The text of the committed registry data, as Prettier formats it. */

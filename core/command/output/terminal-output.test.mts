@@ -67,8 +67,8 @@ function plainSummary(baseRef: string, reportPath: RegExp | string = OUTPUT_ROOT
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Expected 1 to be 2
-    src/main/flagged.ts:1:4
+  src/main/flagged.ts
+    line 1: Expected 1 to be 2 [fake-quality-analyzer/fixture-rule]
 Full diagnostics: ${reportPath}/report.txt
 `;
 }
@@ -86,8 +86,8 @@ describe('console colour', () => {
 
 \u001B[1m\u001B[31mQuality gate summary\u001B[0m
 \u001B[1m\u001B[31m✖ 1 new enforceable violation\u001B[0m
-  \u001B[33mfake-quality-analyzer/fixture-rule\u001B[0m: Expected 1 to be 2
-    src/main/flagged.ts:1:4
+  \u001B[1msrc/main/flagged.ts\u001B[0m
+    line 1: Expected 1 to be 2 \u001B[33m[fake-quality-analyzer/fixture-rule]\u001B[0m
 \u001B[2mFull diagnostics: ${OUTPUT_ROOT}/report.txt\u001B[0m
 `),
     );
@@ -117,8 +117,8 @@ describe('relayed tool output', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Expected 1 to be 2
-    src/main/flagged.ts:1:4
+  src/main/flagged.ts
+    line 1: Expected 1 to be 2 [fake-quality-analyzer/fixture-rule]
 ✖ 2 tool errors (1 distinct)
   coloured-crash (base and head): coloured-crash crashed with exit 2: boom. ${linkSentence('analyzerCrashed')}
 Full diagnostics: ${OUTPUT_ROOT}/report.txt

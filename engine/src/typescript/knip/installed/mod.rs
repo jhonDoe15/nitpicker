@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -24,59 +24,14 @@ pub struct Installed {
     pub typed: BTreeSet<String>,
 }
 
-/// `typescript-knip-installed --dir <workspace> [--production]`.
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("typescript-knip-installed", args);
-    let mut dir = None;
-    let mut production = false;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dir" => dir = Some(arguments.value("--dir")),
-            "--production" => production = true,
-            other => arguments.unknown(other),
-        }
-    }
-    let dir = arguments.required(dir, "--dir");
-    println!("{}", answer(Path::new(&dir), production));
-}
-
-/// The facts of the workspace `dir` (knip's only workspace, so its `cwd` too), as JSON, or the reason it goes back.
-pub fn answer(dir: &Path, production: bool) -> Value {
-    let manifest = crate::engine::encoding::read_typescript(dir.join("package.json")).ok().and_then(|text| parse(&text));
-    let Some(manifest) = manifest else { return json!({ "handBack": ["package.json"] }) };
-    let names = match package_names(&manifest, production) {
-        Ok(names) => names,
-        Err(reason) => return json!({ "handBack": [reason] }),
-    };
-    match read(dir, &names) {
-        Ok(found) => {
-            let hosts: Map<String, Value> = found
-                .hosts
-                .iter()
-                .map(|(name, list)| {
-                    let list = list.iter().map(|h| json!({ "name": h.name, "isPeerOptional": h.peer_optional }));
-                    (name.clone(), Value::Array(list.collect()))
-                })
-                .collect();
-            json!({ "hosts": hosts, "binaries": found.binaries, "typesIncluded": found.typed, "handBack": null })
-        }
-        Err(reason) => json!({ "handBack": [reason] }),
-    }
-}
-
 fn parse(text: &str) -> Option<Value> {
     serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
 }
 
-/// The `packageNames` of `addWorkspace`: dependencies, peer dependencies, and development dependencies unless the
-/// run is production.
-pub(super) fn package_names(manifest: &Value, production: bool) -> Result<Vec<String>, String> {
+/// The `packageNames` of `addWorkspace`: dependencies, peer dependencies and development dependencies.
+pub(super) fn package_names(manifest: &Value) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
-    let mut fields = vec!["dependencies", "peerDependencies"];
-    if !production {
-        fields.push("devDependencies");
-    }
-    for field in fields {
+    for field in ["dependencies", "peerDependencies", "devDependencies"] {
         match manifest.get(field) {
             None | Some(Value::Null) => {}
             Some(Value::Object(map)) => names.extend(map.keys().cloned()),

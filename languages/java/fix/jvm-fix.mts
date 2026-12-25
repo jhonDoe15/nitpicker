@@ -42,9 +42,6 @@ const JAVA_FILE = /\.java$/u;
 const KOTLIN_FILE = /\.kt$/u;
 const GRADLE_BUILD_FILE = /(?:^|\/)build\.gradle(?:\.kts)?$/u;
 const UNRUN_TESTS_RULE = 'test-runtime/test-not-run';
-const springConfigFile: RegExp = SPRING_CONFIG_FILE;
-const jvmRecipes: readonly unknown[] = JVM_RECIPES;
-const sharedRecipes: readonly unknown[] = SHARED_RECIPES;
 
 function patchAttempt(
   settings: JvmSettings,
@@ -72,8 +69,8 @@ function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
   const recipes =
     settings.recipes ??
     callUntyped(defineRecipes, [
-      ...jvmRecipes,
-      ...sharedRecipes,
+      ...JVM_RECIPES,
+      ...SHARED_RECIPES,
       ...errorProneRecipes(patchEntries),
     ]);
   const run = runRecipes({
@@ -104,7 +101,7 @@ function acceptsOf({
   }
   return function accepts(name: string): boolean {
     return (
-      (springConfigFile.test(name) && !isExcluded(name)) ||
+      (SPRING_CONFIG_FILE.test(name) && !isExcluded(name)) ||
       (withBuildFiles && GRADLE_BUILD_FILE.test(name) && !isExcluded(name)) ||
       ((JAVA_FILE.test(name) || (withKotlin && KOTLIN_FILE.test(name))) &&
         !isExcluded(name) &&

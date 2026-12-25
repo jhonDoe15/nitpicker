@@ -1,12 +1,12 @@
 import ast
 
 from checks.common import last_name
+from nodes.values import unwrap_await
 from persistence.memory.results import (
     MANAGER,
     executed_model,
     is_session_like,
     statement_model,
-    unawaited,
 )
 from persistence.updates.rows import DJANGO, SQLALCHEMY, django_result, selects_columns
 
@@ -30,7 +30,7 @@ NARROWING = {
 
 
 def terminal(node, names):
-    node = unawaited(node)
+    node = unwrap_await(node)
     is_method = isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
     return node if is_method and node.func.attr in names and not node.args else None
 
@@ -43,7 +43,7 @@ def is_narrowed(node):
 
 
 def base_model(receiver, context):
-    receiver = unawaited(receiver)
+    receiver = unwrap_await(receiver)
     if is_narrowed(receiver) or selects_columns(receiver):
         return None
     if isinstance(receiver, ast.Attribute) and receiver.attr == MANAGER:
@@ -95,7 +95,7 @@ def counted_model(node):
 
 
 def count_select(node):
-    node = unawaited(node)
+    node = unwrap_await(node)
     call = terminal(node, SCALARS)
     if call is not None:
         return counted_model(call.func.value)

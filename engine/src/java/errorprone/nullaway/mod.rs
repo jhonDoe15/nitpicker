@@ -92,13 +92,13 @@ fn annotated_packages<'a>(context: &'a Context) -> &'a [String] {
     &context.nullaway_packages
 }
 
-/// Whether a debug switch (`NP_DBG` for call resolution, `NP_TRACE` for step values) names the line of a node,
+/// Whether a debug switch (`resolver` for call resolution, `steps` for step values) names the line of a node,
 /// as a list of `File.java:line` path endings.
 fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
     static WANTED: std::sync::OnceLock<HashMap<&'static str, Vec<String>>> = std::sync::OnceLock::new();
     let wanted = WANTED.get_or_init(|| {
-        let listed = |name: &'static str, switch: &'static str| (name, crate::engine::settings::debug_value(switch).map(|list| list.split(',').filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default());
-        HashMap::from([listed("NP_DBG", "resolver"), listed("NP_TRACE", "steps")])
+        let listed = |switch: &'static str| (switch, crate::engine::settings::debug_value(switch).map(|list| list.split(',').filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default());
+        HashMap::from([listed("resolver"), listed("steps")])
     });
     let lines = &wanted[switch];
     !lines.is_empty() && {
@@ -801,7 +801,7 @@ impl<'a, 't> Flow<'a, 't> {
     fn advance(&mut self, node: Node<'t>, store: &mut Store) {
         let value = self.step(node, store);
         self.values.insert((node.id(), self.copy), value);
-        if traced(self.context, node, "NP_TRACE") {
+        if traced(self.context, node, "steps") {
             let (name, line) = (self.name_of(node), node.start_position().row + 1);
             eprintln!("TRACE {line} copy {} {} `{}` = {value} unboxes {} path {name:?}", self.copy, node.kind(), self.text(node).lines().next().unwrap_or(""), self.unboxes(node));
         }

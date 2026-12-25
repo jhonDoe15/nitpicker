@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import {
-  classFilesIn,
-  classHeaderBytes,
-  constantPoolOf,
-  readerOf,
+  classFiles,
+  CLASS_HEADER_BYTES,
+  readConstantPool,
+  classReader,
   type ClassReader,
   type ConstantPool,
-} from '../typed/compiled/class-file-views.mts';
+} from '../class-file/class-file.mts';
 
 export type ClassSummary = {
   readonly name: string;
@@ -79,9 +79,9 @@ function referencesOf(pool: ConstantPool): Set<string> {
 }
 
 export function classSummary(buffer: Buffer): ClassSummary {
-  const reader = readerOf(buffer);
-  reader.skip(classHeaderBytes);
-  const pool = constantPoolOf(reader);
+  const reader = classReader(buffer);
+  reader.skip(CLASS_HEADER_BYTES);
+  const pool = readConstantPool(reader);
   reader.skip(2);
   const name = pool.className(reader.u2());
   const superIndex = reader.u2();
@@ -108,7 +108,7 @@ function summaryOrFailure(file: string): ClassRead {
 
 export function classSummaries(directories: readonly string[]): ClassSummary[] {
   return directories
-    .flatMap((directory) => classFilesIn(directory))
+    .flatMap((directory) => classFiles(directory))
     .map((file) => summaryOrFailure(file))
     .filter((read) => read.kind === 'class')
     .map((read) => read.summary);

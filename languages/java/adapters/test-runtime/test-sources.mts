@@ -1,5 +1,6 @@
 import { textOf } from '../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+
 export function isAbstract(
   text: string,
   simple: string,

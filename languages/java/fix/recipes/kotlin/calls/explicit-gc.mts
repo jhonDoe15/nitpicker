@@ -1,5 +1,6 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex, enclosingOpen, matchingOpenParen } from '../shared/kotlin-scan.mts';
+import { closingIndex, enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { matchingOpenParen } from '../shared/kotlin-scan.mts';
 import type { KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
 import { captured } from '../shared/captured.mts';

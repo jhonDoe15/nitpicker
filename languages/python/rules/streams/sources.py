@@ -1,4 +1,5 @@
 import ast
+from nodes.values import is_true
 
 STREAMING_METHODS = {"iterator", "yield_per", "stream_scalars", "partitions"}
 CURSOR_METHODS = {"cursor"}
@@ -15,10 +16,6 @@ def calls_in_chain(node):
             node = node.value
         else:
             return
-
-
-def is_true(node):
-    return isinstance(node, ast.Constant) and node.value is True
 
 
 def option_dict_streams(node):

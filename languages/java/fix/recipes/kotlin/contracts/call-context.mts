@@ -1,6 +1,7 @@
 import { withoutGroups } from '../shared/boundaries.mts';
 import { headerOf, kindOfBody } from '../shared/body-kind.mts';
-import { afterGroup, enclosingOpen, escapeRegExp } from '../shared/kotlin-scan.mts';
+import { afterGroup, enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { captured } from '../shared/captured.mts';
 
 const KNOWN_SUPERTYPES = new Set([

@@ -51,10 +51,6 @@ type FindingsOptions = {
   readonly module?: unknown;
 };
 
-const evaluate: (clones: readonly Clone[], tool: string) => Reportable[] = evaluateDuplicates;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const literalOrComment: RegExp = LITERAL_OR_COMMENT;
-
 const DUPLICATES_TOOL = 'duplicates';
 const TEST_ADVICE =
   'Extract a helper, or fold the cases into one @ParameterizedTest. Keep one copy and call it from both places.';
@@ -84,7 +80,7 @@ function lineReader(projectRoot: string): LineReader {
     if (known !== undefined) {
       return known;
     }
-    const absolute = projectFileOf(projectRoot, file);
+    const absolute = projectFile(projectRoot, file);
     const lines =
       absolute !== undefined && existsSync(absolute)
         ? readFileSync(absolute, 'utf8').split(/\r?\n/)
@@ -111,7 +107,7 @@ function clonedText(lines: readonly string[], side: Side): string {
 
 export function tokenShape(text: string): string {
   return text
-    .replace(literalOrComment, ' ')
+    .replace(LITERAL_OR_COMMENT, ' ')
     .replace(NUMBER, ' ')
     .replace(WORD, ' ')
     .replace(/\s+/g, '');
@@ -251,7 +247,7 @@ export function readCpdFindings(
   const shaped = clones
     .map((clone) => ({ ...clone, fragment: clone.shape }))
     .sort((left, right) => byPairAndShape(left, right));
-  const findings = evaluate(shaped, DUPLICATES_TOOL)
+  const findings = evaluateDuplicates(shaped, DUPLICATES_TOOL)
     .filter((finding) => finding.classification === 'enforceable')
     .map((finding) => withTestAdvice(finding, inTests))
     .map((finding) => ({

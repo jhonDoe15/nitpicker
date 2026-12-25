@@ -1,10 +1,11 @@
 //! A record component whose canonical constructor keeps the object it is given (#4126) is reported once, at the
 //! constructor, and only when some construction in the run may hand it an object the caller still holds, or when the
 //! run never constructs the record.
+use crate::java::helpers::arguments;
 use super::super::Context;
 use super::fresh::fresh;
 use crate::engine::finding::Finding;
-use crate::engine::source::{named_children, walk};
+use crate::engine::source::walk;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
 use std::collections::HashMap;
@@ -33,11 +34,6 @@ fn variadic(context: &Context, record: &str) -> bool {
     let index = context.resolver.index;
     let components = index.get(record).and_then(|info| info.record_components.as_ref());
     matches!(components.and_then(|all| all.last()), Some(Type::Array(_)))
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    let list = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|argument| !argument.kind().ends_with("comment")).collect()
 }
 
 /// The record a `new`, a `this(...)` or a `::new` of the file builds.

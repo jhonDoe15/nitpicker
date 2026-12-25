@@ -4,7 +4,8 @@ import {
   POTENTIAL_BUGS,
   STYLE,
 } from '../scan/one-way/one-way-rules.mts';
-import { appendSentence as untypedAppendSentence } from '../../../../../shared/messages/exception-sentence.mts';
+import { appendSentence } from '../../../../../shared/messages/exception-sentence.mts';
+
 export type RuleFinding = {
   readonly tool: string;
   readonly rule: string;
@@ -14,9 +15,6 @@ export type RuleFinding = {
   readonly allowedForm?: string | undefined;
   readonly [field: string]: unknown;
 };
-
-const appendSentence: (message: string, sentence: string | undefined) => string =
-  untypedAppendSentence;
 
 const DETEKT_TOOL = 'detekt';
 const COMPILER_WARNINGS = new Map([

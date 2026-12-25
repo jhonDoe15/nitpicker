@@ -4,7 +4,8 @@ import { resolveInside } from '../../../../../shared/conventions/read-inside.mts
 import { readOptional } from '../../../../../shared/filesystem.mts';
 import { type InheritedMethod, superclassOf } from '../inherited-tests.mts';
 import { classBlock, outerClassName, templateMethods, testMethod } from '../test-methods.mts';
-import { inModule, type Method, type SlowTest } from '../typed/slow-test-views.mts';
+import { inModule } from '../../../builds/paths/module-path.mts';
+import type { Method, SlowTest } from '../typed/slow-test-views.mts';
 import type { LocateClass } from './test-class-sources.mts';
 
 export type Baseline = { readonly root: string; readonly locateClass: LocateClass };

@@ -1,6 +1,9 @@
 import ast
 
 from checks.common import dotted_name, finding, own_nodes
+from nodes.names import awaited_call_name
+from nodes.values import unwrap_await
+from processes.status_only_check import is_zero
 from processes.subprocess_calls import (
     ASYNC_EXEC_CALLS,
     ASYNC_OPEN_CALLS,
@@ -18,17 +21,6 @@ PROCESS_FACTORIES = POPEN_CALLS | ASYNC_EXEC_CALLS | ASYNC_SHELL_CALLS | ASYNC_O
 EXIT_CALLS = {"sys.exit", "os._exit"}
 
 
-def unwrap_await(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
-def call_name(node, aliases):
-    inner = unwrap_await(node)
-    if isinstance(inner, ast.Call):
-        return dotted_name(inner.func, aliases) or ""
-    return ""
-
-
 def collect_stderr_sources(scope, aliases):
     result_vars = set()
     proc_vars = set()
@@ -36,7 +28,8 @@ def collect_stderr_sources(scope, aliases):
     for node in own_nodes(scope):
         if isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
-                if isinstance(item.optional_vars, ast.Name) and call_name(item.context_expr, aliases) in PROCESS_FACTORIES:
+                called = awaited_call_name(item.context_expr, aliases)
+                if isinstance(item.optional_vars, ast.Name) and called in PROCESS_FACTORIES:
                     proc_vars.add(item.optional_vars.id)
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
@@ -59,12 +52,13 @@ def record_target(target, value, aliases, result_vars, proc_vars, stderr_vars):
             and isinstance(target.elts[1], ast.Name)
         ):
             owner = inner.func.value
-            if (isinstance(owner, ast.Name) and owner.id in proc_vars) or call_name(owner, aliases) in PROCESS_FACTORIES:
+            started_here = awaited_call_name(owner, aliases) in PROCESS_FACTORIES
+            if started_here or (isinstance(owner, ast.Name) and owner.id in proc_vars):
                 stderr_vars.add(target.elts[1].id)
         return
     if not isinstance(target, ast.Name):
         return
-    name = call_name(value, aliases)
+    name = awaited_call_name(value, aliases)
     if name in RESULT_CALLS:
         result_vars.add(target.id)
     elif name in PROCESS_FACTORIES:
@@ -78,7 +72,7 @@ def is_stderr_expr(node, aliases, result_vars, stderr_vars):
     if isinstance(base, ast.Attribute) and base.attr == "stderr":
         if isinstance(base.value, ast.Name):
             return base.value.id in result_vars
-        return call_name(base.value, aliases) in RESULT_CALLS
+        return awaited_call_name(base.value, aliases) in RESULT_CALLS
     if isinstance(base, ast.Name):
         return base.id in stderr_vars
     return False
@@ -138,10 +132,6 @@ def len_argument(node):
 
 def is_empty_text(node):
     return isinstance(node, ast.Constant) and node.value in ("", b"")
-
-
-def is_zero(node):
-    return isinstance(node, ast.Constant) and node.value == 0 and not isinstance(node.value, bool)
 
 
 def tested_nonempty_text(expr):

@@ -4,8 +4,8 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { targetRelease } from '../javac/javac-options.mts';
 import type { LintCompiler } from '../typed/lint-plan.mts';
-import { escapeRegExp } from '../typed/regex-views.mts';
-import { escapeXml } from '../typed/xml-views.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { escapeXml } from '../../../../shared/xml/xml-write.mts';
 
 const PATTERN_MATCHING_RULES = ['InstanceofThenCast', 'CollectorsToList'];
 const PATTERN_MATCHING_RELEASE = 16;

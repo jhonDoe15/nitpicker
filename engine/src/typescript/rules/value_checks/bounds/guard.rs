@@ -1,20 +1,15 @@
 //! `guard-forms.mts` and `enclosing-unit.mts` of the flow support, with the scope lookups the three rules share.
-use crate::typescript::hashbang;
 use crate::typescript::js_regex::JsRegex;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::ASSERTION_FORMS;
 use crate::typescript::rules::support::nodes::unwrap as unwrap_forms;
+use crate::typescript::rules::test_runtime::production_runtime::first_token;
 
 const LEAVES: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 pub fn unwrap(node: Node) -> Node {
     unwrap_forms(node, ASSERTION_FORMS)
-}
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 /// `leaves`: a return, throw, continue or break in the statement or in the blocks directly inside it.
@@ -234,24 +229,6 @@ pub fn own_initializer<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Opt
 pub fn enclosing_unit(node: Node) -> Node {
     let chain: Vec<Node> = node.ancestors().filter(|ancestor| !ancestor.is("Program")).collect();
     chain.iter().find(|ancestor| is_function(**ancestor)).or(chain.last()).copied().unwrap_or(node)
-}
-
-/// Where typescript-estree starts a program: at its first token.
-pub fn first_token(text: &str) -> usize {
-    let mut at = hashbang(text).map_or(0, |line| line.end);
-    loop {
-        let rest = &text[at..];
-        let Some(next) = rest.chars().next() else { return at };
-        if next.is_whitespace() || next == '\u{FEFF}' || next == '\u{200B}' {
-            at += next.len_utf8();
-        } else if rest.starts_with("//") {
-            at += rest.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(rest.len());
-        } else if rest.starts_with("/*") {
-            at += rest[2..].find("*/").map_or(rest.len(), |close| close + 4);
-        } else {
-            return at;
-        }
-    }
 }
 
 /// `sourceCode.getText(node)`, a program from its first token.

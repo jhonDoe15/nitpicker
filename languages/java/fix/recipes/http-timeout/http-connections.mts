@@ -1,6 +1,7 @@
 import type { Source } from '../source/java-source.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
-import { enclosingOpen, matchingOpenParen } from '../kotlin/shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { enclosingOpen } from '../../../adapters/kotlin/scan/kotlin-source.mts';
+import { matchingOpenParen } from '../kotlin/shared/kotlin-scan.mts';
 import { resolves, type Found } from './http-calls.mts';
 
 const URL_TYPE = { simple: 'URL', fqn: 'java.net.URL' };

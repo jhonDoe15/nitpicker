@@ -5,13 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   generatedDirectoryGlobs,
   isGeneratedJvm,
-  withoutGeneratedSources as untypedWithoutGeneratedSources,
+  withoutGeneratedSources,
 } from './generated-sources.mts';
-
-const withoutGeneratedSources: (
-  findings: { path: string; rule: string }[],
-  root: string,
-) => { rule: string }[] = untypedWithoutGeneratedSources;
 
 const roots: string[] = [];
 

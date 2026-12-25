@@ -5,15 +5,14 @@ import {
 import { stronglyConnected } from '../../../../../shared/graph/strongly-connected.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
-import { listed as untypedListed } from '../../../../../shared/rules/features/feature-boundaries.mts';
+import { listed } from '../../../../../shared/rules/features/feature-boundaries.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { FindingRow, RustPolicy } from '../../rust-types.mts';
 
 const COUPLING_TOOL = 'coupling';
 const RULE = RULE_IDS.packageCycle;
-const listed: (names: readonly string[]) => string = untypedListed;
 
-export type FeatureView = {
+type FeatureView = {
   readonly explainedCycles: readonly ExplainedCycle[];
   featureOf(file: string | undefined): string | undefined;
 };

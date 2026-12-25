@@ -27,7 +27,6 @@ pub struct PluginArgs {
 pub struct Table {
     pub binaries: BTreeMap<String, PluginArgs>,
     pub manager_commands: BTreeMap<String, Vec<String>>,
-    pub sources: BTreeMap<String, String>,
 }
 
 pub fn table() -> &'static Table {

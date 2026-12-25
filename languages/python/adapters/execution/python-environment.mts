@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { uvWorkspaceOf as untypedUvWorkspaceOf } from '../../../../core/configuration/project-checks/uv-workspace.mts';
+import { uvWorkspaceOf } from '../../../../core/configuration/project-checks/uv-workspace.mts';
 import type { Launcher } from '../typed/environment/launcher-types.mts';
 import type { EnvironmentSpec } from './environments/typed/environment-types.mts';
 import type { SpawnFunction } from './typed/process-types.mts';
@@ -18,10 +18,7 @@ import {
 import { processEnvironment } from './process-environment.config.mts';
 
 const POETRY = 'poetry';
-export { environmentError };
 
-const ancestors: (directory: string) => string[] = ancestorDirectories;
-const uvWorkspaceOf: (directory: string) => unknown = untypedUvWorkspaceOf;
 const NAMED_ENVIRONMENTS = ['uv', POETRY, 'path', ...MANAGED_ENVIRONMENTS];
 const LOCKFILE_ENVIRONMENTS: readonly (readonly [string, string])[] = [
   ['uv.lock', 'uv'],
@@ -170,7 +167,7 @@ function uvEnvironmentDirectory(workspaceRoot: string): string {
 }
 
 function uvWorkspaceRoot(projectRoot: string): string | undefined {
-  return ancestors(projectRoot).find(
+  return ancestorDirectories(projectRoot).find(
     (directory) =>
       existsSync(path.join(directory, 'uv.lock')) &&
       (directory === projectRoot || uvWorkspaceOf(directory) !== undefined),

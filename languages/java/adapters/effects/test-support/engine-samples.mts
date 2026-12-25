@@ -8,8 +8,6 @@ import { type EngineEnvironment, runEngineSync } from '../../../../../shared/eng
 import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 
-const javaBinary: (name: string) => string = javaCommand;
-
 const SAMPLES = path.resolve(import.meta.dirname, '../../fixtures/effects-samples');
 const PROCESS_TIMEOUT_MS = 120_000;
 const JAVA_SOURCE = '.java';
@@ -17,7 +15,7 @@ const JAVA_SOURCE = '.java';
 function javac(classpath: string, output: string, files: readonly string[]): string {
   mkdirSync(output, { recursive: true });
   const result = spawnSync(
-    javaBinary('javac'),
+    javaCommand('javac'),
     ['-g', '-proc:none', '-nowarn', '-cp', classpath, '-d', output, ...files],
     { encoding: 'utf8', timeout: PROCESS_TIMEOUT_MS },
   );

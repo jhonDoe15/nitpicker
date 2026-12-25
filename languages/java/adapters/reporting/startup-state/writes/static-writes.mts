@@ -7,7 +7,7 @@ import {
   memberHeader,
   type Names,
 } from '../java-type-names.mts';
-import { escapeRegExp } from '../../../typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { INERT } from './startup-fields.mts';
 
 type JavaFile = {

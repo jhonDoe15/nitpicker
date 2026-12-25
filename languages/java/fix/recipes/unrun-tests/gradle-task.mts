@@ -1,5 +1,5 @@
 import type { RecipeFix } from '../../../../../core/fix/typed/fix-types.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { maskedOf } from '../source/java-text.mts';
 
 export type TestClassFile = { readonly path: string; readonly text: string };

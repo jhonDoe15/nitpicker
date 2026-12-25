@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, expect } from 'vitest';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { run } from '../../execution/processes/python-process.mts';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../python-tools.mts';
 import { FACTS_REPORT } from '../python-facts.mts';
 import type { IngestedFinding } from '../../typed/report/report-types.mts';
 import { readFactFindings } from '../../typed/report/report-views.mts';

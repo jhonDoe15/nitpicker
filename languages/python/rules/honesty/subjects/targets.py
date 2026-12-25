@@ -2,6 +2,7 @@ import ast
 import os
 
 from checks.common import call_name, dotted_name
+from nodes.enclosing import enclosing_class, enclosing_function
 
 TEST_NAME_PREFIX = "test_"
 TEST_NAME_SUFFIX = "_test"
@@ -174,20 +175,13 @@ def built_class_name(dotted, built_class):
     )
 
 
-def enclosing(context, node, kinds):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, kinds):
-        parent = context.parents.get(id(parent))
-    return parent
-
-
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def binding_scope(context, node, text):
     if text and text.startswith(("self.", "cls.")):
-        return enclosing(context, node, ast.ClassDef)
-    return enclosing(context, node, FUNCTIONS)
+        return enclosing_class(node, context)
+    return enclosing_function(node, context)
 
 
 def visible_instances(context, node, instances):

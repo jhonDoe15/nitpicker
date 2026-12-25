@@ -21,10 +21,6 @@ const REPORT = 'design-facts.json';
 
 const readReport: (text: string) => DesignReport = JSON.parse;
 const readJson: (text: string) => unknown = JSON.parse;
-const matcherOf: (projectRoot: string) => (file: string) => boolean = testFileMatcher;
-const distributionsOf: (projectRoot: string, files: readonly string[]) => unknown =
-  designDistributions;
-const checkFacts: (facts: unknown) => unknown = validateFacts;
 
 function pythonFiles(root: string): string[] {
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
@@ -43,7 +39,7 @@ function runDesignScript(
     const list = path.join(work, 'files.txt');
     const options = path.join(work, 'options.json');
     writeLines(list, files, (file) => file);
-    const isTest = matcherOf(projectRoot);
+    const isTest = testFileMatcher(projectRoot);
     writeFileSync(
       options,
       JSON.stringify({
@@ -51,7 +47,7 @@ function runDesignScript(
         designFiles: files,
         testFiles: files.filter(isTest),
         entryFiles,
-        distributions: distributionsOf(projectRoot, files),
+        distributions: designDistributions(projectRoot, files),
       }),
     );
     const result = spawnSync(
@@ -91,7 +87,7 @@ export function designFactsIn(projectRoot: string): DesignFacts {
   if (report.error !== undefined) {
     throw new Error(`design producer failed: ${report.error}`);
   }
-  checkFacts(report.facts);
+  validateFacts(report.facts);
   return report.facts;
 }
 
@@ -100,7 +96,7 @@ export function designFacts(fixture: string, options?: DesignOptions): DesignFac
   if (report.error !== undefined) {
     throw new Error(`design producer failed: ${report.error}`);
   }
-  checkFacts(report.facts);
+  validateFacts(report.facts);
   return report.facts;
 }
 

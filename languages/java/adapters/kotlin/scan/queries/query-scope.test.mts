@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { argumentName, argumentText, declarationOf, functionAround } from './query-scope.mts';
 
 const SOURCE = `val base = "select 1"

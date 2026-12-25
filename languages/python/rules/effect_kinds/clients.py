@@ -8,7 +8,6 @@ from effect_kinds.specs import (
     FACTORIES,
     SELF_PREFIXES,
     UNBOUND,
-    bound_value,
     call_name_of,
     holds_entry,
     is_value_path,
@@ -16,6 +15,7 @@ from effect_kinds.specs import (
     spec_of_value,
 )
 from effect_kinds.tables import MESSAGE_MODULES, MODULE_KINDS, PARTIALS, TASK_DECORATORS
+from nodes.values import unwrap_await
 
 
 def target_key(target):
@@ -128,8 +128,8 @@ def static_names(context, paths):
             spec = spec_of_value(value, aliases, imports_boto, scoped(clients, chain))
             if spec is not None:
                 bind_spec(clients, key, chain[0], spec)
-            elif call_name_of(value, aliases) in PARTIALS and bound_value(value).args:
-                partials[key] = bound_value(value).args[0]
+            elif call_name_of(value, aliases) in PARTIALS and unwrap_await(value).args:
+                partials[key] = unwrap_await(value).args[0]
     return clients, partials
 
 

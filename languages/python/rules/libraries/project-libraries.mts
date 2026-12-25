@@ -1,4 +1,4 @@
-import { readPythonDependencies } from '../../libraries/typed/dependency-views.mts';
+import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
 import type { DetectedLibraries, Libraries, PackageTable } from './typed/library-types.mts';
 import {
   DATABASES,

@@ -1,6 +1,6 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNBOUNDED_QUERY_ARRAY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { functionAround } from './query-scope.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 

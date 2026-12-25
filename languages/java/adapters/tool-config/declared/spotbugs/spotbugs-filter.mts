@@ -1,13 +1,10 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseXml, type XmlElement } from '../../../../../../shared/ingest/report-records.mts';
-import { resolveInside as untypedResolveInside } from '../../../../../../shared/conventions/read-inside.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../../shared/conventions/tool-precedence.mts';
+import { resolveInside } from '../../../../../../shared/conventions/read-inside.mts';
+import { missingProjectConfig } from '../../../../../../shared/conventions/tool-precedence.mts';
 import { messageOf } from '../../../../../../shared/values/readers.mts';
 import type { Declaration } from '../declared-types.mts';
-
-const resolveInside: (root: string, file: string) => string | undefined = untypedResolveInside;
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 export const SPOTBUGS_LOOKED =
   'SpotBugs settings in the build (excludeFilter, effort or reportLevel of a spotbugs block in a build.gradle(.kts), or excludeFilterFile, effort or threshold of spotbugs-maven-plugin in a pom.xml)';

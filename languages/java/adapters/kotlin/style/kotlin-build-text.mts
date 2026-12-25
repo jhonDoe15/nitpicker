@@ -1,5 +1,5 @@
 import { withoutGradleComments } from '../../../builds/narrowing/gradle-script.mts';
-import { escapeRegExp } from '../scan/typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { readInside } from '../../../../../shared/conventions/read-inside.mts';
 import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';

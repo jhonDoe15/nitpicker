@@ -1,6 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const TREE_WALKER = '<module name="TreeWalker">';
 const WIDE_PROPERTIES: readonly (readonly [string, string])[] = [

@@ -85,7 +85,7 @@ fn helper(file: &File, lendable: Lendable, models: bool) -> Option<Helper> {
     let view = &file.view;
     let Lendable { mut scope, function, position, count } = lendable;
     let parameter = scope.names.iter().next().map(|node| view.text(*node).to_string())?;
-    let is_async = file.bindings.body(scope.end).is_some_and(|body| body.kind.is_async());
+    let is_async = file.bindings.body(scope.end).is_some_and(|body| body.is_async);
     let gives_result = gives_result(view, function);
     let found = collect(file, &mut scope, models);
     let controls = found.controls.iter().map(|(_, control)| *control).collect();

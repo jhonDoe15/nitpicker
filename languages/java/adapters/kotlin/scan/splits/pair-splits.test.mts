@@ -1,8 +1,5 @@
 import { describeBodyCases } from '../body-cases/test-support/body-cases.mts';
-import type { Check, Ruled } from '../typed/typed-scan.mts';
-import { pairSplits as untypedPairSplits } from './pair-splits.mts';
-
-const pairSplits: Check<Ruled> = untypedPairSplits;
+import { pairSplits } from './pair-splits.mts';
 
 describeBodyCases({
   title: 'pairSplits',

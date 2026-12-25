@@ -13,7 +13,7 @@ from contracts.web import (
 from django_models.graph import project_graph
 from django_models.lookups import resolve_lookup
 from django_models.origin import model_of_class, queryset_model, terminal_call
-from security.resolve.scopes import enclosing_class
+from nodes.enclosing import enclosing_class
 from security.support import exempt
 from signatures.annotations import FUNCTION_TYPES, members_of
 from smells.leaving import always_leaves

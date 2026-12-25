@@ -1,9 +1,7 @@
 import { blockAt, blockStartingIn } from './coverage-profile.mts';
-import {
-  branchCoverageFindings,
-  formatAgnosticText,
-  hashIdentity,
-} from '../typed/shared-readers.mts';
+import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
+import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
+import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
 import type {
   Arm,
   Branch,

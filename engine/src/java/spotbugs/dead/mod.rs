@@ -32,20 +32,16 @@ pub(super) mod slots;
 mod value;
 mod walk;
 
+use crate::java::helpers::{class_body, has_modifier};
 use super::{Context, names};
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::has_modifier;
 use crate::java::flow::cfg::{self, Cfg, Exit};
 use crate::java::types::model::flag;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
-}
-
 fn members(class: Node) -> Vec<Node> {
-    let Some(body) = body_of(class) else { return Vec::new() };
+    let Some(body) = class_body(class) else { return Vec::new() };
     let mut found = children(body);
     found.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
     found

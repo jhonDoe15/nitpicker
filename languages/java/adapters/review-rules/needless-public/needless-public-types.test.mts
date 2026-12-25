@@ -86,6 +86,12 @@ describe('needless public types', () => {
     expect(reported()).toEqual(FOUND);
   });
 
+  it('reports it beside a public type without a package', () => {
+    expect(reported({ extra: { [`${MAIN}/Start.java`]: 'public class Start {\n}\n' } })).toEqual(
+      FOUND,
+    );
+  });
+
   it('reports one with a JDK supertype', () => {
     expect(reported({ helper: helper('public class Rounding implements Runnable') })).toEqual(
       FOUND,

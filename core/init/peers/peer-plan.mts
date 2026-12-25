@@ -28,9 +28,12 @@ const PYTHON_ADVICE: Readonly<Record<string, string>> = {
 const JVM_REQUIREMENTS = 'Java 21 or newer. nitpicker adds its own analysis tools to the build.';
 const GO_REQUIREMENTS =
   'Go on the PATH. The lint program needs Go 1.27: an older go downloads it on the first run, with GOTOOLCHAIN=auto and network access. The race detector needs cgo and a C compiler; without them nitpicker reports that races were not checked.';
+const RUST_REQUIREMENTS =
+  'Rust 1.74 or newer with cargo, clippy and rustfmt. The tests, mutation and dependency checks also need cargo-llvm-cov (with the llvm-tools-preview component), cargo-mutants, cargo-deny and cargo-machete, and use cargo-nextest for test times when it is there. Install each with cargo install <tool> --locked.';
 const TOOLCHAIN_REQUIREMENTS: Readonly<Record<string, string>> = {
   jvm: JVM_REQUIREMENTS,
   go: GO_REQUIREMENTS,
+  rust: RUST_REQUIREMENTS,
 };
 const NOTHING: Peers = { missing: [], uninstalled: [], undeclared: [], installedOnly: [] };
 

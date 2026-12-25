@@ -1,6 +1,6 @@
 //! `restore-signals`: what in a test file puts a written state back, or makes a write harmless.
+use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use super::state_writes::{COOKIE_KEY, DIRECTORY_KEY, STORAGE_KEYS, is_page_call, member_key_of};
-use super::write_keys::is_function;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{bindings, string_literal};
@@ -79,13 +79,9 @@ pub fn in_each_hook(node: Node) -> bool {
     })
 }
 
-pub fn innermost_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
-
 pub fn restores_later(write: &Placed, restores: &[Placed]) -> bool {
-    let owner = innermost_function(write.node);
+    let owner = enclosing_function(write.node);
     restores.iter().any(|restore| {
-        restore.key == write.key && restore.node.start() > write.node.start() && innermost_function(restore.node) == owner
+        restore.key == write.key && restore.node.start() > write.node.start() && enclosing_function(restore.node) == owner
     })
 }

@@ -9,11 +9,10 @@ import {
   klass,
   parameter,
   property,
-  run,
   testFile,
-  testMethod,
   type Loose,
-} from '../spring/test-support/spring-test-facts.mts';
+} from '../test-support/loose-facts.mts';
+import { run, testMethod } from '../spring/test-support/spring-test-facts.mts';
 import { springContextFindings } from './spring-context.mts';
 
 const IMPORT = {

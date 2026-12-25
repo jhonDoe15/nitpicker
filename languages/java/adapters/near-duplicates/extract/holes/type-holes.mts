@@ -6,7 +6,10 @@ import type {
   Pair,
   UsedTypeHole,
 } from '../../extract-types.mts';
-import { recordTypeHole, typePairProblem } from '../../jvm-views.mts';
+import {
+  recordTypeHole,
+  typePairProblem,
+} from '../../../../../../shared/fix/recipes/extract/bijection.mts';
 import { namedChildren, pairOf, present, squashed } from '../syntax.mts';
 import { TYPE_PARAMETER_NAMES } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -71,8 +74,6 @@ export function typeStep(state: AlignState, x: Node, y: Node): string | undefine
   return typePairProblem(state.typeSites, [x, y], { textOf: squashed, expand: expandIn });
 }
 
-const TYPE_NAMES: readonly string[] = TYPE_PARAMETER_NAMES;
-
 const EXCEPTION_NAMES = ['E', ...Array.from({ length: 9 }, (_, index) => `E${String(index + 2)}`)];
 
 export function nameTypeHoles(
@@ -80,7 +81,7 @@ export function nameTypeHoles(
   taken: ReadonlySet<string>,
 ): NamedTypeHole[] | undefined {
   const free = {
-    type: TYPE_NAMES.filter((name) => !taken.has(name)),
+    type: TYPE_PARAMETER_NAMES.filter((name) => !taken.has(name)),
     exception: EXCEPTION_NAMES.filter((name) => !taken.has(name)),
   };
   const named = holes.map((hole) => ({

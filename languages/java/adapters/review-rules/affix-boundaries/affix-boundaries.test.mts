@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parse, sourceRunners } from '../test-support/source-runners.mts';
+import { parseSource } from '../max-value-sums/source/source-file.mts';
+import { sourceRunners } from '../test-support/source-runners.mts';
 import { findAffixChecks } from './affix-calls.mts';
 
 const { java, kotlin } = sourceRunners({
@@ -64,7 +65,7 @@ describe('AffixWithoutBoundary in Java', () => {
   it('leaves a Path alone, since Path.startsWith compares whole segments', () => {
     const text =
       'class A {\n  boolean in(Path file, Path base) { return file.startsWith(base); }\n}\n';
-    expect(findAffixChecks(parse(text, { file: 'A.java', kotlin: false }))).toEqual([]);
+    expect(findAffixChecks(parseSource(text, { file: 'A.java', kotlin: false }))).toEqual([]);
   });
 });
 

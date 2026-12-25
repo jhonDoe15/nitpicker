@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { javaCommand } from '../programs/java-command.mts';
+import { javaCommand } from '../maven-command.mts';
 import { probeJava } from '../programs/probe/java-probe-cache.mts';
 
 export type Installed = { readonly java: string; readonly feature: number | undefined };

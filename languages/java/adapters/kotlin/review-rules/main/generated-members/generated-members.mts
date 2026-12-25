@@ -14,8 +14,8 @@ import type {
   RuleOptions,
 } from '../../typed/review-finding-types.mts';
 import {
-  cycleText as untypedCycleText,
-  memberCycles as untypedMemberCycles,
+  cycleText,
+  memberCycles,
 } from '../../../../../../../shared/rules/generated-members/member-cycles.mts';
 import {
   type ClassEntry,
@@ -24,9 +24,7 @@ import {
   kotlinTypeReferences,
   resolveKotlinClass,
 } from './kotlin-types.mts';
-import { appendAll as untypedAppendAll } from '../../../../../../../shared/lists/items.mjs';
-
-export { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE };
+import { appendAll } from '../../../../../../../shared/lists/items.mjs';
 
 type MemberEdge = {
   from: string;
@@ -41,11 +39,6 @@ type MemberEdge = {
 type MemberKind = { label: string; declared: [string, number][] };
 type EntryLike = { klass: ClassFact; file: KotlinFile };
 type Inherited = { name: string; parent: ClassEntry };
-
-const memberCycles: (edges: MemberEdge[]) => { edge: MemberEdge; cycle: unknown }[] =
-  untypedMemberCycles;
-const cycleText: (cycle: unknown, edge: MemberEdge) => string = untypedCycleText;
-const appendAll: <Item>(target: Item[], items: Item[]) => Item[] = untypedAppendAll;
 
 const MAX_SUPERCLASSES = 10;
 const MEMBERS: { toString: MemberKind; equals: MemberKind } = {

@@ -125,8 +125,8 @@ describe('nitpicker CLI', () => {
     expect(output.stdoutText).toEqual(`
 Quality gate summary
 ✖ 1 new enforceable violation
-  second/example: example finding
-    src/main/example.ts
+  src/main/example.ts
+    example finding [second/example]
 Full diagnostics: ${root}/combined/report.txt
 `);
     expect(output.stderrText).toBe('');
@@ -410,8 +410,8 @@ Per-tool counts:
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  custom/text-file: Text file new.txt
-    src/main/new.txt
+  src/main/new.txt
+    Text file new.txt [custom/text-file]
 Full diagnostics: ${outputRoot}/report.txt
 `);
     });

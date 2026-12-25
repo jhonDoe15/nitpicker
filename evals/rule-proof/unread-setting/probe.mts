@@ -3,7 +3,7 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
-import { indexBuild } from '../../../languages/java/builds/build-index/index-run.mts';
+import { startIndexBuild } from '../../../languages/java/builds/build-index/index-run.mts';
 import { buildIndexFindings } from '../../../languages/java/builds/build-index/rows/index-rows.mts';
 
 const SOURCE_ROOT = 'src/main/java';
@@ -35,7 +35,7 @@ try {
     generated: [],
   };
   const module = { id: 'all', needs: [], published: false, sets: [main], resources: [] };
-  indexBuild({ planned: [module], modules: [module], report }, process.env);
+  startIndexBuild({ planned: [module], modules: [module], report }, process.env)();
   const [indexed] = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'modules'));
   if (indexed === undefined || fieldOf(indexed, 'unknown') !== null) {
     throw new Error(`the module was not read whole: ${JSON.stringify(indexed)}`);

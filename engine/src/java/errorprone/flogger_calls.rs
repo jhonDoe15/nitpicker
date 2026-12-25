@@ -1,5 +1,6 @@
 //! FloggerPerWithoutRateLimit, FloggerLogWithCause and FloggerRedundantIsEnabled.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::fixes::Fix;
 use super::odd_calls::receiver_class;
@@ -14,13 +15,9 @@ const ABSTRACT_LOGGER: &str = "com.google.common.flogger.AbstractLogger";
 const FLOGGER: &str = "com.google.common.flogger.FluentLogger";
 const FLOGGER_API: &str = "com.google.common.flogger.FluentLogger.Api";
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 /// `instanceMethod().onDescendantOf(owner).namedAnyOf(names)`, with no parameters when asked.
 pub(super) fn on_descendant(context: &Context, tree: Node, owner: &str, names: &[&str], no_parameters: bool) -> bool {
-    if tree.tag() != "method_invocation" || !names.contains(&name_of(context, tree)) || (no_parameters && !arguments(tree).is_empty()) {
+    if tree.tag() != "method_invocation" || !names.contains(&name_text(context, tree)) || (no_parameters && !arguments(tree).is_empty()) {
         return false;
     }
     let Some(resolved) = context.resolver.resolve_call(tree) else { return false };
@@ -132,7 +129,7 @@ fn at_level(context: &Context, tree: Node) -> bool {
 
 fn same_method(context: &Context, first: Node, second: Node) -> bool {
     match (context.resolver.resolve_call(first), context.resolver.resolve_call(second)) {
-        (Some(a), Some(b)) => a.declaring == b.declaring && name_of(context, first) == name_of(context, second) && a.method.parameters == b.method.parameters,
+        (Some(a), Some(b)) => a.declaring == b.declaring && name_text(context, first) == name_text(context, second) && a.method.parameters == b.method.parameters,
         _ => false,
     }
 }

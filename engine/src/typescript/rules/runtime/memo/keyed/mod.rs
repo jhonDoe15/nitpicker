@@ -5,7 +5,7 @@ mod hits;
 mod kept_maps;
 mod makers;
 mod owners;
-use crate::typescript::rules::runtime::lifecycles::close::unwrap_expression;
+use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::Scopes;

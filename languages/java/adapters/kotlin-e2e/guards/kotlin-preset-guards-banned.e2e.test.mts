@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { exceptionHint } from '../test-support/views/kotlin-e2e-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import {
   commitBranch,
   diffOf,

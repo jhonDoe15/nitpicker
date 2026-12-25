@@ -1,6 +1,6 @@
 //! Ported from `keyed/entries/function-reads.mts`: the entries one function asks for, in one walk of its body.
 use super::makers::{own_nodes, returned_from, static_method};
-use crate::typescript::rules::lifecycles::close_scopes::{name_of, unwrap_expression};
+use crate::typescript::rules::support::nodes::{name_of, unwrap_expression};
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};

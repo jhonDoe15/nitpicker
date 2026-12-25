@@ -1,11 +1,8 @@
-import {
-  counterpartsOf,
-  paragraphsOf,
-  ruleEntry,
-  splitFirstSentence,
-  wordsOfCamelCase,
-} from './typed/entry-views.mts';
-import type { EntryFields, RuleEntry } from './typed/entry-views.mts';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { paragraphsOf, splitFirstSentence } from '../../../shared/reference/build/text.mts';
+import { ruleEntry } from '../../../shared/reference/entry.mts';
+import { wordsOfCamelCase } from '../../../shared/reference/build/words.mts';
+import type { EntryFields, RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import type { CatalogEntry } from '../messages/rule-messages.mts';
 import type { CheckstyleText, PmdText, SpotbugsText, ToolText } from './typed/tool-text-types.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../adapters/style/java-style.mts';

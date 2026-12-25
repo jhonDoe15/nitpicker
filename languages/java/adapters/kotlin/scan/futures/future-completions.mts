@@ -1,6 +1,6 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { FUTURE_WITHOUT_EXCEPTION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, enclosingOpen } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 

@@ -4,17 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   COMMENTED_OUT_CODE_RULE,
-  commentFindings as untypedCommentFindings,
-  readCommentFindings as untypedReadCommentFindings,
+  commentFindings,
+  readCommentFindings,
   TASK_MARKER_RULE,
 } from './comment-findings.mts';
 
 import { PLACEHOLDER_RULE } from './placeholders/placeholder-code.mts';
-import type { JavaFinding } from '../typed/java-values.mts';
-
-const commentFindings: (source: string, file: string) => JavaFinding[] = untypedCommentFindings;
-const readCommentFindings: (root: string, roots: string[]) => JavaFinding[] =
-  untypedReadCommentFindings;
 
 const roots: string[] = [];
 
@@ -34,7 +29,7 @@ describe('commentFindings', () => {
       '}',
     ].join('\n');
     const findings = commentFindings(source, 'A.java');
-    expect(findings.map(({ rule, location }) => [rule, location?.line])).toEqual([
+    expect(findings.map(({ rule, location }) => [rule, location.line])).toEqual([
       [TASK_MARKER_RULE, 2],
       [COMMENTED_OUT_CODE_RULE, 3],
     ]);
@@ -52,7 +47,7 @@ describe('commentFindings', () => {
       '}',
     ].join('\n');
     const findings = commentFindings(source, 'src/main/java/Rates.java');
-    expect(findings.map(({ rule, tool, location }) => [tool, rule, location?.line])).toEqual([
+    expect(findings.map(({ rule, tool, location }) => [tool, rule, location.line])).toEqual([
       ['pmd', PLACEHOLDER_RULE, 4],
     ]);
     expect(commentFindings(source, 'src/test/java/RatesTest.java')).toEqual([]);

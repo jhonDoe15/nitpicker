@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { outsideRootsNotice } from '../../../../shared/notices/outside-roots-message.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { isUnder } from '../analysis/python-sources.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
 import {
@@ -10,14 +10,12 @@ import {
 } from '../../catalog/python-project.mts';
 import { HIDDEN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
-export type OutsideProject = {
+type OutsideProject = {
   readonly projectRoot: string;
   readonly sourceRoots: readonly string[];
   readonly exclude?: readonly string[];
   readonly isTestFile: (file: string) => boolean;
 };
-
-const globMatcher: (glob: string) => { test: (file: string) => boolean } = untypedGlobMatcher;
 const PYTHON_FILE = /\.pyi?$/u;
 const TOOL_FILES = new Set(['setup.py', 'noxfile.py', 'manage.py', 'tasks.py', 'conf.py']);
 const SKIPPED_FOLDERS = new Set([
