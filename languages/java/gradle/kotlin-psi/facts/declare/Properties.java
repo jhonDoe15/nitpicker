@@ -89,6 +89,8 @@ public final class Properties {
             Initializers.argument(property),
             "literal",
             Initializers.literal(property),
+            "spread",
+            Initializers.spreads(property),
             "literalText",
             Initializers.literalText(property),
             "abstract",

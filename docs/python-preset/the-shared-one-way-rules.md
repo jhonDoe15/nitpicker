@@ -1445,7 +1445,16 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   `limiter`, `throttle`, `throttler`, `capacity` or `gate`; an `await gate.acquire()` on such a
   limiter or a `gather` that drains a window inside the loop; a literal or constant collection,
   the members of an `Enum` class of the project, a slice or `islice` with an explicit size, and
-  chunks from `batched`, `chunked`, `chunks` or `partition_all` with a size. A worker pool is
+  chunks from `batched`, `chunked`, `chunks` or `partition_all` with a size; a parameter annotated as
+  a tuple of fixed length (`tuple[str, str]`) and not assigned again; a non-empty literal list, tuple,
+  set or dictionary without unpacking under an upper-case name that another module of the project binds,
+  when nothing in the project assigns or grows that name a second time; and a collection whose length an
+  earlier `if` checks and leaves with `return` or `raise` (`if len(urls) > MAX: raise ...`, `>=` or
+  mirrored, alone or one side of `or`), when the function does not assign the name or an item of it, or
+  call a method that grows it, after the check. A written limit counts when it can be worked out and is
+  from 2 to 100 (101 with `>=`); one the script cannot read, such as a parameter or a call, counts too,
+  and arithmetic it cannot work out, `sys.maxsize`, infinity and another collection's `len` do not.
+  A worker pool is
   bounded by its count: `range(workers)` and `range(3)` pass, while `range(len(xs))` stays a
   fan-out over `xs`. A semaphore created inside the task, or a limit constant that nothing
   acquires, bounds nothing. `asyncio.to_thread` and `loop.run_in_executor(None, ...)` run on the

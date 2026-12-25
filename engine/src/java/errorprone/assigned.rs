@@ -187,10 +187,7 @@ fn constant(context: &Context, expression: Node) -> bool {
             }
             local(context, expression, context.text(expression)).is_some_and(
                 |(declaration, declarator)| {
-                    has_modifier(declaration, "final")
-                        && declarator
-                            .child_by_field_name("value")
-                            .is_some_and(|value| constant(context, value))
+                    has_modifier(declaration, "final") && final_constant(context, declarator)
                 },
             )
         }
@@ -201,6 +198,18 @@ fn constant(context: &Context, expression: Node) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether a `final` local holds a constant, worked out once: locals that use the one before twice would otherwise
+/// be read twice as often with every step.
+fn final_constant(context: &Context, declarator: Node) -> bool {
+    if let Some(known) = context.final_constants.borrow().get(&declarator.id()) {
+        return *known;
+    }
+    context.final_constants.borrow_mut().insert(declarator.id(), false);
+    let found = declarator.child_by_field_name("value").is_some_and(|value| constant(context, value));
+    context.final_constants.borrow_mut().insert(declarator.id(), found);
+    found
 }
 
 /// An `int` literal operand gets an `L`, else the left operand a `(long)` cast.

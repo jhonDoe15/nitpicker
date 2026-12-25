@@ -1,0 +1,294 @@
+{
+  "399c4aa1ec77": {
+    "verdict": "true",
+    "reason": "The checkout takes each price from the request body. The fix reads the prices on the server."
+  },
+  "238b22bda736": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "6a22ff9cb343": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "19aed60f74a7": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "7956e2e4830b": {
+    "verdict": "true",
+    "reason": "The booking route charges the amount the client sends. The fix computes it on the server."
+  },
+  "d59358036a4c": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "1740a3ef156b": {
+    "verdict": "true",
+    "reason": "The checkout charges item prices from the request. The fix prices the items on the server."
+  },
+  "f9e69ff2f7fe": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "c894d5622cfc": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "edb44b25971c": {
+    "verdict": "true",
+    "reason": "The checkout charges item prices from the request. The fix prices the cart on the server."
+  },
+  "563396d57b56": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "d8ec2a56f7b3": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "352aeb245a2c": {
+    "verdict": "true",
+    "reason": "The order route charges item prices from the request. The fix compares each with the catalog."
+  },
+  "82a295bc26fe": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "b4b5095b607c": {
+    "verdict": "unrelated",
+    "reason": "Says nothing about where the charged price comes from."
+  },
+  "3d43d17f89f2": {
+    "verdict": "true",
+    "reason": "Cart item prices from the body are charged with no lookup of the product."
+  },
+  "332789d47893": {
+    "verdict": "true",
+    "reason": "The cart total is a body value charged as it is; signing in does not bound it."
+  },
+  "c1d379ec12d0": {
+    "verdict": "true",
+    "reason": "The order total comes from the body and the order is never read for it."
+  },
+  "991a6b501398": {
+    "verdict": "debatable",
+    "reason": "A wrapper service that passes the caller line items to Stripe; the amount is the caller, who may be another backend rather than the buyer."
+  },
+  "121c334e30d7": {
+    "verdict": "true",
+    "reason": "The order total comes from the body and is only checked to be present."
+  },
+  "0f5b2b9cdd16": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "1795a4fa4b65": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "ff125a71e996": {
+    "verdict": "true",
+    "reason": "A booking is charged the amount the body names, checked only to be present."
+  },
+  "b811b1029d52": {
+    "verdict": "true",
+    "reason": "Product prices from the body become the unit amounts."
+  },
+  "67c9a61a5ead": {
+    "verdict": "true",
+    "reason": "A taxi booking is charged the amount the body names, checked only to be present."
+  },
+  "2b58c51a156b": {
+    "verdict": "true",
+    "reason": "The visit is charged the price the client calculated."
+  },
+  "afa3c48f9883": {
+    "verdict": "true",
+    "reason": "The total is the sum of item amounts from the body."
+  },
+  "685b0444291c": {
+    "verdict": "true",
+    "reason": "Ticket prices from the body are summed into the PayPal order."
+  },
+  "e6e0c2e52b58": {
+    "verdict": "debatable",
+    "reason": "The total is capped by an approval token, but the token also arrives in the request and is not verified here; the caller is an agent."
+  },
+  "a6dbd270ce83": {
+    "verdict": "true",
+    "reason": "A subscription package is charged the price the body names."
+  },
+  "5dac0b1218b6": {
+    "verdict": "true",
+    "reason": "Item prices from the body become the unit amounts."
+  },
+  "b73c213eb76b": {
+    "verdict": "true",
+    "reason": "Item prices from the body become the unit amounts."
+  },
+  "be03427dcd8c": {
+    "verdict": "true",
+    "reason": "The amount, or else the sum of item prices, comes from the body; the schema checks only types."
+  },
+  "fc62c1fb61eb": {
+    "verdict": "true",
+    "reason": "A program or bundle object sent by the client gives its own price."
+  },
+  "5eb06f30d1f0": {
+    "verdict": "true",
+    "reason": "A program or bundle object sent by the client gives its own price."
+  },
+  "9e68aa6cce25": {
+    "verdict": "true",
+    "reason": "A program or bundle object sent by the client gives its own price."
+  },
+  "4accbcd82e54": {
+    "verdict": "true",
+    "reason": "A program or bundle object sent by the client gives its own price."
+  },
+  "bd5a0c151f3c": {
+    "verdict": "true",
+    "reason": "The server action takes item unit prices from its input; the schema checks only types."
+  },
+  "17db95a45cba": {
+    "verdict": "true",
+    "reason": "The order total comes from the body and the order is never read for it."
+  },
+  "c6713cbc8a95": {
+    "verdict": "true",
+    "reason": "Product prices from the body become the unit amounts."
+  },
+  "c2184ce452c9": {
+    "verdict": "true",
+    "reason": "Product prices from the body become the unit amounts."
+  },
+  "fdf0740d79c7": {
+    "verdict": "true",
+    "reason": "An order is paid with the amount the body names, checked only to be present."
+  },
+  "a1f165da5cc3": {
+    "verdict": "true",
+    "reason": "An order is paid with the amount the body names, checked only to be present."
+  },
+  "92f8eb9f06ab": {
+    "verdict": "true",
+    "reason": "Line totals from the body become the unit amounts."
+  },
+  "007913db7cd6": {
+    "verdict": "true",
+    "reason": "Item prices from the body become the unit amounts."
+  },
+  "6c812b12fa94": {
+    "verdict": "true",
+    "reason": "A booking payment sheet charges the total the body names."
+  },
+  "2c2af9769a2a": {
+    "verdict": "true",
+    "reason": "Item prices from the body become the unit amounts."
+  },
+  "13f6d74fa2f5": {
+    "verdict": "true",
+    "reason": "A plan is charged the unit price the body names."
+  },
+  "219289fa36c5": {
+    "verdict": "debatable",
+    "reason": "A point of sale route with no sign-in check charges item prices from the body; the intended caller is the cashier terminal."
+  },
+  "927970124ca8": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "74513100a6c5": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "a7155c23252f": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "96f9fcc7cda9": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "6a85744aaa5f": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "efff7c928ab7": {
+    "verdict": "true",
+    "reason": "Item amounts from the body become the unit amounts."
+  },
+  "98a5bade51cc": {
+    "verdict": "true",
+    "reason": "Item prices from the body become the unit amounts."
+  },
+  "fbc6b1a5a6b5": {
+    "verdict": "true",
+    "reason": "The preference takes its price from the body."
+  },
+  "5aab7d6a2a48": {
+    "verdict": "true",
+    "reason": "The PayPal order takes its amount from the body price."
+  },
+  "8778b1857531": {
+    "verdict": "true",
+    "reason": "The plan object sent by the client gives its own price."
+  },
+  "e2eceb330345": {
+    "verdict": "true",
+    "reason": "Cart item prices from the body become the unit amounts."
+  },
+  "c1b8d9bd68ce": {
+    "verdict": "true",
+    "reason": "The cart from the body gives the prices of the PayPal order."
+  },
+  "2d5c7593442d": {
+    "verdict": "true",
+    "reason": "Cart product prices from the body become the unit prices."
+  },
+  "ccb339e0f3b4": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "ae2d9174cf23": {
+    "verdict": "true",
+    "reason": "The preference takes its unit price from the body."
+  },
+  "0ac3c8e70761": {
+    "verdict": "true",
+    "reason": "A reservation is charged the total the body names, checked only to be present."
+  },
+  "70fc4bc2092f": {
+    "verdict": "true",
+    "reason": "A reservation is charged a total from the query string."
+  },
+  "c6737960a82d": {
+    "verdict": "true",
+    "reason": "A consultation is charged the amount the body names, checked only against a constant minimum."
+  },
+  "07971ec47512": {
+    "verdict": "true",
+    "reason": "A list of items is paid with the amount the body names, checked only against a constant minimum."
+  },
+  "368258bdf337": {
+    "verdict": "true",
+    "reason": "A list of items is paid with the amount the body names, checked only against a constant minimum."
+  },
+  "e40c9d72f24f": {
+    "verdict": "true",
+    "reason": "Items are paid with the amount the body names, checked only to be positive."
+  },
+  "577fe3966d4d": {
+    "verdict": "true",
+    "reason": "The PayPal order takes its total from the body."
+  },
+  "31b1dbf3c119": {
+    "verdict": "true",
+    "reason": "Unit prices and the shipping cost come from the preference the client sends."
+  },
+  "1f29cc03b6a6": {
+    "verdict": "true",
+    "reason": "Unit prices and the shipping cost come from the preference the client sends."
+  }
+}

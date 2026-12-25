@@ -15,6 +15,7 @@ import { fanOutReport } from './typed/fan-out-views.mts';
 import { springViews } from '../../spring/view/spring-view.mts';
 import { reactiveFindingsOf } from './reactive/reactive-fan-out.mts';
 import { projectIndex, remoteWork } from './reach.mts';
+import { statedShort } from './typed/short-lists.mts';
 import { collectionLabel, isFixed, siteOf, starterOf, waitsInside } from './sites.mts';
 import { target, workText } from './work-text.mts';
 
@@ -35,7 +36,7 @@ function startedTasks(project: ProjectIndex, view: SpringView): Task[] {
 
 type SiteTasks = { site: Frame; tasks: [Task, ...Task[]] };
 
-function sitesOf(view: SpringView, tasks: Task[]): SiteTasks[] {
+function sitesOf(project: ProjectIndex, view: SpringView, tasks: Task[]): SiteTasks[] {
   const bySite = new Map<Frame, [Task, ...Task[]]>();
   for (const task of tasks) {
     const site = siteOf(view, task.scope);
@@ -46,13 +47,20 @@ function sitesOf(view: SpringView, tasks: Task[]): SiteTasks[] {
   }
   const started = new Set(tasks.map(({ scope }) => scope.id));
   return [...bySite]
-    .filter(([site]) => !(isFixed(view, site) || waitsInside(view, site, started)))
+    .filter(
+      ([site]) =>
+        !(
+          isFixed(view, site) ||
+          statedShort(project, view, site) ||
+          waitsInside(view, site, started)
+        ),
+    )
     .map(([site, siteTasks]) => ({ site, tasks: siteTasks }));
 }
 
 function findingsOf(project: ProjectIndex, view: SpringView): FanOutReport[] {
   const nextOccurrence = occurrenceCounter();
-  return sitesOf(view, startedTasks(project, view))
+  return sitesOf(project, view, startedTasks(project, view))
     .toSorted((left, right) => left.site.line - right.site.line)
     .map(({ site, tasks: [first, ...rest] }) => {
       const collection = collectionLabel(site);
