@@ -125,11 +125,15 @@ function readsPages(context: Context, callback: FunctionNode): boolean {
     });
 }
 
-function givesOn(context: Context, callback: FunctionNode, call: TSESTree.CallExpression): boolean {
+function givesSomethingElse(
+  context: Context,
+  callback: FunctionNode,
+  call: TSESTree.CallExpression,
+): boolean {
   return (
-    !OTHER_RESULTS.has(callName(call)) &&
-    !call.arguments.slice(1).some((other) => isFunctionValue(context, other)) &&
-    !readsPages(context, callback)
+    OTHER_RESULTS.has(callName(call)) ||
+    call.arguments.slice(1).some((other) => isFunctionValue(context, other)) ||
+    readsPages(context, callback)
   );
 }
 
@@ -141,7 +145,7 @@ export function carrierCall(
   const holder = callback?.parent;
   const isTried = holder?.type === AST_NODE_TYPES.Property && staticKey(holder) === 'try';
   const call = calledWith(isTried ? holder.parent : callback);
-  return callback && call && givesOn(context, callback, call) ? call : undefined;
+  return callback && call && !givesSomethingElse(context, callback, call) ? call : undefined;
 }
 
 export function calledName(node: MaybeNode): string | undefined {

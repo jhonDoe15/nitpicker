@@ -34,7 +34,7 @@ typescriptRuleTester().run('no-unordered-query: rows that a callback or generato
       `const rows = await run(({ cursor = 1 }) => db.select().from(jobs).where(eq(jobs.at, cursor)).limit(1)); return rows.length;`,
     ),
     waits(
-      `const rows = await run((on) => db.select().from(jobs).where(sql\`${'${jobs.on}'} = ${'${on}'} and ${'${jobs.at}'} <> ${'${on}'} and data ->> ${'${on}'} = 1\`).limit(1)); return rows.length;`,
+      `const rows = await run((on) => db.select().from(jobs).where(sql\`\${jobs.on} = \${on} and \${jobs.at} <> \${on} and data ->> \${on} = 1\`).limit(1)); return rows.length;`,
     ),
     yields(`const rows = yield* ${JOBS}.limit(1); return rows.length > 0;`),
     yields(`const row = yield* ${JOBS}.limit(1).get(); if (row === undefined) return n;`),
