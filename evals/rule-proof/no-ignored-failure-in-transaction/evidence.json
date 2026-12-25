@@ -74,7 +74,7 @@
           "rule": "no-ignored-failure-in-transaction",
           "file": "src/modules/part/service/crud.rs",
           "line": 159,
-          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_create_parts` (line 389 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 151 of `src/modules/part/service/crud.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_create_parts` (line 389 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 154 of `src/modules/part/service/crud.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
           "verdict": "other"
         }
       ],
