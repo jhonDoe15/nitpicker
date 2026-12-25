@@ -109,6 +109,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.stalePropCopy, [STRUCTURE_TOOL]],
   [RULE_IDS.lossyJsonType, [STRUCTURE_TOOL]],
   [RULE_IDS.rescannedStreamText, [STRUCTURE_TOOL]],
+  [RULE_IDS.unchangedSearchInLoop, [STRUCTURE_TOOL]],
   [RULE_IDS.skippedRequestValidation, [STRUCTURE_TOOL]],
   [RULE_IDS.overwrittenOptionalSpread, [STRUCTURE_TOOL]],
   [RULE_IDS.overwrittenMerge, [STRUCTURE_TOOL]],
