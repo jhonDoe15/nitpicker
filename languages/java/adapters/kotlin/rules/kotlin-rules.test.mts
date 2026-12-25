@@ -11,7 +11,6 @@ import type { RuleFinding } from './test-support/kotlin-finding-views.mts';
 import type { KotlinRuleCase } from './test-support/kotlin-guard-cases.mts';
 import {
   compilerWarningRule,
-  DISABLED_DETEKT_RULES,
   isBannedSuppression,
   isUnusedCodeSuppression,
   ONE_WAY_RULE_IDS,
@@ -27,6 +26,8 @@ import { expectedMessage, kotlinRuleCases } from './test-support/kotlin-rule-cas
 import { fileURLToPath } from 'node:url';
 import { repeatedStringLiterals } from '../scan/literals/repeated-strings.mts';
 import { scanKotlinSource } from '../scan/typed/typed-scan.mts';
+
+const DISABLED_DETEKT_RULES = ['detekt.complexity.StringLiteralDuplication'];
 
 type Section = Record<string, string | undefined>;
 type Ruleset = { settings: Section; rules: Record<string, Section> };

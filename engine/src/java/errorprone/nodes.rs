@@ -43,11 +43,6 @@ pub fn position(node: Node) -> usize {
     }
 }
 
-/// Whether the node is an anonymous class body or a class declaration of kind class.
-pub fn is_plain_class(node: Node) -> bool {
-    node.kind() == "class_declaration" || (node.kind() == "object_creation_expression" && token(node, "class_body").is_some())
-}
-
 /// Whether an identifier node is a name read or written as an expression: not a declaration, a field or method name after
 /// a dot, a label or a part of a qualified name.
 pub fn is_variable_use(node: Node) -> bool {

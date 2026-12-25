@@ -186,7 +186,7 @@ impl Held {
         .filter(|member| member.kind == crate::context::MemberKind::Method)
         .map(|member| member.shape)
         .collect();
-    use Shape::{Accessor, Body, Factory, PassThrough};
+    use Shape::{Accessor, Body, Factory};
     let expected =
         [Accessor, Accessor, Accessor, Accessor, Factory, Factory, Accessor, Body, Body, Body];
     assert_eq!(shapes, expected);

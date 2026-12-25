@@ -3,7 +3,7 @@ use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
 use super::hierarchy::{annotation_names, declared_method, super_methods};
-use crate::engine::source::{children, parent, walk};
+use crate::engine::source::{parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readPinnedTools } from '../../../catalog/java-build.mts';
 import { toolDependencies } from '../../../maven/maven-tools.mts';
-import { errorProneChecks, documentedChecks } from './checks-docs.mts';
+import { errorProneChecks } from './checks-docs.mts';
 import { checksOf, type ErrorProneChecks } from './checks-shape.mts';
+import { documentedChecks } from './test-support/documented-checks.mts';
 
 const CHECKS = errorProneChecks();
 

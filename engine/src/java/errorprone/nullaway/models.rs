@@ -167,9 +167,6 @@ pub const NONNULL_RETURNS: &[Model] = &[
     ("android.support.design.widget.TextInputLayout", "getEditText", "", 0),
 ];
 
-pub const CAST_TO_NONNULL_METHODS: &[Model] = &[
-];
-
 pub const EXPLICITLY_NULLABLE_PARAMETERS: &[Model] = &[
     ("android.app.Service", "onStartCommand", "android.content.Intent,int,int", 0),
     ("android.view.GestureDetector.OnGestureListener", "onScroll", "android.view.MotionEvent,android.view.MotionEvent,float,float", 0),

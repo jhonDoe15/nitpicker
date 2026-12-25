@@ -24,7 +24,6 @@ pub struct Plugin {
     pub production: Vec<String>,
     pub project: Option<Vec<String>>,
     pub package_json_path: Option<String>,
-    pub root_only: bool,
     pub resolve_config: bool,
     pub resolve_from_ast: bool,
     pub resolve: bool,
