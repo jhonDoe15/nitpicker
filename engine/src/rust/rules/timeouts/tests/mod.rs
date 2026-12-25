@@ -1,3 +1,5 @@
+mod callers;
+mod covered;
 mod reported;
 mod silent;
 
@@ -12,6 +14,14 @@ const ALL: &str = "reqwest = \"0.12\"\nureq = \"3\"\ntokio = \"1\"\ntonic = \"0.
 fn found(name: &str, dependencies: &str, sources: &[(&str, &str)]) -> Vec<usize> {
     let rule = ClientWithoutTimeout::default();
     run(&rule, &format!("limits-{name}"), dependencies, sources).into_iter().map(|(_, line)| line).collect()
+}
+
+fn quiet(name: &str, source: &str) {
+    assert_eq!(found(name, ALL, &[("src/lib.rs", source)]), Vec::<usize>::new(), "{source}");
+}
+
+fn expect(name: &str, source: &str, lines: &[usize]) {
+    assert_eq!(found(name, ALL, &[("src/lib.rs", source)]), lines, "{source}");
 }
 
 fn lines(rule: &dyn FileRule, name: &str, dependencies: &str, source: &str) -> Vec<usize> {

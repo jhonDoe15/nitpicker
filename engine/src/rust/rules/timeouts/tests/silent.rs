@@ -1,8 +1,4 @@
-use super::{ALL, found};
-
-fn quiet(name: &str, source: &str) {
-    assert_eq!(found(name, ALL, &[("src/lib.rs", source)]), Vec::<usize>::new(), "{source}");
-}
+use super::{ALL, found, quiet};
 
 #[test]
 fn a_limit_around_the_future() {
@@ -158,6 +154,8 @@ fn many_variables_in_a_row_are_followed_quickly() {
 fn an_old_reqwest_that_gives_up_by_itself() {
     let source = "fn f() { reqwest::get(U); reqwest::Client::new(); }\n";
     assert_eq!(found("reqwest-09", "reqwest = \"0.9\"\n", &[("src/lib.rs", source)]), Vec::<usize>::new());
+    assert_eq!(found("reqwest-08", "reqwest = \"0.8\"\n", &[("src/lib.rs", source)]), Vec::<usize>::new());
+    assert_eq!(found("reqwest-07", "reqwest = \"0.7\"\n", &[("src/lib.rs", source)]), vec![1, 1]);
     assert_eq!(found("reqwest-010", "reqwest = \"0.10\"\n", &[("src/lib.rs", source)]), vec![1, 1]);
 }
 

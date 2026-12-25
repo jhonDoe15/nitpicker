@@ -33,16 +33,19 @@ HTTP requests are not reported: a batch endpoint does not show in the code.
 asks whether something limits the wait.
 
 - **What limits it** (`limits.rs`): a `timeout` method on the client, its builder, its request or its endpoint; a
-  function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep; a
-  `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
+  function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep, also
+  a pinned one made before it; a `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
 - **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function. A limit
-  around an awaited value covers what comes after it, so it does not count for the request before.
+  around an awaited value covers what comes after it, so it does not count for the request before. Backwards, what a
+  limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push` and `extend`
+  calls that fill a collection. Of a `select!` only the futures of the branches are covered, not the code they run after.
 - **A client that is sent from in its function** needs its limit there. One that leaves the function, or an endpoint
   that connects, is accepted when the file limits any request, unless that limit is on another client built in the
   file, or in test code.
-- **A function that runs under a limit.** Findings wait until every file is read. One is dropped when its function is
-  called under a time limit, directly or through other project functions. Names are compared, so a name that two
-  functions have is not followed.
+- **A function that runs under a limit** (`callers.rs`). Findings wait until every file is read. One is dropped when
+  every call of its function outside tests is under a time limit, or in a function for which that holds. A function given
+  by name (`urls.iter().map(load)`) counts as called there. A call goes to every function it may run: a method call to
+  methods, `Type::name(..)` to that type, and with the same number of arguments; the same file or the named module first.
 - A file with no time limit at all reports each client where it is built, without these questions.
 - `Endpoint::connect_with_connector` and HTTP/2 keep-alive pings are accepted, as is code for a browser
   (`cfg(target_arch = "wasm32")`).

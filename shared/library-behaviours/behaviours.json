@@ -74,10 +74,10 @@
   "reqwest/async-client-without-timeout": {
     "ecosystem": "cargo",
     "library": "reqwest",
-    "versions": ">=0.10.0",
-    "behaviour": "reqwest::Client and reqwest::get are async and wait for an answer without a time limit",
-    "otherwise": "up to 0.9 they block and give up after 30 seconds",
-    "source": "client.rs and lib.rs of 0.9.24, 0.10.10, 0.11.27, 0.12.24 and 0.13.1",
+    "versions": "<0.8.0 || >=0.10.0",
+    "behaviour": "reqwest::Client and reqwest::get wait for an answer without a time limit",
+    "otherwise": "in 0.8 and 0.9 they block and give up after 30 seconds",
+    "source": "client.rs and lib.rs of 0.5.2, 0.7.3, 0.8.0, 0.9.24, 0.10.10, 0.11.27, 0.12.24 and 0.13.1",
     "rules": ["rust-rules/no-http-client-without-timeout"]
   },
   "sqlx/failed-transaction-commits": {
