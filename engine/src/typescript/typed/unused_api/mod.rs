@@ -4,6 +4,7 @@
 //! side turns it into findings.
 mod imports;
 mod paths;
+mod placement;
 mod reads;
 mod references;
 mod resolve;

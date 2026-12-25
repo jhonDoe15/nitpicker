@@ -1,6 +1,7 @@
 //! Which props a component may read, judged from its own tree, and which props other code reads from a rendered
 //! element (`child.props.title`). A prop that neither reads is dropped by the component.
 use super::Analysis;
+use super::imports::symbols_ahead;
 use super::resolve::{referenced_symbol, target_of_symbol};
 use super::sites::Elements;
 use super::syntax::{callee_name, is_wrapper_call, literal_key_name, text, unwrap_expression};
@@ -233,21 +234,32 @@ pub fn props_read(table: &NodeTable, function: u32) -> Reads {
     reads
 }
 
-/// Adds what a file reads of elements and of the types of components.
-pub fn note_outside_reads(analysis: &mut Analysis, path: &str, table: &NodeTable, nodes: &[u32]) -> Result<(), String> {
+/// Adds what the code of a file reads of the elements it is given.
+pub fn note_element_reads(analysis: &mut Analysis, table: &NodeTable, nodes: &[u32]) {
     for node in nodes.iter().copied() {
         if let Some(reads) = element_reads(table, node) {
             analysis.registry.outside.elements.note(table, node, reads);
         }
     }
-    for query in
-        (ROOT..table.count()).filter(|node| table.kind(*node) == K::TYPE_QUERY && !in_documentation(table, *node))
-    {
-        let named = table.child(query, "exprName").and_then(|name| {
-            if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) }
-        });
-        let Some(named) = named else { continue };
-        let symbol = referenced_symbol(analysis, path, table, named)?;
+}
+
+/// Adds the targets whose type a file takes, among the names that `may_be_target` lets through.
+pub fn note_typed_targets(
+    analysis: &mut Analysis,
+    path: &str,
+    table: &NodeTable,
+    may_be_target: impl Fn(u32) -> bool,
+) -> Result<(), String> {
+    let queries =
+        (ROOT..table.count()).filter(|node| table.kind(*node) == K::TYPE_QUERY && !in_documentation(table, *node));
+    let named: Vec<u32> = queries
+        .filter_map(|query| table.child(query, "exprName"))
+        .filter(|name| may_be_target(*name))
+        .filter_map(|name| if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) })
+        .collect();
+    symbols_ahead(analysis, path, table, &named);
+    for name in named {
+        let symbol = referenced_symbol(analysis, path, table, name)?;
         let target = target_of_symbol(analysis, symbol.as_deref());
         analysis.registry.outside.typed.extend(target);
     }

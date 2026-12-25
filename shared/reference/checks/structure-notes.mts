@@ -2,7 +2,7 @@ import type { RuleNote } from '../typed/entry-types.mts';
 
 export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'unused-prop': [
-    'A prop the project declares that no caller passes (a spread of a non-literal passes all), or that callers pass and the component never reads.',
+    'A prop the project declares that no caller passes (a spread of a non-literal passes all), or that callers pass and the component never reads (report-only).',
     'An option or prop nobody sets is dead surface that every reader has to understand, and a prop nobody reads makes callers believe it does something.',
     'Remove the prop, or pass it from a real caller and use it.',
   ],

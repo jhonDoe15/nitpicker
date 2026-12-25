@@ -1,5 +1,6 @@
 //! Where elements of a component are written: a parent that reads the props of its children may read a prop that the
 //! component itself does not.
+use super::placement::{Placement, is_component_name, placement_of};
 use super::reads::Reads;
 use super::syntax::{callee_name, is_wrapper_call, text, unwrap_expression};
 use crate::typescript::types::nodes::NodeTable;
@@ -12,8 +13,7 @@ const TRANSPARENT: [&str; 5] = ["Fragment", "Profiler", "Provider", "StrictMode"
 struct Site {
     /// The elements around this one, the nearest first, by the last part of their tag.
     around: Vec<String>,
-    /// An element that a variable, a list or an object holds, which may end up in any parent.
-    held: bool,
+    placement: Placement,
     /// The props whose value is written as a literal or as a constant (`EXIT_DELAY`), as a marker for a parent is.
     fixed: HashSet<String>,
 }
@@ -29,20 +29,22 @@ pub struct Elements {
     sites: HashMap<usize, Vec<Site>>,
 }
 
-fn is_component_name(name: &str) -> bool {
-    name.starts_with(|first: char| first.is_ascii_uppercase())
-}
-
 fn is_constant_name(name: &str) -> bool {
     name.starts_with(|first: char| first.is_ascii_uppercase())
         && !name.contains(|found: char| found.is_ascii_lowercase())
 }
 
-fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
-    let Some(value) = table.child(attribute, "initializer") else { return true };
-    let written = if table.kind(value) == K::JSX_EXPRESSION { table.child(value, "expression") } else { Some(value) };
-    written.map(|written| unwrap_expression(table, written)).is_some_and(|written| match table.kind(written) {
-        K::IDENTIFIER => is_constant_name(&text(table, written)),
+fn is_fixed_value(table: &NodeTable, value: u32) -> bool {
+    match table.kind(value) {
+        K::IDENTIFIER => is_constant_name(&text(table, value)),
+        K::PROPERTY_ACCESS_EXPRESSION => {
+            [table.child(value, "expression"), table.child(value, "name")].into_iter().all(|part| {
+                part.is_some_and(|part| table.kind(part) == K::IDENTIFIER && is_component_name(&text(table, part)))
+            })
+        }
+        K::PREFIX_UNARY_EXPRESSION => {
+            table.child(value, "operand").is_some_and(|operand| table.kind(operand) == K::NUMERIC_LITERAL)
+        }
         kind => matches!(
             kind,
             K::STRING_LITERAL
@@ -51,7 +53,13 @@ fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
                 | K::FALSE_KEYWORD
                 | K::NO_SUBSTITUTION_TEMPLATE_LITERAL
         ),
-    })
+    }
+}
+
+fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
+    let Some(value) = table.child(attribute, "initializer") else { return true };
+    let written = if table.kind(value) == K::JSX_EXPRESSION { table.child(value, "expression") } else { Some(value) };
+    written.map(|written| unwrap_expression(table, written)).is_some_and(|written| is_fixed_value(table, written))
 }
 
 fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
@@ -67,29 +75,17 @@ fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
 }
 
 fn site_of(table: &NodeTable, element: u32) -> Site {
-    let (mut around, mut held, mut nested) = (Vec::new(), false, false);
-    for outer in std::iter::successors(table.parent(element), |node| table.parent(*node)) {
-        let tag = match table.kind(outer) {
-            K::JSX_ELEMENT => table.child(outer, "openingElement").filter(|opening| *opening != element),
-            K::JSX_SELF_CLOSING_ELEMENT | K::JSX_OPENING_ELEMENT => Some(outer),
-            K::VARIABLE_DECLARATION | K::ARRAY_LITERAL_EXPRESSION | K::PROPERTY_ASSIGNMENT => {
-                held |= !nested;
-                None
-            }
-            K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION | K::FUNCTION_DECLARATION | K::METHOD_DECLARATION => {
-                nested = true;
-                None
-            }
-            _ => None,
-        };
-        if let Some(name) =
-            tag.and_then(|opening| table.child(opening, "tagName")).and_then(|name| callee_name(table, name))
-        {
-            nested = true;
-            around.push(name);
-        }
-    }
-    Site { around, held, fixed: fixed_of(table, element) }
+    let outer = std::iter::successors(table.parent(element), |node| table.parent(*node));
+    let tags = outer.filter_map(|outer| match table.kind(outer) {
+        K::JSX_ELEMENT => table.child(outer, "openingElement").filter(|opening| *opening != element),
+        K::JSX_SELF_CLOSING_ELEMENT | K::JSX_OPENING_ELEMENT => Some(outer),
+        _ => None,
+    });
+    let around = tags
+        .filter_map(|opening| table.child(opening, "tagName"))
+        .filter_map(|name| callee_name(table, name))
+        .collect();
+    Site { around, placement: placement_of(table, element), fixed: fixed_of(table, element) }
 }
 
 /// The components whose code `node` is part of.
@@ -129,7 +125,11 @@ impl Elements {
 
     /// An element made by a call, which any parent may be given.
     pub fn place_made(&mut self, target: usize) {
-        self.sites.entry(target).or_default().push(Site { around: Vec::new(), held: true, fixed: HashSet::new() });
+        self.sites.entry(target).or_default().push(Site {
+            around: Vec::new(),
+            placement: Placement::Held,
+            fixed: HashSet::new(),
+        });
     }
 
     /// Whether code around the component `target` may read its prop. `known` are the components of the project.
@@ -139,8 +139,9 @@ impl Elements {
         self.named.names(prop)
             || sites.iter().any(|site| {
                 let parent = site.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()));
-                let by_library = parent.is_some_and(|tag| is_component_name(tag) && !known.contains(tag));
-                (site.held && reads_all)
+                let by_library = site.placement == Placement::Held
+                    || parent.is_some_and(|tag| is_component_name(tag) && !known.contains(tag));
+                (site.placement != Placement::Rendered && reads_all)
                     || (by_library && site.fixed.contains(prop))
                     || site
                         .around

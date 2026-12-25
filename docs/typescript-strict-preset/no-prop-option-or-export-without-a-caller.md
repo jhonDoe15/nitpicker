@@ -20,13 +20,31 @@ from a real caller) and the `exceptions` entry that lifts it.
   callers are found through imports, aliases, namespaces and barrels. A component that nothing
   renders is not judged.
   The same rule reports the opposite (report-only): a prop that callers pass and that the component never
-  reads, neither in its signature nor in its body. It is silent when the component hands its props on whole
-  (`{...props}`, `{...rest}`, `fn(props)`, a computed key), also through variables; when other code
-  reads the prop from the element, by name (`child.props.tone`) anywhere or as a whole for the components placed
-  under that reader; when a literal or a constant (`EXIT_DELAY`) is given to a component inside a library component, which may read
-  it (`<Presence><Backdrop position="absolute" /></Presence>`); when the module has a variant for another
-  platform (`Button.ios.tsx`), also when only a module that exports the component has one; in a published package;
-  and for `children`, `key` and `ref`.
+  reads, neither in its signature nor in its body. It is silent when:
+  - the component hands its props on whole (`{...props}`, `{...rest}`, `fn(props)`, a computed key), also
+    through variables (up to 20 of them), or uses `arguments`;
+  - the component renders nothing (an empty body, `null` or only a `throw`), which makes it a placeholder or a
+    marker for its parent;
+  - `memo(Part, areEqual)` compares its props, or another type is made of the component
+    (`ComponentProps<typeof Part>`);
+  - several members of a union type declare the prop;
+  - other code reads the prop from the element: by name (`child.props.tone`) anywhere, or as a whole
+    (`{...child.props}`) for the components placed under that reader. For the second, an element that is not
+    rendered where it is written also counts, because it may end up under the reader: one that a variable, a list,
+    an object, a call or a function other than a component holds or gives back;
+  - a library component may read it as a marker: a literal, a constant (`EXIT_DELAY`) or an enum member is given
+    to a component inside a library component (`<Presence><Backdrop position="absolute" /></Presence>`), or to an
+    element that a variable, a list, an object or a call holds;
+  - the module, or a module that exports the component by name, has a second file of the same name, with another
+    extension or a platform suffix (`Button.ios.tsx`, `Button.client.tsx`);
+  - the package is published, or the prop is `children`, `key` or `ref`.
+
+  Two limits: a reader is not seen when another component stands between it and the element
+  (`Wrap` renders `<Box>{children}</Box>`), and a value worked out at run time below a library component is
+  reported, although that component may read it. The check needs the engine: where the engine hands the
+  program back (a glob it cannot read in `import.meta.glob`, a config outside the project root), TypeScript's
+  own compiler judges the other checks of this page and unread props are not reported.
+
 - **Unused options** (`unused-option`). A property of the options parameter of an exported function
   that no call sets. The parameter is the one named `options`, `opts`, `config`, `settings`,
   `params`, `args`, typed `...Options`, `...Opts`, `...Config` or `...Settings`, or destructured in

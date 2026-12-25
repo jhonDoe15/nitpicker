@@ -148,7 +148,7 @@ export function Part({ text, tone }: PartProps) { return <b>{text}</b>; }
 
   it('is left alone for children and key', () => {
     const part = `import type { ReactNode } from 'react';
-type PartProps = { text: string; children?: ReactNode };
+type PartProps = { text: string; key?: string; children?: ReactNode };
 export function Part({ text }: PartProps) { return <b>{text}</b>; }
 `;
 

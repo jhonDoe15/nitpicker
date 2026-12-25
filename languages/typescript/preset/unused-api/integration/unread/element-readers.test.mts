@@ -32,6 +32,12 @@ describe('a prop that the component never reads, in a project that hands on the 
   it.each([
     ['another component does it', `return <><Box><b /></Box><Plain><Part ${PAIR} /></Plain></>;`],
     ['no component is around it', `return <><Box><b /></Box><div><Part ${PAIR} /></div></>;`],
+    [
+      'a component gives it back',
+      `if (Math.random() > 1) return <Box><b /></Box>; return <Part ${PAIR} />;`,
+    ],
+    ['a component gives a list of it back', `return [1].map(() => <Part ${PAIR} />);`],
+    ['it is put into the page', `return createPortal(<Part ${PAIR} />, document.body);`],
   ])('is reported when %s', (_name, body) => {
     expect(unread(app(body, HAND_ON))).toEqual(['unused-prop src/part.tsx Part.tone']);
   });
@@ -41,6 +47,23 @@ describe('a prop that the component never reads, in a project that hands on the 
     ['a component further out does it', `return <Box><div><Part ${PAIR} /></div></Box>;`],
     ['a list gives it to that parent', `return <Box>{[1].map(() => <Part ${PAIR} />)}</Box>;`],
     ['a variable holds the element', `const part = <Part ${PAIR} />; return <Box>{part}</Box>;`],
+    ['a function makes it', `const part = () => <Part ${PAIR} />; return <Box>{part()}</Box>;`],
+    [
+      'a hook keeps it',
+      `const part = useMemo(() => { return <Part ${PAIR} />; }, []); return <Box>{part}</Box>;`,
+    ],
+    [
+      'a variable holds a mapped list of it',
+      `const all = [1].map(() => (<Part ${PAIR} />)); return <Box>{all[0]}</Box>;`,
+    ],
+    [
+      'it is pushed to a list',
+      `const all = []; all.push(<Part ${PAIR} />); return <Box>{all[0]}</Box>;`,
+    ],
+    [
+      'a variable gets it later',
+      `let part; part = Math.random() > 1 ? null : <Part ${PAIR} />; return <Box>{part}</Box>;`,
+    ],
   ])('is left alone when %s', (_name, body) => {
     expect(unread(app(body, HAND_ON))).toEqual([]);
   });
@@ -106,12 +129,25 @@ describe('a prop that the component never reads, below a component of a library'
     ).toEqual([]);
   });
 
-  it('is left alone when a constant is the marker', () => {
-    const constant = `${LIBRARY}\nconst EXIT_DELAY = 'b';`;
+  it.each(['EXIT_DELAY', 'Tone.Warm', '-1'])('is left alone when %s is the marker', (marker) => {
+    const constants = `${LIBRARY}\nconst EXIT_DELAY = 'b';\nenum Tone { Warm = 'b' }`;
 
     expect(
-      unread(app(`return <Presence><Part label="a" tone={EXIT_DELAY} /></Presence>;`, constant)),
+      unread(app(`return <Presence><Part label="a" tone={${marker}} /></Presence>;`, constants)),
     ).toEqual([]);
+  });
+
+  it.each([
+    ['a list', `const all = [<Part ${PAIR} />]; return <Presence>{all}</Presence>;`],
+    ['a call', `return show(<Part ${PAIR} />);`],
+  ])('is left alone when %s holds the element with its marker', (_name, body) => {
+    expect(unread(app(body, `${LIBRARY}\nimport { show } from 'shows';`))).toEqual([]);
+  });
+
+  it('is reported when a held element gets a value worked out for the component', () => {
+    const body = `const part = <Part ${VALUE} />; return <Presence>{part}</Presence>;`;
+
+    expect(unread(app(body, LIBRARY))).toHaveLength(1);
   });
 
   it('is reported when a value is worked out for the component', () => {
@@ -123,7 +159,7 @@ describe('a component that hands on its own props', () => {
   it.each([
     ['to an element it copies', 'cloneElement(<b />, { ...props })'],
     ['through a variable', '<b {...own} />'],
-    ['through variables that name each other', '<b title={again.tone} />'],
+    ['through a chain of variables', '<b title={again.tone} />'],
   ])('reads them all or the one it names: %s', (_name, rendered) => {
     const part = `import { cloneElement } from 'react';
 type Props = { label: string; tone: string };
