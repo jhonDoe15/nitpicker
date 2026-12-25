@@ -177,7 +177,7 @@ let $spine := function($value) {
             $results := $call/ancestor::ClassBody[1]/MethodDeclaration[@Name = $call/@MethodName]
               [FormalParameters/@Size = $call/ArgumentList/@Size]
               //ReturnStatement[ancestor::*[self::LambdaExpression or self::MethodDeclaration][1][self::MethodDeclaration]]/*[1]
-        return exists($results) and empty($steps($value)[$startsMore(.)])
+        return count($results) = 1 to 20 and empty($steps($value)[$startsMore(.)])
           and (every $result in $results satisfies $limitedHere($result)))
     }
 return //MethodCall[@MethodName = ('block', 'blockOptional', 'blockFirst', 'blockLast')][ArgumentList[@Size = 0]]

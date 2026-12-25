@@ -167,7 +167,7 @@ export function reactorBlocksWithoutTimeout(scanned: Scanned): Hit[] {
   );
   return [...code.matchAll(REACTOR_BLOCK)]
     .filter(({ index }) => isPublisher(code, index, publishers))
-    .filter(({ index }) => !publisherIsLimited(code, blockedExpression(code, index)))
+    .filter(({ index }) => !publisherIsLimited(code, blockedExpression(code, index), index))
     .map(({ index }) => ({ rule: REACTOR_BLOCK_WITHOUT_TIMEOUT, offset: index }));
 }
 

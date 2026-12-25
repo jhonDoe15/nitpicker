@@ -82,27 +82,81 @@ let $chain := function($node) {
         or self::LambdaExpression][1]
     },
     $class := function($node) { $node/ancestor::ClassBody[last()] },
+    $ownMethods := function($call) {
+      $class($call)//MethodDeclaration[@Name = $call/@MethodName][FormalParameters/@Size = $call/ArgumentList/@Size]
+    },
+    $live := function($value) {
+      let $name := $target($value),
+          $body := $executable($value),
+          $local := $body//LocalVariableDeclaration/VariableDeclarator/VariableId[@Name = $name],
+          $statement := $value/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration][1],
+          $next := $statement/following-sibling::ExpressionStatement
+            [AssignmentExpression/*[1][self::VariableAccess[@Name = $name]]][1],
+          $repeated := empty($next) and exists($value/ancestor::*[self::ForStatement or self::ForeachStatement
+            or self::WhileStatement or self::DoStatement][ancestor::* intersect $body])
+      return if ($name = '') then () else if (empty($local)) then $uses($value) else
+        $body//VariableAccess[@Name = $name][not(parent::AssignmentExpression and empty(preceding-sibling::*))]
+          [$repeated or . >> $value]
+          [empty($next) or . << $next or exists(ancestor::ExpressionStatement intersect $next)]
+    },
     $waited := function($call) {
       ($call, $end($call)[empty($chain($call)[@MethodName = ('join', 'get')])]/parent::ArgumentList/parent::MethodCall)
+    },
+    $open := function($call) {
+      empty($waited($call) ! $chain(.)[@MethodName = ('join', 'get', 'block')])
     },
     $limitedWait := function($call) {
       exists($waited($call) ! $chain(.)[@MethodName = ('orTimeout', 'completeOnTimeout', 'timeout')
         or @MethodName = 'get' and ArgumentList/@Size = 2])
     },
+    $handsBack := function($expression) {
+      let $outer := ($expression/parent::ArgumentList/parent::ConstructorCall, $expression)[1],
+          $whole := ($outer/parent::ConditionalExpression, $outer)[1]
+      return exists($whole/parent::ReturnStatement | $whole/parent::LambdaExpression
+        [not(parent::ArgumentList/parent::MethodCall/*[1][pmd-java:typeIs('java.util.stream.Stream')])])
+    },
     $givenBack := function($call) {
-      some $step in $waited($call)
-      satisfies exists($end($step)[parent::ReturnStatement or parent::LambdaExpression])
-        and empty($chain($step)[@MethodName = ('join', 'get', 'block')])
+      $open($call) and (some $step in $waited($call) satisfies $handsBack($end($step)))
+    },
+    $answers := function($call) {
+      let $held := if ($open($call)) then $live($end($call)) else ()
+      return ($call, $held, $held[$open(.)] ! $live($end(.)))
     },
     $answerLimited := function($call) {
-      some $answer in ($call, $uses($end($call))) satisfies $limitedWait($answer) or $givenBack($answer)
+      some $answer in $answers($call) satisfies $limitedWait($answer) or $givenBack($answer)
     },
     $requests := function($node) {
-      for $built in ($end($node), $uses($end($node)) ! $end(.))[@MethodName = 'build'] return ($built, $uses($built))
+      for $built in ($end($node), $uses($end($node)) ! $end(.))[@MethodName = 'build'] return ($built, $live($built))
+    },
+    $placeLimited := function($call) {
+      $call/@MethodName = 'sendAsync' and $answerLimited($call)
+        or $call/@MethodName = 'newBuilder' and $configured($call, 'timeout')
+    },
+    $places := function($request) {
+      $request/parent::ArgumentList/parent::MethodCall[@MethodName = ('send', 'sendAsync')
+        or @MethodName = 'newBuilder' and ArgumentList/@Size = 2]
+    },
+    $handed := function($request) {
+      $request/parent::ArgumentList/parent::MethodCall[*[1][self::ArgumentList or self::ThisExpression]]
+    },
+    $placesIn := function($call, $request) {
+      let $position := count($request/preceding-sibling::*) + 1
+      return for $method in $ownMethods($call)
+        return let $name := $method/FormalParameters/FormalParameter[$position]/VariableId/@Name
+          return $places($method//VariableAccess[@Name = $name])
+    },
+    $handedLimited := function($call, $request) {
+      every $place in $placesIn($call, $request)
+      satisfies $placeLimited($place) and ($answerLimited($call)
+        or not($place/@MethodName = 'sendAsync' and $givenBack($place)))
     },
     $onlyLimitedAnswers := function($node) {
-      let $sent := $requests($node)/parent::ArgumentList/parent::MethodCall
-      return exists($sent) and (every $call in $sent satisfies $call[@MethodName = 'sendAsync'][$answerLimited(.)])
+      let $requests := $requests($node)
+      return (exists($places($requests))
+          or (some $request in $requests satisfies $handed($request) ! exists($placesIn(., $request))))
+        and (every $place in $places($requests) satisfies $placeLimited($place))
+        and (every $request in $requests satisfies
+          (every $call in $handed($request) satisfies $handedLimited($call, $request)))
     },
     $replaced := function($node) {
       some $request in $requests($node)
@@ -115,9 +169,6 @@ let $chain := function($node) {
     $spine := function($value) {
       $value/descendant-or-self::*[not(ancestor-or-self::*[ancestor::* intersect $value]
         [self::ArgumentList or exists(preceding-sibling::*)])]
-    },
-    $ownMethods := function($call) {
-      $class($call)//MethodDeclaration[@Name = $call/@MethodName][FormalParameters/@Size = $call/ArgumentList/@Size]
     },
     $ownCall := function($value) {
       $spine($value)/self::MethodCall[*[1][self::ArgumentList or self::ThisExpression]][exists($ownMethods(.))]
@@ -159,7 +210,8 @@ let $chain := function($node) {
     $limitedBuilder := function($builder) {
       $configured($builder, 'timeout')
         or (some $call in ($end($builder), $uses($end($builder)))/parent::ArgumentList/parent::MethodCall
-          satisfies exists($ownCall($call)) and exists($ownMethods($call)//MethodCall[@MethodName = 'timeout']))
+          satisfies exists($ownCall($call)) and exists($ownMethods($call)//MethodCall[@MethodName = 'timeout']
+            [*[1][pmd-java:typeIs('java.net.http.HttpRequest$Builder')]]))
     },
     $limitedOrigin := function($origin) {
       let $helpers := $ownCall($origin) ! $ownMethods(.),
@@ -168,8 +220,8 @@ let $chain := function($node) {
             ($helpers | $called)//MethodCall[exists($requestBuilder(.))])
       return exists($builders) and (every $builder in $builders satisfies $limitedBuilder($builder))
     },
-    $limitedRequest := function($request) {
-      every $origin in $origins($origins($origins($request))) satisfies $timed($origin) or $limitedOrigin($origin)
+    $limitedRequests := function($requests) {
+      every $origin in $origins($origins($origins($requests))) satisfies $timed($origin) or $limitedOrigin($origin)
     },
     $ownClient := function($client) {
       exists($client/parent::VariableDeclarator/parent::LocalVariableDeclaration)
@@ -183,9 +235,10 @@ let $chain := function($node) {
           $direct := $chain($client)[@MethodName = ('send', 'sendAsync')],
           $calls := ($direct, $held[empty($direct)] ! $chain(.)[last()])
       return exists($calls) and (exists($direct) or $ownClient($client) and count($calls) = count($held))
-        and (every $call in $calls satisfies $call/@MethodName = ('close', 'shutdown', 'shutdownNow')
-          or $call/@MethodName = ('send', 'sendAsync') and $limitedRequest($call/ArgumentList/*[1])
-          or $call/@MethodName = 'sendAsync' and $answerLimited($call))
+        and (every $call in $calls
+          satisfies $call/@MethodName = ('close', 'shutdown', 'shutdownNow', 'send', 'sendAsync'))
+        and $limitedRequests($calls[@MethodName = 'send' or @MethodName = 'sendAsync' and not($answerLimited(.))]
+          /ArgumentList/*[1])
     }
 return (
   //MethodCall[@MethodName = 'newBuilder'][count(ArgumentList/*) <= 1]
@@ -193,7 +246,7 @@ return (
     [$requestWithoutLimit(.)]
   | //MethodCall[@MethodName = 'newHttpClient'][not(ArgumentList/*)]
     [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpClient')]]
-    [not($configured(., 'connectTimeout'))][not($sendsLimited(.))]
+    [empty((., $uses($end(.))) ! $chain(.)[@MethodName = 'connectTimeout'][ArgumentList/*])][not($sendsLimited(.))]
   | //MethodCall[@MethodName = 'newBuilder'][not(ArgumentList/*)]
     [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpClient')]]
     [$untimedBuilder(., 'connectTimeout')][not($sendsLimited($end(.)))]

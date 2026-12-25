@@ -3,10 +3,11 @@ import { closingIndex } from '../kotlin-source.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 
 const BRACKET = /[(){}]/g;
-const STEP = /\.\s*([A-Za-z_]\w*)\s*(?:<[^<>]*>\s*)?@/g;
+const STEP = /\.\s*([A-Za-z_]\w*)\s*(?:<[^<>]*>\s*)?([@#])/g;
 const OTHER_PUBLISHER = /\.\s*timeout\s*\(\s*(?:Mono|Flux)\b/;
 const EXPRESSION = String.raw`([^\n]*(?:\n[ \t]*\??\.[^\n]*)*)`;
 const EXPRESSION_BODY = new RegExp(String.raw`^\s*(?::[^=\n{]*)?=\s*${EXPRESSION}`);
+const VALUE = new RegExp(String.raw`^val\s+\w+\s*(?::[^=\n]*)?=\s*${EXPRESSION}`);
 const STARTS_MORE = new Set([
   'flatMap',
   'flatMapMany',
@@ -27,17 +28,18 @@ const STARTS_MORE = new Set([
   'delayUntil',
   'expand',
   'expandDeep',
-  'then',
   'thenMany',
   'thenEmpty',
   'and',
-  'or',
   'as',
   'transform',
   'transformDeferred',
-  'repeat',
-  'retry',
 ]);
+
+const STARTS_MORE_WITH_ARGUMENTS = new Set(['then', 'or']);
+const STARTS_MORE_WITHOUT_ARGUMENTS = new Set(['repeat', 'retry']);
+
+type Step = { name: string; bare: boolean };
 
 function topLevel(expression: string): string {
   const opens: number[] = [];
@@ -50,29 +52,40 @@ function topLevel(expression: string): string {
       opens.push(text.length);
       text += bracket;
     } else {
-      text = `${text.slice(0, opens.pop())}@`;
+      const open = opens.pop() ?? 0;
+      text = `${text.slice(0, open)}${text.slice(open + 1).trim() === '' ? '#' : '@'}`;
     }
   }
   return text + expression.slice(cursor);
 }
 
-function stepNames(expression: string): string[] {
-  return [...topLevel(expression).matchAll(STEP)].map((step) => textOf(step[1]));
+function stepsOf(expression: string): Step[] {
+  return [...topLevel(expression).matchAll(STEP)].map((step) => ({
+    name: textOf(step[1]),
+    bare: step[2] === '#',
+  }));
 }
 
-function startsMore(names: string[]): boolean {
-  return names.some((name) => STARTS_MORE.has(name));
+function startsMore(steps: Step[]): boolean {
+  return steps.some(
+    ({ name, bare }) =>
+      STARTS_MORE.has(name) ||
+      (bare ? STARTS_MORE_WITHOUT_ARGUMENTS : STARTS_MORE_WITH_ARGUMENTS).has(name),
+  );
 }
 
 function endsLimited(expression: string): boolean {
-  const names = stepNames(expression);
-  const limit = names.lastIndexOf('timeout');
-  return limit !== -1 && !startsMore(names.slice(limit)) && !OTHER_PUBLISHER.test(expression);
+  const steps = stepsOf(expression);
+  const limit = steps.findLastIndex(({ name }) => name === 'timeout');
+  return limit !== -1 && !startsMore(steps.slice(limit)) && !OTHER_PUBLISHER.test(expression);
 }
 
-function onlyGroup(code: string, pattern: string): string | undefined {
-  const matches = [...code.matchAll(new RegExp(pattern, 'g'))];
-  return matches.length === 1 ? matches[0]?.[1] : undefined;
+function latestValue(code: string, name: string): string | undefined {
+  const own = String.raw`(?<![\w$.])${escapeRegExp(name)}\s*(?::(?!:)|=(?!=))`;
+  const declared = [...code.matchAll(new RegExp(String.raw`(?:\bval\s+)?${own}`, 'g'))].at(-1);
+  return declared?.[0].startsWith('val') === true
+    ? VALUE.exec(code.slice(declared.index))?.[1]
+    : undefined;
 }
 
 function helperBody(code: string, name: string): string | undefined {
@@ -85,20 +98,18 @@ function helperBody(code: string, name: string): string | undefined {
   return EXPRESSION_BODY.exec(code.slice(close + 1))?.[1];
 }
 
-function startingValue(code: string, expression: string): string | undefined {
+function startingValue(code: string, expression: string, end: number): string | undefined {
   const [, name, call] = /^\s*([A-Za-z_]\w*)\s*(\(?)/.exec(expression) ?? [];
   if (name === undefined) {
     return undefined;
   }
-  return call === '('
-    ? helperBody(code, name)
-    : onlyGroup(code, String.raw`\bval\s+${escapeRegExp(name)}\s*(?::[^=\n]*)?=\s*${EXPRESSION}`);
+  return call === '(' ? helperBody(code, name) : latestValue(code.slice(0, end), name);
 }
 
-export function publisherIsLimited(code: string, expression: string): boolean {
-  const start = startingValue(code, expression);
+export function publisherIsLimited(code: string, expression: string, end: number): boolean {
+  const start = startingValue(code, expression, end);
   return (
     endsLimited(expression) ||
-    (start !== undefined && !startsMore(stepNames(expression)) && endsLimited(start))
+    (start !== undefined && !startsMore(stepsOf(expression)) && endsLimited(start))
   );
 }

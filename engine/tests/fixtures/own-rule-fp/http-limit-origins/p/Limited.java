@@ -81,3 +81,49 @@ class RequestsThroughHelpers {
     return http.send(request, BodyHandlers.ofString()).body();
   }
 }
+
+class AnswersOneStepLater {
+  private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
+
+  String limitOnALaterStep(URI uri) throws Exception {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    CompletableFuture<HttpResponse<String>> answer = http.sendAsync(request, BodyHandlers.ofString());
+    CompletableFuture<String> body = answer.thenApply(HttpResponse::body);
+    return body.get(5, TimeUnit.SECONDS);
+  }
+
+  CompletableFuture<HttpResponse<String>> answerInAConditional(URI uri, boolean ask) {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    return ask ? http.sendAsync(request, BodyHandlers.ofString()) : null;
+  }
+
+  String requestAlsoPrinted(URI uri) throws Exception {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    System.out.println(request);
+    return http.sendAsync(request, BodyHandlers.ofString()).get(5, TimeUnit.SECONDS).body();
+  }
+
+  CompletableFuture<Boolean> requestReadInALaterStep(URI uri) {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    return http.sendAsync(request, BodyHandlers.ofString()).thenApply(answer -> same(request, answer));
+  }
+
+  String sentByAMethodWithALimit(URI uri) throws Exception {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    return withinFiveSeconds(request);
+  }
+
+  String sentAsALimitedCopy(URI uri) throws IOException, InterruptedException {
+    HttpRequest request = HttpRequest.newBuilder(uri).build();
+    HttpRequest limited = HttpRequest.newBuilder(request, (name, value) -> true).timeout(Duration.ofSeconds(5)).build();
+    return http.send(limited, BodyHandlers.ofString()).body();
+  }
+
+  private boolean same(HttpRequest request, HttpResponse<String> answer) {
+    return request.uri().equals(answer.uri());
+  }
+
+  private String withinFiveSeconds(HttpRequest request) throws Exception {
+    return http.sendAsync(request, BodyHandlers.ofString()).get(5, TimeUnit.SECONDS).body();
+  }
+}

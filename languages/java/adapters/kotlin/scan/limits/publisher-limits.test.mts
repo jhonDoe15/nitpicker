@@ -32,6 +32,10 @@ describe('a blocking wait and the timeout of its publisher', () => {
       ].concat('        return limited.block()', '    }'),
     ],
     [
+      'before a step without another publisher',
+      ['    fun a(m: Mono<String>) = m.timeout(LIMIT).retry(3).then().block()'],
+    ],
+    [
       'inside an argument of another call',
       ['    fun a(m: Mono<String>) = println(m.timeout(LIMIT).block())'],
     ],
@@ -73,7 +77,7 @@ describe('a blocking wait and the timeout of its publisher', () => {
     expect(lines(body)).toEqual([FIRST]);
   });
 
-  it('does not pick between two values of one name', () => {
+  it('reads the latest of two values of one name', () => {
     expect(
       lines(
         '    fun a(m: Mono<String>) { val one: Mono<String> = m.timeout(LIMIT) }',
@@ -81,6 +85,22 @@ describe('a blocking wait and the timeout of its publisher', () => {
         '        one.block() }',
       ),
     ).toEqual([FIRST + 2]);
+  });
+
+  it('does not take a parameter for a value of the same name', () => {
+    expect(
+      lines(
+        '    fun a(x: Mono<String>) { val m: Mono<String> = x.timeout(LIMIT); m.block() }',
+        '    fun b(m: Mono<String>) = m.block()',
+      ),
+    ).toEqual([FIRST + 1]);
+  });
+
+  it('reports a limit before an endless retry or another publisher', () => {
+    expect(lines('    fun a(m: Mono<String>) = m.timeout(LIMIT).retry().block()')).toEqual([FIRST]);
+    expect(lines('    fun a(m: Mono<String>) = m.timeout(LIMIT).then(b()).block()')).toEqual([
+      FIRST,
+    ]);
   });
 
   it('answers quickly for a chain of 200 calls', () => {

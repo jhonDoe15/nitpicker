@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-/// Far above the half second a debug build needs, and far below what following every path would take.
-const LIMIT: Duration = Duration::from_secs(10);
+/// Above the half second a debug build needs on a busy machine, and far below what following every path would take.
+const LIMIT: Duration = Duration::from_secs(5);
 
 const HTTP: &str = "HttpWithoutTimeout";
 const BLOCK: &str = "ReactorBlockWithoutTimeout";
@@ -69,11 +69,13 @@ fn http_class(members: &str) -> String {
 }
 
 /// The limit is found through a variable, a parameter of a private method, a helper of the class and a publisher made
-/// from the answer. One open request among them keeps the client reported.
+/// from the answer. One open request among them keeps the client reported, and
+/// a result kept after an open wait is not an answer handed back.
 #[test]
 fn a_limit_is_followed_to_the_request_that_is_sent() {
     let open = ["Open.java:12", "Open.java:19", "Open.java:31", "Open.java:36", "Open.java:42", "Open.java:42"];
-    assert_eq!(in_fixture(HTTP, "http-limit-origins"), open);
+    let kept = ["Kept.java:15", "Kept.java:21", "Kept.java:26", "Kept.java:33", "Kept.java:43"];
+    assert_eq!(in_fixture(HTTP, "http-limit-origins"), [kept.as_slice(), &open].concat());
 }
 
 /// A helper limits the wait only when each of its returns has the limit.
@@ -92,6 +94,21 @@ fn forty_reassigned_requests_are_followed_in_time() {
     body.push_str("HttpRequest step(HttpRequest r) { return r; }\n");
     body.push_str("HttpRequest pick(HttpRequest a, HttpRequest b) { return a; }\n");
     assert_eq!(in_time(HTTP, "reassigned", &http_class(&body)), ["Hard.java:3"]);
+}
+
+/// Forty requests that share one request variable and one answer variable, the last without a limit.
+#[test]
+fn one_request_and_one_answer_variable_used_again_are_followed_in_time() {
+    let sent = "r = HttpRequest.newBuilder(u).build(); f = http.sendAsync(r, BodyHandlers.ofString());";
+    let mut body = String::from(
+        "void load(URI u) throws Exception {\nHttpRequest r; \
+         java.util.concurrent.CompletableFuture<HttpResponse<String>> f;\n",
+    );
+    for _ in 0..39 {
+        writeln!(body, "{sent} f.get(1, java.util.concurrent.TimeUnit.SECONDS);").expect("text");
+    }
+    writeln!(body, "{sent} f.join();\n}}").expect("text");
+    assert_eq!(in_time(HTTP, "used-again", &http_class(&body)), ["Hard.java:3", "Hard.java:45"]);
 }
 
 #[test]
