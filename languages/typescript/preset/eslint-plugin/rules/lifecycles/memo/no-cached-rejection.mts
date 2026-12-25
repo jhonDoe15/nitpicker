@@ -4,6 +4,7 @@ import { ancestorsOf } from '../../typed/node-views.mts';
 import { typeCheckedRule } from '../shared/type-checked-rule.mts';
 import { isFunctionNode } from '../scope/close-scopes.mts';
 import { cacheBinding, checksIdentity, isGuarded, rejectionClears } from './cache-bindings.mts';
+import type { AskedEntries } from './keyed/hits.mts';
 import { keptFailureOf } from './keyed/kept-failures.mts';
 
 const EXCEPTION =
@@ -20,32 +21,35 @@ export const rule = typeCheckedRule({
     keptPerKey:
       '{{name}} keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); {{name}}.set(key, attempt); try { return await attempt; } catch (error) { {{name}}.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.',
   },
-  listeners: ({ context, sourceCode, checker, nodeMap }) => ({
-    AssignmentExpression(assignment: TSESTree.AssignmentExpression) {
-      const binding = cacheBinding(sourceCode, assignment);
-      const fn = ancestorsOf(assignment).find(isFunctionNode);
-      if (
-        binding === undefined ||
-        fn === undefined ||
-        !isThenable(checker, nodeMap.get(assignment.right)) ||
-        !isGuarded({ sourceCode, binding, fn }, assignment)
-      ) {
-        return;
-      }
-      const clears = rejectionClears(sourceCode, fn, binding);
-      const data = { name: binding.text };
-      const [firstClear] = clears;
-      if (firstClear === undefined) {
-        context.report({ node: assignment, messageId: 'kept', data });
-      } else if (!clears.some((clear) => checksIdentity(sourceCode, clear, binding))) {
-        context.report({ node: firstClear, messageId: 'stale', data });
-      }
-    },
-    CallExpression(call: TSESTree.CallExpression) {
-      const name = keptFailureOf({ sourceCode, checker, nodeMap }, call);
-      if (name !== undefined) {
-        context.report({ node: call, messageId: 'keptPerKey', data: { name } });
-      }
-    },
-  }),
+  listeners: ({ context, sourceCode, checker, nodeMap }) => {
+    const asked: AskedEntries = new WeakMap();
+    return {
+      AssignmentExpression(assignment: TSESTree.AssignmentExpression) {
+        const binding = cacheBinding(sourceCode, assignment);
+        const fn = ancestorsOf(assignment).find(isFunctionNode);
+        if (
+          binding === undefined ||
+          fn === undefined ||
+          !isThenable(checker, nodeMap.get(assignment.right)) ||
+          !isGuarded({ sourceCode, binding, fn }, assignment)
+        ) {
+          return;
+        }
+        const clears = rejectionClears(sourceCode, fn, binding);
+        const data = { name: binding.text };
+        const [firstClear] = clears;
+        if (firstClear === undefined) {
+          context.report({ node: assignment, messageId: 'kept', data });
+        } else if (!clears.some((clear) => checksIdentity(sourceCode, clear, binding))) {
+          context.report({ node: firstClear, messageId: 'stale', data });
+        }
+      },
+      CallExpression(call: TSESTree.CallExpression) {
+        const name = keptFailureOf({ sourceCode, checker, nodeMap, asked }, call);
+        if (name !== undefined) {
+          context.report({ node: call, messageId: 'keptPerKey', data: { name } });
+        }
+      },
+    };
+  },
 });

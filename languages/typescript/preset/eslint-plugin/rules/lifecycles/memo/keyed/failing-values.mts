@@ -15,7 +15,6 @@ import {
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import {
-  astChildren,
   functionName,
   isFunctionNode,
   unwrapExpression,
@@ -34,16 +33,17 @@ type Asked = FailureScope & { readonly seen: Set<TSESTree.Node> };
 type Method = { readonly name: string; readonly receiver: TSESTree.Node };
 
 const WEB_CRYPTO = /\bsubtle(?:\(\))?$/u;
+const PROMISE = 'Promise';
 const HOLDING = new Set<string>(['all', 'race', 'any', 'try']);
 
-function assignedValue(name: TSESTree.Node): TSESTree.Node | null | undefined {
+function assignedValues(name: TSESTree.Node): TSESTree.Node[] {
   const { parent } = name;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.id === name) {
-    return parent.init;
+    return [parent.init].filter((value) => value !== null);
   }
   return parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === name
-    ? parent.right
-    : undefined;
+    ? [parent.right]
+    : [];
 }
 
 function isStoredRead({ sourceCode, map }: FailureScope, value: TSESTree.Node): boolean {
@@ -54,23 +54,26 @@ function isStoredRead({ sourceCode, map }: FailureScope, value: TSESTree.Node): 
 
 export function attemptsOf(scope: FailureScope, name: TSESTree.Identifier): TSESTree.Node[] {
   return (variableNamed(scope.sourceCode, name)?.references ?? [])
-    .flatMap(({ identifier }) => assignedValue(identifier) ?? [])
+    .flatMap(({ identifier }) => assignedValues(identifier))
     .filter((value) => !isStoredRead(scope, value));
+}
+
+function methodsIn(member: TSESTree.ClassElement): FunctionNode[] {
+  return (member.type === AST_NODE_TYPES.MethodDefinition ||
+    member.type === AST_NODE_TYPES.PropertyDefinition) &&
+    member.value !== null &&
+    isFunctionNode(member.value)
+    ? [member.value]
+    : [];
 }
 
 function memberFunction(call: TSESTree.CallExpression): FunctionNode | undefined {
   const called = staticMethod(call);
-  const body = ancestorsOf(call).find(({ type }) => type === AST_NODE_TYPES.ClassBody);
+  const body = ancestorsOf(call).find((node) => node.type === AST_NODE_TYPES.ClassBody);
   if (called?.receiver.type !== AST_NODE_TYPES.ThisExpression || body === undefined) {
     return undefined;
   }
-  return astChildren(body)
-    .flatMap((member) => ('value' in member && isNodeFunction(member.value) ? [member.value] : []))
-    .find((fn) => functionName(fn) === called.name);
-}
-
-function isNodeFunction(value: unknown): value is FunctionNode {
-  return typeof value === 'object' && value !== null && isFunctionNode(value as TSESTree.Node);
+  return body.body.flatMap(methodsIn).find((fn) => functionName(fn) === called.name);
 }
 
 function namedFunction(asked: Asked, callee: TSESTree.Identifier): FunctionNode | undefined {
@@ -137,7 +140,7 @@ function rethrows(handler: TSESTree.Node | undefined): boolean {
         node.type === AST_NODE_TYPES.ThrowStatement ||
         (node.type === AST_NODE_TYPES.CallExpression &&
           staticMethod(node)?.name === 'reject' &&
-          nameOf(staticMethod(node)?.receiver) === 'Promise'),
+          nameOf(staticMethod(node)?.receiver) === PROMISE),
     )
   );
 }
@@ -168,17 +171,12 @@ function failsTheSameAgain(
   );
 }
 
-function thenCanReject(
-  asked: Asked,
-  before: () => boolean,
-  [first, second]: readonly TSESTree.Node[],
-): boolean {
+function thenCanReject(asked: Asked, call: TSESTree.CallExpression, before: boolean): boolean {
+  const [first, second] = call.arguments;
   if (second !== undefined) {
-    return rethrows(second) && before();
+    return rethrows(second) && before;
   }
-  return (
-    before() || (first !== undefined && isFunctionNode(first) && functionCanFail(asked, first))
-  );
+  return before || (first !== undefined && isFunctionNode(first) && functionCanFail(asked, first));
 }
 
 function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: boolean) {
@@ -190,16 +188,15 @@ function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: 
   if (failsTheSameAgain(asked, called, first)) {
     return false;
   }
-  const before = () => canReject(asked, called.receiver, unknown);
   switch (called.name) {
     case 'catch':
-      return rethrows(first) && before();
+      return rethrows(first) && canReject(asked, called.receiver, unknown);
     case 'then':
-      return thenCanReject(asked, before, call.arguments);
+      return thenCanReject(asked, call, canReject(asked, called.receiver, unknown));
     case 'finally':
-      return before();
+      return canReject(asked, called.receiver, unknown);
     default:
-      return nameOf(called.receiver) === 'Promise'
+      return nameOf(called.receiver) === PROMISE
         ? HOLDING.has(called.name) && togetherCanReject(asked, first)
         : undefined;
   }
@@ -219,7 +216,7 @@ function callCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: boo
 function executorCanReject(made: TSESTree.NewExpression): boolean {
   const [executor] = made.arguments;
   return (
-    nameOf(made.callee) === 'Promise' &&
+    nameOf(made.callee) === PROMISE &&
     executor !== undefined &&
     isFunctionNode(executor) &&
     executor.params.length > 1
@@ -235,16 +232,15 @@ function nameCanReject(asked: Asked, name: TSESTree.Identifier, unknown: boolean
 }
 
 function choicesOf(value: TSESTree.Node): TSESTree.Node[] {
-  switch (value.type) {
-    case AST_NODE_TYPES.AssignmentExpression:
-      return [value.right];
-    case AST_NODE_TYPES.LogicalExpression:
-      return [value.left, value.right];
-    case AST_NODE_TYPES.ConditionalExpression:
-      return [value.consequent, value.alternate];
-    default:
-      return [];
+  if (value.type === AST_NODE_TYPES.AssignmentExpression) {
+    return [value.right];
   }
+  if (value.type === AST_NODE_TYPES.LogicalExpression) {
+    return [value.left, value.right];
+  }
+  return value.type === AST_NODE_TYPES.ConditionalExpression
+    ? [value.consequent, value.alternate]
+    : [];
 }
 
 function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): boolean {
@@ -253,18 +249,16 @@ function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): bool
   if (choices.length > 0) {
     return choices.some((choice) => canReject(asked, choice, unknown));
   }
-  switch (value.type) {
-    case AST_NODE_TYPES.CallExpression:
-      return callCanReject(asked, value, unknown);
-    case AST_NODE_TYPES.ImportExpression:
-      return false;
-    case AST_NODE_TYPES.NewExpression:
-      return executorCanReject(value);
-    case AST_NODE_TYPES.Identifier:
-      return nameCanReject(asked, value, unknown);
-    default:
-      return unknown;
+  if (value.type === AST_NODE_TYPES.CallExpression) {
+    return callCanReject(asked, value, unknown);
   }
+  if (value.type === AST_NODE_TYPES.NewExpression) {
+    return executorCanReject(value);
+  }
+  if (value.type === AST_NODE_TYPES.Identifier) {
+    return nameCanReject(asked, value, unknown);
+  }
+  return value.type !== AST_NODE_TYPES.ImportExpression && unknown;
 }
 
 export function canStoreFailure(scope: FailureScope, value: TSESTree.Node): boolean {

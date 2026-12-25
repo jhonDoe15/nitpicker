@@ -15,6 +15,7 @@ import {
   unwrapExpression,
   type NonRoot,
 } from '../../scope/close-scopes.mts';
+import { isDeclaration } from '../../growth/growth-facts.mts';
 import {
   collectionsOf,
   destructuredFromThis,
@@ -43,7 +44,7 @@ const READING = new Set<string | undefined>([
 const TEST_RESET = /for_?tests?(?:ing)?$/iu;
 const KEPT_FAILURES = /fail|error|reject|negative/iu;
 
-function isNewMap(value: TSESTree.Node | null): boolean {
+function isNewMap(value: TSESTree.VariableDeclarator['init']): boolean {
   const made = value === null ? undefined : unwrapExpression(value);
   return made?.type === AST_NODE_TYPES.NewExpression && nameOf(made.callee) === 'Map';
 }
@@ -94,10 +95,6 @@ function isClosing(use: TSESTree.Node): boolean {
     .some((name) => isCloseName(name) || (name !== undefined && TEST_RESET.test(name)));
 }
 
-function isDeclaration(use: NonRoot): boolean {
-  return use.parent.type === AST_NODE_TYPES.VariableDeclarator && use.parent.id === use;
-}
-
 function isInConstructor(use: NonRoot): boolean {
   const holder = ancestorsOf(use).find(isFunctionNode)?.parent;
   return holder?.type === AST_NODE_TYPES.MethodDefinition && holder.kind === 'constructor';
@@ -114,7 +111,7 @@ function keepsEntries(use: NonRoot): boolean {
       return isClosing(use);
     case 'reassign':
       return isInConstructor(use);
-    default:
+    case 'escape':
       return isDeclaration(use);
   }
 }
@@ -138,7 +135,7 @@ function isReadThroughAnother(container: TSESTree.Node, name: string | undefined
 }
 
 function isExported(binding: Binding): boolean {
-  return binding.node.parent?.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
+  return binding.node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
 }
 
 function isOwn({ container, binding }: FoundMap): boolean {

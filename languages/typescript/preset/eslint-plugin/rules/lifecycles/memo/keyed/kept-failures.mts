@@ -8,7 +8,7 @@ import {
   isFailureHandledApart,
   type FailureScope,
 } from './failing-values.mts';
-import { isStoredOnceAndServed } from './hits.mts';
+import { isStoredOnceAndServed, type AskedEntries } from './hits.mts';
 import { isKeptMap } from './kept-maps.mts';
 
 function holdsPromise(scope: FailureScope, value: TSESTree.Node): boolean {
@@ -32,17 +32,23 @@ function storeOf(call: TSESTree.CallExpression): Store | undefined {
 }
 
 export function keptFailureOf(
-  scope: Omit<FailureScope, 'map'>,
+  scope: Omit<FailureScope, 'map'> & { readonly asked: AskedEntries },
   call: TSESTree.CallExpression,
 ): string | undefined {
-  const { sourceCode } = scope;
+  const { sourceCode, asked } = scope;
   const store = storeOf(call);
   const fn = ancestorsOf(call).find(isFunctionNode);
   if (store === undefined || fn === undefined) {
     return undefined;
   }
   const map = sourceCode.getText(unwrapExpression(store.receiver));
-  const lookup = { sourceCode, fn, map, key: sourceCode.getText(unwrapExpression(store.key)) };
+  const lookup = {
+    asked,
+    sourceCode,
+    fn,
+    map,
+    key: sourceCode.getText(unwrapExpression(store.key)),
+  };
   return isStoredOnceAndServed(lookup, call) &&
     isKeptMap(sourceCode, call) &&
     !isFailureHandledApart(fn, store.value) &&

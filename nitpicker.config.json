@@ -591,6 +591,13 @@
       "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/failing-values.mts"
+      ],
+      "reason": "Whether a promise can fail is followed through the functions and values of one file, mirroring the engine; each function and each assigned value is visited once (#6287)."
+    },
+    {
       "rule": "nitpicker/no-parameter-mutation",
       "paths": [
         "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mts",

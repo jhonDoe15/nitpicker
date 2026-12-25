@@ -18,8 +18,11 @@ const keeping = (value: string, before = '') =>
 const HIT_FORMS = [
   'let cached; cached = users.get(id); if (cached) { return cached; }',
   'const cached = users.get(id); if (cached !== void 0) { return cached; }',
+  'const cached = users.get(id); if (!(cached === undefined)) { return cached; }',
   'const cached = users.get(id); if (null !== cached && undefined !== cached) { return cached; } if (undefined !== cached) { return cached; }',
 ].map((hit) => inModule(`${hit} ${STORE}`));
+
+const DOUBLE_NEGATION = `const cached = users.get(id); if (!!cached) { return cached; } ${STORE}`;
 
 const SERVED_FORMS = [
   'users.has(id) || users.set(id, fetchUser(id)); return users.get(id)!;',
@@ -83,6 +86,7 @@ const UNTYPED = ['fetchPage(url)', 'firstPage'].map(
 );
 
 const UNNAMED_MAKERS = [
+  inFactory(`function load(id: string) { ${HIT} ${STORE} } return { ...{ size: 1 }, load };`),
   inFactory(`return (id: string) => { ${HIT} ${STORE} };`, '{ names }: { names: string[] }'),
   inFactory(`return (id: string) => { ${HIT} ${STORE} };`).replace(
     'export function createLoader',
@@ -96,16 +100,23 @@ tester.run('no-cached-rejection: other forms of one promise per key', rule, {
     ...UNTYPED.map((code) => typed(code, undefined, 'js')),
   ],
   invalid: [
-    ...[...HIT_FORMS, ...SERVED_FORMS, ...FAILING_VALUES, ...UNNAMED_MAKERS].map((code) =>
-      typed(code, 'users'),
-    ),
+    ...[
+      inModule(DOUBLE_NEGATION),
+      ...HIT_FORMS,
+      ...SERVED_FORMS,
+      ...FAILING_VALUES,
+      ...UNNAMED_MAKERS,
+    ].map((code) => typed(code, 'users')),
     typed(
       inAsync(`${HIT} const user = fetchUser(id); users.set(id, user); return await user;`),
       'users',
     ),
     typed(OWN_METHOD, 'this.users'),
     typed(
-      `${inClass('private readonly users', 'users').replace('export class Users', 'export default class')}`,
+      inClass('private readonly users', 'users').replace(
+        'export class Users',
+        'export default class',
+      ),
       'this.users',
     ),
   ],

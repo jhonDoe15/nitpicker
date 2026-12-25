@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   ancestorsOf,
+  depthFirst,
   functionBinding,
   nameOf,
   nodesWithoutNested,
@@ -39,16 +40,19 @@ export function returnedFrom(fn: FunctionNode): TSESTree.Node[] {
     : [unwrapExpression(fn.body)];
 }
 
+function valuesHandedOut(value: TSESTree.Node): TSESTree.Node[] {
+  return value.type === AST_NODE_TYPES.ObjectExpression
+    ? value.properties.flatMap((property) =>
+        property.type === AST_NODE_TYPES.Property ? [property.value] : [],
+      )
+    : [];
+}
+
 function handsOut(value: TSESTree.Node, fn: FunctionNode): boolean {
-  if (value.type === AST_NODE_TYPES.Identifier) {
-    return value.name === functionName(fn);
-  }
-  if (value.type === AST_NODE_TYPES.ObjectExpression) {
-    return value.properties.some(
-      (property) => property.type === AST_NODE_TYPES.Property && handsOut(property.value, fn),
-    );
-  }
-  return value === fn;
+  return [...depthFirst(value, valuesHandedOut)].some(
+    (node) =>
+      node === fn || (node.type === AST_NODE_TYPES.Identifier && node.name === functionName(fn)),
+  );
 }
 
 type Maker = FunctionNode | TSESTree.ClassDeclaration | TSESTree.ClassExpression;
@@ -97,20 +101,19 @@ function constructorOf(body: TSESTree.ClassBody): FunctionNode | undefined {
 }
 
 function handsOutAround(at: TSESTree.Node, maker: FunctionNode): boolean {
-  const around = ancestorsOf(at).filter(isFunctionNode);
-  const handed = around.at(-2);
+  const [outermost, handed] = ancestorsOf(at).filter(isFunctionNode).toReversed();
   return (
     handed !== undefined &&
-    around.at(-1) === maker &&
+    outermost === maker &&
     returnedFrom(maker).some((value) => handsOut(value, handed))
   );
 }
 
 function isLastingMaker(sourceCode: SourceCode, maker: FunctionNode): boolean {
-  return (
-    !HOOK_NAME.test(String(nameOf(functionBinding(maker)))) &&
-    !servesOneOperation(maker) &&
-    !isMadeInCalls(sourceCode, maker)
+  return !(
+    HOOK_NAME.test(String(nameOf(functionBinding(maker)))) ||
+    servesOneOperation(maker) ||
+    isMadeInCalls(sourceCode, maker)
   );
 }
 
@@ -120,8 +123,8 @@ export function outlivesItsMaker(
   container: TSESTree.Node,
 ): boolean {
   if (container.type === AST_NODE_TYPES.ClassBody) {
-    return (
-      !servesOneOperation(constructorOf(container)) && !isMadeInCalls(sourceCode, container.parent)
+    return !(
+      servesOneOperation(constructorOf(container)) || isMadeInCalls(sourceCode, container.parent)
     );
   }
   return isFunctionNode(container)

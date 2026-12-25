@@ -164,21 +164,25 @@ const MODULE_FORMS = [
   `${HIT} const user = new Promise<User>((resolve, reject) => { fetchUser(id).then(resolve, reject); }); users.set(id, user); return user;`,
 ];
 
-const TIMES = Array.from({ length: 40 }, (_, index) => index);
-const CALLS = Array.from({ length: 200 }, (_, index) => index);
+const TIMES = Array.from({ length: 40 }, (_, index) => String(index));
+const CALLS = Array.from({ length: 200 }, (_, index) => String(index));
+const REASSIGNED = TIMES.map(
+  (time) => `if (id === "${time}") { user = user.then((found) => ({ ...found })); }`,
+).join(' ');
+const FORWARDED = CALLS.map((call, index) => {
+  const next = `return await step${String(index + 1)}(id);`;
+  return `async function step${call}(id: string) { if (id) { ${next} } ${next} }`;
+}).join('\n');
+const STORES = [...TIMES, ...CALLS]
+  .map((key) => `users.set("${key}", fetchUser("${key}"));`)
+  .join(' ');
 const DOUBLED_PATHS = [
+  inModule(`${HIT} let user = fetchUser(id); ${REASSIGNED} users.set(id, user); return user;`),
   inModule(
-    `${HIT} let user = fetchUser(id); ${TIMES.map((time) => `if (id === "${time}") { user = user.then((found) => ({ ...found })); }`).join(' ')} users.set(id, user); return user;`,
+    `${HIT} const user = step0(id); users.set(id, user); return user;`,
+    `async function step200(id: string) { return await fetchUser(id); }\n${FORWARDED}`,
   ),
-  inModule(
-    `${HIT} const user = step${CALLS.length}(id); users.set(id, user); return user;`,
-    `async function step0(id: string) { return await fetchUser(id); }\n${CALLS.map((call) => `async function step${call + 1}(id: string) { if (id) { return await step${call}(id); } return await step${call}(id); }`).join('\n')}`,
-  ),
-  inModule(
-    `${HIT} ${TIMES.concat(CALLS)
-      .map((key) => `users.set("${key}", fetchUser("${key}"));`)
-      .join(' ')} ${STORE}`,
-  ),
+  inModule(`${HIT} ${STORES} ${STORE}`),
 ];
 
 tester.run('no-cached-rejection with one promise per key', rule, {
