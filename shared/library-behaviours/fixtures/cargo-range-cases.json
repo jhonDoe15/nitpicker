@@ -1,0 +1,82 @@
+[
+  {
+    "range": "1.5",
+    "answer": "holds"
+  },
+  {
+    "range": "5.1",
+    "answer": "holds"
+  },
+  {
+    "range": "^5.1.2",
+    "answer": "holds"
+  },
+  {
+    "range": "=5.1.2",
+    "answer": "holds"
+  },
+  {
+    "range": "=5.1",
+    "answer": "holds"
+  },
+  {
+    "range": "~5.1",
+    "answer": "holds"
+  },
+  {
+    "range": "5.*",
+    "answer": "holds"
+  },
+  {
+    "range": "*",
+    "answer": "unknown"
+  },
+  {
+    "range": ">=5",
+    "answer": "unknown"
+  },
+  {
+    "range": ">=5, <6",
+    "answer": "holds"
+  },
+  {
+    "range": ">= 5.1, < 5.9",
+    "answer": "holds"
+  },
+  {
+    "range": ">=5.1, <6.1",
+    "answer": "unknown"
+  },
+  {
+    "range": "0.8",
+    "answer": "holds"
+  },
+  {
+    "range": "2.0",
+    "answer": "differs"
+  },
+  {
+    "range": "6.0.1",
+    "answer": "differs"
+  },
+  {
+    "range": "5.0.0-rc.1",
+    "answer": "holds"
+  },
+  {
+    "range": "",
+    "answer": "unknown"
+  },
+  {
+    "range": "latest",
+    "answer": "unknown"
+  },
+  {
+    "range": "<2",
+    "answer": "holds"
+  },
+  {
+    "range": "1",
+    "answer": "holds"
+  }
+]
