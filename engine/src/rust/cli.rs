@@ -268,16 +268,18 @@ fn imports(
     )
 }
 
-/// Each file parsed and checked against the guard, or why it is left out.
-fn each<T: Send>(
-    files: &[Listed],
+/// Each file parsed and checked against the guard, or why it is left out. A file given by value is dropped when its
+/// work is done.
+fn each<T: Send, F: std::borrow::Borrow<Listed>>(
+    files: impl rayon::iter::IntoParallelIterator<Item = F, Iter: rayon::iter::IndexedParallelIterator>,
     command: &'static str,
     work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync,
 ) -> Vec<Result<T, (String, String)>> {
     use rayon::prelude::*;
     files
-        .par_iter()
+        .into_par_iter()
         .map(|listed| {
+            let listed = listed.borrow();
             let shown = &listed.shown;
             let parsed = || -> Result<T, String> {
                 let file = listed.file().ok_or("cannot read or parse")?;
@@ -320,7 +322,7 @@ pub fn structure(rest: &[String]) {
         return;
     }
     let tests = super::test_modules::TestModules::of(&files);
-    let counted = each(&files, "rust-structure", |file, shown| {
+    let counted = each(files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path)))
             .into_iter()
             .map(|function| super::structure::Function {

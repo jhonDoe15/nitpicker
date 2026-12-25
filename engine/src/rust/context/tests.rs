@@ -334,3 +334,19 @@ fn a_file_the_run_holds_is_parsed_once_for_everyone_who_reads_it() {
     drop(listed);
     assert_eq!(text().as_deref(), Some("pub fn second() {}"));
 }
+
+#[test]
+fn the_module_tree_is_read_from_the_files_the_run_holds() {
+    let project = Project(std::env::temp_dir().join(format!("nitpicker-held-tree-{}", std::process::id())));
+    std::fs::create_dir_all(project.0.join("src/a")).expect("folder");
+    std::fs::write(project.0.join("Cargo.toml"), MANIFEST).expect("manifest");
+    let listed = [("src/lib.rs", "mod a;"), ("src/a.rs", "mod b;"), ("src/a/b.rs", "")].map(|(name, text)| {
+        let path = project.0.join(name);
+        std::fs::write(&path, text).expect("source");
+        Listed::new(path, name.to_string())
+    });
+    let files = listed.each_ref().map(|listed| listed.file().expect("a parsed file"));
+    std::fs::write(project.0.join("src/a.rs"), "").expect("source");
+    let (_, module) = crate::rust::crates::Model::of(files[2]).place().expect("a place");
+    assert_eq!(module, ["a", "b"]);
+}
