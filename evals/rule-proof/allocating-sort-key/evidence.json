@@ -1,0 +1,83 @@
+{
+  "id": "allocating-sort-key",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "tract-layout",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ba9f692206e2",
+          "rule": "no-allocating-sort-key",
+          "file": "core/src/optim/cnn_layout/mincut.rs",
+          "line": 255,
+          "message": "Building the sort key of `list` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cargo-chef-skeleton",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c498124911e5",
+          "rule": "no-allocating-sort-key",
+          "file": "src/skeleton/mod.rs",
+          "line": 71,
+          "message": "Building the sort key of `serialised_manifests` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mitts-metadata",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1fedc8ff8861",
+          "rule": "no-allocating-sort-key",
+          "file": "src/cli/metadata/package.rs",
+          "line": 44,
+          "message": "Building the sort key of `targets` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
