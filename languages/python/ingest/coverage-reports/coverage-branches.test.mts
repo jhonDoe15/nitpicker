@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ingestCoverageBranches } from './coverage-branches.mts';
-import { compareFindings } from './test-support/comparison-views.mts';
+import { compareFindings } from '../../../../core/diff/comparison/compare.mts';
 import { isStrictRule } from '../../../../core/diff/comparison/snapshots/strict-rules.mts';
 import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { parseChangedLines } from '../../../../core/diff/git/patches/changed-lines.mts';
-import type { IngestOptions } from '../typed/ingest-types.mts';
+import type { IngestedFinding, IngestOptions } from '../typed/ingest-types.mts';
 
 const fixture = (name: string): string =>
   readFileSync(path.join(import.meta.dirname, '..', 'fixtures', name), 'utf8');
@@ -19,6 +19,9 @@ const ingest = (options: IngestOptions = {}, text = report) =>
     sourceText: (file: string) => (file === FILE ? SOURCE : undefined),
     ...options,
   }).findings;
+
+const tracked = (findings: readonly IngestedFinding[]) =>
+  parseAnalyzerReport({ findings }, 'python').findings;
 
 const reportOf = (executed: unknown[], missing: unknown[], file = FILE) =>
   JSON.stringify({
@@ -292,11 +295,12 @@ describe('changed-branch-coverage in the differential comparison', () => {
     [`diff --git a/${FILE} b/${FILE}`, `--- a/${FILE}`, `+++ b/${FILE}`, hunk].join('\n');
 
   const base = ingest();
+  const trackedBase = tracked(base);
 
   it('baselines an uncovered branch that was already there', () => {
     const result = compareFindings({
-      baseFindings: base,
-      headFindings: base,
+      baseFindings: trackedBase,
+      headFindings: trackedBase,
       touchedCode: touched(diffFor('@@ -1 +1 @@')),
     });
 
@@ -306,8 +310,8 @@ describe('changed-branch-coverage in the differential comparison', () => {
 
   it('fails the existing uncovered branch once its line is changed', () => {
     const result = compareFindings({
-      baseFindings: base,
-      headFindings: base,
+      baseFindings: trackedBase,
+      headFindings: trackedBase,
       touchedCode: touched(diffFor('@@ -13 +13 @@')),
     });
 
@@ -321,8 +325,8 @@ describe('changed-branch-coverage in the differential comparison', () => {
 
   it('fails a newly added uncovered branch', () => {
     const added = compareFindings({
-      baseFindings: base.slice(0, 3),
-      headFindings: base,
+      baseFindings: tracked(base.slice(0, 3)),
+      headFindings: trackedBase,
       touchedCode: touched(diffFor('@@ -12,0 +13,3 @@')),
     });
 
@@ -342,8 +346,8 @@ describe('changed-branch-coverage in the differential comparison', () => {
       );
 
     const result = compareFindings({
-      baseFindings: ingest({ sourceText: () => legacy }, gaps(2)),
-      headFindings: ingest({ sourceText: () => `${fresh}\n\n${legacy}` }, gaps(2, 8)),
+      baseFindings: tracked(ingest({ sourceText: () => legacy }, gaps(2))),
+      headFindings: tracked(ingest({ sourceText: () => `${fresh}\n\n${legacy}` }, gaps(2, 8))),
       touchedCode: touched(diffFor('@@ -0,0 +1,6 @@')),
     });
 
@@ -362,8 +366,8 @@ describe('changed-branch-coverage in the differential comparison', () => {
     );
 
     const result = compareFindings({
-      baseFindings: ingest({ sourceText: () => named('legacy') }, gap),
-      headFindings: ingest({ sourceText: () => named('renamed') }, gap),
+      baseFindings: tracked(ingest({ sourceText: () => named('legacy') }, gap)),
+      headFindings: tracked(ingest({ sourceText: () => named('renamed') }, gap)),
       touchedCode: touched(diffFor('@@ -1 +1 @@')),
     });
 

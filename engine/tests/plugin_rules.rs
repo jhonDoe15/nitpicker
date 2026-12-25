@@ -56,7 +56,7 @@ fn lint(root: &Path, files: &[&str], ids: &[&str]) -> Output {
     std::fs::write(root.join("files.tsv"), list).expect("list");
     let ids: Vec<String> = ids.iter().map(|id| format!("custom/{id}")).collect();
     Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &ids.join(","), "--custom-rules", "rules", "--files", "files.tsv"])
+        .args(["typescript-lint", "--rules", &ids.join(","), "--custom-rules", "rules", "--files", "files.tsv"])
         .current_dir(root)
         .output()
         .expect("engine")
@@ -67,16 +67,13 @@ fn java(root: &Path, ids: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["src", "--custom-rules", "rules", "--rules", &ids.join(",")]).current_dir(root).output().expect("engine")
 }
 
-fn rows(output: &Output, findings: &str) -> Vec<String> {
+fn rows(output: &Output) -> Vec<String> {
     assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("report");
-    let found = if findings.is_empty() { &report } else { &report[findings] };
-    let rows = found.as_array().expect("findings").iter().map(|row| match row.as_array() {
-        Some(cells) => format!("{}:{}:{} {} {}", cells[0].as_str().unwrap_or_default(), cells[2], cells[3], cells[1].as_str().unwrap_or_default(), cells[4].as_str().unwrap_or_default()),
-        None => {
-            let text = |key: &str| row[key].as_str().unwrap_or_default().to_string();
-            format!("{}:{}:{} {} {}", text("file"), row["line"], row["column"], text("rule"), text("message"))
-        }
+    assert_eq!(report["handBacks"], serde_json::json!([]));
+    let rows = report["findings"].as_array().expect("findings").iter().map(|found| {
+        let text = |key: &str| found[key].as_str().unwrap_or_default().to_string();
+        format!("{}:{}:{} {} {}", text("file"), found["line"], found["column"], text("rule"), text("message"))
     });
     let mut rows: Vec<String> = rows.collect();
     rows.sort();
@@ -87,7 +84,7 @@ fn rows(output: &Output, findings: &str) -> Vec<String> {
 fn a_typescript_plugin_rule_reports_with_the_captures_of_the_plugin() {
     let rule = rule("max-guard-clauses", "typescript", "FunctionDeclaration", "$NAME has $COUNT early returns");
     let root = project("guards", &[("rules/guards.yaml", rule.as_bytes()), ("plugins/max-guard-clauses.wasm", &fixture("max-guard-clauses.wasm")), ("src/guards.ts", &fixture("guards.ts"))]);
-    let found = rows(&lint(&root, &["src/guards.ts"], &["max-guard-clauses"]), "");
+    let found = rows(&lint(&root, &["src/guards.ts"], &["max-guard-clauses"]));
     assert_eq!(found, vec!["src/guards.ts:3:8 custom/max-guard-clauses route has 5 early returns"]);
 }
 
@@ -96,7 +93,7 @@ fn the_plugin_is_offered_only_what_the_match_accepts() {
     let rule = "id: every\nlanguage: typescript\nmessage: \"offered $SELF\"\nmatch:\n  pattern: \"if ($SELF) return 1;\"\nplugin: ../plugins/every.wasm\n";
     let code = "if (a) return 1;\nif (b) return 2;\nwhile (c) {}\n";
     let root = project("kinds", &[("rules/every.yaml", rule.as_bytes()), ("plugins/every.wasm", &reporting("", "")), ("src/a.ts", code.as_bytes())]);
-    assert_eq!(rows(&lint(&root, &["src/a.ts"], &["every"]), ""), vec!["src/a.ts:1:1 custom/every offered a"]);
+    assert_eq!(rows(&lint(&root, &["src/a.ts"], &["every"])), vec!["src/a.ts:1:1 custom/every offered a"]);
 }
 
 #[test]
@@ -112,7 +109,7 @@ fn a_java_plugin_rule_gets_type_answers_from_the_project() {
         ("src/app/Circle.java", b"package app;\npublic class Circle extends Shape {}\n"),
         ("src/app/Other.java", b"package app;\npublic class Other {}\n"),
     ]);
-    let found = rows(&java(&root, &["shapes"]), "findings");
+    let found = rows(&java(&root, &["shapes"]));
     assert_eq!(found, vec!["src/app/Circle.java:2:8 custom/shapes a shape", "src/app/Shape.java:2:8 custom/shapes a shape"]);
 }
 
@@ -120,7 +117,7 @@ fn stops_with(name: &str, globals: &str, body: &str) -> Vec<String> {
     let rule = rule(name, "typescript", "IfStatement", "found");
     let plugin = reporting(globals, body);
     let root = project(name, &[(&format!("rules/{name}.yaml"), rule.as_bytes()), (&format!("plugins/{name}.wasm"), &plugin), ("src/a.ts", b"if (a) {}\nif (b) {}\n"), ("src/b.ts", b"if (c) {}\n")]);
-    rows(&lint(&root, &["src/a.ts", "src/b.ts"], &[name]), "")
+    rows(&lint(&root, &["src/a.ts", "src/b.ts"], &[name]))
 }
 
 fn stops(name: &str, body: &str) -> Vec<String> {
@@ -152,7 +149,7 @@ fn host_calls_burn_fuel_too() {
     let rule = rule("calls", "typescript", "IfStatement", "found");
     let plugin = reporting(kind, "(loop $forever (drop (call $kind (local.get $node))) (br $forever))");
     let root = project("calls", &[("rules/calls.yaml", rule.as_bytes()), ("plugins/calls.wasm", &plugin), ("src/a.ts", b"if (a) {}\n")]);
-    let found = rows(&lint(&root, &["src/a.ts"], &["calls"]), "");
+    let found = rows(&lint(&root, &["src/a.ts"], &["calls"]));
     assert_eq!(found, vec!["src/a.ts:0:1 !custom/calls the plugin stopped: it ran out of fuel on one node (100000000 units)"]);
 }
 
@@ -165,7 +162,7 @@ fn memory_beyond_the_cap_is_refused() {
       (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) (i32.const 1024))
       (func (export "nitpicker:rule/rule@1.0.0#check") (param i32) (result i32) (i32.const 0)))"#);
     let root = project("huge", &[("rules/huge.yaml", rule.as_bytes()), ("plugins/huge.wasm", &huge), ("src/A.java", b"class A {}\n")]);
-    let found = rows(&java(&root, &["huge"]), "findings");
+    let found = rows(&java(&root, &["huge"]));
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].starts_with("src/A.java:0:0 !custom/huge the plugin did not start: "), "{found:?}");
 }
@@ -212,7 +209,7 @@ fn a_plugin_that_keeps_stopping_is_no_longer_started() {
     files.extend(names.iter().map(|name| (name.clone(), b"if (a) {}\n".to_vec())));
     let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(path, bytes)| (path.as_str(), bytes.as_slice())).collect();
     let root = project("always", &borrowed);
-    let found = rows(&lint(&root, &names.iter().map(String::as_str).collect::<Vec<_>>(), &["always"]), "");
+    let found = rows(&lint(&root, &names.iter().map(String::as_str).collect::<Vec<_>>(), &["always"]));
     assert_eq!(found.len(), 12, "{found:?}");
     assert!(found.iter().all(|row| row.contains(" !custom/always the plugin ")), "{found:?}");
     let skipped = found.iter().filter(|row| row.ends_with("the plugin was not run: it stopped on 5 other files of this run")).count();
@@ -225,7 +222,7 @@ fn state_does_not_carry_from_one_file_to_the_next() {
     let second = "(global.set $calls (i32.add (global.get $calls) (i32.const 1))) (if (i32.ne (global.get $calls) (i32.const 1)) (then unreachable))";
     let rule = rule("once", "typescript", "IfStatement", "found");
     let root = project("once", &[("rules/once.yaml", rule.as_bytes()), ("plugins/once.wasm", &reporting(counter, second)), ("src/a.ts", b"if (a) {}\n"), ("src/b.ts", b"if (b) {}\n"), ("src/c.ts", b"if (c) {}\n")]);
-    let found = rows(&lint(&root, &["src/a.ts", "src/b.ts", "src/c.ts"], &["once"]), "");
+    let found = rows(&lint(&root, &["src/a.ts", "src/b.ts", "src/c.ts"], &["once"]));
     assert_eq!(found, vec!["src/a.ts:1:1 custom/once found", "src/b.ts:1:1 custom/once found", "src/c.ts:1:1 custom/once found"]);
 }
 
@@ -243,7 +240,7 @@ fn empty_captures_still_count_against_the_capture_limit() {
     (i32.const 0)))"#);
     let rule = rule("pairs", "typescript", "IfStatement", "found");
     let root = project("pairs", &[("rules/pairs.yaml", rule.as_bytes()), ("plugins/pairs.wasm", &empty_pairs), ("src/a.ts", b"if (a) {}\n")]);
-    let found = rows(&lint(&root, &["src/a.ts"], &["pairs"]), "");
+    let found = rows(&lint(&root, &["src/a.ts"], &["pairs"]));
     assert_eq!(found, vec!["src/a.ts:0:1 !custom/pairs the plugin stopped: more than 1048576 bytes of captures from one call"]);
 }
 
@@ -294,12 +291,12 @@ fn looks_new_on_every_file(id: &str, plugin: &str) {
     let expected: Vec<String> = names.iter().map(|name| format!("{name}:1:1 custom/{id} found")).collect();
     for threads in ["1", "4"] {
         let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-            .args(["typescript-lint", "--format", "legacy", "--rules", &format!("custom/{id}"), "--custom-rules", "rules", "--files", "files.tsv"])
+            .args(["typescript-lint", "--rules", &format!("custom/{id}"), "--custom-rules", "rules", "--files", "files.tsv"])
             .env("RAYON_NUM_THREADS", threads)
             .current_dir(&root)
             .output()
             .expect("engine");
-        assert_eq!(rows(&output, ""), expected, "{threads} threads");
+        assert_eq!(rows(&output), expected, "{threads} threads");
     }
 }
 

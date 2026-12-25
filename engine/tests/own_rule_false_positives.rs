@@ -23,7 +23,6 @@ fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Val
     let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}-{run}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures").join("own-rule-fp").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)

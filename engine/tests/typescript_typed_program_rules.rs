@@ -2,6 +2,7 @@
 //! subproject (its own `tsconfig.json`), and compares with what the ESLint-plugin rules reported for the same files
 //! with the JavaScript compiler. Every file of a subproject feeds the rule's index; the files named `case-` are linted.
 //! A `libraries` folder of a subproject becomes its `node_modules`.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -57,7 +58,7 @@ fn lint(rule: &str, root: &Path, subproject: &str, compiler: &Path) -> Vec<Row> 
     let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}", root.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", rule, "--files"])
+        .args(["typescript-lint", "--rules", rule, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -69,7 +70,7 @@ fn lint(rule: &str, root: &Path, subproject: &str, compiler: &Path) -> Vec<Row> 
         .status()
         .expect("engine runs");
     assert!(status.success());
-    serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json")
+    lint_rows::rows(std::fs::read_to_string(&out).expect("rows"))
 }
 
 fn compare(name: &str, rule: &str) {

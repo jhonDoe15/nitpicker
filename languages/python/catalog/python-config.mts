@@ -11,7 +11,6 @@ import { validateExceptions } from '../../../shared/exceptions/validation.mts';
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
 import { PYTHON_SIZE_RULES } from '../../../shared/project-rules/size-rules.mts';
 import { UNUSED_API_RULE_IDS } from '../../../shared/unused-api/unused-api-policy.mts';
-import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, isPlainObject, listOf } from '../../../shared/values/readers.mts';
 import { ruleIdProblem } from './rules/python-rule-ids.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
@@ -110,7 +109,7 @@ function validateSettings(settings: unknown, options: RuleOptions): void {
   }
   if (settings['exceptions'] !== undefined) {
     validateRuleIds(settings['exceptions'], options);
-    callUntyped(validateExceptions, settings['exceptions'], 'python.exceptions', {
+    validateExceptions(settings['exceptions'], 'python.exceptions', {
       preset: PYTHON,
     });
   }

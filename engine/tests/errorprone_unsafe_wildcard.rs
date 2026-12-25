@@ -1,6 +1,7 @@
 //! UnsafeWildcard on the engine: the rows Error Prone 2.50.0 reports (`expected/errorprone-unsafe-wildcard.json`, from
 //! a run of Error Prone on the fixture folders), and the files the engine leaves to Error Prone because a site there
 //! takes its type from inference or from a declaration elsewhere that holds an unsafe `? super` argument.
+mod handed;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -30,7 +31,6 @@ fn run(source: &Path, classes: Option<&Path>) -> (Vec<Row>, Vec<String>) {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-wildcards-{}-{}.json", std::process::id(), RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
     command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
     if let Some(classes) = classes {
         command.arg("--classpath").arg(classes);
@@ -50,12 +50,7 @@ fn run(source: &Path, classes: Option<&Path>) -> (Vec<Row>, Vec<String>) {
         })
         .collect();
     rows.sort();
-    let mut handed: Vec<String> = findings
-        .iter()
-        .filter(|finding| finding["rule"] == "_HandBack" && finding["message"].as_str().is_some_and(|checks| checks.split(',').any(|check| check == "UnsafeWildcard")))
-        .map(relative)
-        .collect();
-    handed.sort();
+    let handed = handed::handed_back(&report, &prefix).into_iter().filter(|(_, check)| check == "UnsafeWildcard").map(|(file, _)| file).collect();
     (rows, handed)
 }
 

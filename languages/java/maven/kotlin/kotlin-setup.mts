@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { kotlinTools } from './tools/kotlin-dependencies.mts';
 import { isKotlinModule } from './kotlin-module.mts';
-import { objectOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { objectOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import type { KotlinOptions, KotlinStyle } from '../typed/kotlin-types.mts';
 import {
@@ -40,14 +40,12 @@ function detektSettings({
   const projectConfig =
     tools.detektConfig === undefined ? undefined : path.join(configRoot, tools.detektConfig);
   const layerTexts = { conventions: style.detektConventions, enforced: style.detektEnforced };
-  const layers = textsOf(
-    callUntyped(detektLayers, {
-      conventionLayer: layerTexts.conventions,
-      enforcedLayer: layerTexts.enforced,
-      projectConfig,
-      nitpickerFirst: tools.detektNitpickerFirst,
-    }),
-  );
+  const layers = detektLayers({
+    conventionLayer: layerTexts.conventions,
+    enforcedLayer: layerTexts.enforced,
+    projectConfig,
+    nitpickerFirst: tools.detektNitpickerFirst,
+  });
   mkdirSync(work, { recursive: true });
   const files: Record<string, string | undefined> = { project: projectConfig };
   for (const [name, text] of Object.entries(layerTexts)) {
@@ -62,9 +60,7 @@ function detektSettings({
     detektLists:
       projectConfig === undefined
         ? undefined
-        : optionalText(
-            callUntyped(writeDetektLists, configRoot, projectConfig, path.join(work, LISTS_FILE)),
-          ),
+        : writeDetektLists(configRoot, projectConfig, path.join(work, LISTS_FILE)),
   };
 }
 

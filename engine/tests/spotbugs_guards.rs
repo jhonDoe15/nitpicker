@@ -11,7 +11,7 @@ fn guard_rows() {
     let out = std::env::temp_dir().join(format!("nitpicker-guards-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only"])
         .arg(format!("{WAIT},{REPEAT}"))
         .arg("--out")
         .arg(&out)
@@ -23,7 +23,8 @@ fn guard_rows() {
     let mut actual = Vec::new();
     for row in report["findings"].as_array().unwrap() {
         let file = Path::new(row["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap();
-        actual.push(json!([file, row["line"], row["rule"], row["priority"], row["message"], row["arguments"]]));
+        let data = &row["data"];
+        actual.push(json!([file, row["line"], row["rule"], data["priority"], row["message"], data["arguments"]]));
     }
     let wait = |line, label: &str| {
         let message = format!("Unconditional wait in {label}");

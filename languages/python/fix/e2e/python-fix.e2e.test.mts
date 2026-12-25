@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixReport, useFixProject } from '../../../../core/fix/test-support/git-fixtures.mts';
-import type { FixProjectResult } from '../../../../core/fix/test-support/git-fixtures.mts';
+import { fixReport, useFixProject } from '../../../../core/fix/test-support/fix-project.mts';
+import type { FixResult } from '../../../../core/fix/test-support/fix-project.mts';
 import { installPackages } from '../../adapters/e2e/test-support/python-e2e-support.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -59,14 +59,14 @@ function repository(pyproject: string, black = 'black') {
   };
 }
 
-function formatFindings(result: FixProjectResult) {
+function formatFindings(result: FixResult) {
   return result
     .newFindings()
     .filter(({ rule }) => rule === 'format')
     .map(({ tool, path: file }) => `${tool} ${file}`);
 }
 
-function outcomeOf(result: FixProjectResult) {
+function outcomeOf(result: FixResult) {
   return {
     exitCode: result.exitCode,
     report: fixReport(result.stdout),

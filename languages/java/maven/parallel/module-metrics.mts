@@ -52,9 +52,9 @@ function runStructureWithJdk(
   module: ReturnType<typeof mavenModuleOf>,
   roots: readonly string[],
 ): void {
-  callUntyped(skipWithoutJdk, { reportDir: options.reportDir, file: STRUCTURE_SKIPPED }, () => {
+  skipWithoutJdk({ reportDir: options.reportDir, file: STRUCTURE_SKIPPED }, () => {
     const jdk = callUntyped(structureJava, {
-      level: callUntyped(sourceLevel, module['compiler']),
+      level: sourceLevel(module['compiler']),
       spawn: options['spawn'],
       environment: options['environment'],
     });
@@ -94,7 +94,7 @@ function runStructureWithJdk(
 
 export function runJdeps(options: MetricsOptions): void {
   const module = mavenModuleOf(options['module']);
-  callUntyped(writeJdepsReports, {
+  writeJdepsReports({
     command: textOf(javaCommand('jdeps')),
     cwd: module.basedir,
     mainDirectory: module['outputDirectory'],

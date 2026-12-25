@@ -43,7 +43,7 @@ export type FunctionBlock = {
 
 export type TestFailure = {
   readonly id: string;
-  readonly file: string | undefined;
+  readonly file?: string | undefined;
   readonly notRun: boolean;
   readonly failure?: (TracebackFailure & JunitFailure) | undefined;
 };

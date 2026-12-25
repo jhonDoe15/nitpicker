@@ -50,7 +50,7 @@ import { withTracedLogForging } from '../../security/log-forging/log-forging.mts
 import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
 import { sourceLocator } from '../../source-locator/source-locator.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
-import { callUntyped, findingsOf } from '../../typed/java-values.mts';
+import { callUntyped } from '../../typed/java-values.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -170,11 +170,9 @@ function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
   const constrained = callUntyped(
     withoutUnconstrainedBodies,
     withoutRuntimeCryptoKeys(
-      findingsOf(
-        callUntyped(withRenderedPlaceholders, ingestSarif(pmd, { tool: 'pmd' }).findings, {
-          sourceText,
-        }),
-      ),
+      withRenderedPlaceholders(ingestSarif(pmd, { tool: 'pmd' }).findings, {
+        sourceText,
+      }),
       { sourceText },
     ),
     { projectRoot, roots: callUntyped(springRoots, context), readText: sourceText },

@@ -34,6 +34,24 @@ function noticeStep(step: string, unchecked: string) {
   return { step, tool: 'design', label: 'Design', unchecked };
 }
 
+function filesOfModulesAfterLateWrite(root: string): string[] {
+  const seen: string[] = [];
+  buildFindings(
+    root,
+    {},
+    {
+      runMavenPreset: () => FINISHED_MAVEN_RUN,
+      startParts: () => IDLE_PARTS,
+      readModuleReport: (checkout) => {
+        writeFileSync(path.join(checkout, 'two', 'Late.java'), '');
+        seen.push(...['one', 'two'].flatMap((name) => projectFilePaths(path.join(checkout, name))));
+        return { findings: [], imports: undefined };
+      },
+    },
+  );
+  return seen;
+}
+
 describe('buildFindings project listing of a Maven build', () => {
   it('lists the checkout once for the whole report read', () => {
     const seen: string[][] = [];
@@ -56,6 +74,19 @@ describe('buildFindings project listing of a Maven build', () => {
     );
 
     expect(seen).toEqual([['pom.xml'], ['pom.xml']]);
+  });
+
+  it('has listed every module before the report asks about the first one', () => {
+    const root = project({ 'pom.xml': '<project/>\n', 'one/A.java': '', 'two/B.java': '' });
+    fixtureGit(root, ['init', '-q']);
+
+    expect(filesOfModulesAfterLateWrite(root)).toEqual(['A.java', 'B.java']);
+  });
+
+  it('lists nothing ahead outside a repository', () => {
+    const root = project({ 'pom.xml': '<project/>\n', 'one/A.java': '', 'two/B.java': '' });
+
+    expect(filesOfModulesAfterLateWrite(root)).toEqual(['A.java', 'B.java', 'Late.java']);
   });
 });
 

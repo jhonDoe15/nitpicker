@@ -6,7 +6,6 @@ import type {
   ScriptResult,
 } from '../../typed/fix-types.mts';
 import type { ScriptOptions, ScriptSettings } from '../../typed/script-types.mts';
-import { defineRecipes } from '../../typed/core-views.mts';
 import { REVIEW } from '../../../../../core/fix/engine/safety.mts';
 import { declineNote } from '../python-recipes.mts';
 import { projectPayload } from './project-payload.mts';
@@ -106,7 +105,7 @@ export function projectScriptRecipes({
   optionsFor,
 }: ScriptSettings): readonly ScriptRecipe[] {
   const lookup = cached((payload: Payload) => parseResult(runScript(JSON.stringify(payload))));
-  return defineRecipes([
+  return [
     projectRecipe({
       id: 'python-forwarding-wrapper',
       rule: 'forwarding-wrapper',
@@ -127,5 +126,5 @@ export function projectScriptRecipes({
     }),
     projectRecipe({ id: 'python-unused-option', rule: 'unused-option', lookup, optionsFor }),
     unusedIgnoreRecipe({ lookup }),
-  ]);
+  ];
 }

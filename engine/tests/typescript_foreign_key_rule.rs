@@ -3,6 +3,7 @@
 //! temporary folder first, out of this repository. The expected rows come from
 //! `parity/typescript-lint-expected.mts <list> <out> no-unindexed-foreign-key` over a copy of the fixtures, with each
 //! file reported by its path in the fixtures folder.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -43,10 +44,10 @@ fn foreign_key_rule_reports_what_the_eslint_rule_reports() {
     lines.sort();
     let list = copy.join("list.tsv");
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&copy);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-foreign-keys.json")).expect("expected")).expect("json");
     assert!(!expected.is_empty());
     assert_eq!(sorted(found), sorted(expected));

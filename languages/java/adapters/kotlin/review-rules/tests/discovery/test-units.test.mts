@@ -1,14 +1,13 @@
 import type { Suite, TestScanned } from '../typed/discovery-types.mts';
 import { describe, expect, it } from 'vitest';
-import { classesOf as untypedClassesOf } from './declarations.mts';
+import { classesOf as untypedClassesOf, headerBefore } from './declarations.mts';
 import { functionsOf as untypedFunctionsOf } from './functions.mts';
 import {
   discoverSuites as untypedDiscoverSuites,
-  scanTestFile as untypedScanTestFile,
+  scanTestFile,
   testBodies as untypedTestBodies,
 } from './test-units.mts';
 import { closeOf, lineStartOf, matchingOpen, remembered } from './text-scan.mts';
-import { headerBefore } from './declarations.mts';
 import { levelsOf, viewOf } from './kotest/kotest-registrations.mts';
 import { specNodes as untypedSpecNodes } from './kotest/kotest-specs.mts';
 import { groupOf, slotOf } from '../typed/indexing.mts';
@@ -29,10 +28,6 @@ function present(scanned: Scanned): TestScanned {
     throw new Error('expected a scanned test file');
   }
   return scanned;
-}
-
-function scanTestFile(text: string): Scanned {
-  return untypedScanTestFile(text);
 }
 
 function classesOf(scanned: Scanned): ClassNode[] {

@@ -26,11 +26,11 @@ type RouteInput = {
 };
 
 function collect(root: string, options: CollectOptions): Finding[] {
-  return findingsOf(callUntyped(untypedCollectJavaFindings, root, options));
+  return findingsOf(untypedCollectJavaFindings(root, options));
 }
 
 function analyze(root: string, options: CollectOptions): SnapshotResult {
-  const snapshot = callUntyped(untypedAnalyzeJavaSnapshot, root, options);
+  const snapshot = untypedAnalyzeJavaSnapshot(root, options);
   return { ...fieldsOf(snapshot), findings: findingsOf(fieldOf(snapshot, 'findings')) };
 }
 

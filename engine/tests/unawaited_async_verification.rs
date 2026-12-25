@@ -9,7 +9,6 @@ fn a_verification_that_does_not_wait_for_handed_over_work_is_reported() {
     let source = fixtures.join("unawaited-async-verification/src");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-unawaited-async-verification-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "UnawaitedAsyncVerificationInTest", "--main-roots"])
         .arg(source.join("main/java"))

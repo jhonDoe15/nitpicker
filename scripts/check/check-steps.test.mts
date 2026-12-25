@@ -8,6 +8,7 @@ describe('the steps of npm run check', () => {
     const environment = { PATH: '/bin' };
 
     expect(checkSteps([], environment)).toEqual([
+      { name: 'engine-warnings', args: ['scripts/check/engine-warnings.mts'], environment },
       {
         name: 'tests',
         args: [

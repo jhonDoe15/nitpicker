@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useGitFixtures } from '../../../../../core/fix/test-support/git-fixtures.mts';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { installedVersions } from './dependency-inputs.mts';
 
 const { temporaryRoot } = useGitFixtures();

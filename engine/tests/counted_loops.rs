@@ -9,7 +9,6 @@ fn counted_pages_and_guarded_workers_are_quiet_in_source() {
     let fixture = tests.join("fixtures/own-rule-fp/counted-loops");
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("counted-loops.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&fixture)
         .args(["--rules", "_XPath", "--xpath-only", "IoCallInLoop", "--out"])
         .arg(&out)

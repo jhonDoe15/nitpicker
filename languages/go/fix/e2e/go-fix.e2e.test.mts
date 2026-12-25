@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixReport, useFixProject } from '../../../../core/fix/test-support/git-fixtures.mts';
+import { fixReport, useFixProject } from '../../../../core/fix/test-support/fix-project.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['go']);
