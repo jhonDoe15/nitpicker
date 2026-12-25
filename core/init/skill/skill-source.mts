@@ -3,13 +3,11 @@ import path from 'node:path';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
-
 const REPOSITORY = 'jhonDoe15/nitpicker';
 const INSTALLED = path.join('node_modules', 'nitpicker');
 
 function searchedDirectories(projectRoot: string, repository: string): string[] {
-  const ancestors = ancestorsOf(projectRoot);
+  const ancestors = ancestorDirectories(projectRoot);
   const top = ancestors.indexOf(repository);
   return top === -1 ? [projectRoot] : ancestors.slice(0, top + 1);
 }

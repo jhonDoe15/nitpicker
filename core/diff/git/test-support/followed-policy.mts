@@ -12,18 +12,6 @@ export type FollowedPolicy = {
   readonly conventions?: Readonly<Record<string, unknown>> | undefined;
 };
 
-const policyFollowedOnBranch: (
-  run: {
-    readonly config: Readonly<Record<string, unknown>>;
-    readonly currentProjectRoot: string;
-    readonly headPolicy: unknown;
-    readonly repositoryRoot: string;
-    readonly base: { readonly baseRef: string };
-    readonly stdout?: undefined;
-  },
-  resolve: typeof resolveComparison,
-) => FollowedPolicy = comparisonPolicy;
-
 function commitFeature(root: string): void {
   fixtureGit(root, ['checkout', '-q', '-b', 'feature']);
   mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -38,7 +26,7 @@ export function followedPolicy(
 ): FollowedPolicy {
   const { root } = createGitRepository(files);
   commitFeature(root);
-  return policyFollowedOnBranch(
+  return comparisonPolicy(
     {
       config,
       currentProjectRoot: root,

@@ -5,7 +5,7 @@ const RELEASE = '--release';
 const SOURCE = '--source';
 const LEVEL_OPTIONS = ['-source', SOURCE, '-target', '--target', RELEASE];
 const SAFE_FLAGS = new Set(['-parameters', '-g', '-verbose', '-Xmaxwarns', '-Xmaxerrs']);
-const SAFE_PREFIXES = ['-g:', '-A', '-Xpkginfo:'];
+const SAFE_PREFIXES = ['-g:', '-A', '-Xpkginfo:', '--should-stop=ifError='];
 
 function valueOf(args: readonly string[], names: readonly string[]): string | undefined {
   let value: string | undefined;

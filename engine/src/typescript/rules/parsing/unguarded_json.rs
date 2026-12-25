@@ -1,5 +1,6 @@
 //! `no-unguarded-json-parse`: `JSON.parse` of file, storage or message text outside a `try` with a `catch`. Ported
 //! from `no-unguarded-json-parse.mts`.
+use crate::typescript::rules::support::nodes::is_inside_try;
 use super::guarded_callers::is_guarded_by_callers;
 use super::stored_text::is_stored_text;
 use std::path::Path;
@@ -19,17 +20,6 @@ const TOOLING_FOLDERS: [&str; 18] = [
 static TOOLING_FILES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("(?i)(^|/)({})/|package-?json|\\.config\\.[cm]?[jt]s$|\\.min\\.[cm]?js$", TOOLING_FOLDERS.join("|"))).expect("pattern")
 });
-
-/// `isInsideTry`: whether a `try` with a `catch` clause holds the node in its block, inside the node's own function.
-fn is_inside_try(node: Node) -> bool {
-    let scope = node.ancestors().find(|ancestor| ancestor.is("FunctionDeclaration") || ancestor.is("FunctionExpression"));
-    node.ancestors().any(|ancestor| {
-        ancestor.is("TryStatement")
-            && ancestor.node("handler").is_some()
-            && ancestor.node("block").is_some_and(|block| block.contains(node))
-            && scope.is_none_or(|scope| scope.contains(ancestor))
-    })
-}
 
 fn is_handled(node: Node) -> bool {
     is_inside_try(node)

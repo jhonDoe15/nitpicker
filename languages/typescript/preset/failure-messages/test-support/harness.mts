@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
 import type { CaseOutcome, FailureMessageCase, Fixture } from './typed/case-types.mts';
-import { appendSentence, linter, linterIn } from './typed/harness-views.mts';
+import { linter, linterIn } from './typed/harness-views.mts';
+import { appendSentence } from '../../../../../shared/messages/exception-sentence.mts';
 import { eslintRoute } from '../../../adapters/hints/eslint-routes.mts';
 import { TYPED_CASE_ROOT } from './cases.mts';
 

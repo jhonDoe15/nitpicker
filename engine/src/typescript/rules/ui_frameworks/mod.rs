@@ -3,7 +3,8 @@
 //! the framework it reaches through shared/ modules (`through-shared`): that walk resolves modules as the compiler
 //! does.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::literal_text;
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::HashMap;
 
@@ -11,22 +12,17 @@ const RULE: &str = "no-ui-framework-in-domain";
 const EXCEPTION: &str = "An exception fits only when a framework requires this file in domain/.";
 const SOURCE_HOLDERS: [&str; 4] = ["ImportDeclaration", "ImportExpression", "ExportNamedDeclaration", "ExportAllDeclaration"];
 
-fn literal_source(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
-}
-
 /// `moduleSourceOf`: the module a statement or `require(...)` call names.
 fn module_source_of(node: Node) -> Option<String> {
     if SOURCE_HOLDERS.contains(&node.kind()) {
-        return literal_source(node.node("source"));
+        return literal_text(node.node("source"));
     }
     if node.is("TSImportEqualsDeclaration") {
         let reference = node.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
-        return literal_source(reference.node("expression"));
+        return literal_text(reference.node("expression"));
     }
     let required = node.is("CallExpression") && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
-    if required { literal_source(node.list("arguments").first().copied().flatten()) } else { None }
+    if required { literal_text(node.list("arguments").first().copied().flatten()) } else { None }
 }
 
 fn ui_framework(source: &str) -> String {

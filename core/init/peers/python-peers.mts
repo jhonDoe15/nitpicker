@@ -12,8 +12,6 @@ const entriesOf: (projectRoot: string, files: readonly string[]) => (readonly [s
   readFileEntries;
 const requirementFilesOf: (projectRoot: string) => string[] = requirementFiles;
 
-const escaped: (value: string) => string = escapeRegExp;
-
 const MUTMUT = 'mutmut>=3,<4';
 const RUNNER_PEERS: Readonly<Record<string, readonly string[]>> = {
   pytest: [],
@@ -53,7 +51,7 @@ function distributionName(requirement: string): string {
 }
 
 function namePattern(name: string): RegExp {
-  const parts = name.split(/[-_.]+/u).map((part) => escaped(part));
+  const parts = name.split(/[-_.]+/u).map((part) => escapeRegExp(part));
   return new RegExp(parts.join('[-_.]'), 'u');
 }
 

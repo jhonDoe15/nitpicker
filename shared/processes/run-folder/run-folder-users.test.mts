@@ -32,6 +32,7 @@ const NAMES_IT_IN_A_MESSAGE = [
   'languages/typescript/preset/eslint-plugin/rules/unique-names/no-time-only-unique-name.mts',
 ];
 const OUTSIDE_A_RUN = [
+  'core/command/fix/verify-analysis.mts',
   'core/conventions/style-snapshot.mts',
   'core/fix/dry-run/patch.mts',
   'languages/java/fix/errorprone/run/error-prone-step.mts',

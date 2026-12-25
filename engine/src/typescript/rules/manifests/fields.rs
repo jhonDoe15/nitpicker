@@ -1,8 +1,8 @@
 //! `manifest-fields.mts`: the package.json fields npm accepts in several shapes, and how a value reads as a manifest.
+use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, name_of, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 
 const LIST_METHODS: [&str; 13] = ["includes", "indexOf", "map", "filter", "forEach", "some", "every", "find", "reduce", "flatMap", "join", "push", "length"];
 
@@ -22,10 +22,6 @@ pub fn is_single_shape_member(field: &str, member: &str) -> bool {
         "man" => LIST_METHODS.contains(&member) && !matches!(member, "includes" | "indexOf" | "length"),
         _ => false,
     }
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `unwrapped`: looks through `?.`, `!` and `as`.

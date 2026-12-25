@@ -1,5 +1,6 @@
 //! SelfAssertion: Truth or JUnit assertions given the same expression twice.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::already_pure::Constants;
 use super::call_match::static_on_class;
 use super::owners::{is_descendant, receiver_name};
@@ -13,12 +14,8 @@ const TRUTH_EQUAL: [&str; 5] = ["isEqualTo", "isSameInstanceAs", "containsExactl
 const TRUTH_NOT_EQUAL: [&str; 2] = ["isNotEqualTo", "isNotSameInstanceAs"];
 const JUNIT: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 fn instance_named(context: &Context, call: Node, names: &[&str]) -> bool {
-    names.contains(&name_of(context, call)) && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static)
+    names.contains(&name_text(context, call)) && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static)
 }
 
 fn junit_named(context: &Context, call: Node, names: &[&str]) -> bool {
@@ -29,7 +26,7 @@ fn assert_that(context: &Context, call: Node) -> bool {
     if call.kind() != "method_invocation" {
         return false;
     }
-    match name_of(context, call) {
+    match name_text(context, call) {
         "assertThat" => context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.is_static),
         "that" => receiver_name(context, call, false).is_some_and(|owner| is_descendant(context, &owner, &["com.google.common.truth.TestVerb", "com.google.common.truth.StandardSubjectBuilder"])),
         _ => false,
@@ -71,7 +68,7 @@ pub fn self_assertion(context: &Context, node: Node) {
     if args.is_empty() {
         return;
     }
-    let name = name_of(context, node);
+    let name = name_text(context, node);
     let outcome = if (instance_named(context, node, &TRUTH_EQUAL) && truth_same_arguments(context, node, &args))
         || (junit_named(context, node, &["assertEquals", "assertArrayEquals"]) && junit_same_arguments(context, &args))
     {

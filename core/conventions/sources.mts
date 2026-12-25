@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync, type Stats } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths as untypedProjectFilePaths } from '../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../shared/project-files/project-files.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { CommitRef, ConventionSource, PathsOptions } from './typed/convention-types.mts';
 import { GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
@@ -12,9 +12,6 @@ type Blob = {
   readonly size: number;
   readonly link: boolean;
 };
-
-const projectFilePaths: (root: string, options: { readonly includeLinks: true }) => string[] =
-  untypedProjectFilePaths;
 
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_LISTING_BYTES = 1024 * 1024 * 1024;

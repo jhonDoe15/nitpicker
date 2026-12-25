@@ -1,7 +1,7 @@
 import type { NitpickerConfig } from '../../../../../shared/values/config-types.mts';
 import type { Fields } from '../../../../../shared/values/readers.mts';
 
-export type ToolValues = Fields;
+type ToolValues = Fields;
 
 export type PrecedenceLayers = Readonly<Record<'usesProject' | 'nitpickerFirst', boolean>>;
 

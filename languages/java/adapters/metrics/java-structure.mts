@@ -186,8 +186,9 @@ function codeFiles(
   },
 ): CodeEntry[] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
+  const ownFiles = ownFilesOf(projectRoot, others);
   return [...new Set(roots)].flatMap((root) => {
-    const isOwn = ownFilesOf(projectRoot, root, others);
+    const isOwn = ownFiles(root);
     return textsOf(callUntyped(projectFilePaths, path.join(projectRoot, root)))
       .filter((file) => extensions.includes(path.extname(file)))
       .map((file) => ({

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THRESHOLD_KEYS, WHOLE_NUMBER_THRESHOLD_KEYS } from '../../../shared/config.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { LAYOUT_KEYS } from '../scopes/layout-settings.mts';
-import { RULES } from '../views/validation-views.mts';
+import { RULES } from '../../../shared/policy.mts';
 import { toolSettingKeysOf } from '../tool-settings.mts';
 import {
   PRESETS,

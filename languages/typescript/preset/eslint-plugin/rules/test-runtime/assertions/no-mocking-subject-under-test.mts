@@ -6,7 +6,7 @@ import {
   propertyName,
   runnerApiVisitors,
 } from '../../runner-apis/runner-apis.mts';
-import { readLayout } from '../../typed/policy-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
 
 const EXPLICIT_INFRASTRUCTURE_SEAM = /(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)/;
 const SCRIPT_EXTENSION = /\.[cm]?[jt]sx?$/u;

@@ -4,21 +4,18 @@ import {
   type TSESLint,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { decidingFact as untypedDecidingFact } from '../../../../../../shared/logic/sync/solve-facts.mts';
-import { helperNote as untypedHelperNote } from '../../../../../../shared/logic/models/helper-note.mts';
-import { hasModels as untypedHasModels } from '../../../../../../shared/logic/models/models.mts';
-import { key as untypedKey } from '../../../../../../shared/logic/terms.mts';
+import {
+  decidingFact,
+  relevantFacts,
+  solveFacts,
+} from '../../../../../../shared/logic/sync/solve-facts.mts';
+import { helperNote } from '../../../../../../shared/logic/models/helper-note.mts';
+import { hasModels } from '../../../../../../shared/logic/models/models.mts';
+import { key } from '../../../../../../shared/logic/terms.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import type { Term } from '../analysis/logic/estree-terms.mts';
 import { afterEffects, effectsOf, mutableNames, type FlowContext } from './effects.mts';
-import {
-  conditionTerm,
-  fact,
-  relevantFacts,
-  solveFacts,
-  typedServices,
-  type Fact,
-} from './facts.mts';
+import { conditionTerm, fact, typedServices, type Fact } from './facts.mts';
 import { guardFacts } from './coercions/guard-facts.mts';
 import { coercionSites, type CoercionSite } from './coercions/coercion-sites.mts';
 import { recordCaptures } from './flow/closures.mts';
@@ -37,7 +34,6 @@ type Scan = {
   readonly reported: Set<TSESTree.Node>;
 };
 type Found = { readonly reason: string };
-type Deciding = { readonly reason: string | undefined; readonly term?: Term | undefined };
 type Hit = {
   readonly node: TSESTree.Node;
   readonly facts: readonly Fact[];
@@ -47,15 +43,6 @@ type Hit = {
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 type Site = { readonly node: TSESTree.Node; readonly extra: readonly Fact[] };
-
-const decidingFact: (
-  facts: readonly Fact[],
-  query: Term,
-  verdict: Verdict,
-) => Deciding | undefined = untypedDecidingFact;
-const key: (root: Term) => string = untypedKey;
-const helperNote: (terms: readonly Term[]) => string = untypedHelperNote;
-const hasModels: (terms: readonly Term[]) => boolean = untypedHasModels;
 
 const VERDICTS: Readonly<Record<Verdict, MessageId>> = {
   true: 'alwaysTrue',

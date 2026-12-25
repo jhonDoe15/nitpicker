@@ -6,10 +6,7 @@ import {
   compactJsonLines,
   writePieces,
 } from '../../../../../shared/values/json/pieces/json-pieces.mts';
-import { compactMetricFindings as untypedCompactMetricFindings } from '../../../../../shared/report-output/metric-groups.mts';
-
-const compactMetricFindings: (findings: readonly Finding[]) => readonly unknown[] =
-  untypedCompactMetricFindings;
+import { compactMetricFindings } from '../../../../../shared/report-output/metric-groups.mts';
 
 export type AdapterOutput = {
   readonly stdout: { write(text: string): unknown };

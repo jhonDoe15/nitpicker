@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  indexBuild,
+  startIndexBuild,
   type IndexModule,
 } from '../../../languages/java/builds/build-index/index-run.mts';
 import { buildIndexFindings } from '../../../languages/java/builds/build-index/rows/index-rows.mts';
@@ -49,7 +49,7 @@ withScratch((work) => {
   const projects = released.length > 0 ? released : [compiledProject(work, inputs)];
   const modules = projects.map(moduleOf);
   const report = path.join(work, 'build-index.json');
-  indexBuild({ planned: modules, modules, report }, process.env);
+  startIndexBuild({ planned: modules, modules, report }, process.env)();
   const read = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'modules'));
   const unread = read.filter((module) => fieldOf(module, 'unknown') !== null);
   if (read.length !== modules.length || unread.length > 0) {

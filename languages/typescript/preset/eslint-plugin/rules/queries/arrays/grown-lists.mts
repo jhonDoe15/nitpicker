@@ -5,7 +5,8 @@ import {
   referencesOf,
 } from '../../analysis/constant-resolution.mts';
 import { callName, memberName, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, isNode, nameOf } from '../../typed/node-views.mts';
+import { isNode, nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { nextStep } from '../query-chains.mts';
 import { outerOf } from '../result-uses.mts';
 

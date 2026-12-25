@@ -4,7 +4,7 @@ import {
   kindOfObject,
   propertyName,
 } from '../../rules/runner-apis/runner-apis.mts';
-import { chainOf } from '../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const MOCK_FACTORIES: Readonly<Record<string, readonly string[]>> = {
   vitest: ['fn', 'spyOn'],

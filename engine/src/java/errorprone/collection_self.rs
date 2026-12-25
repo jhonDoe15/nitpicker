@@ -26,7 +26,7 @@ fn simple_name<'f>(context: &'f Context, node: Node) -> &'f str {
 
 /// The names at the smallest edit distance from `base`, in order.
 fn nearest(base: &str, names: Vec<String>) -> Vec<String> {
-    let distance = |name: &String| super::javadoc::edit_distance(base, name);
+    let distance = |name: &String| crate::java::helpers::edit_distance(base, name);
     let best = names.iter().map(distance).min();
     names.into_iter().filter(|name| Some(distance(name)) == best).collect()
 }

@@ -143,10 +143,7 @@ const READ_DIFFERENTLY = {
     COMMENTS,
     '/** @param {...string} s */\nexport function f(s) { return s; }',
   ],
-  'a unique symbol': [
-    COMMENTS,
-    '/** @param {unique symbol} s */\nexport const f = (s) => s;',
-  ],
+  'a unique symbol': [COMMENTS, '/** @param {unique symbol} s */\nexport const f = (s) => s;'],
   'text after a type': [
     COMMENTS,
     '/** @param {string @x} s */\nexport function f(s) { return s; }',
@@ -171,10 +168,7 @@ const READ_DIFFERENTLY = {
     FIELDS,
     'export class K { constructor() { this[Symbol.iterator] = []; } }',
   ],
-  'a member put on the prototype of a class': [
-    FIELDS,
-    'export class K {}\nK.prototype.parts = 1;',
-  ],
+  'a member put on the prototype of a class': [FIELDS, 'export class K {}\nK.prototype.parts = 1;'],
   'a member put on the prototype of a parent': [
     FIELDS,
     "export function Base() {}\nBase['prototype'].parts = 1;\nexport class K extends Base {}",

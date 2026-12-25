@@ -1,13 +1,15 @@
 //! `deprecation` and `removal` at the uses of deprecated classes, fields, methods and constructors, as javac's
 //! `checkDeprecated` gives them: not in imports, not in `case` labels, not inside the same outermost class. A use is
 //! at the line of its name, or of the `.` before it; a constructor call at `new`; a method reference at its start.
-use super::shown::{class_location, class_shown, method_shown};
+use super::shown::{annotated_parameters, class_location, class_shown, method_shown};
 use super::{DEPRECATION, Lint, REMOVAL, status};
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Field, Method, Type};
 use tree_sitter::Node;
+
+mod inferred;
 
 pub const BOTH: &[&str] = &[DEPRECATION, REMOVAL];
 
@@ -31,6 +33,9 @@ pub fn check(lint: &Lint) {
             "class_declaration" => super::overrides::default_constructor(lint, node),
             "marker_annotation" | "annotation" => annotation(lint, node),
             "record_pattern" => record_pattern(lint, node),
+            "lambda_expression" => inferred::lambda(lint, node),
+            "enhanced_for_statement" => inferred::enhanced_for(lint, node),
+            "type_parameter" => inferred::bounded_variable(lint, node),
             _ => {}
         }
         stack.extend(children(node).into_iter().rev());
@@ -52,6 +57,9 @@ pub fn method_use(lint: &Lint, line: usize, user: Node, declaring: &str, method:
     let declared = lint.index.get(declaring).and_then(|info| info.methods.iter().find(|own| own.name == method.name && own.parameters == method.parameters));
     let method = declared.unwrap_or(method);
     let Some(removal) = status(method.flags, &method.detail.annotations) else { return };
+    if annotated_parameters(lint.index, declaring, method) {
+        return lint.hand_back(BOTH, user, "a parameter type javac prints with its annotations");
+    }
     match method_shown(lint.index, declaring, method, extra) {
         Some(symbol) => lint.deprecated_use(line, user, declaring, removal, symbol, class_shown(lint.index, declaring)),
         None => lint.hand_back(BOTH, user, "parameter types not known"),

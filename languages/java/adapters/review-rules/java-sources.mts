@@ -224,7 +224,7 @@ function projectSources<Project extends SourceProject>(
 ): [string, Project][] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
   const excluded = new Set(project.kotlinExcludedFiles ?? []);
-  const others = sourceRootsOf(project, { kotlin, test: !test });
+  const ownFiles = ownFilesOf(projectRoot, sourceRootsOf(project, { kotlin, test: !test }));
   return [...new Set(sourceRootsOf(project, { kotlin, test }))]
     .flatMap((root) =>
       sourceFilesUnder(pathInside(projectRoot, root), extensions, {
@@ -232,7 +232,7 @@ function projectSources<Project extends SourceProject>(
         includeIgnored: false,
       })
         .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
-        .filter(ownFilesOf(projectRoot, root, others)),
+        .filter(ownFiles(root)),
     )
     .filter((file) => !excluded.has(file))
     .map((file): [string, Project] => [file, project]);

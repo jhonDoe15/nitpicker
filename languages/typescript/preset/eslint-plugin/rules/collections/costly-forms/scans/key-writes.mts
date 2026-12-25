@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { contains, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { calledMember, memberChain, memberName, someNode } from '../repeated-runs.mts';
 import { isAssignmentTarget } from '../receivers/read-only-uses.mts';

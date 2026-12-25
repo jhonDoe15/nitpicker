@@ -4,7 +4,7 @@ import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { isRecord } from '../../../../../shared/rules/facts/shape/checks.mts';
 import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
-import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher, toPosix } from '../../layout.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { DesignFacts } from '../design-types.mts';
 import type { DesignLayout, Frameworks } from '../typed/views.mts';

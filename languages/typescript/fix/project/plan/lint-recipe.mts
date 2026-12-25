@@ -8,7 +8,7 @@ import type {
   ProjectFix,
   ProjectRecipe,
 } from '../typed/project-types.mts';
-import { withProject } from '../typed/project-views.mts';
+import { withProject } from '../model/project-model.mts';
 
 export type PlanRequest = {
   readonly context: FixContext;

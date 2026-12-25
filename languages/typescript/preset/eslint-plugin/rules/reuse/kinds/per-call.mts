@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, type FunctionNode } from '../../typed/node-views.mts';
+import type { FunctionNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 
 const ONCE_HOSTS = new Set(['useMemo', 'useState', 'once', 'memoize', 'lazy']);
 const ONCE_PLACES = new Set<string>([

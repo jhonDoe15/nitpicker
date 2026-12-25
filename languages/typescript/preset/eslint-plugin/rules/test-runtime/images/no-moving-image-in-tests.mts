@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant, stringValue } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, isNode } from '../../typed/node-views.mts';
+import { isNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { PUBLISHED_IMAGES } from './published-images.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'moving', []>>;

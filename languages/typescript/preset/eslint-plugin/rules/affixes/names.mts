@@ -1,9 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 
-import { wordsOf as untypedWords } from '../../../../../../shared/naming/name-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/name-words.mts';
 import { chainEnd } from '../../../../../../shared/traversal.mts';
 
-export const wordsOf: (name: string) => string[] = untypedWords;
 const PENULTIMATE = -2;
 const DIRECTORY_WORDS = new Set([
   'path',

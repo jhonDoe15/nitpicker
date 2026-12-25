@@ -1,6 +1,6 @@
 import { typescriptApi } from '../../../../../adapters/typed/typescript-program.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../../shared/values/readers.mts';
-import { depthFirst } from '../../../typed/analysis-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { nearDuplicateUnits } from '../units.mts';
 
 const ts = typescriptApi();

@@ -6,7 +6,7 @@ import {
 } from '../analysis/globals/process-values.mts';
 import { isCompositionRootFile } from '../boundaries/composition/composition-root-files.mts';
 import { mentionsEntryPoint } from '../modules/no-process-globals-outside-main-guard.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { allowsTestWrites } from '../modules/entry/test-environment-writes.mts';
 
 type Node = TSESTree.Node;

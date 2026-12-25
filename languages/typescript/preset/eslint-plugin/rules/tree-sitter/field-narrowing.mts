@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { optionalText, textOf } from '../../../../../../shared/values/readers.mts';
 import { operandsOf } from '../typed/syntax-views.mts';
-import { ancestorsOf, memberRoot, nameOf, scopeChain } from '../typed/node-views.mts';
+import { memberRoot, nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, scopeChain } from '../analysis/ancestry/ancestry.mts';
 
 const EXIT_STATEMENTS = new Set<AST_NODE_TYPES>([
   AST_NODE_TYPES.ReturnStatement,

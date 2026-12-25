@@ -1,4 +1,5 @@
 //! `worklist-loops.mts` and the helpers of `file-calls.mts` it uses: the loops that drain a list they also append to.
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 
 pub struct Worklist<'v> {
@@ -14,11 +15,6 @@ pub struct MethodCall {
 
 const APPENDS: [&str; 2] = ["push", "unshift"];
 const TAKES: [&str; 2] = ["pop", "shift"];
-
-/// `nameOf`.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 /// `methodCall`.
 pub fn method_call(node: Node) -> Option<MethodCall> {

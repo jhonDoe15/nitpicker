@@ -1,4 +1,5 @@
 //! `async-contexts.mts`, the other half: the function a call runs in, worker branches and start-up code.
+use crate::typescript::rules::support::nodes::enclosing_function;
 use super::families::SYNCHRONOUS_CALLBACK_METHODS;
 use super::followed::typed::{FrameworkTypes, is_typed_handler};
 use super::handlers::is_nest_handler;
@@ -18,13 +19,9 @@ pub struct Enclosing<'v> {
     pub function: Node<'v>,
 }
 
-fn nearest_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
-}
-
 /// `isDirectlyIn`.
 pub fn is_directly_in(node: Node, function: Node) -> bool {
-    nearest_function(node) == Some(function)
+    enclosing_function(node) == Some(function)
 }
 
 pub fn is_callback_of(function: Node) -> bool {
@@ -116,7 +113,7 @@ pub fn bound_variable<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<ox
 /// `callSites`: the functions that call this one, none when it may be called from anywhere.
 fn call_sites<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<Vec<Option<Node<'v>>>> {
     if let Some(call) = function.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(function)) {
-        return Some(vec![nearest_function(call)]);
+        return Some(vec![enclosing_function(call)]);
     }
     let variable = bound_variable(env, function)?;
     let initial: Vec<Node> = env.scopes.defs(variable).into_iter().filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.name).collect();
@@ -127,7 +124,7 @@ fn call_sites<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<Vec<Option
         .collect();
     let invoked = |identifier: &Node| identifier.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(*identifier));
     let invoked_only = !is_exported(function) && !references.is_empty() && references.iter().all(invoked);
-    invoked_only.then(|| references.iter().map(|identifier| nearest_function(*identifier)).collect())
+    invoked_only.then(|| references.iter().map(|identifier| enclosing_function(*identifier)).collect())
 }
 
 /// `isStartupFunction`: every call to the function comes from code that runs once at start-up.

@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, own_nodes, words_of
+from nodes.enclosing import enclosing_class
 from security.resolve.classes import (
     attribute_values,
     instance_classes,
@@ -10,7 +11,6 @@ from security.resolve.classes import (
 from security.resolve.scopes import (
     FUNCTIONS,
     definition,
-    enclosing_class,
     lookup,
     module_where,
     scope_of,

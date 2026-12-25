@@ -6,7 +6,7 @@ import {
 import { fieldAt } from '../../../scripts/json/fields.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { schemaAccepts } from './test-support/findings-schema-check.mts';
-import { parseAnalyzerReport, parseFinding } from './test-support/parsed-findings.mts';
+import { parseAnalyzerReport, parseFinding } from './finding-schema.mts';
 
 const ENTRY = { rule: 'file-lines-limit', paths: ['src/a.ts'], reason: '...' };
 const BASE = {

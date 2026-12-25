@@ -2,7 +2,6 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { EXPRESSIONS } from './expressions.mts';
 import { MARKUP } from './markup.mts';
-import { depthFirst, syntaxChildren } from '../../typed/analysis-views.mts';
 import { boundNames, importedNames, nameNode } from './names.mts';
 import { STATEMENTS } from './statements.mts';
 import { NONE, at, isStatementNode, opaque, textOf } from './tree-nodes.mts';
@@ -19,7 +18,9 @@ import type {
   UnitFact,
   UnitRoot,
 } from './typed/tree-types.mts';
-import { uniqueNames, withSnippet } from './typed/unit-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
+import { syntaxChildren } from '../../../syntax/children.mts';
+import { uniqueNames, withSnippet } from '../../../../../../shared/near-duplicates/unit-parts.mts';
 
 type Labelled = { readonly node: TypeScript.Node; readonly label: string };
 type NamedMember =

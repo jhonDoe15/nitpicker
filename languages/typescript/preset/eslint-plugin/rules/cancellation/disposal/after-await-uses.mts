@@ -1,13 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calleeName } from '../../analysis/node/call-text.mts';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import {
-  ancestorsOf,
-  chainOf,
-  contains,
-  nameOf,
-  nodesWithoutNested,
-} from '../../typed/node-views.mts';
+import { nameOf, nodesWithoutNested } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { GUARD_NAME } from './disposal-flags.mts';
 
 const FUNCTIONS = new Set<string>([

@@ -8,7 +8,7 @@ import type {
   ReferenceState,
   TargetContext,
 } from '../typed/context-types.mts';
-import { depthFirst } from '../typed/syntax-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import { isWrapperCall } from '../syntax/candidates.mts';
 import { wrappedReference } from '../syntax/declarations.mts';
 import {

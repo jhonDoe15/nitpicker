@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains, type Ranged, type SourceCode } from '../../../typed/node-views.mts';
+import type { Ranged, SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeatedRole, repeats, someNode } from '../repeated-runs.mts';
 import { onlyFixedRepeats } from './fixed-repeats.mts';

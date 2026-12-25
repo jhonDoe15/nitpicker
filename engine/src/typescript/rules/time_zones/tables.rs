@@ -106,10 +106,3 @@ pub static NAMED_ZONE: LazyLock<Regex> = LazyLock::new(|| {
     let space = r"[\t\n\x0B\x0C\r \u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
     Regex::new(&format!(r"(?i)(?:(?-u:\b)GMT|(?-u:\b)UTC|[0-9]Z|[+-][0-9]{{2}}:?[0-9]{{2}})(?:{space}*\([^)]*\))?$")).expect("pattern")
 });
-
-pub fn is_js_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
-}

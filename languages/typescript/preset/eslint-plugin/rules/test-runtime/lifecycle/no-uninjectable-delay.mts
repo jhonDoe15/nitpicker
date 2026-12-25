@@ -7,7 +7,8 @@ import {
   moduleBindings,
   moduleVariableKind,
 } from '../../analysis/test-code-analysis.mts';
-import { ancestorsOf, depthFirst } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;

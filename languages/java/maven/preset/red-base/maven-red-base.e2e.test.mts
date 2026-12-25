@@ -9,10 +9,9 @@ import {
   gateRedBase,
 } from '../../../adapters/red-base/test-support/red-base-cases.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { testsFailOnBase } from '../../../../../shared/rules/finding-parts.mts';
+import { testsFailOnBase, TESTS_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
-import { TESTS_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 
 await loadLanguages(['java']);
 
@@ -102,7 +101,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
             rule: TESTS_FAILED_RULE,
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',
-            ])}\n${String(linkSentence('baseTestsFail'))}`,
+            ])}\n${linkSentence('baseTestsFail')}`,
           },
         ],
       });
@@ -131,7 +130,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
             path: '.',
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',
-            ])}\n${String(linkSentence('baseTestsFail'))}`,
+            ])}\n${linkSentence('baseTestsFail')}`,
           },
         ],
       });

@@ -6,9 +6,6 @@ import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { jscpdIgnoreGlobs } from '../../../../preset/layout/source-root/root-paths.mts';
-import { existingRoots } from '../../../typed/checks/static-checks.mts';
-import { readLayout } from '../../../typed/head-policy.mts';
-import { trackTemporaryPath } from '../../../typed/tooling.mts';
 import { jscpdConfigOf } from '../../../../preset/typed/tool-config/tool-config-guards.mts';
 import { parseReportJson } from '../../typed/tooling.mts';
 import {
@@ -17,10 +14,13 @@ import {
   type RenamedReport,
   layeredJscpdConfig,
   layoutJscpdConfig,
-  normalizeDuplicates,
-  renamedDuplicatesReport,
-  rootsPattern,
 } from '../../typed/repository.mts';
+import { existingRoots } from '../../../../preset/layout.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
+import { trackTemporaryPath } from '../../../../../../core/tooling/temporary-files.mts';
+import { normalizeDuplicates } from '../../../../preset/duplicates/normalize.mts';
+import { renamedDuplicatesReport } from '../../../../preset/duplicates/renamed.mts';
+import { rootsPattern } from '../../../../../../core/tooling/jscpd/skipped-folders.mts';
 
 import { requireSourcesRead } from './read-nothing.mts';
 import { jsonFile } from '../../../../../../shared/values/json/json-file.mts';

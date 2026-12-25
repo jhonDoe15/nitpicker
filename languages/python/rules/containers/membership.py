@@ -1,8 +1,8 @@
 import ast
-from collections import namedtuple
 
 from checks.common import finding, functions_of, own_nodes
-from checks.loop_scope import ancestors
+from checks.loop_scope import chain_from
+from collections import namedtuple
 from containers.scope import (
     FUNCTIONS,
     binds_locally,
@@ -91,7 +91,7 @@ def is_recursive(function):
 
 
 def nested_functions(test, function, parents):
-    chain = ancestors(test, parents)
+    chain = chain_from(test, parents)
     nested = chain[1 : chain.index(function)] if function in chain else []
     return [node for node in nested if isinstance(node, FUNCTIONS)]
 

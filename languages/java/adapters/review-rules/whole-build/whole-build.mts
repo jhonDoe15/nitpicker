@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { once } from '../../../../../shared/values/caching/memoized.mts';
 import { blankComments, blankLiterals, pathInside, sourceFilesUnder } from '../java-sources.mts';
 import {
   parseSource,
@@ -42,13 +43,10 @@ function relativeTo(projectRoot: string, file: string): string {
 }
 
 function sourcesOf(projectRoot: string, project: ReadProject): Source[] {
+  const ownFiles = ownFilesOf(projectRoot, testRootsOf(project));
   return project.sourceRoots
     .filter((root) => !GENERATED.test(root))
-    .flatMap((root) =>
-      codeFilesUnder(pathInside(projectRoot, root)).filter(
-        ownFilesOf(projectRoot, root, testRootsOf(project)),
-      ),
-    )
+    .flatMap((root) => codeFilesUnder(pathInside(projectRoot, root)).filter(ownFiles(root)))
     .filter((file) => file.endsWith(JAVA))
     .map((file) => {
       const text = readFileSync(file, 'utf8');
@@ -82,14 +80,6 @@ function textsOf(projectRoot: string, projects: readonly ReadProject[]): Project
     };
   });
   return [...resources, ...code];
-}
-
-function once<Value>(read: () => Value): () => Value {
-  let kept: { readonly value: Value } | undefined;
-  return () => {
-    kept ??= { value: read() };
-    return kept.value;
-  };
 }
 
 export function wholeBuild(projectRoot: string, projects: readonly ReadProject[]): WholeBuild {

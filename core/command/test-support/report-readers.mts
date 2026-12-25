@@ -1,5 +1,4 @@
 import { expect } from 'vitest';
-import { linkSentence as renderLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { FakeCall } from './fixture-types.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 
@@ -34,11 +33,6 @@ export function toolNames(summary: unknown): string[] {
 export function stringMatching(pattern: RegExp | string): unknown {
   const matcher: unknown = expect.stringMatching(pattern);
   return matcher;
-}
-
-export function linkSentence(key: string): string {
-  const sentence: string | undefined = renderLinkSentence(key);
-  return sentence ?? '';
 }
 
 function textField(record: unknown, key: string): string {

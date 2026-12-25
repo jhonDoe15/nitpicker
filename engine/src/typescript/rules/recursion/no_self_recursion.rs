@@ -1,5 +1,6 @@
 use super::bounded::without_bounded;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{DefKind, Def, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
@@ -7,7 +8,6 @@ use std::collections::HashSet;
 
 const RULE: &str = "no-self-recursion";
 const EXCEPTION_ROUTE: &str = " An exception fits only when the recursion is bounded and deliberate.";
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 const ITERATION_METHODS: [&str; 12] =
     ["map", "flatMap", "forEach", "filter", "reduce", "reduceRight", "some", "every", "find", "findIndex", "toSorted", "sort"];
 const DEFERRING_CALLEES: [&str; 13] = [
@@ -20,10 +20,6 @@ pub struct Edge {
     pub source: u32,
     pub target: u32,
     pub node: u32,
-}
-
-fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 fn bound_function<'v>(definition: &Def<'v>) -> Option<Node<'v>> {

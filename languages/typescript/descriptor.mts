@@ -14,6 +14,13 @@ export const descriptor = {
   conventions: (preset: string): readonly ConventionDefinition[] =>
     preset === 'javascript' ? JAVASCRIPT_CONVENTIONS : TYPESCRIPT_CONVENTIONS,
   fixers: selectedFixers,
+  spanCommands: [
+    {
+      command: 'typescript-structure',
+      extensions: ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'],
+      input: 'list' as const,
+    },
+  ],
   settings: {
     i18nRuleIds,
     isJavascriptPolicy,

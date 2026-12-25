@@ -1,13 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import type { ConfigLayer } from '../../../shared/values/config-types.mts';
-import { readLayers as untypedReadLayers } from './layers.mts';
-
-const readLayers: (
-  configPath: string,
-  options?: { readonly repositoryRoot?: string | undefined },
-) => readonly ConfigLayer[] = untypedReadLayers;
+import { readLayers } from './layers.mts';
 
 export function sharedConfigFiles(
   projectRoot: string,

@@ -1,20 +1,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { configError as untypedConfigError } from '../../../shared/config.mts';
-import { pathInside as untypedPathInside } from '../../../shared/filesystem.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../shared/project-files/project-files.mts';
+import { configError } from '../../../shared/config.mts';
+import { pathInside } from '../../../shared/filesystem.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../shared/project-files/project-files.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
-
-const configError: (message: string) => Error = untypedConfigError;
-const pathInside: (base: string, relative: string) => string | undefined = untypedPathInside;
-const globMatcher: (glob: string) => { test: (file: string) => boolean } = untypedGlobMatcher;
-const projectFilesUnder: (
-  root: string,
-  options: { skipDirectory: (directory: unknown, entry: { name: string }) => boolean },
-) => string[] = untypedProjectFilesUnder;
 
 const JSX_FILE = /\.[jt]sx$/u;
 const TSX_FILE = /\.tsx$/u;

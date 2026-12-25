@@ -8,15 +8,7 @@ import { existingConfig } from '../../init/files/config-file.mts';
 import { WEB_SOURCE_FOLDERS } from '../plan/project-entry.mts';
 import type { MonorepoLayout, ProjectEntry } from '../../init/monorepo/monorepo-types.mts';
 
-type Marker = {
-  readonly preset: string;
-  readonly javaSources?: unknown;
-  readonly kotlinSources?: unknown;
-};
-
 const JVM_PRESETS = new Set(['java', 'kotlin']);
-
-const markerOf: (root: string) => Marker | undefined = detectedPreset;
 
 function setsNoProject(root: string): boolean {
   const existing = existingConfig(root);
@@ -42,11 +34,12 @@ function frontendEntry(root: string): ProjectEntry | undefined {
 }
 
 export function frontendPairLayout(root: string): MonorepoLayout | undefined {
-  const marker = markerOf(root);
+  const marker = detectedPreset(root);
   if (
     marker === undefined ||
     !JVM_PRESETS.has(marker.preset) ||
-    (marker.javaSources !== true && marker.kotlinSources !== true) ||
+    !('javaSources' in marker) ||
+    !(marker.javaSources || marker.kotlinSources) ||
     !existsSync(path.join(root, 'package.json')) ||
     !setsNoProject(root)
   ) {

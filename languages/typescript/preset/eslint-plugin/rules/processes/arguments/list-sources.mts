@@ -4,7 +4,8 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { wrappedExpression } from '../../typed/syntax-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;

@@ -1,12 +1,9 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.names import is_name, names_in
 
 SAFE_CONSTRUCTORS = {"defaultdict", "Counter", "fromkeys"}
-
-
-def names_in(node):
-    return {item.id for item in ast.walk(node) if isinstance(item, ast.Name)}
 
 
 def targets_of(generators):
@@ -16,13 +13,9 @@ def targets_of(generators):
     return names
 
 
-def is_keys(node, keys):
-    return isinstance(node, ast.Name) and node.id == keys
-
-
 def is_safe_value(value, keys):
     if isinstance(value, ast.DictComp):
-        return any(is_keys(g.iter, keys) for g in value.generators)
+        return any(is_name(g.iter, keys) for g in value.generators)
     if isinstance(value, ast.Call):
         name = (dotted_name(value.func, ({}, {})) or "").rsplit(".", 1)[-1]
         return name in SAFE_CONSTRUCTORS
@@ -48,7 +41,7 @@ def safe_names(function, keys):
     for node in ast.walk(function):
         if isinstance(node, ast.Assign) and is_safe_value(node.value, keys):
             safe |= {t.id for t in node.targets if isinstance(t, ast.Name)}
-        elif isinstance(node, ast.For) and is_keys(node.iter, keys):
+        elif isinstance(node, ast.For) and is_name(node.iter, keys):
             safe |= filled_names(node)
     return safe
 

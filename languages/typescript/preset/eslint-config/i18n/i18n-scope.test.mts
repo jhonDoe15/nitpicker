@@ -5,12 +5,11 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { POLICY_FILES } from '../../checks/policy-files.mts';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { strictEslintRuleIds } from '../policy/strict-rule-ids.mts';
 import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import type { ResolvedLayout } from '../typed/config-types.mts';
-import { resolveHeadPolicy } from '../typed/policy-views.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
 import { i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { i18nScopeConfigFor, isI18nProject } from './i18n-scope.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
@@ -27,9 +26,6 @@ const i18nOffRules = [
   'no-literal-string-in-object',
   'prefer-formatted-message',
 ];
-
-const resolveLayout: (layout?: { readonly sourceRoots?: string[] }) => ResolvedLayout =
-  untypedResolveLayout;
 
 const layout = resolveLayout();
 const { linterConfigFor } = usePresetConfig('i18n');

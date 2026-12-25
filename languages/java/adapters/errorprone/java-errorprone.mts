@@ -7,7 +7,7 @@ import { isFormatterOwned } from './layout/formatter-owned.mts';
 import { isIntegrationTestName } from './exemptions/test-class-names.mts';
 import { isLombokGenerated } from './lombok/lombok-generated.mts';
 import { isClosedByUsing } from './reactive/closed-supplier.mts';
-import { projectSources, sourceReader } from './lombok/source-text.mts';
+import { projectSources, type SourceLists, sourceReader } from './lombok/source-text.mts';
 import { withoutFluentCalls, type DeclarationCache } from './fluent/fluent-returns.mts';
 import { withGroupedTestCalls } from './floods/ignored-result-floods.mts';
 import { errorProneChecks } from './checks/checks-docs.mts';
@@ -33,6 +33,7 @@ import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 type ReportContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
   readonly declarations?: DeclarationCache;
+  readonly sourceLists?: SourceLists;
 };
 type Placement = {
   readonly roots: readonly string[];
@@ -76,7 +77,7 @@ function reportedFindings(
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
   const ingested = callUntyped(
     ingestErrorProne,
-    withoutFluentReturns(exempted, reportRoots, context.declarations ?? new Map()),
+    withoutFluentReturns(exempted, reportRoots, context),
     {
       resolvePath: (file: string) => lintedPath(file, placement),
       guava: guavaRead(manifest, testRoots),
@@ -154,14 +155,14 @@ function projectReportRoots(reportRoot: string, modules: unknown): string[] {
 function withoutFluentReturns(
   json: string,
   reportRoots: readonly string[],
-  cache: DeclarationCache,
+  { declarations = new Map(), sourceLists }: ReportContext,
 ): string {
   const diagnostics: unknown = JSON.parse(json);
   if (!Array.isArray(diagnostics)) {
     return json;
   }
-  const project = projectSources(reportRoots);
-  return JSON.stringify(withoutFluentCalls(diagnostics, { ...project, cache }));
+  const project = projectSources(reportRoots, sourceLists);
+  return JSON.stringify(withoutFluentCalls(diagnostics, { ...project, cache: declarations }));
 }
 
 function withExceptionRoute(

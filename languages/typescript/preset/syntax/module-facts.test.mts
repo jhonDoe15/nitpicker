@@ -1,15 +1,12 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
-  exportLine as untypedExportLine,
-  fileAliasReads as untypedFileAliasReads,
+  exportLine,
+  fileAliasReads,
   fileDynamicImports,
   fileExports,
   fileImports,
 } from './module-facts.mts';
-
-const exportLine: (file: ts.SourceFile, name: string) => number | undefined = untypedExportLine;
-const fileAliasReads: (file: ts.SourceFile) => { text: string }[] = untypedFileAliasReads;
 
 function parse(text: string): ts.SourceFile {
   return ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest, true);

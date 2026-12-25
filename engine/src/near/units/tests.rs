@@ -1,5 +1,6 @@
-use super::{Fold, Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, Value, units};
+use super::{Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, Value, Walker, units};
 use crate::engine::source::SourceFile;
+use tree_sitter::Node;
 
 struct NoHooks;
 impl Hooks for NoHooks {}
@@ -17,7 +18,6 @@ const JAVA: Grammar = Grammar {
     ],
     types: Kinds { exact: &["integral_type"], suffixes: &[] },
     statements: &[
-        ("if_statement", Shape::Node { kind: "if", value: Value::None, parts: &[Part::Field("condition"), Part::Body("consequence")], snippet: false }),
         ("return_statement", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Child(0)], snippet: false }),
     ],
     wrappers: &["expression_statement"],
@@ -30,7 +30,6 @@ const JAVA: Grammar = Grammar {
     pattern_reads: &[],
     upper_case_constants: false,
     identifier: "identifier",
-    fold: Fold::Runs,
     quotes: &['"'],
     snippet: super::SNIPPET_LENGTH,
 };
@@ -49,10 +48,19 @@ fn kinds(tree: &TreeNode) -> String {
     if inner.is_empty() { format!("{}{value}{binding}", tree.kind) } else { format!("{}{value}{binding}({})", tree.kind, inner.join(" ")) }
 }
 
+struct IfHooks;
+
+impl Hooks for IfHooks {
+    fn statement(&self, walker: &Walker, node: Node) -> Option<TreeNode> {
+        let condition = node.child_by_field_name("condition").filter(|_| node.kind() == "if_statement")?;
+        Some(walker.at("if", node, vec![walker.expression(condition), walker.body(node, "consequence")]))
+    }
+}
+
 #[test]
-fn a_table_alone_gives_a_grammar_its_units() {
+fn a_table_and_one_hook_give_a_grammar_its_units() {
     let file = parse("class A {\n  int f(int a) {\n    // why\n    if (a > limit) { return a; }\n    return 1;\n  }\n  abstract int g();\n}\n");
-    let found = units(&file, "A.java", &JAVA, &NoHooks);
+    let found = units(&file, "A.java", &JAVA, &IfHooks);
     assert_eq!(found.len(), 1);
     let unit = &found[0];
     assert_eq!((unit.id.as_str(), unit.name.as_str(), unit.start, unit.end), ("A.java#f", "f", Some(2), Some(6)));
@@ -67,7 +75,7 @@ fn a_table_alone_gives_a_grammar_its_units() {
 #[test]
 fn a_label_that_comes_again_is_numbered() {
     let file = parse("class A {\n  int f(int a) { return a; }\n  int f(int b) { return b; }\n}\n");
-    let names: Vec<String> = units(&file, "A.java", &JAVA, &NoHooks).into_iter().map(|unit| unit.id).collect();
+    let names: Vec<String> = units(&file, "A.java", &JAVA, &IfHooks).into_iter().map(|unit| unit.id).collect();
     assert_eq!(names, ["A.java#f", "A.java#f#2"]);
 }
 

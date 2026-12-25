@@ -1,9 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
 import { estreeCallView } from '../../support/io/call-views.mts';
-import { ancestorsOf, chainOf, contains, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
 import { calleeName } from '../../typed/syntax-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import type { Call } from '../builders/chain-execution.mts';
 import {
   descendants,
@@ -14,8 +16,6 @@ import {
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
 import { bodyDeclaredNames, isConsumingCall, itemNames, referencedNames } from './loop-names.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const WAITS = new Set(['sleep', 'delay', 'wait', 'settimeout', 'backoff', 'pause', 'waitfor']);
 const DEADLINE_WORDS = new Set(['deadline', 'timeout', 'expires', 'expiry', 'elapsed']);

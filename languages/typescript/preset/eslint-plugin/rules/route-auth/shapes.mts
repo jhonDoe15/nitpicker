@@ -1,4 +1,4 @@
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../analysis/constant-resolution.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
@@ -9,8 +9,6 @@ export type DecoratorInfo = {
   readonly isAuth: boolean;
   readonly isPublic: boolean;
 };
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const AUTH_WORDS = new Set([
   'auth',

@@ -5,9 +5,11 @@ from design.calls.calls import canonical_root
 from design.resolve.evaluate import evaluate
 from design.resolve.symbols import Klass
 from design.support.astutil import all_nodes, body_nodes, own_nodes
-from design.support.attributes import attribute_sites, is_dunder
+from design.support.attributes import attribute_sites
 from design.types.classes import classify, field_names
 from index.tables import MUTABLE_CONSTRUCTORS, is_mutable_value
+from nodes.names import is_dunder
+from nodes.positions import position_or_zero
 
 FACTORY_FIELDS = {
     "dataclasses.field",
@@ -139,7 +141,7 @@ def used_field(scope, node, names):
 
 
 def own_fields(scope, names):
-    ordered = sorted(all_nodes(scope.function.node), key=position_key)
+    ordered = sorted(all_nodes(scope.function.node), key=position_or_zero)
     used = [used_field(scope, node, names) for node in ordered]
     return list(dict.fromkeys(name for name in used if name is not None))
 
@@ -153,10 +155,6 @@ def declared_globals(scope):
             for name in node.names
         }
     return scope.declared_globals
-
-
-def position_key(node):
-    return (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
 
 
 def is_member(node, first):
@@ -199,7 +197,7 @@ def returned_field(scope, names):
     ]
     leaves = [
         leaf
-        for node in sorted(returns, key=position_key)
+        for node in sorted(returns, key=position_or_zero)
         for leaf in leaf_values(node.value)
     ]
     found = (field_of(scope, leaf, names) for leaf in leaves)

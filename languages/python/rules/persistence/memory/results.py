@@ -1,5 +1,6 @@
 import ast
 
+from nodes.values import unwrap_await
 from persistence.relationships import imports_orm
 
 QUERYSET_METHODS = {
@@ -43,12 +44,8 @@ class QueryResult:
         self.kind = kind
 
 
-def unawaited(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
 def method_call(node, names):
-    node = unawaited(node)
+    node = unwrap_await(node)
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -71,7 +68,7 @@ def django_result(node):
     kind = MAPPING if call.func.attr in MAPPING_METHODS else ROWS
     current = call
     while current is not None:
-        owner = unawaited(current.func.value)
+        owner = unwrap_await(current.func.value)
         current = method_call(owner, QUERYSET_METHODS)
     if not (isinstance(owner, ast.Attribute) and owner.attr == MANAGER):
         return None
@@ -90,7 +87,7 @@ def without_statement_methods(node):
     while current is not None:
         node = current.func.value
         current = method_call(node, STATEMENT_METHODS)
-    return unawaited(node)
+    return unwrap_await(node)
 
 
 def selected_model(node):
@@ -115,10 +112,10 @@ def statement_model(node):
 
 
 def executed_model(node):
-    node = unawaited(node)
+    node = unwrap_await(node)
     step = method_call(node, RESULT_METHODS)
     while step is not None and not step.args:
-        node = unawaited(step.func.value)
+        node = unwrap_await(step.func.value)
         step = method_call(node, RESULT_METHODS)
     executor = method_call(node, EXECUTORS)
     if executor is None or len(executor.args) != 1:

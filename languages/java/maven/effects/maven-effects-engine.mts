@@ -6,12 +6,12 @@ import {
   type Classpaths,
   type MavenModule,
 } from '../typed/maven-values.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type EffectsJoin,
   type EffectsModuleRun,
-  once,
   startEffectsOnEngine,
   writeUnavailable,
 } from '../../builds/effects/effects-engine.mts';

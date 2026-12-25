@@ -1,6 +1,6 @@
 import { type LintSettings, lintRule } from '../model/lint-rule.mts';
 import type { LintMessage } from '../typed/project-types.mts';
-import { withProject } from '../typed/project-views.mts';
+import { withProject } from '../model/project-model.mts';
 import type { FixedProject } from './fixture-project.mts';
 
 export function remainingFindings(

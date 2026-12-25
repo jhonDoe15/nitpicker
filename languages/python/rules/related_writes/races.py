@@ -2,13 +2,8 @@ import ast
 
 from checks.common import finding, walk_statements, words_of
 from kinds.names import call_text, chain_names
-from related_writes.units import (
-    DJANGO_MANAGER,
-    TRIES,
-    ancestors,
-    enclosing,
-    is_decorated_atomic,
-)
+from nodes.enclosing import following, steps_up_to
+from related_writes.units import DJANGO_MANAGER, TRIES, enclosing, is_decorated_atomic
 from transactions.scopes import DATABASE_WORDS
 
 RULE = "check-then-write-race"
@@ -86,15 +81,6 @@ def decided_reads(test, assigned, before):
     return reads
 
 
-def following(node, parents):
-    parent = parents.get(id(node))
-    for field in ("body", "orelse", "finalbody"):
-        statements = getattr(parent, field, None)
-        if isinstance(statements, list) and node in statements:
-            return statements[statements.index(node) + 1 :]
-    return []
-
-
 def exits(statements):
     return bool(statements) and isinstance(statements[-1], EXITS)
 
@@ -120,7 +106,7 @@ def written_in(statements, model):
 
 
 def handles_conflict(node, parents, function):
-    for child, parent in ancestors(node, parents, function):
+    for child, parent in steps_up_to(node, parents, function):
         if isinstance(parent, TRIES) and child in parent.body:
             for handler in parent.handlers:
                 if handler.type is not None and any(

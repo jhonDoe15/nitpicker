@@ -426,7 +426,7 @@ pub struct Context<'a> {
     handed: std::cell::RefCell<Vec<&'static str>>,
     /// The class each name in the file stands for, as written and in full: two checks read every name.
     pub named: std::cell::RefCell<std::collections::HashMap<usize, Option<(String, String)>>>,
-    /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
+    /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`--errorprone-quiet-generated`): the checks at error level,
     /// which still report in generated code.
     quiet_generated: Option<Vec<String>>,
     /// NullAway's annotated packages (`--nullaway-packages` of the request).
@@ -1616,9 +1616,9 @@ const ALT_NAMES: &[(&str, &str)] = &[
 
 pub struct ErrorProne;
 
-/// The row that lists, for each file the engine read, the checks of `NP_EP_MAY_REPORT` that may report there.
+/// The row that lists, for each file the engine read, the checks of `--errorprone-may-report` that may report there.
 const MAY_REPORT: &str = "_MayReport";
-/// The row for a class an annotation processor changed (`NP_EP_AUDIT_CLASSES`): the class file the build wrote for it
+/// The row for a class an annotation processor changed (`--errorprone-audit-classes`): the class file the build wrote for it
 /// has members its source does not explain.
 /// The row that lists, for a file, the engine's checks it leaves to Error Prone there.
 const HAND_BACK: &str = "_HandBack";

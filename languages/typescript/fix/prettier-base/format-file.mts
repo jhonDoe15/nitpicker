@@ -1,12 +1,11 @@
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import type * as prettier from 'prettier';
+import { ignoreOptions, lacksLocation } from './prettier-runner-types.mts';
 import {
-  ignoreOptions,
   isIgnoredByLayers,
   layeredPrettierOptions,
-  lacksLocation,
-} from './prettier-runner-types.mts';
+} from '../../adapters/prettier/prettier-layers.mts';
 import type { Input, Layers, SourceFile } from './prettier-runner-types.mts';
 
 type Formatted = {

@@ -1,13 +1,14 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name, finding, walk_statements, words_of
+from collections import namedtuple
 from dual_write.branches import in_exclusive_arms
 from dual_write.relays import relay_sites
 from effect_kinds.tables import MESSAGE, WRITE
 from kinds.index import functions_of, io_scope
 from kinds.names import call_text, chain_names
 from kinds.sites import outer_calls
+from nodes.enclosing import contains_start
 from transactions.scopes import transaction_label
 
 GUARDED = True
@@ -54,16 +55,10 @@ def transaction_blocks(function, scope):
     ]
 
 
-def spans(block, node):
-    start = (block.lineno, block.col_offset)
-    end = (block.end_lineno, block.end_col_offset)
-    return start <= (node.lineno, node.col_offset) <= end
-
-
 def committed_before(write, message, blocks):
     return any(
-        spans(block, write.node)
-        and not spans(block, message.node)
+        contains_start(block, write.node)
+        and not contains_start(block, message.node)
         and (message.node.lineno, message.node.col_offset)
         > (block.end_lineno, block.end_col_offset)
         for block in blocks

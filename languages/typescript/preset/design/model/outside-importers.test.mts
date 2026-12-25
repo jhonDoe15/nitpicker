@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createProject, removeProject } from '../test-support/project.mts';
-import { loadPackages, readLayout } from '../typed/views.mts';
+import { loadPackages } from '../../unused-api/workspace/packages.mts';
+import { readLayout } from '../../head-policy.mts';
 import { outsideImporters } from './outside-importers.mts';
 
 const PRIVATE = { version: '1.0.0', private: true };

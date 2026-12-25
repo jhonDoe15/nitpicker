@@ -3,7 +3,7 @@ import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { isPresenceOnly, outermost } from '../type-lookups/lookup-sites.mts';
 import { declarationsOf } from '../typed/typescript-views.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { picksAtMostOne } from './unique-members.mts';
 
 const MEMBER_LIST_TYPES = new Set(['UnionType', 'IntersectionType', 'UnionOrIntersectionType']);

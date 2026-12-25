@@ -1,5 +1,10 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
+import { packageProductionFile } from '../../eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.mts';
+import { moduleReferencesOf } from '../../modules/module-sources.mts';
+import type { WorkspaceImport } from '../analysis-types.mts';
+
+const RELATIVE_OR_ABSOLUTE = /^[./]/u;
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
@@ -38,5 +43,19 @@ export function workspaceSourceIn(projectRoot: string): (source: string) => bool
       !TEST_FOLDER.test(relative.replace(/^(?:\.\.\/)+/u, '')) &&
       !TEST_NAME.test(relative)
     );
+  };
+}
+
+export function workspaceImportsIn(projectRoot: string): (source: string) => WorkspaceImport[] {
+  return (source) => {
+    const importer = path.resolve(projectRoot, source);
+    return moduleReferencesOf(importer)
+      .filter((reference) => !RELATIVE_OR_ABSOLUTE.test(reference.source))
+      .flatMap(({ source: specifier, runtime }) => {
+        const target = packageProductionFile(importer, specifier);
+        return target === undefined
+          ? []
+          : [{ specifier, target: path.relative(projectRoot, target), runtime }];
+      });
   };
 }

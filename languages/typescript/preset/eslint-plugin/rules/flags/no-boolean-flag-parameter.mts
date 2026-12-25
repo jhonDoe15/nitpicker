@@ -5,7 +5,8 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import {
   isExport,
   isExportedStatement,

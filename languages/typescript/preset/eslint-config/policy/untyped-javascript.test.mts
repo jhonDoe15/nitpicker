@@ -15,16 +15,10 @@ import {
   loadTypeScript,
   type JavascriptLayout,
 } from './untyped-javascript.mts';
-import { resolveHeadPolicy as untypedResolveHeadPolicy } from '../../head-policy.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-
-const resolveLayout: () => JavascriptLayout = untypedResolveLayout;
-const resolveHeadPolicy: (
-  config: Readonly<Record<string, unknown>>,
-  projectRoot: string,
-) => unknown = untypedResolveHeadPolicy;
 
 function isConfigList(value: unknown): value is Linter.Config[] {
   return Array.isArray(value);

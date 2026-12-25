@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderConsoleSummary } from '../summary.mts';
+import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { bareReport } from '../test-support/bare-report.mts';
 import {
@@ -81,24 +82,18 @@ describe('design notes in the shared console summary', () => {
     );
   });
 
-  it('lists rule notes before metric notes and shows the metric value', () => {
-    const metric = { ...note, rule: 'module-coupling', message: 'fanIn for src/orders.ts' };
-    expect(
-      renderConsoleSummary(
-        bareReport({ newFindings: [{ ...metric, metric: { name: 'fanIn', value: 7 } }, note] }),
-        { color: false, details: false },
-      ),
-    ).toBe(
-      [
-        '',
-        'Quality gate summary',
-        '✓ No new enforceable violations',
-        'Design notes for review (not failing): 2 new',
-        '  design/foreign-state src/orders.ts:8 Review this boundary.',
-        '  design/module-coupling src/orders.ts:8 fanIn for src/orders.ts (fanIn 7)',
-        'Full diagnostics: reports/quality/diff/combined/report.txt',
-        '',
-      ].join('\n'),
-    );
+  it('leaves out metric values and mutants that did not compile', () => {
+    const metric = {
+      ...note,
+      rule: 'module-coupling',
+      message: 'fanIn for src/orders.ts',
+      metric: { name: 'fanIn', value: 7 },
+    };
+    const broken = { ...note, rule: 'mutant-compileerror', message: 'CompileError mutant.' };
+    const summaryOf = (newFindings: readonly ReportEntry[]) =>
+      renderConsoleSummary(bareReport({ newFindings }), { color: false, details: false });
+
+    expect(summaryOf([metric, broken])).toBe(summaryOf([]));
+    expect(summaryOf([metric, broken, note])).toBe(summaryOf([note]));
   });
 });

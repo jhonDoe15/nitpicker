@@ -1,9 +1,10 @@
 //! Where one failure ends up: the exits a handler can reach with it, and the answer a test gives for it.
+use crate::typescript::rules::support::nodes::is_function;
 use super::plain_steps::has_plain_steps;
 use super::read_names::{is_defined_in, reads_any};
 use super::service_failures::{Failure, comparison_verdict, equals, named_verdict, presence_verdict, search_verdict};
 use crate::typescript::rules::client_retries::File;
-use crate::typescript::rules::client_retries::built_clients::{is_function, resolve_function};
+use crate::typescript::rules::client_retries::built_clients::resolve_function;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::descendants;
 use crate::typescript::rules::writes::syntax::{constant_initializer, unwrapped};

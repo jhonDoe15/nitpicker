@@ -6,14 +6,14 @@ import { runCli as nitpickerCli } from '../../cli.mts';
 import { createJavaAnalyzer } from '../../../languages/java/adapters/java-analyzer.mts';
 import {
   GRADLE_FAILURE_RULE,
-  INTERNAL_ERROR_RULE as internalErrorRule,
+  INTERNAL_ERROR_RULE,
   analyzeJavaSnapshot as analyzeSnapshot,
 } from '../../../languages/java/adapters/java-runner.mts';
 import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { useGradleFixtures } from './test-support/java-cli-harness.mts';
-import { fakeGradleRun as fakeGradleTools } from '../../../languages/java/adapters/test-support/in-process-gradle.mts';
-import { linkSentence } from '../test-support/report-readers.mts';
+import { fakeGradleRun } from '../../../languages/java/adapters/test-support/in-process-gradle.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { callUntyped } from '../../../languages/java/adapters/typed/java-values.mts';
@@ -29,8 +29,6 @@ type SnapshotOptions = {
   readonly spawn?: unknown;
   readonly policy?: object;
 };
-
-const INTERNAL_ERROR_RULE: string = internalErrorRule;
 function analyzeJavaSnapshot(
   projectRoot: string,
   options: SnapshotOptions,
@@ -39,7 +37,6 @@ function analyzeJavaSnapshot(
     findings: listOf(fieldOf(callUntyped(analyzeSnapshot, projectRoot, options), 'findings')),
   };
 }
-const fakeGradleRun: { readonly gradle: string; readonly spawn: unknown } = fakeGradleTools;
 const compileKotlinFailed: unknown = expect.stringContaining('compileKotlin failed');
 
 const { kotlinRepository, run, temporaryRoot } = useGradleFixtures(nitpickerCli);

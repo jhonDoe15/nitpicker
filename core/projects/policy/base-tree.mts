@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
@@ -12,12 +12,6 @@ type TreeEntry = {
   readonly object: string;
   readonly file: string;
 };
-
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly includeRoot?: true; readonly outside: (relative: string) => string },
-) => string = untypedContainedPath;
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 const SYMLINK_MODE = '120000';

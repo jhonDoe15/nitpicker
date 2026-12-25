@@ -5,10 +5,7 @@ import { withJavascriptOracle } from '../../../../../shared/engine/notices/javas
 import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import {
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../../head-policy.mts';
+import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
 import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
@@ -24,11 +21,6 @@ type ProjectOptions = {
   configPath: string;
   environment: NodeJS.ProcessEnv;
 };
-
-const withHeadPolicyFile: <T>(policy: Policy, operation: (policyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const fixtureRoot = path.resolve(import.meta.dirname, '../../fixtures');

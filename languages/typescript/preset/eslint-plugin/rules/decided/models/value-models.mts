@@ -4,9 +4,10 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { foldTerm, withRange, type Term } from '../../analysis/logic/term-views.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 import { ts } from '../../typed/typescript-views.mts';
-import { inside, rangeKey } from '../syntax.mts';
+import { inside } from '../syntax.mts';
+import { foldTerm, withRange, rangeKey } from '../../../../../../../shared/logic/terms.mts';
 
 type Kind = 'string' | 'array' | 'collection';
 type Model = 'size' | 'index' | 'absolute' | 'random';

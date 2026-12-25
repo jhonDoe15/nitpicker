@@ -6,7 +6,7 @@ import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../../shared/values
 import { fileEntry } from '../../unused-api/context.mts';
 import { engineProjectConfig } from '../../unused-api/engine/project-inputs.mts';
 import { projectProgramInputs } from '../../unused-api/program.mts';
-import { globMatcher } from '../../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher } from '../../layout.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { CallableFact, DesignFacts, Fact, TypeFact, TypeKind } from '../design-types.mts';
 import { moduleFacts } from '../project.mts';

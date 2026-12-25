@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  loadInChild as untypedLoadInChild,
-  readConfigObject as untypedReadConfigObject,
-} from './config-module.mts';
+import { loadInChild, readConfigObject } from './config-module.mts';
 import { readStrykerProjectConfig, strykerProjectFile } from './stryker-project-config.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-
-const readConfigObject: (projectRoot: string, name: string, timeoutMs?: number) => unknown =
-  untypedReadConfigObject;
-
-const loadInChild: (load: {
-  script: string;
-  args: string[];
-  name: string;
-  projectRoot: string;
-}) => unknown = untypedLoadInChild;
 
 const { projectWith } = useTemporaryProjects('nitpicker-config-module-');
 

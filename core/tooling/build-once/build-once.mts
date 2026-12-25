@@ -14,9 +14,6 @@ type BuildOnceOptions = { directory?: string | undefined; pause?: Pause };
 
 export { SHARED_BUILD_DIRECTORY_ENVIRONMENT };
 
-const trackPath: (filePath: string) => string = trackTemporaryPath;
-const untrackPath: (filePath: string) => void = untrackTemporaryPath;
-
 const REMOVAL_RETRIES = 5;
 const EMPTY_LOCK_GRACE_MS = 5000;
 const MISSING_FILE = 'ENOENT';
@@ -49,12 +46,12 @@ export class TransientBuildError extends Error {}
 export async function withSharedBuildDirectory<T>(
   operation: (environment: Record<string, string>) => Promise<T>,
 ): Promise<T> {
-  const directory = trackPath(await mkdtemp(path.join(tmpdir(), 'nitpicker-shared-')));
+  const directory = trackTemporaryPath(await mkdtemp(path.join(tmpdir(), 'nitpicker-shared-')));
   try {
     return await operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: REMOVAL_RETRIES });
-    untrackPath(directory);
+    untrackTemporaryPath(directory);
   }
 }
 

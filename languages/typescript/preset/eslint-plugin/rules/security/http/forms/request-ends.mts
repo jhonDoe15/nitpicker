@@ -5,7 +5,9 @@ import {
   resolveFunction,
   stringValue,
 } from '../../../analysis/constant-resolution.mts';
-import { ancestorsOf, contains, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
+import { nodeChildren } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { memberName, type Context } from '../../security-values.mts';
 
 export type SentRequest = {

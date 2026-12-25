@@ -7,6 +7,7 @@
 //!   subclass calling `super(..)` counts too.
 //! - COOKIE_PERSISTENT (PersistentCookieDetector): `setMaxAge(age)` written against Servlet's `Cookie` itself
 //!   (`javax` or `jakarta`) with an age of a year (31536000 seconds) or more.
+use crate::java::helpers::arguments;
 use super::super::Context;
 use super::super::crypto::algorithms::{Hit, Use, hit};
 use super::super::idioms::encoding::written_owner;
@@ -22,12 +23,6 @@ pub const MARKS: &[&str] = &["SSLContext", "SearchControls", "setMaxAge"];
 const YEAR: i64 = 31_536_000;
 
 const CONTROLS: &str = "javax.naming.directory.SearchControls";
-
-fn arguments(node: Node) -> Vec<Node> {
-    let Some(arguments) = node.child_by_field_name("arguments") else { return Vec::new() };
-    let mut cursor = arguments.walk();
-    arguments.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 fn superclass(context: &Context, node: Node) -> Option<String> {
     let class = ancestor(node, TYPE_DECLARATIONS)?;

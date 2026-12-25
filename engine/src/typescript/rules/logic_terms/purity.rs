@@ -14,7 +14,7 @@ fn is_leaf(node: &Term) -> bool {
     matches!(node.kind, "literal" | "name" | "this")
 }
 
-fn pure_static(receiver: &str, method: &str) -> bool {
+pub fn pure_static(receiver: &str, method: &str) -> bool {
     let methods: &[&str] = match receiver {
         "Number" => &["isNaN", "isFinite", "isInteger", "isSafeInteger"],
         "Double" => &["isNaN", "isFinite", "isInfinite", "compare"],

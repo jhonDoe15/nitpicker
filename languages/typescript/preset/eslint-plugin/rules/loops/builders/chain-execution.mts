@@ -3,7 +3,8 @@ import type { Context } from '../../security/security-values.mts';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { isTerminalMethod } from '../../support/flow/consumed.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { enclosingFunction, TYPE_WRAPPERS, wrappedExpression } from '../../typed/syntax-views.mts';
 
 export type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;

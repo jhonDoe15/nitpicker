@@ -1,13 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../diff/git/repository/command.mts';
-import {
-  readPyproject as untypedReadPyproject,
-  parseToml as untypedParseToml,
-} from '../../configuration/project-checks/uv-workspace.mts';
-import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
-import { memoized as untypedMemoized } from '../../../shared/values/caching/memoized.mts';
+import { readPyproject, parseToml } from '../../configuration/project-checks/uv-workspace.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 import { fieldOf, fieldsOf, isPlainObject, textOf } from '../../../shared/values/readers.mts';
 import type { PlanProject } from '../project-types.mts';
 import { isInside } from '../discovery/repository-files.mts';
@@ -34,17 +31,6 @@ type ImpactRequest = {
   readonly mergeBaseSha: string;
   readonly projects: readonly ImpactProject[];
 };
-
-const readPyproject: (directory: string) => unknown = untypedReadPyproject;
-const parseToml: (text: string) => unknown = untypedParseToml;
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (folder: string) => string },
-) => string = untypedContainedPath;
-const memoized: <Key, Value>(compute: (key: Key) => Value) => (key: Key) => Value = untypedMemoized;
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const CATALOG = /(?:^|\/)gradle\/libs\.versions\.toml$/u;
 const MANIFEST_FIELDS = [

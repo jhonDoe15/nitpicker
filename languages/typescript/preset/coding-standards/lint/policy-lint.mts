@@ -6,7 +6,7 @@ import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, objectOf } from '../../../../../shared/values/readers.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
-import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import { lintWithEngine } from './engine-lint.mts';
 import { parseOutcome } from './parse-failures.mts';
 import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
@@ -32,10 +32,8 @@ const ROUTES: Routes = { engine: lintWithEngine, headPolicy: readHeadPolicy };
 const POLICY_CONFIG =
   'languages/typescript/preset/eslint-config/policies/coding-standards.config.mjs';
 
-const sourcePath: (file: string) => string = checkoutModulePath;
-
 function policyConfigPath(policyRoot: string): string {
-  return sourcePath(path.join(policyRoot, POLICY_CONFIG));
+  return checkoutModulePath(path.join(policyRoot, POLICY_CONFIG));
 }
 
 async function policyConfig(policyRoot: string): Promise<Linter.Config[]> {

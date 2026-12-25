@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  type PolicyInput,
-  headPolicyEnvironment,
-  withHeadPolicyFile,
-} from '../test-support/policy-views.mts';
+import type { PolicyInput } from '../test-support/policy-views.mts';
+import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
 import { typescriptFileLimitFindings } from './file-limits.mts';
 import { useTemporaryProjects, writeProjectFiles } from '../../test-support/temporary-projects.mts';
 

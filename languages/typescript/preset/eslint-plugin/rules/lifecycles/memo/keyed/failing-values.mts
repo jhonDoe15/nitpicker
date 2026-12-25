@@ -8,14 +8,16 @@ import type TypeScript from 'typescript';
 import { partsOf } from '../../../analysis/narrowing/type-parts.mts';
 import { calleeCannotReject, isThenable } from '../../../promises/cannot-reject.mts';
 import {
-  ancestorsOf,
-  constantInitializer,
   nameOf,
   nodesWithoutNested,
   staticMethod,
-  variableNamed,
   type SourceCode,
 } from '../../../typed/node-views.mts';
+import {
+  ancestorsOf,
+  constantInitializer,
+  variableNamed,
+} from '../../../analysis/ancestry/ancestry.mts';
 import { ts } from '../../../typed/typescript-views.mts';
 import {
   astChildren,

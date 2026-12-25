@@ -1,5 +1,6 @@
 use crate::engine::nodes::sitter::below_root;
 use crate::engine::source::{SourceFile, named_children, walk};
+use crate::java::helpers::arguments;
 use crate::java::index::settle::binary_name;
 use std::path::PathBuf;
 use tree_sitter::Node;
@@ -77,11 +78,6 @@ impl Source {
         let taken = list.into_iter().filter(|part| part.kind().ends_with("parameter") && part.kind() != "receiver_parameter");
         taken.map(|part| (part.kind() == "formal_parameter").then(|| self.name(part))).collect()
     }
-}
-
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 pub fn path_nodes(source: &Source) -> Vec<(Node<'_>, Vec<Node<'_>>)> {

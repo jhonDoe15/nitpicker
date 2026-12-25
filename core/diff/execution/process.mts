@@ -56,9 +56,6 @@ type Settle = {
   readonly reject: (error: unknown) => void;
 };
 
-const openOutput: (sharing: 'shared' | 'private') => OutputFile = openOutputFile;
-const hostEnvironment: (environment: NodeJS.ProcessEnv) => NodeJS.ProcessEnv = withoutHostCiOutputs;
-
 const MAX_ANALYZER_STDERR_BYTES = 128 * 1024 * 1024;
 
 const OUTPUT_POLL_INTERVAL_MS = 100;
@@ -69,7 +66,7 @@ function analyzerEnvironment(
   environment: NodeJS.ProcessEnv,
   task: AnalyzerTask,
 ): NodeJS.ProcessEnv {
-  const base = hostEnvironment(withCompileCache(environment));
+  const base = withoutHostCiOutputs(withCompileCache(environment));
   return {
     ...(task.invocation.command === process.execPath
       ? withNodeHeap(base, { admittedMegabytes: task.memoryMegabytes ?? 0 })
@@ -236,7 +233,7 @@ export async function executeAnalyzerTask(
   task: AnalyzerTask,
   options: TaskRunOptions = {},
 ): Promise<AnalyzerReport> {
-  const stdoutFile = openOutput(isHosted(task) ? 'shared' : 'private');
+  const stdoutFile = openOutputFile(isHosted(task) ? 'shared' : 'private');
   try {
     return await runAnalyzerChild(task, stdoutFile, options);
   } finally {

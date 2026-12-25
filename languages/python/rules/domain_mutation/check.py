@@ -1,10 +1,11 @@
 import ast
 
 from checks.common import finding
+from nodes.positions import position
 from signatures.annotations import FUNCTION_TYPES, parameters_of, qualified_name
 from signatures.mutation import CONTAINERS, container_parameters
 from signatures.mutation import function_findings as parameter_mutation_findings
-from signatures.scopes import SELF, position, visible_nodes
+from signatures.scopes import SELF, visible_nodes
 
 RULE = "mutating-method-in-domain"
 CLASS_FIRST = {SELF, "cls"}

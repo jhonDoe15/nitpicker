@@ -1,19 +1,12 @@
-import type { PackageAnalyzer } from '../diff/typed/analyzer-types.mts';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
-import { withDefaultAnalyzerParallelism as untypedWithDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import {
-  applyLayout,
-  configuredAnalyzers as untypedConfiguredAnalyzers,
-} from '../diff/configured-analyzers.mts';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync,
-} from '../head-policy.mts';
+import { applyLayout, configuredAnalyzers } from '../diff/configured-analyzers.mts';
+import { resolveHeadPolicy, withHeadPolicyFileAsync } from '../head-policy.mts';
 import { writeProjectFiles } from '../test-support/temporary-projects.mts';
 
 type Names = {
@@ -37,17 +30,6 @@ type CounterNames = {
 };
 
 type Numbers = readonly [string, string, string, string, string];
-
-type NamedAnalyzer = PackageAnalyzer;
-
-const withDefaultAnalyzerParallelism: <Result>(run: () => Promise<Result>) => Promise<Result> =
-  untypedWithDefaultAnalyzerParallelism;
-const configuredAnalyzers: (environment: Record<string, string>) => NamedAnalyzer[] =
-  untypedConfiguredAnalyzers;
-const withHeadPolicyFileAsync: <Result>(
-  policy: unknown,
-  run: (headPolicyFile: string) => Promise<Result>,
-) => Promise<Result> = untypedWithHeadPolicyFileAsync;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 const temporaryRoots: string[] = [];

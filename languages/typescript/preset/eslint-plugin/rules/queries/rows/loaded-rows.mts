@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKey, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { callChain } from '../query-calls.mts';
 import { homeOf, outerOf, resultBinding } from '../result-uses.mts';
 

@@ -153,11 +153,6 @@ impl<'f> Model<'f> {
         self.package.as_deref().is_some_and(|found| found.dependencies.values().filter(|one| one.package == package).count() > 1)
     }
 
-    /// The edition of the file's package (`2015` when its manifest names none); `None` when no manifest covers it.
-    pub fn edition(&self) -> Option<&str> {
-        self.package.as_deref().map(|found| found.edition.as_str())
-    }
-
     fn package_at(&self, here: &Position<'f>) -> Option<Arc<Package>> {
         match here {
             Position::Lexical(_) => self.package.clone(),

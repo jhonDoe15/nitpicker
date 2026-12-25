@@ -1,8 +1,8 @@
 import ast
 
 from checks.common import dotted_name, finding, string_value
+from nodes.values import keyword_value
 from security.resolve.booleans import can_be_true
-from security.resolve.calls import keyword
 from security.resolve.scopes import where_of
 from security.support import exempt
 
@@ -59,13 +59,13 @@ def engine_echo(call, context):
         or name.rsplit(".", 1)[-1] not in ENGINE_FACTORIES
     ):
         return None
-    value = keyword(call, ECHO)
+    value = keyword_value(call, ECHO)
     on = value is not None and echo_on(value, call, context)
     return f"{name.rsplit('.', 1)[-1]}(echo=...)" if on else None
 
 
 def engine_options_echo(call, context):
-    options = keyword(call, ENGINE_OPTIONS)
+    options = keyword_value(call, ENGINE_OPTIONS)
     if not isinstance(options, ast.Dict):
         return None
     for key, value in zip(options.keys, options.values):
@@ -75,7 +75,7 @@ def engine_options_echo(call, context):
 
 
 def flask_echo(call, context):
-    value = keyword(call, FLASK_ECHO)
+    value = keyword_value(call, FLASK_ECHO)
     return (
         FLASK_ECHO
         if value is not None and can_be_true(value, where_of(call, context))

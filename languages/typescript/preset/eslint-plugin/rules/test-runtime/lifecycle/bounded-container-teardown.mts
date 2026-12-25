@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { readLayout } from '../../typed/policy-views.mts';
-import { ancestorsOf, scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
+import { ancestorsOf, scopeChain } from '../../analysis/ancestry/ancestry.mts';
 import { teardownFix } from '../../../fixes/processes/container-teardown-fix.mts';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 

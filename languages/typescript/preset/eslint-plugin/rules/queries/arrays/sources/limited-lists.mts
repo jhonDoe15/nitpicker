@@ -8,7 +8,7 @@ import {
   staticKey,
   unwrapped,
 } from '../../../security/security-values.mts';
-import { ancestorsOf } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import type { ChainScope } from '../../chains/chain-libraries.mts';
 import { chainSteps, type Step } from '../../query-chains.mts';
 import { grownParts, type Parts } from '../grown-lists.mts';

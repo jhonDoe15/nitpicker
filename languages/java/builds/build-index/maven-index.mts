@@ -1,16 +1,16 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
-import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
 import {
   INDEX_REPORT,
-  indexBuild,
-  warnOnFailure,
+  startIndexBuild,
+  startedOrWarned,
+  type IndexJoin,
   type IndexModule,
   type PlannedModule,
-  type Runner,
 } from './index-run.mts';
 
 export type MavenBuild = {
@@ -101,39 +101,42 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   };
 }
 
+export type MavenIndex = {
+  readonly buildIndexReport: string;
+  readonly awaitBuildIndex: IndexJoin;
+};
+
 type Send = {
   readonly report: string;
   readonly environment: EngineEnvironment;
-  readonly engine: Runner | undefined;
+  readonly launch: EngineLaunch | undefined;
 };
 
-function sendMavenBuild(build: MavenBuild, { report, environment, engine }: Send): void {
+function sendMavenBuild(build: MavenBuild, { report, environment, launch }: Send): IndexJoin {
   const planned = plannedOf(build);
   const everyId = build.built.map((module) => idOf(build.mavenRoot, module));
   const inactive = inactiveModules(build.mavenRoot, build.reactor).map((id) => ({
     id: `profile:${id}`,
     needs: everyId,
   }));
-  indexBuild(
+  return startIndexBuild(
     {
       planned: [...build.built.map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
       report,
     },
     environment,
-    engine,
+    launch,
   );
 }
 
-export function indexMavenBuild(
+export function startMavenIndex(
   build: MavenBuild,
   environment: EngineEnvironment,
-  engine?: Runner,
-): string {
+  launch?: EngineLaunch,
+): MavenIndex {
   const report = path.join(build.mavenRoot, MAVEN_REPORT_DIRECTORY, INDEX_REPORT);
   rmSync(report, { force: true });
-  warnOnFailure(() => {
-    sendMavenBuild(build, { report, environment, engine });
-  });
-  return report;
+  const join = startedOrWarned(() => sendMavenBuild(build, { report, environment, launch }));
+  return { buildIndexReport: report, awaitBuildIndex: join };
 }

@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { descendantsOf, ts, untypedExpression } from '../../typed/typescript-views.mts';
 import { syntaxChildren } from '../../../../syntax/children.mts';
 import { functionNamed, MAX_DEPTH } from './hook-resolution.mts';

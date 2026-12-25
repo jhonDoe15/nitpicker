@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { contains, identifierName, memberRoot, nameOf } from '../../../typed/node-views.mts';
+import { identifierName, memberRoot, nameOf } from '../../../typed/node-views.mts';
+import { contains } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction, literalValue } from '../../../typed/syntax-views.mts';
 import { targetNames, writtenTarget } from '../../bounded/pass-changes.mts';
 import { chainArguments, type Call } from '../../builders/chain-execution.mts';
