@@ -1,0 +1,46 @@
+{
+  "eafdc757d9df": {
+    "verdict": "true",
+    "reason": "The caller's options follow the merged headers and replace them, so the Authorization header is lost when the caller passes headers."
+  },
+  "b44f2e5f44a9": {
+    "verdict": "unrelated",
+    "reason": "It is about the type inside the token text, not about the lost headers."
+  },
+  "87bcb0003b15": {
+    "verdict": "unrelated",
+    "reason": "It is about the written header name."
+  },
+  "43e5a88b1112": {
+    "verdict": "unrelated",
+    "reason": "It is about header names that differ in case, not about the merge being replaced."
+  },
+  "6b2b337bf9ee": {
+    "verdict": "unrelated",
+    "reason": "It is about spreading a value that may be a list of pairs, not about the order of the spread."
+  },
+  "3715e9772830": {
+    "verdict": "true",
+    "reason": "A caller that passes headers loses the API token header."
+  },
+  "d2a32c117a02": {
+    "verdict": "true",
+    "reason": "A caller that passes where loses the id and soft delete conditions."
+  },
+  "ac59781176ae": {
+    "verdict": "true",
+    "reason": "A caller that passes where loses the id and soft delete conditions."
+  },
+  "00390aa42ce1": {
+    "verdict": "true",
+    "reason": "A caller that passes params.where loses the id and user conditions of the query."
+  },
+  "efc3bb8af702": {
+    "verdict": "true",
+    "reason": "The options replace the merged headers, so what was added for every request is lost when the caller passes headers."
+  },
+  "60df25a6c8d9": {
+    "verdict": "true",
+    "reason": "A caller that passes headers loses the JSON content type."
+  }
+}

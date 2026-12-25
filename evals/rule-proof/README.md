@@ -33,6 +33,9 @@ Write it before building the rule.
 | `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                                                    |
 | `cases`      | See below.                                                                                                                                                                                                                                        |
 
+With `effects`, list the settings files a rule reads, such as `application.yml`, in the case's `files` too: the
+folders of all files that are not Java source are given to the engine as resource folders.
+
 A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folders at that commit). Optional:
 `classpath` (`[{"url", "sha256"}]`), `runtimeClasspath` (the same form, given to the engine as `--main-classpath`) and
 `fixedRuntimeClasspath` (the one of the `fixed` commit, when the fix changes a dependency), `processors: true` (`effects` runs the annotation processors of the

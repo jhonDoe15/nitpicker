@@ -1,12 +1,29 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, staticKey, unwrapped } from '../../security/security-values.mts';
 import { QUERY_BUILDER, type ChainScope } from '../chains/chain-libraries.mts';
+import { unsortedModelOption } from '../chains/mongoose-models.mts';
+import { isOrderFreeFind } from './uses/order-free.mts';
+import { namedOptions } from './uses/named-options.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
 const PAGE_KEYS = new Set(['take', 'skip', 'cursor', 'limit', 'offset']);
-const ORDER_KEYS = new Set(['orderBy', 'order']);
+const ORDER_KEYS = new Set(['orderBy', 'order', 'sort', 'sortBy']);
+const FIND_MANY_KEYS = new Set<string | undefined>([
+  ...PAGE_KEYS,
+  ...ORDER_KEYS,
+  'cacheStrategy',
+  'columns',
+  'distinct',
+  'extras',
+  'include',
+  'omit',
+  'relationLoadStrategy',
+  'select',
+  'where',
+  'with',
+]);
 const NESTED_KEYS = new Set<string | undefined>(['include', 'select', 'with']);
 const MAX_NESTING = 3;
 const ANY_LIBRARY = new Set<string | undefined>(['findMany']);
@@ -39,6 +56,10 @@ function keyed(object: TSESTree.ObjectExpression): Map<string, TSESTree.Property
 
 function hasSpread(object: TSESTree.ObjectExpression): boolean {
   return object.properties.some((property) => property.type !== AST_NODE_TYPES.Property);
+}
+
+function hasOtherKeys(object: TSESTree.ObjectExpression): boolean {
+  return properties(object).some((property) => !FIND_MANY_KEYS.has(staticKey(property)));
 }
 
 function unorderedPage(object: TSESTree.ObjectExpression): TSESTree.Property | undefined {
@@ -101,9 +122,15 @@ export function unorderedOptionPages(
   if (!isFinder) {
     return [];
   }
-  const objects = call.arguments.map((argument) => unwrapped(argument)).filter(isObject);
-  return objects.flatMap((object) => {
-    const page = topLevel ? unorderedPage(object) : undefined;
-    return [...(page === undefined ? [] : [page]), ...relationPages(object)];
+  const objects = call.arguments
+    .map((argument) => (topLevel ? namedOptions(scope.context, argument) : unwrapped(argument)))
+    .filter(isObject);
+  const pages = objects.flatMap((object) => {
+    const isOwn = topLevel && !(ANY_LIBRARY.has(name) && hasOtherKeys(object));
+    const page = isOwn ? unorderedPage(object) : undefined;
+    const isReported = page !== undefined && !isOrderFreeFind(scope.context, call, object);
+    return [...(isReported ? [page] : []), ...relationPages(object)];
   });
+  const modelPage = unsortedModelOption(scope, call);
+  return modelPage === undefined ? pages : [...pages, modelPage];
 }

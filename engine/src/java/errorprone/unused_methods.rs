@@ -5,7 +5,7 @@ use super::fix_helpers::replace_including_comments;
 use super::fixes::{Fix, sentence};
 use super::boxed::effectively_private;
 use super::hierarchy::{declared_method, formals, overrides};
-use super::keep::{METHODS, should_keep};
+use super::keep::{METHODS, annotations, should_keep};
 use super::returns::referenced;
 use crate::engine::source::{ancestor, children, named_children, walk};
 use crate::java::helpers::{has_modifier, modifiers};
@@ -16,6 +16,11 @@ const NAME: &str = "UnusedMethod";
 const NAMES: [&str; 5] = [NAME, "Unused", "unused", "UnusedParameters", "all"];
 const TYPES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
 const METHODS_KINDS: [&str; 4] = ["method_declaration", "constructor_declaration", "compact_constructor_declaration", "annotation_type_element_declaration"];
+const JACKSON: [&str; 3] = [
+    "com.fasterxml.jackson.annotation.",
+    "com.fasterxml.jackson.databind.annotation.",
+    "tools.jackson.databind.annotation.",
+];
 
 struct Candidate<'t> {
     node: Node<'t>,
@@ -39,6 +44,11 @@ fn annotation_named(context: &Context, annotation: Node, wanted: &str) -> bool {
         let written = context.text(name);
         written.rsplit('.').next() == wanted.rsplit('.').next() && context.resolver.class_name(annotation, written).as_deref().unwrap_or(written) == wanted
     })
+}
+
+/// Jackson finds a method through any of its annotations, private methods too.
+fn named_to_jackson(context: &Context, method: Node) -> bool {
+    annotations(context, method).iter().any(|name| JACKSON.iter().any(|package| name.starts_with(package)))
 }
 
 /// A `@Parameters` annotation of JUnitParams that can name a method of the class as its source.
@@ -157,6 +167,9 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
             continue;
         }
         if suppressed(context, node) || (marked && should_keep(context, node, METHODS)) {
+            continue;
+        }
+        if marked && !constructor && named_to_jackson(context, node) {
             continue;
         }
         if constructor && formals(node).is_empty() {

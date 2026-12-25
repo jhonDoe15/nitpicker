@@ -1,0 +1,281 @@
+=== a_start_and_an_end_date_in_a_query
+--- src/orders.ts
+import { db } from './db';
+export function listOrders(from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }), //~ createdAt
+      ...(to && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== the_same_written_with_a_choice_and_an_empty_object
+--- src/orders.ts
+import { db } from './db';
+export function listOrders(from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...(from ? { createdAt: { gte: from } } : {}), //~ createdAt
+      ...(to ? { createdAt: { lte: to } } : undefined),
+    },
+  });
+}
+=== the_empty_object_comes_first_when_the_value_is_missing
+--- src/orders.ts
+import { db } from './db';
+export function listOrders(from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...(!from ? {} : { createdAt: { gte: from } }), //~ createdAt
+      ...(to === undefined ? {} : { createdAt: { lt: to } }),
+    },
+  });
+}
+=== an_empty_object_after_an_or
+--- src/orders.js
+import { db } from './db.js';
+export const listOrders = (from, to) => db.order.findMany({
+  where: {
+    ...((from && { createdAt: { gte: from } }) || {}), //~ createdAt
+    ...((to && { createdAt: { lte: to } }) ?? {}),
+  },
+});
+=== dates_read_from_the_fields_of_one_object
+--- src/audit.ts
+import { db } from './db';
+interface Filters { userId?: string; startDate?: string; endDate?: string }
+export async function auditLog(filters?: Filters) {
+  return db.auditLog.findMany({
+    where: {
+      ...(filters?.userId && { userId: filters.userId }),
+      ...(filters?.startDate && { createdAt: { gte: new Date(filters.startDate) } }), //~ createdAt
+      ...(filters?.endDate && { createdAt: { lte: new Date(`${filters.endDate}T23:59:59Z`) } }),
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+=== other_filters_stand_between_the_two
+--- src/audit.ts
+import { db } from './db';
+export async function auditLog(query: { since?: Date; until?: Date; action?: string; user?: string }) {
+  const where = {
+    ...(query.since && { at: { gte: query.since } }), //~ at
+    ...(query.action && { action: query.action }),
+    ...(query.user && { user: { id: query.user } }),
+    ...(query.until && { at: { lte: query.until } }),
+  };
+  return db.auditLog.findMany({ where });
+}
+=== the_end_comes_before_the_start
+--- src/audit.ts
+import { db } from './db';
+export const auditLog = (before?: Date, after?: Date) => db.auditLog.findMany({
+  where: {
+    ...(before && { at: { lt: before } }), //~ at
+    ...(after && { at: { gt: after } }),
+  },
+});
+=== numbers_that_are_compared_with_undefined_and_null
+--- src/products.ts
+import { db } from './db';
+export function products(minPrice: number | undefined, maxPrice: number | null) {
+  return db.product.findMany({
+    where: {
+      ...(minPrice !== undefined && { price: { gte: minPrice } }), //~ price
+      ...(maxPrice != null && { price: { lte: maxPrice } }),
+    },
+  });
+}
+=== numbers_that_are_checked_by_their_type
+--- src/files.ts
+import { db } from './db';
+export function files(sizeMin: unknown, sizeMax: unknown) {
+  return db.file.findMany({
+    where: {
+      ...(typeof sizeMin === 'number' && { size: { gte: BigInt(sizeMin) } }), //~ size
+      ...(typeof sizeMax === 'number' && { size: { lte: BigInt(sizeMax) } }),
+    },
+  });
+}
+=== each_date_is_first_checked_to_be_a_date
+--- src/payments.ts
+import { db } from './db';
+export function payments(query: { from?: string; to?: string }) {
+  const from = query.from ? new Date(query.from) : null;
+  const to = query.to ? new Date(query.to) : null;
+  return db.payment.findMany({
+    where: {
+      ...(from && !Number.isNaN(from.getTime()) ? { createdAt: { gte: from } } : {}), //~ createdAt
+      ...(to && !Number.isNaN(to.getTime()) ? { createdAt: { lte: to } } : {}),
+    },
+  });
+}
+=== operators_with_a_dollar_sign
+--- src/sets.js
+import { Sets } from './model.js';
+export async function sets(minYear, maxYear) {
+  return Sets.find({
+    ...(minYear && { year: { $gte: minYear } }), //~ year
+    ...(maxYear && { year: { $lte: maxYear } }),
+  }).toArray();
+}
+=== operators_that_are_computed_keys
+--- src/visits.js
+import { Op } from 'sequelize';
+import { Visit } from './model.js';
+export const visits = ({ from, to }) => Visit.findAll({
+  where: {
+    ...(from && { visitedAt: { [Op.gte]: from } }), //~ visitedAt
+    ...(to && { visitedAt: { [Op.lte]: to } }),
+  },
+});
+=== a_smallest_and_a_largest_value_by_name
+--- src/facets.ts
+export function facets(low?: number, high?: number) {
+  return {
+    ...(low !== undefined && { price: { min: low } }), //~ price
+    ...(high !== undefined && { price: { max: high } }),
+  };
+}
+=== wanted_ids_and_an_id_to_leave_out
+--- src/products.ts
+import { db } from './db';
+export async function related(params: { exclude?: string; ids?: string }) {
+  return db.product.findMany({
+    where: {
+      ...(params.exclude && { id: { not: params.exclude } }), //~ id
+      ...(params.ids && { id: { in: params.ids.split(',') } }),
+    },
+  });
+}
+=== wanted_and_unwanted_states
+--- src/events.ts
+import { db } from './db';
+export async function events(status?: string[], statusNot?: string[]) {
+  return db.event.findMany({
+    where: {
+      ...(status?.length && { status: { in: status } }), //~ status
+      ...(statusNot && statusNot.length > 0 && { status: { notIn: statusNot } }),
+    },
+  });
+}
+=== two_lists_of_alternatives
+--- src/shipments.ts
+import { Shipments } from './model';
+export function shipments(hub?: string, agency?: string) {
+  return Shipments.find({
+    ...(hub && { $or: [{ hub }, { origin: hub }, { destination: hub }] }), //~ $or
+    ...(agency && { $or: [{ originAgency: agency }, { destinationAgency: agency }] }),
+  });
+}
+=== two_lists_of_conditions
+--- src/activity.ts
+import { db } from './db';
+export function activity(opts: { ideaId?: string; taskId?: string }) {
+  return db.activity.findMany({
+    where: {
+      ...(opts.ideaId && { AND: [{ OR: [{ ideaId: opts.ideaId }, { entityId: opts.ideaId }] }] }), //~ AND
+      ...(opts.taskId && { AND: [{ OR: [{ taskId: opts.taskId }, { entityId: opts.taskId }] }] }),
+    },
+  });
+}
+=== four_limits_are_one_finding
+--- src/products.ts
+import { db } from './db';
+export function products(q: { lt?: number; gt?: number; gte?: number; lte?: number }) {
+  return db.product.findMany({
+    where: {
+      ...(q.lt && { price: { lt: q.lt } }), //~ price
+      ...(q.gt && { price: { gt: q.gt } }),
+      ...(q.gte && { price: { gte: q.gte } }),
+      ...(q.lte && { price: { lte: q.lte } }),
+    },
+  });
+}
+=== two_keys_that_each_lose_a_half
+--- src/rides.ts
+import { db } from './db';
+export function rides(q: { from?: Date; to?: Date; min?: number; max?: number }) {
+  return db.ride.findMany({
+    where: {
+      ...(q.from && { startedAt: { gte: q.from } }), //~ startedAt
+      ...(q.min && { price: { gte: q.min } }), //~ price
+      ...(q.to && { startedAt: { lte: q.to } }),
+      ...(q.max && { price: { lte: q.max } }),
+    },
+  });
+}
+=== a_condition_that_both_share_does_not_keep_them_apart
+--- src/orders.ts
+import { db } from './db';
+export function orders(byDate: boolean, from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...(byDate && from && { createdAt: { gte: from } }), //~ createdAt
+      ...(byDate && to && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== the_spreads_are_first_kept_in_constants
+--- src/orders.ts
+import { db } from './db';
+export function orders(from?: Date, to?: Date) {
+  const starting = from ? { createdAt: { gte: from } } : {}; //~ createdAt
+  const ending = to ? { createdAt: { lte: to } } : {};
+  return db.order.findMany({ where: { ...starting, ...ending } });
+}
+=== a_quoted_key_is_the_same_key
+--- src/orders.js
+export const range = (from, to) => ({
+  ...(from && { 'createdAt': { 'gte': from } }), //~ createdAt
+  ...(to && { createdAt: { lte: to } }),
+});
+=== type_assertions_and_brackets_change_nothing
+--- src/orders.ts
+import { db } from './db';
+export function orders(from?: string, to?: string) {
+  return db.order.findMany({
+    where: {
+      ...(from! && ({ createdAt: { gte: new Date(from) } } as object)), //~ createdAt
+      ...((!!to) && ({ createdAt: { lte: new Date(to) } } satisfies object)),
+    },
+  });
+}
+=== a_spread_that_sets_more_keys
+--- src/orders.ts
+import { db } from './db';
+export function orders(from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...(from && {
+        archived: false,
+        createdAt: { gte: from }, //~ createdAt
+      }),
+      ...(to && { createdAt: { lte: to }, closed: true }),
+    },
+  });
+}
+=== a_check_of_their_order_does_not_refuse_both
+--- src/reports.ts
+import { db } from './db';
+export function reports(from?: Date, to?: Date) {
+  if (from && to && from > to) throw new Error('The start is after the end.');
+  return db.report.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }), //~ createdAt
+      ...(to && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== an_early_answer_when_neither_is_given
+--- src/reports.ts
+import { db } from './db';
+export async function reports(from?: Date, to?: Date) {
+  if (!from && !to) return [];
+  return db.report.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }), //~ createdAt
+      ...(to && { createdAt: { lte: to } }),
+    },
+  });
+}

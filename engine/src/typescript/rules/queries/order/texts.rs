@@ -72,7 +72,7 @@ fn raw_text<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Option<String> {
 }
 
 /// The text of a part of a template, or its source when it has an escape JavaScript does not know.
-fn cooked(quasi: Node) -> String {
+pub fn cooked(quasi: Node) -> String {
     match quasi.get("value") {
         Value::Node(index) => {
             let value = quasi.view.at(index);

@@ -39,6 +39,12 @@ function reads(
   );
 }
 
+function addNames(names: Set<string>, target: TSESTree.Node): void {
+  for (const name of patternNames(target)) {
+    names.add(name);
+  }
+}
+
 export function takesPicked(
   inputs: readonly TSESTree.Node[],
   bindings: readonly Binding[],
@@ -47,7 +53,7 @@ export function takesPicked(
   const picked = new Set<string>();
   for (const { target, value } of bindings) {
     if (reads(value, picked, picking)) {
-      patternNames(target).forEach((name) => picked.add(name));
+      addNames(picked, target);
     }
   }
   return inputs.some((input) => reads(input, picked, picking));

@@ -1,5 +1,5 @@
 //! Whether a `tsconfig.json` turns strict null checks on, through the configs it extends.
-use super::config::{extended_file, extended_list};
+use super::extends::{extended_file, extended_list};
 use super::{json, paths};
 
 /// `strictNullChecks` and `strict` as the chain says them, and whether every config of it could be read.

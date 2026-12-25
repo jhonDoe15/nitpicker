@@ -235,7 +235,7 @@ const CATALOG: RuleEntry[] = [
   {
     id: RULE_IDS.duplicateClone,
     check: 'duplicates',
-    limit: `jscpd in \`${DUPLICATES_MODE}\` mode, also over sources with names and literals normalized (at least 100 tokens, except code that only repeats one or two statements; Java clones that no member holds 5 lines of, lists of distinct declarations and pure forwarding methods are left out); any new clone fails`,
+    limit: `jscpd in \`${DUPLICATES_MODE}\` mode, also over sources with names and literals normalized (at least 100 tokens, except code that only repeats one or two statements; Java clones that no member holds 5 lines of, lists of distinct declarations or literals and pure forwarding methods are left out); any new clone fails`,
     enforcedBy: withGo(withKotlin(ALL, true)),
   },
   ...couplingRules(RULE_IDS, {
