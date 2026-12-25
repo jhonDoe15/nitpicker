@@ -1,0 +1,84 @@
+=== an_assistant_mixes_models_tools_and_storage
+--- src/assistant/index.ts
+import { generateObject, generateText, isStepCount } from 'ai';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { prisma } from '../prisma';
+import { fast, smart, tools } from '../model';
+import { limit } from './limit';
+
+export async function connect(url: string) {
+  const client = new Client({ name: 'assistant', version: '1.0.0' });
+  try {
+    await limit(client.connect(new StreamableHTTPClientTransport(new URL(url))), 5_000);
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
+  return client;
+}
+
+export async function answer(chat: string, prompt: string) {
+  const history = await limit(prisma.message.findMany({ where: { chat } }), 1_000);
+  const messages = [...history, { role: 'user', content: prompt }];
+  try {
+    const { text } = await limit(
+      generateText({ model: smart, tools, messages, stopWhen: isStepCount(10) }), //~ goes-on-paying generateText
+      40_000,
+    );
+    return text;
+  } catch {
+    const { text } = await limit(generateText({ model: fast, messages }), 10_000);
+    return text;
+  }
+}
+
+export async function careful(messages: any[]) {
+  const controller = new AbortController();
+  const work = generateText({
+    model: smart,
+    tools,
+    messages,
+    stopWhen: isStepCount(10),
+    abortSignal: controller.signal,
+  });
+  try {
+    return await limit(work, 40_000);
+  } finally {
+    controller.abort();
+  }
+}
+
+async function remember(chat: string, text: string) {
+  const { object } = await generateObject({ model: fast, prompt: `Facts in: ${text}`, output: 'array' });
+  for (const fact of object) await prisma.fact.create({ data: { chat, fact } });
+}
+
+export async function finish(chat: string, text: string) {
+  await prisma.message.create({ data: { chat, role: 'assistant', content: text } });
+  await limit(remember(chat, text), 3_000).catch((error) => console.warn('facts are late', error));
+}
+
+export async function rememberNow(chat: string, text: string) {
+  const outcome = await limit(remember(chat, text), 3_000).then(
+    () => ({ ok: true }),
+    (error) => ({ ok: false, error: String(error) }),
+  );
+  return outcome;
+}
+--- src/assistant/limit.ts
+export class TooSlow extends Error {}
+export const limit = <T>(work: Promise<T>, ms: number): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TooSlow(`no answer in ${ms} ms`)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });

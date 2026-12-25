@@ -14,6 +14,9 @@ impl Repeat<'_> {
             return false;
         }
         let width = flow.argument(at, 1);
+        if self.paged(flow.argument(at, 0), width) {
+            return true;
+        }
         let reads = |load: usize, slot: u32| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
         let wide = |slot: u32| self.origins.depends_on(width, |load| reads(load, slot));
         self.origins.depends_on(flow.argument(at, 0), |load| {

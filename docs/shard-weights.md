@@ -90,6 +90,8 @@ measured and keeps its old weight of 21.
 - `eslint-errors`, `eslint-logging` and `eslint-module-effects` have since dropped to 1 each: they
   are planned into the shard of `eslint-lint` (`colocatedWith`), which carries their rules in its
   own pass, so they start no process of their own there.
+- `structure` is planned into that shard too, because findings of the two overlap and are only compared within one
+  shard. It keeps its own weight.
 
 Resulting plans (sum of weights per shard): 2 shards 115/115, 3 shards 90/71/69, 4 shards
 90/46/47/47. `mutation` alone is the lower bound on any plan. The previous 3-shard plan was

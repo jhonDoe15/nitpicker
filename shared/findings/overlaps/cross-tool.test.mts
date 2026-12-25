@@ -154,6 +154,32 @@ describe('withoutCrossToolOverlaps', () => {
   });
 });
 
+describe('work that goes on after its timeout', () => {
+  const abandoned = finding(
+    'eslint-lint',
+    'nitpicker/timeout-abandons-operation',
+    7,
+    'm',
+    undefined,
+    5,
+  );
+  const outlived = finding('structure', 'work-outlives-timeout', 7, 'm', undefined, 5);
+
+  it('is reported once, by the rule that already fails the build', () => {
+    const result = withoutCrossToolOverlaps(run(abandoned, outlived));
+
+    expect(keptBy(result, 'eslint-lint')).toEqual([abandoned]);
+    expect(keptBy(result, 'structure')).toEqual([]);
+  });
+
+  it('stays reported where only the rule that knows helpers finds it', () => {
+    const helped = finding('structure', 'work-outlives-timeout', 9, 'm', undefined, 5);
+
+    expect(keptBy(withoutCrossToolOverlaps(run(abandoned, helped)), 'structure')).toEqual([helped]);
+    expect(keptBy(withoutCrossToolOverlaps(run(outlived)), 'structure')).toEqual([outlived]);
+  });
+});
+
 describe('analyzers whose findings overlap', () => {
   it.each([
     ['typescript', configuredAnalyzers],
