@@ -1,0 +1,413 @@
+## a cheaper way moves the node in the heap
+    void shortest(Node start) {
+        PriorityQueue<Node> queue = new PriorityQueue<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Edge edge : node.edges) {
+                int cost = node.cost + edge.cost();
+                if (cost < edge.to().cost) {
+                    queue.remove(edge.to()); // reported
+                    edge.to().cost = cost;
+                    queue.add(edge.to());
+                }
+            }
+        }
+    }
+## contains and remove on one queue give one finding, at the first
+    void star(Node start, Set<Node> closed) {
+        Queue<Node> open = new PriorityQueue<>(BY_COST);
+        open.offer(start);
+        while (!open.isEmpty()) {
+            Node node = open.poll();
+            closed.add(node);
+            for (Node next : node.next) {
+                boolean waits = open.contains(next); // reported
+                if (!waits || node.cost + 1 < next.cost) {
+                    if (waits) {
+                        open.remove(next);
+                    }
+                    next.cost = node.cost + 1;
+                    open.offer(next);
+                }
+            }
+        }
+    }
+## poll in the condition of the loop
+    void spread(Node start) {
+        PriorityQueue<Node> heap = new PriorityQueue<>(BY_COST);
+        heap.offer(start);
+        Node node;
+        while ((node = heap.poll()) != null) {
+            for (Node parent : node.next) {
+                heap.remove(parent); // reported
+                parent.cost = node.cost;
+                heap.offer(parent);
+            }
+        }
+    }
+## an initial capacity of a heap is not a limit
+    void sized(Node start) {
+        PriorityQueue<Node> heap = new PriorityQueue<>(16, BY_COST);
+        heap.add(start);
+        while (heap.size() > 0) {
+            Node node = heap.remove();
+            for (Node next : node.next) {
+                if (heap.remove(next)) { // reported
+                    next.cost = Math.min(next.cost, node.cost);
+                }
+                heap.add(next);
+            }
+        }
+    }
+## a worklist takes each element once
+    void worklist(Node start) {
+        Deque<Node> work = new ArrayDeque<>();
+        work.add(start);
+        while (!work.isEmpty()) {
+            Node node = work.removeFirst();
+            use(node);
+            for (Node next : node.next) {
+                if (!work.contains(next)) { // reported
+                    work.addLast(next);
+                }
+            }
+        }
+    }
+## a linked list as the worklist
+    void linked(List<Node> nodes) {
+        LinkedList<Node> queue = new LinkedList<>(nodes);
+        while (queue.size() > 0) {
+            Node node = queue.removeFirst();
+            Iterator<Node> all = node.next.iterator();
+            while (all.hasNext()) {
+                Node next = all.next();
+                if (!known(next) && !queue.contains(next)) { // reported
+                    queue.addLast(next);
+                }
+            }
+        }
+    }
+## a linked list that is filled with add and emptied with poll
+    void plain(Node start) {
+        LinkedList<Node> queue = new LinkedList<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                if (!queue.contains(next)) { // reported
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a stack of open nodes
+    void depth(Node start) {
+        Deque<Node> stack = new ArrayDeque<>();
+        stack.push(start);
+        while (!stack.isEmpty()) {
+            Node node = stack.pop();
+            for (Node next : node.next) {
+                if (!stack.contains(next)) { // reported
+                    stack.push(next);
+                }
+            }
+        }
+    }
+## the old stack class
+    void older(Node start) {
+        Stack<Node> stack = new Stack<>();
+        stack.push(start);
+        while (!stack.isEmpty()) {
+            Node node = stack.pop();
+            for (Node next : node.next) {
+                if (!stack.contains(next)) { // reported
+                    stack.push(next);
+                }
+            }
+        }
+    }
+## neighbours in a lambda that runs now
+    void lambda(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            node.next.forEach(next -> {
+                if (!queue.contains(next)) { // reported
+                    queue.add(next);
+                }
+            });
+        }
+    }
+## the search is a step of a stream
+    void stream(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            node.next.stream()
+                .filter(next -> !queue.contains(next)) // reported
+                .forEach(queue::add);
+        }
+    }
+## the search is a method reference
+    void reference(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            boolean waits = node.next.stream().anyMatch(queue::contains); // reported
+            use(waits);
+            for (Node next : node.next) {
+                queue.add(next);
+            }
+        }
+    }
+## all neighbours are added at once
+    void together(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            if (queue.contains(node)) { // reported
+                continue;
+            }
+            queue.addAll(node.next);
+        }
+    }
+## four directions per cell still fill the queue
+    static final int[][] STEPS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+
+    record Cell(int x, int y) {}
+
+    void grid(Cell start, boolean[][] free) {
+        Queue<Cell> queue = new LinkedList<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Cell cell = queue.poll();
+            free[cell.x()][cell.y()] = false;
+            for (int[] step : STEPS) {
+                Cell next = new Cell(cell.x() + step[0], cell.y() + step[1]);
+                if (free[next.x()][next.y()] && !queue.contains(next)) { // reported
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## level by level, where the size only counts the turns
+    void levels(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            int level = queue.size();
+            for (int i = 0; i < level; i++) {
+                Node node = queue.poll();
+                for (Node next : node.next) {
+                    if (!queue.contains(next)) { // reported
+                        queue.add(next);
+                    }
+                }
+            }
+        }
+    }
+## the queue is a field
+    private final PriorityQueue<Node> open = new PriorityQueue<>();
+
+    void field(Node start) {
+        this.open.add(start);
+        while (!this.open.isEmpty()) {
+            Node node = this.open.poll();
+            for (Node next : node.next) {
+                if (next.cost > node.cost + 1) {
+                    this.open.remove(next); // reported
+                    next.cost = node.cost + 1;
+                    this.open.add(next);
+                }
+            }
+        }
+    }
+## the field is created in the constructor
+    private final Queue<Node> open;
+
+    Case() {
+        open = new ArrayDeque<>();
+    }
+
+    void field(Node start) {
+        open.add(start);
+        while (!open.isEmpty()) {
+            for (Node next : open.remove().next) {
+                if (!open.contains(next)) { // reported
+                    open.add(next);
+                }
+            }
+        }
+    }
+## the heap comes in as a parameter with its own type
+    void drain(PriorityQueue<Node> heap) {
+        while (!heap.isEmpty()) {
+            Node node = heap.poll();
+            for (Node next : node.next) {
+                heap.remove(next); // reported
+                next.cost = node.cost + 1;
+                heap.add(next);
+            }
+        }
+    }
+## the type is left to var
+    void inferred(Node start) {
+        var queue = new ArrayDeque<Node>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.pollFirst().next) {
+                if (!queue.contains(next)) { // reported
+                    queue.offerLast(next);
+                }
+            }
+        }
+    }
+## concurrent queues walk too
+    void concurrent(Node start) {
+        Queue<Node> queue = new ConcurrentLinkedQueue<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                if (!queue.contains(next)) { // reported
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a blocking heap that a loop without end works off
+    void worker(PriorityBlockingQueue<Node> jobs) throws InterruptedException {
+        while (true) {
+            Node job = jobs.take();
+            for (Node next : job.next) {
+                jobs.remove(next); // reported
+                next.cost++;
+                jobs.put(next);
+            }
+        }
+    }
+## do while and a counted inner loop
+    void counted(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        Node node = start;
+        do {
+            for (int i = 0; i < node.next.size(); i++) {
+                Node next = node.next.get(i);
+                if (!queue.contains(next)) { // reported
+                    queue.offer(next);
+                }
+            }
+            node = queue.poll();
+        } while (node != null);
+    }
+## the search ends only the loop over the neighbours
+    void partly(Node start) {
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            queue.addAll(node.next);
+            for (Node next : node.next) {
+                if (next.open) {
+                    queue.remove(next); // reported
+                    break;
+                }
+            }
+        }
+    }
+## two queues, and only one is searched
+    void two(Node start) {
+        Deque<Node> open = new ArrayDeque<>();
+        Deque<Node> done = new ArrayDeque<>();
+        open.add(start);
+        while (!open.isEmpty()) {
+            Node node = open.poll();
+            done.push(node);
+            for (Node next : node.next) {
+                if (!open.contains(next)) { // reported
+                    open.add(next);
+                }
+            }
+        }
+        use(done);
+    }
+## from the back of the queue
+    void last(Node start) {
+        Deque<Node> stack = new ArrayDeque<>();
+        stack.addLast(start);
+        while (!stack.isEmpty()) {
+            Node node = stack.pollLast();
+            for (Node next : node.next) {
+                stack.removeLastOccurrence(next); // reported
+                stack.addLast(next);
+            }
+        }
+    }
+## the search decides whether the work ends, so it runs on every turn
+    boolean meets(Node start, Node goal) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+            }
+            if (queue.contains(goal)) { // reported
+                return true;
+            }
+        }
+        return false;
+    }
+## every element waits from the start and is only moved
+    void tree(List<Node> nodes) {
+        PriorityQueue<Node> queue = new PriorityQueue<>(nodes);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Edge edge : node.edges) {
+                if (edge.cost() < edge.to().cost && queue.remove(edge.to())) { // reported
+                    edge.to().cost = edge.cost();
+                    queue.add(edge.to());
+                }
+            }
+        }
+    }
+## two queues for every start
+    void meeting(List<Node> starts) {
+        for (Node start : starts) {
+            Deque<Node> left = new ArrayDeque<>();
+            Deque<Node> right = new ArrayDeque<>();
+            left.add(start);
+            right.add(start);
+            while (!left.isEmpty() && !right.isEmpty()) {
+                Node a = left.poll();
+                Node b = right.poll();
+                for (Node next : a.next) {
+                    if (!left.contains(next)) { // reported
+                        left.add(next);
+                    }
+                }
+                for (Node next : b.next) {
+                    if (!right.contains(next)) { // reported
+                        right.add(next);
+                    }
+                }
+            }
+        }
+    }
+## a blocking queue without a capacity, asked with a waiting time
+    void timed(Node start) throws InterruptedException {
+        BlockingQueue<Node> queue = new LinkedBlockingQueue<>();
+        queue.add(start);
+        Node node;
+        while ((node = queue.poll(1, TimeUnit.SECONDS)) != null) {
+            for (Node next : node.next) {
+                if (!queue.contains(next)) { // reported
+                    queue.add(next);
+                }
+            }
+        }
+    }
