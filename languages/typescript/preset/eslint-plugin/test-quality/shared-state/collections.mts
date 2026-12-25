@@ -7,7 +7,15 @@ import {
   type SourceContext,
 } from '../../rules/analysis/constant-resolution.mts';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
-import { depthFirst, isNode, nameOf, objectChildren } from '../../rules/typed/node-views.mts';
+import {
+  chainOf,
+  depthFirst,
+  functionBinding,
+  isNode,
+  nameOf,
+  objectChildren,
+} from '../../rules/typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { enclosingFunction, testCallback } from '../test-calls.mts';
 import {
   assignsInto,
@@ -30,31 +38,27 @@ const MAX_DEPTH = 4;
 
 type Place = TSESTree.Node | 'reset-hook' | 'elsewhere';
 
-interface Callbacks {
+type Callbacks = {
   readonly tests: Set<TSESTree.Node>;
   readonly resetHooks: Set<TSESTree.Node>;
   readonly lastHooks: Set<TSESTree.Node>;
-}
+};
 
-interface Scan {
-  readonly context: Parameters<typeof testCallback>[0] & SourceContext;
+type Scan = {
+  readonly context: SourceContext;
   readonly callbacks: Callbacks;
-}
+};
 
-const CASTS = new Set<AST_NODE_TYPES>([
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-]);
-
-function uncast(node: TSESTree.Node): TSESTree.Node {
-  return CASTS.has(node.type) && 'expression' in node && typeof node.expression === 'object'
-    ? uncast(node.expression as TSESTree.Node)
-    : node;
+function inside(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.TSAsExpression ||
+    node.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression
+    ? node.expression
+    : undefined;
 }
 
 function kindOf(value: TSESTree.Node): Kind | undefined {
-  const init = uncast(value);
+  const init = lastOf(chainOf<TSESTree.Node>(value, inside), value);
   if (init.type === AST_NODE_TYPES.ArrayExpression) {
     return 'Array';
   }
@@ -90,17 +94,6 @@ function addCallbacks(scan: Scan, call: TSESTree.CallExpression): void {
   }
 }
 
-function declaredName(fn: TSESTree.Node): TSESTree.Identifier | undefined {
-  if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id ?? undefined;
-  }
-  const { parent } = fn;
-  return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
-    parent.id.type === AST_NODE_TYPES.Identifier
-    ? parent.id
-    : undefined;
-}
-
 function referencesTo(scan: Scan, id: TSESTree.Identifier): TSESTree.Node[] {
   return referencesOf(scan.context, id, id.name)
     .filter((reference) => reference.isRead())
@@ -117,28 +110,44 @@ function placeOf(callbacks: Callbacks, fn: TSESTree.Node): Place | undefined {
   return callbacks.lastHooks.has(fn) ? 'elsewhere' : undefined;
 }
 
-interface Placed {
+type Placed = {
   readonly place: Place;
   readonly position: number;
-}
+};
 
-function places(scan: Scan, node: TSESTree.Node, depth = 0): Placed[] {
+type Lookup = { readonly node: TSESTree.Node; readonly depth: number };
+
+function placedOrCalledFrom(scan: Scan, { node, depth }: Lookup): Placed[] | Lookup[] {
   for (let fn = enclosingFunction(node); fn !== undefined; fn = enclosingFunction(fn)) {
     const place = placeOf(scan.callbacks, fn);
     if (place !== undefined) {
       return [{ place, position: node.range[0] }];
     }
-    const id = declaredName(fn);
+    const id = functionBinding(fn);
     if (id !== undefined && findVariable(scan.context, id, id.name) !== undefined) {
-      return depth < MAX_DEPTH
-        ? referencesTo(scan, id).flatMap((reference) => places(scan, reference, depth + 1))
-        : [];
+      const callers = depth < MAX_DEPTH ? referencesTo(scan, id) : [];
+      return callers.map((caller) => ({ node: caller, depth: depth + 1 }));
     }
   }
   return [{ place: 'elsewhere', position: node.range[0] }];
 }
 
-interface Step {
+function places(scan: Scan, reference: TSESTree.Node): Placed[] {
+  const pending: Lookup[] = [{ node: reference, depth: 0 }];
+  const placed: Placed[] = [];
+  for (const lookup of pending) {
+    for (const found of placedOrCalledFrom(scan, lookup)) {
+      if ('place' in found) {
+        placed.push(found);
+      } else {
+        pending.push(found);
+      }
+    }
+  }
+  return placed;
+}
+
+type Step = {
   readonly test: Place;
   readonly order: readonly [number, number];
   readonly use: Use;
@@ -146,9 +155,9 @@ interface Step {
   readonly changes: boolean;
   readonly whole: boolean;
   readonly last: boolean;
-}
+};
 
-interface Tests {
+type Tests = {
   readonly changing: Set<Place>;
   readonly reading: Set<Place>;
   readonly used: Set<Place>;
@@ -156,7 +165,7 @@ interface Tests {
   readonly cleaned: Set<Place>;
   readonly touched: Map<Place, Set<string>>;
   readonly setFirst: Map<Place, Set<string>>;
-}
+};
 
 function setsItself(tests: Tests, { test, use, property }: Step): boolean {
   if (property === undefined) {
@@ -190,7 +199,7 @@ function record(tests: Tests, step: Step): void {
   if (step.changes) {
     tests.changing.add(test);
   }
-  if (!setsItself(tests, step) && (!step.changes || !discarded(step.use))) {
+  if (!(setsItself(tests, step) || (step.changes && discarded(step.use)))) {
     tests.reading.add(test);
   }
 }
@@ -215,7 +224,9 @@ function depends(steps: readonly Step[]): boolean {
     );
 }
 
-function resets(at: readonly Placed[], assigned: boolean, emptied: boolean, use: Use): boolean {
+type Change = { readonly assigned: boolean; readonly emptied: boolean; readonly use: Use };
+
+function resets(at: readonly Placed[], { assigned, emptied, use }: Change): boolean {
   const hooked = at.some(({ place }) => place === 'reset-hook');
   return hooked && (assigned || (emptied && empties(use)));
 }
@@ -226,7 +237,7 @@ function stepsOf(scan: Scan, kind: Kind, reference: TSESTree.Node): Step[] | 're
   const changes = assigned || (mutates(kind, use) && !memoizes(reference, use));
   const emptied = changes && !assigned;
   const at = places(scan, reference);
-  if (resets(at, assigned, emptied, use)) {
+  if (resets(at, { assigned, emptied, use })) {
     return 'reset';
   }
   const step = {
@@ -250,7 +261,9 @@ function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
     if (found === 'reset') {
       return false;
     }
-    steps.push(...found);
+    for (const step of found) {
+      steps.push(step);
+    }
   }
   return depends(steps);
 }

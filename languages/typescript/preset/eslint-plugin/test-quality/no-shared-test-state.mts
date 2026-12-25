@@ -91,6 +91,16 @@ function isTopLevelOrSuiteLevel(declaration: TSESTree.VariableDeclaration): bool
   );
 }
 
+type Candidate = { readonly node: TSESTree.VariableDeclarator; readonly name: string };
+
+function initialised({ declarations }: TSESTree.VariableDeclaration): Candidate[] {
+  return declarations.flatMap((node) =>
+    node.init !== null && node.id.type === AST_NODE_TYPES.Identifier
+      ? [{ node, name: node.id.name }]
+      : [],
+  );
+}
+
 export const rule: TSESLint.RuleModule<'sharedState' | 'sharedConstant'> = {
   meta: {
     type: 'problem',
@@ -105,7 +115,7 @@ export const rule: TSESLint.RuleModule<'sharedState' | 'sharedConstant'> = {
   },
   create(context) {
     const reset = new Set<string>();
-    const candidates: { readonly node: TSESTree.VariableDeclarator; readonly name: string }[] = [];
+    const candidates: Candidate[] = [];
     const constants: TSESTree.VariableDeclarator[] = [];
     return {
       CallExpression(node) {
@@ -114,15 +124,16 @@ export const rule: TSESLint.RuleModule<'sharedState' | 'sharedConstant'> = {
         }
       },
       VariableDeclaration(node) {
-        if (node.kind === 'const' && isTopLevelOrSuiteLevel(node)) {
-          constants.push(...node.declarations);
-        }
-        if (node.kind !== 'let' || !isTopLevelOrSuiteLevel(node)) {
+        if (!isTopLevelOrSuiteLevel(node)) {
           return;
         }
-        for (const declarator of node.declarations) {
-          if (declarator.init !== null && declarator.id.type === AST_NODE_TYPES.Identifier) {
-            candidates.push({ node: declarator, name: declarator.id.name });
+        if (node.kind === 'const') {
+          for (const declarator of node.declarations) {
+            constants.push(declarator);
+          }
+        } else if (node.kind === 'let') {
+          for (const candidate of initialised(node)) {
+            candidates.push(candidate);
           }
         }
       },

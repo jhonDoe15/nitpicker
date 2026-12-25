@@ -1,29 +1,39 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
-import { depthFirst, isNode, nameOf, objectChildren } from '../../rules/typed/node-views.mts';
+import {
+  chainOf,
+  depthFirst,
+  isNode,
+  nameOf,
+  objectChildren,
+} from '../../rules/typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { enclosingFunction } from '../test-calls.mts';
 
 export type Kind = 'Array' | 'Map' | 'Set' | 'Object';
 
+const DELETE = 'delete';
+const CLEAR = 'clear';
+const SPLICE = 'splice';
 const ARRAY_MUTATORS = [
   'push',
   'pop',
   'shift',
   'unshift',
-  'splice',
+  SPLICE,
   'sort',
   'reverse',
   'fill',
   'copyWithin',
 ];
-const MAP_MUTATORS = ['set', 'delete', 'clear'];
-const SET_MUTATORS = ['add', 'delete', 'clear'];
-export interface Use {
+const MAP_MUTATORS = ['set', DELETE, CLEAR];
+const SET_MUTATORS = ['add', DELETE, CLEAR];
+export type Use = {
   readonly path: TSESTree.Node;
   readonly members: number;
   readonly method: string | undefined;
   readonly passed: readonly TSESTree.Node[];
-}
+};
 
 function calledAt(path: TSESTree.Node): TSESTree.CallExpression | undefined {
   const { parent } = path;
@@ -33,12 +43,13 @@ function calledAt(path: TSESTree.Node): TSESTree.CallExpression | undefined {
 }
 
 export function useOf(reference: TSESTree.Node): Use {
-  let path = reference;
-  let members = 0;
-  while (path.parent?.type === AST_NODE_TYPES.MemberExpression && path.parent.object === path) {
-    path = path.parent;
-    members += 1;
-  }
+  const paths = chainOf<TSESTree.Node>(reference, (node) =>
+    node.parent?.type === AST_NODE_TYPES.MemberExpression && node.parent.object === node
+      ? node.parent
+      : undefined,
+  );
+  const path = lastOf(paths, reference);
+  const members = paths.length - 1;
   const call = calledAt(path);
   const method =
     call !== undefined && path.type === AST_NODE_TYPES.MemberExpression
@@ -47,7 +58,7 @@ export function useOf(reference: TSESTree.Node): Use {
   return { path, members, method, passed: call?.arguments ?? [] };
 }
 
-export function writesMember({ path, members }: Use): boolean {
+function writesMember({ path, members }: Use): boolean {
   const { parent } = path;
   if (parent === undefined || members === 0) {
     return false;
@@ -57,7 +68,7 @@ export function writesMember({ path, members }: Use): boolean {
   }
   return (
     parent.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
+    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === DELETE)
   );
 }
 
@@ -103,22 +114,17 @@ const LOOPS = new Set<AST_NODE_TYPES>([
 
 function inLoop(node: TSESTree.Node): boolean {
   const boundary = enclosingFunction(node);
-  for (let current = node.parent; current && current !== boundary; current = current.parent) {
-    if (LOOPS.has(current.type)) {
-      return true;
-    }
-  }
-  return false;
+  const inner = chainOf<TSESTree.Node>(node.parent, (current) =>
+    current === boundary ? undefined : current.parent,
+  );
+  return inner.some((current) => current !== boundary && LOOPS.has(current.type));
 }
 
 export function inFinally(node: TSESTree.Node): boolean {
-  for (let current = node; current.parent; current = current.parent) {
-    const { parent } = current;
-    if (parent.type === AST_NODE_TYPES.TryStatement && parent.finalizer === current) {
-      return true;
-    }
-  }
-  return false;
+  return chainOf<TSESTree.Node>(node, (current) => current.parent).some(
+    (current) =>
+      current.parent?.type === AST_NODE_TYPES.TryStatement && current.parent.finalizer === current,
+  );
 }
 
 function splicesFromStart([first]: Use['passed']): boolean {
@@ -132,13 +138,13 @@ function replaces(use: Use): boolean {
 }
 
 export function empties(use: Use): boolean {
-  if (use.method === 'clear') {
+  if (use.method === CLEAR) {
     return true;
   }
   if (use.method === 'pop' || use.method === 'shift') {
     return inLoop(use.path);
   }
-  if (use.method === 'splice') {
+  if (use.method === SPLICE) {
     return splicesFromStart(use.passed);
   }
   return use.method === undefined && replaces(use);
@@ -146,7 +152,7 @@ export function empties(use: Use): boolean {
 
 export function emptiesWhole(use: Use): boolean {
   if (use.method !== undefined) {
-    return (use.method === 'clear' || use.method === 'splice') && empties(use);
+    return (use.method === CLEAR || use.method === SPLICE) && empties(use);
   }
   const { path } = use;
   return (

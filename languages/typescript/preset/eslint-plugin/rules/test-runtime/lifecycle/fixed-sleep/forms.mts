@@ -8,34 +8,26 @@ import {
 } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
 import type { ModuleBindings } from '../../../analysis/subprocess-calls.mts';
-import { nameOf } from '../../../typed/node-views.mts';
+import { chainOf, functionBinding, nameOf } from '../../../typed/node-views.mts';
+import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { enclosingFunction, isTestFunctionChain } from '../../../../test-quality/test-calls.mts';
-import {
-  ancestorsOf,
-  chained,
-  declaredId,
-  descendantsOf,
-  handedOver,
-  polled,
-  referencesTo,
-  rootName,
-  waited,
-} from './flow.mts';
+import { ancestorsOf, descendantsOf, handedOver, referencesTo, rootName } from './flow.mts';
+import { chained, polled, waited } from './waiting.mts';
 import { isPromiseExecutorSleep, isSetTimeout, isTickFlush, resolverName } from './waits.mts';
 
 const LIBRARY_SLEEP =
   /^(?:sleep|delay|pause)(?:_?(?:ms|Ms|Millis|Milliseconds|Sec|Secs|Seconds))?$/u;
 
-interface Sleeps {
+type Sleeps = {
   readonly context: SourceContext;
   readonly timerPromises: ModuleBindings;
-}
+};
 
 function ofLibrary(context: SourceContext, callee: TSESTree.Node): boolean {
-  let root = callee;
-  while (root.type === AST_NODE_TYPES.MemberExpression) {
-    root = root.object;
-  }
+  const receivers = chainOf<TSESTree.Node>(callee, (link) =>
+    link.type === AST_NODE_TYPES.MemberExpression ? link.object : undefined,
+  );
+  const root = lastOf(receivers, callee);
   if (root.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
@@ -79,7 +71,7 @@ function helperOf(timer: TSESTree.Node): TSESTree.Node | undefined {
     return undefined;
   }
   const fn = body ? parent : enclosingFunction(value);
-  return fn !== undefined && declaredId(fn) !== undefined ? fn : undefined;
+  return fn !== undefined && functionBinding(fn) !== undefined ? fn : undefined;
 }
 
 function delayParameter(helper: TSESTree.Node, timer: TSESTree.Node): number | undefined {
@@ -120,7 +112,7 @@ function helperAwaited(
   helper: TSESTree.Node,
   timer: TSESTree.Node,
 ): boolean {
-  const id = declaredId(helper);
+  const id = functionBinding(helper);
   const delay = delayParameter(helper, timer);
   return (
     id !== undefined &&

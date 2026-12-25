@@ -7,15 +7,10 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
-import {
-  importedCalleeName,
-  isExpectCall,
-  memberName,
-  moduleBindings,
-} from '../../analysis/test-code-analysis.mts';
-import type { ModuleBindings } from '../../analysis/subprocess-calls.mts';
+import { isExpectCall, memberName, moduleBindings } from '../../analysis/test-code-analysis.mts';
 import { nameOf } from '../../typed/node-views.mts';
-import { handedOver, polls } from './fixed-sleep/flow.mts';
+import { handedOver } from './fixed-sleep/flow.mts';
+import { polls } from './fixed-sleep/waiting.mts';
 import { callsTimerHelper, fakesTimers, isLibrarySleep, otherForms } from './fixed-sleep/forms.mts';
 import { isPromiseExecutorSleep } from './fixed-sleep/waits.mts';
 
@@ -84,6 +79,14 @@ function isMemberUiWait(context: SourceContext, callee: TSESTree.MemberExpressio
     return VITEST_OBJECTS.has(String(nameOf(callee.object)));
   }
   return name !== undefined && FIND_QUERY.test(name) && isQueryReceiver(context, callee.object);
+}
+
+function expectsAUiWait(context: SourceContext, expectCall: TSESTree.Node): boolean {
+  return (
+    expectCall.type === AST_NODE_TYPES.CallExpression &&
+    isExpectCall(expectCall) &&
+    isUiWait(context, resolveConstant(context, expectCall.arguments[0]))
+  );
 }
 
 function isCypressWait(context: SourceContext, node: TSESTree.CallExpression): boolean {
@@ -159,11 +162,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           return;
         }
         const expectCall = node.object;
-        if (
-          expectCall.type === AST_NODE_TYPES.CallExpression &&
-          isExpectCall(expectCall) &&
-          isUiWait(context, resolveConstant(context, expectCall.arguments[0]))
-        ) {
+        if (expectsAUiWait(context, expectCall)) {
           context.report({ node: expectCall, messageId: 'negativeTimeoutAssertion', data });
         }
       },
