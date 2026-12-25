@@ -154,22 +154,6 @@ pub fn custom_rules(paths: &[PathBuf], only: Option<&[String]>, runs: fn(custom:
 const HAND_BACK: &str = "_HandBack";
 
 fn java_report(result: &engine::runner::RunResult, call_audit: Option<serde_json::Value>, format: report::Format) -> serde_json::Value {
-    if format == report::Format::Legacy {
-        let mut legacy = serde_json::json!({
-            "language": "java",
-            "files": result.files,
-            "lines": result.lines,
-            "filesWithSyntaxErrors": result.parse_errors,
-            "syntaxErrorFiles": result.broken_files,
-            "findings": result.findings,
-            "functions": result.functions,
-            "duplicates": result.duplicates,
-        });
-        if let Some(counts) = call_audit {
-            legacy["callAudit"] = counts;
-        }
-        return legacy;
-    }
     let mut hand_backs = report::HandBacks::default();
     for file in &result.broken_files {
         hand_backs.add(file, [report::EVERY_RULE.to_string()], Reason::Unparsed, None);

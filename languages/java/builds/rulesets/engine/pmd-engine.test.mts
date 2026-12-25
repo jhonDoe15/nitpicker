@@ -64,7 +64,7 @@ describe('pmdRulesets', () => {
             { file, rule: 'Fast', line: 3, column: 5, message: 'Fast' },
             { file, rule: '!Fast', line: 0, column: 0, message: 'failed' },
           ],
-          syntaxErrorFiles: [],
+          unparsed: [],
         },
         started,
       ),
@@ -160,7 +160,7 @@ describe('pmdRulesets', () => {
       run: engineWriting(
         {
           findings: [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }],
-          syntaxErrorFiles: [],
+          unparsed: [],
         },
         started,
       ),
@@ -216,7 +216,7 @@ describe('pmdRulesets', () => {
     const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting({
         findings: [{ file: broken, rule: 'FastTest', line: 1, column: 1, message: 'FastTest' }],
-        syntaxErrorFiles: [broken],
+        unparsed: [broken],
       }),
       loadCheck: loadsFine,
     });
@@ -271,7 +271,7 @@ describe('pmdRulesets when no rule is left on PMD', () => {
       run: engineWriting(
         {
           findings: [{ file, rule: 'Fast', line: 2, column: 1, message: 'Fast' }],
-          syntaxErrorFiles: [],
+          unparsed: [],
         },
         started,
       ),
@@ -324,7 +324,7 @@ describe('pmdRulesets when no rule is left on PMD', () => {
     const [project = ''] = plan.project;
     writeFileSync(project, `${HEAD}${rule}</ruleset>`);
     const started: Started[] = [];
-    const run = engineWriting({ findings: [], syntaxErrorFiles: [] }, started);
+    const run = engineWriting({ findings: [], unparsed: [] }, started);
 
     expect(pmdRulesets(plan, environment, { run, loadCheck: loadsFine })).toEqual(plan.rulesets);
     expect(started).toHaveLength(0);

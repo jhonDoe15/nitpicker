@@ -1,4 +1,5 @@
 import { RULE_IDS } from '../../../policy.mts';
+import { settledAhead } from '../../../logic/sync/decide-sync.mts';
 import { slipReports } from '../../slips/slip-reports.mts';
 import { decidedConditions } from '../decided.mts';
 import { modelledUnit, sharedTables } from '../decided-conditions.mts';
@@ -30,5 +31,5 @@ export function integerSlipFindings(
   return units
     .filter((unit) => unit.tree.kind === 'function' && SLIP_FILE.test(unit.file))
     .filter((unit) => !isExcepted(RULE_IDS.integerSlip, unit.file))
-    .flatMap((unit) => unitFindings(unit, analyzerName, shared));
+    .flatMap((unit) => settledAhead(unit, () => unitFindings(unit, analyzerName, shared)));
 }

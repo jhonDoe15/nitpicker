@@ -1,8 +1,8 @@
 //! The findings report of `java` and `typescript-lint` (`spec/engine-report.schema.json`): `schemaVersion`, the
 //! engine, the command, the findings as objects with the same keys in every language and one list of the files and
-//! rules handed back to the caller. `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` keeps
-//! each command's earlier output for one release. The commands that write facts rather than findings start their
-//! output with the same `header` and hand files back in one form, `fact_hand_back` (`spec/engine-facts/`).
+//! rules handed back to the caller. `--format sarif` writes the same findings as SARIF 2.1.0. The commands that
+//! write facts rather than findings start their output with the same `header` and hand files back in one form,
+//! `fact_hand_back` (`spec/engine-facts/`).
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 
@@ -15,7 +15,6 @@ pub const EVERY_RULE: &str = "*";
 pub enum Format {
     Report,
     Sarif,
-    Legacy,
 }
 
 impl Format {
@@ -28,8 +27,7 @@ impl Format {
         match name {
             "json" => Ok(Format::Report),
             "sarif" => Ok(Format::Sarif),
-            "legacy" => Ok(Format::Legacy),
-            other => Err(format!("--format is json, sarif or legacy, not {other:?}")),
+            other => Err(format!("--format is json or sarif, not {other:?}")),
         }
     }
 }

@@ -101,10 +101,10 @@ fn a_predicate_that_asks_for_a_place_is_judged_with_the_whole_step() {
         Expr::Step(_, _, predicates) => predicates.one_by_one,
         other => panic!("{other:?}"),
     };
-    for predicate in ["1", "last()", "position() = 2", "not(position() = 1)", "@A = last()", "count(B)", "if (@A) then 1 else 2"] {
+    for predicate in ["1", "last()", "position() = 2", "not(position() = 1)", "@Image = last()", "count(B)", "if (@Image) then 1 else 2"] {
         assert!(!alone(predicate), "{predicate}");
     }
-    for predicate in ["@A = 'x'", "B", "not(B[1])", "@A = 'x' and C", "@A is @B", "some $a in B satisfies $a/@C"] {
+    for predicate in ["@Image = 'x'", "B", "not(B[1])", "@Image = 'x' and C", "@Image is @Name", "some $a in B satisfies $a/@Image"] {
         assert!(alone(predicate), "{predicate}");
     }
 }
@@ -120,7 +120,7 @@ fn both_ways_find_the_same_nodes() {
         let mut some = 0;
         for axis in axes {
             for test in ["*", "node()", "VariableAccess", "Block", "ClassBody", "text()"] {
-                for predicate in ["", "[@Name = 'a']", "[*]", "[ancestor::Block]", "[@Name != 'a'][not(*)]", "[1]", "[last()]"] {
+                for predicate in ["", "[@Image = 'a']", "[*]", "[ancestor::Block]", "[@Image != 'a'][not(*)]", "[1]", "[last()]"] {
                     for query in [format!("//*/{axis}::{test}{predicate}"), format!("//*[{axis}::{test}{predicate}]")] {
                         let query = parsed(&query);
                         let quick = nodes(machine, &query);

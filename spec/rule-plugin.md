@@ -52,7 +52,8 @@ fill `$NAME` in the rule's message, or an error text, which stops the plugin on 
   `tree --plugin-view <file>` prints each node's handle and the answers these functions give for it: the
   typescript-eslint ESTree shape for TypeScript and JavaScript (`child` and `field` read node fields, `attribute`
   reads scalar fields such as `operator` or `computed`), and PMD 7's Java tree for Java (no fields; `attribute`
-  reads PMD attributes such as `Name` or `Static`). `children` and the sibling functions go in source order.
+  reads PMD attributes such as `Name` or `Static`, and the engine's own lowercase ones, such as `prefix`, which was
+  `Prefix` before). `children` and the sibling functions go in source order.
 - `descendants(n, kinds, stop-at)` (1.1) finds the nodes under `n` of the `kinds` asked for (every kind when the
   list is empty), each with its kind, in one call, in source order with each node before the nodes under it. It
   does not enter nodes of the `stop-at` kinds (they are listed when their kind is asked for), so "the `return`
