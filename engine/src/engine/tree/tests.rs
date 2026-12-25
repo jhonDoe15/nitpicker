@@ -36,6 +36,23 @@ fn all_of(root: Theirs<'_>) -> Vec<Theirs<'_>> {
     }
 }
 
+/// How many levels the deepest node lies below the root, by a walk of the library's tree.
+fn depth_of(root: Theirs<'_>) -> usize {
+    let mut cursor = root.walk();
+    let mut deepest = 0;
+    loop {
+        deepest = deepest.max(cursor.depth() as usize);
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return deepest;
+            }
+        }
+    }
+}
+
 impl<'t> Pair<'t> {
     fn new(root: Theirs<'t>, own_root: Node<'t>) -> Pair<'t> {
         let theirs = all_of(root);
@@ -162,6 +179,7 @@ fn compare(name: &str, text: &str, grammar: &library::Language) -> usize {
     own.set_language(grammar).expect("grammar");
     let flat = own.parse(text, None).expect("flat tree");
     let pair = Pair::new(tree.root_node(), flat.root_node());
+    assert_eq!(depth_of(tree.root_node()), flat.depth(), "{name}");
     let fields: Vec<&str> = (1..=grammar.field_count() as u16)
         .filter_map(|id| grammar.field_name_for_id(id))
         .collect();
