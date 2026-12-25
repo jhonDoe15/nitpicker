@@ -20,7 +20,10 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   ran more than once keeps its slowest time. A test over the smaller budget in that run is run again
   once, alone: only its file, selected by its full name, with one worker and without coverage, through
   the same runner seam. It is reported only when it is still over its budget, with the time of the
-  second run; a second run that fails or finds nothing keeps the first time. So one noisy
+  second run; a second run that fails or finds nothing keeps the first time. With recorded results
+  (`NITPICKER_TEST_RESULTS`) the second run takes place in the live checkout, where they were
+  recorded, so a test that needs a file outside the snapshot can pass there. When a slow test file
+  differs there from the checked version, as in a `--staged` run, the snapshot is used. So one noisy
   instrumented timing never fails a change, and the rerun starts no extra process when no test is
   slow. The seam's per-test timeout is 10 000 ms plus the larger of the two budgets (40 000 ms by
   default), so a test that takes longer than 10 s can be measured at all;
