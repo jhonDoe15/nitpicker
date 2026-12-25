@@ -10,6 +10,7 @@ import {
 } from '../../../../security/security-values.mts';
 import { chainOf, nameOf } from '../../../../typed/node-views.mts';
 import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
+import { tablePlace } from '../table-names.mts';
 import { columnKey, type Fact, type Tables } from './column-facts.mts';
 import { conditionFacts } from './filter-facts.mts';
 
@@ -17,6 +18,7 @@ type MaybeNode = TSESTree.Node | undefined;
 export type UniqueKey = {
   readonly columns: readonly string[];
   readonly only: readonly Fact[];
+  readonly hasOneNull?: true;
   readonly isPrimary: boolean;
 };
 type Named = { readonly name: string | undefined; readonly call: TSESTree.CallExpression };
@@ -109,7 +111,9 @@ function argumentsOf(calls: readonly Named[], wanted: string): TSESTree.Node[] {
 function uniqueKey(calls: readonly Named[]): UniqueKey[] {
   const on = argumentsOf(calls, 'on');
   const { facts, isWhole } = conditionFacts(DECLARED, argumentsOf(calls, 'where')[0]);
-  return isWhole ? keyOf(on.length > 0 ? on : argumentsOf(calls, 'using').slice(1), facts) : [];
+  const keys = keyOf(on.length > 0 ? on : argumentsOf(calls, 'using').slice(1), facts);
+  const isOneNull = calls.some(({ name }) => name === 'nullsNotDistinct');
+  return isWhole ? keys.map((key) => (isOneNull ? { ...key, hasOneNull: true } : key)) : [];
 }
 
 function entryKeys(entry: TSESTree.Node): UniqueKey[] {
@@ -146,7 +150,8 @@ function aliasedTable(context: Context, { module, node }: Place): MaybeNode {
 
 export function uniqueKeys(context: Context, table: MaybeNode): UniqueKey[] {
   const target = unwrapped(table);
-  const place = target && valueAt(context, target);
+  const named = target && tablePlace(context, target);
+  const place = named && valueAt(named.module, named.node);
   const aliased = place && aliasedTable(context, place);
   const declared = calledAt(aliased === undefined ? place : valueAt(context, aliased));
   const keys = declared === undefined ? [] : declaredKeys(declared);

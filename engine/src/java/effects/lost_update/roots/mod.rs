@@ -119,7 +119,7 @@ pub fn world<'a>(program: &'a Program, roots: &[String]) -> World<'a> {
     let woven = index.project_classes().iter().any(|loaded| mode(&loaded.class));
     World {
         program,
-        tables: Tables { index, ids: Default::default() },
+        tables: Tables { index, ids: Default::default(), lineages: Default::default() },
         repositories: Repositories::new(program),
         settings: Settings::read(index, roots, flows.iter().any(|flow| builds_a_pool(flow))),
         levels_in_code: flows.iter().any(|flow| sets_a_level(flow)),
@@ -127,5 +127,6 @@ pub fn world<'a>(program: &'a Program, roots: &[String]) -> World<'a> {
         owners: Default::default(),
         woven: woven || index.library(SPRING).is_none(),
         after: Default::default(),
+        targets: Default::default(),
     }
 }

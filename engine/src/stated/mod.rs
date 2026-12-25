@@ -1,3 +1,4 @@
+mod blocks;
 mod defaults;
 pub mod facts;
 mod formats;
@@ -19,6 +20,7 @@ use std::path::Path;
 
 const COMMAND: &str = "stated-values";
 const RULES: &[&str] = &[
+    blocks::RULE,
     formats::RULE,
     lists::RULE,
     libraries::RULE,
@@ -43,7 +45,7 @@ fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: Stri
     }
 }
 
-fn read(project: &Path, relative: &str) -> Result<Option<Stated>, Value> {
+fn read(project: &Path, relative: &str, listing: bool) -> Result<Option<Stated>, Value> {
     let Some(family) = facts::family(relative).filter(|_| !facts::is_test(relative)) else { return Ok(None) };
     let lost = |detail: &str| report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
     if !crate::context::command::inside(relative) {
@@ -56,9 +58,9 @@ fn read(project: &Path, relative: &str) -> Result<Option<Stated>, Value> {
     }
     let mut stated = Stated::new(relative, family, facts::package_of(project, relative));
     let parsed = crate::engine::guard::file(COMMAND, relative, || match family {
-        Family::Script => typescript::read(relative, &text, &mut stated),
-        Family::Java => read_tree(&path, &crate::java::Java, false, &mut stated),
-        Family::Rust => read_tree(&path, &crate::rust::Rust, true, &mut stated),
+        Family::Script => typescript::read(relative, &text, listing, &mut stated),
+        Family::Java => read_tree(&path, &crate::java::Java, false, listing, &mut stated),
+        Family::Rust => read_tree(&path, &crate::rust::Rust, true, false, &mut stated),
     });
     match parsed.and_then(|read| read) {
         Ok(()) => {
@@ -75,6 +77,7 @@ fn read_tree(
     path: &Path,
     language: &dyn crate::engine::Language,
     rust: bool,
+    listing: bool,
     stated: &mut Stated,
 ) -> Result<(), String> {
     let file = crate::engine::runner::parse(&path.to_path_buf(), language).ok_or("cannot parse")?;
@@ -85,6 +88,9 @@ fn read_tree(
     if !rust {
         defaults::java::read(&file, stated);
         provided::java::read(&file, stated);
+    }
+    if listing {
+        stated.written = blocks::java(&file);
     }
     Ok(())
 }
@@ -120,7 +126,8 @@ pub fn run(args: &[String]) {
         listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
     names.sort();
     names.dedup();
-    let read: Vec<_> = names.par_iter().map(|name| read(Path::new(&project), name)).collect();
+    let listing = rules.iter().any(|rule| rule == blocks::RULE);
+    let read: Vec<_> = names.par_iter().map(|name| read(Path::new(&project), name, listing)).collect();
     let (mut stated, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
         match result {
@@ -129,6 +136,9 @@ pub fn run(args: &[String]) {
         }
     }
     let mut found = Vec::new();
+    if listing {
+        found.extend(blocks::findings(Path::new(&project), &stated, &hooks::reported(&stated)));
+    }
     if rules.iter().any(|rule| rule == formats::RULE) {
         found.extend(formats::findings(&stated));
     }

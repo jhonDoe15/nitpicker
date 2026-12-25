@@ -41,7 +41,8 @@ fn is_certain(condition: &Fact, fact: &Fact) -> bool {
 }
 
 fn is_fixed(facts: &[Fact], key: &UniqueKey) -> bool {
-    key.columns.iter().all(|column| facts.iter().any(|fact| fact.kind == Kind::Value && fact.column == *column))
+    let fixes = |fact: &Fact| fact.kind == Kind::Value || (key.one_null && fact.kind == Kind::Null);
+    key.columns.iter().all(|column| facts.iter().any(|fact| fact.column == *column && fixes(fact)))
         && key.only.iter().all(|condition| facts.iter().any(|fact| is_certain(condition, fact)))
 }
 
@@ -153,7 +154,6 @@ fn is_alternative(step: &Step) -> bool {
 
 /// `chainFixesRow`.
 pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &QueryChain<'s>) -> bool {
-    let module = Module { scopes: scope.module.scopes, path, imported: false };
     let steps = &chain.steps;
     let outer = steps.iter().any(is_outer_join);
     let takes_entities = steps.iter().any(|step| named(step, &["take"]));

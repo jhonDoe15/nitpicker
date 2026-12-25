@@ -16,6 +16,11 @@ const prisma = (body: string) => `export async function f(prisma, id, n) { ${bod
 const invalid = (form: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: page(form) }));
 
+const seats = (filter: string) => `import { and, eq } from 'drizzle-orm';
+import { pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+const seats = pgTable('seats', { code: text('code'), org: text('org') }, (t) => [primaryKey({ columns: [t.code, t.org] })]);
+export async function f(db, id, n) { return db.select().from(seats).where(${filter}).limit(2); }`;
+
 const OF_USER = 'db.select().from(sessions).where(eq(sessions.userId, id))';
 
 typescriptRuleTester().run('no-unordered-query: rows that are only counted', rule, {
@@ -85,6 +90,8 @@ typescriptRuleTester().run('no-unordered-query: rows that are only counted', rul
 typescriptRuleTester().run('no-unordered-query: one id', rule, {
   valid: [
     drizzle('return db.select().from(sessions).where(eq(id, sessions.id)).limit(1);'),
+    drizzle('return db.select().from(sessions).where(eq(sessions.id, id)).limit(2);'),
+    seats('and(eq(seats.org, id), eq(seats.code, n))'),
     drizzle(
       'return db.select().from(sessions).innerJoin(users, eq(sessions.userId, users.id)).where(eq(sessions.id, id)).limit(1);',
     ),
@@ -114,6 +121,10 @@ typescriptRuleTester().run('no-unordered-query: one id', rule, {
     `export const f = (pool, id) => pool.query('select * from users where "id" = $1 limit 1', [id]);`,
   ],
   invalid: [
+    ...invalid('limit(2)', [
+      seats('eq(seats.org, id)'),
+      drizzle('return db.select().from(sessions).where(eq(sessions.userId, id)).limit(2);'),
+    ]),
     ...invalid('limit(1)', [
       drizzle('return db.select().from(sessions).where(not(eq(sessions.id, id))).limit(1);'),
       drizzle(
@@ -142,9 +153,6 @@ typescriptRuleTester().run('no-unordered-query: one id', rule, {
       kysely(
         'return db.selectFrom("user").selectAll().where((eb) => { log(id); return eb("id", "=", id); }).limit(1).execute();',
       ),
-    ]),
-    ...invalid('limit(2)', [
-      drizzle('return db.select().from(sessions).where(eq(sessions.id, id)).limit(2);'),
     ]),
     ...invalid('take: 1', [
       typeorm('return repo.find({ where: { id: In(id) }, take: 1 });'),
