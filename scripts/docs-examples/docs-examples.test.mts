@@ -41,6 +41,18 @@ describe('the output blocks of the documentation', () => {
     );
   });
 
+  it('quotes the real message in the README example', () => {
+    const rule = read('engine/src/typescript/rules/defaults/no_falsy_default.rs');
+    const quoted = [
+      'is replaced by the default whenever it is falsy',
+      "so `0`, `''` and `false` count as not given.",
+      '`undefined` with `??`',
+    ];
+
+    expect(quoted.filter((part) => !rule.includes(part))).toEqual([]);
+    expect(quoted.filter((part) => !read('README.md').includes(part))).toEqual([]);
+  });
+
   it('links the examples page from the README and the usage guide', () => {
     expect(read('README.md')).toContain('](docs/examples.md#what-it-catches)');
     expect(linksTo(read('docs/usage.md'))).toEqual(['examples.md']);

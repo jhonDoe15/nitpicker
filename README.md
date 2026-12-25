@@ -40,16 +40,16 @@ copies of code you already had, and yet another way of doing the same thing. Peo
 
 nitpicker is built to keep it out, with three ideas.
 
-**One way to do each thing.** Take a function that can fail. It can stop with an error, return nothing, or
-return an empty list. Each is fine alone. Mixed together, you have to open every function to see what it does.
-nitpicker picks one way and tells you which, so you already know, and anything odd stands out.
+**One way to do each thing.** Take a function that can fail. One stops with an error. Another quietly returns
+an empty list, as if there was nothing to find. When both happen in one project, you have to open every
+function to know which it is. nitpicker doesn't let a failure pass quietly, so you already know.
 
 **Rules, not taste.** "I would have written it differently" helps nobody. A rule here has to prevent a real
 problem, and it is the same for everyone, people and AI alike. Where two ways are equally good, such as how far
 to indent, nitpicker follows what your project already does.
 
 **Checked, not promised.** You can ask an assistant to follow your rules, and it can still forget. nitpicker
-checks every change the same way. It can also run your tests, and tell you when changed code has none.
+checks every change the same way. It also runs your tests, and tells you when changed code has none.
 
 ## Try it
 
@@ -78,7 +78,12 @@ npx nitpicker
 It looks only at what you changed: edits you haven't committed yet and, on a branch, everything since it left
 your main branch. Older problems don't count, so there is nothing to clean up first.
 
-It only reports. Your code stays as it is, unless you ask for the simple fixes with `npx nitpicker --fix`.
+A full run also runs your tests, so it can take a while. `npx nitpicker --quick` leaves them out.
+
+If your project is only on your own computer, commit once and use `npx nitpicker --base HEAD`.
+
+It writes its results to a `reports` folder. Your code stays as it is, unless you ask for the
+simple fixes with `npx nitpicker --fix`.
 
 nitpicker is still before version 1.0, so the rules can change from one version to the next.
 
@@ -104,13 +109,16 @@ And if nitpicker complains about code that is simply correct, that is our bug:
 - **Your language:** [TypeScript and React](docs/typescript-strict-preset.md),
   [JavaScript](docs/usage.md#javascript-preset), [Java and Spring](docs/java-preset.md),
   [Rust](docs/rust-preset.md), [Python](docs/python-preset.md), [Kotlin](docs/kotlin-preset.md) or
-  [Go](docs/go-preset.md)
+  [Go](docs/go-preset.md). TypeScript, Java and Rust get new rules first; Python, Kotlin and Go are on hold and
+  keep working.
 - **Your AI assistant:** [teach it the rules](docs/usage.md#teach-your-agent), so there is less to fix
   afterwards
 - **Your team:** [check every pull request](docs/ci.md) automatically
 - **When something goes wrong:** [troubleshooting](docs/troubleshooting.md)
-- **Everything else:** [all commands and settings](docs/usage.md), [all rules](spec/checks.md),
-  [how we choose them](docs/mindset.md) and [what changed](CHANGELOG.md)
+- **Your own rules:** [write one](docs/custom-rules.md), often as a short text file
+- **Everything else:** [all commands and settings](docs/usage.md),
+  [every rule explained](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md),
+  [supported versions](docs/compatibility.md), [how we choose the rules](docs/mindset.md) and [what changed](CHANGELOG.md)
 
 Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) shows you where to start.
 
