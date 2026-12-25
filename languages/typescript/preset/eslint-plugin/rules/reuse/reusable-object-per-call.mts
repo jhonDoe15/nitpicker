@@ -9,29 +9,14 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, chainOf } from '../typed/node-views.mts';
 import { constantArguments, constantList, usesDefaultLocale } from './constant-arguments.mts';
+import { builtPerCall, librariesOf } from './fixed-values/built-per-call.mts';
+import { localePerItem } from './fixed-values/locale-per-item.mts';
 import { INTL_PREFIX, sharedType, type Call } from './kinds/construction-kinds.mts';
+import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from './kinds/per-call.mts';
+import { builtRepeatedly, handlerFacts } from './repeats/schema-places.mts';
 
-type FunctionNode =
-  TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
-
-const ONCE_HOSTS = new Set(['useMemo', 'useState', 'once', 'memoize', 'lazy']);
 const KEEPING_OPERATORS = new Set(['??=', '||=']);
-const ONCE_PLACES = new Set<string>([
-  AST_NODE_TYPES.PropertyDefinition,
-  AST_NODE_TYPES.StaticBlock,
-]);
 const SCHEMA_USES = new Set(['compile', 'validate', 'compileAsync', 'validateSchema']);
-
-function runsOnce(fn: FunctionNode): boolean {
-  const { parent } = fn;
-  return (
-    (parent.type === AST_NODE_TYPES.MethodDefinition && parent.kind === 'constructor') ||
-    (parent.type === AST_NODE_TYPES.CallExpression &&
-      parent.callee.type === AST_NODE_TYPES.Identifier &&
-      ONCE_HOSTS.has(parent.callee.name) &&
-      parent.arguments.some((argument) => argument === fn))
-  );
-}
 
 function declaredOutside(context: SourceContext, target: TSESTree.Node, fn: FunctionNode): boolean {
   const variable =
@@ -111,24 +96,6 @@ function kept(context: SourceContext, node: Call, fn: FunctionNode): boolean {
   );
 }
 
-function isIife(fn: FunctionNode): boolean {
-  return fn.parent.type === AST_NODE_TYPES.CallExpression && fn.parent.callee === fn;
-}
-
-function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
-  const place = ancestorsOf(node).find(
-    (ancestor) => ONCE_PLACES.has(ancestor.type) || (isFunctionNode(ancestor) && !isIife(ancestor)),
-  );
-  return place !== undefined && isFunctionNode(place) ? place : undefined;
-}
-
-function inCatch(node: TSESTree.Node, fn: FunctionNode): boolean {
-  const path = ancestorsOf(node);
-  return path
-    .slice(0, path.indexOf(fn))
-    .some((ancestor) => ancestor.type === AST_NODE_TYPES.CatchClause);
-}
-
 function perCall(context: SourceContext, node: Call): boolean {
   const fn = enclosingFunction(node);
   return fn !== undefined && !runsOnce(fn) && !inCatch(node, fn) && !kept(context, node, fn);
@@ -196,7 +163,7 @@ function reportable(context: SourceContext, node: Call, type: string): boolean {
 }
 
 export const rule: TSESLint.RuleModule<
-  'perCall' | 'cacheValidator' | 'hoistFormatter',
+  'perCall' | 'cacheValidator' | 'hoistFormatter' | 'builtPerCall' | 'localePerItem',
   readonly [],
   { readonly requiresTypeChecking: boolean }
 > = {
@@ -205,7 +172,7 @@ export const rule: TSESLint.RuleModule<
     hasSuggestions: true,
     docs: {
       description:
-        'Disallow building an Intl formatter or an Ajv instance with fixed options on every call',
+        'Disallow building an Intl formatter, a validator, a schema or a template again on every call',
       requiresTypeChecking: false,
     },
     schema: [],
@@ -214,11 +181,44 @@ export const rule: TSESLint.RuleModule<
         'Build `{{ type }}` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.',
       cacheValidator:
         'Do not share one `{{ type }}` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `{{ type }}` once next to that cache.',
+      builtPerCall:
+        '`{{ type }}` is built again on every call from parts that never change. Keep it in a constant of the module.',
+      localePerItem:
+        '`{{ method }}` with options builds a new `{{ formatter }}` for every element, which costs far more than formatting. Build one `{{ formatter }}` before the loop, or as a constant when the locale is fixed, and use it for every element.',
       hoistFormatter: 'Move the formatter to the module constant `{{ name }}`.',
     },
   },
   create(context) {
+    const libraries = librariesOf(context.sourceCode.ast);
+    const calls: TSESTree.CallExpression[] = [];
+    const schemas: Call[] = [];
+    function checkSchemas(): void {
+      if (schemas.length === 0) {
+        return;
+      }
+      const facts = handlerFacts(context, calls);
+      for (const node of schemas.filter((schema) => builtRepeatedly(context, schema, facts))) {
+        context.report({ node, messageId: 'builtPerCall', data: { type: 'z.object' } });
+      }
+    }
+    function checkFixed(node: Call): void {
+      const type = builtPerCall(context, libraries, node);
+      if (node.type === AST_NODE_TYPES.CallExpression) {
+        calls.push(node);
+      }
+      if (type === 'z.object') {
+        schemas.push(node);
+      } else if (type !== undefined) {
+        context.report({ node, messageId: 'builtPerCall', data: { type } });
+      }
+      const item =
+        node.type === AST_NODE_TYPES.CallExpression ? localePerItem(context, node) : undefined;
+      if (item !== undefined) {
+        context.report({ node, messageId: 'localePerItem', data: item });
+      }
+    }
     function check(node: Call): void {
+      checkFixed(node);
       const type = sharedType(context, node);
       if (type === undefined || !reportable(context, node, type)) {
         return;
@@ -242,6 +242,6 @@ export const rule: TSESLint.RuleModule<
         }),
       );
     }
-    return { NewExpression: check, CallExpression: check };
+    return { NewExpression: check, CallExpression: check, 'Program:exit': checkSchemas };
   },
 };
