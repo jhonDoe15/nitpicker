@@ -25,6 +25,8 @@ pub struct Node {
     pub end: usize,
     pub parent: u32,
     pub children: Vec<u32>,
+    /// Whether some child stands in a field; a list of items or statements may hold thousands of children and none.
+    fields: bool,
     /// The anonymous tokens of the node that say what it does: operators and keywords, punctuation left out.
     pub marks: String,
 }
@@ -120,11 +122,14 @@ impl Builder<'_> {
             end,
             parent,
             children,
+            fields: false,
             marks: String::new(),
         });
         self.last.push(id);
         if parent != ROOT {
-            self.nodes[parent as usize].children.push(id);
+            let outer = &mut self.nodes[parent as usize];
+            outer.children.push(id);
+            outer.fields |= field.is_some();
         }
         id
     }
@@ -275,6 +280,9 @@ impl RustTree {
 
     /// The first child in the field `name`, as tree-sitter's `child_by_field_name` gives it.
     pub fn field(&self, id: u32, name: &str) -> Option<u32> {
+        if !self.nodes[id as usize].fields {
+            return None;
+        }
         self.children(id)
             .iter()
             .copied()

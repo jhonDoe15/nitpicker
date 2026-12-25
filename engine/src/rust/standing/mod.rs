@@ -58,7 +58,9 @@ fn settle_tree(node: &mut TreeNode, first: &HashMap<String, String>) {
 
 pub fn settle(files: &mut [&mut Read]) {
     let mut sites = Sites::new();
-    files.iter_mut().for_each(|file| sites.append(&mut file.sites));
+    files
+        .iter_mut()
+        .for_each(|file| sites.extend(std::mem::take(&mut file.sites)));
     let first = alike::representatives(sites);
     files.par_iter_mut().flat_map(|file| &mut file.units).for_each(|unit| {
         settle_tree(&mut unit.tree, &first);
