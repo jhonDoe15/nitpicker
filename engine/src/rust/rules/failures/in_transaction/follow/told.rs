@@ -5,6 +5,7 @@ use crate::rust::rules::support::{arguments, callee, receiver};
 
 const COLLECTS: &[&str] =
     &["push", "insert", "extend", "push_str", "push_back", "append", "add", "replace", "store", "fetch_add"];
+const EMPTY: &[&str] = &["0", "0.0", "\"\"", "[]", "&[]", "vec![]"];
 const PLAIN_TYPES: &[&str] = &["Vec", "String", "HashMap", "HashSet", "BTreeMap", "BTreeSet", "Default", "Ok", "Cow"];
 
 fn tail_values(file: &File, branch: u32) -> Vec<u32> {
@@ -74,12 +75,41 @@ fn is_a_value(file: &File, node: u32) -> Option<bool> {
     Some(false)
 }
 
+fn is_empty(file: &File, value: u32) -> bool {
+    let view = &file.view;
+    let given = || view.field(value, "arguments").map(|list| view.children(list)).unwrap_or_default();
+    match view.kind(value) {
+        "unit_expression" => true,
+        "call_expression" => match callee(view, value).unwrap_or_default() {
+            "Ok" => given().first().is_some_and(|inner| is_empty(file, *inner)),
+            "new" | "default" => given().is_empty(),
+            "with_capacity" => true,
+            _ => false,
+        },
+        _ => EMPTY.contains(&view.text(value)),
+    }
+}
+
+fn answers_early(file: &File, choice: &Choice) -> bool {
+    let view = &file.view;
+    let is_told = |branch: u32| {
+        let last = view.children(branch).last().copied()?;
+        let leaving = if view.kind(last) == "expression_statement" { *view.children(last).first()? } else { last };
+        let value = *view.children(leaving).first().filter(|_| view.kind(leaving) == "return_expression")?;
+        Some(tells(file, value))
+    };
+    choice.failed.iter().all(Option::is_none)
+        && choice.worked.iter().flatten().any(|branch| is_told(*branch).unwrap_or_default())
+}
+
 pub fn answers(file: &File, node: u32, choice: &Choice) -> bool {
     let view = &file.view;
     let leaves = |branch: u32| {
         view.below(branch).any(|inner| {
             let text = view.text(inner);
-            matches!(view.kind(inner), "return_expression" | "try_expression")
+            let is_return = view.kind(inner) == "return_expression";
+            is_return && view.children(inner).first().is_some_and(|value| !is_empty(file, *value))
+                || view.kind(inner) == "try_expression"
                 || view.kind(inner) == "macro_invocation"
                     && ["panic", "bail", "unreachable", "anyhow::bail"].iter().any(|name| text.starts_with(name))
         })
@@ -87,9 +117,11 @@ pub fn answers(file: &File, node: u32, choice: &Choice) -> bool {
     let is_used = is_a_value(file, node);
     let gives = |branch: u32| {
         let is_given = |tail: u32| is_used.unwrap_or(view.kind(tail) != "call_expression");
-        tail_values(file, branch).into_iter().any(|tail| is_given(tail) && value_of(file, tail).is_some())
+        tail_values(file, branch)
+            .into_iter()
+            .any(|tail| is_given(tail) && !is_empty(file, tail) && value_of(file, tail).is_some())
     };
-    choice.failed.iter().flatten().any(|branch| leaves(*branch) || gives(*branch))
+    choice.failed.iter().flatten().any(|branch| leaves(*branch) || gives(*branch)) || answers_early(file, choice)
 }
 
 fn is_the_failure(file: &File, value: u32) -> bool {

@@ -171,3 +171,42 @@ async fn refuse(tx: &mut PgConnection, id: i64) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO refused VALUES ($1)").bind(id).execute(&mut *tx).await?;
     Ok(())
 }
+== the caught failure becomes an empty list after the commit
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = match rows { Ok(rows) => rows, Err(e) => { tracing::warn!("{e}"); Vec::new() } };
+    Ok(rows)
+}
+== the same with Default::default()
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = match rows { Ok(rows) => rows, Err(_) => Default::default() };
+    Ok(rows)
+}
+== the same with if let and HashMap::new
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<HashSet<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = if let Ok(rows) = rows { rows } else { HashSet::new() };
+    Ok(rows)
+}
+== the function ends early with an empty answer
+pub async fn load(pool: &PgPool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    if let Err(error) = &rows {
+        tracing::warn!("{error}");
+        return Ok(Vec::new());
+    }
+    Ok(rows.unwrap_or_default())
+}

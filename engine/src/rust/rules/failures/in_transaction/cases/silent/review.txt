@@ -428,3 +428,20 @@ impl Tenant {
         Ok(())
     }
 }
+== a response built by a call after the commit, in let
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Reply> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let two = sqlx::query("UPDATE cards SET tries = 1").execute(&mut *tx).await;
+    tx.commit().await?;
+    let answer = match two { Ok(_) => Reply::good(), Err(e) => Reply::failed(e.to_string()) };
+    Ok(answer)
+}
+== commit and result in one condition, positive
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let two = sqlx::query("UPDATE cards SET tries = 1").execute(&mut *tx).await;
+    if tx.commit().await.is_ok() && two.is_ok() { return Ok(true); }
+    Ok(false)
+}

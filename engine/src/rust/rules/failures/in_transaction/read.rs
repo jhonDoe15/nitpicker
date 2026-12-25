@@ -108,8 +108,8 @@ impl Reading<'_, '_> {
         let Some(commit) = commit else { return false };
         let end = self.file.view.nodes[commit as usize].end;
         found.choices.iter().any(|(node, choice)| {
-            let mut failed = choice.failed.iter().flatten();
-            failed.any(|branch| self.file.start(*branch) > end) && answers(self.file, *node, choice)
+            let mut branches = choice.failed.iter().chain(&choice.worked).flatten();
+            branches.any(|branch| self.file.start(*branch) > end) && answers(self.file, *node, choice)
         })
     }
 
