@@ -5,6 +5,7 @@ pub mod server_actions;
 pub mod context;
 mod depth;
 pub mod failures;
+pub mod ignored_falsy;
 pub mod imported_state;
 pub mod import_scan;
 pub mod imports;
@@ -30,6 +31,7 @@ pub mod typed;
 pub mod types;
 pub mod unchanged_search;
 pub mod unicode;
+pub mod unrounded_cents;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;

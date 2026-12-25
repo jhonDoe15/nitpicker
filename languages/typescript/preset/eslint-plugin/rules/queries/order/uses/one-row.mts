@@ -1,5 +1,4 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import { resolveConstant } from '../../../analysis/constant-resolution.mts';
 import { matches } from '../../../lifecycles/shared/scopes.mts';
 import type { Context } from '../../../security/security-values.mts';
 import type { Step } from '../../query-chains.mts';
@@ -7,6 +6,7 @@ import {
   columnOf,
   NULL,
   ownColumn,
+  NONE_OF,
   NOT_NULL,
   VALUE,
   valueFact,
@@ -15,6 +15,7 @@ import {
 } from './keys/column-facts.mts';
 import { ID_KEY, uniqueKeys, type UniqueKey } from './keys/drizzle-keys.mts';
 import { comparisonFacts, conditionFacts } from './keys/filter-facts.mts';
+import { tablesIn } from './keys/helper-filters.mts';
 import { queriedNode, tableLabel } from './table-names.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -36,25 +37,27 @@ function tablesOf(
   wanted: string | undefined,
   known: readonly (string | undefined)[],
 ): Tables {
-  return {
-    textOf: (node) => context.sourceCode.getText(node),
-    resolve: (node) => resolveConstant(context, node),
-    wanted,
-    known,
-  };
+  return { ...tablesIn(context, new Map()), depth: 0, wanted, known };
 }
 
-function isCertain(condition: Fact, { column, kind, texts }: Fact): boolean {
-  if (column !== condition.column) {
+function isCertainText(condition: Fact, { kind, texts }: Fact): boolean {
+  if (condition.kind !== NONE_OF) {
+    return kind !== NONE_OF && texts.every((text) => condition.texts.includes(text));
+  }
+  return kind === NONE_OF
+    ? condition.texts.every((text) => texts.includes(text))
+    : !texts.some((text) => condition.texts.includes(text));
+}
+
+function isCertain(condition: Fact, fact: Fact): boolean {
+  if (fact.column !== condition.column) {
     return false;
   }
-  if (condition.kind === NULL || kind === NULL) {
-    return condition.kind === kind;
+  if (condition.kind === NULL || fact.kind === NULL) {
+    return condition.kind === fact.kind;
   }
-  return (
-    condition.kind === NOT_NULL ||
-    (texts.length > 0 && texts.every((text) => condition.texts.includes(text)))
-  );
+  const isKnown = condition.texts.length > 0 && fact.texts.length > 0;
+  return condition.kind === NOT_NULL || (isKnown && isCertainText(condition, fact));
 }
 
 function isFixedBy(facts: readonly Fact[]): (key: UniqueKey) => boolean {

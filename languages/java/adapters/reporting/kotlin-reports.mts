@@ -28,6 +28,7 @@ import {
   readKotlinReviewFindings,
 } from '../kotlin/review-rules/review-findings.mts';
 import { withoutCoveredFindings } from '../kotlin/review-rules/finding/review-finding.mts';
+import { crashContained } from '../kotlin/review-rules/finding/rule-crash.mts';
 import { withoutTransactionAwareCacheWrites } from '../spring/transactions/transaction-aware.mts';
 import { springRoots } from '../spring/transactions/transaction-filters.mts';
 import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';
@@ -105,6 +106,9 @@ function reviewViews(context: KotlinContext): Record<string, unknown> {
     assertionHelpers,
   };
 }
+function contained(checks: string, read: () => unknown): readonly unknown[] {
+  return crashContained(checks, () => listOf(read()));
+}
 function kotlinRoots(manifest: unknown): { testRoots: string[]; sourceRoots: string[] } {
   return {
     testRoots: textsOf(fieldOf(manifest, 'kotlinTestSourceRoots')),
@@ -118,7 +122,6 @@ function kotlinRuleFindings(
 ): unknown {
   const { reportRoot, projectRoot } = context;
   const manifest = context['manifest'];
-  const fanOut = callUntyped(readKotlinFanOutFindings, views);
   const { testRoots, sourceRoots } = kotlinRoots(manifest);
   const runners = fieldOf(context['conventions'], 'kotlin.detachedWorkRunners') ?? [];
   return callUntyped(
@@ -133,8 +136,12 @@ function kotlinRuleFindings(
             testRoots,
           }),
         ),
-        ...listOf(callUntyped(readKotlinSourceFindings, projectRoot, manifest, runners)),
-        ...listOf(fieldOf(fanOut, 'findings')),
+        ...contained('source', () =>
+          callUntyped(readKotlinSourceFindings, projectRoot, manifest, runners),
+        ),
+        ...contained('fan-out', () =>
+          fieldOf(callUntyped(readKotlinFanOutFindings, views), 'findings'),
+        ),
         ...listOf(callUntyped(readCompilerFindings, reportRoot, sourceRoots, testRoots)),
       ]),
     ),
@@ -156,18 +163,28 @@ export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): 
     callUntyped(withoutSpringCoveredReads, [
       ...listOf(ruleFindings),
       ...readKotlinNotes(reportRoot),
-      ...listOf(callUntyped(readSuppressionFindings, projectRoot, { sourceRoots, testRoots })),
-      ...listOf(callUntyped(readCatchLogFindings, projectRoot, { sourceRoots, testRoots })),
-      ...listOf(
+      ...contained('suppression', () =>
+        callUntyped(readSuppressionFindings, projectRoot, { sourceRoots, testRoots }),
+      ),
+      ...contained('catch logging', () =>
+        callUntyped(readCatchLogFindings, projectRoot, { sourceRoots, testRoots }),
+      ),
+      ...contained('test assertion', () =>
         callUntyped(readTestAssertionFindings, projectRoot, testRoots, views['assertionHelpers']),
       ),
       ...formatterFindings(reportRoot, fieldOf(manifest, 'kotlinFormatter'), formatAdvice),
       ...listOf(callUntyped(readKotlinReviewFindings, views)),
-      ...listOf(callUntyped(readKotlinStructureFindings, metrics, projectRoot)),
-      ...listOf(callUntyped(readKotlinClassLimitFindings, metrics, context['classLimits'])),
+      ...contained('structure', () =>
+        callUntyped(readKotlinStructureFindings, metrics, projectRoot),
+      ),
+      ...contained('class limit', () =>
+        callUntyped(readKotlinClassLimitFindings, metrics, context['classLimits']),
+      ),
       ...(jacoco === undefined
         ? []
-        : listOf(callUntyped(readKotlinCrapFindings, metrics, { projectRoot, jacoco, crapLimit }))),
+        : contained('CRAP score', () =>
+            callUntyped(readKotlinCrapFindings, metrics, { projectRoot, jacoco, crapLimit }),
+          )),
     ]),
     context['classLimits'],
   );

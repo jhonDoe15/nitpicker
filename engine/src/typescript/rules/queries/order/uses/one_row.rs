@@ -17,6 +17,16 @@ struct Source<'v, 's> {
     join: Option<&'v Step<'s>>,
 }
 
+/// `isCertainText`: whether every value the fact leaves is one that the condition allows.
+fn is_certain_text(condition: &Fact, fact: &Fact) -> bool {
+    match (condition.kind == Kind::NoneOf, fact.kind == Kind::NoneOf) {
+        (true, true) => condition.texts.iter().all(|text| fact.texts.contains(text)),
+        (true, false) => !fact.texts.iter().any(|text| condition.texts.contains(text)),
+        (false, true) => false,
+        (false, false) => fact.texts.iter().all(|text| condition.texts.contains(text)),
+    }
+}
+
 /// `isCertain`: whether a fact of the filter makes the condition of a partial index true.
 fn is_certain(condition: &Fact, fact: &Fact) -> bool {
     if fact.column != condition.column {
@@ -25,7 +35,7 @@ fn is_certain(condition: &Fact, fact: &Fact) -> bool {
     if condition.kind == Kind::Null || fact.kind == Kind::Null {
         return condition.kind == fact.kind;
     }
-    condition.kind == Kind::Set || (!fact.texts.is_empty() && fact.texts.iter().all(|text| condition.texts.contains(text)))
+    condition.kind == Kind::Set || (!condition.texts.is_empty() && !fact.texts.is_empty() && is_certain_text(condition, fact))
 }
 
 fn is_fixed(facts: &[Fact], key: &UniqueKey) -> bool {
@@ -33,7 +43,7 @@ fn is_fixed(facts: &[Fact], key: &UniqueKey) -> bool {
         && key.only.iter().all(|condition| facts.iter().any(|fact| is_certain(condition, fact)))
 }
 
-fn where_facts<'s>(tables: &Tables<'_, '_, '_, 's>, step: &Step<'s>) -> Vec<Fact> {
+fn where_facts<'s>(tables: &Tables<'_, '_, 's>, step: &Step<'s>) -> Vec<Fact> {
     let arguments = step.call.nodes("arguments");
     if let [column, value] = arguments.as_slice()
         && tables.column_of(Some(*column)).is_some()
@@ -62,7 +72,7 @@ fn is_outer_join(step: &Step) -> bool {
     name.starts_with("right") || name.starts_with("full")
 }
 
-fn step_facts<'s>(tables: &Tables<'_, '_, '_, 's>, step: &Step<'s>, source: &Source<'_, 's>) -> Vec<Fact> {
+fn step_facts<'s>(tables: &Tables<'_, '_, 's>, step: &Step<'s>, source: &Source<'_, 's>) -> Vec<Fact> {
     if is_filter(step) {
         return where_facts(tables, step);
     }
@@ -85,7 +95,7 @@ fn is_one_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, steps: &[Step<'s>
     while !open.is_empty() {
         let known: Vec<Option<String>> = open.iter().map(|source| source.label.clone()).collect();
         let fixed = open.iter().position(|source| {
-            let tables = Tables { module: Some(&scope.module), wanted: source.label.clone(), known: known.clone() };
+            let tables = Tables { module: Some(module), passed: Vec::new(), depth: 0, wanted: source.label.clone(), known: known.clone() };
             let facts: Vec<Fact> = steps.iter().filter(|step| !outer || is_filter(step)).flat_map(|step| step_facts(&tables, step, source)).collect();
             !facts.is_empty() && unique_keys(module, source.node).iter().any(|key| is_fixed(&facts, key))
         });
@@ -107,14 +117,16 @@ fn is_alternative(step: &Step) -> bool {
 pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &QueryChain<'s>) -> bool {
     let steps = &chain.steps;
     let takes_entities = steps.iter().any(|step| named(step, &["take"]));
-    let source = |node: Option<Node<'s>>, join| Source { label: tables::table_label(&scope.module, node), node, join };
+    let module = Module { scopes: scope.module.scopes, path, imported: false };
+    let source = |node: Option<Node<'s>>, join| Source { label: tables::table_label(module, node), node, join };
     let joins = steps.iter().filter(|step| !takes_entities && is_join(step)).map(|join| source(first_argument(join.call), Some(join)));
     let sources: Vec<Source> = std::iter::once(source(tables::queried_node(steps, chain.root), None)).chain(joins).collect();
     !steps.iter().any(is_alternative) && sources.iter().skip(1).all(|joined| joined.label.is_some()) && is_one_row(scope, path, steps, sources)
 }
 
 /// `optionsFixId`.
-pub fn options_fix_id<'s>(scope: &QueryScope<'_, '_, 's>, filter: Option<Node<'s>>) -> bool {
-    let tables = Tables { module: Some(&scope.module), wanted: None, known: Vec::new() };
+pub fn options_fix_id<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, filter: Option<Node<'s>>) -> bool {
+    let module = Module { scopes: scope.module.scopes, path, imported: false };
+    let tables = Tables { module: Some(module), passed: Vec::new(), depth: 0, wanted: None, known: Vec::new() };
     is_fixed(&condition_facts(&tables, filter).facts, &id_key())
 }
