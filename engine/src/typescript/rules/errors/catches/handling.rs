@@ -1,15 +1,12 @@
 use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::super::silent::logs::Logs;
-use super::super::silent::names::last_name;
+use super::super::silent::names::{last_name, member_name, says_failure};
 use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, ends_or_throws, returns_a_second_source, retries_until_the_flag_flips, tells_listener};
 use super::shapes::{in_catch_scope, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static FAILURE_CONSTANT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:[A-Z0-9]+_)*(?:FAIL|FAILED|FAILURE|ERROR|ERRORED)(?:_[A-Z0-9]+)*$").expect("failure constant")
-});
 const RESPONSE_METHODS: [&str; 8] = ["status", "sendStatus", "setFailed", "setStatus", "setStatusCode", "serverError", "throw", "reject"];
 static FAILURE_RESULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:err|error|fail\w*|failure|left|reject\w*)$").unwrap());
 
@@ -40,14 +37,22 @@ pub fn is_failure_return(statement: Node) -> bool {
         "CallExpression" => value.node("callee").and_then(last_name).is_some_and(|name| FAILURE_RESULT.is_match(&name)),
         "NewExpression" => !is_empty_collection(value),
         "ObjectExpression" => !is_empty_object(value),
-        "Identifier" => value.name().is_some_and(|name| names_failure(&name)),
-        "MemberExpression" => value.node("property").and_then(|property| property.name()).is_some_and(|name| names_failure(&name)),
+        "Identifier" => value.name().is_some_and(|name| is_constant(&name) && says_failure(&name)),
+        "MemberExpression" => is_failure_member(value),
+        "Literal" => value.text("value").is_some_and(|text| says_failure(&text)),
         _ => false,
     }
 }
 
-fn names_failure(constant: &str) -> bool {
-    FAILURE_CONSTANT.is_match(constant) && !constant.starts_with("NO_") && !constant.contains("_NO_")
+fn is_constant(name: &str) -> bool {
+    !name.chars().any(|letter| letter.is_ascii_lowercase())
+}
+
+fn is_failure_member(value: Node) -> bool {
+    let Some(name) = member_name(value) else { return false };
+    let owner = value.node("object").and_then(last_name);
+    let listed = owner.is_some_and(|owner| owner.starts_with(|letter: char| letter.is_ascii_uppercase()));
+    (listed || is_constant(&name)) && says_failure(&name)
 }
 
 pub fn pattern_names(pattern: Option<Node>) -> Vec<String> {

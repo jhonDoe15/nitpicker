@@ -113,6 +113,24 @@ class SecondSource {
         }
     }
 
+    String returnsTheWord(String id) {
+        try {
+            return store.load(id);
+        } catch (Exception e) {
+            LOG.error("failed", e);
+            return "failed";
+        }
+    }
+
+    String returnsNothingWrong(String id) {
+        try {
+            return store.load(id);
+        } catch (Exception e) { // swallowed
+            LOG.error("failed", e);
+            return "no error";
+        }
+    }
+
     private String getName() {
         return name;
     }

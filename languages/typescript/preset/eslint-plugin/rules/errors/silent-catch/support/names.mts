@@ -25,6 +25,14 @@ export function lastName(node: TSESTree.Node): string | undefined {
   return value.type === AST_NODE_TYPES.Identifier ? value.name : memberName(value);
 }
 
+const FAILING: ReadonlySet<string> = new Set(['fail', 'failed', 'failure', 'error', 'errored']);
+const DENYING: ReadonlySet<string> = new Set(['no', 'not', 'without']);
+
+export function saysFailure(text: string): boolean {
+  const words = (text.match(WORD) ?? []).map((word) => word.toLowerCase());
+  return words.some((word) => FAILING.has(word)) && !words.some((word) => DENYING.has(word));
+}
+
 export function namesLog(receiver: string): boolean {
   return (receiver.match(WORD) ?? []).some((word) => LOG_WORD.test(word.toLowerCase()));
 }

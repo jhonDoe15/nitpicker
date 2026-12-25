@@ -350,7 +350,10 @@
            /*[2][self::MethodCall][$source(.)])
      and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/(FieldAccess | VariableAccess)
            [matches(@Name, '^([A-Z0-9]+_)*(FAIL|FAILED|FAILURE|ERROR|ERRORED)(_[A-Z0-9]+)*$')]
-           [not(matches(@Name, '(^|_)NO_'))])
+           [not(matches(@Name, '(^|_)(NO|NOT|WITHOUT)_'))])
+     and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/StringLiteral
+           [matches(@Image, '(^|[^a-z])(fail|failed|failure|error|errored)($|[^a-z])', 'i')]
+           [not(matches(@Image, '(^|[^a-z])(no|not|without)($|[^a-z])', 'i'))])
      and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/VariableAccess[@Name =
            $catch/Block//VariableDeclarator[*[2][self::MethodCall][not($reports(.))]
              [not(*[1][self::VariableAccess][@Name = $caught])][not($sink(.))][$source(.)]]/VariableId/@Name])

@@ -29,7 +29,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   A `catch` passes when the value is returned, stored or sent on, or when its body (nested functions and
   classes aside) does one of these:
   - throws, or returns a failure result: an object with a value or `ok: false`, a `new` value other than
-    an empty collection, or a call named `err`, `error`, `fail*`, `failure`, `left` or `reject*`;
+    an empty collection, a constant, enum member or text that says failure (`EXIT_FAILURE`, `ExitCode.Failure`, `'failed'`), or a call named `err`, `error`, `fail*`, `failure`, `left` or `reject*`;
   - records the failure by assigning or updating a variable or member declared outside the `catch`,
     passes a `new <Something>Error(...)` on, or answers with an error response (`.status(`,
     `.sendStatus(`, `process.exit(`, `reject(` and the like) or with UI failure state;

@@ -45,6 +45,12 @@ fn words(run: &str) -> Vec<String> {
     found
 }
 
+pub fn says_failure(text: &str) -> bool {
+    let found: Vec<String> = text.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).collect();
+    let is = |list: &[&str]| found.iter().any(|word| list.contains(&word.as_str()));
+    is(&["fail", "failed", "failure", "error", "errored"]) && !is(&["no", "not", "without"])
+}
+
 pub fn names_log(receiver: &str) -> bool {
     receiver.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).any(|word| LOG_WORD.is_match(&word))
 }
