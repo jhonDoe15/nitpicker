@@ -131,3 +131,25 @@ describe('recordEngine', () => {
     expect(() => recordEngine(path.join(root, 'missing'), root, root)).toThrow('ENOENT');
   });
 });
+
+describe('cli', () => {
+  const cli = path.join(import.meta.dirname, 'cli.mts');
+
+  it('records the checkout it runs in', () => {
+    const root = tracked(sources);
+
+    const printed = execFileSync(process.execPath, [cli, engineWith(), 'recordings'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+
+    expect(printed).toMatch(/^Recorded \d+ calls of the engine\n$/u);
+    expect(readdirSync(path.join(root, 'recordings'))).toEqual(['answers']);
+  });
+
+  it('asks for the engine and the folder', () => {
+    expect(() => execFileSync(process.execPath, [cli], { stdio: 'pipe' })).toThrow(
+      'usage: cli.mts',
+    );
+  });
+});
