@@ -27,10 +27,11 @@ import {
 } from '../typed/repository.mts';
 import { spawnedEntryFiles } from '../../dependency-graph/spawned-entries.mts';
 import { runTypedStructure } from './program/typed-structure.mts';
-import { testOnlyRuns } from './unused-api.mts';
 import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
-import { knipReportOf, knipReports, withProjectKnipConfig } from '../knip/knip-run.mts';
+import { loadedFolders } from '../knip/entries/loaded/loaded-folders.mts';
+import { withProjectKnipConfig } from '../knip/knip-run.mts';
+import { runsWithLoadedFiles } from './loaded/loaded-files-runs.mts';
 import { calledFromGradle } from '../knip/report/gradle-called.mts';
 import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
@@ -250,13 +251,11 @@ function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig
 
 export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[]> {
   const layout = readLayout();
-  const config = deadCodeConfig(options, layout);
-  const testOnly = testOnlyRuns(options, config);
-  const [normalOutcome, ...testOnlyOutcomes] = await knipReports(options, [
-    config,
-    ...testOnly.configs,
-  ]);
-  const normal = knipReportOf(normalOutcome);
+  const { normal, testOnly, testOnlyOutcomes } = await runsWithLoadedFiles(
+    options,
+    deadCodeConfig(options, layout),
+    loadedFolders(options, layout),
+  );
   const isRootListed = rootListedConfigDependency(options.projectRoot);
   const isCalledFromGradle = calledFromGradle(options.projectRoot);
   return [

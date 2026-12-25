@@ -285,6 +285,7 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
   `npm-range-cases.json` hold the cases both sides are tested with, and `rule-cases.json` holds small projects on which the ESLint rule and the engine
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
+
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
@@ -428,39 +429,59 @@ lookups. It does not see requests made in effects, render props, class component
 ## Environment variables in browser code (`engine/src/typescript/client_env/`)
 
 `nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>` reads the listed files of each
-app and reports, at the read, an environment variable that is undefined in the browser. The app of a file is the
-nearest folder above it with a `next.config.*`, a `vite.config.*` or a `package.json`; without a bundler config, it is
-a Next.js app when the `package.json` lists `next` in `dependencies`, and otherwise nothing is read.
+app and reports, at the read, an environment variable that browser code reaches and the bundler leaves undefined, when
+nothing gives the browser a value of its own. The app of a file is the nearest folder above it with a `next.config.*`,
+a `vite.config.*` or a `package.json`. Without a bundler config it is a Next.js app when `dependencies` lists `next`,
+and a Create React App when the `package.json` uses `react-scripts`; otherwise nothing is read. Each finding carries
+the variable in `data.subject`, which is what identifies it.
 
-In Next.js it starts at every `'use client'` module and at the default export of every page of the pages router. It
-follows, through up to 7 imports, only what the browser code uses: a named export, a member of an exported object, a
-function or class, and what those refer to in turn. It reports:
+Where the browser code starts:
 
-- a name without the `NEXT_PUBLIC_` prefix;
-- a public name that is destructured from `process.env`, put together in a template, looked up by a computed name (at
-  the call that hands over the name, also when the helper is in another module), or missing from a `process.env` that
-  is passed on whole while the module names the variable as a key.
+- Next.js: modules with the `'use client'` directive (a text that only mentions it does not count),
+  `instrumentation-client.*`, and the default export and `getInitialProps` of pages.
+- Vite: `import.meta.env` in every module, except in files that a server run by Bun is made of. `process.env` counts
+  only in what the script of `index.html` reaches.
+- Create React App: `src/`, without `setupProxy`, `setupTests` and tests.
 
-In a Vite app it looks only at `import.meta.env`, in every module, and reports a name without the `VITE_` prefix.
+From there it follows, through up to 7 imports, only what is used: named exports, members of objects and of what
+functions return, called methods with what their class sets up, and `import()`. Loading a module also runs its top
+level, so a variable without which that certainly throws is reported there: an explicit throw, a required schema key,
+a lookup helper that throws, also over a list of names, or a use such as `.split()` or `new URL()`. One statement that
+throws is one finding: it is for the variable whose test settles the throw, and names the others that the same check
+wants. A module imported only for its side effects (`import './monitor'`) also runs what its statements use, unless
+they do without the value. Modules that never load in the browser are not read: type-only imports, imports that
+nothing uses in a TypeScript file (unless `verbatimModuleSyntax` keeps them), imports that only `getServerSideProps`
+and `getStaticProps` use, unused modules of a package with `"sideEffects": false`, and modules that import
+`server-only`, `next/headers` or a Node built-in. What a name of another module gives is remembered for the run.
+
+A variable is left out when it lacks the public prefix (`NEXT_PUBLIC_`, Vite's `envPrefix` or `VITE_`, `REACT_APP_`),
+and in Next.js also when a public name is not spelled out as `process.env.NEXT_PUBLIC_NAME`: copied, exported, handed
+on, a default parameter or looked up by name. Names that `env`, `define`, `DefinePlugin` or `EnvironmentPlugin` spell
+out are there, and so are names that a replace plugin lists and names that the app's own code assigns. An app whose
+configuration takes names from somewhere it does not show is not judged: that includes a Babel plugin that puts
+variables in, and a Vite plugin of the project that sets `envPrefix` or `define`. A package whose `vite.config.*` is
+for its tests or a library build, with no page and no script that runs Vite, is judged as part of the app that
+imports it.
 
 It stays silent for:
 
-- modules with `'use server'`, or that import `server-only` or `next/headers`;
-- code behind a test that only the server passes, such as `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name
-  like `isServer` or `req`;
-- names the bundler configuration mentions other than by reading them, and the whole app when that configuration loads,
-  merges or inherits variables in a way it cannot read;
-- a read next to a public variable or a browser value, a read held in a variable that is set again later, and a
-  lookup helper that asks `window` first or spells the variable out;
-- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names) and other bundlers' prefixes.
+- modules with `'use server'`, and code behind a test that only the server passes, such as
+  `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name like `isServer` or `req`;
+- a read next to a public variable or a browser value, a path of the same site (`?? '/api'`), and in a shared module
+  any other real default; `''` and a `localhost` address are not real defaults;
+- an entry of a settings object, unless browser code takes it out or the object is handed to a request client from a
+  package as its address;
+- `process?.env`, `import process from 'process'` and `const { env } = process` with a public name, which differ
+  between bundlers;
+- `process.env` in a Vite app whose code sets `window.process`, or that lists `electron` or `nw`, and the whole of
+  other apps that list one of these;
+- a value that a check on load cannot settle, such as a parameter that is set again, or an object or list that any code
+  of the module may change. A list that code only adds to counts once an entry surely went in
+  (`missing.push(name)`, then `if (missing.length) throw`);
+- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names).
 
-In code that a client module imports, and in pages, it also leaves alone a private read with another value for when it
-is missing, one after an `if` that already returned a public variable or browser value, an entry of a settings object
-or of the object a function returns, and the default of a parameter, because the caller can hand in the browser's value.
-
-It does not see names that are not all upper case, private names handed to a lookup helper, `import()` and `require()`,
-`globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
-have their own rules for names and are not read.
+It does not see `globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit,
+Nuxt, Wasp and similar) have their own rules for names and are not read.
 
 ## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
 
@@ -528,6 +549,58 @@ It stays silent for:
 It does not see a prop that is handed on through a component in between, state held in a store, a context or the URL,
 an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
 `user.name.trim()`, and class components.
+
+## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
+
+`nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>` reads the TypeScript and
+JavaScript files and reports, at the key that is lost, two optional spreads of one object literal that set the same key.
+An optional spread is `...(c && {..})`, `...(c ? {..} : {})` and its mirror, or a constant with such a value. All of
+these hold:
+
+- The two values are halves of one condition: objects with one operator each, on different sides (lower `gt gte min`,
+  `from after start since`, upper `lt lte max to before end until`, `in`, and `not notIn ne nin`, also with `$` or as
+  `[Op.gte]`), or two lists under `AND`, `OR`, `$and`, `$or` or `$nor`.
+- Each condition asks for an input of its own, such as `from`, `from != null`, `typeof from === 'number'` or
+  `ids?.length`, and its value reads that input. A term that both conditions share is ignored.
+- Nothing shows that both cannot be given or that the case is handled.
+
+It stays silent when:
+
+- one condition asks for what the other rules out, or the two compare one input with values or ranges;
+- one input is computed from the other, or a condition of one reads the other;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns, throws, breaks or continues before;
+  `invariant` or `assert` demands the same; or a branch around the object rules one out;
+- a union type written in the file types one of the two inputs `never` in each of its members;
+- a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
+  the object;
+- the file is a test.
+
+For `orderBy`, `sort` and `order` the message advises one list and shows no code.
+
+It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
+statements.
+
+## Merged values that a spread replaces (`engine/src/typescript/overwritten/merges/`)
+
+`nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
+or a path such as `this.options`, also as `x ?? {}` or `x || {}`, and all of these hold:
+
+- The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
+  or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
+  `combine..`, `chain..`, `deepMerge..`, `deepmerge..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String`, `Number`, `BigInt`, `parseInt` or `parseFloat`; meant to win, as in `denied || x.disabled`; or a function
+  that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
+  `useMemo` gives back is read the same way.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
+  `Reflect.set` or `Reflect.deleteProperty`.
+- `k` is not set again after the spread.
+- No still later spread is of something the value falls back from, which would set `k` as it was meant to be.
+
+A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
+`concat()`), `Boolean`, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
+variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
 
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
@@ -1569,6 +1642,18 @@ A helper is followed with the arguments of the call that reached it, so the same
 A private instance field is followed to everything written to it, and is only ever `data` or `unknown`. Its class and the field have no runtime-visible annotation, and the class has no subclass. The answer is `data` only when every write is data. A write of `null` or of an empty collection that nothing fills on the way is left out, as is a write by a method nothing calls in a class with no no-argument constructor. Parameters on the way to a write are followed to every analyzed call site, also for public constructors, static methods and methods of a class that extends and implements nothing; a public method with a runtime-visible annotation is not followed. Every read of the field, and every parameter and field it is handed on to, must only read it or add to it. A getter that returns it must be private, static or in a class that extends and implements nothing, and is never used as a method reference. Writes are merged over all objects of the class, so an object that was never written still holds its empty default although the answer is `data`. Code that is not analyzed, such as a caller in a dependent module or reflection, is not seen.
 
 `--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. A `loop` line answers for the collection the loop iterates, not for how many rounds it runs. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a returned `data` collection does not grow or a `fixed` one does.
+
+## Lost updates (`engine/src/java/effects/lost_update/`)
+
+`effects/LostUpdate` walks each request of a module once, forwards, from its root methods, and asks at every store whether the stored number was computed from an unprotected read of the same row.
+
+- **Roots** (`roots/`): methods no project code calls, and methods a framework calls. Start-up code is skipped. The changes of a root that runs alone (a scheduled job or a listener) count only when another root writes the same column (`kinds.rs`; annotations are followed to the annotations on them, `annotated.rs`). A plain `@EventListener` runs in the transaction and under the locks of its publisher, so nothing is reported in one whose event the project makes itself, but its writes count for other roots. Two kinds are taken for one of these too often: `@TransactionalEventListener` carries `@EventListener`, although one that opens its own transaction after the commit has left the publisher's locks, and a Redis `MessageListener` counts as running alone, although its container starts a task per message by default. `reach.rs` spreads two facts over the call graph, whether any path adds to a number and whether any path calls a data library. A root without data is never walked, and one without a sum only when a root that runs alone has a finding, for the columns it writes. `world()` reads the entities, the settings and whether code sets an isolation level or builds a pool.
+- **Walk** (`walk/`): project calls are followed into their body, with the callee's parameters bound to the caller's values, and both sides of a branch are kept as alternatives. The context holds the open transaction (`scopes/`, with propagation, calls on `this` that skip the proxy, and `TransactionTemplate`), and whether a lock is held. `owners.rs` remembers per class what its calls are: a repository, a mapper, a lock, a transaction template. A call or annotation that could lock or wrap and is not known makes the rest of the walk silent. `scopes/aspects.rs` finds the annotations that an aspect of the project turns into a lock: those its pointcuts name when its code takes one. A locking aspect without an annotation in its pointcut silences every method called through a proxy.
+- **Values** (`values/`): a value is a row of a numbered read, a field of one, a number read by a query, a sum, or unknown. `changed` accepts only sums and differences with the stored number in them, so a replaced value, a maximum or a status is not a change. `names.rs` leaves out columns that are no counted amount, such as a version, a position or a retry count.
+- **Data** (`data/`): what each library reads and stores: Spring Data repositories (derived names, `@Query`, `@Lock`), `EntityManager`, `JdbcTemplate`, MyBatis and MyBatis-Plus mappers, `MongoOperations`. `same_row` compares keys, so a read of another row is never the source. A row lock covers later reads by the same key, and reads whose key comes from an unknown call. A new object that is saved gets an id of its own, and a read by that id in the same transaction is a row no other request can see.
+- **Judge** (`judge/`): a managed entity is judged at the commit, everything else at the store. `protection.rs` gives the reason a number is lost, or nothing. Without a transaction it is always lost. Inside one, `settings.rs` finds the databases from `spring.datasource.url`, else the driver, and the isolation level from the pool (also a pool in Spring XML, `settings/pools.rs`), its first statement or the URL, and `databases.rs` says which of them lose it: PostgreSQL up to read committed, MySQL up to repeatable read. Every database named has to lose it. A specific reason (a lock taken too late, a query that skips the version) goes before the level in the message.
+
+A finding is placed on the line that changes the number, in the lowest method that has both the change and the store. `alsoReportedBy` names `CheckThenWriteWithoutLock` when that rule has a finding on the line of the store; the reader (`languages/java/adapters/effects/effects-findings.mts`) then drops the row. While the rule is report-only its findings are `descriptive`.
 
 ## Helper index (`engine/src/helpers/`)
 

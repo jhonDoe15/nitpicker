@@ -1,0 +1,161 @@
+=== both_halves_inside_one_value
+--- src/orders.ts
+import { db } from './db';
+export function orders(from?: Date, to?: Date) {
+  return db.order.findMany({
+    where: {
+      ...((from || to) && {
+        createdAt: { ...(from && { gte: from }), ...(to && { lte: to }) },
+      }),
+    },
+  });
+}
+=== the_second_value_repeats_the_first_half
+--- src/search.ts
+import { db } from './db';
+export function search(dateFrom?: string, dateTo?: string) {
+  return db.note.findMany({
+    where: {
+      ...(dateFrom && { createdAt: { gte: new Date(dateFrom) } }),
+      ...(dateTo && {
+        createdAt: { ...(dateFrom ? { gte: new Date(dateFrom) } : {}), lte: new Date(dateTo) },
+      }),
+    },
+  });
+}
+=== a_later_spread_has_both_halves
+--- src/search.ts
+import { db } from './db';
+export function search(from?: Date, to?: Date) {
+  return db.note.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }),
+      ...(to && { createdAt: { lte: to } }),
+      ...(from && to && { createdAt: { gte: from, lte: to } }),
+    },
+  });
+}
+=== the_key_is_set_again_for_good
+--- src/search.ts
+import { db } from './db';
+export function search(range: object, from?: Date, to?: Date) {
+  return db.note.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }),
+      ...(to && { createdAt: { lte: to } }),
+      createdAt: range,
+    },
+  });
+}
+=== a_plain_value_that_a_later_one_replaces
+--- src/box.ts
+export const box = (base?: number, custom?: number) => ({
+  ...(base && { size: base }),
+  ...(custom && { size: custom }),
+});
+=== a_single_id_or_a_list_of_ids
+--- src/posts.ts
+import { db } from './db';
+export const posts = (authorId?: string, authorIds?: string[]) => db.post.findMany({
+  where: {
+    ...(authorId && { authorId }),
+    ...(authorIds && { authorId: { in: authorIds } }),
+  },
+});
+=== two_ways_to_name_one_tag
+--- src/blog.ts
+import { db } from './db';
+export const blog = (tagId?: string, tagSlug?: string) => db.blog.findMany({
+  where: {
+    ...(tagId && { tags: { some: { id: tagId } } }),
+    ...(tagSlug && { tags: { some: { slug: tagSlug } } }),
+  },
+});
+=== the_same_limit_given_in_two_ways
+--- src/products.ts
+import { db } from './db';
+export const products = (above?: number, from?: number) => db.product.findMany({
+  where: {
+    ...(above && { price: { gt: above } }),
+    ...(from && { price: { gte: from } }),
+  },
+});
+=== an_exact_name_or_a_part_of_it
+--- src/people.ts
+import { db } from './db';
+export const people = (name?: string, search?: string) => db.person.findMany({
+  where: {
+    ...(name && { name: { equals: name } }),
+    ...(search && { name: { contains: search } }),
+  },
+});
+=== a_default_that_the_choice_of_the_user_replaces
+--- src/proposals.ts
+import { db } from './db';
+export const proposals = (hideArchived: boolean, status?: string[]) => db.proposal.findMany({
+  where: {
+    ...(hideArchived && { status: { not: 'archived' } }),
+    ...(status?.length && { status: { in: status } }),
+  },
+});
+=== a_fixed_period_that_a_given_date_replaces
+--- src/reports.ts
+import { db } from './db';
+const YEAR_START = new Date('2024-01-01');
+export const reports = (recent: boolean, until?: Date) => db.report.findMany({
+  where: {
+    ...(recent && { createdAt: { gte: YEAR_START } }),
+    ...(until && { createdAt: { lte: until } }),
+  },
+});
+=== a_value_that_is_always_there_and_one_that_may_replace_it
+--- src/reports.ts
+import { db } from './db';
+export const reports = (since: Date, until?: Date) => db.report.findMany({
+  where: {
+    createdAt: { gte: since },
+    ...(until && { createdAt: { lte: until } }),
+  },
+});
+=== two_kinds_of_request_body
+--- src/request.ts
+export const request = (body?: object, params?: object) => ({
+  ...(body && { data: { body } }),
+  ...(params && { data: { params } }),
+});
+=== two_ways_to_sign_in
+--- src/client.ts
+export const settings = (key?: string, token?: string) => ({
+  ...(key && { headers: { 'X-Api-Key': key } }),
+  ...(token && { headers: { Authorization: `Bearer ${token}` } }),
+});
+=== styles_for_two_states
+--- src/node.ts
+export const node = (border?: string, fill?: string) => ({
+  ...(border && { style: { borderColor: border } }),
+  ...(fill && { style: { background: fill } }),
+});
+=== a_value_whose_parts_are_not_visible
+--- src/orders.ts
+import { db } from './db';
+import { startingAt, endingAt } from './ranges';
+export const orders = (from?: Date, to?: Date) => db.order.findMany({
+  where: {
+    ...(from && { createdAt: startingAt(from) }),
+    ...(to && { createdAt: endingAt(to, from) }),
+  },
+});
+=== lists_under_a_key_that_is_no_condition
+--- src/menu.ts
+export const menu = (first?: string, second?: string) => ({
+  ...(first && { items: [first] }),
+  ...(second && { items: [second] }),
+});
+=== a_test_may_write_it
+--- src/orders.test.ts
+import { expect, it } from 'vitest';
+it('keeps the last one', () => {
+  const [from, to] = [1, 2];
+  const range = { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+  expect(range).toEqual({ at: { lte: 2 } });
+});

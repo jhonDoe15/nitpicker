@@ -6,6 +6,7 @@ import { GIT_TIMEOUT_MS } from '../../../../../../shared/processes/deadlines.mts
 import { loadPackages } from '../../../../preset/unused-api/workspace/packages.mts';
 import { projectFilesUnder } from '../typed/entry-views.mts';
 import { CODE_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
+import { enteredFiles, enteringLines } from './siblings/entering-imports.mts';
 
 const CODE = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const TEST_FILE =
@@ -14,6 +15,7 @@ const SKIPPED = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
 const MAX_BUFFER = Number.POSITIVE_INFINITY;
 
 type Workspace = { readonly root: string; readonly siblings: readonly string[] };
+type SiblingImports = { readonly subpaths: Set<string>; readonly files: readonly string[] };
 
 function isInside(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(`${outer}${path.sep}`);
@@ -41,7 +43,15 @@ function workspaceOf(projectRoot: string, directories: readonly string[]): Works
   return siblings.length === 0 ? undefined : { root, siblings };
 }
 
-function gitSubpaths(workspace: Workspace, name: string): Set<string> | undefined {
+function gitImports(
+  workspace: Workspace,
+  projectRoot: string,
+  name: string,
+): SiblingImports | undefined {
+  const lines = [
+    `${QUOTE}${escapeRegExp(name)}/[^"'\`[:space:]]+${QUOTE}`,
+    ...enteringLines(projectRoot, workspace.siblings),
+  ];
   const result = spawnSync(
     'git',
     [
@@ -50,7 +60,7 @@ function gitSubpaths(workspace: Workspace, name: string): Set<string> | undefine
       '-z',
       '-o',
       '-E',
-      `${QUOTE}${escapeRegExp(name)}/[^"'\`[:space:]]+${QUOTE}`,
+      ...lines.flatMap((line) => ['-e', line]),
       '--',
       ...workspace.siblings.map((directory) => path.relative(workspace.root, directory)),
     ],
@@ -60,16 +70,19 @@ function gitSubpaths(workspace: Workspace, name: string): Set<string> | undefine
     return undefined;
   }
   const pattern = specifierPattern(name);
-  return new Set(
-    result.stdout.split('\n').flatMap((line) => {
-      const split = line.indexOf('\0');
-      const file = line.slice(0, split);
-      if (split < 0 || !CODE_FILE.test(file) || TEST_FILE.test(file)) {
-        return [];
-      }
-      return [...line.slice(split + 1).matchAll(pattern)].map(([, subpath = '']) => subpath);
-    }),
-  );
+  const found = result.stdout.split('\n').flatMap((line) => {
+    const split = line.indexOf('\0');
+    const file = line.slice(0, split);
+    return split < 0 || !CODE_FILE.test(file) || TEST_FILE.test(file)
+      ? []
+      : [{ file, text: line.slice(split + 1) }];
+  });
+  return {
+    subpaths: new Set(
+      found.flatMap(({ text }) => [...text.matchAll(pattern)].map(([, subpath = '']) => subpath)),
+    ),
+    files: [...new Set(found.map(({ file }) => path.join(workspace.root, file)))],
+  };
 }
 
 function scannedFiles(siblings: readonly string[]): string[] {
@@ -97,6 +110,11 @@ function importedSubpaths(files: readonly string[], name: string): Set<string> {
     }
   }
   return subpaths;
+}
+
+function scannedImports({ siblings }: Workspace, name: string): SiblingImports {
+  const files = scannedFiles(siblings);
+  return { subpaths: importedSubpaths(files, name), files };
 }
 
 function entryGlobs(subpath: string, sourceRoots: readonly string[]): string[] {
@@ -127,8 +145,10 @@ export function siblingImportEntries(
   if (own === undefined || workspace === undefined) {
     return [];
   }
-  const subpaths =
-    gitSubpaths(workspace, own.name) ??
-    importedSubpaths(scannedFiles(workspace.siblings), own.name);
-  return [...subpaths].toSorted().flatMap((subpath) => entryGlobs(subpath, layout.sourceRoots));
+  const { subpaths, files } =
+    gitImports(workspace, root, own.name) ?? scannedImports(workspace, own.name);
+  return [
+    ...[...subpaths].toSorted().flatMap((subpath) => entryGlobs(subpath, layout.sourceRoots)),
+    ...enteredFiles(root, files).toSorted(),
+  ];
 }
