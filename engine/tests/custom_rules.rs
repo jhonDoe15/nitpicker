@@ -1,6 +1,7 @@
 //! `check-rules` reads the rule files of `tests/fixtures/custom-rules/`: every file in `valid/` loads, and every file in `broken/`
 //! gives the problems listed in `expected.txt`, one per line as `file:line:column: message`. `unparsable/` holds
 //! files that are not YAML at all, under another extension so tools that read every `.yaml` file can.
+mod lint_rows;
 use std::process::{Command, Output};
 
 fn check(paths: &[&str]) -> Output {
@@ -59,7 +60,7 @@ fn lint(rules: &str) -> Output {
         format!("custom/{name}")
     }).collect();
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
+        .args(["typescript-lint", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
         .arg(&file)
         .current_dir(root)
         .output()
@@ -85,8 +86,7 @@ fn walk(root: &std::path::Path, folder: &std::path::Path) -> Vec<String> {
 fn typescript_rules_report_what_their_matchers_match() {
     let output = lint("rules");
     assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
-    let rows: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).expect("rows");
-    let found: String = rows.iter().map(|row| format!("{row}\n")).collect();
+    let found: String = lint_rows::rows(&output.stdout).into_iter().map(|row| format!("{}\n", serde_json::Value::Array(row))).collect();
     let expected = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/typescript/expected.jsonl")).expect("expected");
     assert_eq!(found, expected);
 }

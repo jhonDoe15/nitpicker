@@ -3,7 +3,8 @@
 //! collections it names. The rows come from Error Prone 2.50.0 run on the same sources and classes
 //! (`tests/expected/errorprone-immutable.json`). Rows of a file the engine hands back to Error Prone are left out, as a
 //! Java run leaves them out.
-use std::collections::BTreeMap;
+mod handed;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -56,7 +57,6 @@ fn run(case: &str, classes: &Path) -> (Vec<Row>, Vec<String>) {
     let dir = fixture("cases").join(case);
     let out = unique(case).with_extension("json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_ErrorProne", "--errorprone-only", "Immutable", "--classpath"])
         .arg(classes)
@@ -79,10 +79,8 @@ fn run(case: &str, classes: &Path) -> (Vec<Row>, Vec<String>) {
         })
         .collect();
     rows.sort();
-    let mut handed: Vec<String> = findings.iter().filter(|finding| finding["rule"] == "_HandBack").map(file).collect();
-    handed.sort();
-    handed.dedup();
-    (rows, handed)
+    let handed: BTreeSet<String> = handed::handed_back(&report, &prefix).into_iter().map(|(file, _)| file).collect();
+    (rows, handed.into_iter().collect())
 }
 
 fn expected() -> BTreeMap<String, Vec<Row>> {

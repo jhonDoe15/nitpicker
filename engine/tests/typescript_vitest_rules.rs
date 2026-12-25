@@ -1,6 +1,7 @@
 //! The six @vitest/eslint-plugin rules the engine ports against what the plugin reports with the options nitpicker's
 //! preset gives them. The expected rows come from
 //! `parity/typescript-vitest-expected.mts tests/fixtures/typescript-vitest <out>`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -29,13 +30,13 @@ fn engine_rows(fixtures: &Path, settings: &[String]) -> Vec<Row> {
     std::fs::write(&list, lines.join("\n")).expect("list");
     let rules: Vec<&str> = OPTIONS.iter().map(|(rule, _)| *rule).collect();
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 #[test]

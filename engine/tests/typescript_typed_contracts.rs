@@ -1,6 +1,7 @@
 //! Runs the contract and handler rules on a fixture project that has fake framework packages in its
 //! `node_modules` (copied from `libraries` for the run, since `node_modules` is never committed), and compares
 //! with what the ESLint-plugin rules reported for the same files with the JavaScript compiler.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -74,7 +75,7 @@ fn lint(root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
     let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}\t{FEATURE}={}", root.join(file).display(), feature_of(file))).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"])
+        .args(["typescript-lint", "--rules", RULES, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -85,7 +86,7 @@ fn lint(root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let mut rows: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let mut rows: Vec<Row> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }

@@ -2,6 +2,7 @@
 //! it runs them as JS plugins, with the preset's hints and file gates. The expected rows come from
 //! `parity/browser-test-rules-expected.mts <list> <out> oxlint` over the fixture folder, where the files under
 //! `declared/` are linted with `cy` declared a global (`cypress/declared-cy=1` on the engine's list).
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -39,13 +40,13 @@ fn browser_test_rules_report_what_oxlint_reports_with_the_plugins() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-browser-tests-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &RULES.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let text =
         std::fs::read_to_string(root.join("expected").join("typescript-browser-test-rules.json")).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");

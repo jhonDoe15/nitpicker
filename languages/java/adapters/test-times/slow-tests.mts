@@ -9,7 +9,7 @@ import { type Baseline, isChanged } from './sources/changed-tests.mts';
 import { testClassLocator, type LocateClass } from './sources/test-class-sources.mts';
 import { testMethod } from './test-methods.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
-import { DECLARES_KOTEST_SPEC } from '../test-runs/unrun-tests.mts';
+import { DECLARES_KOTEST_SPEC } from '../test-runtime/test-markers.mts';
 import { MESSAGES, RULE_IDS, messageFields, renderMessage } from '../../../../shared/policy.mts';
 import { SLOW_TEST_FIXES } from '../../../../shared/rules/slow-tests/slow-test-fixes.mts';
 import { inModule } from '../../builds/paths/module-path.mts';

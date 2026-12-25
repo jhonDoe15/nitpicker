@@ -227,6 +227,7 @@ describe('nitpicker with "preset": "python"', () => {
         exceptionList: 'python.exceptions',
         classification: 'enforceable',
         location: { line: 4, column: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
     const typeCheckerRuns = calls().filter(({ args }) => !args.includes('--version'));

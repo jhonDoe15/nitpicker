@@ -99,7 +99,7 @@ describe('the coverage check', () => {
     expect(coverageCheckExitCode([], {}, effects)).toBe(0);
     expect(runs).toEqual([]);
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      'coverage check: no TypeScript or JavaScript code changed, only the generated files were checked\n',
+      'coverage check: no TypeScript or JavaScript code changed, no coverage was judged\n',
     );
   });
 
@@ -140,6 +140,34 @@ describe('the coverage check', () => {
       );
     },
   );
+
+  it('checks the engine for warnings only when its code changed', () => {
+    const { effects, generated } = recorded(['engine/src/lib.rs']);
+    const { effects: untouched, generated: others } = recorded(['engine/README.md']);
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(0);
+    expect(coverageCheckExitCode([], {}, untouched)).toBe(0);
+    expect(generated).toEqual([...others, 'scripts/check/engine-warnings.mts']);
+    expect(others).toEqual([
+      'scripts/reference/gen-rules.mjs --data',
+      'scripts/reference/gen-rules.mjs --check',
+      'scripts/gen-checks.mts --check',
+    ]);
+  });
+
+  it('fails before any test when the engine has a warning', () => {
+    const { effects, runs, write } = recorded(
+      ['engine/src/lib.rs', 'core/a/one.mts'],
+      [],
+      ['scripts/check/engine-warnings.mts'],
+    );
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(1);
+    expect(runs).toEqual([]);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      'coverage check failed: the engine does not build without warnings\n',
+    );
+  });
 
   it('runs the test files named after the base too', () => {
     const { effects, runs } = recorded(['core/a/one.mts']);
