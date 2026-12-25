@@ -123,8 +123,17 @@ fn checks_in_a_timer(call: Node) -> bool {
     })
 }
 
+/// `vi.useFakeTimers()`, `FakeTimers.install()` of sinon or `mock.timers.enable()` of `node:test`.
 pub fn fakes_timers(view: &View) -> bool {
-    view.nodes().any(|node| node.is("MemberExpression") && property_name(Some(node)).as_deref() == Some("useFakeTimers"))
+    view.nodes().filter(|node| node.is("MemberExpression")).any(|node| {
+        let object = node.node("object");
+        match property_name(Some(node)).as_deref() {
+            Some("useFakeTimers") => true,
+            Some("install") => is_identifier_in(object, &["FakeTimers", "fakeTimers"]),
+            Some("enable") => property_name(object).as_deref() == Some("timers"),
+            _ => false,
+        }
+    })
 }
 
 /// A timer that resolves with a value hands the test what it waits for.

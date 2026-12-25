@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
-import { nameOf } from '../../rules/typed/node-views.mts';
+import { depthFirst, isNode, nameOf, objectChildren } from '../../rules/typed/node-views.mts';
 import { enclosingFunction } from '../test-calls.mts';
 
 export type Kind = 'Array' | 'Map' | 'Set' | 'Object';
@@ -158,5 +158,30 @@ export function setsProperty(use: Use): boolean {
     parent?.type === AST_NODE_TYPES.AssignmentExpression &&
     parent.operator === '=' &&
     writesMember(use)
+  );
+}
+
+export function memoizes(reference: TSESTree.Node, { method }: Use): boolean {
+  const fn = enclosingFunction(reference);
+  if (fn === undefined || (method !== 'set' && method !== 'add')) {
+    return false;
+  }
+  const inner = [...depthFirst<object>(fn, objectChildren)].filter((node) => isNode(node));
+  const looks = inner.some(
+    (node) =>
+      node.type === AST_NODE_TYPES.CallExpression &&
+      node.callee.type === AST_NODE_TYPES.MemberExpression &&
+      nameOf(node.callee.object) === nameOf(reference) &&
+      ['get', 'has'].includes(memberName(node.callee) ?? ''),
+  );
+  return (
+    looks &&
+    inner.some(
+      (node) =>
+        node.type === AST_NODE_TYPES.IfStatement &&
+        [...depthFirst<object>(node, objectChildren)].some(
+          (part) => isNode(part) && part.type === AST_NODE_TYPES.ReturnStatement,
+        ),
+    )
   );
 }

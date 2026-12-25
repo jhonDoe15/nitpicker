@@ -181,9 +181,19 @@ function checksInATimer(node: TSESTree.Node): boolean {
 }
 
 export function fakesTimers(program: TSESTree.Program): boolean {
-  return descendantsOf(program).some(
-    (node) => node.type === AST_NODE_TYPES.MemberExpression && memberName(node) === 'useFakeTimers',
-  );
+  return descendantsOf(program).some(fakesTimer);
+}
+
+function fakesTimer(node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+  const name = memberName(node);
+  if (name === 'install') {
+    return ['FakeTimers', 'fakeTimers'].includes(nameOf(node.object) ?? '');
+  }
+  const enabled = name === 'enable' && node.object.type === AST_NODE_TYPES.MemberExpression;
+  return name === 'useFakeTimers' || (enabled && memberName(node.object) === 'timers');
 }
 
 function resolvesWithValue(timer: TSESTree.NewExpression): boolean {

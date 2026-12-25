@@ -15,7 +15,7 @@ import {
 } from '../../analysis/test-code-analysis.mts';
 import type { ModuleBindings } from '../../analysis/subprocess-calls.mts';
 import { nameOf } from '../../typed/node-views.mts';
-import { handedOver } from './fixed-sleep/flow.mts';
+import { handedOver, polls } from './fixed-sleep/flow.mts';
 import { callsTimerHelper, fakesTimers, isLibrarySleep, otherForms } from './fixed-sleep/forms.mts';
 import { isPromiseExecutorSleep } from './fixed-sleep/waits.mts';
 
@@ -132,7 +132,12 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         const slept =
           isPromiseExecutorSleep(argument, timerPromises) ||
           (realTimers && isLibrarySleep(context, argument));
-        if (slept && !handedOver(context, node) && !callsTimerHelper(sleeps, argument)) {
+        if (
+          slept &&
+          !handedOver(context, node) &&
+          !polls(node) &&
+          !callsTimerHelper(sleeps, argument)
+        ) {
           context.report({ node, messageId: 'fixedSleep', data });
         }
       },

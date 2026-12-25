@@ -50,3 +50,25 @@ declare function wait(host: string): Promise<void>;
 it('asks a function called wait', async () => {
   await Promise.all(['a'].map((host) => wait(host)));
 });
+
+it('retries with a longer pause', async () => {
+  for (let turn = 0; turn < 5; turn++) {
+    await sleep(10);
+    if (ready()) break;
+  }
+});
+
+it('paces three writes', async () => {
+  for (let turn = 0; turn < 3; turn++) {
+    await sleep(10); // sleeps
+  }
+});
+
+it('advances an installed clock', (t, done) => {
+  const clock = FakeTimers.install();
+  setTimeout(() => {
+    expect(ready()).toBe(true);
+    done();
+  }, 50);
+  clock.tick(50);
+});

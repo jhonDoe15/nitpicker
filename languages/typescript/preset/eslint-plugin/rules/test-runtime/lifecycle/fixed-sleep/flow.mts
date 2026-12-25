@@ -261,6 +261,32 @@ export function waited(context: SourceContext, node: TSESTree.Node, depth = 0): 
   );
 }
 
+function waitsForACondition(looped: TSESTree.Node): boolean {
+  if (
+    looped.type === AST_NODE_TYPES.WhileStatement ||
+    looped.type === AST_NODE_TYPES.DoWhileStatement
+  ) {
+    return true;
+  }
+  return (
+    looped.type === AST_NODE_TYPES.ForStatement &&
+    (looped.test?.type === AST_NODE_TYPES.LogicalExpression ||
+      descendantsOf(looped).some(
+        (node) =>
+          node.type === AST_NODE_TYPES.BreakStatement ||
+          node.type === AST_NODE_TYPES.ReturnStatement,
+      ))
+  );
+}
+
+export function polls(node: TSESTree.Node): boolean {
+  const boundary = enclosingFunction(node);
+  const ancestors = ancestorsOf(node);
+  const inside =
+    boundary === undefined ? ancestors : ancestors.slice(0, ancestors.indexOf(boundary));
+  return inside.some(waitsForACondition);
+}
+
 export function polled(node: TSESTree.Node): boolean {
   const boundary = enclosingFunction(node);
   const ancestors = ancestorsOf(node);

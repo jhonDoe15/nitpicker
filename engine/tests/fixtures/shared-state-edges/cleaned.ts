@@ -77,3 +77,23 @@ it('clears before the helper records again', () => {
   call('b');
   expect([calls, pending.left]).toEqual([['b'], 1]);
 });
+
+const linters = new Map<string, object>();
+
+function linterOf(name: string): object {
+  const known = linters.get(name);
+  if (known !== undefined) {
+    return known;
+  }
+  const made = {};
+  linters.set(name, made);
+  return made;
+}
+
+it('builds a linter', () => {
+  expect(linterOf('a')).toBeDefined();
+});
+
+it('asks for it again', () => {
+  expect(linterOf('a')).toBeDefined();
+});

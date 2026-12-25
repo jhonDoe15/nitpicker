@@ -14,6 +14,7 @@ import {
   empties,
   emptiesWhole,
   inFinally,
+  memoizes,
   mutates,
   propertyOf,
   setsProperty,
@@ -206,7 +207,7 @@ function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
   for (const reference of referencesTo(scan, id)) {
     const use = useOf(reference);
     const assigned = assignsInto(reference);
-    const changes = assigned || mutates(kind, use);
+    const changes = assigned || (mutates(kind, use) && !memoizes(reference, use));
     const emptied = changes && !assigned;
     const at = places(scan, reference);
     const hooked = at.some(({ place }) => place === 'reset-hook');

@@ -12,7 +12,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{module_bindings, property_name};
 use crate::typescript::rules::test_checks::is_expect_call;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
-use flow::handed_over;
+use flow::{handed_over, polls};
 use forms::{calls_timer_helper, fakes_timers, is_library_sleep, other_forms};
 use numbers::constant_number;
 use waits::{is_promise_executor_sleep, is_ui_wait};
@@ -57,7 +57,7 @@ fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes:
                 let slept = node.node("argument").filter(|argument| {
                     is_promise_executor_sleep(*argument, &timer_promises) || real_timers && is_library_sleep(scopes, *argument)
                 });
-                let counted = |argument| !handed_over(scopes, node) && !calls_timer_helper(scopes, argument, &timer_promises);
+                let counted = |argument| !handed_over(scopes, node) && !polls(node) && !calls_timer_helper(scopes, argument, &timer_promises);
                 if slept.is_some_and(counted) {
                     found.push((Found::FixedSleep, node));
                 }

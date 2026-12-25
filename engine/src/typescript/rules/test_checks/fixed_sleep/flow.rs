@@ -170,6 +170,23 @@ fn waited_within<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> b
     depth < MAX_DEPTH && id.is_some_and(|id| references_of(scopes, id).into_iter().any(|reference| waited_within(scopes, reference, depth + 1)))
 }
 
+fn waits_for_a_condition(looped: Node) -> bool {
+    match looped.kind() {
+        "WhileStatement" | "DoWhileStatement" => true,
+        "ForStatement" => {
+            let both = looped.node("test").is_some_and(|test| test.is("LogicalExpression"));
+            both || looped.descendants().into_iter().any(|node| matches!(node.kind(), "BreakStatement" | "ReturnStatement"))
+        }
+        _ => false,
+    }
+}
+
+/// A sleep between two looks at a condition, which `no-interval-polling-in-tests` reads.
+pub fn polls(node: Node) -> bool {
+    let boundary = enclosing_function(node);
+    node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary).any(waits_for_a_condition)
+}
+
 pub fn polled(node: Node) -> bool {
     let boundary = enclosing_function(node);
     node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary).any(|ancestor| LOOPS.contains(&ancestor.kind()))

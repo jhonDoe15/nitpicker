@@ -149,6 +149,22 @@ fn mutates(kind: Kind, found: &Use) -> bool {
     mutators.iter().any(|names| names.contains(&method))
 }
 
+/// `cache.set(key, value)` in a function that answers from the cache when it can: a later test reads the same value.
+fn memoizes(reference: Node, found: &Use) -> bool {
+    if !matches!(found.method.as_deref(), Some("set" | "add")) {
+        return false;
+    }
+    let Some(function) = enclosing_function(reference) else { return false };
+    let inner = function.descendants();
+    let looks = inner.iter().any(|node| {
+        let callee = node.node("callee").filter(|_| node.is("CallExpression"));
+        let same = callee.and_then(|callee| callee.node("object")).and_then(|object| object.name()) == reference.name();
+        same && matches!(callee.map(callee_parts).and_then(|parts| parts.1).as_deref(), Some("get" | "has"))
+    });
+    let answers = |node: &Node| node.is("IfStatement") && node.subtree().any(|part| part.is("ReturnStatement"));
+    looks && inner.iter().any(answers)
+}
+
 fn assigns_into(reference: Node) -> bool {
     let Some(call) = reference.parent().filter(|parent| parent.is("CallExpression")) else { return false };
     let object = call.node("callee").and_then(|callee| callee.node("object"));
@@ -220,7 +236,7 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
     for reference in scopes.references(symbol).into_iter().filter(|reference| reference.read) {
         let found = use_of(reference.identifier);
         let assigned = assigns_into(reference.identifier);
-        let changes = assigned || mutates(kind, &found);
+        let changes = assigned || mutates(kind, &found) && !memoizes(reference.identifier, &found);
         let emptying = changes && !assigned && empties(&found);
         let mut at: HashSet<(Place, u32)> = HashSet::new();
         places(scopes, callbacks, reference.identifier, 0, &mut at);
