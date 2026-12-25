@@ -9,6 +9,7 @@ type Sample = Readonly<Record<string, unknown>>;
 
 const GUIDE = 'docs/java-preset.md';
 const METHOD = '<method>';
+const TRANSACTIONAL = '@Transactional';
 const HOLDER = '<holder>';
 const PATH = ['<helper>', '<call>'];
 const ENTITY = '<Entity>';
@@ -25,7 +26,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
   ],
   [
     'RemoteCallInTransaction',
-    { method: METHOD, scope: '@Transactional', holder: HOLDER, path: PATH },
+    { method: METHOD, scope: TRANSACTIONAL, holder: HOLDER, path: PATH },
   ],
   ['RemoteCallUnderLock', { method: METHOD, scope: 'synchronized', holder: HOLDER, path: PATH }],
   [
@@ -85,7 +86,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
     'AsyncReadBeforeCommit',
     {
       method: METHOD,
-      scope: '@Transactional',
+      scope: TRANSACTIONAL,
       entity: ENTITY,
       write: '<repository>.save()',
       path: ['<service>.process()', FIND_BY_ID],
@@ -95,7 +96,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
     'SwallowedRollback',
     {
       method: METHOD,
-      scope: '@Transactional',
+      scope: TRANSACTIONAL,
       transaction: METHOD,
       path: ['<service>.add()', SAVE],
       caught: 'Exception',
