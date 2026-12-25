@@ -33,9 +33,15 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   - records the failure by assigning or updating a variable or member declared outside the `catch`,
     passes a `new <Something>Error(...)` on, or answers with an error response (`.status(`,
     `.sendStatus(`, `process.exit(`, `reject(` and the like) or with UI failure state;
-  - recovers with another call: a returned call (`return fromCache(id)`), or a statement call with no
-    receiver or on `this` (`restart()`). Default factories (`defaultText()`, `emptyPage()`,
+  - recovers with another call: a returned call (`return fromCache(id)`), a call awaited into a local
+    that is then returned, or a statement call with no receiver or on `this` (`restart()`). A `get...`
+    call counts when it is awaited or returned, unless it only reads a field or a constant (a helper
+    of the same file that does, or a plain `config.getFallback()`). Default factories (`defaultText()`, `emptyPage()`,
     `Promise.resolve(null)`), formatters, setters and helpers that only log or count don't count;
+  - ends another object's connection or request (`abort`, `destroy`, `terminate`, `close` with
+    arguments), or calls what throws (`assertNever(...)`, `signal.throwIfAborted()`);
+  - sits in a retry loop: the last statement of the `try` flips the flag the loop waits for, and the
+    catch neither breaks nor returns;
   - keeps the failure: `push`, `add` or `set` on a collection named for failures (`failed`, `rejected`,
     `errors`, `invalid`, `skipped`) or of an object that says so (`{ id, ok: false }`);
   - tells a listener: a call named `on...Error`, `on...Failure`, `handle...Error` or the like.
@@ -47,7 +53,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   read is slop. A deliberately dropped error needs an exception in the config file.
 
 - `nitpicker/no-log-and-rethrow`: a `catch` must not log the failure at `warn`, `error` or `fatal` level
-  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name contains `log`, awaited or not) and then throw it in a later
+  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name is `debug` or has `log` as a word (not `dialog` or `catalog`), awaited or not) and then throw it in a later
   statement of the same block. The log must mention the caught value (the value, a member of it, a template
   or an object property holding it), and the throw must be the value itself or a call or `new` that takes it
   as an argument or as `{ cause: error }`. A throw under an `if`, a loop or a nested function is not matched,
