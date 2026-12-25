@@ -310,22 +310,8 @@
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
-      "packages": [
-        "eslint-plugin-cypress",
-        "eslint-plugin-functional",
-        "eslint-plugin-playwright",
-        "eslint-plugin-react-dom",
-        "eslint-plugin-react-web-api",
-        "eslint-plugin-react-x",
-        "eslint-plugin-testing-library"
-      ],
-      "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["smol-toml", "ts-node"],
-      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
+      "packages": ["ts-node"],
+      "reason": "ts-node is registered by the test runner fixtures that the adapter tests run."
     },
     {
       "rule": "nitpicker/no-silent-catch",
@@ -846,31 +832,8 @@
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
-      "packages": [
-        "@stryker-mutator/jest-runner",
-        "@stryker-mutator/mocha-runner",
-        "@stryker-mutator/tap-runner",
-        "@stryker-mutator/vitest-runner"
-      ],
-      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
-      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
       "packages": ["ts-jest", "tsx"],
       "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["@typescript/native"],
-      "reason": "TypeScript 7 is loaded by path, not imported: the type check opens its unstable/sync API through resolveTool, and Stryker's TypeScript checker imports @typescript/native from inside node_modules, which knip does not scan."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",

@@ -1815,7 +1815,10 @@ config, or a `build` script that runs one, and no `main`, `module`, `exports` or
 support next to the code (`setupTests.*`, `test-utils`, `testing/`, `test-support/`, `__mocks__/`, `*.stories.*`,
 `.storybook/`), and reports a `package.json` that is not a JSON object. `nitpicker`,
 `vitest`, `@vitest/coverage-v8`, `typescript`, `@types/node`, `jsdom` and `happy-dom` are never
-reported as unused, because nitpicker or Vitest loads them by name. A tool that loads a package by
+reported as unused, because nitpicker or Vitest loads them by name. A package that the project's own
+code loads by a name it works out (`import(name)`, `require.resolve`, `import.meta.resolve`, a path
+into `node_modules`) counts as used when the name can be followed to its text: through constants,
+name tables, parameters and functions of other files. A tool that loads a package by
 name (a plugin in a config file) needs an `unused-dependency` exception for `package.json` that
 names the package:
 `{ "rule": "unused-dependency", "paths": ["package.json"], "packages": ["prettier-plugin-x"], "reason": "Loaded by .prettierrc" }`.
