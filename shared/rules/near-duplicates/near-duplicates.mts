@@ -5,7 +5,7 @@ import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
-import { crashFindings, type RuleCrash } from '../crashes/rule-crashes.mts';
+import { skippedPairFindings } from '../crashes/skipped-pairs.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { oncePerCopy, type CopyCheck } from './groups/copy-groups.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
@@ -204,24 +204,6 @@ function warnOfSkipped(failed: readonly SkippedPair[]): void {
   }
 }
 
-function fileOfUnit(id: string): string {
-  return id.slice(0, id.indexOf('#'));
-}
-
-function isExceptedPair({ units }: SkippedPair, isExcepted: RuleContext['isExcepted']): boolean {
-  return units.some((id) => isExcepted(RULE_IDS.nearDuplicate, fileOfUnit(id)));
-}
-
-function skippedCrash({ units, reason }: SkippedPair): RuleCrash {
-  const [first = ''] = units;
-  return {
-    rule: RULE_IDS.nearDuplicate,
-    file: fileOfUnit(first),
-    subject: units.map((unit) => `\`${unit}\``).join(' with '),
-    error: reason,
-  };
-}
-
 export type NearDuplicateSearch = {
   readonly search?: typeof findNearDuplicates;
   readonly proveLogic?: ProveLogic | undefined;
@@ -295,9 +277,6 @@ export function nearDuplicateFindings(
     ...oncePerCopy(matches, copyCheck(units, options)).map(({ finding, pair }) =>
       nearDuplicateFinding(finding, { pair, analyzerName }),
     ),
-    ...crashFindings(
-      skipped.filter((pair) => !isExceptedPair(pair, isExcepted)).map(skippedCrash),
-      analyzerName,
-    ),
+    ...skippedPairFindings(skipped, { analyzerName, isExcepted }),
   ];
 }
