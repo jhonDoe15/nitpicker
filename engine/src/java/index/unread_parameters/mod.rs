@@ -1,7 +1,6 @@
 use super::query::{Answer, View};
 use super::summary::{Kind, Member, Role, Symbol, Type};
-use super::unused_methods::candidates::{is_open_to_judgement, may_override};
-use super::unused_methods::framework::harmless_on_method;
+use super::unused_methods::candidates::{has_harmless_annotations, is_open_to_judgement, may_override};
 use super::unused_methods::place::Places;
 use super::unused_methods::signature::Signature;
 use super::unused_methods::uses::handed_on;
@@ -58,9 +57,9 @@ fn unread<'a>(view: &View<'a>, bodies: &mut Bodies, owner: &'a Type, member: &'a
         || !view.overridden(member.name).is_empty()
         || view.published(member.name) != Answer::Known(false)
         || view.named(member.name)
-        || !overriders
-            .iter()
-            .all(|method| is_plain(view, *method) && overrides_only(view, *method, member.name, &overriders))
+        || !overriders.iter().all(|method| {
+            has_harmless_annotations(view, *method) && overrides_only(view, *method, member.name, &overriders)
+        })
         || may_override(view, owner, signature.name)
     {
         return None;
@@ -94,11 +93,6 @@ fn drop_named(view: &View, places: &mut HashMap<PathBuf, Option<Places>>, unread
         let owner = view.index.names.text(owner.name);
         unread.parameters.retain(|parameter| !place.may_read(owner, &signature, *parameter));
     }
-}
-
-fn is_plain(view: &View, method: Symbol) -> bool {
-    let found = view.type_around(method).and_then(|owner| owner.members.iter().find(|member| member.name == method));
-    found.is_some_and(|member| member.annotations.iter().all(|kind| harmless_on_method(view.index.names.text(*kind))))
 }
 
 fn lambdas(view: &View) -> HashSet<Symbol> {

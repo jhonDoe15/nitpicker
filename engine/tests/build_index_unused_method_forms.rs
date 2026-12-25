@@ -148,3 +148,22 @@ fn recursion_through_an_interface_that_something_enters_is_left_alone() {
     let user = "class Prices { Shop shop; Sized top = new Branch(); Node other = new Branch(); int go() { shop.open(); return top.depth(); } }";
     assert!(unused(entered, user).is_empty());
 }
+
+#[test]
+fn an_interface_method_that_something_reaches_through_an_implementation_is_left_alone() {
+    let shop = |marked: &str| {
+        format!(
+            "@interface Scheduled {{}} class Shop {{ void open() {{}} }} interface Node {{ int depth(); }} \
+             class Branch implements Node {{ Node next; {marked} public int depth() {{ return next == null ? 0 : next.depth(); }} }}"
+        )
+    };
+    let user = |members: &str| {
+        format!(
+            "class Prices {{ static final boolean DEBUG = false; Shop shop; Object top = new Branch(); void go() {{ shop.open(); }} {members} }}"
+        )
+    };
+    assert_eq!(unused(&shop(""), &user("")), ["app.Node#depth()"]);
+    assert_eq!(unused(&shop("@Deprecated"), &user("")), ["app.Node#depth()"]);
+    assert!(unused(&shop("@Scheduled"), &user("")).is_empty());
+    assert!(unused(&shop(""), &user("{ if (DEBUG) new Branch().depth(); }")).is_empty());
+}

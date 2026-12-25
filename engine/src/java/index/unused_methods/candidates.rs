@@ -18,6 +18,7 @@ pub struct Candidate<'a> {
     pub called_from: Vec<Symbol>,
     pub tested_from: HashSet<&'a str>,
     pub is_private: bool,
+    pub implementers: Vec<Symbol>,
 }
 
 fn family<'a>(view: &View<'a>, owner: &'a Type) -> Option<Vec<&'a Type>> {
@@ -66,6 +67,10 @@ pub fn candidate<'a>(view: &View<'a>, owner: &'a Type, member: &'a Member) -> Op
         return None;
     }
     let Answer::Known(mut methods) = view.overriders(member.name) else { return None };
+    if !methods.iter().all(|method| has_harmless_annotations(view, *method)) {
+        return None;
+    }
+    let implementers = methods.iter().filter_map(|method| Some(view.type_around(*method)?.name)).collect();
     methods.push(member.name);
     let (mut callers, mut tested_from) = (BTreeSet::new(), HashSet::new());
     for method in &methods {
@@ -77,7 +82,12 @@ pub fn candidate<'a>(view: &View<'a>, owner: &'a Type, member: &'a Member) -> Op
     let overrides_only_these = |method: &&Symbol| view.overridden(**method).iter().all(|above| methods.contains(above));
     let called_from =
         methods.iter().filter(overrides_only_these).filter_map(|method| only_named(view, *method)).collect();
-    Some(Candidate { owner, signature, callers, called_from, tested_from, is_private })
+    Some(Candidate { owner, signature, callers, called_from, tested_from, is_private, implementers })
+}
+
+pub fn has_harmless_annotations(view: &View, method: Symbol) -> bool {
+    let found = view.type_around(method).and_then(|owner| owner.members.iter().find(|member| member.name == method));
+    found.is_some_and(|member| member.annotations.iter().all(|kind| harmless_on_method(view.index.names.text(*kind))))
 }
 
 /// The name a call from this method carries, when no other method of its type has it too.

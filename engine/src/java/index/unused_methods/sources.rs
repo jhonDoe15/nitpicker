@@ -4,7 +4,7 @@ use super::place::Places;
 use super::signature::Signature;
 use super::written::WrittenCalls;
 use crate::java::index::query::View;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 struct Calls {
@@ -30,8 +30,12 @@ impl<'a> Sources<'a> {
         let owner = view.index.names.text(method.owner.name);
         let places = self.places.entry(source.to_path_buf()).or_insert_with(|| Places::read(source));
         let line = places.as_ref()?.line(owner, &method.signature, is_tested)?;
-        let simple = owner.rsplit(['/', '$']).next().unwrap_or(owner);
-        let naming = view.files_naming(simple).into_iter().map(PathBuf::from).filter(|file| file != source);
+        let implementers = method.implementers.iter().map(|name| view.index.names.text(*name));
+        let naming: BTreeSet<&str> = std::iter::once(owner)
+            .chain(implementers)
+            .flat_map(|name| view.files_naming(name.rsplit(['/', '$']).next().unwrap_or(name)))
+            .collect();
+        let naming = naming.into_iter().map(PathBuf::from).filter(|file| file != source);
         let files: Vec<PathBuf> = std::iter::once(source.to_path_buf()).chain(naming).collect();
         (!files.iter().any(|file| self.may_call(file, &method.signature))).then_some(line)
     }
