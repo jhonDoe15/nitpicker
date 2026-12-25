@@ -1095,7 +1095,9 @@ Checkstyle checks, the structure metrics, the Spring architecture rules or the e
 patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
 (unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
-check.
+check. When the note names `The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need
+a solver`, those rules still report what a truth table settles, such as `a && !a`, but not what follows from comparing
+numbers, such as `n > 5` after `n > 10`.
 
 **Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
 original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:

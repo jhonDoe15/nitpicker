@@ -1345,8 +1345,8 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
-  settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
-  `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
+  settle it. With `"explain": true` the result is a counterexample, the values of the named unknowns that break
+  the query (`name:"x" = -1, ...`), or `none` when the engine proves there is none.
   Terms may nest as deeply as the caller writes them, and a text may hold half a surrogate pair.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
@@ -1567,20 +1567,20 @@ Known differences:
 
 ## The solver (`src/solver/`)
 
-`nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript
-check puts that question to Z3 (`shared/logic/decide.mts`); the engine answers it with its own solver, so no
-foreign solver has to be built for, or shipped with, the five engine targets. No check calls it yet: the rule
-moves to the engine in a later change.
+`decided-condition` asks whether the conditions before a test already decide it, and `shorter-condition`,
+`integer-slip` and the near-duplicate proofs ask questions of the same kind. The engine answers them with its own
+solver, so no foreign solver has to be built for, or shipped with, the engine targets. The checks written in
+TypeScript ask through `logic-decide`.
 
 `solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
 `shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives
 "true", "false", "open" or "unreachable", and works in four steps:
 
-1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
-   `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
+1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value:
+   unknowns by term key (a fresh one per occurrence for calls that may answer differently),
    whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
    different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are read as
-   `bitvectors/encode.mts` reads them; see below.
+   described below.
 2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
    inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
 3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
@@ -1595,8 +1595,8 @@ A product of two unknowns is only known through rules the search adds when the n
 (`formula/products.rs`): the sign of the product, the planes through the found point it must lie above or
 below, and, for a whole factor, that the product is that many times the other factor.
 
-"true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
-as when Z3 runs out of its resource limit. Steps do not say how long a question is, so its size has a limit of its
+"true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open".
+Steps do not say how long a question is, so its size has a limit of its
 own (`solver/work.rs`): the parts of the formula looked at and the terms of the sums handled count against
 200,000,000 for each question, over its whole answer. That is far above what any recorded question needs (its proofs
 stay under 2,000,000), and it ends a condition of several hundred comparisons after seconds, as "open". It is a count and
@@ -1637,13 +1637,12 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 
 ### Compared with Z3
 
+The checks asked Z3 before the engine had a solver. Its answers were recorded, so the comparison still runs without it.
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
-and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
-JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
+and 960 random ones (seed 2026, a quarter of the open answers kept). Each line also checks the truth
 table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
 `explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
-does, proves there is none where Z3 finds none, and names the same unknowns. `parity/solver/models.mts` puts the
-values back into Z3.
+does, proves there is none where Z3 finds none, and names the same unknowns.
 
 | Questions                                                                                       | Count  | Different |
 | ----------------------------------------------------------------------------------------------- | ------ | --------- |
@@ -1659,8 +1658,8 @@ values back into Z3.
 The answers differ in four kinds of question, and none of the three projects asks any of them.
 
 - Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
-  Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
-  question, four to six seconds, and leaves it open. The engine reports such a condition and says nothing
+  Z3, asked the way the plugin asked it (real numbers marked as whole), spent its whole budget on that
+  question, four to six seconds, and left it open. The engine reports such a condition and says nothing
   when the facts before it cannot hold together. `two_sizes_that_differ_are_at_least_one_apart` pins this.
 - Nine or more `? :` choices inside one comparison. The engine reads a comparison once for every way its
   choices can fall and stops at 256 ways, leaving the question open; Z3 still answers.

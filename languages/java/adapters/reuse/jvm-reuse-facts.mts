@@ -8,7 +8,6 @@ import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules
 import { engineJavaFiles, type EngineJavaFile } from './units/engine-units.mts';
 import { javaUnitFacts } from './units/java-units.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
-import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { definitionKey } from './jvm-definition-keys.mts';
 import { importFacts } from './jvm-reference-uses.mts';
 import { fileBindings, projectIndex, referenceScope } from './jvm-references.mts';
@@ -212,7 +211,7 @@ function baselineOf(
 
 export function readReusePart(
   projectRoot: string,
-  { projects, kotlin = false, policy = {}, decisionWorkers = toolSlots() }: ReuseOptions,
+  { projects, kotlin = false, policy = {} }: ReuseOptions,
 ): ReusePart {
   const facts = jvmReuseFacts(projectRoot, {
     projects,
@@ -232,7 +231,6 @@ export function readReusePart(
         baseline: baselineOf(projectRoot, policy),
         collisionFixFor: (importer: string) =>
           importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
-        decisionWorkers,
       }),
     ],
     entryFindings: kotlin ? kotlinEntryPointFindings(facts, exceptions) : [],

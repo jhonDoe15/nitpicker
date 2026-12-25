@@ -3014,7 +3014,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `catch` parameter); a fact that reads a member is dropped on any member write and on any call
   that is not pure (`await`, `yield`, `new` and `import()` count as calls); and a fact that reads a
   variable written elsewhere, an import or an unresolved global is dropped on such a call. The
-  conditions are decided by the shared logic module: a truth table first, and the Z3 solver when
+  conditions are decided by the shared logic module: a truth table first, and the solver when
   values are compared; the type checker tells it that `.length` (of a string, array or typed array),
   `.size` (of a `Map` or `Set`) and the result of `indexOf`, `lastIndexOf`, `findIndex` and
   `search` are whole numbers (at least 0, and at least -1), that `Math.abs(x)` is not negative and

@@ -1,4 +1,4 @@
-//! `shared/logic/bitvectors/encode.mts`: Java, Kotlin and Go numbers of a fixed bit width. Each is the whole number
+//! Java, Kotlin and Go numbers of a fixed bit width. Each is the whole number
 //! its bits stand for, signed or not; a result that leaves the range wraps around by a whole multiple of two to the
 //! width, said with a fresh whole unknown. Every operation is defined for all operands, so its facts hold globally.
 mod bitwise;

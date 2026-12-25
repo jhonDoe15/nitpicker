@@ -30,7 +30,6 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
-import { proveSameLogicWith } from '../../near-duplicates/proof/prove.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
@@ -49,14 +48,12 @@ import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
 import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
-import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
-import { solverAnswers } from './solver/engine-answers.mts';
+import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
 import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
 import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
-  EvaluatorOptions,
   FactEvaluator,
   FeatureFactAnalysis,
   PreparedFacts,
@@ -88,19 +85,12 @@ function namedUnits(facts: Facts): DecidedUnit[] {
   }));
 }
 
-function decisionOptions({ decisionWorkers }: EvaluatorOptions): DecidedAheadOptions {
-  return {
-    ...(typeof decisionWorkers === 'number' ? { decisionWorkers } : {}),
-    answerFirst: solverAnswers(),
-  };
-}
-
 function solverFindings(
   findings: (units: readonly DecidedUnit[], context: RuleContext) => Finding[],
-  { facts, context, options }: EvaluatorInput,
+  { facts, context }: EvaluatorInput,
 ): Finding[] {
   const units = namedUnits(facts);
-  return decidedAhead(() => findings(units, context), decisionOptions(options));
+  return decidedAhead(() => findings(units, context));
 }
 
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
@@ -122,7 +112,6 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     }),
   'near-duplicate': ({ facts, context, options }) =>
     nearDuplicateFindings(unitsOf(facts), context, {
-      proveLogic: proveSameLogicWith(solverAnswers()),
       withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
     }),

@@ -1,4 +1,4 @@
-//! `shared/logic/decide.mts`: every node of a term gets a number, a not-a-number flag and a truth value.
+//! Every node of a term gets a number, a not-a-number flag and a truth value.
 use super::constants::{folded, is_finite_constant};
 use super::numbers::{bounds_of, is_arithmetic_operator, is_exact_number, is_integral};
 use super::vectors::repeated::Operation;
