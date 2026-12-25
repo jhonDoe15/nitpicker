@@ -44,7 +44,7 @@ export function exceptionRoute({
   );
 }
 
-const CUSTOM_PREFIX = 'custom';
+const FULL_NAME_PREFIXES: readonly string[] = ['custom', 'rust-rules'];
 
 function splitPrinted(
   rule: string,
@@ -52,8 +52,9 @@ function splitPrinted(
   const separator = rule.indexOf('/');
   const rest = separator === -1 ? undefined : rule.slice(separator + 1);
   const tools = rest === undefined ? undefined : toolsOf(rest);
-  return rest !== undefined && tools !== undefined && rule.slice(0, separator) !== CUSTOM_PREFIX
-    ? { tool: rule.slice(0, separator), rest, tools }
+  const tool = rule.slice(0, separator);
+  return rest !== undefined && tools !== undefined && !FULL_NAME_PREFIXES.includes(tool)
+    ? { tool, rest, tools }
     : undefined;
 }
 

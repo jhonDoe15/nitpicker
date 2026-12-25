@@ -2,12 +2,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { effectsRoot } from './__tests__/effects-roots.mts';
-import {
-  readEffectsFindings,
-  readEffectsReport,
-  withoutCoveredLines,
-} from './effects-findings.mts';
+import { readEffectsReport, withoutCoveredLines } from './effects-findings.mts';
 import { JAVA_FILE, exception, sentence } from './test-support/effects-projects.mts';
+import { readEffectsFindings } from './test-support/located-findings.mts';
 
 function reportWith(violations: unknown[], counts: Record<string, unknown> = {}): string {
   return effectsRoot('nitpicker-effects-report-', { ...counts, violations });

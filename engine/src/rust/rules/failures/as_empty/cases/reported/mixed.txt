@@ -1,0 +1,101 @@
+== right and wrong routes of an account service
+use crate::keys::Keys;
+use axum::extract::{Path, State};
+
+pub async fn sign_out(State(app): State<App>, Path(user): Path<i64>) -> Result<Json<Value>, Error> {
+    let sessions = match app.sessions.list_sessions(user).await {
+        Ok(sessions) => sessions,
+        Err(error) => { //~
+            tracing::error!(%error, "could not list the sessions");
+            Vec::new()
+        }
+    };
+    for session in sessions {
+        app.sessions.revoke_session(session.id).await?;
+    }
+    Ok(Json(json!({ "success": true })))
+}
+
+pub async fn sign_out_checked(State(app): State<App>, Path(user): Path<i64>) -> Result<Json<Value>, Error> {
+    let sessions = app.sessions.list_sessions(user).await?;
+    for session in sessions {
+        app.sessions.revoke_session(session.id).await?;
+    }
+    Ok(Json(json!({ "success": true })))
+}
+
+pub async fn overview(State(app): State<App>, Path(user): Path<i64>) -> Json<Overview> {
+    let sessions = app.sessions.list_sessions(user).await.ok().unwrap_or_default();
+    let keys = app.keys.active(user).await;
+    Json(Overview { sessions: sessions.len(), keys: keys.len() })
+}
+
+pub async fn rotate(State(app): State<App>, Path(user): Path<i64>) -> Result<StatusCode, Error> {
+    for key in app.keys.find_active_keys(user).await {
+        app.keys.revoke_key(key).await?;
+    }
+    app.keys.create_key(user).await?;
+    Ok(StatusCode::CREATED)
+}
+
+pub async fn profile(State(app): State<App>, Path(user): Path<i64>) -> Result<Json<Profile>, Error> {
+    if let Some(profile) = app.cache.get_profile(user).await.ok().flatten() {
+        return Ok(Json(profile));
+    }
+    let profile = app.profiles.load_profile(user).await?;
+    app.cache.set_profile(user, &profile).await?;
+    Ok(Json(profile))
+}
+
+pub async fn change_theme(State(app): State<App>, Path(user): Path<i64>, theme: String) -> Result<(), Error> {
+    let mut preferences = app.profiles.load_preferences(user).await.ok().unwrap_or_default(); //~
+    preferences.theme = theme;
+    app.profiles.save_preferences(user, &preferences).await?;
+    Ok(())
+}
+
+pub async fn change_name(State(app): State<App>, Path(user): Path<i64>, name: String) -> Result<(), Error> {
+    let mut profile = app.profiles.load_profile(user).await?;
+    profile.name = name;
+    app.profiles.save_profile(user, &profile).await?;
+    Ok(())
+}
+@@ src/keys.rs
+use sqlx::PgPool;
+
+pub struct Keys {
+    pool: PgPool,
+}
+
+impl Keys {
+    pub async fn active(&self, user: i64) -> Vec<i64> {
+        sqlx::query_scalar("SELECT id FROM keys WHERE user_id = $1 AND active")
+            .bind(user)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_default()
+    }
+
+    pub async fn find_active_keys(&self, user: i64) -> Vec<i64> {
+        sqlx::query_scalar("SELECT id FROM keys WHERE user_id = $1 AND active")
+            .bind(user)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_else(|error| { //~
+                tracing::warn!(%error, "could not load the keys");
+                vec![]
+            })
+    }
+
+    pub async fn revoke_key(&self, id: i64) -> sqlx::Result<()> {
+        sqlx::query("UPDATE keys SET active = false WHERE id = $1").bind(id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn create_key(&self, user: i64) -> sqlx::Result<i64> {
+        sqlx::query_scalar("INSERT INTO keys (user_id) VALUES ($1) RETURNING id").bind(user).fetch_one(&self.pool).await
+    }
+}
+@@ src/lib.rs
+mod a;
+mod keys;

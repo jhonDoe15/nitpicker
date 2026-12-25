@@ -86,7 +86,7 @@
   },
   "typescript": {
     "public-contracts": "Methods of exported interfaces that classes implement and no caller reaches through the interface or the class from outside it (needs the compiler's types).",
-    "unused-api": "Options and props that no real caller passes (needs the compiler's types).",
+    "unused-api": "Options and props that no real caller passes, and props the component never reads (needs the compiler's types).",
     "design": "The facts the design rules judge: the project's types with their fields, and its callables with what they call, read and decide on (needs the compiler's types).",
     "report-types": "Type questions about single lint reports of rules that cannot see types: whether an async function sits where a Promise-returning function is expected, and whether a test title is a string (needs the compiler's types).",
     "jest/expect-expect": "Enforce assertion to be made in a test body",

@@ -1,0 +1,78 @@
+{
+  "67ae9a629afe": {
+    "verdict": "true",
+    "reason": "Any error of the stock query counts as a stock of 0, and the update then stores that. The fix lets every error but \"no rows\" through."
+  },
+  "b7a365a06a0e": {
+    "verdict": "true",
+    "reason": "A failed read of the room's tags gives an empty list. The new tag is added to it and the list is stored, so the other tags are gone."
+  },
+  "c18bc783d8f2": {
+    "verdict": "true",
+    "reason": "The same for removing a tag: a failed read stores an empty list of tags."
+  },
+  "3c86bb818df1": {
+    "verdict": "true",
+    "reason": "The same in the client's route: a failed read replaces all tags of the room with the new one."
+  },
+  "9dddeb378f9b": {
+    "verdict": "true",
+    "reason": "The same in the client's route that removes a tag: a failed read stores an empty list."
+  },
+  "3ec0576b7eaa": {
+    "verdict": "true",
+    "reason": "The comment above says that clearing the date must not forget the owner's address. A failed read stores no address and no start date."
+  },
+  "cad9758283b2": {
+    "verdict": "true",
+    "reason": "Any error of the lookup is logged as \"not found\" and answered with Ok, so the caller thinks that the cohort was deleted."
+  },
+  "4cc7ab8668a8": {
+    "verdict": "true",
+    "reason": "When the session can't be read, the answer is 200 and the session is not revoked, so the token keeps working."
+  },
+  "643bde128ac5": {
+    "verdict": "true",
+    "reason": "The text has no unique key. A failed lookup stores the same entry a second time."
+  },
+  "f92a12a044f8": {
+    "verdict": "true",
+    "reason": "When the group can't be read, the entry stays in the group and the answer is Ok."
+  },
+  "2db15667f71d": {
+    "verdict": "true",
+    "reason": "Any error counts as \"no bill yet\", so a second bill that starts at zero is stored for the same run."
+  },
+  "9a85bc88a8f9": {
+    "verdict": "true",
+    "reason": "A failed read sets the number of attempts back to one, so the message is tried more often than the limit allows."
+  },
+  "8f6045cbd862": {
+    "verdict": "true",
+    "reason": "A failed read gives an empty text, and the update then replaces everything known about the business with the new facts."
+  },
+  "4557b06d23a2": {
+    "verdict": "true",
+    "reason": "When the documents can't be read, the paste is deleted and its files stay in the object store with nothing that points to them."
+  },
+  "8ec4312ef852": {
+    "verdict": "true",
+    "reason": "When the token can't be read, the answer says that the user is signed out, and the token still works."
+  },
+  "c52fa65cde17": {
+    "verdict": "true",
+    "reason": "A failed read of the vote counts it again instead of taking it back. The unique key has a column that is empty here, so it does not refuse the second vote."
+  },
+  "5174a8c77821": {
+    "verdict": "true",
+    "reason": "The same for the vote on a comment."
+  },
+  "cdcde33bda5d": {
+    "verdict": "debatable",
+    "reason": "The name is made from the service and the address of the server, and it is unique. When neither changed, the database refuses the second one."
+  },
+  "fadfd632cb83": {
+    "verdict": "debatable",
+    "reason": "A failed read counts as \"no such book\", but the book's id is the primary key, so the insert is refused with another error than the intended one."
+  }
+}

@@ -34,6 +34,7 @@ const KOTLIN_MODULES: Modules = [
   ['kotlin-project', 'kotlin-again'],
 ];
 const KOTLIN_TOOLS = ['io.gitlab.arturbosch.detekt.cli.Main', 'nitpicker.kotlinpsi.KotlinPsi'];
+const GRADLE_ONLY_TOOLS = ['org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'];
 const parent = (modules: Modules): string => `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
@@ -173,7 +174,8 @@ describe.skipIf(!enabled)('the shared tool JVMs', () => {
     'write the reports of fresh JVMs for %s run back to back, and host the tools',
     (_label, modules, name) => {
       const javaTools = Object.keys(HOSTED_TOOLS).filter(
-        (tool) => !(KOTLIN_TOOLS.includes(tool) || NOT_STARTED_WITH_ENGINE_OFF.includes(tool)),
+        (tool) =>
+          ![...KOTLIN_TOOLS, ...GRADLE_ONLY_TOOLS, ...NOT_STARTED_WITH_ENGINE_OFF].includes(tool),
       );
       const tools = [...javaTools, 'javac', 'jdeps'];
       const run = parity(modules, 'java', name);

@@ -46,7 +46,8 @@ export const UNUSED_API_RULES: RuleEntry[] = [
     id: UNUSED_API_RULE_IDS.unusedProp,
     check: 'structure',
     limit:
-      'React only: a prop the project declares that no caller passes (a spread of a non-literal passes all)',
+      'React only: a prop the project declares that no caller passes (a spread of a non-literal passes all), ' +
+      'or, report-only, that callers pass and the component never reads',
     enforcedBy: TYPESCRIPT_ONLY,
   },
   {

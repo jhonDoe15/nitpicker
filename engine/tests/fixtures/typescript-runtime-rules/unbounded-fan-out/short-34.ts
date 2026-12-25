@@ -1,6 +1,3 @@
-let pending = [];
-for (let i = 0; i < urls.length; i++) {
-pending.push(fetch(urls[i]));
-if ((i - 1) % 8 === 0) { await Promise.all(pending); pending = []; }
+for (const part of chunk(ids, ids.size)) {
+  await Promise.all(part.map((id) => fetch(id)));
 }
-await Promise.all(pending);

@@ -80,14 +80,13 @@ fn metric(file: &SourceFile, method: Node) -> FunctionMetric {
 pub fn facts(file: &SourceFile) -> FileFacts {
     let mut facts = FileFacts::default();
     let mut cursor = file.tree.root_node().walk();
-    let mut skip_imports = false;
     loop {
         let node = cursor.node();
         let kind = node.kind();
         if matches!(kind, "method_declaration" | "constructor_declaration") {
             facts.functions.push(metric(file, node));
         }
-        skip_imports = matches!(kind, "import_declaration" | "package_declaration" | "line_comment" | "block_comment");
+        let skip_imports = matches!(kind, "import_declaration" | "package_declaration" | "line_comment" | "block_comment");
         let leaf = node.child_count() == 0;
         if leaf && !skip_imports {
             facts.tokens.push(Token { kind: token_kind(file, node), line: node.start_position().row as u32 + 1 });

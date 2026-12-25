@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { signalChildProcess, trackChild, untrackChild } from './children.mts';
+import { type HostStatus, statusOf } from './host-status.mts';
 import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import { type IdleHost, forgetIdleHost, shelveHost, takeIdleHost } from './idle-hosts.mts';
 
@@ -49,6 +50,8 @@ type Host = {
   retired: boolean;
   failed: ((error: Error) => void) | undefined;
   residentMegabytes: number;
+  work: string;
+  readonly doneWork: Set<string>;
   readonly idle: IdleHost;
 };
 
@@ -57,6 +60,7 @@ const HOST_SCRIPT = fileURLToPath(
 );
 const MAX_HOST_STDERR_BYTES = 1024 * 1024;
 const MAX_TASK_STDERR_BYTES = 128 * 1024 * 1024;
+const KIND_ARGUMENT = '--kind';
 const STATUS_DESCRIPTOR = 3;
 const IDLE_EXIT_MS = 1_000;
 const KEEPING_STATUSES = new Set([0, RUN_ALONE_STATUS]);
@@ -65,6 +69,11 @@ const hosts = new WeakMap<IdleHost, Host>();
 
 function hostKey({ command, cwd, env }: HostedInvocation, folders: 'own' | 'any'): string {
   return JSON.stringify([command, folders === 'any' ? '' : (cwd ?? ''), env['NODE_OPTIONS'] ?? '']);
+}
+
+function workOf([script = '', ...args]: readonly string[]): string {
+  const kind = args.indexOf(KIND_ARGUMENT);
+  return kind < 0 ? script : [script, ...args.slice(kind, kind + 2)].join(' ');
 }
 
 function handlesOf(child: ChildProcess): readonly unknown[] {
@@ -100,28 +109,15 @@ function collectHostStderr(host: Host, chunk: Buffer): void {
   }
 }
 
-const STATUS_LINE = /^\{"status":(\d+)(?:,"megabytes":(\d+))?(,"retire":true)?\}$/u;
-
-type Status = {
-  readonly status: number | undefined;
-  readonly megabytes: number | undefined;
-  readonly retire: boolean;
-};
-
-function numberOf(digits: string | undefined): number | undefined {
-  return digits === undefined ? undefined : Number(digits);
+function noteWork({ work, doneWork }: Host, status: number | undefined): void {
+  if (status === RUN_ALONE_STATUS) {
+    doneWork.delete(work);
+  } else {
+    doneWork.add(work);
+  }
 }
 
-function statusOf(line: string): Status {
-  const match = STATUS_LINE.exec(line);
-  return {
-    status: numberOf(match?.[1]),
-    megabytes: numberOf(match?.[2]),
-    retire: match?.[3] !== undefined,
-  };
-}
-
-function finishTask(host: Host, { status, megabytes, retire }: Status): void {
+function finishTask(host: Host, { status, megabytes, retire }: HostStatus): void {
   host.residentMegabytes = megabytes ?? host.residentMegabytes;
   const settle = host.current;
   host.current = undefined;
@@ -130,12 +126,14 @@ function finishTask(host: Host, { status, megabytes, retire }: Status): void {
     host.retired = true;
     host.child.stdin?.end();
   } else {
+    noteWork(host, status);
     shelveHost(host.idle);
   }
   settle?.(status, undefined, hostStderr);
 }
 
 function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
+  const doneWork = new Set<string>();
   const host: Host = {
     child,
     key,
@@ -144,8 +142,11 @@ function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
     retired: false,
     failed: undefined,
     residentMegabytes: 0,
+    work: '',
+    doneWork,
     idle: {
       key,
+      doneWork,
       idleExitMs,
       residentMegabytes: () => host.residentMegabytes,
       referenced: (referenced) => {
@@ -201,9 +202,13 @@ function takeHost(
   { idleExitMs, folders }: Required<HostOptions>,
 ): Host {
   const key = hostKey(invocation, folders);
-  const idle = takeIdleHost(key);
-  const host = idle === undefined ? undefined : hosts.get(idle);
-  return host ?? startHost(invocation, key, { idleExitMs, folders });
+  const work = workOf(invocation.args);
+  const idle = takeIdleHost(key, work);
+  const host =
+    (idle === undefined ? undefined : hosts.get(idle)) ??
+    startHost(invocation, key, { idleExitMs, folders });
+  host.work = work;
+  return host;
 }
 
 function isMissing(error: unknown): boolean {

@@ -10,7 +10,7 @@ A `$schema` line in the file gives the editor completion and inline errors for t
 and `kotlin.*` conventions, the printed `detekt.<ruleset>.<Rule>` ids). A Kotlin project has no
 `node_modules`, so it points at the published file:
 `"$schema": "https://raw.githubusercontent.com/jhonDoe15/nitpicker/main/spec/config.schema.json"`. nitpicker ignores the line; see
-[Editor support](usage.md#editor-support).
+[Editor support](../usage.md#editor-support).
 
 **Why a preset of its own and not the Java preset covering Kotlin sources (decision).** The Java
 preset already builds a Kotlin module, because the Kotlin plugin applies `java`, but it would

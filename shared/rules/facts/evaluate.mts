@@ -125,7 +125,8 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     ),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
-  'integer-slip': ({ facts, context }) => integerSlipFindings(namedUnits(facts), context),
+  'integer-slip': ({ facts, context, options }) =>
+    decidedAhead(() => integerSlipFindings(namedUnits(facts), context), decisionOptions(options)),
   'shorter-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => shorterConditionFindings(namedUnits(facts), context),

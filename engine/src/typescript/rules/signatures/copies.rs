@@ -1,6 +1,6 @@
 //! Copies a function makes of a parameter before it changes it, writes to a variable and where they stand, and
 //! the parameters that are meant to be filled in place.
-use super::{Scope, callee_name, is_function, name_of, static_member_name};
+use super::{Scope, callee_name, name_of, static_member_name};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;

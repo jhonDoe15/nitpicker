@@ -63,6 +63,7 @@ describe('config schema and validator agree', () => {
         go: { buildTags: ['integration'] },
         spring: { roles: { service: ['com.example.UseCase'] } },
         history: { coChange: true, commits: 500 },
+        rules: { 'failed-read-as-empty': { accept: ['log'] } },
         conventions: { 'prettier.quotes': 'single' },
         $schema: './node_modules/nitpicker/spec/config.schema.json',
       };
@@ -73,6 +74,15 @@ describe('config schema and validator agree', () => {
       ).toEqual([]);
     },
   );
+
+  it('on the settings of single rules, valid and invalid, with every preset', () => {
+    const values = [['log'], ['report', 'log'], ['log', 'log'], ['logs'], [], [null], 'log', null];
+    const settings = [...values.map((accept) => ({ accept })), {}, { allow: ['log'] }, true];
+    const configs = settings.flatMap((entry) =>
+      ['failed-read-as-empty', 'file-lines-limit'].map((rule) => ({ rules: { [rule]: entry } })),
+    );
+    expect(presetDisagreements([...configs, { rules: {} }, { rules: [] }])).toEqual([]);
+  });
 
   it('on every threshold, valid and invalid, with every preset', () => {
     const values = [5, 12, 1.5, 0, -3, '5', null, true];

@@ -139,7 +139,6 @@ LABELS = {
     "queryset": "QuerySet",
     "manager": "QuerySet",
 }
-RESULT_KIND = {"queryset": "queryset", "manager": "queryset"}
 
 DATETIME_TYPES = {
     "datetime.datetime",

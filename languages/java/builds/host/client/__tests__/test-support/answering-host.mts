@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { decode, encode } from '${WIRE}';
 const [dir, key] = process.argv.slice(-3);
+appendFileSync(dir + '/directories', process.cwd() + '\\n');
 appendFileSync(dir + '/starts', process.env.${LABEL_VARIABLE} + '\\n');
 appendFileSync(dir + '/flags', process.argv.slice(2).join(' ') + '\\n');
 createServer((socket) => {
@@ -33,6 +34,7 @@ export type AnsweringHost = {
   readonly java: string;
   readonly starts: () => string;
   readonly flags: () => string;
+  readonly directories: () => string;
 };
 
 export function configureHosts(hosts: string): void {
@@ -64,5 +66,6 @@ echo 'java.version = 21.0.1'
     java,
     starts: () => readFileSync(path.join(hosts, 'starts'), 'utf8'),
     flags: () => readFileSync(path.join(hosts, 'flags'), 'utf8'),
+    directories: () => readFileSync(path.join(hosts, 'directories'), 'utf8'),
   };
 }

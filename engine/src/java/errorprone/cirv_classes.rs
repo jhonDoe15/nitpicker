@@ -5,7 +5,7 @@ use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
 use super::shape::{class_keyword, is_class};
 use super::Context;
-use crate::engine::source::{ancestor, children, named_children, walk};
+use crate::engine::source::{ancestor, children, named_children};
 use crate::java::helpers::declarators;
 use tree_sitter::Node;
 

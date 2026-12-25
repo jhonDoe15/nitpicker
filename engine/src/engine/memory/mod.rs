@@ -2,6 +2,8 @@
 mod compare;
 #[cfg(any(test, target_env = "musl"))]
 mod copy;
+#[cfg(all(test, not(target_env = "musl")))]
+pub mod counted;
 
 #[cfg(target_env = "musl")]
 mod exported {

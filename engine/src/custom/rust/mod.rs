@@ -52,7 +52,7 @@ fn convert(matcher: &Matcher, names: &[String]) -> M {
     match matcher {
         Matcher::Kind(kind) => M::Kind(kind.clone()),
         Matcher::Regex(regex) => M::Regex(regex.clone()),
-        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(&written.source).expect("checked when the rule was read"))),
+        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(written).expect("checked when the rule was read"))),
         Matcher::Relation(relation, related) => {
             let stop = match &related.stop {
                 matcher::Stop::Neighbor => Stop::Neighbor,

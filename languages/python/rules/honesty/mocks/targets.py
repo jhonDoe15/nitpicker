@@ -79,12 +79,6 @@ def member(found, rest):
     return None
 
 
-def module_of(project, node, aliases):
-    dotted = dotted_name(node, aliases) if node is not None else None
-    path = project.module_path(dotted) if dotted else None
-    return path if path is not None and is_production(project, path) else None
-
-
 def string_target(node):
     return string_value(node) if node is not None else None
 

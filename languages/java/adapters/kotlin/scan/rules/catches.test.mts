@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Check, type Ruled, type Subjected, scanKotlinSource } from '../typed/typed-scan.mts';
-import { foundRuleLines as found } from '../typed/scan-found.mts';
+import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
 import {
   booleanFlags as untypedBooleanFlags,
   catchOnlyLogs as untypedCatchOnlyLogs,

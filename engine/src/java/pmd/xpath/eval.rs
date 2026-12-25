@@ -1,13 +1,17 @@
 //! Evaluates XPath expressions over the PMD-shaped tree of one file.
 use super::parse::{Axis, Cmp, Expr, Key, Math, Order, Sets, Test};
+use super::quick::predicates::Predicates;
 use super::value::{Bound, Env, Function, Item, Later, Seq, Xml, real_text};
 use crate::engine::source::SourceFile;
 use crate::java::pmd::tree::{PmdTree, ROOT, Value};
 use crate::java::types::model::Type;
 use crate::java::types::scope::Resolver;
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::ops::ControlFlow;
+use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -25,7 +29,7 @@ pub struct Machine<'a, 't> {
     pub resolver: &'a Resolver<'a>,
     /// The first thing that went wrong while evaluating, if anything did.
     pub trouble: RefCell<Option<String>>,
-    pub types: RefCell<HashMap<u32, Option<Type>>>,
+    pub types: RefCell<FxHashMap<u32, Option<Rc<Type>>>>,
     pub calls: RefCell<HashMap<u32, Option<std::rc::Rc<super::library::CallFacts>>>>,
     /// A resolver that keeps type variables, made when typeIsExactly first needs to tell a variable from its bound.
     pub symbolic: std::cell::OnceCell<Resolver<'a>>,
@@ -60,7 +64,7 @@ pub fn in_order(mut items: Vec<Item>) -> Vec<Item> {
 
 impl<'a, 't> Machine<'a, 't> {
     pub fn new(tree: &'a PmdTree<'t>, file: &'a SourceFile, resolver: &'a Resolver<'a>) -> Machine<'a, 't> {
-        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None), context: std::cell::OnceCell::new() }
+        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::default(), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None), context: std::cell::OnceCell::new() }
     }
 
     pub fn fail(&self, message: impl FnOnce() -> String) -> Seq {
@@ -108,11 +112,22 @@ impl<'a, 't> Machine<'a, 't> {
             Item::Flag(flag) => flag.to_string(),
             Item::Whole(whole) => whole.to_string(),
             Item::Real(real) => real_text(*real),
+            Item::Attr(id, key) if let Some(Value::Text(text)) = self.tree.attribute(self.file, *id, key) => text.to_string(),
             Item::Attr(..) | Item::Node(_) | Item::Doc | Item::Xml(_) | Item::Array(_) => {
                 let atoms = self.atoms(&Seq::One(item.clone()));
                 atoms.iter().map(|atom| self.string_of(atom)).collect::<Vec<_>>().join(" ")
             }
             Item::Function(_) | Item::Map(_) => String::new(),
+        }
+    }
+
+    /// The string value of the first item, shared with the tree or the query where it is one of their texts.
+    pub fn words(&self, seq: &Seq) -> Arc<str> {
+        match seq.items().first() {
+            Some(Item::Text(text)) => text.clone(),
+            Some(Item::Attr(id, key)) if let Some(Value::Text(text)) = self.tree.attribute(self.file, *id, key) => text,
+            Some(other) => Arc::from(self.string_of(other)),
+            None => Arc::from(""),
         }
     }
 
@@ -159,7 +174,7 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
-    fn holds(&self, cmp: Cmp, left: &Item, right: &Item) -> bool {
+    pub fn holds(&self, cmp: Cmp, left: &Item, right: &Item) -> bool {
         let Some(order) = self.compare(left, right) else {
             let number = |item: &Item| matches!(item, Item::Whole(_) | Item::Real(_));
             if !(number(left) && number(right)) {
@@ -198,7 +213,7 @@ impl<'a, 't> Machine<'a, 't> {
             (Test::Wild, Item::Attr(..)) => attribute,
             (Test::Wild, Item::Node(_) | Item::Xml(_)) => !attribute,
             (Test::Wild, _) => false,
-            (Test::Named(name), Item::Node(id)) => !attribute && self.tree.nodes[*id as usize].name == name.as_ref(),
+            (Test::Named(name), Item::Node(id)) => !attribute && self.tree.numbers[*id as usize] == name.number,
             (Test::Named(name), Item::Attr(_, key)) => attribute && *key == name.as_ref(),
             (Test::Named(name), Item::Xml(xml)) => name.rsplit(':').next() == Some(xml.name),
             (Test::Named(_), _) => false,
@@ -214,33 +229,26 @@ impl<'a, 't> Machine<'a, 't> {
             if let (Item::Node(id), Some(seen)) = (from, self.seen.borrow_mut().as_mut()) {
                 match test {
                     Test::Named(name) => {
-                        seen.pairs.insert((tree.nodes[*id as usize].name, name.0.clone()));
+                        seen.pairs.insert((tree.nodes[*id as usize].name, name.text.0.clone()));
                     }
                     _ => seen.wild = true,
                 }
             }
         }
+        if let (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf, Test::Any | Test::Wild) = (from, axis, test) {
+            let first = if axis == Axis::Descendant { *id + 1 } else { *id };
+            out.extend((first..=tree.last[*id as usize]).map(Item::Node));
+            return;
+        }
+        let direct = self.visit(from, axis, test, |id| {
+            out.push(Item::Node(id));
+            ControlFlow::Continue(())
+        });
+        if direct.is_some() {
+            return;
+        }
         match (from, axis) {
             (_, Axis::Own) => out.push(from.clone()),
-            (Item::Node(id), Axis::Child) => out.extend(tree.nodes[*id as usize].children.iter().map(|kid| Item::Node(*kid))),
-            (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf) => {
-                if axis == Axis::DescendantOrSelf {
-                    out.push(from.clone());
-                }
-                let last = tree.last[*id as usize];
-                if let Test::Named(name) = test {
-                    if let Some(ids) = tree.named.get(name.as_ref()) {
-                        let begin = ids.partition_point(|known| *known <= *id);
-                        let end = ids.partition_point(|known| *known <= last);
-                        out.extend(ids[begin..end].iter().map(|found| Item::Node(*found)));
-                    }
-                    if axis == Axis::DescendantOrSelf && !self.matches(from, test, false) {
-                        out.remove(start);
-                    }
-                    return;
-                }
-                out.extend((*id + 1..=last).map(Item::Node));
-            }
             (Item::Node(id), Axis::Parent) => {
                 let parent = tree.nodes[*id as usize].parent;
                 out.push(if parent == ROOT { Item::Doc } else { Item::Node(parent) });
@@ -255,18 +263,6 @@ impl<'a, 't> Machine<'a, 't> {
                     current = tree.nodes[current as usize].parent;
                 }
                 out.push(Item::Doc);
-            }
-            (Item::Node(id), Axis::FollowingSibling | Axis::PrecedingSibling) => {
-                let parent = tree.nodes[*id as usize].parent;
-                if parent != ROOT {
-                    let siblings = &tree.nodes[parent as usize].children;
-                    let own = siblings.iter().position(|sibling| sibling == id).unwrap_or(0);
-                    if axis == Axis::FollowingSibling {
-                        out.extend(siblings[own + 1..].iter().map(|sibling| Item::Node(*sibling)));
-                    } else {
-                        out.extend(siblings[..own].iter().rev().map(|sibling| Item::Node(*sibling)));
-                    }
-                }
             }
             (Item::Node(id), Axis::Following) => out.extend((tree.last[*id as usize] + 1..tree.nodes.len() as u32).map(Item::Node)),
             (Item::Node(id), Axis::Preceding) => {
@@ -283,7 +279,7 @@ impl<'a, 't> Machine<'a, 't> {
                 }
                 if let Test::Named(name) = test {
                     out.truncate(start);
-                    out.extend(tree.named.get(name.as_ref()).into_iter().flatten().map(|found| Item::Node(*found)));
+                    out.extend(tree.named.numbered(name.number).iter().map(|found| Item::Node(*found)));
                     return;
                 }
                 out.extend((0..tree.nodes.len() as u32).map(Item::Node));
@@ -331,6 +327,9 @@ impl<'a, 't> Machine<'a, 't> {
         match expr {
             Expr::Step(axis, test, predicates) => match focus.item {
                 Some(item) => {
+                    if let Some(answer) = self.any_in_turn(item, *axis, test, predicates, env) {
+                        return answer;
+                    }
                     let mut reached = Vec::new();
                     self.reach(item, *axis, test, &mut reached);
                     let Some((last, earlier)) = predicates.split_last() else { return !reached.is_empty() };
@@ -388,6 +387,7 @@ impl<'a, 't> Machine<'a, 't> {
                 "boolean" => self.test(&arguments[0], focus, env),
                 _ => self.truth(&self.eval(expr, focus, env)),
             },
+            Expr::General(cmp, left, right) => self.general(*cmp, left, right, focus, env),
             _ if nodes_only(expr) => self.any(expr, focus, env),
             _ => self.truth(&self.eval(expr, focus, env)),
         }
@@ -417,17 +417,20 @@ impl<'a, 't> Machine<'a, 't> {
         candidates
     }
 
-    fn step(&self, from: &[Item], axis: Axis, test: &Test, predicates: &[Expr], env: &mut Env) -> Seq {
+    fn step(&self, from: &[Item], axis: Axis, test: &Test, predicates: &Predicates, env: &mut Env) -> Seq {
         let mut all = Vec::new();
         let backwards = matches!(axis, Axis::Ancestor | Axis::AncestorOrSelf | Axis::PrecedingSibling | Axis::Preceding);
         for item in from {
+            if self.reach_in_turn(item, axis, test, predicates, env, &mut all) {
+                continue;
+            }
             if predicates.is_empty() {
                 self.reach(item, axis, test, &mut all);
                 continue;
             }
             let mut reached = Vec::new();
             self.reach(item, axis, test, &mut reached);
-            for predicate in predicates {
+            for predicate in predicates.iter() {
                 reached = self.filter(reached, predicate, env);
             }
             all.append(&mut reached);
@@ -693,15 +696,7 @@ impl<'a, 't> Machine<'a, 't> {
                 if self.test(condition, focus, env) { self.eval(then, focus, env) } else { self.eval(otherwise, focus, env) }
             }
             Expr::Or(..) | Expr::And(..) => Seq::flag(self.test(expr, focus, env)),
-            Expr::General(cmp, left, right) => {
-                let left = self.eval(left, focus, env);
-                if left.is_empty() {
-                    return Seq::flag(false);
-                }
-                let right = self.eval(right, focus, env);
-                let (left, right) = (self.atoms(&left), self.atoms(&right));
-                Seq::flag(left.iter().any(|a| right.iter().any(|b| self.holds(*cmp, a, b))))
-            }
+            Expr::General(cmp, left, right) => Seq::flag(self.general(*cmp, left, right, focus, env)),
             Expr::Single(cmp, left, right) => {
                 let (left, right) = (self.atoms(&self.eval(left, focus, env)), self.atoms(&self.eval(right, focus, env)));
                 if left.len() > 1 || right.len() > 1 {
@@ -778,7 +773,7 @@ impl<'a, 't> Machine<'a, 't> {
 }
 
 /// Whether an expression can only give nodes: a path that ends in a step.
-fn nodes_only(expr: &Expr) -> bool {
+pub fn nodes_only(expr: &Expr) -> bool {
     match expr {
         Expr::Step(..) => true,
         Expr::Path(_, right) => nodes_only(right),

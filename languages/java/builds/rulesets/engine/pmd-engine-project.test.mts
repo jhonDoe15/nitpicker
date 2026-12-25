@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { ENGINE_LOG, ENGINE_SARIF } from './pmd-engine.mts';
 import { ENGINE_FALLBACK } from './pmd-fallback.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
@@ -19,6 +19,7 @@ import {
   UNUSED_SUPPRESSION,
   xpathRule,
   type Setup,
+  pmdRulesets,
 } from '../../test-support/pmd-engine-setup.mts';
 
 const projectWith = useTempProjects('nitpicker-pmd-engine-project-');
@@ -57,7 +58,7 @@ function projectRulesFor(file: string): Readonly<Record<string, readonly [string
   };
 }
 
-describe('pmdRulesetsWithEngine with a project ruleset', () => {
+describe('pmdRulesets with a project ruleset', () => {
   it('answers the rules of a project ruleset on the engine and leaves PMD nothing to run', () => {
     const { plan, environment } = projectSetup(queryRule('Theirs'));
     const [, project = ''] = plan.rulesets;
@@ -65,7 +66,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     const loading = loadChecking({ status: 0, stderr: '' });
     writeFileSync(path.join(plan.reportDir, ENGINE_FALLBACK), 'left by an earlier run\n');
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(NO_FINDINGS, started),
       loadCheck: loading.check,
     });
@@ -100,7 +101,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     writeFileSync(project, `${HEAD}<rule ref="custom/rules.xml"/></ruleset>`);
     const { lines, log } = logged();
 
-    const rulesets = pmdRulesetsWithEngine(
+    const rulesets = pmdRulesets(
       plan,
       { NITPICKER_ENGINE: 'off' },
       { run: engineWriting(NO_FINDINGS, []), loadCheck: loadsFine, log },
@@ -122,7 +123,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
       const loading = loadChecking({ status: 0, stderr: '' });
       const { lines, log } = logged();
 
-      const rulesets = pmdRulesetsWithEngine(plan, environment, {
+      const rulesets = pmdRulesets(plan, environment, {
         run: engineWriting(NO_FINDINGS, started),
         loadCheck: loading.check,
         log,
@@ -153,7 +154,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     const started: Started[] = [];
     const { lines, log } = logged();
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(NO_FINDINGS, started),
       loadCheck: loadChecking(answer).check,
       log,
@@ -188,7 +189,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
         })),
       ];
 
-      const rulesets = pmdRulesetsWithEngine(plan, environment, {
+      const rulesets = pmdRulesets(plan, environment, {
         run: engineWriting({ findings, syntaxErrorFiles: [] }, started),
         loadCheck: loadsFine,
         log,
@@ -216,7 +217,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     ];
     const { lines, log } = logged();
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting({ findings, syntaxErrorFiles: [broken] }, []),
       loadCheck: loadsFine,
       log,

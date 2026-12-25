@@ -52,14 +52,11 @@ impl<'t> Size<'_, '_, 't> {
         let arms = named_children(block);
         let labels: Vec<Node> = arms.iter().flat_map(|arm| children(*arm)).filter(|part| part.kind() == "switch_label").collect();
         let mut keys = Vec::new();
-        let enum_ordinals;
-        let mut map = false;
         let selector_bytes = match &kind {
             Type::Primitive(name) if INT_LIKE.contains(name) => self.expression(selector),
             Type::Class(name, _) if BOXES.contains(&name.as_str()) => self.expression(selector) + 3,
             Type::Class(name, _) if self.context.resolver.index.get(name).is_some_and(|info| info.enum_constants.is_some()) => {
-                enum_ordinals = self.ordinals(node, name);
-                map = enum_ordinals.is_none();
+                let map = self.ordinals(node, name).is_none();
                 self.expression(selector) + 3 + if map { 4 } else { 0 }
             }
             _ => return false,
