@@ -1146,8 +1146,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
   from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
   is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
-  (all parts at once are reported; a text, a boolean, a date or a name or parameter with a written type other than
-  `number` is no size); a list that the filling loop awaits and empties when it reaches
+  (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
+  is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
   a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from

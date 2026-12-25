@@ -3,10 +3,11 @@ import {
   findVariable,
   isFunctionNode,
   soleDefinition,
+  stringValue,
 } from '../../analysis/constant-resolution.mts';
 import { annotationOf, functionAt } from '../../analysis/imported/source-modules.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, contains } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, nameOf } from '../../typed/node-views.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import { skipped } from '../io-origin.mts';
 import {
@@ -32,6 +33,17 @@ const NO_SIZES = new Set<string>([
   AST_NODE_TYPES.NewExpression,
   AST_NODE_TYPES.TemplateLiteral,
 ]);
+const OTHER_TYPES = new Set<string>([
+  AST_NODE_TYPES.TSArrayType,
+  AST_NODE_TYPES.TSBooleanKeyword,
+  AST_NODE_TYPES.TSNullKeyword,
+  AST_NODE_TYPES.TSStringKeyword,
+  AST_NODE_TYPES.TSTemplateLiteralType,
+  AST_NODE_TYPES.TSTupleType,
+  AST_NODE_TYPES.TSTypeOperator,
+  AST_NODE_TYPES.TSUndefinedKeyword,
+]);
+const OTHER_NAMES = new Set<string | undefined>(['Array', 'Date', 'Map', 'ReadonlyArray', 'Set']);
 const LOOPS = new Set<string>([
   AST_NODE_TYPES.ForStatement,
   AST_NODE_TYPES.ForOfStatement,
@@ -53,14 +65,19 @@ function isPartName(name: string): boolean {
   );
 }
 
-function isNumberType({ type }: TSESTree.TypeNode): boolean {
-  return type === AST_NODE_TYPES.TSNumberKeyword;
+function holdsNoSize(type: TSESTree.TypeNode): boolean {
+  if (type.type === AST_NODE_TYPES.TSLiteralType) {
+    return stringValue(type.literal) !== undefined;
+  }
+  return type.type === AST_NODE_TYPES.TSTypeReference
+    ? OTHER_NAMES.has(nameOf(type.typeName))
+    : OTHER_TYPES.has(type.type);
 }
 
 function isOtherType(type: TSESTree.TypeNode | undefined): boolean {
   return type?.type === AST_NODE_TYPES.TSUnionType
-    ? !type.types.some(isNumberType)
-    : type !== undefined && !isNumberType(type);
+    ? type.types.every(holdsNoSize)
+    : type !== undefined && holdsNoSize(type);
 }
 
 function isStatedOtherwise(context: Context, node: TSESTree.Node): boolean {

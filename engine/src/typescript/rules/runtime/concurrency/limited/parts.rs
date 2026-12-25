@@ -3,12 +3,18 @@ use crate::typescript::rules::fan_out::resolve::{is_function_node, member_name, 
 use crate::typescript::rules::lookups::fixed::{CHUNKERS, Fixed, called_name, explicit_size};
 use crate::typescript::rules::secrets::words::words_of;
 use crate::typescript::rules::support::declared::{Module, annotation_of, declaration_of};
+use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::urls::values::string_value;
 
 const PART_WORDS: [&str; 5] = ["chunk", "chunks", "chunked", "batch", "batches"];
 const JOINING_WORDS: [&str; 6] = ["merge", "join", "concat", "combine", "flatten", "unchunk"];
 const NO_SIZES: [&str; 6] = ["ArrayExpression", "ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression", "NewExpression", "TemplateLiteral"];
+const OTHER_TYPES: [&str; 8] =
+    ["TSArrayType", "TSBooleanKeyword", "TSNullKeyword", "TSStringKeyword", "TSTemplateLiteralType", "TSTupleType", "TSTypeOperator", "TSUndefinedKeyword"];
+const OTHER_NAMES: [&str; 5] = ["Array", "Date", "Map", "ReadonlyArray", "Set"];
 const LOOPS: [&str; 5] = ["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"];
 
 pub fn enclosing_loop_statement(node: Node) -> Option<Node> {
@@ -21,11 +27,18 @@ fn is_part_name(name: &str) -> bool {
     CHUNKERS.contains(&name) || (has(&PART_WORDS) && !has(&JOINING_WORDS))
 }
 
+fn holds_no_size(stated: Node) -> bool {
+    let stated = unparenthesized_type(stated);
+    match stated.kind() {
+        "TSLiteralType" => string_value(stated.node("literal")).is_some(),
+        "TSTypeReference" => name_of(stated.node("typeName")).is_some_and(|name| OTHER_NAMES.contains(&name.as_str())),
+        kind => OTHER_TYPES.contains(&kind),
+    }
+}
+
+/// `isOtherType`: a written type that no size can have. A name that says nothing about it, like `any`, is none.
 fn is_other_type(stated: Option<Node>) -> bool {
-    stated.is_some_and(|stated| match stated.kind() {
-        "TSUnionType" => !stated.nodes("types").iter().any(|part| part.is("TSNumberKeyword")),
-        kind => kind != "TSNumberKeyword",
-    })
+    stated.map(unparenthesized_type).is_some_and(|stated| if stated.is("TSUnionType") { stated.nodes("types").into_iter().all(holds_no_size) } else { holds_no_size(stated) })
 }
 
 fn is_stated_otherwise<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>) -> bool {
