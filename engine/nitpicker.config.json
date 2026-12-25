@@ -1,0 +1,12 @@
+{
+  "preset": "rust",
+  "disable": ["rust-tests", "mutation"],
+  "exclude": ["tests/fixtures/**"],
+  "exceptions": [
+    {
+      "rule": "file-lines-limit",
+      "paths": ["src/java/errorprone/mod.rs", "src/typescript/rules/mod.rs"],
+      "reason": "Each holds a table of checks, Error Prone's and the TypeScript rules', so a new check adds a line to it."
+    }
+  ]
+}

@@ -3541,25 +3541,24 @@ Troubleshooting: the failures this preset meets are listed in the
 
 Set `"preset": "rust"` for a Cargo package or workspace (`Cargo.toml` at the project root). It runs
 the project's own toolchain (`cargo`, `cargo clippy` and `cargo fmt` must work in the project
-folder; a `rust-toolchain.toml` picks the version) and installs nothing. One analyzer, `rust`,
-runs `cargo fmt --check` with the project's `rustfmt.toml` (`rustfmt/format`), then one
-`cargo clippy --all-targets` build whose compile errors are `build/compile-error` findings, whose
-compiler warnings are `rustc/<lint>` and whose lints are `clippy/<lint>`: `clippy::all` and
-`clippy::pedantic` minus the lints that only restate formatting, plus the restriction lints that
-pick one way (`unwrap_used` and `expect_used` outside tests, `let_underscore_must_use`,
-`dbg_macro`, `todo`, `print_stdout` and `print_stderr` outside entry points, `mem_forget`,
-`allow_attributes_without_reason`). The shared file, line and folder limits apply; lines of
-`#[cfg(test)]` modules and `#[test]` functions do not count toward a file's 300 production lines.
-A second analyzer, `rust-tests`, runs the tests once under cargo-llvm-cov (with cargo-nextest
-when it is installed, which also times each test): failing tests, the coverage gate (branches on
-a nightly toolchain, code regions on stable) and CRAP. `mutation` runs `cargo mutants --in-diff`
-on the changed lines, and `rust-dependencies` runs cargo-deny (advisories, yanked crates, git and
-unknown registry sources, duplicate versions; the project's own `deny.toml` wins) and
-cargo-machete (`dependencies/unused-dependency`). These cargo tools are not bundled; a missing one
-is a tool error that names its install command.
-Exceptions name a finding as printed, `{ "rule": "clippy/unwrap_used", "paths": ["src/cli.rs"],
-"reason": "..." }` or `cargo-deny/<code>`, or a shared rule. Details, and the lint list with a reason
-for each: [rust-preset.md](rust-preset.md).
+folder; a `rust-toolchain.toml` picks the version) and installs nothing. One analyzer, `rust`, runs
+`cargo fmt --check` with the project's `rustfmt.toml` (`rustfmt/format`), then one `cargo clippy
+--all-targets` build whose compile errors are `build/compile-error` findings, whose compiler
+warnings are `rustc/<lint>` and whose lints are `clippy/<lint>`: `clippy::all` and
+`clippy::pedantic` minus the lints that [the Rust preset](rust-preset.md#pedantic-lints-turned-off)
+lists as off, plus the restriction lints that pick one way (`unwrap_used` and `expect_used` outside
+tests, `let_underscore_must_use`, `dbg_macro`, `todo`, `print_stdout` and `print_stderr` outside
+entry points, `mem_forget`, `allow_attributes_without_reason`). The shared file, line and folder
+limits apply; lines of `#[cfg(test)]` modules and `#[test]` functions do not count toward a file's
+300 production lines. A second analyzer, `rust-tests`, runs the tests once under cargo-llvm-cov
+(with cargo-nextest when it is installed, which also times each test): failing tests, the coverage
+gate (branches on a nightly toolchain, code regions on stable) and CRAP. `mutation` runs `cargo
+mutants --in-diff` on the changed lines, and `rust-dependencies` runs cargo-deny (advisories, yanked
+crates, git and unknown registry sources, duplicate versions; the project's own `deny.toml` wins)
+and cargo-machete (`dependencies/unused-dependency`). These cargo tools are not bundled; a missing
+one is a tool error that names its install command. Exceptions name a finding as printed, `{ "rule":
+"clippy/unwrap_used", "paths": ["src/cli.rs"], "reason": "..." }` or `cargo-deny/<code>`, or a
+shared rule. Details, and the lint list with a reason for each: [rust-preset.md](rust-preset.md).
 
 ## JavaScript preset
 

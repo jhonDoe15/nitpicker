@@ -16,7 +16,13 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
   unreadable_literal: 'only restates how a number literal is grouped with underscores',
   too_many_lines:
     "function size is nitpicker's own function-lines-limit, so clippy's longer limit would only repeat it",
+  assert_is_empty:
+    'its rewrite compares with `[] as [T; 0]`, which is harder to read than `is_empty()` and can name a type that is out of scope',
+  must_use_candidate:
+    'asks for an attribute on every small public getter; a dropped result of one is already dead code to the reader',
 };
+
+export const TOO_NEW_TO_NAME: readonly string[] = ['assert_is_empty'];
 
 export const RESTRICTION_ON: Readonly<Record<string, string>> = {
   let_underscore_must_use:
@@ -54,7 +60,9 @@ function flagName(lint: string): string {
 export function clippyLintFlags(): string[] {
   return [
     ...CLIPPY_GROUPS.flatMap((group) => ['-W', flagName(group)]),
-    ...Object.keys(PEDANTIC_OFF).flatMap((lint) => ['-A', flagName(lint)]),
+    ...Object.keys(PEDANTIC_OFF)
+      .filter((lint) => !TOO_NEW_TO_NAME.includes(lint))
+      .flatMap((lint) => ['-A', flagName(lint)]),
     ...Object.keys(RESTRICTION_ON).flatMap((lint) => ['-W', flagName(lint)]),
     ...Object.keys(RUSTC_ON).flatMap((lint) => ['--force-warn', lint]),
   ];
@@ -80,7 +88,7 @@ type Lint = { readonly name: string; readonly group: string };
 const LINT_LINE = /^\s*clippy::([a-z0-9-]+)\s+(?:allow|warn|deny)\s/u;
 const GROUP_LINE = /^\s*clippy::([a-z]+)\s+(clippy::.+)$/u;
 const VERSION = /^clippy (\S+)/u;
-const COMBINED_GROUP = 'all';
+const COMBINED_GROUPS: readonly string[] = ['all', 'default'];
 const RUN_TIMEOUT_MS = 120_000;
 
 function snakeCase(name: string): string {
@@ -91,7 +99,7 @@ function groupsOf(lines: readonly string[]): Map<string, string> {
   const groups = new Map<string, string>();
   for (const line of lines) {
     const [, group = '', members = ''] = GROUP_LINE.exec(line) ?? [];
-    if (group === '' || group === COMBINED_GROUP) {
+    if (group === '' || COMBINED_GROUPS.includes(group)) {
       continue;
     }
     for (const member of members.split(',')) {

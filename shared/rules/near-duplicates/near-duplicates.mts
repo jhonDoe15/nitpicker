@@ -3,6 +3,7 @@ import type { ProveLogic, SkippedPair } from '../../near-duplicates/engine.mts';
 import { wholeMatchCheck } from '../../near-duplicates/whole-match.mts';
 import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { RULE_IDS } from '../../policy.mts';
+import { skippedPairFindings } from '../crashes/skipped-pairs.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { copyGroups, type CopyCheck } from './groups/copy-groups.mts';
 import { groupFinding } from './report/group-finding.mts';
@@ -54,6 +55,7 @@ export type NearDuplicateSearch = {
   readonly proveLogic?: ProveLogic | undefined;
   readonly withoutEngine?: 'notice' | 'javascript';
   readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
+  readonly onSkipped?: (skipped: SkippedPair) => void;
 };
 
 type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
@@ -86,7 +88,13 @@ function allMatches(units: readonly FactUnit[], options: MatchOptions): NearMatc
     proveLogic: options.proveLogic,
     withoutEngine: options.withoutEngine ?? 'javascript',
   });
-  warnOfSkipped(failed);
+  if (options.onSkipped === undefined) {
+    warnOfSkipped(failed);
+  } else {
+    for (const skipped of failed) {
+      options.onSkipped(skipped);
+    }
+  }
   return findings.map((finding) => ({ finding, pair: sides(finding, byId) }));
 }
 
@@ -120,7 +128,8 @@ export function nearDuplicateFindings(
   search: NearDuplicateSearch = {},
 ): Finding[] {
   const options = { ...search, isExcepted };
-  const matches = allMatches(units, options);
+  const skipped: SkippedPair[] = [];
+  const matches = allMatches(units, { ...options, onSkipped: (pair) => skipped.push(pair) });
   const reported = matches.filter((match) => isReported(match, options));
   const wholeCopy = wholeCopyCheck(units);
   const isWholeCopy = (first: string, other: string) => wholeCopy(first, other) !== undefined;
@@ -131,5 +140,6 @@ export function nearDuplicateFindings(
   return [
     ...versionModuleFindings(versionCopies(matches, options), analyzerName),
     ...groups.map((group) => groupFinding(group, analyzerName)),
+    ...skippedPairFindings(skipped, { analyzerName, isExcepted }),
   ];
 }

@@ -48,6 +48,26 @@ describe('clippy', () => {
     expect(checkoutOf('/tmp/first')).toEqual(checkoutOf('/tmp/first'));
   });
 
+  it('leaves out a lint that is off but too new to name to every clippy', () => {
+    const lint = (code: string) =>
+      compilerMessage({
+        level: 'warning',
+        code,
+        text: code,
+        spans: [{ file: 'src/lib.rs', line: 1 }],
+      });
+    const { context, calls } = replyingContext('/work', {
+      status: 0,
+      stdout: [lint('clippy::assert_is_empty'), lint('clippy::todo')].join('\n'),
+      stderr: '',
+    });
+
+    expect(
+      clippy(context, { workspaceRoot: '/work', packages: [] }).map(({ rule }) => rule),
+    ).toEqual(['todo']);
+    expect(calls.flat()).not.toContain('clippy::assert_is_empty');
+  });
+
   it('fails a build that cargo could not start', () => {
     expect(() =>
       built('/work', { status: null, stdout: '', stderr: '', error: { code: 'ENOENT' } }),

@@ -52,6 +52,7 @@ export type PreparedTask = {
   readonly ownProcessMegabytes: number;
   readonly configuredTimeout: boolean;
   readonly reportedTools: readonly string[];
+  readonly projectRoot: string;
   readonly acceptedExitCodes: readonly number[];
   readonly invocation: Invocation;
   readonly checkpoint?: TaskCheckpoint | undefined;
@@ -164,6 +165,7 @@ function createTask(
     memoryMegabytes: memory.total,
     ownProcessMegabytes: memory.ownProcess,
     reportedTools: [...(analyzer.reportedTools ?? []), ...carried.map(({ name }) => name)],
+    projectRoot: context.projectRoot,
     invocation,
     ...(carried.length === 0 ? {} : { carried }),
   };
