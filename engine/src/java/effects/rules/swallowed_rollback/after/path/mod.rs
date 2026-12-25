@@ -77,7 +77,11 @@ impl<'a> Paths<'a> {
                 let fine = (named(&["requireNonNull"]) && matches!(value, Value::Object | Value::Caught))
                     || (named(&["ifPresent"]) && value == Value::Empty);
                 let shown = || match effects.holds(at) {
-                    true => effects.hands_over(self.program, flow, at) || by_helper(),
+                    true => {
+                        self.calls.unknown_function(flow, at)
+                            || effects.hands_over(self.program, flow, at)
+                            || by_helper()
+                    }
                     false => effects.show_at(self.program, flow, at) || by_helper(),
                 };
                 if sure || (!fine && shown()) { Outcome::Throws } else { Outcome::Passes }

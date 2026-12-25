@@ -42,7 +42,8 @@ pub struct Calls<'a> {
     program: &'a Program,
     bodies: Rc<Bodies<'a>>,
     known: RefCell<HashMap<(usize, usize), Outcome>>,
-    ran: RefCell<HashMap<usize, Outcome>>,
+    /// What a method does, by its id and how far down it is called.
+    ran: RefCell<HashMap<(usize, usize), Outcome>>,
     returning: RefCell<HashMap<usize, Rc<Vec<bool>>>>,
 }
 
@@ -84,7 +85,7 @@ impl<'a> Calls<'a> {
 
     fn outcome_within(&self, flow: &MethodFlow, at: usize, depth: usize) -> Outcome {
         let Some(call) = flow.call(at) else { return Outcome::Passes };
-        if let Some(known) = self.known.borrow().get(&(flow.id, at)) {
+        if let Some(known) = self.known.borrow().get(&(flow.id, at)).filter(|_| depth == 0) {
             return *known;
         }
         let found = match self.library(call) {
@@ -111,17 +112,19 @@ impl<'a> Calls<'a> {
         here.any(|made| made.bodies.iter().any(throwing) || made.reference.as_ref().is_some_and(referred))
     }
 
+    /// Whether the call runs a function object and the code does not show which.
+    pub fn unknown_function(&self, flow: &MethodFlow, at: usize) -> bool {
+        (self.bodies.of(flow, at).functions || flow.call(at).is_some_and(|call| targets::is_function(call)))
+            && self.bodies.functions_run(flow, at).is_none()
+    }
+
     /// The methods of the project that the call can run, and whether each is a function object. `None` when the code
     /// does not show what runs.
     pub fn runs(&self, flow: &MethodFlow, at: usize) -> Option<Vec<(Rc<MethodFlow>, bool)>> {
         let found = self.bodies.of(flow, at);
         let mut runs: Vec<_> = found.bodies.iter().map(|body| (body.clone(), false)).collect();
         if found.functions || flow.call(at).is_some_and(|call| targets::is_function(call)) {
-            let functions = self.bodies.functions_run(flow, at);
-            if functions.is_none() && runs.is_empty() {
-                return None;
-            }
-            runs.extend(functions.into_iter().flatten().map(|body| (body, true)));
+            runs.extend(self.bodies.functions_run(flow, at)?.iter().map(|body| (body.clone(), true)));
         }
         (!found.missing).then_some(runs)
     }
@@ -138,24 +141,20 @@ impl<'a> Calls<'a> {
         if depth >= DEPTH {
             return Outcome::Passes;
         }
-        if let Some(known) = self.ran.borrow().get(&flow.id) {
+        if let Some(known) = self.ran.borrow().get(&(flow.id, depth)) {
             return *known;
         }
-        self.ran.borrow_mut().insert(flow.id, Outcome::Passes);
         let inner: Vec<Outcome> = (0..flow.len()).map(|at| self.outcome_within(flow, at, depth + 1)).collect();
         let found = if inner.contains(&Outcome::RollsBack) {
             Outcome::RollsBack
         } else if !going_on(flow, &inner)[0] {
             Outcome::Throws
-        } else if throws(flow.def()) {
+        } else if throws(flow.def()) || (0..flow.len()).any(|at| self.unknown_function(flow, at)) {
             Outcome::Checks
         } else {
             Outcome::Passes
         };
-        match depth {
-            0 => self.ran.borrow_mut().insert(flow.id, found),
-            _ => self.ran.borrow_mut().remove(&flow.id),
-        };
+        self.ran.borrow_mut().insert((flow.id, depth), found);
         found
     }
 

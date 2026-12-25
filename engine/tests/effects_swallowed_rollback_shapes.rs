@@ -152,6 +152,10 @@ shapes!(thrown_behind_an_interface_or_a_function, "Behind", 0:
 );
 shapes!(thrown_by_a_subclass, "Behind.Steps", 0: step);
 shapes!(not_thrown_behind_an_interface_or_a_function, "Behind", 1: only_one_is_quiet or_answer);
+shapes!(function_not_shown, "Functions", 0:
+    or_library or_either function_of_a_field function_of_a_field_in_a_helper
+);
+shapes!(function_shown, "Functions", 1: or_logged or_handed_on joined_function);
 shapes!(kept_and_not_thrown, "Kept", 1:
     notes_only_read each_logged future_with_another_answer created_or_read helper_that_checks_its_text
     helper_that_writes_a_report
@@ -199,4 +203,30 @@ fn the_primary_manager_is_the_usual_one_whatever_its_name() {
 #[test]
 fn a_manager_that_does_not_mark_for_a_joined_call_is_left_out() {
     assert_eq!(with_managers("lenient"), BTreeSet::new());
+}
+
+/// Functions that each call a function the code does not show: a rule that took every function of the kind for each
+/// of these calls would not finish.
+#[test]
+fn many_functions_that_call_others_do_not_multiply() {
+    let root = &built().root;
+    let functions: String =
+        (0..150).map(|at| format!("    Function<String, String> f{at} = s -> next.apply(s);\n")).collect();
+    let source = format!(
+        "package many;\n\nimport java.util.function.Function;\n\n@org.springframework.stereotype.Service\n\
+         public class Many {{\n    shop.Catalog catalog;\n    Function<String, String> next;\n{functions}\n    \
+         @org.springframework.transaction.annotation.Transactional\n    public void check(shop.Item item) {{\n        \
+         try {{\n            catalog.check(item);\n        }} catch (shop.InvalidItem e) {{\n            \
+         next.apply(\"failed\");\n        }}\n    }}\n}}\n"
+    );
+    let (file, classes) = (root.join("Many.java"), root.join("many"));
+    std::fs::write(&file, source).expect("source");
+    let mut javac = Command::new("javac");
+    javac.args(["-g", "-proc:none", "-cp"]).arg(root.join("stubs")).arg("-d").arg(&classes).arg(&file);
+    run(javac.args(sources("cases/shop")).args(sources("cases/notes")));
+    let (done, finished) = std::sync::mpsc::channel();
+    let stubs = root.join("stubs");
+    std::thread::spawn(move || done.send(findings(&built().root, "many", "many-functions", &stubs)));
+    let rows = finished.recv_timeout(std::time::Duration::from_secs(60)).expect("finished in a minute");
+    assert_eq!(methods(&rows), BTreeSet::new());
 }

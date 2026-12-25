@@ -52,7 +52,7 @@ fn marked(mut exc: Exc, label: String) -> Exc {
 
 impl<'a> Sources<'a> {
     pub fn new(facts: Rc<Facts<'a>>) -> Sources<'a> {
-        Sources { rows: Rows::new(facts.program), facts, known: RefCell::default() }
+        Sources { rows: Rows::new(facts.program, facts.callers.clone()), facts, known: RefCell::default() }
     }
 
     /// The failures of the call itself, or `None` when the call is to be followed into its method.

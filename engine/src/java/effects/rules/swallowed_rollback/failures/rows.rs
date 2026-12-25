@@ -88,12 +88,12 @@ pub struct Given {
 
 pub struct Rows<'a> {
     program: &'a Program,
-    pub callers: Callers<'a>,
+    pub callers: Rc<Callers<'a>>,
 }
 
 impl<'a> Rows<'a> {
-    pub fn new(program: &'a Program) -> Rows<'a> {
-        Rows { program, callers: Callers::new(program) }
+    pub fn new(program: &'a Program, callers: Rc<Callers<'a>>) -> Rows<'a> {
+        Rows { program, callers }
     }
 
     /// The class of the row when the value is one the code made, without an id of its own.

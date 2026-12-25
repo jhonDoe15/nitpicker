@@ -1,5 +1,6 @@
 //! What the parts of the rule ask about the same call sites and methods again and again, worked out once.
 use super::constants::Fixed;
+use super::failures::callers::Callers;
 use super::tx::attributes::{self, Proxy};
 use super::tx::library::Library;
 use super::tx::managers::{Manager, Managers};
@@ -45,6 +46,7 @@ pub struct Facts<'a> {
     proxies: Memo<Method, Proxy>,
     live: Memo<(usize, Fixed), Rc<Vec<bool>>>,
     apart: Memo<usize, bool>,
+    pub callers: Rc<Callers<'a>>,
     pub bodies: Rc<Bodies<'a>>,
 }
 
@@ -53,10 +55,11 @@ impl<'a> Facts<'a> {
         let managers = Rc::new(Managers::of(program));
         let templates = Templates::new(program, managers.clone());
         let library = Library::of(&program.index);
+        let callers = Rc::new(Callers::new(program));
         let (sites, proxies) = (RefCell::default(), RefCell::default());
         let (live, apart) = (RefCell::default(), RefCell::default());
-        let bodies = Rc::new(Bodies::new(program));
-        Facts { program, managers, templates, library, sites, proxies, live, apart, bodies }
+        let bodies = Rc::new(Bodies::new(program, callers.clone()));
+        Facts { program, managers, templates, library, sites, proxies, live, apart, callers, bodies }
     }
 
     /// What the proxy of an object of the class does when the method is called.

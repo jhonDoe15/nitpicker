@@ -86,6 +86,7 @@ impl Paths<'_> {
             && !flow.calls_one_of(at, ASKS)
             && flow.call(at).is_some_and(|call| !self.program.index.is_project(&call.owner))
             && self.helpers(flow, at).is_empty()
+            || self.calls.unknown_function(flow, at)
     }
 
     /// Whether a test of the method, or of one it calls, throws on one side and shows one of the changes.

@@ -1,11 +1,13 @@
 //! What a call can run: the methods of the project behind it, and the function objects it is handed.
+use super::super::failures::callers::Callers;
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC};
+use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::Annotated;
 use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_INTERFACE};
 use crate::java::effects::flow::functions::Function;
-use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{Program, is_abstract};
 use std::cell::RefCell;
@@ -23,6 +25,11 @@ const RUNS: &[&str] = &["java/util/", "java/lang/Iterable", "kotlin/collections/
 /// The function interfaces of libraries that code calls itself.
 const FUNCTIONS: &[&str] =
     &["java/util/function/", "java/lang/Runnable", "java/util/concurrent/Callable", "kotlin/jvm/functions/"];
+
+/// Methods of them that make another function and run none.
+const JOINS: &[&str] = &["andThen", "compose", "identity", "negate", "and", "or", "not", "isEqual", "<init>"];
+/// Through how many callers a function object that is handed on is followed.
+const HANDED: usize = 3;
 
 /// A function object: the method it runs, and the method a reference to another object's names.
 #[derive(Clone)]
@@ -101,15 +108,20 @@ pub struct Found {
 /// What each call finds, by whether its class can be replaced.
 type Known = RefCell<HashMap<(bool, Arc<Member>), Rc<Found>>>;
 
+/// The bodies of the function objects each call runs, by its method and node.
+type Run = RefCell<HashMap<(usize, usize), Option<Rc<Vec<Rc<MethodFlow>>>>>>;
+
 /// Finds those bodies, each method once.
 pub struct Bodies<'a> {
     program: &'a Program,
+    callers: Rc<Callers<'a>>,
     known: Known,
+    run: Run,
 }
 
 impl<'a> Bodies<'a> {
-    pub fn new(program: &'a Program) -> Bodies<'a> {
-        Bodies { program, known: RefCell::default() }
+    pub fn new(program: &'a Program, callers: Rc<Callers<'a>>) -> Bodies<'a> {
+        Bodies { program, callers, known: RefCell::default(), run: RefCell::default() }
     }
 
     pub fn of(&self, flow: &MethodFlow, at: usize) -> Rc<Found> {
@@ -176,40 +188,65 @@ impl<'a> Bodies<'a> {
         made.filter(|made| self.program.index.is_subtype(&made.interface, &call.owner))
     }
 
-    /// The bodies of the function objects that the call can run: those that callers hand to the parameter it is made
-    /// on, the one the method makes itself, else all of the kind. `None` when nothing shows which function it is.
-    pub fn functions_run(&self, flow: &MethodFlow, at: usize) -> Option<Vec<Rc<MethodFlow>>> {
-        let call = flow.call(at)?;
-        let receiver = Origins::new(flow).identity(flow.receiver(at));
-        let handed = |made: &Function| {
-            let maker = self.program.flow(&made.class, made.method);
-            let uses = self.program.lambdas(&maker);
-            let used = uses.iter().find(|used| used.index == made.index);
-            used.is_some_and(|used| {
-                let taker = used.consumer.and_then(|at| maker.call(at));
-                taker.is_some_and(|taker| taker.name == flow.def().name && taker.desc == flow.def().desc)
-                    && receiver.parameters.contains(flow.parameter_slot(used.argument))
-            })
-        };
-        let own = |made: &Function| {
-            made.class.class.name == flow.owner.class.name
-                && *made.class.method(made.method).name == *flow.def().name
-                && made.class.method(made.method).desc == flow.def().desc
-                && receiver.terminals.contains(made.index as u32)
-        };
-        let all: Vec<&Function> = self.functions(call).collect();
-        let mut chosen: Vec<&Function> = all.iter().copied().filter(|made| handed(made) || own(made)).collect();
-        if chosen.is_empty() && receiver.parameters.is_empty() {
-            chosen = all;
+    /// The bodies of the function objects that the call can run: those its own method makes and those the callers hand
+    /// over. `None` when the code does not show all of them, or one has no body in the project.
+    pub fn functions_run(&self, flow: &MethodFlow, at: usize) -> Option<Rc<Vec<Rc<MethodFlow>>>> {
+        if let Some(known) = self.run.borrow().get(&(flow.id, at)) {
+            return known.clone();
         }
-        let bodies = chosen.iter().flat_map(|made| self.named(false, &made.runs).bodies.clone()).collect();
-        (!chosen.is_empty()).then_some(bodies)
+        let call = flow.call(at)?;
+        let mut bodies = Vec::new();
+        let shown = self.made(flow, flow.receiver(at), &call.name, HANDED, &mut bodies);
+        let found = (shown && !bodies.is_empty()).then(|| Rc::new(bodies));
+        self.run.borrow_mut().insert((flow.id, at), found.clone());
+        found
+    }
+
+    /// Adds the bodies of the function objects the value can be. `false` when it can be one that is not shown.
+    fn made(
+        &self,
+        flow: &MethodFlow,
+        value: Option<Sources<'_>>,
+        name: &str,
+        depth: usize,
+        found: &mut Vec<Rc<MethodFlow>>,
+    ) -> bool {
+        let identity = Origins::new(flow).identity(value);
+        let uses = self.program.lambdas(flow);
+        for node in identity.terminals.items() {
+            let Some(made) = uses.iter().find(|made| made.index as u32 == *node) else { return false };
+            let bodies: Vec<Rc<MethodFlow>> = match &made.reference {
+                Some(target) => self.named(false, target).bodies.clone(),
+                None if flow.dynamic(made.index).is_some() => made.bodies.clone(),
+                None => made.bodies.iter().filter(|body| *body.def().name == *name).cloned().collect(),
+            };
+            if bodies.is_empty() {
+                return false;
+            }
+            for body in bodies {
+                if !found.iter().any(|known| known.id == body.id) {
+                    found.push(body);
+                }
+            }
+        }
+        identity.parameters.items().iter().all(|slot| {
+            let count = descriptor::argument_count(&flow.def().desc);
+            let position = (0..count).find(|position| flow.parameter_slot(*position) == *slot);
+            let Some(position) = position.filter(|_| depth > 0) else { return false };
+            let mut callers = self.callers.of(flow).peekable();
+            callers.peek().is_some()
+                && callers.all(|(caller, at)| {
+                    let offset = usize::from(!caller.is(*at, INVOKESTATIC));
+                    let handed = caller.operands(*at).get(offset + position).copied();
+                    self.made(caller, handed, name, depth - 1, found)
+                })
+        })
     }
 }
 
-/// Whether the call is to the method of a function interface of a library.
+/// Whether the call runs the function that is an object of a library's interface.
 pub fn is_function(call: &Member) -> bool {
-    FUNCTIONS.iter().any(|one| call.owner.starts_with(one))
+    FUNCTIONS.iter().any(|one| call.owner.starts_with(one)) && !JOINS.contains(&&*call.name)
 }
 
 /// Whether the receiver is a bean asked of the context of another object, which can have a manager of its own.
