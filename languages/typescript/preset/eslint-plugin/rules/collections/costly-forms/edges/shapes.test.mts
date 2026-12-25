@@ -212,3 +212,19 @@ tester.run('no-costly-collection-form: lodash behind a namespace or an alias', r
     },
   ],
 });
+
+tester.run('no-costly-collection-form: positions and spread constants', rule, {
+  valid: [],
+  invalid: [
+    {
+      name: 'a position compared with a number that is not the second parameter',
+      code: `function f(rows: R[], users: U[]) { const at = 3; return rows.map((r) => users.findIndex((u) => u.id === r.id) !== at); }`,
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'the values of an object that spreads another',
+      code: `const ALL = { ...base, a: { id: 1 } }; function f(rows: R[]) { return rows.map((r) => Object.values(ALL).find((s) => s.id === r.id)); }`,
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+  ],
+});

@@ -62,31 +62,35 @@ function isObjectRead(call: TSESTree.Node): boolean {
   );
 }
 
+function holderOf(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
+  return (
+    parent?.type === AST_NODE_TYPES.ObjectExpression ||
+    (parent?.type === AST_NODE_TYPES.Property && parent.value === outer)
+  );
+}
+
 function containerOf(node: TSESTree.Node): TSESTree.Node | undefined {
   const outer = outerOf(node);
   const { parent } = outer;
   if (parent?.type === AST_NODE_TYPES.ArrayExpression) {
     return isHookDependency(parent) ? undefined : parent;
   }
-  if (parent?.type === AST_NODE_TYPES.ObjectExpression) {
-    return parent;
-  }
-  return parent?.type === AST_NODE_TYPES.Property && parent.value === outer ? parent : undefined;
+  return holderOf(parent, outer) ? parent : undefined;
+}
+
+function isArgument(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
+  const called =
+    parent?.type === AST_NODE_TYPES.CallExpression || parent?.type === AST_NODE_TYPES.NewExpression;
+  return called && parent.callee !== outer && !isObjectRead(parent);
 }
 
 function isHandedOver(node: TSESTree.Node): boolean {
   const outer = outerOf(node);
   const { parent } = outer;
-  if (
-    parent?.type === AST_NODE_TYPES.CallExpression ||
-    parent?.type === AST_NODE_TYPES.NewExpression
-  ) {
-    return parent.callee !== outer && !isObjectRead(parent);
-  }
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
     return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
   }
-  return parent?.type === AST_NODE_TYPES.AssignmentExpression;
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression || isArgument(parent, outer);
 }
 
 function handsOver(node: TSESTree.Node): boolean {

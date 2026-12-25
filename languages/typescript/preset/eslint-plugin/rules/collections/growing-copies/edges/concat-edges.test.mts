@@ -96,3 +96,8 @@ tester.run('no-accumulator-concat: a join that keeps nothing', rule, {
   ],
   invalid: [],
 });
+
+tester.run('no-accumulator-concat: a fold over a written out list', rule, {
+  valid: [`const all = ['a', 'b'].reduce((acc, x) => acc.concat(x), []);`],
+  invalid: [],
+});
