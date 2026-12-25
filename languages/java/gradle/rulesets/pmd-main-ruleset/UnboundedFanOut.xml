@@ -125,17 +125,18 @@ let $clientTypes := function($r) {
                         /(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])/*[1]
       return ($root/self::VariableAccess, $root/self::FieldAccess[*[1][self::ThisExpression]], $given, $counted)
     },
-    $numbers := function($n) {
-      ($n/self::NumericLiteral/@ValueAsInt,
-       for $a in $n/self::InfixExpression[@Operator = '*']/*[1]/self::NumericLiteral/@ValueAsInt,
-           $b in $n/self::InfixExpression[@Operator = '*']/*[2]/self::NumericLiteral/@ValueAsInt
-       return $a * $b,
-       for $name in $n[self::VariableAccess or self::FieldAccess]/@Name
-       return $n/ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $name]/*[2]
-                /self::NumericLiteral/@ValueAsInt)
+    $inits := function($n) {
+      for $name in $n[self::VariableAccess or self::FieldAccess]/@Name
+      return $n/ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $name]/*[2]
+    },
+    $within := function($value, $most) {
+      exists($value/self::NumericLiteral[@ValueAsInt > 1 and @ValueAsInt <= $most])
     },
     $allows := function($limit, $most) {
-      not($mentionsSize($limit)) and (every $number in $numbers($limit) satisfies $number > 1 and $number <= $most)
+      not($mentionsSize($limit))
+      and ($within($limit, $most)
+           or exists($limit[self::VariableAccess or self::FieldAccess or self::MethodCall][not(@Name = 'MAX_VALUE')])
+              and (every $init in $inits($limit) satisfies exists($init/self::MethodCall) or $within($init, $most)))
     },
     $measures := function($n, $name) {
       exists($n/(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])
@@ -155,14 +156,23 @@ let $clientTypes := function($r) {
       exists($then/(self::ThrowStatement | self::ReturnStatement
                     | self::Block/*[last()][self::ThrowStatement or self::ReturnStatement]))
     },
+    $growth := '^(add|put|offer|push|insert|compute|merge)',
+    $writes := function($n, $name) {
+      exists($n/self::AssignmentExpression[*[1]/@Name = $name])
+      or exists($n/self::VariableId[@Name = $name])
+      or exists($n/(self::MethodCall | self::MethodReference)[matches(@MethodName, $growth)]
+                 [*[1][self::VariableAccess or self::FieldAccess]/@Name = $name])
+      or exists($n/self::MethodCall[@MethodName = 'addAll']/ArgumentList[@Size > 1]/*[1][@Name = $name])
+    },
+    $writtenAfter := function($if, $name) {
+      some $n in $if/ancestor-or-self::*[ancestor::MethodDeclaration or ancestor::ConstructorDeclaration]
+                    /following-sibling::*/descendant-or-self::*
+      satisfies $writes($n, $name)
+    },
     $checked := function($anchor, $source) {
       some $name in $listedIn($source)/@Name satisfies
         (some $if in $anchor/ancestor-or-self::*[parent::Block]/preceding-sibling::IfStatement
-         satisfies $exits($if/*[2]) and $limits($if/*[1], $name)
-           and empty($if/following-sibling::*/descendant-or-self::AssignmentExpression[*[1]/@Name = $name])
-           and empty($if/following-sibling::*/descendant-or-self::MethodCall
-                       [@MethodName = ('add', 'addAll', 'addFirst', 'addLast', 'offer', 'push', 'put', 'putAll')]
-                       [*[1][self::VariableAccess or self::FieldAccess]/@Name = $name]))
+         satisfies $exits($if/*[2]) and $limits($if/*[1], $name) and not($writtenAfter($if, $name)))
     },
     $mappers := ('map', 'flatMap', 'forEach', 'forEachOrdered', 'mapToObj', 'mapToInt', 'mapToLong', 'peek'),
     $isScope := function($n) {

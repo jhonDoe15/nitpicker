@@ -10,7 +10,7 @@ const HEAD = [
   'import asyncio',
   'import httpx',
   'import regions',
-  'from regions import FEW, FOUND, GROWN, MANY, REGIONS',
+  'from regions import CACHE, EMPTY, FEW, FOUND, GROWN, MANY, NAMED, REGIONS, TABLE',
   '',
 ].join('\n');
 const REGIONS = [
@@ -20,6 +20,17 @@ const REGIONS = [
   'FOUND = load()',
   'GROWN = ["eu"]',
   'GROWN.append(load())',
+  'EMPTY = []',
+  'TABLE = {"eu": 1}',
+  'TABLE[load()] = 2',
+  'CACHE = ["eu"]',
+  '',
+  'def fill():',
+  '    global CACHE',
+  '    CACHE = load()',
+  '',
+  'urls = ["eu"]',
+  'NAMED = {"eu": 1}',
 ].join('\n');
 
 function gather(before: string, list = 'urls', parameters = 'urls'): string {
@@ -44,9 +55,56 @@ const SILENT = [
   gather(stop('len(urls) > MOST'), 'urls', 'urls, MOST'),
   gather(stop('len(urls) > FEW')),
   gather(stop('len(urls) > 16'), 'list(urls)'),
+  gather(stop('len(urls) > 16'), 'range(len(urls))'),
+  gather('urls = load()\n' + stop('len(urls) > 16')),
+  gather(stop('len(self.urls) > 16'), 'self.urls', 'self'),
+  gather('', 'NAMED'),
 ];
 
+const afterCheck = (change: string, list = 'urls'): string =>
+  gather(`${stop(`len(${list}) > 16`)}\n${change}`, list, 'urls, self, more');
+
+const inLoop = (change: string): string =>
+  [
+    'async def load_all(client: httpx.AsyncClient, urls):',
+    '    if len(urls) > 16:',
+    '        return []',
+    '    while urls:',
+    '        await asyncio.gather(*(client.get(url) for url in urls))',
+    `        ${change}`,
+  ].join('\n');
+
 const REPORTED = [
+  afterCheck('self.urls = load()', 'self.urls'),
+  afterCheck('self.urls.extend(more)', 'self.urls'),
+  afterCheck('self = load()', 'self.urls'),
+  afterCheck('urls[len(urls):] = more'),
+  afterCheck('urls.setdefault(more, 1)'),
+  afterCheck('urls.appendleft(more)'),
+  afterCheck('list(map(urls.append, more))'),
+  inLoop('urls = load()'),
+  inLoop('urls.extend(load())'),
+  gather('', 'CACHE'),
+  gather('', 'TABLE'),
+  gather('', 'EMPTY'),
+  gather('', 'REGIONS', 'REGIONS'),
+  gather('REGIONS = load()', 'REGIONS'),
+  gather('REGIONS.extend(load())', 'REGIONS'),
+  gather('', 'NAMED.urls'),
+  gather('', 'settings.urls', 'settings'),
+  gather(stop('len(urls) > 10**6')),
+  gather(stop('len(urls) > 1 << 20')),
+  gather(stop('len(urls) > sys.maxsize')),
+  gather('MOST = 10 ** 6\n' + stop('len(urls) > MOST')),
+  [
+    'class Loader:',
+    '    MAX = 5000',
+    '',
+    '    async def load_all(self, client: httpx.AsyncClient, urls):',
+    '        if len(urls) > self.MAX:',
+    '            raise ValueError()',
+    '        return await asyncio.gather(*(client.get(url) for url in urls))',
+  ].join('\n'),
   gather('', 'pair', 'pair: tuple[str, ...]'),
   gather('', 'pair', 'pair: list[str]'),
   gather('pair = load()', 'pair', 'pair: tuple[str, str]'),

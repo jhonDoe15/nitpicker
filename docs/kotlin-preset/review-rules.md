@@ -568,10 +568,16 @@ Thread.currentThread(); t.interrupt()`) or hands the exception off through a lam
   size (`repeat(urls.size)`, `urls.indices`) stays a fan-out over the collection; a collection whose
   size was checked earlier in the function (an `if` over `size`, `length` or `count()` with `>`, `>=`
   or mirrored, alone or one side of `||`, that ends in `return`, `throw` or `error`, or a `require` or
-  `check` with `<`, `<=` or mirrored, alone or one side of `&&`), not assigned or grown after the
-  check, where a written limit (a number, a product, or a `val` of the same file holding a number) is
-  between 2 and 100 and a limit the rule cannot read counts; a top-level `val` or an `object` or
-  companion property of the project that holds a builder; and a task
+  `check` with `<`, `<=` or mirrored, alone or one side of `&&`), also when the loop runs over exactly
+  that size (`indices`, `0 until urls.size`, `repeat(urls.size)`). After the check the function must
+  not assign the name or an element of it, declare it again, or call a method on it whose name starts
+  with `add`, `put`, `offer`, `push`, `insert`, `compute`, `merge`, `plusAssign`, `set`, `apply` or
+  `also` (or pass such a method as a reference); an alias or a helper that fills it is not followed.
+  A written limit counts when it is a number from 2 to 100 (101 with `>=`), or a property of the
+  same file holding one. A limit the rule cannot read, such as a parameter, a call or a
+  configuration property, counts too. Arithmetic (`10 * 10`, `1 shl 20`), `MAX_VALUE` and a limit
+  read from another collection's size do not. So does a top-level `val`, or an `object` or companion
+  `val`, with an upper-case name (`MIRRORS`) that holds a builder without `*` spread; and a task
   awaited (`await`, `join`, `get`) before the next element. A task started per chunk of
   `chunked(n)` is reported, since the number of chunks grows with the collection. Limits:
   `limitedParallelism` caps the threads that run the tasks, not the suspended calls in flight, so

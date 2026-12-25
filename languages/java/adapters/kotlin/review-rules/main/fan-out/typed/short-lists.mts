@@ -25,21 +25,38 @@ const NOT_GROWING = new Set([
   'values',
   'withIndex',
 ]);
-const SIZE_OWNER = /([\p{L}_][\p{L}\p{N}_]*)\s*\??\.\s*(?:size|lastIndex|length|count\(\))/u;
+const COUNTED = /^(?:this\.)?([\p{L}_][\p{L}\p{N}_]*)\??\.(?:size|length|lastIndex|count\(\))$/u;
 const IDENTIFIER = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+const CONSTANT_NAME = /^_*[A-Z][A-Z0-9_]*$/u;
+const START = /^\d+$/u;
 const REPEAT = 'repeat';
+
+function countedOwner(text: string | undefined): string | undefined {
+  return COUNTED.exec(text?.trim() ?? '')?.[1];
+}
+
+function iteratedName({ root, links }: Collection): string | undefined {
+  const own = root === 'this' && links[0]?.arguments === undefined;
+  const rest = own ? links.slice(1) : links;
+  if (!rest.every(({ name }) => NOT_GROWING.has(name))) {
+    return undefined;
+  }
+  return own ? links[0]?.name : root;
+}
 
 function countedName(site: Frame): string | undefined {
   if (site.host === REPEAT) {
-    return SIZE_OWNER.exec(site.argument ?? '')?.[1];
+    return countedOwner(site.argument);
   }
   const collection: Collection | undefined = site.collection;
-  if (collection === undefined || !collection.links.every(({ name }) => NOT_GROWING.has(name))) {
+  if (collection === undefined) {
     return undefined;
   }
-  return collection.range === undefined
-    ? collection.root
-    : SIZE_OWNER.exec(collection.range.to)?.[1];
+  const { range } = collection;
+  if (range === undefined) {
+    return iteratedName(collection);
+  }
+  return START.test(range.from.trim()) ? countedOwner(range.to) : undefined;
 }
 
 function sizeChecked(site: Frame): boolean {
@@ -56,10 +73,16 @@ function hidden(view: SpringView, scopeId: number | undefined, name: string): bo
   );
 }
 
-type Declared = { var: boolean; delegated: boolean; initializer?: string | undefined };
+type Declared = {
+  var: boolean;
+  delegated: boolean;
+  initializer?: string | undefined;
+  spread?: true | undefined;
+};
 
 function isUnchanging(entry: Declared): boolean {
-  return !entry.var && !entry.delegated && BUILDERS.has(entry.initializer ?? '');
+  const fixed = !(entry.var || entry.delegated || entry.spread);
+  return fixed && BUILDERS.has(entry.initializer ?? '');
 }
 
 function topLevelList(project: ProjectIndex, view: SpringView, name: string): boolean {
@@ -104,11 +127,14 @@ function declaredList(project: ProjectIndex, view: SpringView, site: Frame): boo
   const member =
     first !== undefined &&
     first.arguments === undefined &&
+    CONSTANT_NAME.test(first.name) &&
     rest.every(({ name }) => NOT_GROWING.has(name)) &&
     objectList(project, view, { owner: root, name: first.name });
   return (
     member ||
-    (links.every(({ name }) => NOT_GROWING.has(name)) && topLevelList(project, view, root))
+    (CONSTANT_NAME.test(root) &&
+      links.every(({ name }) => NOT_GROWING.has(name)) &&
+      topLevelList(project, view, root))
   );
 }
 

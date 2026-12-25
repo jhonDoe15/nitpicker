@@ -1,3 +1,5 @@
+import type { TopLevelProperty } from '../../main/suspension/suspension-types.mts';
+
 export type NameRead = {
   name: string;
   member?: string | undefined;
@@ -115,6 +117,7 @@ export type PropertyFact = {
   literal?: true;
   var: boolean;
   computed?: true;
+  spread?: true;
   delegated: boolean;
   abstract?: true;
 };
@@ -234,9 +237,7 @@ export type SpringFile = {
   returnValues?: ReturnValue[] | undefined;
   nullTests?: NullTest[] | undefined;
   globals?: PropertyFact[] | undefined;
-  topLevelProperties?:
-    | { name: string; var: boolean; delegated: boolean; initializer?: string | undefined }[]
-    | undefined;
+  topLevelProperties?: TopLevelProperty[] | undefined;
   exceptionUses: ExceptionUse[];
   literals: { scope: number; name: string }[];
   nullReturns: { scope: number; line: number }[];

@@ -5,36 +5,26 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
+import nitpicker.kotlinpsi.facts.updates.SizedWrites;
 import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
-import org.jetbrains.kotlin.psi.KtConstantExpression;
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration;
-import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtForExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtParameter;
-import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPsiUtil;
 import org.jetbrains.kotlin.psi.KtReturnExpression;
 import org.jetbrains.kotlin.psi.KtThrowExpression;
 
 public final class SizeGuards {
-  private static final long MOST_AT_ONCE = 100;
-  private static final Pattern MEASURE =
-      Pattern.compile("(?:this\\.)?([\\p{L}_][\\p{L}\\p{N}_]*)\\??\\.(?:size|length|count\\(\\))");
-  private static final Pattern MEASURED = Pattern.compile("\\.(?:size|length)\\b|\\.count\\(");
   private static final Set<String> REQUIRING = Set.of("require", "check");
-  private static final Set<String> GROWING =
-      Set.of("add", "addAll", "addFirst", "addLast", "put", "putAll", "plusAssign", "offer", "push");
 
   private SizeGuards() {}
 
@@ -76,9 +66,9 @@ public final class SizeGuards {
     int end = statements.indexOf(site);
     List<String> names = new ArrayList<>();
     for (int index = 0; index < end; index++) {
-      List<KtExpression> later = statements.subList(index + 1, statements.size());
-      for (String name : guarded(statements.get(index))) {
-        if (later.stream().noneMatch(statement -> writes(statement, name))) {
+      KtExpression statement = statements.get(index);
+      for (String name : guarded(statement)) {
+        if (!SizedWrites.after(statement, name)) {
           names.add(name);
         }
       }
@@ -90,18 +80,28 @@ public final class SizeGuards {
     List<String> names = new ArrayList<>();
     if (statement instanceof KtIfExpression branch && leaves(branch.getThen())) {
       for (KtExpression condition : joined(branch.getCondition(), KtTokens.OROR)) {
-        addBounded(names, condition, true);
+        add(names, SizeLimits.rejected(condition));
       }
     } else if (statement instanceof KtCallExpression call
-        && call.getCalleeExpression() != null
-        && REQUIRING.contains(call.getCalleeExpression().getText())
+        && REQUIRING.contains(calledName(call))
         && !call.getValueArguments().isEmpty()) {
       KtExpression required = call.getValueArguments().get(0).getArgumentExpression();
       for (KtExpression condition : joined(required, KtTokens.ANDAND)) {
-        addBounded(names, condition, false);
+        add(names, SizeLimits.required(condition));
       }
     }
     return names;
+  }
+
+  private static void add(List<String> names, @Nullable String name) {
+    if (name != null) {
+      names.add(name);
+    }
+  }
+
+  private static String calledName(KtCallExpression call) {
+    KtExpression callee = call.getCalleeExpression();
+    return callee == null ? "" : callee.getText();
   }
 
   private static boolean leaves(@Nullable KtExpression body) {
@@ -112,9 +112,7 @@ public final class SizeGuards {
     }
     return last instanceof KtReturnExpression
         || last instanceof KtThrowExpression
-        || last instanceof KtCallExpression call
-            && call.getCalleeExpression() != null
-            && "error".equals(call.getCalleeExpression().getText());
+        || last instanceof KtCallExpression call && "error".equals(calledName(call));
   }
 
   private static List<KtExpression> joined(@Nullable KtExpression condition, Object token) {
@@ -125,87 +123,5 @@ public final class SizeGuards {
     return plain instanceof KtBinaryExpression binary && binary.getOperationToken() == token
         ? Operands.of(binary)
         : List.of(plain);
-  }
-
-  private static void addBounded(List<String> names, KtExpression condition, boolean rejects) {
-    if (!(condition instanceof KtBinaryExpression comparison)) {
-      return;
-    }
-    Object token = comparison.getOperationToken();
-    boolean greater = token == KtTokens.GT || token == KtTokens.GTEQ;
-    boolean less = token == KtTokens.LT || token == KtTokens.LTEQ;
-    if (!greater && !less) {
-      return;
-    }
-    boolean measuredLeft = greater == rejects;
-    KtExpression measured = measuredLeft ? comparison.getLeft() : comparison.getRight();
-    KtExpression limit = measuredLeft ? comparison.getRight() : comparison.getLeft();
-    if (measured == null || limit == null || MEASURED.matcher(limit.getText()).find()) {
-      return;
-    }
-    var owner = MEASURE.matcher(measured.getText());
-    boolean inclusive = token == (rejects ? KtTokens.GTEQ : KtTokens.LTEQ);
-    boolean strictRequirement = !rejects && !inclusive;
-    long most = MOST_AT_ONCE + ((rejects ? inclusive : strictRequirement) ? 1 : 0);
-    if (owner.matches() && numbers(limit).stream().allMatch(n -> n > 1 && n <= most)) {
-      names.add(owner.group(1));
-    }
-  }
-
-  private static List<Long> numbers(KtExpression limit) {
-    KtExpression plain = KtPsiUtil.safeDeparenthesize(limit);
-    Long written = valueOf(plain);
-    if (written != null) {
-      return List.of(written);
-    }
-    String name = plain.getText().substring(plain.getText().lastIndexOf('.') + 1);
-    return PsiTreeUtil.findChildrenOfType(plain.getContainingFile(), KtProperty.class).stream()
-        .filter(property -> name.equals(property.getName()) && property.getInitializer() != null)
-        .map(property -> valueOf(property.getInitializer()))
-        .filter(value -> value != null)
-        .toList();
-  }
-
-  private static @Nullable Long valueOf(KtExpression expression) {
-    if (expression instanceof KtConstantExpression constant) {
-      String text = constant.getText().replace("_", "").replace("L", "");
-      try {
-        return Long.decode(text);
-      } catch (NumberFormatException notWhole) {
-        return null;
-      }
-    }
-    if (expression instanceof KtBinaryExpression product
-        && product.getOperationToken() == KtTokens.MUL
-        && product.getLeft() != null
-        && product.getRight() != null) {
-      Long left = valueOf(product.getLeft());
-      Long right = valueOf(product.getRight());
-      return left == null || right == null ? null : left * right;
-    }
-    return null;
-  }
-
-  private static boolean writes(KtExpression statement, String name) {
-    List<KtExpression> inside =
-        new ArrayList<>(PsiTreeUtil.findChildrenOfType(statement, KtExpression.class));
-    inside.add(statement);
-    return inside.stream().anyMatch(expression -> isWrite(expression, name));
-  }
-
-  private static boolean isWrite(KtExpression expression, String name) {
-    if (expression instanceof KtBinaryExpression assignment) {
-      return KtTokens.ALL_ASSIGNMENTS.contains(assignment.getOperationToken())
-          && assignment.getLeft() != null
-          && name.equals(assignment.getLeft().getText());
-    }
-    if (expression instanceof KtProperty property) {
-      return name.equals(property.getName());
-    }
-    return expression instanceof KtDotQualifiedExpression dotted
-        && name.equals(dotted.getReceiverExpression().getText())
-        && dotted.getSelectorExpression() instanceof KtCallExpression call
-        && call.getCalleeExpression() != null
-        && GROWING.contains(call.getCalleeExpression().getText());
   }
 }
