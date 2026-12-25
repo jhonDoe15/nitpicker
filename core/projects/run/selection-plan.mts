@@ -25,6 +25,17 @@ export type PlannedSelection = {
   readonly outside: readonly string[];
 };
 
+export function warnOfBasePlan(
+  { basePlanProblem }: Comparison,
+  stderr: { write(text: string): unknown },
+): void {
+  if (basePlanProblem !== undefined) {
+    stderr.write(
+      `nitpicker: The base's project plan cannot be read (${basePlanProblem}); settings from the base's projects list are ignored.\n`,
+    );
+  }
+}
+
 export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison {
   if (cli.options.all) {
     return { changed: [] };
@@ -36,10 +47,14 @@ export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison 
     cli,
   });
   const changed: readonly string[] = changedFiles({ repositoryRoot, mergeBaseSha });
-  const { plan: basePlan } = planInputsChanged({ repositoryRoot, mergeBaseSha, changed })
+  const { plan: basePlan, problem: basePlanProblem } = planInputsChanged({
+    repositoryRoot,
+    mergeBaseSha,
+    changed,
+  })
     ? basePlanOf({ ...plan, mergeBaseSha })
-    : { plan };
-  return { base, mergeBaseSha, changed, basePlan };
+    : { plan, problem: undefined };
+  return { base, mergeBaseSha, changed, basePlan, basePlanProblem };
 }
 
 const impactOfLockfiles: (request: {

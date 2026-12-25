@@ -1,0 +1,22 @@
+{
+  "issue": 6150,
+  "language": "java",
+  "rules": ["NestedTernary"],
+  "expect": "Reports a ternary written inside another ternary.",
+  "cases": [
+    {
+      "name": "gson",
+      "kind": "sample",
+      "repo": "https://github.com/google/gson",
+      "commit": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+      "files": ["gson/src/main/java"]
+    },
+    {
+      "name": "commons-lang",
+      "kind": "sample",
+      "repo": "https://github.com/apache/commons-lang",
+      "commit": "9f8fbc028f3d2b85c851fd1f194331cbe2eb0bd2",
+      "files": ["src/main/java/org/apache/commons/lang3"]
+    }
+  ]
+}

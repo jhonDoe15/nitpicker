@@ -2,7 +2,7 @@
 #[cfg(test)]
 mod cases;
 mod lockfiles;
-mod ranges;
+pub(super) mod ranges;
 pub mod source;
 
 use std::path::{Component, Path, PathBuf};
