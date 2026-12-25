@@ -257,16 +257,13 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual((named, here), (items, [False, False, True, False]))
 
     def test_no_more_workers_than_files_that_are_left(self) -> None:
-        with (
-            linux_with_cores(4),
-            mock.patch(
-                "workers.forked.ProcessPoolExecutor", side_effect=OSError("read-only")
-            ) as pool,
-        ):
+        sharing = forked.Sharing("4", frozenset({0}))
+        refused = mock.patch(
+            "workers.forked.ProcessPoolExecutor", side_effect=OSError("read-only")
+        )
+        with linux_with_cores(4), refused as pool:
             for items in ("abc", "ab"):
-                forked.forked_map(
-                    checked_in, items, forked.Sharing("4", frozenset({0}))
-                )
+                forked.forked_map(checked_in, items, sharing)
         self.assertEqual([call.args for call in pool.call_args_list], [(2,)])
 
     def test_the_collector_runs_again_after_the_project_is_read(self) -> None:
