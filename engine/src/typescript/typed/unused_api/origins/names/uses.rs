@@ -1,18 +1,19 @@
 //! How a function or component is used: rendered, called, renamed, or handed on.
-use super::names::Place;
-use super::trace::{Followed, Trace};
+use super::Place;
+use crate::typescript::typed::unused_api::origins::trace::{Followed, Trace};
 use crate::typescript::typed::unused_api::syntax::{is_wrapper_call, text, unwrap_expression};
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
 use std::collections::HashSet;
+use std::rc::Rc;
 
 /// A use of a component or a function.
-pub(super) enum Use {
+pub(in super::super) enum Use {
     Tag(Place),
     Call(Place),
 }
 
-pub(super) fn holder_of(table: &NodeTable, function: u32) -> Option<u32> {
+pub(in super::super) fn holder_of(table: &NodeTable, function: u32) -> Option<u32> {
     if table.kind(function) == K::FUNCTION_DECLARATION {
         return Some(function);
     }
@@ -61,16 +62,25 @@ fn use_at(table: &NodeTable, node: u32) -> Option<Found> {
 impl Trace<'_, '_> {
     /// The uses of a function or class that a file declares at `holder`, also behind `memo`; none when it goes to code
     /// that is not followed.
-    pub(super) fn uses_of(&mut self, holder: Place) -> Followed<Vec<Use>> {
+    pub(in super::super) fn uses_of(&mut self, holder: &Place) -> Followed<Rc<Vec<Use>>> {
+        if let Some(known) = self.names.uses.get(holder) {
+            return Ok(known.clone());
+        }
+        let found = self.found_uses(holder)?.map(Rc::new);
+        self.names.uses.insert(holder.clone(), found.clone());
+        Ok(found)
+    }
+
+    fn found_uses(&mut self, holder: &Place) -> Followed<Vec<Use>> {
         let mut uses = Vec::new();
-        let (mut pending, mut seen) = (vec![holder], HashSet::new());
+        let (mut pending, mut seen) = (vec![holder.clone()], HashSet::new());
         while let Some(declaration) = pending.pop() {
             if !seen.insert(declaration.clone()) {
                 continue;
             }
             let table = self.analysis.table(&declaration.path)?;
             let name = table.child(declaration.node, "name").filter(|name| table.kind(*name) == K::IDENTIFIER);
-            let Some(found) = self.names.uses_of(self.analysis, &declaration, name)? else { return Ok(None) };
+            let Some(found) = self.names.places_of(self.analysis, &declaration, name)? else { return Ok(None) };
             for place in found {
                 let table = self.analysis.table(&place.path)?;
                 match use_at(&table, place.node) {

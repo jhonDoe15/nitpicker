@@ -1,14 +1,12 @@
 //! What an expression is made of, as far as its own file tells.
-use super::names::named_in;
-use crate::typescript::typed::unused_api::syntax::{
-    callee_name, is_function_expression, literal_key_name, text, unwrap_expression,
-};
-use crate::typescript::typed::unused_api::uses::{ASSIGNING, contains, function_around, is_function};
+use crate::typescript::typed::unused_api::syntax::{callee_name, is_function_expression, text, unwrap_expression};
+use crate::typescript::typed::unused_api::uses::{ASSIGNING, is_function};
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
 
 /// Methods that give back elements of the list they are called on.
-pub const KEEPING: [&str; 9] = ["at", "concat", "filter", "find", "flat", "pop", "reverse", "slice", "toReversed"];
+pub const KEEPING: [&str; 12] =
+    ["at", "concat", "filter", "find", "flat", "pop", "reverse", "shift", "slice", "sort", "toReversed", "toSorted"];
 /// Methods that call the function they are given with each value of the list.
 const EACH: [&str; 8] = ["every", "filter", "find", "findIndex", "flatMap", "forEach", "map", "some"];
 
@@ -18,8 +16,22 @@ pub enum Value {
     Nothing,
     /// An element, by its opening tag.
     Element(u32),
+    /// `<>...</>`, by its children.
+    Fragment(Vec<u32>),
+    /// The element at `element`, with more props and other children.
+    Cloned {
+        element: u32,
+        props: Option<u32>,
+        children: Vec<u32>,
+    },
+    /// An object that is written out.
+    Literal,
+    /// A list that is written out, by its entries.
+    List(Vec<u32>),
     /// It has the values of these expressions.
     Same(Vec<u32>),
+    /// The entries of this list.
+    Spread(u32),
     /// A name, whose declaration tells more.
     Named(u32),
     /// `object.name`.
@@ -47,7 +59,15 @@ fn called_value(table: &NodeTable, call: u32) -> Value {
     let name = callee_name(table, callee).unwrap_or_default();
     let first = arguments.first().copied();
     let given = |index: usize| arguments.get(index).filter(|given| is_function_expression(table, **given)).copied();
-    if name == "cloneElement" || (is_children_api(table, callee) && matches!(name.as_str(), "only" | "toArray")) {
+    if name == "cloneElement" {
+        let is_plain = arguments.iter().all(|argument| table.kind(*argument) != K::SPREAD_ELEMENT);
+        return first.filter(|_| is_plain).map_or(Value::Unknown, |element| Value::Cloned {
+            element,
+            props: arguments.get(1).copied(),
+            children: arguments.get(2..).unwrap_or_default().to_vec(),
+        });
+    }
+    if is_children_api(table, callee) && matches!(name.as_str(), "only" | "toArray") {
         return first.map_or(Value::Unknown, |first| Value::Same(vec![first]));
     }
     if is_children_api(table, callee) && name == "map" {
@@ -64,7 +84,7 @@ fn called_value(table: &NodeTable, call: u32) -> Value {
     }
     if table.kind(callee) == K::PROPERTY_ACCESS_EXPRESSION && KEEPING.contains(&name.as_str()) {
         let list = table.child(callee, "expression");
-        if matches!(name.as_str(), "at" | "find" | "pop") {
+        if matches!(name.as_str(), "at" | "find" | "pop" | "shift") {
             return list.map_or(Value::Unknown, Value::Entry);
         }
         let more = arguments.iter().copied().filter(|_| name == "concat");
@@ -77,32 +97,15 @@ fn is_data_file(table: &NodeTable, module: u32) -> bool {
     table.node_text(module).trim_end_matches(['\'', '"', '`']).ends_with(".json")
 }
 
-/// An object that is written out is no element itself, but the objects it spreads may be, and so may one that has the
-/// props of an element.
-fn literal_value(table: &NodeTable, object: u32) -> Value {
-    let mut spread = Vec::new();
-    for property in table.listed(object, "properties") {
-        if table.kind(property) == K::SPREAD_ASSIGNMENT {
-            spread.extend(table.child(property, "expression"));
-        } else if table.child(property, "name").and_then(|name| literal_key_name(table, name)).as_deref()
-            == Some("props")
-        {
-            return Value::Unknown;
-        }
-    }
-    Value::Same(spread)
-}
-
 pub fn value_of(table: &NodeTable, node: u32) -> Value {
     let child = |name: &str| table.child(node, name);
     match table.kind(node) {
         K::JSX_ELEMENT => child("openingElement").map_or(Value::Unknown, Value::Element),
         K::JSX_SELF_CLOSING_ELEMENT => Value::Element(node),
-        K::JSX_EXPRESSION | K::SPREAD_ELEMENT => {
-            child("expression").map_or(Value::Nothing, |value| Value::Same(vec![value]))
-        }
-        K::JSX_FRAGMENT
-        | K::JSX_TEXT
+        K::JSX_EXPRESSION => child("expression").map_or(Value::Nothing, |value| Value::Same(vec![value])),
+        K::SPREAD_ELEMENT => child("expression").map_or(Value::Unknown, Value::Spread),
+        K::JSX_FRAGMENT => Value::Fragment(table.listed(node, "children")),
+        K::JSX_TEXT
         | K::STRING_LITERAL
         | K::NUMERIC_LITERAL
         | K::NO_SUBSTITUTION_TEMPLATE_LITERAL
@@ -118,14 +121,14 @@ pub fn value_of(table: &NodeTable, node: u32) -> Value {
             Value::Same([child("whenTrue"), child("whenFalse")].into_iter().flatten().collect())
         }
         K::BINARY_EXPRESSION => binary_value(table, node),
-        K::ARRAY_LITERAL_EXPRESSION => Value::Same(table.listed(node, "elements")),
+        K::ARRAY_LITERAL_EXPRESSION => Value::List(table.listed(node, "elements")),
         K::IDENTIFIER if text(table, node) == "undefined" => Value::Nothing,
         K::IDENTIFIER => Value::Named(node),
         K::PROPERTY_ACCESS_EXPRESSION => match (child("expression"), child("name")) {
             (Some(object), Some(name)) => Value::Member(object, text(table, name)),
             _ => Value::Unknown,
         },
-        K::OBJECT_LITERAL_EXPRESSION => literal_value(table, node),
+        K::OBJECT_LITERAL_EXPRESSION => Value::Literal,
         K::ELEMENT_ACCESS_EXPRESSION => child("expression").map_or(Value::Unknown, Value::Entry),
         K::CALL_EXPRESSION => called_value(table, node),
         _ => Value::Unknown,
@@ -177,105 +180,33 @@ pub fn list_given_to(table: &NodeTable, function: u32) -> Option<u32> {
     }
 }
 
-fn is_assigned(table: &NodeTable, outer: u32, node: u32) -> bool {
-    table.kind(outer) == K::BINARY_EXPRESSION
-        && table.child(outer, "left") == Some(node)
-        && table.child(outer, "operatorToken").is_some_and(|operator| ASSIGNING.contains(&table.kind(operator)))
-}
-
-/// Whether `Object.assign(object, ...)` fills the object at `node`.
-fn is_filled(table: &NodeTable, call: u32, node: u32) -> bool {
-    let name = table.child(call, "expression").and_then(|callee| callee_name(table, callee));
-    name.as_deref() == Some("assign") && table.listed(call, "arguments").first() == Some(&node)
-}
-
-/// The values that `list.push(...)` or `list[0] = ...` adds, where `access` is the member of the list; none when it
-/// changes a member by its name or something further inside.
-fn changed_at(table: &NodeTable, access: u32) -> Option<Vec<u32>> {
-    let is_access =
-        |node: &u32| matches!(table.kind(*node), K::PROPERTY_ACCESS_EXPRESSION | K::ELEMENT_ACCESS_EXPRESSION);
-    let mut last = access;
-    while let Some(outer) =
-        table.parent(last).filter(is_access).filter(|outer| table.child(*outer, "expression") == Some(last))
-    {
-        last = outer;
-    }
-    let Some(outer) = table.parent(last) else { return Some(Vec::new()) };
-    let is_adding = table.kind(outer) == K::CALL_EXPRESSION
-        && table.child(outer, "expression") == Some(last)
-        && callee_name(table, last).is_some_and(|name| matches!(name.as_str(), "push" | "unshift" | "splice" | "fill"));
-    if is_adding {
-        return (last == access).then(|| table.listed(outer, "arguments"));
-    }
-    if !is_assigned(table, outer, last) {
-        return Some(Vec::new());
-    }
-    let is_entry = last == access && table.kind(access) == K::ELEMENT_ACCESS_EXPRESSION;
-    is_entry.then(|| table.child(outer, "right").into_iter().collect())
-}
-
-/// The values that a variable gets after its declaration, also as entries of its list; none when other code that it is
-/// given to may fill it.
-fn given_later(table: &NodeTable, name: u32) -> Option<Vec<u32>> {
-    let mut found = Vec::new();
-    let scope = function_around(table, name);
-    for node in named_in(table, &text(table, name)).filter(|node| contains(table, scope, *node)) {
-        let Some(parent) = table.parent(node) else { continue };
-        let holds = |property: &str| table.child(parent, property) == Some(node);
-        match table.kind(parent) {
-            K::BINARY_EXPRESSION if holds("left") => found.extend(table.child(parent, "right")),
-            K::PROPERTY_ACCESS_EXPRESSION | K::ELEMENT_ACCESS_EXPRESSION if holds("expression") => {
-                found.extend(changed_at(table, parent)?);
-            }
-            K::CALL_EXPRESSION if is_filled(table, parent, node) => return None,
-            K::VARIABLE_DECLARATION if is_list(table, name) => return None,
-            K::CALL_EXPRESSION if !holds("expression") && is_list(table, name) => return None,
-            _ => {}
-        }
-    }
-    Some(found)
-}
-
-/// Whether a variable starts as a list that is written out, which other code can add to.
-fn is_list(table: &NodeTable, name: u32) -> bool {
-    let first = table.parent(name).and_then(|declaration| table.child(declaration, "initializer"));
-    first.is_some_and(|first| table.kind(unwrap_expression(table, first)) == K::ARRAY_LITERAL_EXPRESSION)
-}
-
-/// The values of the prop `name` that a tag gives, and the objects it spreads that may hold it.
-pub fn prop_values(table: &NodeTable, tag: u32, name: &str) -> (Vec<u32>, Vec<u32>) {
+/// The values of the prop `name` that a tag gives, or of all its props, and the objects it spreads that may hold them.
+pub fn prop_values(table: &NodeTable, tag: u32, name: Option<&str>) -> (Vec<u32>, Vec<u32>) {
     let element = table.parent(tag).filter(|_| table.kind(tag) == K::JSX_OPENING_ELEMENT);
-    let written = element.map(|element| table.listed(element, "children")).unwrap_or_default();
+    let mut written = element.map(|element| table.listed(element, "children")).unwrap_or_default();
     // Bit 24 of a JSX text is "only white space".
     let is_shown = |child: &u32| table.kind(*child) != K::JSX_TEXT || !table.data_bit(*child, 24);
-    if name == "children" && written.iter().any(is_shown) {
+    if name.is_some_and(|name| name != "children") || !written.iter().any(is_shown) {
+        written.clear();
+    } else if name.is_some() {
         return (written, Vec::new());
     }
-    let (mut values, mut spread) = (Vec::new(), Vec::new());
+    let (mut values, mut spread) = (written, Vec::new());
     let attributes = table.child(tag, "attributes").map(|attributes| table.listed(attributes, "properties"));
     for attribute in attributes.unwrap_or_default() {
         if table.kind(attribute) == K::JSX_SPREAD_ATTRIBUTE {
             spread.extend(table.child(attribute, "expression"));
-        } else if table.child(attribute, "name").is_some_and(|found| table.node_text(found) == name) {
-            spread.clear();
-            values = table.child(attribute, "initializer").into_iter().collect();
+            continue;
+        }
+        let is_named = |name: &str| table.child(attribute, "name").is_some_and(|own| table.node_text(own) == name);
+        match name {
+            None => values.extend(table.child(attribute, "initializer")),
+            Some(name) if is_named(name) => {
+                spread.clear();
+                values = table.child(attribute, "initializer").into_iter().collect();
+            }
+            Some(_) => {}
         }
     }
     (values, spread)
-}
-
-/// Every value that a variable gets; none when other code may give it one.
-pub fn variable_values(table: &NodeTable, declaration: u32) -> Option<Vec<u32>> {
-    let statement = table.parent(declaration).and_then(|list| table.parent(list));
-    let looped = statement.filter(|statement| table.kind(*statement) == K::FOR_OF_STATEMENT);
-    if let Some(looped) = looped {
-        return table.child(looped, "expression").map(|list| vec![list]);
-    }
-    let first = table.child(declaration, "initializer");
-    let name = table.child(declaration, "name").filter(|name| table.kind(*name) == K::IDENTIFIER);
-    let later = match name {
-        Some(name) => given_later(table, name)?,
-        None => Vec::new(),
-    };
-    Some(first.into_iter().chain(later).collect())
 }

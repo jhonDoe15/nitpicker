@@ -24,6 +24,8 @@ pub enum Placement {
     Held,
     /// Given to a function that tells whether it is something.
     Tested,
+    /// What the function that this node of the file declares gives back, wherever other files call it.
+    Exported(u32),
     /// What this method or field of a class gives back, wherever other code calls it.
     Method(u32),
 }
@@ -167,7 +169,10 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
     let kind = table.kind(parent);
     let not_followed = if is_function(table.kind(node)) { Placement::Returned } else { Placement::Held };
     if kind == K::FUNCTION_DECLARATION {
-        return through(table.child(parent, "name").and_then(|name| uses.of_variable(name)), Placement::Returned);
+        return through(
+            table.child(parent, "name").and_then(|name| uses.of_variable(name)),
+            Placement::Exported(parent),
+        );
     }
     if matches!(kind, K::METHOD_DECLARATION | K::PROPERTY_ASSIGNMENT | K::GET_ACCESSOR) && is_in_object(table, parent) {
         return through(object_places(uses, parent), not_followed);
@@ -192,7 +197,8 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
         if kind == K::BINARY_EXPRESSION {
             places.iter_mut().for_each(|places| places.push(parent));
         }
-        return through(places, not_followed);
+        let is_function = kind == K::VARIABLE_DECLARATION && not_followed == Placement::Returned;
+        return through(places, if is_function { Placement::Exported(parent) } else { not_followed });
     }
     if kind == K::CALL_EXPRESSION {
         let is_called = table.child(parent, "expression") == Some(node);

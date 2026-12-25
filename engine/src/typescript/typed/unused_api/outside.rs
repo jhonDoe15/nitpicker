@@ -1,13 +1,14 @@
 //! Which props code outside a component reads: from an element of it, or through its type.
 use super::Analysis;
-use super::element_types::may_be_element;
+use super::element_types::{is_used_otherwise, may_be_element};
+use super::given::{settle_exported, settle_given};
 use super::imports::symbols_ahead;
 use super::loads::Loads;
 use super::markers::settle_markers;
 use super::origins::Origins;
 use super::reads::Reads;
 use super::resolve::{referenced_symbol, target_of_symbol};
-use super::sites::{Elements, OpenRead, components_around, settle_given};
+use super::sites::{Elements, OpenRead, components_around};
 use super::taken::element_reads;
 use super::targets::in_documentation;
 use crate::typescript::types::nodes::{NodeTable, ROOT};
@@ -48,30 +49,34 @@ pub fn note_element_reads(analysis: &mut Analysis, path: &str, table: &NodeTable
 /// Finds the components whose elements each noted read can meet. One whose elements come from code that is not followed
 /// may read the props of any element.
 pub fn settle_element_reads(analysis: &mut Analysis) -> Result<(), String> {
-    let mut origins = None;
+    let mut origins: Option<Origins> = None;
     let mut open = Vec::new();
     for Taken { path, node, owner, reads } in std::mem::take(&mut analysis.registry.outside.taken) {
         if !may_be_element(analysis, &path, owner)? {
             continue;
         }
-        let known = match origins.take() {
-            Some(known) => known,
-            None => Origins::of_project(analysis)?,
-        };
+        if origins.is_none() {
+            origins = Some(Origins::of_project(analysis)?);
+        }
+        let Some(known) = &mut origins else { continue };
         let targets = known.targets_of(analysis, &path, owner)?;
-        origins = Some(known);
-        match targets {
-            Some(targets) => targets
-                .into_iter()
-                .for_each(|target| analysis.registry.outside.read.entry(target).or_default().merge(&reads)),
-            None => {
-                let table = analysis.table(&path)?;
-                open.push((path, components_around(&table, node), reads));
-            }
+        for target in &targets.known {
+            analysis.registry.outside.read.entry(*target).or_default().merge(&reads);
+        }
+        if targets.is_open && (!targets.known.is_empty() || !is_used_otherwise(analysis, &path, owner)?) {
+            let table = analysis.table(&path)?;
+            open.push((path, components_around(&table, node), reads));
         }
     }
     if !open.is_empty() {
         note_open_reads(analysis, open)?;
+    }
+    if !analysis.registry.outside.elements.exported.is_empty() {
+        let mut origins = match origins {
+            Some(origins) => origins,
+            None => Origins::of_project(analysis)?,
+        };
+        settle_exported(analysis, &mut origins)?;
     }
     settle_given(analysis)
 }

@@ -7,6 +7,7 @@ const MODULES: &str = "/node_modules/";
 /// How many packages and how many bytes are read for one parent before it counts as one that may read every prop.
 const PACKAGES: usize = 80;
 const BYTES: u64 = 40_000_000;
+const CODE: [&str; 8] = ["js", "cjs", "mjs", "jsx", "ts", "cts", "mts", "tsx"];
 /// Packages that hand children on without reading their props.
 const PLAIN: [&str; 2] = ["react", "react-dom"];
 
@@ -42,16 +43,28 @@ fn installed(from: &Path, name: &str) -> Option<PathBuf> {
         .and_then(|folder| fs::canonicalize(folder).ok())
 }
 
-fn dependencies(folder: &Path) -> Option<Vec<String>> {
+/// The packages that a package lists, each with whether it can be used without it.
+fn dependencies(folder: &Path) -> Option<Vec<(String, bool)>> {
     let written = fs::read_to_string(folder.join("package.json")).ok()?;
     let manifest: serde_json::Value = serde_json::from_str(&written).ok()?;
-    let named =
-        |key: &str| manifest[key].as_object().into_iter().flat_map(|found| found.keys().cloned()).collect::<Vec<_>>();
-    Some([named("dependencies"), named("peerDependencies")].concat())
+    let optional = &manifest["peerDependenciesMeta"];
+    let mut found = Vec::new();
+    for key in ["dependencies", "peerDependencies", "optionalDependencies"] {
+        let names = manifest[key].as_object().into_iter().flat_map(|found| found.keys());
+        found.extend(names.map(|name| {
+            let is_optional = key == "optionalDependencies"
+                || (key == "peerDependencies" && optional[name]["optional"] == true)
+                || name.starts_with("@types/");
+            (name.clone(), is_optional)
+        }));
+    }
+    Some(found)
 }
 
+/// Whether a file has code, also in TypeScript, but not only types (`index.d.ts`).
 fn is_code(path: &Path) -> bool {
-    path.extension().is_some_and(|found| ["js", "cjs", "mjs", "jsx"].iter().any(|known| found == *known))
+    let is_types = path.file_stem().is_some_and(|name| Path::new(name).extension().is_some_and(|found| found == "d"));
+    !is_types && path.extension().is_some_and(|found| CODE.iter().any(|known| found == *known))
 }
 
 fn add_names(code: &str, names: &mut HashSet<String>) {
@@ -98,10 +111,13 @@ fn names_of(folder: &str) -> Option<HashSet<String>> {
         if !has_code && seen.len() == 1 {
             return None;
         }
-        for name in dependencies(&folder)?.iter().filter(|name| !PLAIN.contains(&name.as_str())) {
-            if let Some(found) = installed(&folder, name).filter(|found| !seen.contains(found)) {
-                seen.insert(found.clone());
-                pending.push(found);
+        let listed = dependencies(&folder)?;
+        let names_optional: HashSet<&String> = listed.iter().filter(|(_, is)| *is).map(|(name, _)| name).collect();
+        for (name, _) in listed.iter().filter(|(name, _)| !PLAIN.contains(&name.as_str())) {
+            match installed(&folder, name) {
+                Some(found) if seen.insert(found.clone()) => pending.push(found),
+                None if !names_optional.contains(name) => return None,
+                _ => {}
             }
         }
     }

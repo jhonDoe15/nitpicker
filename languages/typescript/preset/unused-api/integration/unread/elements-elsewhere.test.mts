@@ -22,8 +22,8 @@ export abstract class Screen extends Component<{ id: string }> {
 }
 `,
   'src/styled.ts': `import type { ComponentType, ReactNode } from 'react';
-type Styled = ComponentType<{ children?: ReactNode }>;
-type Style = (text: TemplateStringsArray) => Styled;
+type Styled = ComponentType<{ as?: unknown; children?: ReactNode }>;
+type Style = ((text: TemplateStringsArray) => Styled) & { attrs: (given: object) => Style };
 declare const make: { div: Style } & ((base: unknown) => Style);
 export const styled = make;
 `,
@@ -47,7 +47,7 @@ function library(code: string | undefined): Sources {
   return {
     [`${LIBRARY}/package.json`]: '{ "name": "frames", "types": "index.d.ts", "main": "index.js" }',
     [`${LIBRARY}/index.d.ts`]: `import type { Component, ComponentType, ReactNode } from 'react';
-export declare const Frame: ComponentType<{ children?: ReactNode }>;
+export declare const Frame: ComponentType<{ all?: ReactNode; children?: ReactNode }>;
 export declare class Page<P> extends Component<P> {}
 `,
     ...(code === undefined ? {} : { [`${LIBRARY}/index.js`]: code }),
@@ -251,5 +251,81 @@ const App = ({ id }: { id: string }) => <main id={id}><${tag}>${FIXED}</${tag}><
     };
 
     expect(unread(inside('Frame'), files)).toEqual([]);
+  });
+
+  const parts = {
+    'src/parts.tsx': `import { Part } from './part';
+export const parts = () => [${FIXED}];
+export const useParts = () => { const all = parts(); return all; };
+`,
+  };
+
+  it.each([
+    ['children', '<Frame>{parts()}</Frame>'],
+    ['a prop', '<Frame all={parts()} />'],
+  ])(
+    'is left alone when a function of another file makes it as %s of such a parent',
+    (_name, frame) => {
+      const code = `import { parts } from './parts';
+const App = ({ id }: { id: string }) => <main id={id}>${frame}</main>;`;
+
+      expect(unread(code, { ...library('read(child.props.tone);'), ...parts })).toEqual([]);
+      expect(unread(code, { ...library('exports.Frame = null;'), ...parts })).toEqual(REPORTED);
+    },
+  );
+
+  it('is left alone when a function of another file hands it on to such a parent', () => {
+    const code = `import { useParts } from './parts';
+const App = ({ id }: { id: string }) => { const all = useParts(); return <Frame key={id}>{all}</Frame>; };`;
+
+    expect(unread(code, { ...library('read(child.props.tone);'), ...parts })).toEqual([]);
+  });
+
+  it.each([
+    ['a package it needs is missing', '"dependencies": { "panes": "1" }', []],
+    [
+      'a package it can do without is missing',
+      '"optionalDependencies": { "panes": "1" }',
+      REPORTED,
+    ],
+    [
+      'a package it only works together with is missing',
+      '"peerDependencies": { "panes": "1" }, "peerDependenciesMeta": { "panes": { "optional": true } }',
+      REPORTED,
+    ],
+  ])('is judged by what is installed when %s', (_name, listed, found) => {
+    const files = {
+      ...library('exports.Frame = null;'),
+      [`${LIBRARY}/package.json`]: `{ "name": "frames", "types": "index.d.ts", ${listed} }`,
+    };
+
+    expect(unread(inside('Frame'), files)).toEqual(found);
+  });
+
+  it('is left alone when an optional package or code in TypeScript names the prop', () => {
+    const optional = {
+      ...library('require("panes");'),
+      [`${LIBRARY}/package.json`]: '{ "name": "frames", "optionalDependencies": { "panes": "1" } }',
+      'vendor/node_modules/panes/package.json': '{ "name": "panes" }',
+      'vendor/node_modules/panes/index.js': 'read(child.props.tone);',
+    };
+    const typed = {
+      ...library('require("./src/frame");'),
+      [`${LIBRARY}/src/frame.tsx`]: 'read(child.props.tone);',
+    };
+
+    expect(unread(inside('Frame'), optional)).toEqual([]);
+    expect(unread(inside('Frame'), typed)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the tag',
+      `const Wide = styled.div\`a\`;
+const App = ({ id }: { id: string }) => <main id={id}><Wide as={Frame}>${FIXED}</Wide></main>;`,
+    ],
+    ['its attributes', inside('Wide', 'const Wide = styled.div.attrs({ as: Frame })`a`;')],
+  ])('is left alone when a styled tag is made another component by %s', (_name, code) => {
+    expect(unread(code, library('read(child.props.tone);'))).toEqual([]);
   });
 });

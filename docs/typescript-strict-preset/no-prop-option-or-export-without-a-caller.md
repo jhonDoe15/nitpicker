@@ -31,7 +31,9 @@ from a real caller) and the `exceptions` entry that lifts it.
   - other code reads the prop from the element, by name (`child.props.tone`) or as a whole
     (`{...child.props}`). Such a reader is followed back to the elements it can get: through variables, lists,
     objects, functions, and the props of the components that hand them on, in every file that is not a test. A value
-    whose type cannot be an element, or that also has members no element has, is no reader of elements;
+    whose type cannot be an element is no reader of elements, and neither is one from an unknown source of which
+    the code also reads members that no element has. Code that goes more than six names deep into an element counts
+    as reading everything below it, and so does a function that walks down by calling itself;
   - the source of such a reader is not known, and the element may get there. The element is followed to the places
     where it is shown: through variables, lists, the objects of a variable, local functions, and the methods of its
     class wherever a class of the project calls them. One that goes further may end up under any such reader: into
@@ -41,14 +43,18 @@ from a real caller) and the `exceptions` entry that lifts it.
   - a library component may read it as a marker: a literal, a constant (`EXIT_DELAY`) or an enum member is given
     to a component inside a library component (`<Presence><Backdrop position="absolute" /></Presence>`), to one
     that a variable, a function or a list gives to any other component (`<Wrap all={filters} />`), or to an
-    element that itself, not a function that makes it, goes to an object, a call or another file. A parent that only
-    styles a tag (`styled.div`) reads nothing, and neither does one from an installed library when the code of that
-    library and of the packages it depends on never names the prop;
+    element that itself, not a function that makes it, goes to an object, a call or another file. An element that a
+    function gives back counts where the project calls the function, in any file, and not where a library calls it.
+    A parent that only styles a tag (`styled.div`) reads nothing, unless `as` makes it another component, and neither
+    does one from an installed library when the code of that library and of the packages it depends on never names
+    the prop. A package that it needs and that is not installed may read every prop;
   - the module, or a module that exports the component by name, has a second file of the same name, with another
     extension or a platform suffix (`Button.ios.tsx`, `Button.client.tsx`);
   - the package is published, or the prop is `children`, `key` or `ref`.
 
   Limits, in which a prop is reported although other code reads it:
+  - a library hands on all props of its children (`render({ key, ...child.props })`) and code of the project reads
+    them from there;
   - a library component reads a value worked out at run time;
   - a component is called like a function in another file or through another name (`<Box>{Shown()}</Box>`);
   - a method is called by a name worked out at run time (`this[name]()`), and by its own name too;

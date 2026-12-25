@@ -1,7 +1,5 @@
 //! Where elements of a component are written: a parent that reads the props of its children may read a prop that the
 //! component itself does not.
-use super::Analysis;
-use super::methods::Methods;
 use super::placement::{Placement, Spot, is_component_name, placements_of};
 use super::reads::Reads;
 use super::syntax::{callee_name, is_wrapper_call, text, unwrap_expression};
@@ -31,7 +29,7 @@ impl Site {
     }
 
     /// Markers are read from an element that is given away, not from what a function gives back when it is called.
-    fn new(path: &str, around: Vec<String>, spot: &Spot, fixed: &Rc<HashSet<String>>) -> Site {
+    pub fn new(path: &str, around: Vec<String>, spot: &Spot, fixed: &Rc<HashSet<String>>) -> Site {
         let fixed = if spot.by_function { Rc::default() } else { fixed.clone() };
         Site { path: path.into(), node: spot.node, around, placement: spot.placement, fixed }
     }
@@ -49,16 +47,19 @@ pub struct OpenRead {
 }
 
 /// An element that a class method gives back, by the file and the declaration of the method.
-struct Given {
-    target: usize,
-    method: (String, u32),
-    fixed: Rc<HashSet<String>>,
+#[derive(Clone)]
+pub struct Given {
+    pub target: usize,
+    pub method: (String, u32),
+    pub fixed: Rc<HashSet<String>>,
 }
 
 #[derive(Default)]
 pub struct Elements {
     open: Vec<OpenRead>,
-    given: Vec<Given>,
+    pub given: Vec<Given>,
+    /// The same for functions that other files import.
+    pub exported: Vec<Given>,
     pub sites: HashMap<usize, Vec<Site>>,
 }
 
@@ -155,7 +156,7 @@ impl OpenRead {
     fn may_get(&self, site: &Site, known: &HashSet<String>) -> bool {
         let by_name = !self.reads.reads_all();
         (site.placement == Placement::Tested && self.loaders.contains(&*site.path))
-            || matches!(site.placement, Placement::Returned | Placement::Held)
+            || matches!(site.placement, Placement::Returned | Placement::Exported(_) | Placement::Held)
             || site.around.iter().any(|tag| {
                 self.components.contains(tag)
                     || ((by_name || self.components.is_empty()) && self.nearby.contains(tag))
@@ -172,9 +173,14 @@ impl Elements {
     pub fn place(&mut self, target: usize, path: &str, uses: &Uses, element: u32) {
         let fixed = Rc::new(fixed_of(uses.table, element));
         for spot in placements_of(uses, element) {
-            if let Placement::Method(method) = spot.placement {
-                self.given.push(Given { target, method: (path.to_string(), method), fixed: fixed.clone() });
-                continue;
+            let given = |method| Given { target, method: (path.to_string(), method), fixed: fixed.clone() };
+            match spot.placement {
+                Placement::Method(method) => {
+                    self.given.push(given(method));
+                    continue;
+                }
+                Placement::Exported(function) if !fixed.is_empty() => self.exported.push(given(function)),
+                _ => {}
             }
             let around = tags_around(uses.table, spot.node, element);
             self.sites.entry(target).or_default().push(Site::new(path, around, &spot, &fixed));
@@ -204,18 +210,4 @@ impl Elements {
                 || self.open.iter().any(|read| read.reads.may_read(prop) && read.may_get(site, known))
         })
     }
-}
-
-/// Follows the elements that class methods give back to the places where other code calls the methods.
-pub fn settle_given(analysis: &mut Analysis) -> Result<(), String> {
-    let given = std::mem::take(&mut analysis.registry.outside.elements.given);
-    let methods: HashSet<(String, u32)> = given.iter().map(|given| given.method.clone()).collect();
-    let places = Methods::of_project(analysis, methods)?;
-    for Given { target, method, fixed } in given {
-        let calls = places.of(&method).iter();
-        let sites = calls.map(|call| Site::new(&call.path, call.around.clone(), &call.spot, &fixed));
-        let sites: Vec<Site> = sites.collect();
-        analysis.registry.outside.elements.sites.entry(target).or_default().extend(sites);
-    }
-    Ok(())
 }

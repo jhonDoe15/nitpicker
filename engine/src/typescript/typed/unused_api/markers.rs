@@ -5,7 +5,7 @@ use super::packages::{Packages, package_of};
 use super::placement::{Placement, is_component_name};
 use super::resolve::referenced_symbol;
 use super::sites::parent_tag;
-use super::syntax::text;
+use super::syntax::{callee_name, text};
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::kind as K;
 use std::collections::HashSet;
@@ -23,6 +23,25 @@ enum Parent {
     Unknown,
 }
 
+/// Whether `.attrs({ as: Part })` makes it a component of something else.
+fn gives_other_tag(table: &NodeTable, call: u32) -> bool {
+    let is_attrs =
+        table.child(call, "expression").and_then(|callee| callee_name(table, callee)).as_deref() == Some("attrs");
+    let given = if is_attrs { table.listed(call, "arguments") } else { Vec::new() };
+    let is_name = |found: char| found.is_alphanumeric() || found == '_' || found == '$';
+    given.iter().any(|given| table.node_text(*given).split(|found| !is_name(found)).any(|word| word == "as"))
+}
+
+/// Whether the tag says by a prop which component it is, as `<Wide as={Part}>` does.
+fn is_other_tag(table: &NodeTable, name: u32) -> bool {
+    let attributes = table.parent(name).and_then(|tag| table.child(tag, "attributes"));
+    let attributes = attributes.map(|attributes| table.listed(attributes, "properties")).unwrap_or_default();
+    attributes.into_iter().any(|attribute| {
+        table.child(attribute, "name").is_some_and(|name| matches!(&*text(table, name), "as" | "component"))
+            && table.child(attribute, "initializer").is_some_and(|value| table.kind(value) == K::JSX_EXPRESSION)
+    })
+}
+
 /// What `styled.div` and `styled(Part).attrs(...)` make a component of; none when it is no such call.
 fn styled_from(table: &NodeTable, value: u32) -> Option<Option<u32>> {
     let mut at = match table.kind(value) {
@@ -33,6 +52,9 @@ fn styled_from(table: &NodeTable, value: u32) -> Option<Option<u32>> {
     let is_styled = |node: u32| table.kind(node) == K::IDENTIFIER && text(table, node) == "styled";
     loop {
         let inner = table.child(at, "expression")?;
+        if gives_other_tag(table, at) {
+            return None;
+        }
         if is_styled(inner) {
             return match table.kind(at) {
                 K::PROPERTY_ACCESS_EXPRESSION => Some(None),
@@ -48,6 +70,9 @@ fn styled_from(table: &NodeTable, value: u32) -> Option<Option<u32>> {
 }
 
 fn parent_of(analysis: &mut Analysis, path: &str, tag: u32) -> Result<Parent, String> {
+    if is_other_tag(&*analysis.table(path)?, tag) {
+        return Ok(Parent::Unknown);
+    }
     let mut at = (path.to_string(), tag);
     for _ in 0..STYLED {
         let table = analysis.table(&at.0)?;
