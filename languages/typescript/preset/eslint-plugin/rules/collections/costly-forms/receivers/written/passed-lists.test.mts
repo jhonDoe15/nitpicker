@@ -96,6 +96,9 @@ const SILENT = [
     `${TABLE}\nexport const found = (name: string, rows: Row[]) => has(rows, TABLE[name].pairs);`,
   ),
   handed(
+    `${TABLE}\nexport function found(name: string, rows: Row[]) { const member = TABLE[name]; return member.skips(name) || has(rows, member.pairs); }`,
+  ),
+  handed(
     `${TABLE}\nfunction some(kind: Kind, rows: Row[]) { return has(rows, kind.pairs); }\nfor (const kind of Object.values(TABLE)) { some(kind, all); }`,
   ),
   handed(
@@ -157,6 +160,9 @@ const REPORTED = [
   handed("has(all, [['a', 1]]);", '(pairs.push(all[0]), pairs)'),
   doubled(40).replace('[1]', 'load()'),
   `export ${handed("has(all, [['a', 1]]);")}`,
+  handed(
+    `${TABLE}\nexport function found(name: string, rows: Row[]) { const member = TABLE[name]; member.pairs.push(more); return has(rows, member.pairs); }`,
+  ),
   handed(`${TABLE}\nTABLE.one.pairs.push(more);\nexport const found = has(all, TABLE.one.pairs);`),
   handed(`const TABLE = { ...base, one: { pairs: [['a', 1]] } };\nhas(all, TABLE.one.pairs);`),
   handed(`${TABLE}\nhas(all, TABLE.three.pairs);`),

@@ -11,7 +11,11 @@ fn members(store: &[State], id: u32) -> Vec<usize> {
 }
 
 fn best(members: &[usize], paths: &[Path]) -> u32 {
-    members.iter().copied().min_by_key(|path| (paths[*path].field, *path)).map_or(NONE, |path| path as u32)
+    members
+        .iter()
+        .copied()
+        .min_by_key(|path| (paths[*path].field, *path))
+        .map_or(NONE, |path| path as u32)
 }
 
 fn regroup(store: &mut [State], paths: &[Path], members: &[usize]) {

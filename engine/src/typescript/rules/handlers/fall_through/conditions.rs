@@ -20,13 +20,21 @@ pub const COUNTS: [&str; 2] = [".length", ".size"];
 pub fn plain_text(text: &str, node: Node) -> String {
     let source = text.get(node.start() as usize..node.end() as usize).unwrap_or_default();
     let joined: String = source.split_whitespace().collect();
-    joined.replace("?.[", "[").replace("?.(", "(").replace("?.", ".").replace("!.", ".")
+    joined
+        .replace("?.[", "[")
+        .replace("?.(", "(")
+        .replace("?.", ".")
+        .replace("!.", ".")
 }
 
 /// The expression without type wrappers, optional chains and `await`.
 pub fn bare(mut node: Node) -> Node {
     loop {
-        let field = if node.is("AwaitExpression") { "argument" } else { "expression" };
+        let field = if node.is("AwaitExpression") {
+            "argument"
+        } else {
+            "expression"
+        };
         let wraps = node.is("AwaitExpression") || TYPE_WRAPPERS.contains(&node.kind());
         match node.node(field).filter(|_| wraps) {
             Some(inner) => node = inner,
@@ -47,7 +55,11 @@ pub fn is_open_check(file: &File, node: Node) -> bool {
             .and_then(|property| property.name())
             .is_some_and(|name| OPEN_CHECKS.contains(&name.as_ref()));
     let is_held = |object: Node| named_member(object).is_some_and(|name| RESPONSES.contains(&name.as_str()));
-    named && node.node("object").map(bare).is_some_and(|object| file.is_response(object) || is_held(object))
+    named
+        && node
+            .node("object")
+            .map(bare)
+            .is_some_and(|object| file.is_response(object) || is_held(object))
 }
 
 fn literal(value: &str) -> Term {
@@ -59,7 +71,9 @@ pub fn atom(text: &str) -> Term {
 }
 
 fn is_enum_member(node: Node) -> bool {
-    let root = node.node("object").filter(|_| node.is("MemberExpression") && !node.flag("computed"));
+    let root = node
+        .node("object")
+        .filter(|_| node.is("MemberExpression") && !node.flag("computed"));
     root.filter(|root| root.is("Identifier"))
         .and_then(|root| root.name())
         .is_some_and(|name| name.starts_with(|first: char| first.is_ascii_uppercase()))
@@ -98,7 +112,11 @@ impl<'s> Conditions<'_, '_, 's> {
         }
         if right.is("Literal") && matches!(plain_text(text, right).as_str(), "true" | "false") {
             let held = self.term(left, state);
-            return if plain_text(text, right) == "true" { held } else { not(held) };
+            return if plain_text(text, right) == "true" {
+                held
+            } else {
+                not(held)
+            };
         }
         let shown = plain_text(text, left);
         let Some(value) = constant(text, right) else {
@@ -130,13 +148,19 @@ impl<'s> Conditions<'_, '_, 's> {
             return not(atom(&below));
         }
         let side = |node: Node, shown: &str| {
-            constant(text, node).filter(|_| node.is("Literal")).unwrap_or_else(|| atom(shown))
+            constant(text, node)
+                .filter(|_| node.is("Literal"))
+                .unwrap_or_else(|| atom(shown))
         };
         if left.is("Literal") || right.is("Literal") {
             let operator = if equal { ">=" } else { ">" };
             return Term::new("binary", Some(operator), vec![side(left, &above), side(right, &below)]);
         }
-        if equal { not(atom(&format!("{below}>{above}"))) } else { atom(&format!("{above}>{below}")) }
+        if equal {
+            not(atom(&format!("{below}>{above}")))
+        } else {
+            atom(&format!("{above}>{below}"))
+        }
     }
 
     /// `left === right`, whichever side holds the plain value.
@@ -182,7 +206,9 @@ impl<'s> Conditions<'_, '_, 's> {
             "UnaryExpression" if node.text("operator").as_deref() == Some("!") => inner("argument").map(not),
             "LogicalExpression" if matches!(node.text("operator").as_deref(), Some("&&" | "||")) => {
                 let operator = node.text("operator");
-                inner("left").zip(inner("right")).map(|(left, right)| logical(operator.as_deref(), vec![left, right]))
+                inner("left")
+                    .zip(inner("right"))
+                    .map(|(left, right)| logical(operator.as_deref(), vec![left, right]))
             }
             "BinaryExpression" => self.binary(node, state),
             "CallExpression" if is_identifier(node.node("callee"), "Boolean") => {
@@ -202,7 +228,9 @@ impl<'s> Conditions<'_, '_, 's> {
     /// The names and members the condition reads, each member as a whole.
     pub fn reads(&self, node: Node<'s>) -> HashSet<String> {
         let is_object = |inner: Node| {
-            inner.parent().is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(inner))
+            inner
+                .parent()
+                .is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(inner))
         };
         let read = |inner: &Node| {
             matches!(inner.kind(), "Identifier" | "MemberExpression") && (*inner == node || !is_object(*inner))

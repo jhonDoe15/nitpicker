@@ -1,8 +1,8 @@
+mod destination;
 mod field;
 mod forms;
 mod message;
 mod origin;
-mod destination;
 
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
@@ -48,6 +48,18 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
 pub fn run(args: &[String]) {
     origin::uploads::scan(args);
     let considered = |relative: &str| has_extension(relative, EXTENSIONS);
-    let concerned = |text: &str| ["||", "&&", "if", "?", "pickBy", "filter("].iter().any(|sign| text.contains(sign));
-    each_file("ignored-falsy-value", args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
+    let concerned = |text: &str| {
+        ["||", "&&", "if", "?", "pickBy", "filter("]
+            .iter()
+            .any(|sign| text.contains(sign))
+    };
+    each_file(
+        "ignored-falsy-value",
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(rows(parsed)),
+        },
+    );
 }

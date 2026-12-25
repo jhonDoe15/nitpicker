@@ -2,6 +2,7 @@
 //! subproject (its own `tsconfig.json`), and compares with what the ESLint-plugin rules reported for the same files
 //! with the JavaScript compiler. Every file of a subproject feeds the rule's index; the files named `case-` are linted.
 //! A `libraries` folder of a subproject becomes its `node_modules`.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -21,7 +22,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -50,14 +52,21 @@ fn cases(folder: &Path, relative: &str, found: &mut Vec<String>) {
 
 fn lint(rule: &str, root: &Path, subproject: &str, compiler: &Path) -> Vec<Row> {
     let mut files = Vec::new();
-    cases(&root.join(subproject).join("src"), &format!("{subproject}/src"), &mut files);
+    cases(
+        &root.join(subproject).join("src"),
+        &format!("{subproject}/src"),
+        &mut files,
+    );
     files.sort();
     let list = root.join(format!("{subproject}.tsv"));
     let out = root.join(format!("{subproject}.json"));
-    let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}", root.join(file).display())).collect();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}\t{file}", root.join(file).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", rule, "--files"])
+        .args(["typescript-lint", "--rules", rule, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -69,7 +78,7 @@ fn lint(rule: &str, root: &Path, subproject: &str, compiler: &Path) -> Vec<Row> 
         .status()
         .expect("engine runs");
     assert!(status.success());
-    serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json")
+    lint_rows::rows(std::fs::read_to_string(&out).expect("rows"))
 }
 
 fn compare(name: &str, rule: &str) {
@@ -77,12 +86,24 @@ fn compare(name: &str, rule: &str) {
         eprintln!("no TypeScript 7 compiler installed; {name} not compared");
         return;
     };
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name).join("project");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+        .join("project");
     let root = std::env::temp_dir().join(format!("nitpicker-engine-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     copy_tree(&fixture, &root);
-    let root = if cfg!(windows) { root } else { root.canonicalize().expect("root") };
-    let mut subprojects: Vec<String> = std::fs::read_dir(&root).expect("read folder").flatten().filter(|entry| entry.path().is_dir()).map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    let root = if cfg!(windows) {
+        root
+    } else {
+        root.canonicalize().expect("root")
+    };
+    let mut subprojects: Vec<String> = std::fs::read_dir(&root)
+        .expect("read folder")
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
     subprojects.sort();
     for subproject in &subprojects {
         let libraries = root.join(subproject).join("libraries");
@@ -90,11 +111,15 @@ fn compare(name: &str, rule: &str) {
             std::fs::rename(&libraries, root.join(subproject).join("node_modules")).expect("libraries");
         }
     }
-    let mut rows: Vec<Row> = subprojects.iter().flat_map(|subproject| lint(rule, &root, subproject, &compiler)).collect();
+    let mut rows: Vec<Row> = subprojects
+        .iter()
+        .flat_map(|subproject| lint(rule, &root, subproject, &compiler))
+        .collect();
     let _ = std::fs::remove_dir_all(&root);
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/expected/{name}.json"));
-    let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
+    let mut expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     expected.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     assert_eq!(rows, expected);
 }

@@ -3,8 +3,8 @@
 //! its end label is processed: at once when that label has a line number, else when ASM visits the next label.
 //! A `finally` range starting at a handler is the copy for a `catch` block and is left out. Blocks still open when
 //! the method ends hold nothing. A record counts as caught when a finished block with a `catch` type holds it.
+use super::super::code::{Key, Kind, Record, record_of};
 use super::Event;
-use super::super::code::{record_of, Key, Kind, Record};
 use std::collections::{HashMap, HashSet};
 
 struct Block {
@@ -27,7 +27,10 @@ impl Recorder {
         let count = self.blocks.len();
         let index = *self.pending.entry(start).or_default().entry(end).or_insert(count);
         if index == count {
-            self.blocks.push(Block { catches: false, held: Vec::new() });
+            self.blocks.push(Block {
+                catches: false,
+                held: Vec::new(),
+            });
         }
         self.active = true;
         index
@@ -88,7 +91,12 @@ pub fn record(events: &[Event], origin: &Key, line: &mut usize, records: &mut Ve
     let mut own_line = 0;
     for event in events {
         match event {
-            Event::TryCatch { start, end, handler, caught } => {
+            Event::TryCatch {
+                start,
+                end,
+                handler,
+                caught,
+            } => {
                 if caught.is_some() {
                     let block = recorder.block(*start, *end);
                     recorder.blocks[block].catches = true;
@@ -104,9 +112,17 @@ pub fn record(events: &[Event], origin: &Key, line: &mut usize, records: &mut Ve
                 recorder.line(*pc, records);
             }
             instruction => {
-                let Some((kind, target)) = record_of(instruction) else { continue };
+                let Some((kind, target)) = record_of(instruction) else {
+                    continue;
+                };
                 let at = if kind == Kind::InstanceOf { own_line } else { *line };
-                records.push(Record { kind, origin: origin.clone(), target, line: at, closed: false });
+                records.push(Record {
+                    kind,
+                    origin: origin.clone(),
+                    target,
+                    line: at,
+                    closed: false,
+                });
                 if !matches!(kind, Kind::Lambda | Kind::InstanceOf) {
                     recorder.hold(records.len() - 1);
                 }

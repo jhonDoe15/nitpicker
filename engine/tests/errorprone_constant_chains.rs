@@ -8,7 +8,10 @@ const LIMIT: Duration = Duration::from_secs(60);
 /// 40 constants, each made by `step` from uses of the one before, which `step` writes `$`.
 fn chain(kind: &str, seed: &str, modifiers: &str, step: &str) -> String {
     (1..=40).fold(format!("{modifiers} {kind} C0 = {seed};\n"), |lines, at| {
-        format!("{lines}{modifiers} {kind} C{at} = {};\n", step.replace('$', &format!("C{}", at - 1)))
+        format!(
+            "{lines}{modifiers} {kind} C{at} = {};\n",
+            step.replace('$', &format!("C{}", at - 1))
+        )
     })
 }
 
@@ -40,7 +43,11 @@ fn ends(case: &str, rules: &str, source: &str) {
 #[test]
 fn a_chain_of_constant_fields_ends() {
     let fields = chain("int", "1", "static final", "$ + $");
-    ends("fields", "_ErrorProne", &format!("class A {{\n{fields}boolean f(int x) {{ return x == C40; }}\n}}\n"));
+    ends(
+        "fields",
+        "_ErrorProne",
+        &format!("class A {{\n{fields}boolean f(int x) {{ return x == C40; }}\n}}\n"),
+    );
 }
 
 #[test]

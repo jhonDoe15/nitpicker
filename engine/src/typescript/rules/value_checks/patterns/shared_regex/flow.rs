@@ -2,14 +2,34 @@
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
 
-const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
-const LOOPS: &[&str] = &["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"];
+const TYPE_WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
+const LOOPS: &[&str] = &[
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const CONDITION_LOOPS: &[&str] = &["WhileStatement", "DoWhileStatement", "ForStatement"];
-const LOOP_TEST_WRAPPERS: &[&str] = &["AssignmentExpression", "BinaryExpression", "UnaryExpression", "LogicalExpression"];
+const LOOP_TEST_WRAPPERS: &[&str] = &[
+    "AssignmentExpression",
+    "BinaryExpression",
+    "UnaryExpression",
+    "LogicalExpression",
+];
 
 pub fn enclosing_scope(node: Node) -> Option<Node> {
     node.ancestors().find(|ancestor| {
-        is_function_node(*ancestor) || ancestor.is("PropertyDefinition") || ancestor.is("StaticBlock") || ancestor.is("Program")
+        is_function_node(*ancestor)
+            || ancestor.is("PropertyDefinition")
+            || ancestor.is("StaticBlock")
+            || ancestor.is("Program")
     })
 }
 
@@ -41,9 +61,17 @@ pub fn is_in_loop_without(node: Node, scope: Option<Node>, inner: Node) -> bool 
 
 fn branches_of(owner: Node) -> Vec<Node> {
     if owner.is("IfStatement") || owner.is("ConditionalExpression") {
-        return owner.node("consequent").into_iter().chain(owner.node("alternate")).collect();
+        return owner
+            .node("consequent")
+            .into_iter()
+            .chain(owner.node("alternate"))
+            .collect();
     }
-    if owner.is("SwitchStatement") { owner.nodes("cases") } else { Vec::new() }
+    if owner.is("SwitchStatement") {
+        owner.nodes("cases")
+    } else {
+        Vec::new()
+    }
 }
 
 fn branch_of<'v>(owner: Node<'v>, node: Node) -> Option<Node<'v>> {
@@ -51,7 +79,9 @@ fn branch_of<'v>(owner: Node<'v>, node: Node) -> Option<Node<'v>> {
 }
 
 pub fn are_exclusive(left: Node, right: Node) -> bool {
-    let Some(shared) = left.ancestors().find(|ancestor| ancestor.contains(right)) else { return false };
+    let Some(shared) = left.ancestors().find(|ancestor| ancestor.contains(right)) else {
+        return false;
+    };
     match (branch_of(shared, left), branch_of(shared, right)) {
         (Some(left), Some(right)) => left != right,
         _ => false,

@@ -17,7 +17,10 @@ pub enum Ends {
 pub fn tested(node: Node) -> bool {
     parent(node).is_some_and(|test| {
         test.kind() == "binary_expression"
-            && [test.child_by_field_name("left"), test.child_by_field_name("right")].into_iter().flatten().any(|side| side.kind() == "null_literal")
+            && [test.child_by_field_name("left"), test.child_by_field_name("right")]
+                .into_iter()
+                .flatten()
+                .any(|side| side.kind() == "null_literal")
     })
 }
 
@@ -25,9 +28,18 @@ pub fn tested(node: Node) -> bool {
 /// way that throws.
 pub fn past(unit: &Unit, node: Node) -> Ends {
     let cfg = &unit.cfg;
-    let throwing: Vec<usize> = if tested(node) { super::must::null_throws(unit, false).into_iter().map(|(_, way)| way).collect() } else { Vec::new() };
+    let throwing: Vec<usize> = if tested(node) {
+        super::must::null_throws(unit, false)
+            .into_iter()
+            .map(|(_, way)| way)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let holds = |step: &Node| step.start_byte() <= node.start_byte() && node.end_byte() <= step.end_byte();
-    let starts: Vec<usize> = (0..cfg.blocks.len()).filter(|block| cfg.blocks[*block].steps.iter().any(holds)).collect();
+    let starts: Vec<usize> = (0..cfg.blocks.len())
+        .filter(|block| cfg.blocks[*block].steps.iter().any(holds))
+        .collect();
     if starts.is_empty() {
         return Ends::Returning;
     }

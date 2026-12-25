@@ -48,16 +48,25 @@ impl Root {
 
 impl Value {
     pub fn one(root: Root) -> Value {
-        Value { top: BTreeSet::from([root]), inner: BTreeSet::new() }
+        Value {
+            top: BTreeSet::from([root]),
+            inner: BTreeSet::new(),
+        }
     }
 
     /// A new object that is new in all its parts.
     pub fn whole(root: Root) -> Value {
-        Value { inner: BTreeSet::from([root]), ..Value::one(root) }
+        Value {
+            inner: BTreeSet::from([root]),
+            ..Value::one(root)
+        }
     }
 
     pub fn outside() -> Value {
-        Value { top: BTreeSet::from([Root::Outside]), inner: BTreeSet::from([Root::Outside]) }
+        Value {
+            top: BTreeSet::from([Root::Outside]),
+            inner: BTreeSet::from([Root::Outside]),
+        }
     }
 
     pub fn joined(mut self, other: Value) -> Value {
@@ -87,7 +96,10 @@ impl Value {
     }
 
     fn held_by(self, root: Root) -> Value {
-        Value { inner: self.all(), top: BTreeSet::from([root]) }
+        Value {
+            inner: self.all(),
+            top: BTreeSet::from([root]),
+        }
     }
 }
 
@@ -132,7 +144,10 @@ impl Flow {
                 self.value_at(module, *object).part().joined(Value::outside())
             }
             Kind::Member { object, name } => match self.own_field(module, *object, name) {
-                Some(field) => Value { top: BTreeSet::from([field]), inner: BTreeSet::from([Root::Outside]) },
+                Some(field) => Value {
+                    top: BTreeSet::from([field]),
+                    inner: BTreeSet::from([Root::Outside]),
+                },
                 None => self.value_at(module, *object).part(),
             },
             Kind::Index { object, .. } => self.value_at(module, *object).part(),
@@ -140,14 +155,20 @@ impl Flow {
             Kind::Object(entries) => {
                 let all = entries.iter().fold(Value::default(), |all, (key, value)| {
                     let value = self.value_at(module, *value);
-                    all.joined(if matches!(key, Key::Spread) { value.part() } else { value })
+                    all.joined(if matches!(key, Key::Spread) {
+                        value.part()
+                    } else {
+                        value
+                    })
                 });
                 all.held_by(made)
             }
             Kind::Choice { yes, no, .. } => self.value_at(module, *yes).joined(self.value_at(module, *no)),
             Kind::Logic { left, right, .. } => self.value_at(module, *left).joined(self.value_at(module, *right)),
             Kind::Assign { value, .. } => self.value_at(module, *value),
-            Kind::Sequence(all) => all.last().map_or_else(Value::default, |last| self.value_at(module, *last)),
+            Kind::Sequence(all) => all
+                .last()
+                .map_or_else(Value::default, |last| self.value_at(module, *last)),
             Kind::Await(value) => self.value_at(module, *value).joined(Value::outside()),
             Kind::Yield(_) => Value::outside(),
             Kind::Element { .. } | Kind::Literal(Literal::Pattern { .. }) => Value::one(made),
@@ -166,10 +187,16 @@ impl Flow {
             Role::Variable => {}
         }
         self.values.answer(self, (module, symbol), || {
-            let from =
-                named.sources.iter().fold(Value::default(), |all, source| all.joined(self.sourced(module, source)));
+            let from = named
+                .sources
+                .iter()
+                .fold(Value::default(), |all, source| all.joined(self.sourced(module, source)));
             let is_new = from.top.iter().any(|root| matches!(root, Root::Made(..)));
-            if is_new { self.with_stored(module, symbol, from) } else { from }
+            if is_new {
+                self.with_stored(module, symbol, from)
+            } else {
+                from
+            }
         })
     }
 
@@ -189,16 +216,21 @@ impl Flow {
 
     fn parameter(&self, module: usize, function: FunctionId, index: usize) -> Value {
         let own = Value::one(Root::Parameter(module, function, index));
-        let Some((call, place)) = self.world.handed_to(module, function) else { return own };
+        let Some((call, place)) = self.world.handed_to(module, function) else {
+            return own;
+        };
         let code = self.world.module(module);
-        let Kind::Call { given, .. } = code.kind(call) else { return own };
+        let Kind::Call { given, .. } = code.kind(call) else {
+            return own;
+        };
         match self.world.called(module, call) {
             Called::Method { object, name } if place == 0 && runs_for_each(&name) => {
                 let list = self.value_at(module, object);
                 match (name.as_str(), index) {
                     ("reduce" | "reduceRight", 0) => {
-                        let start =
-                            given.get(1).map_or_else(|| list.part(), |start| self.value_at(module, start.value));
+                        let start = given
+                            .get(1)
+                            .map_or_else(|| list.part(), |start| self.value_at(module, start.value));
                         start.joined(self.answer(module, function))
                     }
                     ("reduce" | "reduceRight", 1) | ("sort" | "toSorted", 0 | 1) | (_, 0) => list.part(),
@@ -225,7 +257,9 @@ impl Flow {
                 return Value::outside();
             }
             let answers = code.answers(function);
-            answers.into_iter().fold(Value::default(), |all, answer| all.joined(self.value_at(module, answer)))
+            answers.into_iter().fold(Value::default(), |all, answer| {
+                all.joined(self.value_at(module, answer))
+            })
         })
     }
 
@@ -234,7 +268,11 @@ impl Flow {
             Some(Some((home, function))) => {
                 let answer = self.answer(home, function);
                 let foreign = |root: &Root| root.parameter().is_some_and(|(_, of, _)| of == function);
-                if answer.all().iter().any(foreign) { answer.joined(element) } else { answer }
+                if answer.all().iter().any(foreign) {
+                    answer.joined(element)
+                } else {
+                    answer
+                }
             }
             _ => element.joined(Value::outside()),
         }
@@ -242,7 +280,11 @@ impl Flow {
 
     fn call_value(&self, module: usize, id: Id, given: &[Item]) -> Value {
         let made = Root::Made(module, id);
-        let first = || given.first().map_or_else(Value::default, |first| self.value_at(module, first.value));
+        let first = || {
+            given
+                .first()
+                .map_or_else(Value::default, |first| self.value_at(module, first.value))
+        };
         match self.world.called(module, id) {
             Called::Method { object, name } => {
                 let name = name.as_str();
@@ -255,8 +297,9 @@ impl Flow {
                     name if ITSELF.contains(&name) => list,
                     "map" | "flatMap" => self.callback_answer(module, given.first(), list.part()).held_by(made),
                     "reduce" | "reduceRight" => {
-                        let start =
-                            given.get(1).map_or_else(Value::default, |start| self.value_at(module, start.value));
+                        let start = given
+                            .get(1)
+                            .map_or_else(Value::default, |start| self.value_at(module, start.value));
                         start.joined(self.callback_answer(module, given.first(), list.part()))
                     }
                     "concat" | "union" | "splice" | "with" | "symmetricDifference" => {
@@ -270,7 +313,10 @@ impl Flow {
                 "Object.assign" => {
                     let others = self.items(module, given.get(1..).unwrap_or_default()).part();
                     let first = first();
-                    Value { inner: first.inner.union(&others.all()).copied().collect(), top: first.top }
+                    Value {
+                        inner: first.inner.union(&others.all()).copied().collect(),
+                        top: first.top,
+                    }
                 }
                 "Object.freeze" | "Object" => first(),
                 "Array.from" if given.len() > 1 => {
@@ -280,17 +326,29 @@ impl Flow {
                 name if name.starts_with("JSON.") || name == "structuredClone" => Value::whole(made),
                 _ => {
                     let first = first();
-                    first.clone().joined(first.part().part()).joined(self.items(module, given).part()).held_by(made)
+                    first
+                        .clone()
+                        .joined(first.part().part())
+                        .joined(self.items(module, given).part())
+                        .held_by(made)
                 }
             },
             Called::Class { module: home, class } => {
-                let own = if self.is_self_made(home, class) { Value::whole(made) } else { Value::outside() };
+                let own = if self.is_self_made(home, class) {
+                    Value::whole(made)
+                } else {
+                    Value::outside()
+                };
                 Value {
                     inner: own.inner.union(&self.items(module, given).all()).copied().collect(),
                     ..Value::one(made)
                 }
             }
-            Called::Project { module: home, function, receiver } => {
+            Called::Project {
+                module: home,
+                function,
+                receiver,
+            } => {
                 let answer = self.answer(home, function);
                 self.translated(module, id, (home, function), receiver, &answer)
             }

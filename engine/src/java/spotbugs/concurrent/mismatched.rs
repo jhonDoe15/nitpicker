@@ -16,12 +16,29 @@ pub fn check<'a>(context: &Context<'a>, own: &str, method: Node<'a>, nodes: &[No
     }
     let (mut wait, mut notify) = (false, false);
     for call in nodes.iter().copied() {
-        let Some(which) = monitors::monitor_call(context, call) else { continue };
-        let (done, pattern, text) = if which == Monitor::Wait { (&mut wait, WAIT, "wait()") } else { (&mut notify, NOTIFY, "notify()") };
-        if *done || !context.wants(&[pattern]) || monitors::held(context, own, method, call).contains(&monitors::target(context, method, call)) {
+        let Some(which) = monitors::monitor_call(context, call) else {
+            continue;
+        };
+        let (done, pattern, text) = if which == Monitor::Wait {
+            (&mut wait, WAIT, "wait()")
+        } else {
+            (&mut notify, NOTIFY, "notify()")
+        };
+        if *done
+            || !context.wants(&[pattern])
+            || monitors::held(context, own, method, call).contains(&monitors::target(context, method, call))
+        {
             continue;
         }
         *done = true;
-        context.report_listed(pattern, call, monitors::line(context, call), format!("Mismatched {text} in {label}"), place::function(label), 3, vec![label.to_string()]);
+        context.report_listed(
+            pattern,
+            call,
+            monitors::line(context, call),
+            format!("Mismatched {text} in {label}"),
+            place::function(label),
+            3,
+            vec![label.to_string()],
+        );
     }
 }

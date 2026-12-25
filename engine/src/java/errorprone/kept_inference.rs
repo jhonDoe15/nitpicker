@@ -69,9 +69,17 @@ impl System {
 
     fn bound(&mut self, var: &Type, kind: Type, from: usize, equal: bool) {
         let Type::Variable(name) = var else { return };
-        let kind = if let Type::Primitive(_) = kind { kind.boxed() } else { kind };
+        let kind = if let Type::Primitive(_) = kind {
+            kind.boxed()
+        } else {
+            kind
+        };
         let bounds = self.vars.entry(name.clone()).or_default();
-        if equal { bounds.equal.push((kind, from)) } else { bounds.lower.push((kind, from)) }
+        if equal {
+            bounds.equal.push((kind, from))
+        } else {
+            bounds.lower.push((kind, from))
+        }
     }
 
     /// `sub` is compatible with `sup` in a method invocation. An upper bound on a variable is left out: a variable
@@ -88,7 +96,9 @@ impl System {
             }
             (Type::Bounded(false, bound), _) => self.below(walk, bound, sup, from),
             (Type::Array(element), Type::Array(formal)) => self.below(walk, element, formal, from),
-            (Type::Class(..), Type::Class(formal, given)) if !given.is_empty() && (mentions_var(sup) || mentions_var(sub)) => {
+            (Type::Class(..), Type::Class(formal, given))
+                if !given.is_empty() && (mentions_var(sup) || mentions_var(sub)) =>
+            {
                 let index = walk.context.resolver.index;
                 match index.arguments_as(sub, formal).filter(|args| args.len() == given.len()) {
                     Some(args) => {
@@ -110,7 +120,11 @@ impl System {
         match (arg, formal) {
             (_, Type::Wildcard) => {}
             (Type::Bounded(false, given), Type::Bounded(false, bound)) => {
-                if is_var(bound) { self.bound(bound, arg.clone(), from, false) } else { self.below(walk, given, bound, from) }
+                if is_var(bound) {
+                    self.bound(bound, arg.clone(), from, false)
+                } else {
+                    self.below(walk, given, bound, from)
+                }
             }
             (Type::Bounded(true, given), Type::Bounded(true, bound)) => self.below(walk, bound, given, from),
             (plain, Type::Bounded(false, bound)) if !captured(plain) => self.below(walk, plain, bound, from),
@@ -150,10 +164,20 @@ impl System {
                     continue;
                 }
                 let proper = |list: &Vec<(Type, usize)>| -> Option<Vec<(Type, usize)>> {
-                    list.iter().map(|(kind, from)| Some((kind.substitute(&solved), *from)).filter(|(kind, _)| !mentions_var(kind))).collect()
+                    list.iter()
+                        .map(|(kind, from)| {
+                            Some((kind.substitute(&solved), *from)).filter(|(kind, _)| !mentions_var(kind))
+                        })
+                        .collect()
                 };
-                let (Some(equal), Some(lower)) = (proper(&bounds.equal), proper(&bounds.lower)) else { continue };
-                let answer = if equal.is_empty() { least_upper(walk, &lower) } else { same(&equal) };
+                let (Some(equal), Some(lower)) = (proper(&bounds.equal), proper(&bounds.lower)) else {
+                    continue;
+                };
+                let answer = if equal.is_empty() {
+                    least_upper(walk, &lower)
+                } else {
+                    same(&equal)
+                };
                 match answer {
                     Some(answer) => {
                         solved.insert(name.clone(), answer);
@@ -173,7 +197,10 @@ impl System {
 /// The one type all equality bounds name; two captured variables are the same only when they come from the same place.
 fn same(bounds: &[(Type, usize)]) -> Option<Type> {
     let (first, from) = bounds.first()?;
-    bounds.iter().all(|(kind, other)| kind == first && (other == from || !wild(kind))).then(|| first.clone())
+    bounds
+        .iter()
+        .all(|(kind, other)| kind == first && (other == from || !wild(kind)))
+        .then(|| first.clone())
 }
 
 /// javac's lub of the lower bounds: one type stays itself; otherwise each captured variable stands for its bound, and
@@ -181,8 +208,12 @@ fn same(bounds: &[(Type, usize)]) -> Option<Type> {
 fn least_upper(walk: &Walk, bounds: &[(Type, usize)]) -> Option<Type> {
     let mut distinct: Vec<&(Type, usize)> = Vec::new();
     for bound in bounds {
-        let seen = distinct.iter().any(|(kind, from)| *kind == bound.0 && (*from == bound.1 || !wild(kind)));
-        let twice = distinct.iter().any(|(kind, from)| *from == bound.1 && captured(kind) && captured(&bound.0) && *kind != bound.0);
+        let seen = distinct
+            .iter()
+            .any(|(kind, from)| *kind == bound.0 && (*from == bound.1 || !wild(kind)));
+        let twice = distinct
+            .iter()
+            .any(|(kind, from)| *from == bound.1 && captured(kind) && captured(&bound.0) && *kind != bound.0);
         if twice {
             return None;
         }
@@ -196,11 +227,14 @@ fn least_upper(walk: &Walk, bounds: &[(Type, usize)]) -> Option<Type> {
     if let Some(generic) = same_class(walk, &distinct) {
         return generic;
     }
-    let uppers: Option<Vec<Type>> = distinct.iter().map(|(kind, _)| match kind {
-        Type::Bounded(false, bound) => Some(bound.as_ref().clone()),
-        Type::Wildcard | Type::Bounded(true, _) => None,
-        other => Some(other.clone()),
-    }).collect();
+    let uppers: Option<Vec<Type>> = distinct
+        .iter()
+        .map(|(kind, _)| match kind {
+            Type::Bounded(false, bound) => Some(bound.as_ref().clone()),
+            Type::Wildcard | Type::Bounded(true, _) => None,
+            other => Some(other.clone()),
+        })
+        .collect();
     let uppers = uppers?;
     if uppers.iter().any(|kind| has_wildcard(kind) || kind.mentions_variable()) {
         return None;
@@ -213,7 +247,10 @@ fn least_upper(walk: &Walk, bounds: &[(Type, usize)]) -> Option<Type> {
     if !uppers.iter().all(plain) {
         return None;
     }
-    uppers.iter().find(|top| uppers.iter().all(|kind| index.is_subtype(&kind.name(), &top.name()))).cloned()
+    uppers
+        .iter()
+        .find(|top| uppers.iter().all(|kind| index.is_subtype(&kind.name(), &top.name())))
+        .cloned()
 }
 
 /// The values a lambda's block body returns, leaving out those of lambdas and classes inside it.
@@ -230,17 +267,24 @@ fn returns_of<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 /// lub of parameterizations of one class: each type argument the same in all stays, others become `? extends` their
 /// lub. `None` when the types are not all of one generic class; `Some(None)` when the lub is not one the walk keeps.
 fn same_class(walk: &Walk, bounds: &[&(Type, usize)]) -> Option<Option<Type>> {
-    let Some((Type::Class(name, first), _)) = bounds.first() else { return None };
-    let all = bounds.iter().all(|(kind, _)| matches!(kind, Type::Class(other, given) if other == name && given.len() == first.len()));
+    let Some((Type::Class(name, first), _)) = bounds.first() else {
+        return None;
+    };
+    let all = bounds
+        .iter()
+        .all(|(kind, _)| matches!(kind, Type::Class(other, given) if other == name && given.len() == first.len()));
     if !all || first.is_empty() {
         return None;
     }
     let mut arguments = Vec::new();
     for at in 0..first.len() {
-        let column: Vec<(Type, usize)> = bounds.iter().map(|(kind, from)| match kind {
-            Type::Class(_, given) => (given[at].clone(), *from),
-            _ => (Type::Null, *from),
-        }).collect();
+        let column: Vec<(Type, usize)> = bounds
+            .iter()
+            .map(|(kind, from)| match kind {
+                Type::Class(_, given) => (given[at].clone(), *from),
+                _ => (Type::Null, *from),
+            })
+            .collect();
         if column.iter().all(|(kind, _)| *kind == column[0].0 && !wild(kind)) {
             arguments.push(column[0].0.clone());
             continue;
@@ -254,22 +298,34 @@ fn same_class(walk: &Walk, bounds: &[&(Type, usize)]) -> Option<Option<Type>> {
 }
 
 fn implicit_lambda(argument: Node) -> bool {
-    argument.kind() == "lambda_expression" && argument.child_by_field_name("parameters").is_some_and(|list| {
-        list.kind() == "identifier" || list.kind() == "inferred_parameters"
-    })
+    argument.kind() == "lambda_expression"
+        && argument
+            .child_by_field_name("parameters")
+            .is_some_and(|list| list.kind() == "identifier" || list.kind() == "inferred_parameters")
 }
 
 impl<'t> Walk<'_, 't> {
     /// The method's type variables javac infers at this call, keyed by their declared names; those the engine cannot
     /// work out are missing. With `bodies` off, lambdas give nothing: what their parameters take comes from the rest.
-    pub(super) fn solve_call(&self, call: Node, resolved: &Call, receiver: Option<&Type>, bodies: bool) -> Option<HashMap<String, Type>> {
+    pub(super) fn solve_call(
+        &self,
+        call: Node,
+        resolved: &Call,
+        receiver: Option<&Type>,
+        bodies: bool,
+    ) -> Option<HashMap<String, Type>> {
         let mut system = System::default();
         let (renamed, _) = self.gather(call, resolved, receiver, &mut system, bodies)?;
         let solved = system.solve(self);
         if system.failed {
             return self.doubt_map();
         }
-        Some(renamed.into_iter().filter_map(|(name, var)| Some((name, solved.get(&var)?.clone()))).collect())
+        Some(
+            renamed
+                .into_iter()
+                .filter_map(|(name, var)| Some((name, solved.get(&var)?.clone())))
+                .collect(),
+        )
     }
 
     fn doubt_map(&self) -> Option<HashMap<String, Type>> {
@@ -278,7 +334,14 @@ impl<'t> Walk<'_, 't> {
     }
 
     /// Adds a call's bounds to the system; gives its type variables' fresh names and its result type in them.
-    fn gather(&self, call: Node, resolved: &Call, receiver: Option<&Type>, system: &mut System, bodies: bool) -> Option<(Vec<(String, String)>, Type)> {
+    fn gather(
+        &self,
+        call: Node,
+        resolved: &Call,
+        receiver: Option<&Type>,
+        system: &mut System,
+        bodies: bool,
+    ) -> Option<(Vec<(String, String)>, Type)> {
         let context = self.context;
         let method = &resolved.method;
         let declaring = context.resolver.index.get(&resolved.declaring)?;
@@ -286,22 +349,48 @@ impl<'t> Walk<'_, 't> {
             return self.doubt_gather();
         }
         system.fresh += 1;
-        let renamed: Vec<(String, String)> = method.type_parameters.iter().map(|name| (name.clone(), format!("{name}#{}", system.fresh))).collect();
-        let fresh: HashMap<String, Type> = renamed.iter().map(|(name, var)| (name.clone(), Type::Variable(var.clone()))).collect();
-        let map = receiver.map(|receiver| member_map(context, receiver, &resolved.declaring)).unwrap_or_default();
+        let renamed: Vec<(String, String)> = method
+            .type_parameters
+            .iter()
+            .map(|name| (name.clone(), format!("{name}#{}", system.fresh)))
+            .collect();
+        let fresh: HashMap<String, Type> = renamed
+            .iter()
+            .map(|(name, var)| (name.clone(), Type::Variable(var.clone())))
+            .collect();
+        let map = receiver
+            .map(|receiver| member_map(context, receiver, &resolved.declaring))
+            .unwrap_or_default();
         let place = |kind: &Type| kind.substitute(&fresh).substitute(&map);
-        let mut formals: Vec<Type> = declaring.bounded_formals(&method.name, &method.parameters).unwrap_or(&method.generic_parameters).iter().map(place).collect();
-        let returns = place(declaring.bounded_member(&method.name, Some(&method.parameters)).unwrap_or(&method.generic_returns));
-        let arguments = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let mut formals: Vec<Type> = declaring
+            .bounded_formals(&method.name, &method.parameters)
+            .unwrap_or(&method.generic_parameters)
+            .iter()
+            .map(place)
+            .collect();
+        let returns = place(
+            declaring
+                .bounded_member(&method.name, Some(&method.parameters))
+                .unwrap_or(&method.generic_returns),
+        );
+        let arguments = call
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
         if method.varargs && self.spread(&arguments, formals.len())? {
-            let Some(Type::Array(element)) = formals.pop() else { return self.doubt_gather() };
+            let Some(Type::Array(element)) = formals.pop() else {
+                return self.doubt_gather();
+            };
             formals.resize(arguments.len(), *element);
         }
         if arguments.len() != formals.len() {
             return self.doubt_gather();
         }
         if let Some(list) = call.child_by_field_name("type_arguments") {
-            let written: Option<Vec<Type>> = named_children(list).into_iter().map(|kind| context.resolver.wildcards().type_node(kind)).collect();
+            let written: Option<Vec<Type>> = named_children(list)
+                .into_iter()
+                .map(|kind| context.resolver.wildcards().type_node(kind))
+                .collect();
             match written.filter(|written| written.len() == renamed.len()) {
                 Some(written) => {
                     for ((_, var), kind) in renamed.iter().zip(written) {
@@ -316,12 +405,16 @@ impl<'t> Walk<'_, 't> {
             system.places += 1;
             let from = system.places;
             match crate::java::types::expr::unwrap(*argument).kind() {
-                "lambda_expression" | "method_reference" => later.push((crate::java::types::expr::unwrap(*argument), formal, from)),
+                "lambda_expression" | "method_reference" => {
+                    later.push((crate::java::types::expr::unwrap(*argument), formal, from))
+                }
                 "ternary_expression" | "switch_expression" => return self.doubt_gather(),
                 _ => {
                     let given = match self.nested(*argument) {
                         Some(nested) => {
-                            let receiver = self.receiver_of(*argument, nested.method.is_static, &nested.declaring).ok()?;
+                            let receiver = self
+                                .receiver_of(*argument, nested.method.is_static, &nested.declaring)
+                                .ok()?;
                             self.gather(*argument, &nested, receiver.as_ref(), system, bodies)?.1
                         }
                         None => match self.kept_argument(*argument)? {
@@ -349,8 +442,13 @@ impl<'t> Walk<'_, 't> {
     /// Whether a varargs method takes its trailing arguments one by one: javac passes the last argument as the array
     /// itself only when there is one argument per parameter and that one is an array or `null`.
     fn spread(&self, arguments: &[Node], count: usize) -> Option<bool> {
-        let Some(last) = arguments.last().filter(|_| arguments.len() == count) else { return Some(true) };
-        if matches!(crate::java::types::expr::unwrap(*last).kind(), "lambda_expression" | "method_reference") {
+        let Some(last) = arguments.last().filter(|_| arguments.len() == count) else {
+            return Some(true);
+        };
+        if matches!(
+            crate::java::types::expr::unwrap(*last).kind(),
+            "lambda_expression" | "method_reference"
+        ) {
             return Some(true);
         }
         match self.kept_argument(*last)? {
@@ -386,20 +484,33 @@ impl<'t> Walk<'_, 't> {
         }
         let resolved = self.context.resolver.resolve_call(argument)?;
         let method = &resolved.method;
-        method.type_parameters.iter().any(|name| super::kept_wildcards::mentions(&method.generic_returns, name)).then_some(resolved)
+        method
+            .type_parameters
+            .iter()
+            .any(|name| super::kept_wildcards::mentions(&method.generic_returns, name))
+            .then_some(resolved)
     }
 
     /// The result type a lambda or method reference has to fit, when it still names an inference variable; `Some(None)`
     /// when it names none.
     fn function_result(&self, argument: Node, formal: &Type) -> Option<Option<Type>> {
         let index = self.context.resolver.index;
-        let Some((functional, function)) = index.functional_method(&formal.name()) else { return self.doubt_gather().map(|_| None) };
-        let result = function.generic_returns.substitute(&member_map(self.context, formal, &functional.name));
+        let Some((functional, function)) = index.functional_method(&formal.name()) else {
+            return self.doubt_gather().map(|_| None);
+        };
+        let result = function
+            .generic_returns
+            .substitute(&member_map(self.context, formal, &functional.name));
         if !mentions_var(&result) {
             return Some(None);
         }
-        let parameters = function.generic_parameters.iter().map(|kind| kind.substitute(&member_map(self.context, formal, &functional.name)));
-        if parameters.into_iter().any(|kind| mentions_var(&kind)) || (argument.kind() == "lambda_expression" && !implicit_lambda(argument)) {
+        let parameters = function
+            .generic_parameters
+            .iter()
+            .map(|kind| kind.substitute(&member_map(self.context, formal, &functional.name)));
+        if parameters.into_iter().any(|kind| mentions_var(&kind))
+            || (argument.kind() == "lambda_expression" && !implicit_lambda(argument))
+        {
             return self.doubt_gather().map(|_| None);
         }
         Some(Some(result))
@@ -422,15 +533,27 @@ impl<'t> Walk<'_, 't> {
             };
         }
         let object = argument.named_child(0)?;
-        let name = argument.named_child(1).map(|name| context.text(name)).filter(|name| *name != "new");
-        let (Some(Receiver::Static(owner)), Some(name)) = (context.resolver.receiver(object), name) else { return self.doubt() };
+        let name = argument
+            .named_child(1)
+            .map(|name| context.text(name))
+            .filter(|name| *name != "new");
+        let (Some(Receiver::Static(owner)), Some(name)) = (context.resolver.receiver(object), name) else {
+            return self.doubt();
+        };
         let index = context.resolver.index;
         let (functional, function) = index.functional_method(&formal.name())?;
-        let first = function.generic_parameters.first()?.substitute(&member_map(context, formal, &functional.name));
+        let first = function
+            .generic_parameters
+            .first()?
+            .substitute(&member_map(context, formal, &functional.name));
         let candidates = index.methods(&owner, name);
         let statics = candidates.iter().any(|(_, method)| method.is_static);
-        let found = candidates.iter().find(|(_, method)| !method.is_static && method.parameters.is_empty());
-        let (Some((declaring, method)), false, 1) = (found, statics, function.generic_parameters.len()) else { return self.doubt() };
+        let found = candidates
+            .iter()
+            .find(|(_, method)| !method.is_static && method.parameters.is_empty());
+        let (Some((declaring, method)), false, 1) = (found, statics, function.generic_parameters.len()) else {
+            return self.doubt();
+        };
         if !method.type_parameters.is_empty() || mentions_var(&first) {
             return self.doubt();
         }
@@ -442,7 +565,9 @@ impl<'t> Walk<'_, 't> {
             Type::Class(..) => first,
             _ => return self.doubt(),
         };
-        let declared = declaring.bounded_member(&method.name, Some(&method.parameters)).unwrap_or(&method.generic_returns);
+        let declared = declaring
+            .bounded_member(&method.name, Some(&method.parameters))
+            .unwrap_or(&method.generic_returns);
         Some(declared.substitute(&member_map(context, &receiver, &declaring.name)))
     }
 

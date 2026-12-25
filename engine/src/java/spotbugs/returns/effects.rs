@@ -37,7 +37,11 @@ pub struct Summary {
 }
 
 pub fn key_of(call: &Call) -> Key {
-    (call.declaring.clone(), call.method.name.clone(), jdk::parameters(&call.method.parameters))
+    (
+        call.declaring.clone(),
+        call.method.name.clone(),
+        jdk::parameters(&call.method.parameters),
+    )
 }
 
 struct Scan<'c, 'a> {
@@ -61,13 +65,19 @@ impl Scan<'_, '_> {
         match target.kind() {
             "identifier" => match self.context.resolver.binding(target, name) {
                 Some(Binding::Local(_)) => true,
-                Some(Binding::Field(_, info, field)) if field.flags & flag::STATIC != 0 => self.initializing.as_deref() == Some(info.name.as_str()),
-                Some(Binding::Field(_, info, _)) => (self.constructor || self.selfish) && self.owner.as_deref() == Some(info.name.as_str()),
+                Some(Binding::Field(_, info, field)) if field.flags & flag::STATIC != 0 => {
+                    self.initializing.as_deref() == Some(info.name.as_str())
+                }
+                Some(Binding::Field(_, info, _)) => {
+                    (self.constructor || self.selfish) && self.owner.as_deref() == Some(info.name.as_str())
+                }
                 None => false,
             },
             "field_access" => {
                 let object = target.child_by_field_name("object");
-                let own = self.initializing.as_deref().is_some_and(|own| object.is_some_and(|object| own.rsplit(['.', '$']).next() == Some(self.context.text(object))));
+                let own = self.initializing.as_deref().is_some_and(|own| {
+                    object.is_some_and(|object| own.rsplit(['.', '$']).next() == Some(self.context.text(object)))
+                });
                 own || ((self.constructor || self.selfish) && object.is_some_and(|object| object.kind() == "this"))
             }
             _ => false,
@@ -75,7 +85,10 @@ impl Scan<'_, '_> {
     }
 
     fn text_typed(&self, node: Node) -> bool {
-        self.context.resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.String")
+        self.context
+            .resolver
+            .type_of(node)
+            .is_some_and(|kind| kind.name() == "java.lang.String")
     }
 
     fn call(&mut self, node: Node, call: Option<Call>) {
@@ -85,43 +98,80 @@ impl Scan<'_, '_> {
         };
         let index = self.context.resolver.index;
         if index.from_source(&call.declaring) {
-            let direct = call.method.is_static || call.method.is_private || call.method.name == "<init>"
-                || node.child_by_field_name("object").is_some_and(|object| object.kind() == "super");
+            let direct = call.method.is_static
+                || call.method.is_private
+                || call.method.name == "<init>"
+                || node
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "super");
             let key = key_of(&call);
-            if direct { self.summary.direct_calls.push(key) } else { self.summary.virtual_calls.push(key) }
+            if direct {
+                self.summary.direct_calls.push(key)
+            } else {
+                self.summary.virtual_calls.push(key)
+            }
             return;
         }
-        self.summary.clean &= if self.lenient { jdk::quiet(self.context, &call) } else { jdk::pure(self.context, &call) };
+        self.summary.clean &= if self.lenient {
+            jdk::quiet(self.context, &call)
+        } else {
+            jdk::pure(self.context, &call)
+        };
     }
 
     fn visit(&mut self, node: Node) {
         let resolver = self.context.resolver;
         match node.kind() {
             "throw_statement" => self.summary.clean &= self.lenient,
-            "assert_statement" | "lambda_expression" | "method_reference" | "class_body" | "try_with_resources_statement" | "synchronized_statement" => self.summary.clean = false,
+            "assert_statement"
+            | "lambda_expression"
+            | "method_reference"
+            | "class_body"
+            | "try_with_resources_statement"
+            | "synchronized_statement" => self.summary.clean = false,
             kind if TYPE_DECLARATIONS.contains(&kind) => self.summary.clean = false,
             "assignment_expression" => {
                 let target = node.child_by_field_name("left");
-                let concat = node.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "+=") && target.is_some_and(|target| self.text_typed(target));
+                let concat = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| self.context.text(operator) == "+=")
+                    && target.is_some_and(|target| self.text_typed(target));
                 self.summary.clean &= !concat && target.is_some_and(|target| self.local(target));
             }
             "update_expression" => self.summary.clean &= node.named_child(0).is_some_and(|target| self.local(target)),
             "binary_expression" => {
-                let plus = node.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "+");
+                let plus = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| self.context.text(operator) == "+");
                 self.summary.clean &= !(plus && self.text_typed(node));
             }
             "enhanced_for_statement" => {
-                let array = node.child_by_field_name("value").and_then(|value| resolver.type_of(value)).is_some_and(|kind| matches!(kind, Type::Array(_)));
+                let array = node
+                    .child_by_field_name("value")
+                    .and_then(|value| resolver.type_of(value))
+                    .is_some_and(|kind| matches!(kind, Type::Array(_)));
                 self.summary.clean &= array;
             }
             "switch_expression" => {
-                let plain = node.child_by_field_name("condition").and_then(|condition| resolver.type_of(condition)).is_some_and(|kind| match kind.erased() {
-                    Type::Primitive(_) => true,
-                    Type::Class(name, _) => matches!(name.as_str(), "java.lang.String" | "java.lang.Integer" | "java.lang.Character" | "java.lang.Short" | "java.lang.Byte"),
-                    _ => false,
-                });
+                let plain = node
+                    .child_by_field_name("condition")
+                    .and_then(|condition| resolver.type_of(condition))
+                    .is_some_and(|kind| match kind.erased() {
+                        Type::Primitive(_) => true,
+                        Type::Class(name, _) => matches!(
+                            name.as_str(),
+                            "java.lang.String"
+                                | "java.lang.Integer"
+                                | "java.lang.Character"
+                                | "java.lang.Short"
+                                | "java.lang.Byte"
+                        ),
+                        _ => false,
+                    });
                 let mut typed = false;
-                walk(node, |part| typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern"));
+                walk(node, |part| {
+                    typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern")
+                });
                 self.summary.clean &= plain && !typed;
             }
             "method_invocation" => {
@@ -129,11 +179,23 @@ impl Scan<'_, '_> {
                 self.call(node, call);
             }
             "object_creation_expression" => {
-                let call = resolver.resolve_constructor(node).map(|call| Call { method: crate::java::types::model::Method { name: "<init>".to_string(), ..call.method }, ..call });
+                let call = resolver.resolve_constructor(node).map(|call| Call {
+                    method: crate::java::types::model::Method {
+                        name: "<init>".to_string(),
+                        ..call.method
+                    },
+                    ..call
+                });
                 self.call(node, call);
             }
             "explicit_constructor_invocation" => {
-                let call = resolver.resolve_delegation(node).map(|call| Call { method: crate::java::types::model::Method { name: "<init>".to_string(), ..call.method }, ..call });
+                let call = resolver.resolve_delegation(node).map(|call| Call {
+                    method: crate::java::types::model::Method {
+                        name: "<init>".to_string(),
+                        ..call.method
+                    },
+                    ..call
+                });
                 self.call(node, call);
             }
             _ => {}
@@ -165,33 +227,71 @@ pub fn selfish_summaries(context: &Context) -> Vec<Summary> {
 fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summary> {
     let mut found = Vec::new();
     for (own, class) in &context.classes {
-        let Some(body) = class.child_by_field_name("body").or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body")) else { continue };
+        let Some(body) = class
+            .child_by_field_name("body")
+            .or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"))
+        else {
+            continue;
+        };
         let members = super::super::place::members(body);
         let initializers: Vec<Node> = members
             .iter()
             .copied()
-            .filter(|member| (member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(*member, "static")) || member.kind() == "block")
+            .filter(|member| {
+                (member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(*member, "static"))
+                    || member.kind() == "block"
+            })
             .collect();
         let record = class.kind() == "record_declaration";
         let plain = record || class.kind() == "class_declaration";
         let mut constructors = 0;
         for member in &members {
             let (name, constructor) = match member.kind() {
-                "method_declaration" => (member.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default(), false),
+                "method_declaration" => (
+                    member
+                        .child_by_field_name("name")
+                        .map(|name| context.text(name).to_string())
+                        .unwrap_or_default(),
+                    false,
+                ),
                 "constructor_declaration" | "compact_constructor_declaration" => ("<init>".to_string(), true),
                 _ => continue,
             };
             constructors += usize::from(constructor);
-            let parameters = if member.kind() == "compact_constructor_declaration" { components(context, own) } else { parameter_key(context, *member) };
+            let parameters = if member.kind() == "compact_constructor_declaration" {
+                components(context, own)
+            } else {
+                parameter_key(context, *member)
+            };
             let key = (own.clone(), name, parameters);
-            let mut scan = Scan { context, lenient, selfish, constructor, owner: Some(own.clone()), initializing: None, summary: Summary { key, clean: plain || !constructor, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let mut scan = Scan {
+                context,
+                lenient,
+                selfish,
+                constructor,
+                owner: Some(own.clone()),
+                initializing: None,
+                summary: Summary {
+                    key,
+                    clean: plain || !constructor,
+                    virtual_calls: Vec::new(),
+                    direct_calls: Vec::new(),
+                    open_default: false,
+                    empty_void: false,
+                },
+            };
             if let Some(code) = member.child_by_field_name("body") {
                 scan.visit(code);
-                let delegates = code.named_child(0).is_some_and(|first| first.kind() == "explicit_constructor_invocation");
+                let delegates = code
+                    .named_child(0)
+                    .is_some_and(|first| first.kind() == "explicit_constructor_invocation");
                 if constructor && !delegates {
                     super_call(&mut scan, *class);
                 }
-                let this = code.named_child(0).and_then(|first| first.child_by_field_name("constructor")).is_some_and(|called| called.kind() == "this");
+                let this = code
+                    .named_child(0)
+                    .and_then(|first| first.child_by_field_name("constructor"))
+                    .is_some_and(|called| called.kind() == "this");
                 if constructor && !this {
                     initializers.iter().for_each(|initializer| scan.visit(*initializer));
                 }
@@ -204,22 +304,74 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
         }
         if class.kind() == "object_creation_expression" {
             let creation = *class;
-            let mut scan = Scan { context, lenient, selfish, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), String::new()), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let mut scan = Scan {
+                context,
+                lenient,
+                selfish,
+                constructor: true,
+                owner: Some(own.clone()),
+                initializing: None,
+                summary: Summary {
+                    key: (own.clone(), "<init>".to_string(), String::new()),
+                    clean: true,
+                    virtual_calls: Vec::new(),
+                    direct_calls: Vec::new(),
+                    open_default: false,
+                    empty_void: false,
+                },
+            };
             anonymous_super(&mut scan, creation);
             initializers.iter().for_each(|initializer| scan.visit(*initializer));
             found.push(scan.summary);
         }
         if constructors == 0 && plain {
-            let parameters = if record { components(context, own) } else { String::new() };
-            let mut scan = Scan { context, lenient, selfish, constructor: true, owner: Some(own.clone()), initializing: None, summary: Summary { key: (own.clone(), "<init>".to_string(), parameters), clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+            let parameters = if record {
+                components(context, own)
+            } else {
+                String::new()
+            };
+            let mut scan = Scan {
+                context,
+                lenient,
+                selfish,
+                constructor: true,
+                owner: Some(own.clone()),
+                initializing: None,
+                summary: Summary {
+                    key: (own.clone(), "<init>".to_string(), parameters),
+                    clean: true,
+                    virtual_calls: Vec::new(),
+                    direct_calls: Vec::new(),
+                    open_default: false,
+                    empty_void: false,
+                },
+            };
             super_call(&mut scan, *class);
             initializers.iter().for_each(|initializer| scan.visit(*initializer));
             found.push(scan.summary);
         }
         let key = (own.clone(), CLINIT.to_string(), String::new());
-        let mut scan = Scan { context, lenient, selfish, constructor: false, owner: None, initializing: Some(own.clone()), summary: Summary { key, clean: true, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false } };
+        let mut scan = Scan {
+            context,
+            lenient,
+            selfish,
+            constructor: false,
+            owner: None,
+            initializing: Some(own.clone()),
+            summary: Summary {
+                key,
+                clean: true,
+                virtual_calls: Vec::new(),
+                direct_calls: Vec::new(),
+                open_default: false,
+                empty_void: false,
+            },
+        };
         let statics = members.iter().filter(|member| {
-            matches!(member.kind(), "static_initializer" | "constant_declaration") || (member.kind() == "field_declaration" && (crate::java::helpers::has_modifier(**member, "static") || class.kind() == "interface_declaration"))
+            matches!(member.kind(), "static_initializer" | "constant_declaration")
+                || (member.kind() == "field_declaration"
+                    && (crate::java::helpers::has_modifier(**member, "static")
+                        || class.kind() == "interface_declaration"))
         });
         statics.for_each(|member| scan.visit(*member));
         let mut asserts = false;
@@ -235,7 +387,12 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
 
 /// The parameters of a record's canonical constructor: its components.
 fn components(context: &Context, own: &str) -> String {
-    context.resolver.index.get(own).and_then(|info| info.record_components.clone()).map_or_else(String::new, |list| jdk::parameters(&list))
+    context
+        .resolver
+        .index
+        .get(own)
+        .and_then(|info| info.record_components.clone())
+        .map_or_else(String::new, |list| jdk::parameters(&list))
 }
 
 /// An enum constant, which the static initializer creates: its arguments and the constructor they go to.
@@ -247,11 +404,32 @@ fn enum_constant(scan: &mut Scan, own: &str, members: &[Node], constant: Node) {
         scan.summary.clean = false;
         return;
     }
-    let given = constant.child_by_field_name("arguments").map_or(0, |list| crate::engine::source::named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).count());
-    let constructors: Vec<Node> = members.iter().copied().filter(|member| member.kind() == "constructor_declaration").collect();
-    let fits = |member: &Node| member.child_by_field_name("parameters").is_some_and(|list| children(list).into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count() == given);
+    let given = constant.child_by_field_name("arguments").map_or(0, |list| {
+        crate::engine::source::named_children(list)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .count()
+    });
+    let constructors: Vec<Node> = members
+        .iter()
+        .copied()
+        .filter(|member| member.kind() == "constructor_declaration")
+        .collect();
+    let fits = |member: &Node| {
+        member.child_by_field_name("parameters").is_some_and(|list| {
+            children(list)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                .count()
+                == given
+        })
+    };
     match constructors.iter().find(|member| fits(member)) {
-        Some(member) => scan.summary.direct_calls.push((own.to_string(), "<init>".to_string(), parameter_key(scan.context, *member))),
+        Some(member) => scan.summary.direct_calls.push((
+            own.to_string(),
+            "<init>".to_string(),
+            parameter_key(scan.context, *member),
+        )),
         None if constructors.is_empty() => {}
         None => scan.summary.clean = false,
     }
@@ -266,7 +444,10 @@ fn anonymous_super(scan: &mut Scan, creation: Node) {
         return;
     }
     let Some(call) = scan.context.resolver.resolve_constructor(creation) else {
-        let interface = creation.child_by_field_name("type").and_then(|kind| scan.context.resolver.type_node(kind)).is_some_and(|kind| index.get(&kind.erased().name()).is_some_and(|info| info.is_interface));
+        let interface = creation
+            .child_by_field_name("type")
+            .and_then(|kind| scan.context.resolver.type_node(kind))
+            .is_some_and(|kind| index.get(&kind.erased().name()).is_some_and(|info| info.is_interface));
         scan.summary.clean &= interface;
         return;
     };
@@ -275,7 +456,9 @@ fn anonymous_super(scan: &mut Scan, creation: Node) {
     }
     let parameters = jdk::parameters(&call.method.parameters);
     if index.from_source(&call.declaring) {
-        scan.summary.direct_calls.push((call.declaring, "<init>".to_string(), parameters));
+        scan.summary
+            .direct_calls
+            .push((call.declaring, "<init>".to_string(), parameters));
     } else {
         scan.summary.clean &= jdk::known(&call.declaring, "<init>", &parameters).is_some_and(|known| known.pure);
     }
@@ -284,13 +467,19 @@ fn anonymous_super(scan: &mut Scan, creation: Node) {
 /// The implicit `super()` of a constructor: `Object`'s and `Record`'s have no effect, another class's must be judged.
 fn super_call(scan: &mut Scan, class: Node) {
     let index = scan.context.resolver.index;
-    let Some(own) = scan.context.resolver.scope.names.get(&class.id()) else { return };
-    let Some(superclass) = index.get(own).and_then(|info| info.superclass.clone()) else { return };
+    let Some(own) = scan.context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
+    let Some(superclass) = index.get(own).and_then(|info| info.superclass.clone()) else {
+        return;
+    };
     if matches!(superclass.as_str(), "java.lang.Object" | "java.lang.Record") {
         return;
     }
     if index.from_source(&superclass) {
-        scan.summary.direct_calls.push((superclass, "<init>".to_string(), String::new()));
+        scan.summary
+            .direct_calls
+            .push((superclass, "<init>".to_string(), String::new()));
     } else {
         scan.summary.clean &= jdk::known(&superclass, "<init>", "").is_some_and(|known| known.pure);
     }
@@ -304,22 +493,52 @@ fn stub(context: &Context, class: Node, member: Node, key: &Key) -> bool {
     let index = context.resolver.index;
     let (own, name, parameters) = key;
     let overrides = index.lineage(own).iter().filter(|above| *above != own).any(|above| {
-        index.get(above).is_some_and(|info| !info.is_interface && info.methods.iter().any(|method| method.name == *name && jdk::parameters(&method.parameters) == *parameters))
-    }) || index.get(own).and_then(|info| info.methods.iter().find(|method| method.name == *name && jdk::parameters(&method.parameters) == *parameters)).is_some_and(|method| {
-        index.lineage(own).iter().filter(|above| *above != own).filter_map(|above| index.get(above)).filter(|info| !info.is_interface).any(|info| info.methods.iter().any(|other| super::settle::bridged(method, other)))
-    });
+        index.get(above).is_some_and(|info| {
+            !info.is_interface
+                && info
+                    .methods
+                    .iter()
+                    .any(|method| method.name == *name && jdk::parameters(&method.parameters) == *parameters)
+        })
+    }) || index
+        .get(own)
+        .and_then(|info| {
+            info.methods
+                .iter()
+                .find(|method| method.name == *name && jdk::parameters(&method.parameters) == *parameters)
+        })
+        .is_some_and(|method| {
+            index
+                .lineage(own)
+                .iter()
+                .filter(|above| *above != own)
+                .filter_map(|above| index.get(above))
+                .filter(|info| !info.is_interface)
+                .any(|info| info.methods.iter().any(|other| super::settle::bridged(method, other)))
+        });
     if overrides {
         return false;
     }
     let interface = class.kind() == "interface_declaration";
-    let open = (interface || has_modifier(member, "public") || has_modifier(member, "protected")) && !has_modifier(member, "static") && !has_modifier(member, "final") && !has_modifier(member, "private");
+    let open = (interface || has_modifier(member, "public") || has_modifier(member, "protected"))
+        && !has_modifier(member, "static")
+        && !has_modifier(member, "final")
+        && !has_modifier(member, "private");
     if member.kind() != "method_declaration" || !open || !has_modifier(class, "public") {
         return false;
     }
-    let Some(body) = member.child_by_field_name("body") else { return false };
-    let statements: Vec<Node> = crate::engine::source::named_children(body).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let Some(body) = member.child_by_field_name("body") else {
+        return false;
+    };
+    let statements: Vec<Node> = crate::engine::source::named_children(body)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     let [only] = statements[..] else { return false };
-    only.kind() == "return_statement" && only.named_child(0).is_some_and(|value| default_value(context, member, value))
+    only.kind() == "return_statement"
+        && only
+            .named_child(0)
+            .is_some_and(|value| default_value(context, member, value))
 }
 
 /// Whether javac compiles an expression to a single constant `-1`, `0` or `1` of an `int` kind, `0` of another
@@ -332,27 +551,46 @@ fn default_value(context: &Context, member: Node, value: Node) -> bool {
         "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
             let long = text.ends_with(['l', 'L']);
             let digits = text.trim_end_matches(['l', 'L']).to_ascii_lowercase();
-            let digits = digits.strip_prefix("0x").or_else(|| digits.strip_prefix("0b")).unwrap_or(&digits).trim_start_matches('0');
+            let digits = digits
+                .strip_prefix("0x")
+                .or_else(|| digits.strip_prefix("0b"))
+                .unwrap_or(&digits)
+                .trim_start_matches('0');
             digits.is_empty() || (!long && digits == "1")
         }
-        "decimal_floating_point_literal" => text.trim_end_matches(['f', 'F', 'd', 'D']).parse::<f64>().is_ok_and(|number| number == 0.0 && !text.starts_with('-')),
+        "decimal_floating_point_literal" => text
+            .trim_end_matches(['f', 'F', 'd', 'D'])
+            .parse::<f64>()
+            .is_ok_and(|number| number == 0.0 && !text.starts_with('-')),
         "character_literal" => matches!(text.as_str(), "'\\0'" | "'\\u0000'" | "'\\u0001'"),
         "unary_expression" => {
-            let operator = value.child_by_field_name("operator").map(|operator| context.text(operator));
+            let operator = value
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator));
             let operand = value.child_by_field_name("operand");
             match operator {
-                Some("-") => operand.is_some_and(|operand| operand.kind() == "decimal_integer_literal" && context.text(operand) == "1"),
+                Some("-") => operand
+                    .is_some_and(|operand| operand.kind() == "decimal_integer_literal" && context.text(operand) == "1"),
                 Some("!") => operand.is_some_and(|operand| matches!(operand.kind(), "true" | "false")),
                 _ => false,
             }
         }
-        "cast_expression" => value.child_by_field_name("value").is_some_and(|inner| default_value(context, member, inner)),
+        "cast_expression" => value
+            .child_by_field_name("value")
+            .is_some_and(|inner| default_value(context, member, inner)),
         "identifier" => member.child_by_field_name("parameters").is_some_and(|list| {
-            children(list).into_iter().filter(|part| part.kind() == "formal_parameter").any(|parameter| {
-                let named = parameter.child_by_field_name("name").is_some_and(|name| context.text(name) == text);
-                let reference = parameter.child_by_field_name("type").is_some_and(|kind| !matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
-                named && reference
-            })
+            children(list)
+                .into_iter()
+                .filter(|part| part.kind() == "formal_parameter")
+                .any(|parameter| {
+                    let named = parameter
+                        .child_by_field_name("name")
+                        .is_some_and(|name| context.text(name) == text);
+                    let reference = parameter.child_by_field_name("type").is_some_and(|kind| {
+                        !matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
+                    });
+                    named && reference
+                })
         }),
         _ => false,
     }
@@ -361,12 +599,18 @@ fn default_value(context: &Context, member: Node, value: Node) -> bool {
 /// The class a name in a class file stands for: the index name of a class of the run, else the JDK class with dots.
 fn named(binaries: &std::collections::HashMap<String, String>, binary: &str) -> String {
     let binary = binary.replace('/', ".");
-    binaries.get(&binary).cloned().unwrap_or_else(|| binary.replace('$', "."))
+    binaries
+        .get(&binary)
+        .cloned()
+        .unwrap_or_else(|| binary.replace('$', "."))
 }
 
 /// The erased parameters of a method descriptor the way a key writes them.
 fn descriptor_parameters(binaries: &std::collections::HashMap<String, String>, descriptor: &str) -> String {
-    let inside = descriptor.strip_prefix('(').and_then(|rest| rest.split_once(')')).map_or("", |(inside, _)| inside);
+    let inside = descriptor
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(')'))
+        .map_or("", |(inside, _)| inside);
     let mut shown = Vec::new();
     let mut letters = inside.chars().peekable();
     while letters.peek().is_some() {
@@ -375,9 +619,19 @@ fn descriptor_parameters(binaries: &std::collections::HashMap<String, String>, d
             arrays += 1;
         }
         let base = match letters.next() {
-            Some('L') => named(binaries, &letters.by_ref().take_while(|letter| *letter != ';').collect::<String>()),
+            Some('L') => named(
+                binaries,
+                &letters.by_ref().take_while(|letter| *letter != ';').collect::<String>(),
+            ),
             Some(letter) => match letter {
-                'Z' => "boolean", 'B' => "byte", 'C' => "char", 'S' => "short", 'I' => "int", 'J' => "long", 'F' => "float", _ => "double",
+                'Z' => "boolean",
+                'B' => "byte",
+                'C' => "char",
+                'S' => "short",
+                'I' => "int",
+                'J' => "long",
+                'F' => "float",
+                _ => "double",
             }
             .to_string(),
             None => break,
@@ -395,25 +649,45 @@ fn descriptor_parameters(binaries: &std::collections::HashMap<String, String>, d
 pub fn written(project: &crate::java::types::project::JavaProject) -> Vec<Summary> {
     let mut found = Vec::new();
     for (binary, name) in &project.binaries {
-        let Some(class) = project.compiled.get(binary) else { continue };
+        let Some(class) = project.compiled.get(binary) else {
+            continue;
+        };
         let Some(read) = &class.info else { continue };
-        let listed = class.methods.iter().filter(|method| method.access & (0x0002 | 0x1000) == 0 && method.name != "<clinit>");
+        let listed = class
+            .methods
+            .iter()
+            .filter(|method| method.access & (0x0002 | 0x1000) == 0 && method.name != "<clinit>");
         for (compiled, method) in listed.zip(&read.methods) {
             if !compiled.generated {
                 continue;
             }
             let constructor = compiled.name == "<init>";
             let key = (name.clone(), compiled.name.clone(), jdk::parameters(&method.parameters));
-            let stores = compiled.accesses.iter().any(|access| access.store && !(constructor && !access.is_static && access.owner == *binary));
-            let mut summary = Summary { key, clean: !compiled.opaque && !stores, virtual_calls: Vec::new(), direct_calls: Vec::new(), open_default: false, empty_void: false };
+            let stores = compiled
+                .accesses
+                .iter()
+                .any(|access| access.store && !(constructor && !access.is_static && access.owner == *binary));
+            let mut summary = Summary {
+                key,
+                clean: !compiled.opaque && !stores,
+                virtual_calls: Vec::new(),
+                direct_calls: Vec::new(),
+                open_default: false,
+                empty_void: false,
+            };
             for call in &compiled.calls {
                 let on = named(&project.binaries, &call.owner);
                 if project.index.from_source(&on) {
-                    summary.virtual_calls.push((on, call.name.clone(), descriptor_parameters(&project.binaries, &call.descriptor)));
+                    summary.virtual_calls.push((
+                        on,
+                        call.name.clone(),
+                        descriptor_parameters(&project.binaries, &call.descriptor),
+                    ));
                     continue;
                 }
                 let parameters = descriptor_parameters(&project.binaries, &call.descriptor);
-                summary.clean &= jdk::known(&on, &call.name, &parameters).is_some_and(|known| known.pure) || (on == "java.lang.Object" && call.name == "<init>");
+                summary.clean &= jdk::known(&on, &call.name, &parameters).is_some_and(|known| known.pure)
+                    || (on == "java.lang.Object" && call.name == "<init>");
             }
             found.push(summary);
         }

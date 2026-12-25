@@ -12,7 +12,10 @@ impl<'m, 'b> Live<'m, 'b> {
         let Some(wanted) = want.members.first() else {
             return self.regions.push((object.span, true));
         };
-        let rest = Want { members: want.members[1..].to_vec(), ..want.clone() };
+        let rest = Want {
+            members: want.members[1..].to_vec(),
+            ..want.clone()
+        };
         let mut spreads = Vec::new();
         for property in &object.properties {
             match property {
@@ -80,7 +83,13 @@ impl<'m, 'b> Live<'m, 'b> {
             && matches!(self.module.declaration(symbol), AstKind::Class(_))
         {
             let members = [&[member.property.name.to_string()], want.members.as_slice()].concat();
-            self.symbol(symbol, &Want { members, ..want.clone() });
+            self.symbol(
+                symbol,
+                &Want {
+                    members,
+                    ..want.clone()
+                },
+            );
         }
     }
 
@@ -89,7 +98,10 @@ impl<'m, 'b> Live<'m, 'b> {
         let (Some(name), Some((file, place))) = (want.members.first(), &want.reader) else {
             return;
         };
-        let env = Env { source: Source::Process, is_emptied: true };
+        let env = Env {
+            source: Source::Process,
+            is_emptied: true,
+        };
         if let Some(kind) = missing(self.app, env, name) {
             self.add(file.clone(), *place, name.clone(), kind, env.source);
         }
@@ -118,8 +130,15 @@ impl<'m, 'b> Live<'m, 'b> {
                     let first = call.arguments.first().and_then(Argument::as_expression);
                     match member.property.name.as_str() {
                         "omit" => {
-                            let own = own.iter().cloned().chain(first.map(keys_of).unwrap_or_default()).collect();
-                            let asked = Some(Asked { handed: Handed::Schema(own), ..asked.clone() });
+                            let own = own
+                                .iter()
+                                .cloned()
+                                .chain(first.map(keys_of).unwrap_or_default())
+                                .collect();
+                            let asked = Some(Asked {
+                                handed: Handed::Schema(own),
+                                ..asked.clone()
+                            });
                             return self.schema(&member.object, &Want { asked, ..want.clone() });
                         }
                         "pick" => {
@@ -140,7 +159,11 @@ impl<'m, 'b> Live<'m, 'b> {
     /// The values that the function at `span` returns.
     pub(super) fn returned(&mut self, span: Span, want: &Want) {
         let module = self.module;
-        let Some(function) = module.within(span).find(|(_, kind)| kind.span() == span).map(|(id, _)| id) else {
+        let Some(function) = module
+            .within(span)
+            .find(|(_, kind)| kind.span() == span)
+            .map(|(id, _)| id)
+        else {
             return;
         };
         for (id, kind) in module.within(span) {

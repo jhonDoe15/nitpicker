@@ -63,7 +63,10 @@ fn read(request: &Request) -> Read {
         .par_iter()
         .map(|relative| {
             let parsed = crate::engine::guard::file(PASS, relative, || unit(request, &tests, relative));
-            parsed.ok().flatten().ok_or_else(|| (relative.clone(), lossy(&request.project.join(relative))))
+            parsed
+                .ok()
+                .flatten()
+                .ok_or_else(|| (relative.clone(), lossy(&request.project.join(relative))))
         })
         .collect();
     let (mut units, mut broken) = (Vec::new(), Vec::new());
@@ -103,7 +106,11 @@ pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
         }
     }
     let mut mentioned: HashMap<&str, &'static str> = HashMap::new();
-    let listed: Vec<String> = request.other.par_iter().map(|file| lossy(&request.project.join(file))).collect();
+    let listed: Vec<String> = request
+        .other
+        .par_iter()
+        .map(|file| lossy(&request.project.join(file)))
+        .collect();
     for text in &listed {
         mentioned.extend(words(text).map(|word| (word, "named in another file")));
     }
@@ -111,6 +118,10 @@ pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
         mentioned.extend(words(text).map(|word| (word, "named by a file that was not read")));
     }
     let facts = refuse::link(declared, found, &mentioned);
-    let hand_backs = read.broken.iter().map(|(file, _)| fact_hand_back(file, Reason::Unparsed, None)).collect();
+    let hand_backs = read
+        .broken
+        .iter()
+        .map(|(file, _)| fact_hand_back(file, Reason::Unparsed, None))
+        .collect();
     (facts, hand_backs)
 }

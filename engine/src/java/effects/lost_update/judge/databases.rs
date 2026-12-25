@@ -1,7 +1,16 @@
 use super::settings::Level;
 
 const LOCAL: &[&str] = &["h2", "hsqldb", "derby"];
-const WRAPPERS: &[&str] = &["tc", "p6spy", "log4jdbc", "otel", "aws-wrapper", "datadog", "tracing", "opentracing"];
+const WRAPPERS: &[&str] = &[
+    "tc",
+    "p6spy",
+    "log4jdbc",
+    "otel",
+    "aws-wrapper",
+    "datadog",
+    "tracing",
+    "opentracing",
+];
 const LIKE_POSTGRESQL: &[&str] = &["cockroach", "yugabyte", "redshift"];
 const LIKE_MYSQL: &[&str] = &["mariadb", "tidb", "oceanbase", "polardb"];
 
@@ -67,6 +76,8 @@ mod tests {
             ("jdbc:${KIND}://db/shop", None),
             ("https://example.org", None),
         ];
-        known.iter().for_each(|(url, expected)| assert_eq!(database(url), *expected, "{url}"));
+        known
+            .iter()
+            .for_each(|(url, expected)| assert_eq!(database(url), *expected, "{url}"));
     }
 }

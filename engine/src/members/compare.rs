@@ -25,9 +25,15 @@ fn grown<'r>(base: &'r [ClosedSet], head: &'r [ClosedSet]) -> Vec<Grown<'r>> {
     let mut found = Vec::new();
     for now in head {
         let key = (now.file.as_str(), now.name.as_str(), &now.tag);
-        let Some([before]) = old.get(&key).map(Vec::as_slice) else { continue };
-        let added: Vec<String> =
-            now.members.iter().filter(|member| !before.members.contains(member)).cloned().collect();
+        let Some([before]) = old.get(&key).map(Vec::as_slice) else {
+            continue;
+        };
+        let added: Vec<String> = now
+            .members
+            .iter()
+            .filter(|member| !before.members.contains(member))
+            .cloned()
+            .collect();
         if !added.is_empty() && before.members.len() > 1 {
             found.push(Grown { before, now, added });
         }
@@ -62,7 +68,11 @@ pub fn findings(base: &Read, head: &Read, root: &Path) -> Vec<Finding> {
                     && old.fallback == switch.fallback
             });
             if !left.is_empty() && stood && project.is_over(switch, now) {
-                found.push(Finding { switch: switch.clone(), set: now.name.clone(), added: left });
+                found.push(Finding {
+                    switch: switch.clone(),
+                    set: now.name.clone(),
+                    added: left,
+                });
             }
         }
     }

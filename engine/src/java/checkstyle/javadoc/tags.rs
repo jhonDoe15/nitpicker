@@ -30,8 +30,7 @@ impl Parser<'_> {
             return Err(Error::Other);
         }
         nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 1], name.clone()));
-        let bare =
-            matches!(name.as_str(), "param" | "throws" | "exception") && self.blank_to_end(index);
+        let bare = matches!(name.as_str(), "param" | "throws" | "exception") && self.blank_to_end(index);
         let kind = match name.as_str() {
             "param" if bare => "PARAM_BLOCK_TAG",
             "throws" if bare => "THROWS_BLOCK_TAG",
@@ -177,10 +176,7 @@ impl Parser<'_> {
                 loop {
                     let start = index;
                     let mut kind = String::new();
-                    while let Some(c) = self
-                        .ch(index)
-                        .filter(|c| java_part(*c) || matches!(c, '[' | ']'))
-                    {
+                    while let Some(c) = self.ch(index).filter(|c| java_part(*c) || matches!(c, '[' | ']')) {
                         kind.push(c);
                         index += 1;
                     }
@@ -206,11 +202,7 @@ impl Parser<'_> {
             }
             nodes.push(JNode::branch("MEMBER_REFERENCE", parts));
         }
-        if nodes.is_empty()
-            || self
-                .ch(index)
-                .is_some_and(|c| !c.is_whitespace() && c != '}')
-        {
+        if nodes.is_empty() || self.ch(index).is_some_and(|c| !c.is_whitespace() && c != '}') {
             return Err(Error::Other);
         }
         Ok((JNode::branch("REFERENCE", nodes), index))

@@ -11,7 +11,7 @@ fn lock_and_array_rows() {
     let out = std::env::temp_dir().join(format!("nitpicker-locks-varargs-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only"])
         .arg(format!("{LOCK},{ARRAY}"))
         .arg("--out")
         .arg(&out)
@@ -22,8 +22,20 @@ fn lock_and_array_rows() {
     std::fs::remove_file(out).unwrap();
     let mut actual = Vec::new();
     for row in report["findings"].as_array().unwrap() {
-        let file = Path::new(row["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap();
-        actual.push(json!([file, row["line"], row["rule"], row["priority"], row["message"], row["arguments"]]));
+        let file = Path::new(row["file"].as_str().unwrap())
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let data = &row["data"];
+        actual.push(json!([
+            file,
+            row["line"],
+            row["rule"],
+            data["priority"],
+            row["message"],
+            data["arguments"]
+        ]));
     }
     let lock = |line, priority, label: &str| {
         let message = format!("Synchronization on getClass rather than class literal in {label}");
@@ -47,7 +59,13 @@ fn lock_and_array_rows() {
         array(10, 1, "long[]", list, arrays),
         array(12, 1, "char[]", list, arrays),
         array(13, 2, "int[]", "Varargs.collect(Object[])", arrays),
-        array(14, 2, "int[]", "java.util.Collections.addAll(Collection, Object[])", arrays),
+        array(
+            14,
+            2,
+            "int[]",
+            "java.util.Collections.addAll(Collection, Object[])",
+            arrays,
+        ),
         array(21, 1, "int[]", list, arrays),
         array(30, 1, "double[]", list, "Varargs.local()"),
     ];

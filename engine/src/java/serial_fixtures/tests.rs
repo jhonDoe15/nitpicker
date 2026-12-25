@@ -62,7 +62,15 @@ const RECORD: &str = "class Fixture {
 fn file(path: &str, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(text, &tree);
-    SourceFile { path: path.to_string(), text: text.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
+    SourceFile {
+        path: path.to_string(),
+        text: text.to_string(),
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    }
 }
 
 fn naming_findings(path: &str, text: &str) -> Vec<Finding> {
@@ -130,24 +138,49 @@ fn test_fixture_names_are_not_reported() {
 #[test]
 fn production_dto_names_are_still_reported() {
     let found = naming_findings("src/main/java/NamingFixtureTest.java", FIXTURE);
-    assert!(found.iter().any(|f| f.rule == "ParameterName" && f.line == 6), "{found:?}");
-    assert!(found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck")), "{found:?}");
-    assert!(found.iter().any(|f| f.rule.contains("AbbreviationAsWordInNameCheck")), "{found:?}");
+    assert!(
+        found.iter().any(|f| f.rule == "ParameterName" && f.line == 6),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|f| f.rule.contains("AbbreviationAsWordInNameCheck")),
+        "{found:?}"
+    );
 }
 
 #[test]
 fn production_type_nested_in_a_fixture_keeps_its_names_reported() {
     let found = naming_findings("src/test/java/Fixture.java", NESTED);
-    assert!(found.iter().any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck") && f.line == 5), "{found:?}");
+    assert!(
+        found
+            .iter()
+            .any(|f| f.rule.contains("GoogleNonConstantFieldNameCheck") && f.line == 5),
+        "{found:?}"
+    );
     assert!(found.iter().all(|f| f.line != 3), "{found:?}");
 }
 
 #[test]
 fn every_test_source_set_counts() {
-    for folder in ["src/integrationTest/java", "app/src/testFixtures/java", "src/e2eTest/kotlin", "src/it/java"] {
-        assert!(naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
+    for folder in [
+        "src/integrationTest/java",
+        "app/src/testFixtures/java",
+        "src/e2eTest/kotlin",
+        "src/it/java",
+    ] {
+        assert!(
+            naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(),
+            "{folder}"
+        );
     }
     for folder in ["src/commit/java", "src/latest/java", "integrationTest/java"] {
-        assert!(!naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(), "{folder}");
+        assert!(
+            !naming_findings(&format!("{folder}/NamingFixtureTest.java"), FIXTURE).is_empty(),
+            "{folder}"
+        );
     }
 }

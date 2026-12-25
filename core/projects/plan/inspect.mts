@@ -11,6 +11,7 @@ import { validateProjects } from '../../configuration/layers/settings.mts';
 import { resolveDeclaredProjects } from '../discovery/declared-projects.mts';
 import { detectProjects, undeclaredProjects } from '../discovery/detect.mts';
 import { listRepositoryFiles, listSubmodules } from '../discovery/repository-files.mts';
+import { uncheckedGradleCode } from '../discovery/jvm-builds.mts';
 import { describeProject, rejectReportFolderClash } from './project-entry.mts';
 
 type Listed = {
@@ -116,17 +117,21 @@ export function inspectRepository({
 }): Inspection {
   const submodules = submodulesUnder(root, repositoryRoot);
   const found = entriesOf({ root, files, repositoryRoot, submodules });
+  const chosen = found.source === 'declared' || 'optedOut' in found;
+  const unchecked = chosen ? [] : uncheckedGradleCode(root, files);
   if (found.entries === undefined) {
     if (found.optedOut === true) {
-      return { files, undeclared: [] };
+      return { files, unchecked, undeclared: [] };
     }
     const { exclude } = detectionConfig(root, repositoryRoot).config;
     return {
       files,
+      unchecked,
       undeclared: undeclaredProjects({ root, files, projects: [], exclude }),
     };
   }
-  return { files, plan: monorepoPlan({ root, files, found, repositoryRoot, submodules }) };
+  const plan = monorepoPlan({ root, files, found, repositoryRoot, submodules });
+  return { files, plan: { ...plan, unchecked } };
 }
 
 export function planMonorepo({ root }: { readonly root: string }): MonorepoPlan | undefined {

@@ -22,7 +22,10 @@ pub struct Flow<'s> {
 
 impl<'s> Flow<'s> {
     pub fn to(next: Vec<State>) -> Flow<'s> {
-        Flow { next, ..Flow::default() }
+        Flow {
+            next,
+            ..Flow::default()
+        }
     }
 
     /// Takes over how the other flow leaves, and gives back where it goes on.

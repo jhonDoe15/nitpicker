@@ -35,7 +35,14 @@ pub struct Entry {
 /// The empty values that the helpers of the project hand to their callers.
 pub type Handed = HashMap<Key, Vec<Drop>>;
 
-const FILES: &[&str] = &["fs", "node:fs", "fs/promises", "node:fs/promises", "fs-extra", "graceful-fs"];
+const FILES: &[&str] = &[
+    "fs",
+    "node:fs",
+    "fs/promises",
+    "node:fs/promises",
+    "fs-extra",
+    "graceful-fs",
+];
 const IN_A_FILE: &[&str] = &["file", "dir", "directory", "folder", "path"];
 const FILE_CALLS: &[&str] = &[
     "readFile",
@@ -64,7 +71,9 @@ impl<'b> Reader<'_, 'b> {
         let imports = self.scope.files.outline(self.scope.file);
         let source = imports.as_ref().and_then(|file| file.links.imports.get(called.root()));
         let is_library = source.is_some_and(|import| FILES.contains(&import.source.as_str()));
-        let is_said = words(&called.name).iter().any(|word| IN_A_FILE.contains(&word.as_str()));
+        let is_said = words(&called.name)
+            .iter()
+            .any(|word| IN_A_FILE.contains(&word.as_str()));
         is_library
             || is_said
             || self
@@ -111,7 +120,14 @@ impl<'b> Reader<'_, 'b> {
         let column = lines.column_utf16(self.parsed.text, dropped.start) as usize + 1;
         let place = (lines.line(dropped.start) as usize, column);
         let Dropped { empty, told, .. } = dropped;
-        Drop { file: self.relative.to_string(), place, empty, told, read, helper: None }
+        Drop {
+            file: self.relative.to_string(),
+            place,
+            empty,
+            told,
+            read,
+            helper: None,
+        }
     }
 
     fn of_call(&self, call: &'b CallExpression<'b>) -> Option<Entry> {
@@ -125,7 +141,11 @@ impl<'b> Reader<'_, 'b> {
         let function = self.scope.nodes.function(call.node_id.get())?;
         let read = self.read(started(object)?, function)?;
         let site = Site::Call(call.span, dropped.empty.clone());
-        Some(Entry { function, site, drop: self.drop(dropped, read) })
+        Some(Entry {
+            function,
+            site,
+            drop: self.drop(dropped, read),
+        })
     }
 
     /// The handler calls something that throws in its turn.
@@ -140,10 +160,16 @@ impl<'b> Reader<'_, 'b> {
         let function = self.scope.nodes.function(tried.node_id.get())?;
         let dropped = match ending(&clause.body.body)? {
             Ending::Returns(dropped) | Ending::Sets(dropped) => dropped,
-            Ending::Leaves { told } => Dropped { start: clause.span.start, empty: Empty::Undefined, told },
+            Ending::Leaves { told } => Dropped {
+                start: clause.span.start,
+                empty: Empty::Undefined,
+                told,
+            },
         };
         let nodes = self.scope.nodes;
-        let awaited = nodes.within(tried.block.span).filter(|(id, _)| nodes.function(*id) == Some(function));
+        let awaited = nodes
+            .within(tried.block.span)
+            .filter(|(id, _)| nodes.function(*id) == Some(function));
         let mut calls: Vec<(Span, Called)> = awaited
             .filter_map(|(_, kind)| match kind {
                 AstKind::AwaitExpression(waited) => {
@@ -163,7 +189,10 @@ impl<'b> Reader<'_, 'b> {
         }
         let entry = |(read, called)| Entry {
             function,
-            site: Site::Clause { tried: tried.span, read },
+            site: Site::Clause {
+                tried: tried.span,
+                read,
+            },
             drop: self.drop(dropped.clone(), called),
         };
         Some(calls.into_iter().rev().map(entry).collect())
@@ -182,7 +211,9 @@ impl<'b> Reader<'_, 'b> {
             },
             _ => None,
         });
-        let filled: Vec<SymbolId> = filled.filter(|_| matches!(empty, Empty::Null | Empty::Undefined)).collect();
+        let filled: Vec<SymbolId> = filled
+            .filter(|_| matches!(empty, Empty::Null | Empty::Undefined))
+            .collect();
         let asks = |used: NodeId| match nodes.above(used).1 {
             AstKind::UnaryExpression(unary) => unary.operator.is_not(),
             AstKind::BinaryExpression(compared) => compared.operator.is_equality(),
@@ -191,8 +222,9 @@ impl<'b> Reader<'_, 'b> {
         };
         !filled.is_empty()
             && filled.into_iter().any(|name| {
-                let mut uses =
-                    nodes.uses(name).filter(|used| own.contains_inclusive(nodes.semantic.nodes().kind(*used).span()));
+                let mut uses = nodes
+                    .uses(name)
+                    .filter(|used| own.contains_inclusive(nodes.semantic.nodes().kind(*used).span()));
                 uses.any(asks)
             })
     }
@@ -215,12 +247,20 @@ impl<'b> Reader<'_, 'b> {
         let mut found = Vec::new();
         for (id, kind) in self.scope.nodes.within(self.parsed.program.span) {
             let AstKind::CallExpression(call) = kind else { continue };
-            let Some(function) = self.scope.nodes.function(id) else { continue };
-            let Some(drops) = self.scope.target(&call.callee).and_then(|key| handed.get(&key)) else { continue };
+            let Some(function) = self.scope.nodes.function(id) else {
+                continue;
+            };
+            let Some(drops) = self.scope.target(&call.callee).and_then(|key| handed.get(&key)) else {
+                continue;
+            };
             for drop in drops {
                 let helper = Some(Called::of(call, self.scope.nodes.text(call.span)));
                 let site = Site::Call(call.span, drop.empty.clone());
-                found.push(Entry { function, site, drop: Drop { helper, ..drop.clone() } });
+                found.push(Entry {
+                    function,
+                    site,
+                    drop: Drop { helper, ..drop.clone() },
+                });
             }
         }
         found

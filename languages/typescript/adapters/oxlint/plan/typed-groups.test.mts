@@ -6,7 +6,7 @@ import {
   type OxlintPlan,
   type PlanGroup,
 } from './oxlint-shapes.mts';
-import { residualRules, typedGroups } from './typed-groups.mts';
+import { residualRulesOf, typedGroups } from './typed-groups.mts';
 
 const group = (rules: readonly string[], programRules?: readonly string[]): PlanGroup => ({
   files: ['src/a.ts'],
@@ -37,7 +37,7 @@ describe('typed rules left for the residual ESLint pass', () => {
       'no-debugger',
     ]);
 
-    expect(residualRules(plan([native]), native)).toEqual(['nitpicker/no-parameter-mutation']);
+    expect(residualRulesOf(plan([native]))(native)).toEqual(['nitpicker/no-parameter-mutation']);
   });
 
   it('keeps typed rules that run as bridged plugin rules and the program rules', () => {
@@ -46,7 +46,7 @@ describe('typed rules left for the residual ESLint pass', () => {
       ['nitpicker/no-parameter-mutation'],
     );
 
-    expect(residualRules(plan([bridged]), bridged)).toEqual([
+    expect(residualRulesOf(plan([bridged]))(bridged)).toEqual([
       '@typescript-eslint/naming-convention',
       'nitpicker/no-falsy-default',
       'nitpicker/no-parameter-mutation',

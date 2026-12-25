@@ -8,7 +8,10 @@ impl<'a> Signature<'a> {
         let (_, member) = symbol.split_once('#')?;
         let (name, rest) = member.split_once('(')?;
         let (parameters, _) = rest.split_once(')')?;
-        (!name.starts_with('<')).then(|| Signature { name, parameters: simple_types(parameters) })
+        (!name.starts_with('<')).then(|| Signature {
+            name,
+            parameters: simple_types(parameters),
+        })
     }
 
     pub fn shown(&self) -> String {
@@ -21,7 +24,11 @@ pub fn simple_types(descriptor: &str) -> Vec<String> {
     while !rest.is_empty() {
         let element = rest.trim_start_matches('[');
         let dimensions = rest.len() - element.len();
-        let length = if element.starts_with('L') { element.find(';').map_or(element.len(), |end| end + 1) } else { 1 };
+        let length = if element.starts_with('L') {
+            element.find(';').map_or(element.len(), |end| end + 1)
+        } else {
+            1
+        };
         let simple = match &element[..length] {
             "B" => "byte",
             "C" => "char",

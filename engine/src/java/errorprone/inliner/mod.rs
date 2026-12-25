@@ -9,17 +9,17 @@ mod kinds;
 mod template;
 mod uses;
 
-use crate::java::helpers::arguments;
 use super::Context;
 use super::fixes::Fix;
-use super::namefixes::{Ident, find_ident};
 use super::may_report::has_any_word;
+use super::namefixes::{Ident, find_ident};
 use super::nodes::token;
+use crate::engine::source::{children, walk};
+use crate::java::helpers::arguments;
+use crate::java::types::model::Method;
 use api::{Inline, Unknown};
 use escapes::unsafe_escapes;
 use kinds::{Parent, has_side_effect, inlining_requires_parentheses, kind_of, parent_of};
-use crate::engine::source::{children, walk};
-use crate::java::types::model::Method;
 use template::{Site, Template};
 use tree_sitter::Node;
 use uses::{Target, spelled, target};
@@ -29,7 +29,9 @@ const CHECK: &str = "InlineMeInliner";
 /// Error Prone skips a use whose source, from `start` to `end`, holds a comment.
 fn commented(node: Node, start: usize, end: usize) -> bool {
     let mut found = false;
-    walk(node, |part| found |= part.kind().ends_with("comment") && start <= part.start_byte() && part.end_byte() <= end);
+    walk(node, |part| {
+        found |= part.kind().ends_with("comment") && start <= part.start_byte() && part.end_byte() <= end
+    });
     found
 }
 
@@ -40,13 +42,21 @@ fn scope_of(at: Node) -> (Node, bool) {
     let mut found: Option<Node> = None;
     while let Some(up) = current.up() {
         match up.kind() {
-            "class_body" | "enum_body" | "interface_body" | "enum_body_declarations" | "record_declaration" if found.is_none() => {
+            "class_body" | "enum_body" | "interface_body" | "enum_body_declarations" | "record_declaration"
+                if found.is_none() =>
+            {
                 found = Some(up);
             }
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" if found.is_none() => {
-                found = Some(up.child_by_field_name("body").and_then(|body| body.child(0)).unwrap_or(up));
+                found = Some(
+                    up.child_by_field_name("body")
+                        .and_then(|body| body.child(0))
+                        .unwrap_or(up),
+                );
             }
-            "block" | "lambda_expression" | "field_declaration" if found.is_some() => return (found.unwrap_or(up), true),
+            "block" | "lambda_expression" | "field_declaration" if found.is_some() => {
+                return (found.unwrap_or(up), true);
+            }
             "program" => break,
             _ => {}
         }
@@ -109,7 +119,15 @@ struct Use<'t> {
 fn use_of<'t>(context: &Context, node: Node<'t>) -> Result<Use<'t>, Unknown> {
     let list = node.child_by_field_name("arguments").ok_or(Unknown)?;
     let object = node.child_by_field_name("object");
-    let mut found = Use { start: node.start_byte(), end: node.end_byte(), at: list.start_byte(), receiver: object, receiver_end: 0, receiver_text: String::new(), arguments: arguments(node) };
+    let mut found = Use {
+        start: node.start_byte(),
+        end: node.end_byte(),
+        at: list.start_byte(),
+        receiver: object,
+        receiver_end: 0,
+        receiver_text: String::new(),
+        arguments: arguments(node),
+    };
     match node.kind() {
         "method_invocation" => {
             let end = match children(node).into_iter().find(|part| part.kind() == "super") {
@@ -137,12 +155,20 @@ fn use_of<'t>(context: &Context, node: Node<'t>) -> Result<Use<'t>, Unknown> {
                     found.receiver_end = object.end_byte();
                     found.receiver_text = context.text(object).to_string();
                 }
-                None => found.receiver_text = context.text(node.child_by_field_name("constructor").ok_or(Unknown)?).to_string(),
+                None => {
+                    found.receiver_text = context
+                        .text(node.child_by_field_name("constructor").ok_or(Unknown)?)
+                        .to_string()
+                }
             }
         }
         _ => {
             let kind = node.child_by_field_name("type").ok_or(Unknown)?;
-            if children(node).iter().any(|part| matches!(part.kind(), "annotation" | "marker_annotation")) || kind.kind() == "annotated_type" {
+            if children(node)
+                .iter()
+                .any(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
+                || kind.kind() == "annotated_type"
+            {
                 return Err(Unknown);
             }
             found.receiver = None;
@@ -178,17 +204,35 @@ fn inline_use(context: &Context, node: Node, method: &Method, inline: &Inline, m
             }
         }
     }
-    let names: Vec<String> = if method.names.len() == method.parameters.len() { method.names.clone() } else { (0..method.parameters.len()).map(|at| format!("arg{at}")).collect() };
+    let names: Vec<String> = if method.names.len() == method.parameters.len() {
+        method.names.clone()
+    } else {
+        (0..method.parameters.len()).map(|at| format!("arg{at}")).collect()
+    };
     let site = Site {
         receiver: found.receiver_text.clone(),
         has_receiver: found.receiver.is_some(),
-        arguments: found.arguments.iter().map(|argument| (context.text(*argument), kind_of(source, *argument))).collect(),
+        arguments: found
+            .arguments
+            .iter()
+            .map(|argument| (context.text(*argument), kind_of(source, *argument)))
+            .collect(),
         around,
         varargs: method.varargs,
     };
-    let Some(text) = template::inlined(&template, inline, &names, &site, &qualify)? else { return Ok(()) };
-    let text = if inlining_requires_parentheses(around, template.kind()) { format!("({text})") } else { text };
-    let start = if site.has_receiver && inline.replacement.starts_with("this.") { found.receiver_end } else { found.start };
+    let Some(text) = template::inlined(&template, inline, &names, &site, &qualify)? else {
+        return Ok(());
+    };
+    let text = if inlining_requires_parentheses(around, template.kind()) {
+        format!("({text})")
+    } else {
+        text
+    };
+    let start = if site.has_receiver && inline.replacement.starts_with("this.") {
+        found.receiver_end
+    } else {
+        found.start
+    };
     let fix = Fix::replace(start, found.end, text);
     let fix = if imports.get() { fix.with_imports() } else { fix };
     context.report_fixed(CHECK, node, found.at, message, &[fix]);
@@ -197,11 +241,16 @@ fn inline_use(context: &Context, node: Node, method: &Method, inline: &Inline, m
 
 /// `Inliner.matchMemberReference`: `x::old` becomes `x::new` for a replacement `this.new()` without imports.
 fn inline_reference(context: &Context, node: Node, inline: &Inline, message: &str) -> Result<(), Unknown> {
-    if !inline.imports.is_empty() || !inline.static_imports.is_empty() || commented(node, node.start_byte(), node.end_byte()) {
+    if !inline.imports.is_empty()
+        || !inline.static_imports.is_empty()
+        || commented(node, node.start_byte(), node.end_byte())
+    {
         return Ok(());
     }
     let qualifier = children(node).into_iter().next().ok_or(Unknown)?;
-    let Some(name) = Template::parse(&inline.replacement)?.this_call() else { return Ok(()) };
+    let Some(name) = Template::parse(&inline.replacement)?.this_call() else {
+        return Ok(());
+    };
     let fix = Fix::replace(qualifier.end_byte(), node.end_byte(), format!("::{name}"));
     context.report_fixed(CHECK, node, node.start_byte(), message, &[fix]);
     Ok(())
@@ -213,8 +262,12 @@ fn reference_reports(context: &Context, class: &str, method: &Method) -> Result<
     if method.is_static || !api::marked(method) {
         return Ok(false);
     }
-    let Some(inline) = api::inline(context, class, method)? else { return Ok(false) };
-    Ok(inline.imports.is_empty() && inline.static_imports.is_empty() && Template::parse(&inline.replacement)?.this_call().is_some())
+    let Some(inline) = api::inline(context, class, method)? else {
+        return Ok(false);
+    };
+    Ok(inline.imports.is_empty()
+        && inline.static_imports.is_empty()
+        && Template::parse(&inline.replacement)?.this_call().is_some())
 }
 
 fn check_use(context: &Context, node: Node) -> Result<(), Unknown> {
@@ -228,13 +281,21 @@ fn check_use(context: &Context, node: Node) -> Result<(), Unknown> {
             }
             return Ok(());
         }
-        Target::Failing(class, method) => return if api::inline(context, &class, &method)?.is_some() { Err(Unknown) } else { Ok(()) },
+        Target::Failing(class, method) => {
+            return if api::inline(context, &class, &method)?.is_some() {
+                Err(Unknown)
+            } else {
+                Ok(())
+            };
+        }
         Target::None => return Ok(()),
     };
     if node.kind() == "method_reference" && method.is_static {
         return Ok(());
     }
-    let Some(inline) = api::inline(context, &class, &method)? else { return Ok(()) };
+    let Some(inline) = api::inline(context, &class, &method)? else {
+        return Ok(());
+    };
     if node.kind() == "method_reference" && (!inline.imports.is_empty() || !inline.static_imports.is_empty()) {
         return Ok(());
     }

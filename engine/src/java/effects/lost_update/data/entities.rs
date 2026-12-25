@@ -18,8 +18,11 @@ const DATA_VERSION: &[&str] = &["Lorg/springframework/data/annotation/Version;"]
 const PLUS_VERSION: &[&str] = &["Lcom/baomidou/mybatisplus/annotation/Version;"];
 const COLUMN: &[&str] = &["Ljakarta/persistence/Column;", "Ljavax/persistence/Column;"];
 const PLUS_COLUMN: &[&str] = &["Lcom/baomidou/mybatisplus/annotation/TableField;"];
-const TABLE: &[&str] =
-    &["Ljakarta/persistence/Table;", "Ljavax/persistence/Table;", "Lcom/baomidou/mybatisplus/annotation/TableName;"];
+const TABLE: &[&str] = &[
+    "Ljakarta/persistence/Table;",
+    "Ljavax/persistence/Table;",
+    "Lcom/baomidou/mybatisplus/annotation/TableName;",
+];
 const ID: &[&str] = &[
     "Ljakarta/persistence/Id;",
     "Ljavax/persistence/Id;",
@@ -120,8 +123,15 @@ impl Tables<'_> {
             return known.clone();
         }
         let ancestors = self.index.ancestors(class);
-        let own = ancestors.order.iter().map(|name| &**name).filter(|name| !name.starts_with("java/"));
-        let found: Lineage = std::iter::once(class).chain(own).map(|name| self.index.library(name)).collect();
+        let own = ancestors
+            .order
+            .iter()
+            .map(|name| &**name)
+            .filter(|name| !name.starts_with("java/"));
+        let found: Lineage = std::iter::once(class)
+            .chain(own)
+            .map(|name| self.index.library(name))
+            .collect();
         self.lineages.borrow_mut().insert(class.to_string(), found.clone());
         found
     }
@@ -152,13 +162,18 @@ impl Tables<'_> {
                     && annotations::value(Some(plus), "update").is_none()
                     && annotations::enum_value(Some(plus), "updateStrategy") != Some("NEVER")
             });
-            let versions =
-                [VERSION, DATA_VERSION, PLUS_VERSION].iter().any(|descs| property.annotation(descs).is_some());
+            let versions = [VERSION, DATA_VERSION, PLUS_VERSION]
+                .iter()
+                .any(|descs| property.annotation(descs).is_some());
             let given = property.annotation(NOT_STORED).is_some() || versions;
             let transient = property.field.access & ACC_TRANSIENT != 0;
             number(&property.field.desc) && written && plain && !given && !transient
         };
-        let never_written = |header: &Header| header.class().is_some_and(|class| class.annotation(IMMUTABLE).is_some());
+        let never_written = |header: &Header| {
+            header
+                .class()
+                .is_some_and(|class| class.annotation(IMMUTABLE).is_some())
+        };
         !self.lineage(class).iter().flatten().any(never_written) && self.property(class, name, kept).unwrap_or(false)
     }
 
@@ -170,7 +185,10 @@ impl Tables<'_> {
         let has = |header: &Header| {
             header.class().is_some_and(|class| {
                 class.fields.iter().any(|field| field.any_annotation(descs).is_some())
-                    || class.methods.iter().any(|method| method.any_annotation(descs).is_some())
+                    || class
+                        .methods
+                        .iter()
+                        .any(|method| method.any_annotation(descs).is_some())
             })
         };
         Some(lineage.iter().flatten().any(has))
@@ -184,7 +202,11 @@ impl Tables<'_> {
         };
         let locking = self.lineage(class).iter().flatten().find_map(|header| {
             let found = header.class()?.annotation(LOCKING)?;
-            Some(annotations::enum_value(Some(found), "type").unwrap_or("VERSION").to_string())
+            Some(
+                annotations::enum_value(Some(found), "type")
+                    .unwrap_or("VERSION")
+                    .to_string(),
+            )
         });
         match (self.versioned(class, descs), locking.as_deref()) {
             (None, _) | (_, Some("NONE")) => Versioning::Unknown,
@@ -196,7 +218,11 @@ impl Tables<'_> {
                     annotations::value(found, "excluded") == Some(&Element::Boolean(true))
                 };
                 let out = self.property(class, name, left_out).unwrap_or(false);
-                if out { Versioning::ColumnLeftOut } else { Versioning::Compared }
+                if out {
+                    Versioning::ColumnLeftOut
+                } else {
+                    Versioning::Compared
+                }
             }
         }
     }
@@ -252,7 +278,9 @@ impl Tables<'_> {
     pub fn column(&self, class: &str, name: &str) -> String {
         let named = self.property(class, name, |property| {
             let column = property.annotation(COLUMN).or_else(|| property.annotation(PLUS_COLUMN));
-            let names = annotations::strings(column, "name").into_iter().chain(annotations::strings(column, "value"));
+            let names = annotations::strings(column, "name")
+                .into_iter()
+                .chain(annotations::strings(column, "value"));
             names.filter(|name| !name.is_empty()).map(|name| plain(&name)).next()
         });
         named.flatten().unwrap_or_else(|| plain(name))

@@ -36,12 +36,17 @@ static IMPLEMENTS: LazyLock<Regex> =
 static PACKAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s*package\s+([\w.]+)\s*;").expect("pattern"));
 
 pub fn package_of(text: &str) -> &str {
-    PACKAGE.captures(text).and_then(|found| found.get(1)).map_or("", |name| name.as_str())
+    PACKAGE
+        .captures(text)
+        .and_then(|found| found.get(1))
+        .map_or("", |name| name.as_str())
 }
 
 /// Whether a package is `outer` or below it.
 pub fn is_within(package: &str, outer: &str) -> bool {
-    package.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    package
+        .strip_prefix(outer)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 pub struct Application {
@@ -76,7 +81,9 @@ impl Scene {
         }
         let mut replaced = false;
         for (path, classes) in classes {
-            let Ok(text) = std::fs::read_to_string(path) else { continue };
+            let Ok(text) = std::fs::read_to_string(path) else {
+                continue;
+            };
             if in_main(project, path) {
                 replaced |= CONDITIONAL.is_match(&text) && SCHEDULERS.iter().any(|mark| text.contains(mark));
                 replaced |= STOPS_TIMERS.iter().any(|mark| text.contains(mark));
@@ -102,7 +109,10 @@ impl Scene {
         for found in IMPLEMENTS.captures_iter(text) {
             let own = classes.iter().filter(|class| simple_name(class) == &found[1]);
             for (class, name) in own.flat_map(|class| WORD.find_iter(&found[2]).map(move |name| (class, name))) {
-                self.implementations.entry(name.as_str().to_string()).or_default().push(class.to_string());
+                self.implementations
+                    .entry(name.as_str().to_string())
+                    .or_default()
+                    .push(class.to_string());
             }
         }
         if text.contains("@Scheduled") {
@@ -123,7 +133,10 @@ impl Scene {
             self.test_applications.push(package_of(text).to_string());
         }
         for class in classes {
-            self.tests.entry(simple_name(class).to_string()).or_default().push(path.to_string());
+            self.tests
+                .entry(simple_name(class).to_string())
+                .or_default()
+                .push(path.to_string());
         }
         !REPLACES_TIMERS.iter().any(|mark| text.contains(mark))
     }

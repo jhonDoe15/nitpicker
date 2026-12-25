@@ -32,11 +32,18 @@ pub fn module_path(from: &str, specifier: &str) -> Option<String> {
 
 fn origin(file: &Stated, name: &str) -> (String, String) {
     if let Some(import) = file.shapes.imports.iter().find(|import| import.local == name) {
-        let module = if import.module.starts_with('.') { module_path(&file.file, &import.module) } else { None };
+        let module = if import.module.starts_with('.') {
+            module_path(&file.file, &import.module)
+        } else {
+            None
+        };
         return (module.unwrap_or_else(|| import.module.clone()), import.name.clone());
     }
     let local = file.shapes.locals.iter().any(|held| held == name);
-    (if local { module_of(&file.file) } else { String::new() }, name.to_string())
+    (
+        if local { module_of(&file.file) } else { String::new() },
+        name.to_string(),
+    )
 }
 
 fn qualified(ty: &Ty, file: &Stated, through: Option<&str>) -> Ty {
@@ -58,7 +65,13 @@ fn qualified(ty: &Ty, file: &Stated, through: Option<&str>) -> Ty {
         Ty::Record(value) => Ty::Record(inside(value)),
         Ty::Union(members) => Ty::Union(members.iter().map(|member| qualified(member, file, through)).collect()),
         Ty::Object(fields) => Ty::Object(
-            fields.iter().map(|field| Field { ty: qualified(&field.ty, file, through), ..field.clone() }).collect(),
+            fields
+                .iter()
+                .map(|field| Field {
+                    ty: qualified(&field.ty, file, through),
+                    ..field.clone()
+                })
+                .collect(),
         ),
         Ty::Word(_) | Ty::Literal(_) => ty.clone(),
     }
@@ -77,7 +90,10 @@ pub struct Index<'s> {
 
 impl<'s> Index<'s> {
     pub fn new(files: &'s [Stated]) -> Index<'s> {
-        let mut index = Index { modules: BTreeMap::new(), declaring: BTreeMap::new() };
+        let mut index = Index {
+            modules: BTreeMap::new(),
+            declaring: BTreeMap::new(),
+        };
         for stated in files {
             index.modules.insert(module_of(&stated.file), stated);
             for name in &stated.shapes.locals {
@@ -88,7 +104,13 @@ impl<'s> Index<'s> {
     }
 
     pub fn fields(&self, fields: &[Field], file: &Stated) -> Vec<Field> {
-        fields.iter().map(|field| Field { ty: qualified(&field.ty, file, None), ..field.clone() }).collect()
+        fields
+            .iter()
+            .map(|field| Field {
+                ty: qualified(&field.ty, file, None),
+                ..field.clone()
+            })
+            .collect()
     }
 
     fn declared<'k>(&self, key: &'k str) -> Option<(&'s Stated, &'k str, Option<&'k str>)> {
@@ -110,28 +132,40 @@ impl<'s> Index<'s> {
     }
 
     pub fn required(&self, key: &str) -> bool {
-        self.declared(key).is_some_and(|(file, name, _)| file.shapes.required.iter().any(|held| held == name))
+        self.declared(key)
+            .is_some_and(|(file, name, _)| file.shapes.required.iter().any(|held| held == name))
     }
 }
 
 fn exact(config: &Path, depth: usize) -> bool {
-    let Some(text) = crate::engine::source::read_text(config) else { return false };
+    let Some(text) = crate::engine::source::read_text(config) else {
+        return false;
+    };
     let compact: String = text.chars().filter(|character| !character.is_whitespace()).collect();
     if compact.contains("\"exactOptionalPropertyTypes\":true") {
         return true;
     }
-    let Some((_, after)) = compact.split_once("\"extends\":") else { return false };
+    let Some((_, after)) = compact.split_once("\"extends\":") else {
+        return false;
+    };
     let listed = match after.strip_prefix('[') {
         Some(list) => list.split(']').next().unwrap_or_default(),
         None => after.split([',', '}']).next().unwrap_or_default(),
     };
-    listed.split('"').filter(|part| !part.is_empty() && *part != ",").any(|base| {
-        if base.contains("strictest") {
-            return true;
-        }
-        let name = if base.ends_with(".json") { base.to_string() } else { format!("{base}.json") };
-        depth < DEPTH && base.starts_with('.') && config.parent().is_some_and(|at| exact(&at.join(name), depth + 1))
-    })
+    listed
+        .split('"')
+        .filter(|part| !part.is_empty() && *part != ",")
+        .any(|base| {
+            if base.contains("strictest") {
+                return true;
+            }
+            let name = if base.ends_with(".json") {
+                base.to_string()
+            } else {
+                format!("{base}.json")
+            };
+            depth < DEPTH && base.starts_with('.') && config.parent().is_some_and(|at| exact(&at.join(name), depth + 1))
+        })
 }
 
 pub fn exact_optional(project: &Path, file: &str) -> bool {

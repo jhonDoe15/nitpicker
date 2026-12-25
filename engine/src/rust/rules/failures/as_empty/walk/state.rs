@@ -35,7 +35,12 @@ pub struct State {
 
 impl State {
     pub fn get(&self, name: &str) -> Value {
-        let own = self.names.iter().rev().find(|(known, _)| **known == *name).map(|(_, value)| *value);
+        let own = self
+            .names
+            .iter()
+            .rev()
+            .find(|(known, _)| **known == *name)
+            .map(|(_, value)| *value);
         own.or_else(|| self.outer.get(name).copied()).unwrap_or(OTHER)
     }
 
@@ -89,12 +94,19 @@ impl State {
         };
         let from = (0..shared).take_while(same).count();
         let names = self.names.iter().zip(&other.names);
-        let names = names.map(|((name, one), (_, two))| (name.clone(), one.merged(*two))).collect();
+        let names = names
+            .map(|((name, one), (_, two))| (name.clone(), one.merged(*two)))
+            .collect();
         let keys = self.outer.keys().chain(other.outer.keys());
         let held = |state: &State, key: &String| state.outer.get(key).copied().unwrap_or(OTHER);
         let merged = keys.map(|key| (key.clone(), held(&self, key).merged(held(&other, key))));
         let outer = merged.filter(|(_, value)| *value != OTHER).collect();
         let events = self.events.iter().chain(&other.events[from..]).cloned().collect();
-        State { names, outer, events, ..self }
+        State {
+            names,
+            outer,
+            events,
+            ..self
+        }
     }
 }

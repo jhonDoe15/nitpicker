@@ -19,7 +19,11 @@ impl<'t> TreeCursor<'t> {
 
     /// The field of the current node in its parent; the node the walk began at has none.
     pub fn field_id(&self) -> Option<std::num::NonZeroU16> {
-        if self.node == self.top { None } else { self.node.own_field() }
+        if self.node == self.top {
+            None
+        } else {
+            self.node.own_field()
+        }
     }
 
     pub fn field_name(&self) -> Option<&'static str> {
@@ -86,7 +90,8 @@ impl<'t> Node<'t> {
         _: &mut TreeCursor<'t>,
     ) -> impl Iterator<Item = Node<'t>> + use<'t> {
         let field = self.language().field_id_for_name(name);
-        self.each().filter(move |child| field.is_some() && child.own_field() == field)
+        self.each()
+            .filter(move |child| field.is_some() && child.own_field() == field)
     }
 
     pub fn language(&self) -> &'static Language {

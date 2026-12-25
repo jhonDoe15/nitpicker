@@ -1,10 +1,10 @@
 //! What `StatementSwitchToExpressionSwitch` and `RefactorSwitch` both read from the cases of a switch: the statements of
 //! a case as Error Prone's `getStatements` lists them, the labels, and whether the labels name every constant of an
 //! enum.
-use super::reach::{case_statements, is_rule, rule_body};
 use super::Context;
+use super::reach::{case_statements, is_rule, rule_body};
 use crate::engine::source::{children, named_children};
-use crate::java::types::model::{flag, Type};
+use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 fn is_comment(node: Node) -> bool {
@@ -13,14 +13,19 @@ fn is_comment(node: Node) -> bool {
 
 /// The statements of a block, an empty statement included.
 fn block_statements(block: Node) -> Vec<Node> {
-    children(block).into_iter().filter(|part| (part.is_named() && !is_comment(*part)) || part.kind() == ";").collect()
+    children(block)
+        .into_iter()
+        .filter(|part| (part.is_named() && !is_comment(*part)) || part.kind() == ";")
+        .collect()
 }
 
 /// `getStatements` of a case: of a rule, its body with every block holding only one statement unwrapped; of a case
 /// with a colon, its statements, a lone block case giving the statements inside it.
 pub(super) fn statements_of(case: Node) -> Vec<Node> {
     if is_rule(case) {
-        let Some(mut at) = rule_body(case) else { return Vec::new() };
+        let Some(mut at) = rule_body(case) else {
+            return Vec::new();
+        };
         while at.kind() == "block" {
             match block_statements(at).as_slice() {
                 [only] => at = *only,
@@ -37,7 +42,10 @@ pub(super) fn statements_of(case: Node) -> Vec<Node> {
 }
 
 pub(super) fn labels(case: Node) -> Vec<Node> {
-    children(case).into_iter().filter(|part| part.kind() == "switch_label").collect()
+    children(case)
+        .into_iter()
+        .filter(|part| part.kind() == "switch_label")
+        .collect()
 }
 
 /// The names that the case labels spell: `ASTHelpers.getSymbol` of each label expression.
@@ -67,13 +75,26 @@ pub(super) fn default_removable(context: &Context, selector: Node, names: &[&str
     match context.resolver.type_of(selector) {
         Some(Type::Primitive(_) | Type::Array(_)) => Removable::No,
         Some(Type::Class(name, _)) => {
-            let Some(info) = context.resolver.index.get(&name) else { return Removable::Unknown };
-            let Some(count) = info.enum_constants else { return Removable::No };
-            let constants: Vec<&str> = info.fields.iter().filter(|field| field.flags & flag::ENUM != 0).map(|field| field.name.as_str()).collect();
+            let Some(info) = context.resolver.index.get(&name) else {
+                return Removable::Unknown;
+            };
+            let Some(count) = info.enum_constants else {
+                return Removable::No;
+            };
+            let constants: Vec<&str> = info
+                .fields
+                .iter()
+                .filter(|field| field.flags & flag::ENUM != 0)
+                .map(|field| field.name.as_str())
+                .collect();
             if constants.len() != count as usize {
                 return Removable::Unknown;
             }
-            if constants.iter().all(|constant| names.contains(constant)) { Removable::Yes } else { Removable::No }
+            if constants.iter().all(|constant| names.contains(constant)) {
+                Removable::Yes
+            } else {
+                Removable::No
+            }
         }
         _ => Removable::Unknown,
     }

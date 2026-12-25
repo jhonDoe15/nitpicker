@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding, exceptionRoute, withHint } from '../typed/rule-hint-views.mts';
-import type { LibrariesInput } from '../typed/rule-hint-views.mts';
+import { describeRuleFinding, withHint } from '../rule-hints.mts';
+import type { Libraries } from '../libraries/typed/library-types.mts';
 import { route, sample } from '../test-support/hint-samples.mts';
 
 describe('hints follow the libraries of the project', () => {
   const advice = (
     rule: string,
-    libraries: LibrariesInput | undefined,
+    libraries: Libraries | undefined,
     tool = 'ruff',
     subject?: string,
   ) => withHint({ ...sample({ tool, rule }), subject }, libraries).message;
@@ -247,9 +247,13 @@ describe('hints follow the libraries of the project', () => {
   ])(
     'tell a caught error log to keep the traceback the way the %s logger does',
     (logging, allowed) => {
-      expect(advice('catch-log-without-exception', { logging }, 'python-rules')).toBe(
-        expected('catch-log-without-exception', allowed),
-      );
+      expect(
+        advice(
+          'catch-log-without-exception',
+          logging === undefined ? {} : { logging },
+          'python-rules',
+        ),
+      ).toBe(expected('catch-log-without-exception', allowed));
     },
   );
 
@@ -258,7 +262,7 @@ describe('hints follow the libraries of the project', () => {
     const finding = { ...sample({ tool: 'python-rules', rule }), path: 'shop/domain/orders.py' };
 
     expect(withHint({ ...finding, subject: 'logger.error(...)' }).message).toBe(
-      `The base message. Domain code does not log: re-raise the error with its cause (\`raise DomainError(...) from error\`) or return a failure, and let the caller in \`adapters/\` or the composition root log it with its traceback. ${exceptionRoute({ rule, path: 'shop/domain/orders.py', key: 'python.exceptions' })}`,
+      `The base message. Domain code does not log: re-raise the error with its cause (\`raise DomainError(...) from error\`) or return a failure, and let the caller in \`adapters/\` or the composition root log it with its traceback. ${route(rule, 'shop/domain/orders.py')}`,
     );
   });
 

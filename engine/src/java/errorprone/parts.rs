@@ -7,15 +7,22 @@ use tree_sitter::Node;
 
 /// javac puts a method call at its opening parenthesis.
 pub fn open_paren(call: Node) -> usize {
-    call.child_by_field_name("arguments").map_or(call.start_byte(), |list| list.start_byte())
+    call.child_by_field_name("arguments")
+        .map_or(call.start_byte(), |list| list.start_byte())
 }
 
 pub fn new_keyword(creation: Node) -> usize {
-    crate::engine::source::children(creation).into_iter().find(|part| part.kind() == "new").map_or(creation.start_byte(), |new| new.start_byte())
+    crate::engine::source::children(creation)
+        .into_iter()
+        .find(|part| part.kind() == "new")
+        .map_or(creation.start_byte(), |new| new.start_byte())
 }
 
 pub fn name_text<'f>(context: &'f Context, named: Node) -> &'f str {
-    named.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
+    named
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default()
 }
 
 pub fn enclosing_class(context: &Context, node: Node) -> Option<String> {
@@ -45,13 +52,18 @@ pub fn only_argument<'t>(call: Node<'t>) -> Option<Node<'t>> {
 }
 
 fn token_of(node: Node, kind: &str) -> Option<usize> {
-    crate::engine::source::children(node).into_iter().find(|part| part.kind() == kind).map(|part| part.start_byte())
+    crate::engine::source::children(node)
+        .into_iter()
+        .find(|part| part.kind() == kind)
+        .map(|part| part.start_byte())
 }
 
 /// javac's preferred position of an expression: where its diagnostic points.
 pub fn preferred(node: Node) -> usize {
     let at = match node.kind() {
-        "binary_expression" | "assignment_expression" | "unary_expression" => node.child_by_field_name("operator").map(|operator| operator.start_byte()),
+        "binary_expression" | "assignment_expression" | "unary_expression" => node
+            .child_by_field_name("operator")
+            .map(|operator| operator.start_byte()),
         "update_expression" => token_of(node, "++").or_else(|| token_of(node, "--")),
         "ternary_expression" => token_of(node, "?"),
         "method_invocation" => Some(open_paren(node)),

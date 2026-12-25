@@ -79,7 +79,11 @@ fn members(pool: &Pool, at: usize) -> Read<Vec<Vec<Arc<str>>>> {
 }
 
 fn record_component(pool: &Pool, at: usize) -> Read<(RecordComponent, usize)> {
-    let mut component = RecordComponent { name: pool.text(at)?, desc: pool.text(at + 2)?, ..RecordComponent::default() };
+    let mut component = RecordComponent {
+        name: pool.text(at)?,
+        desc: pool.text(at + 2)?,
+        ..RecordComponent::default()
+    };
     let (mut visible, mut invisible, mut types) = (Vec::new(), Vec::new(), TypeAnnotations::default());
     let end = attributes(pool, at + 4, |name, body, _| {
         match name {
@@ -89,7 +93,11 @@ fn record_component(pool: &Pool, at: usize) -> Read<(RecordComponent, usize)> {
         }
         types.take(pool, name, body)
     })?;
-    component.annotations = visible.into_iter().chain(invisible).map(|annotation| annotation.desc).collect();
+    component.annotations = visible
+        .into_iter()
+        .chain(invisible)
+        .map(|annotation| annotation.desc)
+        .collect();
     component.type_annotations = types.all();
     Ok((component, end))
 }
@@ -111,7 +119,11 @@ pub fn read(data: &[u8]) -> Read<Extras> {
     let fields_at = header + 8 + 2 * usize::from(pool.u2(header + 6)?);
     let methods_at = skip_members(&pool, fields_at)?;
     let attributes_at = skip_members(&pool, methods_at)?;
-    let mut extras = Extras { fields: members(&pool, fields_at)?, methods: members(&pool, methods_at)?, ..Extras::default() };
+    let mut extras = Extras {
+        fields: members(&pool, fields_at)?,
+        methods: members(&pool, methods_at)?,
+        ..Extras::default()
+    };
     let mut types = TypeAnnotations::default();
     attributes(&pool, attributes_at, |name, body, _| {
         if name == "Record" {

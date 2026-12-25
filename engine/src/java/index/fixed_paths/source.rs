@@ -5,8 +5,13 @@ use crate::java::index::settle::binary_name;
 use std::path::PathBuf;
 use tree_sitter::Node;
 
-pub const TYPES: [&str; 5] =
-    ["class_declaration", "enum_declaration", "record_declaration", "interface_declaration", "annotation_type_declaration"];
+pub const TYPES: [&str; 5] = [
+    "class_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "interface_declaration",
+    "annotation_type_declaration",
+];
 const BUILDERS: [&str; 3] = ["resolve", "get", "of"];
 
 pub struct Source {
@@ -57,7 +62,9 @@ impl Source {
     }
 
     pub fn name<'t>(&'t self, declaration: Node) -> &'t str {
-        declaration.child_by_field_name("name").map_or("", |name| self.file.text_of(name))
+        declaration
+            .child_by_field_name("name")
+            .map_or("", |name| self.file.text_of(name))
     }
 
     pub fn method_around<'t>(&self, node: Node<'t>) -> Option<Node<'t>> {
@@ -74,16 +81,27 @@ impl Source {
     }
 
     pub fn parameters(&self, method: Node) -> Vec<Option<&str>> {
-        let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-        let taken = list.into_iter().filter(|part| part.kind().ends_with("parameter") && part.kind() != "receiver_parameter");
-        taken.map(|part| (part.kind() == "formal_parameter").then(|| self.name(part))).collect()
+        let list = method
+            .child_by_field_name("parameters")
+            .map(named_children)
+            .unwrap_or_default();
+        let taken = list
+            .into_iter()
+            .filter(|part| part.kind().ends_with("parameter") && part.kind() != "receiver_parameter");
+        taken
+            .map(|part| (part.kind() == "formal_parameter").then(|| self.name(part)))
+            .collect()
     }
 }
 
 pub fn path_nodes(source: &Source) -> Vec<(Node<'_>, Vec<Node<'_>>)> {
-    let calls = source.nodes("method_invocation").into_iter().filter(|call| BUILDERS.contains(&source.name(*call)));
+    let calls = source
+        .nodes("method_invocation")
+        .into_iter()
+        .filter(|call| BUILDERS.contains(&source.name(*call)));
     let made = source.nodes("object_creation_expression").into_iter().filter(|made| {
-        made.child_by_field_name("type").is_some_and(|kind| source.text(kind).rsplit('.').next() == Some("File"))
+        made.child_by_field_name("type")
+            .is_some_and(|kind| source.text(kind).rsplit('.').next() == Some("File"))
     });
     calls.chain(made).map(|node| (node, arguments(node))).collect()
 }

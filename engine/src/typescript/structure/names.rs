@@ -69,7 +69,11 @@ fn local_name(shape: &Shape, index: u32) -> String {
             None => {
                 let default_export = function.r#type != FunctionType::FunctionExpression
                     && matches!(shape.parent_kind(index), Some(AstKind::ExportDefaultDeclaration(_)));
-                if default_export { "default".to_string() } else { shape.binding_name(index).unwrap_or_else(|| ANONYMOUS.to_string()) }
+                if default_export {
+                    "default".to_string()
+                } else {
+                    shape.binding_name(index).unwrap_or_else(|| ANONYMOUS.to_string())
+                }
             }
         },
         _ => shape.binding_name(index).unwrap_or_else(|| ANONYMOUS.to_string()),
@@ -77,7 +81,10 @@ fn local_name(shape: &Shape, index: u32) -> String {
 }
 
 fn is_function_value(value: &Expression) -> bool {
-    matches!(inner(value), Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_))
+    matches!(
+        inner(value),
+        Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+    )
 }
 
 fn part_of(shape: &Shape, index: u32) -> Option<Part> {
@@ -88,17 +95,23 @@ fn part_of(shape: &Shape, index: u32) -> Option<Part> {
         })),
         AstKind::ObjectExpression(_) => Some(Part::Maybe(shape.binding_name(index))),
         AstKind::PropertyDefinition(property) => match &property.value {
-            Some(value) if !is_function_value(value) => Some(Part::Named(shape.key_text(&property.key, property.computed))),
+            Some(value) if !is_function_value(value) => {
+                Some(Part::Named(shape.key_text(&property.key, property.computed)))
+            }
             _ => None,
         },
         AstKind::AccessorProperty(property) => match &property.value {
-            Some(value) if !is_function_value(value) => Some(Part::Named(shape.key_text(&property.key, property.computed))),
+            Some(value) if !is_function_value(value) => {
+                Some(Part::Named(shape.key_text(&property.key, property.computed)))
+            }
             _ => None,
         },
         AstKind::StaticBlock(_) => Some(Part::Named("<static>".to_string())),
-        _ if shape.function_like(index) => {
-            Some(if shape.curried_inner(index) { Part::Folded } else { Part::Function(local_name(shape, index)) })
-        }
+        _ if shape.function_like(index) => Some(if shape.curried_inner(index) {
+            Part::Folded
+        } else {
+            Part::Function(local_name(shape, index))
+        }),
         _ => None,
     }
 }
@@ -119,7 +132,12 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
         };
         scope[index as usize] = match part_of(shape, index) {
             Some(part) => {
-                entries.push(Entry { node: index, depth: depth[index as usize], parent: inherited, part });
+                entries.push(Entry {
+                    node: index,
+                    depth: depth[index as usize],
+                    parent: inherited,
+                    part,
+                });
                 Some(entries.len() - 1)
             }
             None => inherited,
@@ -133,7 +151,12 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
     for at in order {
         let entry = &entries[at];
         let outer = entry.parent.and_then(|parent| resolved[parent].clone());
-        let with = |name: String| Some(Rc::new(Path { outer: outer.clone(), name }));
+        let with = |name: String| {
+            Some(Rc::new(Path {
+                outer: outer.clone(),
+                name,
+            }))
+        };
         let own = match &entry.part {
             Part::Named(name) => with(name.clone()),
             Part::Maybe(Some(name)) => with(name.clone()),
@@ -142,7 +165,11 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
             Part::Function(_) => {
                 let seen = anonymous.entry(joined(&outer)).or_insert(0);
                 *seen += 1;
-                with(if *seen == 1 { ANONYMOUS.to_string() } else { format!("<anonymous#{seen}>") })
+                with(if *seen == 1 {
+                    ANONYMOUS.to_string()
+                } else {
+                    format!("<anonymous#{seen}>")
+                })
             }
         };
         if matches!(entry.part, Part::Function(_)) {

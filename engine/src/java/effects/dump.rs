@@ -35,20 +35,30 @@ pub fn text(program: &Program, summaries: &Summaries) -> String {
         .expect("writing to a string");
         for found in program.loops(&flow).iter() {
             let attempts: Vec<String> = found.attempts.iter().map(|(from, to)| format!("{from}-{to}")).collect();
-            writeln!(out, " L {} {} {} {}", found.start, found.end, u8::from(found.paging), attempts.join(","))
-                .expect("writing to a string");
+            writeln!(
+                out,
+                " L {} {} {} {}",
+                found.start,
+                found.end,
+                u8::from(found.paging),
+                attempts.join(",")
+            )
+            .expect("writing to a string");
         }
         for lambda in program.lambdas(&flow).iter() {
-            let reference = lambda
-                .reference
-                .as_ref()
-                .map_or("-".to_string(), |target| program::key(&target.owner, &target.name, &target.desc));
+            let reference = lambda.reference.as_ref().map_or("-".to_string(), |target| {
+                program::key(&target.owner, &target.name, &target.desc)
+            });
             let bodies: Vec<String> = lambda
                 .bodies
                 .iter()
                 .map(|body| program::key(body.owner_name(), &body.def().name, &body.def().desc))
                 .collect();
-            let argument = if lambda.consumer.is_some() { lambda.argument.to_string() } else { "-1".to_string() };
+            let argument = if lambda.consumer.is_some() {
+                lambda.argument.to_string()
+            } else {
+                "-1".to_string()
+            };
             writeln!(
                 out,
                 " U {} {reference} [{}] {} {argument} {}",

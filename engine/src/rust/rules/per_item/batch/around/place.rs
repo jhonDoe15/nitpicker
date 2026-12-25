@@ -1,8 +1,8 @@
 use crate::rust::rules::crates::model_of;
 use crate::rust::rules::per_item::batch::{varies, within};
 use crate::rust::rules::per_item::graph::called;
-use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
 
 const ONE_OFF: &[&str] = &[
@@ -42,11 +42,27 @@ const ONE_OFF: &[&str] = &[
     "locked",
 ];
 const ON_PURPOSE: &[&str] = &["per_row", "per_item", "one_by_one", "fallback", "individually"];
-const SWALLOWS: &[&str] = &["ok", "is_ok", "is_err", "unwrap_or", "unwrap_or_else", "unwrap_or_default"];
+const SWALLOWS: &[&str] = &[
+    "ok",
+    "is_ok",
+    "is_err",
+    "unwrap_or",
+    "unwrap_or_else",
+    "unwrap_or_default",
+];
 const FOR_TESTS: &[&str] = &["test", "tests", "testing", "mock", "mocks"];
 const ADMIN: &[&str] = &["owner", "owners", "admin", "admins", "administrators", "role", "roles"];
-const OPENS: &[&str] =
-    &["get", "acquire", "connection", "connect", "conn", "get_conn", "get_connection", "begin", "prepare"];
+const OPENS: &[&str] = &[
+    "get",
+    "acquire",
+    "connection",
+    "connect",
+    "conn",
+    "get_conn",
+    "get_connection",
+    "begin",
+    "prepare",
+];
 
 fn any_word(text: &str, words: &[&str]) -> bool {
     let mut lowered = String::new();
@@ -56,24 +72,32 @@ fn any_word(text: &str, words: &[&str]) -> bool {
         }
         lowered.push(letter.to_ascii_lowercase());
     }
-    lowered.split(|letter: char| !letter.is_ascii_alphanumeric()).any(|part| words.contains(&part))
+    lowered
+        .split(|letter: char| !letter.is_ascii_alphanumeric())
+        .any(|part| words.contains(&part))
 }
 
 fn within_crate(view: &View) -> Vec<String> {
     let inside = in_package(view.file).1.with_extension("");
-    inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect()
+    inside
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect()
 }
 
 pub fn one_off(view: &View, node: u32) -> bool {
     let function = outer_function(view, node).and_then(|function| view.field(function, "name"));
     let walked = match view.kind(node) {
         "for_expression" => view.field(node, "value"),
-        "closure_expression" => {
-            view.parent(node).and_then(|list| view.parent(list)).and_then(|call| receiver(view, call))
-        }
+        "closure_expression" => view
+            .parent(node)
+            .and_then(|list| view.parent(list))
+            .and_then(|call| receiver(view, call)),
         _ => None,
     };
-    let named = within_crate(view).iter().any(|part| any_word(part, ONE_OFF) || any_word(part, FOR_TESTS));
+    let named = within_crate(view)
+        .iter()
+        .any(|part| any_word(part, ONE_OFF) || any_word(part, FOR_TESTS));
     named
         || function.is_some_and(|name| {
             any_word(view.text(name), ONE_OFF) || ON_PURPOSE.iter().any(|words| view.text(name).contains(words))
@@ -84,7 +108,9 @@ pub fn one_off(view: &View, node: u32) -> bool {
 fn only_sqlite(view: &View, library: &str) -> bool {
     let model = model_of(view.file);
     let enabled = |name: &str| {
-        model.dependency(library).is_some_and(|found| found.features.iter().any(|feature| feature.contains(name)))
+        model
+            .dependency(library)
+            .is_some_and(|found| found.features.iter().any(|feature| feature.contains(name)))
     };
     enabled("sqlite") && !enabled("postgres") && !enabled("mysql")
 }
@@ -136,15 +162,28 @@ fn awaited(view: &View, node: u32) -> Option<u32> {
 
 fn given_the_same(view: &View, scope: u32, call: u32, other: u32) -> bool {
     let names = |node: u32| -> Vec<&str> {
-        let given = arguments(view, node).into_iter().filter(|argument| !varies(view, scope, *argument));
-        given.map(|argument| view.text(argument).trim_start_matches("&mut ").trim_start_matches(['&', '*'])).collect()
+        let given = arguments(view, node)
+            .into_iter()
+            .filter(|argument| !varies(view, scope, *argument));
+        given
+            .map(|argument| {
+                view.text(argument)
+                    .trim_start_matches("&mut ")
+                    .trim_start_matches(['&', '*'])
+            })
+            .collect()
     };
     let own = names(call);
-    names(other).into_iter().any(|name| own.first() == Some(&name) || own.last() == Some(&name))
+    names(other)
+        .into_iter()
+        .any(|name| own.first() == Some(&name) || own.last() == Some(&name))
 }
 
 fn blocking_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
-    let waits = |other: u32| view.parent(other).is_some_and(|outer| view.kind(outer) == "await_expression");
+    let waits = |other: u32| {
+        view.parent(other)
+            .is_some_and(|outer| view.kind(outer) == "await_expression")
+    };
     calls(view, scope)
         .into_iter()
         .filter(|other| !within(view, *other, call) && !within(view, call, *other) && !waits(*other))
@@ -164,7 +203,11 @@ pub fn other_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
         let opens = callee(view, other).is_some_and(|name| OPENS.contains(&name));
         let queries = view.kind(other) == "call_expression" && (opens || library(view, other).is_some());
         if !itself && !queries {
-            found.push((view.kind(other) == "call_expression").then(|| called(view, other)).flatten());
+            found.push(
+                (view.kind(other) == "call_expression")
+                    .then(|| called(view, other))
+                    .flatten(),
+            );
         }
     }
     found

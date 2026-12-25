@@ -1,7 +1,9 @@
 //! `membership.mts`: the membership tests on an array a `Set` answers with `has`.
 use crate::typescript::rules::repeated_runs::{outer_of, unwrapped};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::value_collections::costly_forms::runs::{equality_sides, method_call_on, number_value, references_name, returned_expression, single_parameter};
+use crate::typescript::rules::value_collections::costly_forms::runs::{
+    equality_sides, method_call_on, number_value, references_name, returned_expression, single_parameter,
+};
 
 const ABSENT_COMPARISONS: &[&str] = &["=== -1", "== -1", "< 0", "<= -1"];
 const PRESENT_COMPARISONS: &[&str] = &["!== -1", "!= -1", ">= 0", "> -1"];
@@ -44,15 +46,23 @@ fn number_text(node: Option<Node>) -> Option<&'static str> {
 }
 
 fn comparison_key(call: Node) -> Option<String> {
-    let comparison = outer_of(call).parent().filter(|comparison| comparison.is("BinaryExpression") && comparison.node("left") == Some(call))?;
-    let key = format!("{} {}", comparison.text("operator")?, number_text(comparison.node("right"))?);
+    let comparison = outer_of(call)
+        .parent()
+        .filter(|comparison| comparison.is("BinaryExpression") && comparison.node("left") == Some(call))?;
+    let key = format!(
+        "{} {}",
+        comparison.text("operator")?,
+        number_text(comparison.node("right"))?
+    );
     (ABSENT_COMPARISONS.contains(&key.as_str()) || PRESENT_COMPARISONS.contains(&key.as_str())).then_some(key)
 }
 
 fn plain_call(call: Node) -> bool {
     let arguments = call.list("arguments");
     !call.flag("optional")
-        && call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && !callee.flag("optional"))
+        && call
+            .node("callee")
+            .is_some_and(|callee| callee.is("MemberExpression") && !callee.flag("optional"))
         && arguments.len() == 1
         && !arguments[0].is_some_and(|argument| argument.is("SpreadElement"))
 }
@@ -66,12 +76,27 @@ pub fn membership_of(reference: Node) -> Option<Membership> {
         return None;
     }
     match method.name.as_deref() {
-        Some("includes") => Some(Membership { replaced: call, element: argument, present: true, strict: false }),
-        Some("some") => identity_element(Some(argument)).map(|element| Membership { replaced: call, element, present: true, strict: true }),
+        Some("includes") => Some(Membership {
+            replaced: call,
+            element: argument,
+            present: true,
+            strict: false,
+        }),
+        Some("some") => identity_element(Some(argument)).map(|element| Membership {
+            replaced: call,
+            element,
+            present: true,
+            strict: true,
+        }),
         Some("indexOf") => {
             let key = comparison_key(call)?;
             let comparison = outer_of(call).parent().filter(|_| outer_of(call) == call)?;
-            Some(Membership { replaced: comparison, element: argument, present: PRESENT_COMPARISONS.contains(&key.as_str()), strict: true })
+            Some(Membership {
+                replaced: comparison,
+                element: argument,
+                present: PRESENT_COMPARISONS.contains(&key.as_str()),
+                strict: true,
+            })
         }
         _ => None,
     }

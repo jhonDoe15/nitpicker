@@ -7,13 +7,16 @@ use crate::typescript::rules::support::view::Node;
 /// The value of the pair `[value, write] = hook()` whose second element is what `callee` names.
 fn written_value(scopes: &Scopes, callee: Node) -> Option<String> {
     let definitions = defs_of(scopes, callee)?;
-    definitions.iter().filter(|definition| definition.kind == DefKind::Variable).find_map(|definition| {
-        let pattern = definition.node.node("id").filter(|id| id.is("ArrayPattern"))?;
-        let elements = pattern.list("elements");
-        let written = elements.get(1).copied().flatten() == Some(definition.name);
-        let value = elements.first().copied().flatten().filter(|_| written)?;
-        name_of(Some(value))
-    })
+    definitions
+        .iter()
+        .filter(|definition| definition.kind == DefKind::Variable)
+        .find_map(|definition| {
+            let pattern = definition.node.node("id").filter(|id| id.is("ArrayPattern"))?;
+            let elements = pattern.list("elements");
+            let written = elements.get(1).copied().flatten() == Some(definition.name);
+            let value = elements.first().copied().flatten().filter(|_| written)?;
+            name_of(Some(value))
+        })
 }
 
 /// The value beside a setter in `{ value, setValue } = hook()`.
@@ -23,8 +26,13 @@ fn beside_setter(scopes: &Scopes, callee: Node) -> Option<String> {
     let mut letters = rest.chars();
     let value = format!("{}{}", letters.next()?.to_ascii_lowercase(), letters.as_str());
     let definitions = defs_of(scopes, callee)?;
-    let pattern = definitions.iter().find_map(|definition| definition.node.node("id").filter(|id| id.is("ObjectPattern")))?;
-    let beside = pattern.nodes("properties").iter().any(|property| name_of(property.node("key")).as_deref() == Some(value.as_str()));
+    let pattern = definitions
+        .iter()
+        .find_map(|definition| definition.node.node("id").filter(|id| id.is("ObjectPattern")))?;
+    let beside = pattern
+        .nodes("properties")
+        .iter()
+        .any(|property| name_of(property.node("key")).as_deref() == Some(value.as_str()));
     beside.then_some(value)
 }
 
@@ -63,9 +71,9 @@ fn condition(node: Node) -> Option<Node> {
 }
 
 fn reads(test: Node, names: &[String]) -> bool {
-    std::iter::once(test).chain(test.descendants()).any(|part| {
-        part.is("Identifier") && name_of(Some(part)).is_some_and(|name| names.contains(&name))
-    })
+    std::iter::once(test)
+        .chain(test.descendants())
+        .any(|part| part.is("Identifier") && name_of(Some(part)).is_some_and(|name| names.contains(&name)))
 }
 
 pub fn latched<'s>(scopes: &Scopes<'_, 's>, callback: Node<'s>) -> bool {
@@ -78,5 +86,9 @@ pub fn latched<'s>(scopes: &Scopes<'_, 's>, callback: Node<'s>) -> bool {
             }
         }
     }
-    !names.is_empty() && inside.iter().filter_map(|node| condition(*node)).any(|test| reads(test, &names))
+    !names.is_empty()
+        && inside
+            .iter()
+            .filter_map(|node| condition(*node))
+            .any(|test| reads(test, &names))
 }

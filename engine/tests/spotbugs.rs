@@ -16,29 +16,47 @@ fn found_with(case: &Path, name: &str, key: &str) -> BTreeSet<Row> {
 
 /// The class files javac 21 with Lombok 1.18.36 wrote for a fixture, kept in `tests/fixtures/spotbugs-classes`.
 fn compiled_classes(case: &Path, name: &str) -> Vec<std::ffi::OsString> {
-    let classes = case.parent().and_then(Path::parent).map(|fixtures| fixtures.join("spotbugs-classes").join(name));
-    classes.filter(|classes| classes.is_dir()).map(|classes| vec!["--classes".into(), classes.into_os_string()]).unwrap_or_default()
+    let classes = case
+        .parent()
+        .and_then(Path::parent)
+        .map(|fixtures| fixtures.join("spotbugs-classes").join(name));
+    classes
+        .filter(|classes| classes.is_dir())
+        .map(|classes| vec!["--classes".into(), classes.into_os_string()])
+        .unwrap_or_default()
 }
 
 fn found_listed(case: &Path, name: &str, key: &str) -> Vec<Row> {
-    found_findings(case, name, key).into_iter().map(|(row, _)| row).collect()
+    found_findings(case, name, key)
+        .into_iter()
+        .map(|(row, _)| row)
+        .collect()
 }
 
 fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json",
+        std::process::id()
+    ));
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(case)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .args(name.starts_with("lombok").then_some("--lombok"))
-        .args(name.ends_with("release8").then_some(["--release", "8"]).into_iter().flatten())
+        .args(
+            name.ends_with("release8")
+                .then_some(["--release", "8"])
+                .into_iter()
+                .flatten(),
+        )
         .args(compiled_classes(case, name))
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", case.display());
     let text = |finding: &serde_json::Value, key: &str| finding[key].as_str().expect("text").to_string();
@@ -49,9 +67,30 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
         .map(|finding| {
             let file = text(finding, "file");
             let file = format!("{name}/{}", file.strip_prefix(&prefix).unwrap_or(&file));
-            let listed = finding["arguments"].as_array().map(|listed| listed.iter().filter_map(|argument| argument.as_str().map(String::from)).collect());
-            let shown = finding[key].as_str().map(String::from).or_else(|| finding[key].as_u64().map(|number| number.to_string()));
-            ((file, text(finding, "rule"), finding["line"].as_u64().expect("line"), shown.unwrap_or_default()), listed.unwrap_or_default())
+            let listed = finding["data"]["arguments"].as_array().map(|listed| {
+                listed
+                    .iter()
+                    .filter_map(|argument| argument.as_str().map(String::from))
+                    .collect()
+            });
+            let value = if key == "message" {
+                &finding[key]
+            } else {
+                &finding["data"][key]
+            };
+            let shown = value
+                .as_str()
+                .map(String::from)
+                .or_else(|| value.as_u64().map(|number| number.to_string()));
+            (
+                (
+                    file,
+                    text(finding, "rule"),
+                    finding["line"].as_u64().expect("line"),
+                    shown.unwrap_or_default(),
+                ),
+                listed.unwrap_or_default(),
+            )
         })
         .collect()
 }
@@ -59,18 +98,30 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
 #[test]
 fn patterns_report_what_spotbugs_reports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs.json")).expect("expected")).expect("rows");
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs.json")).expect("expected"))
+            .expect("rows");
     let expected: BTreeSet<Row> = expected.into_iter().collect();
     let mut found = BTreeSet::new();
     for case in std::fs::read_dir(root.join("fixtures").join("spotbugs")).expect("fixtures") {
         let case = case.expect("entry").path();
-        let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
+        let name = case
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("name")
+            .to_string();
         found.extend(found_in(&case, &name));
     }
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
-    assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 288);
+    assert!(
+        missed.is_empty() && extra.is_empty(),
+        "missed {missed:?}, extra {extra:?}"
+    );
+    assert_eq!(
+        expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
+        288
+    );
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -78,17 +129,31 @@ fn patterns_report_what_spotbugs_reports() {
 #[test]
 fn stores_name_the_variable_spotbugs_names() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-variables.json")).expect("expected")).expect("rows");
+    let expected: Vec<Row> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("spotbugs-variables.json")).expect("expected"),
+    )
+    .expect("rows");
     let expected: BTreeSet<Row> = expected.into_iter().collect();
     let mut found = BTreeSet::new();
     for case in std::fs::read_dir(root.join("fixtures").join("spotbugs")).expect("fixtures") {
         let case = case.expect("entry").path();
-        let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
-        found.extend(found_with(&case, &name, "symbol").into_iter().filter(|row| row.1.starts_with("EI_EXPOSE") && row.1.ends_with("REP2")));
+        let name = case
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("name")
+            .to_string();
+        found.extend(
+            found_with(&case, &name, "symbol")
+                .into_iter()
+                .filter(|row| row.1.starts_with("EI_EXPOSE") && row.1.ends_with("REP2")),
+        );
     }
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
-    assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
+    assert!(
+        missed.is_empty() && extra.is_empty(),
+        "missed {missed:?}, extra {extra:?}"
+    );
 }
 
 /// SpotBugs' SARIF report names a place for each finding: `tests/expected/spotbugs-places.json` holds them as
@@ -97,15 +162,26 @@ fn stores_name_the_variable_spotbugs_names() {
 #[test]
 fn findings_name_the_place_spotbugs_sarif_names() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-places.json")).expect("expected")).expect("rows");
+    let mut expected: Vec<Row> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("spotbugs-places.json")).expect("expected"),
+    )
+    .expect("rows");
     expected.sort();
-    let cases: BTreeSet<String> = expected.iter().filter_map(|row| row.0.split('/').next().map(String::from)).collect();
+    let cases: BTreeSet<String> = expected
+        .iter()
+        .filter_map(|row| row.0.split('/').next().map(String::from))
+        .collect();
     // A fixture is checked for the rules it lists, so one with findings of other rules can list only some of them.
-    let rules: BTreeSet<(String, String)> = expected.iter().filter_map(|row| row.0.split('/').next().map(|case| (case.to_string(), row.1.clone()))).collect();
+    let rules: BTreeSet<(String, String)> = expected
+        .iter()
+        .filter_map(|row| row.0.split('/').next().map(|case| (case.to_string(), row.1.clone())))
+        .collect();
     let mut found: Vec<Row> = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| rules.contains(&(name.clone(), row.1.clone())));
+        let listed = found_findings(&case, name, "symbol")
+            .into_iter()
+            .filter(|(row, _)| rules.contains(&(name.clone(), row.1.clone())));
         let kept = |place: &str| place.split(['|', '@']).next().unwrap_or_default().to_string();
         found.extend(listed.map(|((file, rule, line, place), listed)| {
             let place = under_method(&rule, &kept(&place), &listed);
@@ -120,14 +196,28 @@ fn findings_name_the_place_spotbugs_sarif_names() {
 /// nitpicker writes it so from the method the finding lists last (first for the non-virtual call, which lists the
 /// calling method first).
 fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
-    let reader = if rule == "NP_NULL_PARAM_DEREF_NONVIRTUAL" { listed.first() } else { listed.last() };
-    let (Some(field), Some(method)) = (place.strip_prefix("member:"), reader) else { return place.to_string() };
-    let null = ["NP_ALWAYS_NULL", "NP_NULL_ON_SOME_PATH", "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"].contains(&rule) || rule.starts_with("NP_NULL_PARAM_DEREF");
+    let reader = if rule == "NP_NULL_PARAM_DEREF_NONVIRTUAL" {
+        listed.first()
+    } else {
+        listed.last()
+    };
+    let (Some(field), Some(method)) = (place.strip_prefix("member:"), reader) else {
+        return place.to_string();
+    };
+    let null = [
+        "NP_ALWAYS_NULL",
+        "NP_NULL_ON_SOME_PATH",
+        "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    ]
+    .contains(&rule)
+        || rule.starts_with("NP_NULL_PARAM_DEREF");
     if !rule.starts_with("JLM_JSR166_") && !null {
         return place.to_string();
     }
     let signature = method.split('(').next().unwrap_or_default();
-    let class = signature.strip_prefix("new ").unwrap_or_else(|| signature.rsplit_once('.').map_or("", |(class, _)| class));
+    let class = signature
+        .strip_prefix("new ")
+        .unwrap_or_else(|| signature.rsplit_once('.').map_or("", |(class, _)| class));
     format!("member:{class}.{}", field.rsplit('.').next().unwrap_or_default())
 }
 
@@ -136,13 +226,21 @@ fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
 #[test]
 fn locks_list_the_arguments_spotbugs_sarif_lists() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let mut expected: Vec<(String, String, u64, Vec<String>)> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-arguments.json")).expect("expected")).expect("rows");
+    let mut expected: Vec<(String, String, u64, Vec<String>)> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("spotbugs-arguments.json")).expect("expected"),
+    )
+    .expect("rows");
     expected.sort();
-    let cases: BTreeSet<String> = expected.iter().filter_map(|row| row.0.split('/').next().map(String::from)).collect();
+    let cases: BTreeSet<String> = expected
+        .iter()
+        .filter_map(|row| row.0.split('/').next().map(String::from))
+        .collect();
     let mut found = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| argued(&row.1));
+        let listed = found_findings(&case, name, "symbol")
+            .into_iter()
+            .filter(|(row, _)| argued(&row.1));
         found.extend(listed.map(|((file, rule, line, _), listed)| (file, rule, line, listed)));
     }
     found.sort();
@@ -198,16 +296,25 @@ const INJECTIONS: &[&str] = &[
 #[test]
 fn taint_sinks_have_the_priority_findsecbugs_gives() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let mut expected: Vec<(String, u64, u64)> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs-taint.json")).expect("expected")).expect("rows");
+    let mut expected: Vec<(String, u64, u64)> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("spotbugs-taint.json")).expect("expected"),
+    )
+    .expect("rows");
     expected.sort();
     let mut found = Vec::new();
     for case in std::fs::read_dir(root.join("fixtures").join("spotbugs")).expect("fixtures") {
         let case = case.expect("entry").path();
-        let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
+        let name = case
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("name")
+            .to_string();
         if !name.starts_with("taint_") {
             continue;
         }
-        let listed = found_listed(&case, &name, "priority").into_iter().filter(|row| INJECTIONS.contains(&row.1.as_str()));
+        let listed = found_listed(&case, &name, "priority")
+            .into_iter()
+            .filter(|row| INJECTIONS.contains(&row.1.as_str()));
         found.extend(listed.map(|(file, _, line, priority)| (file, line, priority.parse().expect("priority"))));
     }
     found.sort();
@@ -226,10 +333,28 @@ fn descriptor_parameters(descriptor: &str) -> Vec<String> {
             arrays += 1;
         }
         let name = match chars.next() {
-            Some('L') => chars.by_ref().take_while(|part| *part != ';').collect::<String>().replace('/', "."),
+            Some('L') => chars
+                .by_ref()
+                .take_while(|part| *part != ';')
+                .collect::<String>()
+                .replace('/', "."),
             Some(code) => {
-                let names = [('I', "int"), ('J', "long"), ('Z', "boolean"), ('B', "byte"), ('C', "char"), ('S', "short"), ('F', "float"), ('D', "double"), ('V', "void")];
-                names.iter().find(|(known, _)| *known == code).map(|(_, name)| name.to_string()).unwrap_or_default()
+                let names = [
+                    ('I', "int"),
+                    ('J', "long"),
+                    ('Z', "boolean"),
+                    ('B', "byte"),
+                    ('C', "char"),
+                    ('S', "short"),
+                    ('F', "float"),
+                    ('D', "double"),
+                    ('V', "void"),
+                ];
+                names
+                    .iter()
+                    .find(|(known, _)| *known == code)
+                    .map(|(_, name)| name.to_string())
+                    .unwrap_or_default()
             }
             None => break,
         };
@@ -248,36 +373,74 @@ fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .filter_map(|line| match line.split('\t').collect::<Vec<_>>()[..] {
-            [pattern, owner, name, parameters, positions] => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), String::new())),
-            [pattern, owner, name, parameters, positions, returns] if !returns.is_empty() => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), returns.into())),
+            [pattern, owner, name, parameters, positions] => Some((
+                pattern.into(),
+                owner.into(),
+                name.into(),
+                parameters.into(),
+                positions.into(),
+                String::new(),
+            )),
+            [pattern, owner, name, parameters, positions, returns] if !returns.is_empty() => Some((
+                pattern.into(),
+                owner.into(),
+                name.into(),
+                parameters.into(),
+                positions.into(),
+                returns.into(),
+            )),
             _ => panic!("a sink row has five columns, or six with a return type: {line}"),
         })
         .collect();
     let security = root.join("../languages/java/gradle/security");
-    let files = [("path-sinks.txt", "PATH_TRAVERSAL_IN"), ("jakarta-sinks.txt", "SQL_INJECTION_JPA"), ("spring-jdbc-sinks.txt", "SQL_INJECTION_SPRING_JDBC")];
+    let files = [
+        ("path-sinks.txt", "PATH_TRAVERSAL_IN"),
+        ("jakarta-sinks.txt", "SQL_INJECTION_JPA"),
+        ("spring-jdbc-sinks.txt", "SQL_INJECTION_SPRING_JDBC"),
+    ];
     let mut missing = Vec::new();
     let mut checked = 0;
     for (file, pattern) in files {
-        for line in std::fs::read_to_string(security.join(file)).expect("sinks").lines().filter(|line| !line.trim().is_empty()) {
+        for line in std::fs::read_to_string(security.join(file))
+            .expect("sinks")
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+        {
             let (call, positions) = line.rsplit_once(':').expect("positions");
             let (owner, method) = call.split_once('.').expect("method");
             let (name, descriptor) = method.split_at(method.find('(').expect("descriptor"));
             let mut parameters = descriptor_parameters(descriptor);
             let returns = parameters.pop().expect("return type");
-            let counted: Vec<usize> = positions.split(',').map(|position| position.parse().expect("position")).collect();
-            assert!(counted.iter().all(|position| *position < parameters.len()), "position beyond the parameters: {line}");
+            let counted: Vec<usize> = positions
+                .split(',')
+                .map(|position| position.parse().expect("position"))
+                .collect();
+            assert!(
+                counted.iter().all(|position| *position < parameters.len()),
+                "position beyond the parameters: {line}"
+            );
             let mut indexes: Vec<usize> = counted.iter().map(|position| parameters.len() - 1 - position).collect();
             indexes.sort();
             let listed = indexes.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
-            let row = (pattern.to_string(), owner.replace('/', "."), name.to_string(), parameters.join(","), listed);
+            let row = (
+                pattern.to_string(),
+                owner.replace('/', "."),
+                name.to_string(),
+                parameters.join(","),
+                listed,
+            );
             checked += 1;
             let found = rows.iter().any(|(pattern, owner, name, parameters, positions, kind)| {
-                (pattern, owner, name, parameters, positions) == (&row.0, &row.1, &row.2, &row.3, &row.4) && (kind.is_empty() || *kind == returns)
+                (pattern, owner, name, parameters, positions) == (&row.0, &row.1, &row.2, &row.3, &row.4)
+                    && (kind.is_empty() || *kind == returns)
             });
             if !found {
                 missing.push(row);
             }
         }
     }
-    assert!(checked > 0 && missing.is_empty(), "checked {checked}, missing {missing:?}");
+    assert!(
+        checked > 0 && missing.is_empty(),
+        "checked {checked}, missing {missing:?}"
+    );
 }

@@ -30,8 +30,7 @@ type MavenRun = {
 };
 
 function classpathsOf(work: string, module: unknown): object {
-  const dependencies = callUntyped(
-    parseDependencyList,
+  const dependencies = parseDependencyList(
     readFileSync(textOf(callUntyped(dependencyFile, work, module)), 'utf8'),
   );
   return { ...fieldsOf(callUntyped(moduleClasspaths, module, dependencies)), dependencies };
@@ -42,12 +41,7 @@ function compileProject({ projectRoot, maven, spawn, work }: MavenRun): void {
     projectRoot,
     maven,
     spawn,
-    args: [
-      '--quiet',
-      'test-compile',
-      ...listOf(callUntyped(dependencyListArguments, work)),
-      ...PROJECT_CHECKS_OFF,
-    ],
+    args: ['--quiet', 'test-compile', ...dependencyListArguments(work), ...PROJECT_CHECKS_OFF],
   });
 }
 
@@ -55,7 +49,7 @@ function toolsFor(run: MavenRun, modules: readonly unknown[]): unknown {
   const extraTools = modules
     .map((module) => callUntyped(processorTool, fieldOf(module, 'compiler')))
     .filter(Boolean);
-  const all = callUntyped(toolDependencies, readPinnedTools(), [], extraTools);
+  const all = toolDependencies(readPinnedTools(), [], extraTools);
   const wanted = ['errorprone', ...extraTools.map((tool) => textOf(fieldOf(tool, 'name')))];
   return callUntyped(resolveToolSet, {
     projectRoot: run.projectRoot,

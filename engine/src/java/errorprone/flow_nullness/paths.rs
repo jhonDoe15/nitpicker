@@ -9,7 +9,10 @@ use tree_sitter::Node;
 pub enum Name<'a> {
     /// A local variable, parameter, loop, catch or pattern variable, by its declaration.
     Local(usize),
-    Field(&'a crate::java::types::model::ClassInfo, &'a crate::java::types::model::Field),
+    Field(
+        &'a crate::java::types::model::ClassInfo,
+        &'a crate::java::types::model::Field,
+    ),
     /// The engine cannot tell.
     Unknown,
 }
@@ -44,9 +47,13 @@ pub fn field(context: &Context, access: Node) -> Result<Option<String>, ()> {
     loop {
         match tree.kind() {
             "field_access" => {
-                let Some(field) = tree.child_by_field_name("field") else { return Err(()) };
+                let Some(field) = tree.child_by_field_name("field") else {
+                    return Err(());
+                };
                 names.push(context.text(field).to_string());
-                let Some(object) = tree.child_by_field_name("object") else { return Err(()) };
+                let Some(object) = tree.child_by_field_name("object") else {
+                    return Err(());
+                };
                 tree = object;
                 if !is_field(context, tree)? {
                     break;
@@ -66,12 +73,16 @@ pub fn field(context: &Context, access: Node) -> Result<Option<String>, ()> {
             Name::Local(id) => Ok(Some(chain(&local(id), &names))),
             Name::Field(..) => Err(()),
             Name::Unknown => match context.resolver.receiver(tree) {
-                Some(crate::java::types::expr::Receiver::Static(class)) => Ok(Some(chain(&format!("T{class}"), &names))),
+                Some(crate::java::types::expr::Receiver::Static(class)) => {
+                    Ok(Some(chain(&format!("T{class}"), &names)))
+                }
                 _ => Err(()),
             },
         },
         "method_invocation" => {
-            let accessor = context.resolver.call_formals(tree).is_some_and(|(call, _)| super::calls::auto_value_accessor(context, tree, &call, super::places::arguments(tree).len()));
+            let accessor = context.resolver.call_formals(tree).is_some_and(|(call, _)| {
+                super::calls::auto_value_accessor(context, tree, &call, super::places::arguments(tree).len())
+            });
             if accessor { Err(()) } else { Ok(None) }
         }
         _ => Ok(None),

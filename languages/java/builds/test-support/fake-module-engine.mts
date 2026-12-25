@@ -23,7 +23,7 @@ const FAKE_ENGINE = [
   '  } else {',
   "    const listed = list.includes('--files') ? fs.readFileSync(value('--files'), 'utf8') : '';",
   "    const files = listed.split('\\n').filter(Boolean);",
-  "    fs.writeFileSync(value('--out'), JSON.stringify({ files: files.length, findings: [], syntaxErrorFiles: [] }));",
+  "    fs.writeFileSync(value('--out'), JSON.stringify({ schemaVersion: 1, files: files.length, findings: [], handBacks: [] }));",
   '  }',
   '}',
   'if (request !== undefined) fs.writeFileSync(request.handBack, JSON.stringify({ families: [] }));',

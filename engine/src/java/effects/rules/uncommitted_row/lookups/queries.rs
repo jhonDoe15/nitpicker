@@ -7,7 +7,9 @@ use crate::java::effects::stale::bulk::{MODIFYING, NATIVE_QUERY, QUERY, comparis
 use regex::Regex;
 use std::sync::LazyLock;
 
-const READS: &[&str] = &["find", "get", "read", "query", "search", "load", "fetch", "lookup", "exists"];
+const READS: &[&str] = &[
+    "find", "get", "read", "query", "search", "load", "fetch", "lookup", "exists",
+];
 /// What follows the property in a query method that does not ask for the row of that id.
 const OTHERS: &[&str] = &["Not", "LessThan", "GreaterThan", "Before", "After", "In"];
 
@@ -21,7 +23,9 @@ static REST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)\s(?:order|gro
 /// The argument that is the id of the row, for a method of a repository; `method` is its declaration when it is known.
 pub fn id_argument(name: &str, method: Option<&Method>, ids: &[String]) -> Option<usize> {
     let query = method.and_then(|method| Some((method, method.any_annotation(&[QUERY, NATIVE_QUERY])?)));
-    let Some((method, query)) = query else { return by_name(name, ids) };
+    let Some((method, query)) = query else {
+        return by_name(name, ids);
+    };
     if method.annotation(MODIFYING).is_some() {
         return None;
     }
@@ -40,7 +44,9 @@ fn by_text(text: &str, method: &Method, ids: &[String]) -> Option<usize> {
         let (written, property, parameter) = comparison(condition)?;
         let row = written.is_none() || written == alias || written == Some(&found[1]);
         let id = property == "id" || ids.iter().any(|id| id == property);
-        (row && id).then(|| position(method, parameter).or_else(single)).flatten()
+        (row && id)
+            .then(|| position(method, parameter).or_else(single))
+            .flatten()
     })
 }
 
@@ -54,7 +60,10 @@ fn by_name(name: &str, ids: &[String]) -> Option<usize> {
     let (_, properties) = name.split_once("By")?;
     let asks = |part: &str| {
         let named = |id: &str| {
-            let rest = part.get(..id.len()).filter(|start| start.eq_ignore_ascii_case(id)).map(|_| &part[id.len()..]);
+            let rest = part
+                .get(..id.len())
+                .filter(|start| start.eq_ignore_ascii_case(id))
+                .map(|_| &part[id.len()..]);
             let next = |rest: &str| rest.chars().next().is_none_or(char::is_uppercase);
             let other = |rest: &str| {
                 let bare = rest.strip_prefix("Is").unwrap_or(rest);

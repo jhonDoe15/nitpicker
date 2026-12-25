@@ -32,17 +32,28 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
             let test = node.node("test")?;
             let verdict = conditions.verdict(test, self.state);
             let arms = [(node.node("consequent"), true), (node.node("alternate"), false)];
-            let taken = arms.into_iter().filter(|(_, holds)| verdict != Some(!holds)).filter_map(|(arm, _)| arm);
+            let taken = arms
+                .into_iter()
+                .filter(|(_, holds)| verdict != Some(!holds))
+                .filter_map(|(arm, _)| arm);
             return Some(std::iter::once(test).chain(taken).collect());
         }
-        let stops_when = match node.text("operator").as_deref().filter(|_| node.is("LogicalExpression"))? {
+        let stops_when = match node
+            .text("operator")
+            .as_deref()
+            .filter(|_| node.is("LogicalExpression"))?
+        {
             "&&" => false,
             "||" => true,
             _ => return None,
         };
         let left = node.node("left")?;
         let goes_on = conditions.verdict(left, self.state) != Some(stops_when);
-        Some(std::iter::once(left).chain(node.node("right").filter(|_| goes_on)).collect())
+        Some(
+            std::iter::once(left)
+                .chain(node.node("right").filter(|_| goes_on))
+                .collect(),
+        )
     }
 
     fn any_chosen(&self, node: Node<'s>, test: &dyn Fn(Node<'s>) -> bool) -> bool {
@@ -85,12 +96,16 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
     }
 
     fn any_argument_works(&self, call: Node<'s>) -> bool {
-        call.nodes("arguments").into_iter().any(|argument| self.has_work(argument))
+        call.nodes("arguments")
+            .into_iter()
+            .any(|argument| self.has_work(argument))
     }
 
     fn call_works(&self, call: Node<'s>) -> bool {
-        let settling =
-            call.node("callee").filter(|callee| callee.is("Identifier")).and_then(|callee| settles(self.file, callee));
+        let settling = call
+            .node("callee")
+            .filter(|callee| callee.is("Identifier"))
+            .and_then(|callee| settles(self.file, callee));
         if settling.is_some() {
             let given = call.nodes("arguments");
             return match self.answer.channel {
@@ -124,7 +139,8 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
     }
 
     fn is_absent(&self, node: Node<'s>) -> bool {
-        node.name().is_some_and(|name| node.is("Identifier") && self.state.absent.contains(name.as_ref()))
+        node.name()
+            .is_some_and(|name| node.is("Identifier") && self.state.absent.contains(name.as_ref()))
     }
 
     /// Whether evaluating the expression throws because the result of the failed call is missing.
@@ -132,13 +148,19 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
         if is_function(node) {
             return false;
         }
-        let object = node.node("object").map(bare).filter(|_| node.is("MemberExpression") && !node.flag("optional"));
+        let object = node
+            .node("object")
+            .map(bare)
+            .filter(|_| node.is("MemberExpression") && !node.flag("optional"));
         let reads = object.is_some_and(|object| self.is_absent(object));
         let parses = node.is("CallExpression")
             && node
                 .node("callee")
                 .is_some_and(|callee| THROWS_ON_NOTHING.contains(&plain_text(self.file.text, callee).as_str()))
-            && node.nodes("arguments").first().is_some_and(|first| self.is_absent(bare(*first)));
+            && node
+                .nodes("arguments")
+                .first()
+                .is_some_and(|first| self.is_absent(bare(*first)));
         reads || parses || self.any_chosen(node, &|child| self.throws_on_missing(child))
     }
 
@@ -166,7 +188,9 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
 
     /// Whether the name is declared in the function that writes it.
     fn is_local(&self, name: Node<'s>) -> bool {
-        let Some(definition) = self.file.definition(name) else { return false };
+        let Some(definition) = self.file.definition(name) else {
+            return false;
+        };
         let declared = if definition.kind == DefKind::Parameter {
             Some(definition.node)
         } else {

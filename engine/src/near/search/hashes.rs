@@ -17,7 +17,12 @@ fn mix(hash: u32, value: u32) -> u32 {
 
 pub fn token_label(node: &Node) -> String {
     if node.is("name") {
-        return if node.binding.as_deref() == Some("bound") { "b" } else { "f" }.to_string();
+        return if node.binding.as_deref() == Some("bound") {
+            "b"
+        } else {
+            "f"
+        }
+        .to_string();
     }
     if node.is("literal") {
         return format!("l:{}", node.literal.as_deref().unwrap_or(""));
@@ -38,7 +43,10 @@ fn combine(start: [u32; 2], parts: &[([u32; 2], usize)]) -> [u32; 2] {
 fn hashed(node: &Node, keys: &mut HashSet<HashKey>) -> ([u32; 2], usize) {
     let children: Vec<([u32; 2], usize)> = node.children.iter().map(|child| hashed(child, keys)).collect();
     let label = token_label(node);
-    let points: Vec<u32> = label.chars().map(|character| lone_unit(character).unwrap_or(character as u32)).collect();
+    let points: Vec<u32> = label
+        .chars()
+        .map(|character| lone_unit(character).unwrap_or(character as u32))
+        .collect();
     let start = SEEDS.map(|seed| points.iter().fold(seed, |hash, point| mix(hash, *point)));
     let hashes = combine(start, &children);
     let size = children.iter().map(|(_, size)| size).sum::<usize>() + usize::from(!node.is("none"));
@@ -67,7 +75,11 @@ fn slot_label<'a>(node: &Node, child: &'a Node, index: usize) -> &'a str {
     if type_slot {
         return "type";
     }
-    if child.category() == "expression" && !node.is("evaluate") { "expression" } else { &child.kind }
+    if child.category() == "expression" && !node.is("evaluate") {
+        "expression"
+    } else {
+        &child.kind
+    }
 }
 
 fn skeleton(node: &Node, out: &mut String) {
@@ -75,7 +87,14 @@ fn skeleton(node: &Node, out: &mut String) {
         return;
     }
     out.push('(');
-    write!(out, "{}={}/{}", node.kind, node.value.as_deref().unwrap_or(""), node.children.len()).expect("write");
+    write!(
+        out,
+        "{}={}/{}",
+        node.kind,
+        node.value.as_deref().unwrap_or(""),
+        node.children.len()
+    )
+    .expect("write");
     for (index, child) in node.children.iter().enumerate() {
         out.push(' ');
         out.push_str(slot_label(node, child, index));

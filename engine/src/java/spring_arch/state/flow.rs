@@ -52,7 +52,10 @@ impl Value for Flow {
 
 impl Flow {
     pub fn new(size: u8, taint: Ids, alias: Ids) -> Flow {
-        Flow { size, sets: Rc::new(Sets { taint, alias }) }
+        Flow {
+            size,
+            sets: Rc::new(Sets { taint, alias }),
+        }
     }
 
     pub fn of(size: u8) -> Flow {
@@ -108,7 +111,14 @@ pub struct Call {
 
 impl Call {
     pub fn new(owner: &str, name: &str, desc: &str, dispatch: bool) -> Call {
-        Call { owner: owner.to_string(), name: name.to_string(), desc: desc.to_string(), dispatch, taint: Vec::new(), alias: Vec::new() }
+        Call {
+            owner: owner.to_string(),
+            name: name.to_string(),
+            desc: desc.to_string(),
+            dispatch,
+            taint: Vec::new(),
+            alias: Vec::new(),
+        }
     }
 
     fn add(&mut self, arguments: &[Flow]) {
@@ -175,7 +185,12 @@ impl MethodFlow {
     }
 
     pub fn store(&mut self, key: String, op: &str, targets: &Ids, values: &Ids) {
-        let store = self.stores.entry(key).or_insert_with(|| Store { targets: Ids::new(), values: Ids::new(), keys: Ids::new(), op: op.to_string() });
+        let store = self.stores.entry(key).or_insert_with(|| Store {
+            targets: Ids::new(),
+            values: Ids::new(),
+            keys: Ids::new(),
+            op: op.to_string(),
+        });
         store.targets.extend(targets.iter().cloned());
         store.values.extend(values.iter().cloned());
     }
@@ -245,21 +260,32 @@ pub fn held(returns: &Ids, values: &[Flow], instance: bool, owner: &str, statefu
 }
 
 pub fn returnable(found: &str) -> bool {
-    [STATIC, FIELD, HELD, SINGLETON, ARG].iter().any(|prefix| found.starts_with(prefix))
+    [STATIC, FIELD, HELD, SINGLETON, ARG]
+        .iter()
+        .any(|prefix| found.starts_with(prefix))
 }
 
 pub fn taint_of(values: &[Flow], from: usize) -> Ids {
-    values.iter().skip(from).flat_map(|value| value.taint().iter().cloned()).collect()
+    values
+        .iter()
+        .skip(from)
+        .flat_map(|value| value.taint().iter().cloned())
+        .collect()
 }
 
 /// `Aliases.dataOf`: the taint of the values that are no lambdas.
 pub fn data_of(values: &[Flow]) -> Ids {
-    let data = values.iter().filter(|value| !value.alias().iter().any(|found| found.starts_with(LAMBDA)));
+    let data = values
+        .iter()
+        .filter(|value| !value.alias().iter().any(|found| found.starts_with(LAMBDA)));
     data.flat_map(|value| value.taint().iter().cloned()).collect()
 }
 
 pub fn created(values: &[Flow]) -> Ids {
-    values.iter().flat_map(|value| value.alias().iter().filter(|found| found.starts_with(NEW)).cloned()).collect()
+    values
+        .iter()
+        .flat_map(|value| value.alias().iter().filter(|found| found.starts_with(NEW)).cloned())
+        .collect()
 }
 
 /// `Aliases.staticField`: the class's simple binary name (after the last `/`) and the field.
@@ -282,11 +308,29 @@ mod tests {
     fn a_field_handed_out_by_a_method_of_a_static_singleton_is_the_singleton() {
         let receiver = Flow::new(1, Ids::new(), ids(&["static:Locator.shared"]));
         let plain = |_: &str| false;
-        assert_eq!(held(&ids(&["field:rows"]), std::slice::from_ref(&receiver), true, "Store", &plain), ids(&["singleton:Locator.shared"]));
-        assert_eq!(field_of(receiver.alias(), "Cell", "value", &plain), ids(&["singleton:Locator.shared"]));
+        assert_eq!(
+            held(
+                &ids(&["field:rows"]),
+                std::slice::from_ref(&receiver),
+                true,
+                "Store",
+                &plain
+            ),
+            ids(&["singleton:Locator.shared"])
+        );
+        assert_eq!(
+            field_of(receiver.alias(), "Cell", "value", &plain),
+            ids(&["singleton:Locator.shared"])
+        );
         let reached = Flow::new(1, Ids::new(), ids(&["singleton:Locator.shared"]));
-        assert_eq!(field_of(reached.alias(), "Cell", "value", &plain), ids(&["singleton:Locator.shared"]));
+        assert_eq!(
+            field_of(reached.alias(), "Cell", "value", &plain),
+            ids(&["singleton:Locator.shared"])
+        );
         let own = Flow::new(1, Ids::new(), ids(&["new:4"]));
-        assert_eq!(held(&ids(&["field:rows"]), &[own], true, "Store", &plain), ids(&["new:4"]));
+        assert_eq!(
+            held(&ids(&["field:rows"]), &[own], true, "Store", &plain),
+            ids(&["new:4"])
+        );
     }
 }

@@ -17,7 +17,9 @@ pub(super) struct Permits<'a> {
 fn constant(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<i32> {
     let value = value?;
     for source in Origins::new(flow).identity(Some(value)).terminals.items() {
-        let Some(insn) = flow.insn(*source as usize) else { continue };
+        let Some(insn) = flow.insn(*source as usize) else {
+            continue;
+        };
         if (ICONST_M1..=ICONST_5).contains(&insn.opcode) {
             return Some(i32::from(insn.opcode) - i32::from(ICONST_0));
         }
@@ -32,7 +34,10 @@ fn constant(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<i32> {
 
 /// `Permits.created`: the permits of a semaphore made at the node.
 fn created(flow: &MethodFlow, index: usize) -> Option<i32> {
-    if flow.call(index).is_some_and(|call| &*call.owner == "kotlinx/coroutines/sync/SemaphoreKt") {
+    if flow
+        .call(index)
+        .is_some_and(|call| &*call.owner == "kotlinx/coroutines/sync/SemaphoreKt")
+    {
         return constant(flow, flow.argument(index, 0));
     }
     let insn = flow.insn(index)?;
@@ -47,7 +52,10 @@ fn created(flow: &MethodFlow, index: usize) -> Option<i32> {
 
 impl<'a> Permits<'a> {
     pub(super) fn new(program: &'a Program) -> Permits<'a> {
-        Permits { program, counts: RefCell::default() }
+        Permits {
+            program,
+            counts: RefCell::default(),
+        }
     }
 
     pub(super) fn single(&self, flow: &MethodFlow, acquire: usize) -> bool {
@@ -76,7 +84,9 @@ impl<'a> Permits<'a> {
                 if !flow.analyzed() {
                     break;
                 }
-                let put = flow.field(index).filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
+                let put = flow
+                    .field(index)
+                    .filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
                 if !put.is_some_and(|put| put.name == field.name && put.owner == field.owner) {
                     continue;
                 }

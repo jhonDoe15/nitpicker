@@ -23,10 +23,17 @@ fn cases(text: &str) -> BTreeMap<String, Case> {
     for line in text.lines() {
         if let Some(title) = line.strip_prefix("=== ") {
             name = title.to_string();
-            assert!(cases.insert(name.clone(), Case::default()).is_none(), "two cases named {name}");
+            assert!(
+                cases.insert(name.clone(), Case::default()).is_none(),
+                "two cases named {name}"
+            );
         } else if let Some(path) = line.strip_prefix("--- ") {
             file = path.to_string();
-            cases.get_mut(&name).expect("case").files.insert(file.clone(), String::new());
+            cases
+                .get_mut(&name)
+                .expect("case")
+                .files
+                .insert(file.clone(), String::new());
         } else if let Some(row) = line.strip_prefix("!!! ") {
             cases.get_mut(&name).expect("case").expected.push(expected(row));
         } else {
@@ -53,18 +60,27 @@ pub fn holds(text: &str, name: &str) {
     let mut files = all.remove("common").unwrap_or_default().files;
     let case = all.remove(name).unwrap_or_else(|| panic!("no case {name}"));
     files.extend(case.files);
-    let listed: Vec<(&str, &str)> = files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
+    let listed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(file, text)| (file.as_str(), text.as_str()))
+        .collect();
     let output = answered(name, &listed);
     assert_eq!(output["handBacks"], serde_json::json!([]));
     let rows = output["findings"].as_array().expect("findings").iter();
     let mut found: Vec<String> = rows
         .map(|row| {
-            let (file, message) = (row["file"].as_str().expect("file"), row["message"].as_str().expect("message"));
+            let (file, message) = (
+                row["file"].as_str().expect("file"),
+                row["message"].as_str().expect("message"),
+            );
             format!("{file}:{}:{} {message}", row["line"], row["column"])
         })
         .collect();
-    let mut wanted: Vec<String> =
-        case.expected.iter().map(|(file, code, message)| format!("{} {message}", place(&files, file, code))).collect();
+    let mut wanted: Vec<String> = case
+        .expected
+        .iter()
+        .map(|(file, code, message)| format!("{} {message}", place(&files, file, code)))
+        .collect();
     found.sort();
     wanted.sort();
     assert_eq!(found, wanted, "found on the left, wanted on the right");

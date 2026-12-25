@@ -23,9 +23,16 @@ impl<'v> Walked<'v, '_> {
     }
 
     fn walks_list(&self, function: Node<'v>) -> bool {
-        let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+        let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+            return false;
+        };
         let receiver = called_member(call).and_then(|callee| callee.node("object"));
-        let first = call.list("arguments").first().copied().flatten().filter(|first| *first != function);
+        let first = call
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .filter(|first| *first != function);
         receiver.into_iter().chain(first).any(|node| self.mentions(node))
     }
 }
@@ -42,9 +49,13 @@ fn holds<'v>(identifier: Node<'v>, search: Node<'v>) -> bool {
 }
 
 fn is_item_of_list<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>, walked: &Walked<'v, '_>) -> bool {
-    let Some(symbol) = variable_of(scopes, identifier) else { return false };
+    let Some(symbol) = variable_of(scopes, identifier) else {
+        return false;
+    };
     let definitions = scopes.defs(symbol);
-    if eslint_references(scopes, symbol).iter().any(|reference| reference.write && holds(reference.identifier, walked.node))
+    if eslint_references(scopes, symbol)
+        .iter()
+        .any(|reference| reference.write && holds(reference.identifier, walked.node))
         || definitions.iter().any(|definition| holds(definition.name, walked.node))
     {
         return true;
@@ -54,7 +65,10 @@ fn is_item_of_list<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>, walked: &W
             return is_function(definition.node) && walked.walks_list(definition.node);
         }
         let around = definition.node.parent().and_then(|declaration| declaration.parent());
-        around.filter(|around| around.is("ForOfStatement")).and_then(|around| around.node("right")).is_some_and(|right| walked.mentions(right))
+        around
+            .filter(|around| around.is("ForOfStatement"))
+            .and_then(|around| around.node("right"))
+            .is_some_and(|right| walked.mentions(right))
     })
 }
 
@@ -67,7 +81,9 @@ fn reaches_item<'v>(scopes: &Scopes<'_, 'v>, written: Node<'v>, walked: &Walked<
         if !link.is("MemberExpression") {
             return link.is("Identifier") && is_item_of_list(scopes, link, walked);
         }
-        let Some(object) = link.node("object") else { return false };
+        let Some(object) = link.node("object") else {
+            return false;
+        };
         if link.flag("computed") && text_of(walked.text, object) == walked.list_text() {
             return true;
         }
@@ -79,14 +95,21 @@ fn assigns_key(node: Node, names: &[&str]) -> bool {
     node.is("ObjectExpression")
         && node.nodes("properties").into_iter().any(|property| {
             property.is("Property")
-                && property.node("key").filter(|key| key.is("Identifier")).and_then(|key| key.name()).is_some_and(|key| names.contains(&&*key))
+                && property
+                    .node("key")
+                    .filter(|key| key.is("Identifier"))
+                    .and_then(|key| key.name())
+                    .is_some_and(|key| names.contains(&&*key))
         })
 }
 
 fn assigned_into<'v>(node: Node<'v>, names: &[&str]) -> Option<Node<'v>> {
     let callee = node.is("CallExpression").then(|| called_member(node)).flatten()?;
     let object = callee.node("object")?;
-    if member_name(callee).as_deref() != Some("assign") || !object.is("Identifier") || object.name().as_deref() != Some("Object") {
+    if member_name(callee).as_deref() != Some("assign")
+        || !object.is("Identifier")
+        || object.name().as_deref() != Some("Object")
+    {
         return None;
     }
     let arguments = node.list("arguments");
@@ -96,10 +119,15 @@ fn assigned_into<'v>(node: Node<'v>, names: &[&str]) -> Option<Node<'v>> {
 
 /// `writesKey`.
 pub fn writes_key<'v>(scopes: &Scopes<'_, 'v>, around: Node<'v>, walked: &Walked<'v, '_>, keys: &[String]) -> bool {
-    let names: Vec<&str> = keys.iter().filter_map(|key| key.rsplit('.').find(|part| !part.ends_with(')'))).collect();
+    let names: Vec<&str> = keys
+        .iter()
+        .filter_map(|key| key.rsplit('.').find(|part| !part.ends_with(')')))
+        .collect();
     some_node(around, &mut |node| {
         if member_name(node).is_some_and(|name| names.contains(&name.as_str())) && is_assignment_target(node) {
-            return node.node("object").is_some_and(|object| reaches_item(scopes, object, walked));
+            return node
+                .node("object")
+                .is_some_and(|object| reaches_item(scopes, object, walked));
         }
         assigned_into(node, &names).is_some_and(|target| reaches_item(scopes, target, walked))
     })

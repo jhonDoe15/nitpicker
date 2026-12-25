@@ -26,7 +26,9 @@ const PARSER_NODE_MEMBERS: [&str; 17] = [
 ];
 
 pub fn reads_converted_tree(module: Module, walk: Node) -> bool {
-    let (Some(object), Some(list)) = (walk.node("object"), name_of(walk.node("property"))) else { return false };
+    let (Some(object), Some(list)) = (walk.node("object"), name_of(walk.node("property"))) else {
+        return false;
+    };
     match declared_type_of(module, object) {
         None => false,
         Some(DeclaredType::Library(name)) => {

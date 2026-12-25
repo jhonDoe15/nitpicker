@@ -19,8 +19,7 @@ impl Expr {
     pub fn has_operator(&self) -> bool {
         match self {
             Expr::Node(kind, parts) => {
-                !(kind.starts_with("call ") || kind.starts_with("new "))
-                    || parts.iter().any(Expr::has_operator)
+                !(kind.starts_with("call ") || kind.starts_with("new ")) || parts.iter().any(Expr::has_operator)
             }
             _ => false,
         }
@@ -28,9 +27,7 @@ impl Expr {
 
     pub fn has_call(&self) -> bool {
         match self {
-            Expr::Node(kind, parts) => {
-                kind.starts_with("call ") || parts.iter().any(Expr::has_call)
-            }
+            Expr::Node(kind, parts) => kind.starts_with("call ") || parts.iter().any(Expr::has_call),
             _ => false,
         }
     }
@@ -45,10 +42,9 @@ impl Expr {
     pub fn substituted(&self, names: &HashMap<String, Expr>) -> Expr {
         match self {
             Expr::Name(name) => names.get(name).cloned().unwrap_or_else(|| self.clone()),
-            Expr::Node(kind, parts) => Expr::Node(
-                kind.clone(),
-                parts.iter().map(|part| part.substituted(names)).collect(),
-            ),
+            Expr::Node(kind, parts) => {
+                Expr::Node(kind.clone(), parts.iter().map(|part| part.substituted(names)).collect())
+            }
             _ => self.clone(),
         }
     }
@@ -58,10 +54,7 @@ impl Expr {
             (Expr::Node(kind, parts), Expr::Node(other_kind, others)) => {
                 kind == other_kind
                     && parts.len() == others.len()
-                    && parts
-                        .iter()
-                        .zip(others)
-                        .all(|(left, right)| left.same(right))
+                    && parts.iter().zip(others).all(|(left, right)| left.same(right))
             }
             (Expr::Name(left), Expr::Name(right)) => left == right,
             (Expr::Literal(left), Expr::Literal(right)) => left == right,

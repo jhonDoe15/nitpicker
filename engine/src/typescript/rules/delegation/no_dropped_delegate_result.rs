@@ -25,20 +25,33 @@ fn is_unresolved(found: &Type) -> bool {
 }
 
 fn returns_nothing_at(types: &mut Types, node: Node, unresolved_counts: bool) -> bool {
-    let compiler_kind = if node.is("AwaitExpression") { kind::AWAIT_EXPRESSION } else { kind::CALL_EXPRESSION };
-    let Some(found) = types.type_of_node(compiler_kind, node.start(), node.end()) else { return false };
-    let nothing = types.awaited_parts(&found).iter().all(|part| part.flags & VOID_FLAGS != 0);
+    let compiler_kind = if node.is("AwaitExpression") {
+        kind::AWAIT_EXPRESSION
+    } else {
+        kind::CALL_EXPRESSION
+    };
+    let Some(found) = types.type_of_node(compiler_kind, node.start(), node.end()) else {
+        return false;
+    };
+    let nothing = types
+        .awaited_parts(&found)
+        .iter()
+        .all(|part| part.flags & VOID_FLAGS != 0);
     nothing || (unresolved_counts && is_unresolved(&found))
 }
 
 fn declared_in_library(types: &mut Types, callee: Node) -> bool {
-    let Some(property) = callee.node("property").filter(|_| callee.is("MemberExpression")) else { return false };
+    let Some(property) = callee.node("property").filter(|_| callee.is("MemberExpression")) else {
+        return false;
+    };
     let compiler_kind = match property.kind() {
         "Identifier" => kind::IDENTIFIER,
         "PrivateIdentifier" => kind::PRIVATE_IDENTIFIER,
         _ => kind::STRING_LITERAL,
     };
-    let Some(symbol) = types.symbol_of_node(compiler_kind, property.start(), property.end()) else { return false };
+    let Some(symbol) = types.symbol_of_node(compiler_kind, property.start(), property.end()) else {
+        return false;
+    };
     symbol.declarations.iter().any(|declaration| {
         let library = |path: &str| path.contains("/node_modules/") || is_declaration_file(path);
         parse_handle(declaration).is_some_and(|(_, _, path)| library(path))
@@ -54,7 +67,11 @@ fn delegate_ignorable(types: &mut Types, node: Node, delegation: &Delegation) ->
 
 fn called_expression(statement: Node) -> Option<Node> {
     let expression = stripped(statement.node("expression")?);
-    if expression.is("AwaitExpression") { expression.node("argument").map(stripped) } else { Some(expression) }
+    if expression.is("AwaitExpression") {
+        expression.node("argument").map(stripped)
+    } else {
+        Some(expression)
+    }
 }
 
 fn dropped_delegation<'v>(types: &RefCell<Types>, statement: Node<'v>) -> Option<Delegation<'v>> {
@@ -79,7 +96,9 @@ fn dropped_delegation<'v>(types: &RefCell<Types>, statement: Node<'v>) -> Option
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let text = context.file.text;
     let mut found = Vec::new();
     for statement in view.nodes().filter(|node| node.is("ExpressionStatement")) {

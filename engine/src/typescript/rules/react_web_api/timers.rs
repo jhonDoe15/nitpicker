@@ -46,7 +46,9 @@ fn run(context: &mut Context, timer: &Timer) {
     let Some((view, scopes)) = context.estree else { return };
     let (mut started, mut cleared) = (Vec::new(), Vec::new());
     for call in view.program().subtree().filter(|node| node.is("CallExpression")) {
-        let Some(name) = callee_name(call).filter(|name| name == timer.start || name == timer.clear) else { continue };
+        let Some(name) = callee_name(call).filter(|name| name == timer.start || name == timer.clear) else {
+            continue;
+        };
         if phase_of(call).is_none() {
             continue;
         }

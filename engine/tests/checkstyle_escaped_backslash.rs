@@ -31,13 +31,18 @@ fn an_escaped_backslash_starts_no_escape_sequence() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<u64> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.contains("IllegalTokenText")))
+        .filter(|finding| {
+            finding["rule"]
+                .as_str()
+                .is_some_and(|rule| rule.contains("IllegalTokenText"))
+        })
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
     found.sort_unstable();

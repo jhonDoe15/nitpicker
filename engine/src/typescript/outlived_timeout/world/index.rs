@@ -31,7 +31,11 @@ impl Index {
             Some((file, found))
         };
         let workspace = Workspace::of(&files);
-        Index { files: files.into_par_iter().filter_map(read).collect(), helpers: HashSet::new(), workspace }
+        Index {
+            files: files.into_par_iter().filter_map(read).collect(),
+            helpers: HashSet::new(),
+            workspace,
+        }
     }
 
     pub fn may_help(&self, name: &str) -> bool {
@@ -42,6 +46,9 @@ impl Index {
     pub fn mentions(&self, name: &str) -> impl Iterator<Item = &PathBuf> {
         let wanted: Vec<u32> = words(name).map(hash).collect();
         let holds = move |found: &[u32]| wanted.iter().all(|word| found.binary_search(word).is_ok());
-        self.files.iter().filter(move |(_, found)| holds(found)).map(|(file, _)| file)
+        self.files
+            .iter()
+            .filter(move |(_, found)| holds(found))
+            .map(|(file, _)| file)
     }
 }

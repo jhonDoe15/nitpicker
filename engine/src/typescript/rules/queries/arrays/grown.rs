@@ -24,7 +24,11 @@ pub struct Growth<'s> {
 
 /// `isNamedConstant`: a name like `ROLES` or `roles.ADMIN_ROLES`.
 pub fn is_named_constant(node: Node) -> bool {
-    let name = if node.is("MemberExpression") { member_name(node) } else { node.name().map(|name| name.into_owned()) };
+    let name = if node.is("MemberExpression") {
+        member_name(node)
+    } else {
+        node.name().map(|name| name.into_owned())
+    };
     name.is_some_and(|name| CONSTANT.is_match(&name))
 }
 
@@ -52,17 +56,30 @@ fn ends_loop<'s>(scopes: &Scopes<'_, 's>, counter: Node<'s>, condition: Node<'s>
     if !condition.is("BinaryExpression") || !(is_counter(left) || is_counter(right)) {
         return false;
     }
-    let (end, rising, falling) = if is_counter(left) { (right, RISING, FALLING) } else { (left, FALLING, RISING) };
+    let (end, rising, falling) = if is_counter(left) {
+        (right, RISING, FALLING)
+    } else {
+        (left, FALLING, RISING)
+    };
     let operator = condition.text("operator").unwrap_or_default();
-    let ending = rising.contains(&operator.as_ref()) || (falling.contains(&operator.as_ref()) && is_fixed_number(scopes, counter.node("init")));
+    let ending = rising.contains(&operator.as_ref())
+        || (falling.contains(&operator.as_ref()) && is_fixed_number(scopes, counter.node("init")));
     ending && is_fixed_number(scopes, end)
 }
 
 /// `isCountedLoop`: a loop whose counter ends at a number or a constant.
 fn is_counted_loop<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
-    let counters = node.node("init").filter(|init| init.is("VariableDeclaration")).map(|init| init.nodes("declarations")).unwrap_or_default();
+    let counters = node
+        .node("init")
+        .filter(|init| init.is("VariableDeclaration"))
+        .map(|init| init.nodes("declarations"))
+        .unwrap_or_default();
     let conditions = conditions_of(node.node("test"));
-    counters.iter().any(|counter| conditions.iter().any(|condition| ends_loop(scopes, *counter, *condition)))
+    counters.iter().any(|counter| {
+        conditions
+            .iter()
+            .any(|condition| ends_loop(scopes, *counter, *condition))
+    })
 }
 
 fn repeats<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
@@ -73,29 +90,53 @@ fn repeats<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
 }
 
 fn growth_of<'s>(scopes: &Scopes<'_, 's>, declared: Option<Node<'s>>, identifier: Node<'s>) -> Option<Growth<'s>> {
-    let member = outer_of(identifier).parent().filter(|member| member.is("MemberExpression"))?;
+    let member = outer_of(identifier)
+        .parent()
+        .filter(|member| member.is("MemberExpression"))?;
     let name = member_name(member).filter(|name| GROWING.contains(&name.as_str()))?;
     let call = next_step(identifier)?;
     let arguments = call.nodes("arguments");
     if name == "splice" && arguments.len() <= REMOVED_ONLY {
         return None;
     }
-    let outside: Vec<Node> = declared.map(|declared| declared.ancestors().collect()).unwrap_or_default();
-    let around: Vec<Node> = call.ancestors().filter(|ancestor| !outside.contains(ancestor)).collect();
-    let spreads = arguments.into_iter().filter(|argument| argument.is("SpreadElement")).filter_map(|spread| spread.node("argument"));
-    let loops = around.iter().filter(|ancestor| ancestor.is("ForOfStatement")).filter_map(|found| found.node("right"));
+    let outside: Vec<Node> = declared
+        .map(|declared| declared.ancestors().collect())
+        .unwrap_or_default();
+    let around: Vec<Node> = call
+        .ancestors()
+        .filter(|ancestor| !outside.contains(ancestor))
+        .collect();
+    let spreads = arguments
+        .into_iter()
+        .filter(|argument| argument.is("SpreadElement"))
+        .filter_map(|spread| spread.node("argument"));
+    let loops = around
+        .iter()
+        .filter(|ancestor| ancestor.is("ForOfStatement"))
+        .filter_map(|found| found.node("right"));
     let unlimited = around.iter().any(|ancestor| repeats(scopes, *ancestor));
-    Some(Growth { added: spreads.chain(loops).collect(), unlimited })
+    Some(Growth {
+        added: spreads.chain(loops).collect(),
+        unlimited,
+    })
 }
 
 /// `growthsOf`.
 pub fn growths_of<'s>(scopes: &Scopes<'_, 's>, name: Node<'s>) -> Vec<Growth<'s>> {
     let declared = defs(scopes, name).into_iter().next().map(|definition| definition.name);
-    references_of(scopes, name).into_iter().filter_map(|reference| growth_of(scopes, declared, reference.identifier)).collect()
+    references_of(scopes, name)
+        .into_iter()
+        .filter_map(|reference| growth_of(scopes, declared, reference.identifier))
+        .collect()
 }
 
 /// `grownParts`: the lists a growing list gets items from, or `None` when it grows without a limit.
 pub fn grown_parts<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Vec<Node<'s>>> {
-    let growths = if node.is("Identifier") { growths_of(scopes, node) } else { Vec::new() };
-    (!growths.iter().any(|growth| growth.unlimited)).then(|| growths.into_iter().flat_map(|growth| growth.added).collect())
+    let growths = if node.is("Identifier") {
+        growths_of(scopes, node)
+    } else {
+        Vec::new()
+    };
+    (!growths.iter().any(|growth| growth.unlimited))
+        .then(|| growths.into_iter().flat_map(|growth| growth.added).collect())
 }

@@ -1,5 +1,6 @@
 //! Design tests for no-silent-catch: the same swallowed failure written in other ways, and the catches that look like
 //! one but handle or expect the failure. Each fixture marks every catch that must be reported with `// swallowed`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -10,30 +11,17 @@ fn judged(file: &str) -> (Vec<u64>, Vec<u64>) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/silent-catch-shapes")
         .join(file);
-    let list = std::env::temp_dir().join(format!(
-        "nitpicker-silent-catch-{}-{file}.tsv",
-        std::process::id()
-    ));
+    let list = std::env::temp_dir().join(format!("nitpicker-silent-catch-{}-{file}.tsv", std::process::id()));
     std::fs::write(&list, format!("{}\tsrc/{file}", path.display())).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args([
-            "typescript-lint",
-            "--format",
-            "legacy",
-            "--rules",
-            "no-silent-catch",
-            "--files",
-        ])
+        .args(["typescript-lint", "--rules", "no-silent-catch", "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
-    let mut reported: Vec<u64> = rows
-        .iter()
-        .map(|row| row[2].as_u64().expect("line"))
-        .collect();
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(&output.stdout);
+    let mut reported: Vec<u64> = rows.iter().map(|row| row[2].as_u64().expect("line")).collect();
     reported.sort_unstable();
     let source = std::fs::read_to_string(path).expect("fixture");
     let marked = (1..)

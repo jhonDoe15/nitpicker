@@ -10,7 +10,10 @@ fn lines(rule: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
 fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(String, u64)> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-false-positives-{rule}-{run}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-false-positives-{rule}-{run}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     for (name, source) in files {
         let path = dir.join(name);
@@ -26,14 +29,26 @@ fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(String
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(String, u64)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|name| name.starts_with(rule)))
-        .map(|finding| (finding["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string(), finding["line"].as_u64().expect("line")))
+        .map(|finding| {
+            (
+                finding["file"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string(),
+                finding["line"].as_u64().expect("line"),
+            )
+        })
         .collect();
     found.sort();
     found
@@ -107,7 +122,12 @@ class Generated {
 
 #[test]
 fn constructor_throw_skips_classes_nothing_outside_the_file_can_extend() {
-    let files = [("e/Cache.java", CONSTRUCTORS), ("e/Open.java", OPEN), ("e/Outer.java", EXTENDED), ("e/Generated.java", GENERATED)];
+    let files = [
+        ("e/Cache.java", CONSTRUCTORS),
+        ("e/Open.java", OPEN),
+        ("e/Outer.java", EXTENDED),
+        ("e/Generated.java", GENERATED),
+    ];
     let mut expected = at("Generated.java", &[9]);
     expected.extend(at("Open.java", &[6]));
     expected.extend(at("Outer.java", &[7]));
@@ -166,7 +186,10 @@ class Randoms {
 
 #[test]
 fn predictable_random_reports_only_generators_that_may_make_a_secret() {
-    assert_eq!(lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]), at("Randoms.java", &[8, 16, 20, 34, 36, 39, 46]));
+    assert_eq!(
+        lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]),
+        at("Randoms.java", &[8, 16, 20, 34, 36, 39, 46])
+    );
 }
 
 const HANDLER: &str = "package e;
@@ -215,8 +238,15 @@ class Caller {
 
 #[test]
 fn no_side_effect_is_not_inferred_for_extension_points_from_one_implementation() {
-    let files = [("e/FieldHandler.java", HANDLER), ("e/DefaultFieldHandler.java", DEFAULT_HANDLER), ("e/Caller.java", CALLER)];
-    assert_eq!(lines("RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", &files), at("Caller.java", &[10, 22]));
+    let files = [
+        ("e/FieldHandler.java", HANDLER),
+        ("e/DefaultFieldHandler.java", DEFAULT_HANDLER),
+        ("e/Caller.java", CALLER),
+    ];
+    assert_eq!(
+        lines("RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", &files),
+        at("Caller.java", &[10, 22])
+    );
 }
 
 const SERVLET_REQUEST: &str = "package javax.servlet;
@@ -331,10 +361,16 @@ public class Holder {
 
 #[test]
 fn exposure_patterns_report_only_values_the_caller_could_copy() {
-    assert_eq!(lines("EI_EXPOSE_REP", &[("e/Holder.java", BAG)]), at("Holder.java", &[6]));
+    assert_eq!(
+        lines("EI_EXPOSE_REP", &[("e/Holder.java", BAG)]),
+        at("Holder.java", &[6])
+    );
     let files = [("e/Exposed.java", EXPOSED)];
     assert_eq!(lines("EI_EXPOSE_REP2", &files), at("Exposed.java", &[29, 30, 31, 32]));
-    let returned: Vec<(String, u64)> = lines("EI_EXPOSE_REP", &files).into_iter().filter(|row| row.1 > 34).collect();
+    let returned: Vec<(String, u64)> = lines("EI_EXPOSE_REP", &files)
+        .into_iter()
+        .filter(|row| row.1 > 34)
+        .collect();
     assert_eq!(returned, at("Exposed.java", &[37, 38, 39, 40]));
 }
 
@@ -1440,14 +1476,38 @@ public class Collar extends Bushing {
 ";
 
 const PERSISTENCE: [(&str, &str); 8] = [
-    ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
-    ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
-    ("jakarta/persistence/Embeddable.java", "package jakarta.persistence;\n\npublic @interface Embeddable {}\n"),
-    ("jakarta/persistence/Id.java", "package jakarta.persistence;\n\npublic @interface Id {}\n"),
-    ("jakarta/persistence/EmbeddedId.java", "package jakarta.persistence;\n\npublic @interface EmbeddedId {}\n"),
-    ("javax/persistence/Entity.java", "package javax.persistence;\n\npublic @interface Entity {}\n"),
-    ("javax/persistence/MappedSuperclass.java", "package javax.persistence;\n\npublic @interface MappedSuperclass {}\n"),
-    ("javax/persistence/Id.java", "package javax.persistence;\n\npublic @interface Id {}\n"),
+    (
+        "jakarta/persistence/Entity.java",
+        "package jakarta.persistence;\n\npublic @interface Entity {}\n",
+    ),
+    (
+        "jakarta/persistence/MappedSuperclass.java",
+        "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n",
+    ),
+    (
+        "jakarta/persistence/Embeddable.java",
+        "package jakarta.persistence;\n\npublic @interface Embeddable {}\n",
+    ),
+    (
+        "jakarta/persistence/Id.java",
+        "package jakarta.persistence;\n\npublic @interface Id {}\n",
+    ),
+    (
+        "jakarta/persistence/EmbeddedId.java",
+        "package jakarta.persistence;\n\npublic @interface EmbeddedId {}\n",
+    ),
+    (
+        "javax/persistence/Entity.java",
+        "package javax.persistence;\n\npublic @interface Entity {}\n",
+    ),
+    (
+        "javax/persistence/MappedSuperclass.java",
+        "package javax.persistence;\n\npublic @interface MappedSuperclass {}\n",
+    ),
+    (
+        "javax/persistence/Id.java",
+        "package javax.persistence;\n\npublic @interface Id {}\n",
+    ),
 ];
 
 fn equality_files() -> Vec<(&'static str, &'static str)> {
@@ -1523,11 +1583,55 @@ fn classes(names: &[&str]) -> Vec<(String, u64)> {
 }
 
 const EQUALS_REPORTED: &[&str] = &[
-    "Bushing.java", "Collar.java", "Culvert.java", "Dowel.java", "Flume.java", "Gusset.java", "Joist.java", "Lintel.java", "Mortise.java", "Penstock.java", "Sluice.java", "Spillway.java", "Tenon.java", "Weir.java",
-    "Almanac.java", "Grommet.java", "Locket.java", "Pennon.java", "Sconce.java", "Streamer.java",
-    "Badge.java", "Grade.java", "Gizmo.java", "Cog.java", "LooseLine.java", "Money.java", "OverridePrecept.java", "Person.java", "Point.java", "Merch.java", "Nook.java", "Sector.java", "StandIn.java", "Lapis.java", "Vec.java",
+    "Bushing.java",
+    "Collar.java",
+    "Culvert.java",
+    "Dowel.java",
+    "Flume.java",
+    "Gusset.java",
+    "Joist.java",
+    "Lintel.java",
+    "Mortise.java",
+    "Penstock.java",
+    "Sluice.java",
+    "Spillway.java",
+    "Tenon.java",
+    "Weir.java",
+    "Almanac.java",
+    "Grommet.java",
+    "Locket.java",
+    "Pennon.java",
+    "Sconce.java",
+    "Streamer.java",
+    "Badge.java",
+    "Grade.java",
+    "Gizmo.java",
+    "Cog.java",
+    "LooseLine.java",
+    "Money.java",
+    "OverridePrecept.java",
+    "Person.java",
+    "Point.java",
+    "Merch.java",
+    "Nook.java",
+    "Sector.java",
+    "StandIn.java",
+    "Lapis.java",
+    "Vec.java",
 ];
-const EQUALS_BY_DESIGN: &[&str] = &["Purlin.java", "Quoin.java", "Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
+const EQUALS_BY_DESIGN: &[&str] = &[
+    "Purlin.java",
+    "Quoin.java",
+    "Bookplate.java",
+    "Inspected.java",
+    "Invoice.java",
+    "LegacyInvoice.java",
+    "Weft.java",
+    "NamedTether.java",
+    "NodeBond.java",
+    "Ordinance.java",
+    "Specimen.java",
+];
 
 /// #4044, read closed from the source of the class that declares `equals`. No longer reported: an `@Entity`,
 /// `@Embeddable` or `@MappedSuperclass` (jakarta or javax) inheriting an `equals` that a mapped class declares and
@@ -1548,7 +1652,10 @@ const EQUALS_BY_DESIGN: &[&str] = &["Purlin.java", "Quoin.java", "Bookplate.java
 /// `compare` among them; and an `equals` read only from a class file.
 #[test]
 fn equals_inherited_by_identity_design_is_not_reported() {
-    assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), classes(EQUALS_REPORTED));
+    assert_eq!(
+        lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()),
+        classes(EQUALS_REPORTED)
+    );
 }
 
 const COUNTERS: &str = "package e;
@@ -1697,14 +1804,34 @@ class Toiler extends Thread {
 /// call, a counter another public method reads, and `run()` of a class that is no `Runnable`.
 #[test]
 fn non_atomic_operations_on_a_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Tallies.java", COUNTERS), ("e/Gauger.java", MEASURE), ("e/Cycler.java", LOOP)]), sorted([at("Tallies.java", &[24, 35, 39]), at("Cycler.java", &[15]), at("Gauger.java", &[])].concat()));
+    assert_eq!(
+        lines(
+            "AT_",
+            &[
+                ("e/Tallies.java", COUNTERS),
+                ("e/Gauger.java", MEASURE),
+                ("e/Cycler.java", LOOP)
+            ]
+        ),
+        sorted(
+            [
+                at("Tallies.java", &[24, 35, 39]),
+                at("Cycler.java", &[15]),
+                at("Gauger.java", &[])
+            ]
+            .concat()
+        )
+    );
 }
 
 /// #4057, the sibling AT_NONATOMIC_64BIT_PRIMITIVE: a `long` a job's private helper writes and `run()` reads is one
 /// thread. Still reported: the same write read by a public getter.
 #[test]
 fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[])].concat()));
+    assert_eq!(
+        lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)]),
+        sorted([at("Chronon.java", &[11]), at("Sampler.java", &[])].concat())
+    );
 }
 
 /// #4058: a private flag a private helper of `run()` sets and `run()` reads, in a `Thread`, is one thread. Its
@@ -1841,7 +1968,13 @@ class Poller implements Runnable {
 ";
 
 fn reached_files() -> Vec<(&'static str, &'static str)> {
-    vec![("e/Harbor.java", OUTER), ("e/Dock.java", RELAY), ("e/Hushbox.java", QUIET), ("e/Kick.java", KICK), ("e/Poller.java", POLLER)]
+    vec![
+        ("e/Harbor.java", OUTER),
+        ("e/Dock.java", RELAY),
+        ("e/Hushbox.java", QUIET),
+        ("e/Kick.java", KICK),
+        ("e/Poller.java", POLLER),
+    ]
 }
 
 /// #4057: a nested job's private helper only its `run()` calls is one thread with it. Still reported: the same
@@ -1849,7 +1982,18 @@ fn reached_files() -> Vec<(&'static str, &'static str)> {
 /// the class itself or its enclosing class calls directly, on the caller's thread.
 #[test]
 fn job_entries_reached_from_other_code_of_the_file_are_reported() {
-    assert_eq!(lines("AT_", &reached_files()), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Dock.java", &[19])].concat()));
+    assert_eq!(
+        lines("AT_", &reached_files()),
+        sorted(
+            [
+                at("Kick.java", &[19]),
+                at("Harbor.java", &[19]),
+                at("Poller.java", &[16]),
+                at("Dock.java", &[19])
+            ]
+            .concat()
+        )
+    );
 }
 
 const SPILL: &str = "package e;
@@ -1989,7 +2133,14 @@ public class Keel {
 ";
 
 fn touched_files() -> Vec<(&'static str, &'static str)> {
-    vec![("e/Spill.java", SPILL), ("e/Latch.java", LATCH), ("e/Quay.java", QUAY), ("e/Mast.java", MAST), ("e/Ferry.java", FERRY), ("e/Keel.java", KEEL)]
+    vec![
+        ("e/Spill.java", SPILL),
+        ("e/Latch.java", LATCH),
+        ("e/Quay.java", QUAY),
+        ("e/Mast.java", MAST),
+        ("e/Ferry.java", FERRY),
+        ("e/Keel.java", KEEL),
+    ]
 }
 
 /// #4057, #4058: the one-thread exemption needs every other path to the field ruled out. Still reported, as
@@ -2002,7 +2153,10 @@ fn job_fields_other_code_can_reach_are_reported() {
     assert_eq!(hardened, lines_with("AT_", &touched_files(), &["--spotbugs-exact"]));
     for (file, _) in touched_files() {
         let name = file.trim_start_matches("e/");
-        assert!(hardened.iter().any(|(found, _)| found == name), "{name} not reported: {hardened:?}");
+        assert!(
+            hardened.iter().any(|(found, _)| found == name),
+            "{name} not reported: {hardened:?}"
+        );
     }
 }
 
@@ -2190,23 +2344,86 @@ fn job_twins_with_one_condition_changed_are_reported() {
     let hardened = lines("AT_", &twin_files());
     // Herald's write in the helper only `run()` calls stays exempt; the write under `espy()` is the twin.
     let exact = lines_with("AT_", &twin_files(), &["--spotbugs-exact"]);
-    assert_eq!(hardened, exact.into_iter().filter(|found| *found != ("Herald.java".to_string(), 12)).collect::<Vec<_>>());
+    assert_eq!(
+        hardened,
+        exact
+            .into_iter()
+            .filter(|found| *found != ("Herald.java".to_string(), 12))
+            .collect::<Vec<_>>()
+    );
     for (file, _) in twin_files() {
         let name = file.trim_start_matches("e/");
-        assert!(hardened.iter().any(|(found, _)| found == name), "{name} not reported: {hardened:?}");
+        assert!(
+            hardened.iter().any(|(found, _)| found == name),
+            "{name} not reported: {hardened:?}"
+        );
     }
 }
 
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
-    assert_eq!(lines_with("CT_CONSTRUCTOR_THROW", &[("e/Cache.java", CONSTRUCTORS)], &["--spotbugs-exact"]), at("Cache.java", &[8]));
-    let exact = lines_with("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)], &["--spotbugs-exact"]);
-    assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
+    assert_eq!(
+        lines_with(
+            "CT_CONSTRUCTOR_THROW",
+            &[("e/Cache.java", CONSTRUCTORS)],
+            &["--spotbugs-exact"]
+        ),
+        at("Cache.java", &[8])
+    );
+    let exact = lines_with(
+        "PREDICTABLE_RANDOM",
+        &[("e/Randoms.java", RANDOMS)],
+        &["--spotbugs-exact"],
+    );
+    assert!(
+        exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(),
+        "{exact:?}"
+    );
     let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
     assert_eq!(equals, classes(&[EQUALS_REPORTED, EQUALS_BY_DESIGN].concat()));
-    assert_eq!(lines_with("AT_", &[("e/Tallies.java", COUNTERS), ("e/Gauger.java", MEASURE), ("e/Cycler.java", LOOP)], &["--spotbugs-exact"]), sorted([at("Tallies.java", &[15, 24, 35, 39]), at("Cycler.java", &[15]), at("Gauger.java", &[16])].concat()));
-    assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)], &["--spotbugs-exact"]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[12])].concat()));
-    assert_eq!(lines_with("AT_", &[("e/Toiler.java", WORKER)], &["--spotbugs-exact"]), at("Toiler.java", &[12]));
-    assert_eq!(lines_with("AT_", &reached_files(), &["--spotbugs-exact"]), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Hushbox.java", &[19]), at("Dock.java", &[19])].concat()));
+    assert_eq!(
+        lines_with(
+            "AT_",
+            &[
+                ("e/Tallies.java", COUNTERS),
+                ("e/Gauger.java", MEASURE),
+                ("e/Cycler.java", LOOP)
+            ],
+            &["--spotbugs-exact"]
+        ),
+        sorted(
+            [
+                at("Tallies.java", &[15, 24, 35, 39]),
+                at("Cycler.java", &[15]),
+                at("Gauger.java", &[16])
+            ]
+            .concat()
+        )
+    );
+    assert_eq!(
+        lines_with(
+            "AT_",
+            &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)],
+            &["--spotbugs-exact"]
+        ),
+        sorted([at("Chronon.java", &[11]), at("Sampler.java", &[12])].concat())
+    );
+    assert_eq!(
+        lines_with("AT_", &[("e/Toiler.java", WORKER)], &["--spotbugs-exact"]),
+        at("Toiler.java", &[12])
+    );
+    assert_eq!(
+        lines_with("AT_", &reached_files(), &["--spotbugs-exact"]),
+        sorted(
+            [
+                at("Kick.java", &[19]),
+                at("Harbor.java", &[19]),
+                at("Poller.java", &[16]),
+                at("Hushbox.java", &[19]),
+                at("Dock.java", &[19])
+            ]
+            .concat()
+        )
+    );
 }

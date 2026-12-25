@@ -34,10 +34,14 @@ fn is_final(ctx: &Ctx, variable: u32) -> bool {
     if ctx.flag(variable, "Final") {
         return true;
     }
-    let declaration = ctx.ancestors(variable).find(|at| ctx.kid(*at, "ModifierList").is_some());
+    let declaration = ctx
+        .ancestors(variable)
+        .find(|at| ctx.kid(*at, "ModifierList").is_some());
     let written = declaration.and_then(|at| ctx.kids(at).iter().copied().find(|kid| ctx.type_node(*kid)));
     written.is_some_and(|written| {
-        ctx.is(written, "ClassType") && ctx.text(written, "SimpleName") == "val" && ctx.type_is_exactly(written, "lombok.val")
+        ctx.is(written, "ClassType")
+            && ctx.text(written, "SimpleName") == "val"
+            && ctx.type_is_exactly(written, "lombok.val")
     })
 }
 
@@ -55,7 +59,11 @@ pub fn local_variable_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
         } else if grand(ctx, variable, 1) == Some("LocalVariableDeclaration")
             && !matches!(grand(ctx, variable, 2), Some("Resource" | "ForeachStatement"))
         {
-            if is_final(ctx, variable) { ("finalVarPattern", "final local variable") } else { ("localVarPattern", "local variable") }
+            if is_final(ctx, variable) {
+                ("finalVarPattern", "final local variable")
+            } else {
+                ("localVarPattern", "local variable")
+            }
         } else {
             continue;
         };
@@ -71,9 +79,13 @@ pub fn formal_parameter_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
         let parent = ctx.parent(variable).map(|at| ctx.name(at));
         let (property, kind) = match parent {
-            Some("LambdaParameter") if lambda_type_inferred(ctx, variable) => ("lambdaParameterPattern", "lambda parameter"),
+            Some("LambdaParameter") if lambda_type_inferred(ctx, variable) => {
+                ("lambdaParameterPattern", "lambda parameter")
+            }
             Some("LambdaParameter") => ("explicitLambdaParameterPattern", "explicitly-typed lambda parameter"),
-            Some("FormalParameter") if is_final(ctx, variable) => ("finalMethodParameterPattern", "final method parameter"),
+            Some("FormalParameter") if is_final(ctx, variable) => {
+                ("finalMethodParameterPattern", "final method parameter")
+            }
             Some("FormalParameter") => ("methodParameterPattern", "method parameter"),
             _ => continue,
         };
@@ -84,8 +96,12 @@ pub fn formal_parameter_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
 
 /// PMD `isTypeInferred` for a lambda parameter: no written type, or a lombok `val`/`var` type.
 fn lambda_type_inferred(ctx: &Ctx, variable: u32) -> bool {
-    let Some(parameter) = ctx.parent(variable) else { return true };
-    let Some(written) = ctx.kids(parameter).iter().copied().find(|kid| ctx.type_node(*kid)) else { return true };
+    let Some(parameter) = ctx.parent(variable) else {
+        return true;
+    };
+    let Some(written) = ctx.kids(parameter).iter().copied().find(|kid| ctx.type_node(*kid)) else {
+        return true;
+    };
     ctx.is(written, "ClassType")
         && matches!(ctx.text(written, "SimpleName").as_str(), "val" | "var")
         && (ctx.type_is_exactly(written, "lombok.val") || ctx.type_is_exactly(written, "lombok.var"))

@@ -21,7 +21,11 @@ pub fn sent(given: &Given, name: &str, sql: &Expression, call: &CallExpression) 
         _ => return None,
     };
     let change = CHANGE.captures(&text)?;
-    let filter = text.to_ascii_lowercase().rfind("where").map(|at| &text[at + 5..]).unwrap_or_default();
+    let filter = text
+        .to_ascii_lowercase()
+        .rfind("where")
+        .map(|at| &text[at + 5..])
+        .unwrap_or_default();
     static BY_ID: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r#"(?i)(\w+)["`]?\s*=\s*(?:\$\d+|\?|:\w+|@\w+)"#).expect("pattern"));
     let names: Vec<String> = BY_ID.captures_iter(filter).map(|found| found[1].to_string()).collect();
@@ -30,7 +34,11 @@ pub fn sent(given: &Given, name: &str, sql: &Expression, call: &CallExpression) 
         && names.iter().any(|name| is_id(name))
         && !names.iter().any(|name| is_secret(name))
         && given.is_in(passed);
-    Some(Write { picked, deletes: change[1].eq_ignore_ascii_case("delete"), client: None })
+    Some(Write {
+        picked,
+        deletes: change[1].eq_ignore_ascii_case("delete"),
+        client: None,
+    })
 }
 
 /// `` sql`DELETE FROM post WHERE id = ${id}` ``.
@@ -45,5 +53,9 @@ pub fn of_template(given: &Given, tagged: &TaggedTemplateExpression) -> Option<W
             filters.push((column[1].to_string(), value.span()));
         }
     }
-    Some(Write { picked: picked(given, &filters), deletes: change[1].eq_ignore_ascii_case("delete"), client: None })
+    Some(Write {
+        picked: picked(given, &filters),
+        deletes: change[1].eq_ignore_ascii_case("delete"),
+        client: None,
+    })
 }

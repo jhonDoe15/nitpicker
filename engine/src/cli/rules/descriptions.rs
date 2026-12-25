@@ -38,7 +38,8 @@ impl Table {
 
     /// The description of the rule `name`.
     pub fn of(self, name: &str) -> Option<&'static str> {
-        static INDEX: [OnceLock<HashMap<&str, &str>>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
+        static INDEX: [OnceLock<HashMap<&str, &str>>; 4] =
+            [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
         let at = TABLES.iter().position(|table| *table == self).expect("listed");
         INDEX[at].get_or_init(|| self.lines().collect()).get(name).copied()
     }

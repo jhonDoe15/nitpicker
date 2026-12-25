@@ -32,7 +32,10 @@ impl Js {
 
     pub fn get(&self, key: &str) -> Js {
         match self {
-            Js::Object(fields) => fields.iter().find(|(name, _)| name == key).map_or(Js::Undefined, |(_, v)| v.clone()),
+            Js::Object(fields) => fields
+                .iter()
+                .find(|(name, _)| name == key)
+                .map_or(Js::Undefined, |(_, v)| v.clone()),
             _ => Js::Undefined,
         }
     }
@@ -55,7 +58,13 @@ impl Js {
             Js::List(items) => {
                 let texts: Option<Vec<String>> = items
                     .iter()
-                    .map(|item| if matches!(item, Js::Undefined) { Some(String::new()) } else { item.string() })
+                    .map(|item| {
+                        if matches!(item, Js::Undefined) {
+                            Some(String::new())
+                        } else {
+                            item.string()
+                        }
+                    })
                     .collect();
                 texts.map(|texts| texts.join(","))
             }
@@ -72,7 +81,9 @@ pub fn coerce(text: &str) -> Option<Js> {
         if digits.len() > 13 {
             return None;
         }
-        let value = digits.chars().fold(0.0_f64, |sum, digit| sum * 16.0 + f64::from(digit.to_digit(16).unwrap_or(0)));
+        let value = digits.chars().fold(0.0_f64, |sum, digit| {
+            sum * 16.0 + f64::from(digit.to_digit(16).unwrap_or(0))
+        });
         return Some(Js::Number(value));
     }
     if is_decimal(text) {
@@ -130,7 +141,11 @@ pub fn number_text(value: f64) -> String {
         format!("0.{}{digits}", "0".repeat((-n) as usize))
     } else {
         let sign = if n - 1 < 0 { "-" } else { "+" };
-        let rest = if k > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+        let rest = if k > 1 {
+            format!(".{}", &digits[1..])
+        } else {
+            String::new()
+        };
         format!("{}{rest}e{sign}{}", &digits[..1], (n - 1).abs())
     };
     format!("{sign}{body}")
@@ -138,7 +153,12 @@ pub fn number_text(value: f64) -> String {
 
 /// `path.posix.join`.
 pub fn join(left: &str, right: &str) -> String {
-    let joined = [left, right].iter().filter(|part| !part.is_empty()).copied().collect::<Vec<_>>().join("/");
+    let joined = [left, right]
+        .iter()
+        .filter(|part| !part.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join("/");
     if joined.is_empty() {
         return ".".to_string();
     }
@@ -177,7 +197,11 @@ pub fn dirname(path: &str) -> String {
         Some(0) => "/".to_string(),
         Some(at) => {
             let parent = trimmed[..at].trim_end_matches('/');
-            if parent.is_empty() { "/".to_string() } else { parent.to_string() }
+            if parent.is_empty() {
+                "/".to_string()
+            } else {
+                parent.to_string()
+            }
         }
         None => ".".to_string(),
     }

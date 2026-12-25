@@ -43,14 +43,17 @@ function touchesComment(
   );
 }
 
+type PlanOptions = KotlinOptions & {
+  readonly byRule: ReadonlyMap<string, KotlinOptions['rules'][number]>;
+};
+
 function planFile(
-  options: KotlinOptions,
+  options: PlanOptions,
   file: RecipeSource,
   projectRoot: string | undefined,
 ): readonly RecipeFix[] {
-  const { rules, keepComments, find } = options;
+  const { rules, byRule, keepComments, find } = options;
   const { path: name, text } = file;
-  const byRule = new Map(rules.map((entry) => [entry.rule, entry]));
   const scanned = scanKotlinSource(text);
   if (generatedFile(scanned)) {
     return [];
@@ -85,6 +88,7 @@ function planFile(
 
 export function kotlinRecipe(options: KotlinOptions): FixRecipe {
   const { id, rules, safety = 'safe', where = 'main' } = options;
+  const planned = { ...options, byRule: new Map(rules.map((entry) => [entry.rule, entry])) };
   return {
     id,
     rules,
@@ -95,7 +99,7 @@ export function kotlinRecipe(options: KotlinOptions): FixRecipe {
       return {
         fixes: files
           .filter(({ path: name }) => KOTLIN_FILE.test(name) && wanted(where, name))
-          .flatMap((file) => planFile(options, file, projectRoot)),
+          .flatMap((file) => planFile(planned, file, projectRoot)),
       };
     },
   };

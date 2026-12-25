@@ -20,9 +20,14 @@ impl Stats {
     pub fn open(kinds: Kinds) -> Stats {
         let path = crate::engine::settings::debug_value("build-stats").filter(|path| !path.is_empty());
         let file = path.map(|path| {
-            std::fs::File::create(path).unwrap_or_else(|problem| crate::cli::args::fail(&format!("session: cannot write {path}: {problem}")))
+            std::fs::File::create(path)
+                .unwrap_or_else(|problem| crate::cli::args::fail(&format!("session: cannot write {path}: {problem}")))
         });
-        Stats { file, evicted: (0, 0), kinds }
+        Stats {
+            file,
+            evicted: (0, 0),
+            kinds,
+        }
     }
 
     fn line(&mut self, value: Value) {
@@ -36,7 +41,16 @@ impl Stats {
             return;
         }
         let (status, line, files, parts) = match result {
-            Ok(served) => ("done", served.line.clone(), served.files, served.parts.iter().map(|(name, ms)| json!({ "name": name, "ms": ms })).collect()),
+            Ok(served) => (
+                "done",
+                served.line.clone(),
+                served.files,
+                served
+                    .parts
+                    .iter()
+                    .map(|(name, ms)| json!({ "name": name, "ms": ms }))
+                    .collect(),
+            ),
             Err(stopped) => ("failed", stopped.line.clone(), 0, Vec::new()),
         };
         self.line(json!({

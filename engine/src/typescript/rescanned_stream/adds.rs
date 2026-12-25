@@ -27,7 +27,12 @@ pub struct Add {
 type Added<'b> = (Join, Vec<&'b Expression<'b>>);
 
 fn parts<'b>(call: &'b CallExpression<'b>) -> Vec<&'b Expression<'b>> {
-    match call.arguments.first().and_then(Argument::as_expression).map(Expression::get_inner_expression) {
+    match call
+        .arguments
+        .first()
+        .and_then(Argument::as_expression)
+        .map(Expression::get_inner_expression)
+    {
         Some(Expression::ArrayExpression(list)) => list
             .elements
             .iter()
@@ -74,7 +79,9 @@ fn spread<'b>(made: &'b NewExpression<'b>) -> Option<Vec<&'b Expression<'b>>> {
 /// `new Uint8Array(kept.length + chunk.length)`, by the two whose lengths make up the size.
 fn sized<'b>(made: &'b NewExpression<'b>) -> Option<[&'b Expression<'b>; 2]> {
     let size = made.arguments.first().and_then(Argument::as_expression)?;
-    let Expression::BinaryExpression(sum) = size.get_inner_expression() else { return None };
+    let Expression::BinaryExpression(sum) = size.get_inner_expression() else {
+        return None;
+    };
     let measured = |side: &'b Expression<'b>| match side.get_inner_expression() {
         Expression::StaticMemberExpression(member)
             if matches!(member.property.name.as_str(), "length" | "byteLength") =>
@@ -89,7 +96,9 @@ fn sized<'b>(made: &'b NewExpression<'b>) -> Option<[&'b Expression<'b>; 2]> {
 
 /// `kept = joined`, where `joined` was joined from both or made to the size of both.
 fn copied<'b>(sources: &Sources<'b>, value: &'b Expression<'b>) -> Option<Added<'b>> {
-    let Expression::Identifier(name) = value.get_inner_expression() else { return None };
+    let Expression::Identifier(name) = value.get_inner_expression() else {
+        return None;
+    };
     let declarator = sources.nodes.declarator(sources.nodes.symbol(name)?)?;
     matches!(declarator.id, BindingPattern::BindingIdentifier(_)).then_some(())?;
     match declarator.init.as_ref()? {
@@ -104,8 +113,15 @@ fn added<'b>(sources: &Sources<'b>, assignment: &'b AssignmentExpression<'b>, pl
         AssignmentOperator::Addition => Some((Join::Text, vec![&assignment.right])),
         AssignmentOperator::Assign => {
             let (join, parts) = joined(&assignment.right).or_else(|| copied(sources, &assignment.right))?;
-            let kept = parts.iter().position(|part| sources.place(part).as_ref() == Some(place))?;
-            let others = parts.iter().enumerate().filter(|(at, _)| *at != kept).map(|(_, part)| *part).collect();
+            let kept = parts
+                .iter()
+                .position(|part| sources.place(part).as_ref() == Some(place))?;
+            let others = parts
+                .iter()
+                .enumerate()
+                .filter(|(at, _)| *at != kept)
+                .map(|(_, part)| *part)
+                .collect();
             Some((join, others))
         }
         _ => None,
@@ -114,16 +130,29 @@ fn added<'b>(sources: &Sources<'b>, assignment: &'b AssignmentExpression<'b>, pl
 
 pub fn all<'b>(sources: &Sources<'b>) -> Vec<Add> {
     let found = sources.nodes.semantic.nodes().iter().filter_map(|node| {
-        let AstKind::AssignmentExpression(assignment) = node.kind() else { return None };
+        let AstKind::AssignmentExpression(assignment) = node.kind() else {
+            return None;
+        };
         let place = sources.target(&assignment.left)?;
         let (join, others) = added(sources, assignment, &place)?;
         let chunk = others.iter().find_map(|part| sources.chunk(part))?;
         let region = sources.region(node.id())?;
-        if place.symbol.is_some_and(|symbol| !sources.outlives(symbol, region, place.path.is_empty())) {
+        if place
+            .symbol
+            .is_some_and(|symbol| !sources.outlives(symbol, region, place.path.is_empty()))
+        {
             return None;
         }
         let name = sources.nodes.text(assignment.left.span()).to_string();
-        Some(Add { at: assignment.span.start, id: node.id(), place, name, join, chunk, region })
+        Some(Add {
+            at: assignment.span.start,
+            id: node.id(),
+            place,
+            name,
+            join,
+            chunk,
+            region,
+        })
     });
     found.collect()
 }

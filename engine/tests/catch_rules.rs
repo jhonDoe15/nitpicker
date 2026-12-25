@@ -5,7 +5,6 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
@@ -16,9 +15,15 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
-    report["findings"].as_array().expect("findings").iter().map(|finding| finding["line"].as_u64().expect("line")).collect()
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect()
 }
 
 /// A catch that only logs, prints or returns a default is reported on its `catch` line; a throw, a returned failure,
@@ -27,7 +32,10 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
 /// are written by hand from the fixture's comments.
 #[test]
 fn a_catch_that_only_logs_or_returns_a_default_is_reported() {
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catches"), [19, 29, 39, 50, 60, 70, 181, 191]);
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catches"),
+        [19, 29, 39, 50, 60, 70, 181, 191]
+    );
 }
 
 /// A warn or error log call that names the caught exception, followed in the same block by a throw of that exception

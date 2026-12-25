@@ -6,8 +6,8 @@ mod promises;
 mod spreads;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, outer_of, unwrapped};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
 
@@ -19,7 +19,8 @@ pub(super) fn method_call<'v>(node: Node<'v>, name: &str) -> Option<(Node<'v>, N
     if !call.is("CallExpression") {
         return None;
     }
-    let member = called_member(call).filter(|member| !member.flag("computed") && member_name(*member).as_deref() == Some(name))?;
+    let member = called_member(call)
+        .filter(|member| !member.flag("computed") && member_name(*member).as_deref() == Some(name))?;
     Some((call, unwrapped(member.node("object")?)))
 }
 
@@ -31,7 +32,11 @@ pub fn no_wasted_collection_step(context: &mut Context) {
         match node.kind() {
             "MemberExpression" => found.extend(array_steps::filter_first(node).map(plain)),
             "CallExpression" => {
-                found.extend(array_steps::find_as_boolean(node).or_else(|| array_steps::map_flat(node)).map(plain));
+                found.extend(
+                    array_steps::find_as_boolean(node)
+                        .or_else(|| array_steps::map_flat(node))
+                        .map(plain),
+                );
                 found.extend(promises::steps(context, node));
             }
             "ArrayExpression" => found.extend(spreads::useless_spread(context, node)),

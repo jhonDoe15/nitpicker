@@ -51,11 +51,20 @@ fn a_list_that_changes_later_is_not_complete() {
         assert_eq!(by_main(&[("src/main.ts", &code)]), DIRECT, "{change}");
     }
     let same = [
-        ("read", "const kinds = ['clean']; run(kinds[0], kinds.length, kinds.includes('x'));"),
+        (
+            "read",
+            "const kinds = ['clean']; run(kinds[0], kinds.length, kinds.includes('x'));",
+        ),
         ("cut", "const kinds = ['clean']; kinds.length = 1; delete kinds[0];"),
         ("set to a fixed name", "const kinds = ['none']; kinds[0] = 'clean';"),
-        ("used as a key", "const kinds = ['clean']; other[kinds[0]] = process.argv[2];"),
-        ("handed on", "const kinds = ['clean']; other.kinds = kinds; Object.assign(other, kinds);"),
+        (
+            "used as a key",
+            "const kinds = ['clean']; other[kinds[0]] = process.argv[2];",
+        ),
+        (
+            "handed on",
+            "const kinds = ['clean']; other.kinds = kinds; Object.assign(other, kinds);",
+        ),
     ];
     let same = same.map(|(form, code)| (form, format!("{code}\n{load}")));
     let same: Vec<(&str, &str)> = same.iter().map(|(form, code)| (*form, code.as_str())).collect();
@@ -80,20 +89,39 @@ fn an_object_that_changes_later_is_not_complete() {
     }
     let entries = [
         ("set", "const all = [{ at: 'clean' }]; all[0].at = process.argv[2];"),
-        ("pushed", "const all = [{ at: 'clean' }]; all.push({ at: process.argv[2] });"),
-        ("set in a loop", "const all = [{ at: 'clean' }]; for (const one of all) { one.at = process.argv[2]; }"),
+        (
+            "pushed",
+            "const all = [{ at: 'clean' }]; all.push({ at: process.argv[2] });",
+        ),
+        (
+            "set in a loop",
+            "const all = [{ at: 'clean' }]; for (const one of all) { one.at = process.argv[2]; }",
+        ),
     ];
     for (form, change) in entries {
         let read = match form {
             "set in a loop" => "for (const one of all) { one.at = given; import(`./jobs/${one.at}.ts`); }",
             _ => "for (const { at } of all) await import(`./jobs/${at}.ts`);",
         };
-        assert_eq!(by_main(&[("src/main.ts", &format!("{change}\n{read}\n"))]), DIRECT, "{form}");
+        assert_eq!(
+            by_main(&[("src/main.ts", &format!("{change}\n{read}\n"))]),
+            DIRECT,
+            "{form}"
+        );
     }
     let same = [
-        ("another property", "const pick = { kind: 'clean' }; pick.size = process.argv[2];"),
-        ("set to a fixed name", "const pick = { kind: 'none' }; pick.kind = 'clean';"),
-        ("another object", "const pick = { kind: 'clean' }; other.pick = {}; other.kind = process.argv[2];"),
+        (
+            "another property",
+            "const pick = { kind: 'clean' }; pick.size = process.argv[2];",
+        ),
+        (
+            "set to a fixed name",
+            "const pick = { kind: 'none' }; pick.kind = 'clean';",
+        ),
+        (
+            "another object",
+            "const pick = { kind: 'clean' }; other.pick = {}; other.kind = process.argv[2];",
+        ),
     ];
     let same = same.map(|(form, code)| (form, format!("{code}\n{load}")));
     let same: Vec<(&str, &str)> = same.iter().map(|(form, code)| (*form, code.as_str())).collect();
@@ -104,8 +132,14 @@ fn an_object_that_changes_later_is_not_complete() {
 fn a_field_that_is_set_from_outside_is_not_complete() {
     let class = "class Job { kind = 'clean'; run() { return import(`./jobs/${this.kind}.ts`); } }\n";
     let open = [
-        ("object in a constant", "const job = new Job(); job.kind = process.argv[2]; job.run();"),
-        ("parameter", "function start(job: Job, kind: string) { job.kind = kind; job.run(); }"),
+        (
+            "object in a constant",
+            "const job = new Job(); job.kind = process.argv[2]; job.run();",
+        ),
+        (
+            "parameter",
+            "function start(job: Job, kind: string) { job.kind = kind; job.run(); }",
+        ),
     ];
     check(&open, class, "src/main.ts", &DIRECT);
     let fixed = [
@@ -122,13 +156,19 @@ fn a_field_that_is_set_from_outside_is_not_complete() {
 #[test]
 fn an_ambient_require_is_the_one_of_the_run() {
     let cases = [
-        ("constant", "declare const require: NodeRequire;\nrequire('./jobs/' + name);"),
+        (
+            "constant",
+            "declare const require: NodeRequire;\nrequire('./jobs/' + name);",
+        ),
         (
             "webpack",
             "declare const require: { context(at: string, deep: boolean): Loader };\n\
              require.context('./jobs', false);",
         ),
-        ("function", "declare function require(at: string): unknown;\nrequire(`./jobs/${name}`);"),
+        (
+            "function",
+            "declare function require(at: string): unknown;\nrequire(`./jobs/${name}`);",
+        ),
         ("variable", "declare var require: any;\nrequire(`./jobs/${name}`);"),
         (
             "folder",
@@ -136,20 +176,30 @@ fn an_ambient_require_is_the_one_of_the_run() {
         ),
     ];
     check(&cases, "", "src/main.ts", &DIRECT);
-    let own = [("own function", "function require(at) { return at; }\nrequire(`./jobs/${name}`);")];
+    let own = [(
+        "own function",
+        "function require(at) { return at; }\nrequire(`./jobs/${name}`);",
+    )];
     check(&own, "", "src/main.ts", &[]);
 }
 
 #[test]
 fn a_field_set_from_itself_in_a_large_class_is_read_in_a_moment() {
-    let replaced: String =
-        (0..20).map(|at| format!("r{at}() {{ this.p = this.p.replace('a{at}', 'b'); }}\n")).collect();
-    let small: String = (0..3000).map(|at| format!("z{at}(a) {{ return this.z{}(a) + 1; }}\n", at + 1)).collect();
+    let replaced: String = (0..20)
+        .map(|at| format!("r{at}() {{ this.p = this.p.replace('a{at}', 'b'); }}\n"))
+        .collect();
+    let small: String = (0..3000)
+        .map(|at| format!("z{at}(a) {{ return this.z{}(a) + 1; }}\n", at + 1))
+        .collect();
     let code = format!(
         "class Jobs {{ constructor(x) {{ this.p = './jobs/' + x; }}\n{replaced}{small}\
          load() {{ return import(this.p); }} }}\n"
     );
     let started = Instant::now();
     assert_eq!(by_main(&[("src/main.ts", &code)]), DIRECT);
-    assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "took {:?}",
+        started.elapsed()
+    );
 }

@@ -17,10 +17,13 @@ pub fn is_true(expression: &Expression) -> bool {
 }
 
 pub fn option<'b>(call: &'b CallExpression<'b>, name: &str) -> Option<&'b Expression<'b>> {
-    call.arguments.iter().skip(1).find_map(|argument| match argument.as_expression()?.get_inner_expression() {
-        Expression::ObjectExpression(options) => property(options, name),
-        _ => None,
-    })
+    call.arguments
+        .iter()
+        .skip(1)
+        .find_map(|argument| match argument.as_expression()?.get_inner_expression() {
+            Expression::ObjectExpression(options) => property(options, name),
+            _ => None,
+        })
 }
 
 /// Whether `readdir` also reads the folders below.
@@ -30,12 +33,19 @@ pub fn is_deep(call: &CallExpression) -> bool {
 
 /// The names that `readdir` answers with.
 pub fn listed(call: &CallExpression) -> Text {
-    if is_deep(call) { Text::unknown_path() } else { Text::unknown() }
+    if is_deep(call) {
+        Text::unknown_path()
+    } else {
+        Text::unknown()
+    }
 }
 
 /// `Object.freeze(value)`, which answers with the value.
 pub fn is_frozen(call: &CallExpression) -> bool {
-    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return false };
-    let is_object = matches!(member.object.get_inner_expression(), Expression::Identifier(owner) if owner.name == "Object");
+    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+        return false;
+    };
+    let is_object =
+        matches!(member.object.get_inner_expression(), Expression::Identifier(owner) if owner.name == "Object");
     is_object && member.property.name == "freeze"
 }

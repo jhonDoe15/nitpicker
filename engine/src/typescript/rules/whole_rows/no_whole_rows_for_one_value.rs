@@ -12,11 +12,20 @@ const COLUMN: &str = "These rows are loaded only to read their `{{field}}` colum
 const EXISTENCE: &str = "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.";
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if types.borrow().refused.is_some() {
         return;
     }
-    let uses = Uses { rows: Rows { scopes, source: context.file.text }, scope: query_scope(view.program()), types };
+    let uses = Uses {
+        rows: Rows {
+            scopes,
+            source: context.file.text,
+        },
+        scope: query_scope(view.program()),
+        types,
+    };
     let mut found: Vec<ColumnUse> = Vec::new();
     for node in view.nodes().filter(|node| node.is("AwaitExpression")) {
         found.extend(uses.column_use(node).or_else(|| uses.existence_use(node)));
@@ -26,7 +35,10 @@ pub fn check(context: &mut Context) {
     }
     let mut offered = Vec::new();
     for each in found {
-        let fixes = each.existence.map(|existence| existence_fix(context, types, existence, each.node)).unwrap_or_default();
+        let fixes = each
+            .existence
+            .map(|existence| existence_fix(context, types, existence, each.node))
+            .unwrap_or_default();
         if types.borrow().refused.is_some() {
             return;
         }

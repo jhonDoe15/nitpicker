@@ -13,9 +13,14 @@ pub fn is_noted(call: At) -> bool {
             .expect("pattern")
     });
     static HOURS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:work|time|hour)_?logs?\b").expect("pattern"));
-    let table = call.argument(0).filter(|table| matches!(call.called(), "insert") && table.is_name());
+    let table = call
+        .argument(0)
+        .filter(|table| matches!(call.called(), "insert") && table.is_name());
     let places = [call.callee(), table];
-    places.into_iter().flatten().any(|place| NOTES.is_match(place.text()) && !HOURS.is_match(place.text()))
+    places
+        .into_iter()
+        .flatten()
+        .any(|place| NOTES.is_match(place.text()) && !HOURS.is_match(place.text()))
 }
 
 impl<'w> World<'w> {
@@ -24,18 +29,28 @@ impl<'w> World<'w> {
         if call.called().starts_with("update") {
             return false;
         }
-        let (Some(table), Some(function)) = (table_of(call), call.function()) else { return false };
-        let is_known =
-            |test: At<'w>| test.names().into_iter().any(|name| self.is_read_from(name.declaration(), &table));
-        let is_chosen = call.ancestors().take_while(|above| *above != function).any(|above| match above.kind() {
-            AstKind::LogicalExpression(it) => above.to(&it.right).holds(call) && is_known(above.to(&it.left)),
-            AstKind::ConditionalExpression(it) => is_known(above.to(&it.test)),
-            _ => false,
-        });
+        let (Some(table), Some(function)) = (table_of(call), call.function()) else {
+            return false;
+        };
+        let is_known = |test: At<'w>| {
+            test.names()
+                .into_iter()
+                .any(|name| self.is_read_from(name.declaration(), &table))
+        };
+        let is_chosen = call
+            .ancestors()
+            .take_while(|above| *above != function)
+            .any(|above| match above.kind() {
+                AstKind::LogicalExpression(it) => above.to(&it.right).holds(call) && is_known(above.to(&it.left)),
+                AstKind::ConditionalExpression(it) => is_known(above.to(&it.test)),
+                _ => false,
+            });
         let mut before = function.own().filter(|at| at.span().start < call.span().start);
         is_chosen
             || before.any(|at| {
-                let AstKind::IfStatement(it) = at.kind() else { return false };
+                let AstKind::IfStatement(it) = at.kind() else {
+                    return false;
+                };
                 let test = at.to(&it.test);
                 let is_made_when_missing = match (at.to(&it.consequent).holds(call), at.holds(call)) {
                     (true, _) => is_about_presence(test, false),
@@ -47,8 +62,12 @@ impl<'w> World<'w> {
     }
 
     fn is_read_from(&self, declared: At<'w>, table: &str) -> bool {
-        let AstKind::VariableDeclarator(it) = declared.kind() else { return false };
-        let Some(init) = it.init.as_ref().map(|init| declared.to(init).bare()) else { return false };
+        let AstKind::VariableDeclarator(it) = declared.kind() else {
+            return false;
+        };
+        let Some(init) = it.init.as_ref().map(|init| declared.to(init).bare()) else {
+            return false;
+        };
         if !matches!(init.kind(), AstKind::AwaitExpression(_)) {
             return false;
         }

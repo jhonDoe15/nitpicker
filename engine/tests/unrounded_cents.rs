@@ -15,7 +15,10 @@ macro_rules! cases {
 }
 
 cases!(a_price_cut_off_to_whole_cents_is_reported, "reported/cut");
-cases!(an_amount_that_a_payment_service_gets_unrounded_is_reported, "reported/payments");
+cases!(
+    an_amount_that_a_payment_service_gets_unrounded_is_reported,
+    "reported/payments"
+);
 cases!(every_amount_of_every_known_service_is_reported, "reported/services");
 cases!(cents_that_are_kept_or_compared_unrounded_are_reported, "reported/kept");
 
@@ -26,7 +29,10 @@ cases!(a_percentage_is_silent, "silent/percent");
 cases!(a_number_that_is_no_price_in_cents_is_silent, "silent/other-numbers");
 cases!(an_amount_that_need_not_be_whole_cents_is_silent, "silent/services");
 
-cases!(right_and_wrong_amounts_of_a_shop_server_are_told_apart, "mixed/shop-server");
+cases!(
+    right_and_wrong_amounts_of_a_shop_server_are_told_apart,
+    "mixed/shop-server"
+);
 cases!(right_and_wrong_amounts_of_a_next_shop_are_told_apart, "mixed/next-shop");
 cases!(shapes_found_by_review_are_told_apart, "mixed/from-review");
 cases!(more_shapes_found_by_review_are_told_apart, "mixed/from-review-2");
@@ -133,8 +139,12 @@ fn a_value_that_is_cut_and_used_twice_at_every_step_is_followed_in_time() {
     let mut calls = String::from("const f0 = (price: number) => price * 100;\n");
     for step in 1..=30 {
         let last = step - 1;
-        values.push_str(&format!("  const v{step} = Math.floor(v{last}) + Math.ceil(v{last});\n"));
-        calls.push_str(&format!("const f{step} = (p: number) => Math.floor(f{last}(p)) + Math.floor(f{last}(p + 1));\n"));
+        values.push_str(&format!(
+            "  const v{step} = Math.floor(v{last}) + Math.ceil(v{last});\n"
+        ));
+        calls.push_str(&format!(
+            "const f{step} = (p: number) => Math.floor(f{last}(p)) + Math.floor(f{last}(p + 1));\n"
+        ));
     }
     values.push_str("  return v30;\n};\n");
     let marked = values.replacen("Math.floor(v0)", "«Math.floor(v0)»", 1);

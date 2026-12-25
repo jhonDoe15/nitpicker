@@ -29,7 +29,9 @@ pub struct Run {
 
 impl Run {
     pub fn checked(&self) -> impl ParallelIterator<Item = &Unit> {
-        self.units.par_iter().filter(|unit| !unit.generated && !crate::stated::facts::is_test(&unit.relative))
+        self.units
+            .par_iter()
+            .filter(|unit| !unit.generated && !crate::stated::facts::is_test(&unit.relative))
     }
 
     pub fn usable(&self, name: &str) -> bool {
@@ -47,14 +49,23 @@ fn unit(project: &Path, options: &Options, relative: &str) -> Option<Unit> {
         .filter(|file| crate::engine::guard::within_limit(&file.tree))
         .filter(|file| !java.broken(file))?;
     let generated = crate::stated::facts::is_generated(&file.text) || marked_generated(&file.text);
-    Some(Unit { relative: relative.to_string(), file, generated })
+    Some(Unit {
+        relative: relative.to_string(),
+        file,
+        generated,
+    })
 }
 
 fn marked_generated(text: &str) -> bool {
-    text.lines().filter_map(|line| line.trim_start().strip_prefix('@')).any(|rest| {
-        let name = rest.split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '_')).next().unwrap_or_default();
-        simple_name(name) == "Generated"
-    })
+    text.lines()
+        .filter_map(|line| line.trim_start().strip_prefix('@'))
+        .any(|rest| {
+            let name = rest
+                .split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '_'))
+                .next()
+                .unwrap_or_default();
+            simple_name(name) == "Generated"
+        })
 }
 
 fn unshared(units: &[Unit]) -> HashMap<String, bool> {
@@ -74,7 +85,9 @@ fn constants(units: &[Unit]) -> HashSet<String> {
         let _parents = ParentTable::of(unit.file.tree.root_node());
         let scope = FileScope::of(&unit.file);
         walk(unit.file.tree.root_node(), |node| {
-            let name = node.child_by_field_name("name").filter(|_| node.kind() == "enum_constant");
+            let name = node
+                .child_by_field_name("name")
+                .filter(|_| node.kind() == "enum_constant");
             let owner = name.and_then(|_| enclosing_types(&scope, node).into_iter().next());
             if let (Some(name), Some(owner)) = (name, owner) {
                 found.insert(format!("{owner}.{}", unit.file.text_of(name)));
@@ -100,8 +113,11 @@ pub fn run(args: &[String]) {
     let out = arguments.required(out, "--out");
     let project = arguments.required(project, "--project");
     let listed = crate::cli::args::read(&arguments.required(files, "--files"));
-    let mut names: Vec<String> =
-        listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let mut names: Vec<String> = listed
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect();
     names.retain(|name| name.ends_with(".java"));
     names.sort();
     names.dedup();
@@ -126,7 +142,12 @@ pub fn run(args: &[String]) {
     let parsed: Vec<SourceFile> = units.iter().map(|unit| unit.file.clone()).collect();
     let project = crate::java::types::project::build(&parsed, &options);
     let (declared, constants) = (unshared(&units), constants(&units));
-    let run = Run { project, units, declared, constants };
+    let run = Run {
+        project,
+        units,
+        declared,
+        constants,
+    };
     let mut found = conditions::run(&run);
     found.extend(conversions::run(&run));
     found.sort();

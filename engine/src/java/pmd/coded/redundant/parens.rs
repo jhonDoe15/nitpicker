@@ -12,13 +12,34 @@ pub enum Need {
 }
 
 const PRIMARY: &[&str] = &[
-    "StringLiteral", "NumericLiteral", "CharLiteral", "BooleanLiteral", "NullLiteral", "ClassLiteral", "ThisExpression",
-    "SuperExpression", "ArrayAllocation", "AmbiguousName", "TypeExpression", "PatternExpression", "VariableAccess",
-    "FieldAccess", "ArrayAccess", "MethodCall", "ConstructorCall", "MethodReference",
+    "StringLiteral",
+    "NumericLiteral",
+    "CharLiteral",
+    "BooleanLiteral",
+    "NullLiteral",
+    "ClassLiteral",
+    "ThisExpression",
+    "SuperExpression",
+    "ArrayAllocation",
+    "AmbiguousName",
+    "TypeExpression",
+    "PatternExpression",
+    "VariableAccess",
+    "FieldAccess",
+    "ArrayAccess",
+    "MethodCall",
+    "ConstructorCall",
+    "MethodReference",
 ];
 const OTHER_EXPRESSIONS: &[&str] = &[
-    "AssignmentExpression", "CastExpression", "ConditionalExpression", "InfixExpression", "LambdaExpression",
-    "UnaryExpression", "SwitchExpression", "ArrayInitializer",
+    "AssignmentExpression",
+    "CastExpression",
+    "ConditionalExpression",
+    "InfixExpression",
+    "LambdaExpression",
+    "UnaryExpression",
+    "SwitchExpression",
+    "ArrayInitializer",
 ];
 
 fn expression(ctx: &Ctx, id: u32) -> bool {
@@ -73,7 +94,9 @@ fn associates_right(ctx: &Ctx, outop: &str, inop: &str, inner: u32, outer: u32) 
     match inop {
         "&" | "|" | "^" | "&&" | "||" => true,
         "*" => outop == "*",
-        "+" | "-" => outop == "+" && primitive(ctx, outer).is_some() == primitive(ctx, inner).is_some() && !floating(ctx, inner),
+        "+" | "-" => {
+            outop == "+" && primitive(ctx, outer).is_some() == primitive(ctx, inner).is_some() && !floating(ctx, inner)
+        }
         _ => false,
     }
 }
@@ -112,7 +135,9 @@ fn infix(ctx: &Ctx, inner: u32, outer: u32) -> Need {
 
 /// PMD `UselessParenthesesRule.needsParentheses`.
 pub fn needs(ctx: &Ctx, inner: u32, outer: Option<u32>) -> Need {
-    let Some(outer) = outer.filter(|outer| expression(ctx, *outer)) else { return Need::Never };
+    let Some(outer) = outer.filter(|outer| expression(ctx, *outer)) else {
+        return Need::Never;
+    };
     if ctx.whole(inner, "ParenthesisDepth").unwrap_or(1) > 1 {
         return Need::Never;
     }
@@ -124,18 +149,26 @@ pub fn needs(ctx: &Ctx, inner: u32, outer: Option<u32>) -> Need {
         if name == "LambdaExpression" {
             return Need::Never;
         }
-        let nested = ctx.parent(outer).is_some_and(|around| ctx.is(around, "ConditionalExpression"));
+        let nested = ctx
+            .parent(outer)
+            .is_some_and(|around| ctx.is(around, "ConditionalExpression"));
         return definitely(name == "ConditionalExpression" && nested);
     }
     match name {
         "AssignmentExpression" => definitely(!ctx.is(outer, "AssignmentExpression")),
-        "ConditionalExpression" if ctx.is(outer, "ConditionalExpression") => definitely(index_in_parent(ctx, inner) != Some(2)),
+        "ConditionalExpression" if ctx.is(outer, "ConditionalExpression") => {
+            definitely(index_in_parent(ctx, inner) != Some(2))
+        }
         "ConditionalExpression" => necessary_if(!ctx.is(outer, "AssignmentExpression")),
         "LambdaExpression" if ctx.is(outer, "ConditionalExpression") => Need::Clarifying,
         "LambdaExpression" => definitely(!ctx.is(outer, "AssignmentExpression")),
         "InfixExpression" => infix(ctx, inner, outer),
         _ if unary(ctx, inner) => {
-            if unary(ctx, outer) { Need::Never } else { necessary_if(PRIMARY.contains(&ctx.name(outer))) }
+            if unary(ctx, outer) {
+                Need::Never
+            } else {
+                necessary_if(PRIMARY.contains(&ctx.name(outer)))
+            }
         }
         _ => Need::Always,
     }
@@ -144,14 +177,21 @@ pub fn needs(ctx: &Ctx, inner: u32, outer: Option<u32>) -> Need {
 pub fn useless_parentheses(ctx: &Ctx, out: &mut Vec<Hit>) {
     let report_clarifying = !ctx.property_flag("ignoreClarifying", true);
     let report_balancing = !ctx.property_flag("ignoreBalancing", true);
-    let mut nodes: Vec<u32> = PRIMARY.iter().chain(OTHER_EXPRESSIONS).flat_map(|name| ctx.all(name).iter().copied()).collect();
+    let mut nodes: Vec<u32> = PRIMARY
+        .iter()
+        .chain(OTHER_EXPRESSIONS)
+        .flat_map(|name| ctx.all(name).iter().copied())
+        .collect();
     nodes.sort_unstable();
     for node in nodes {
         if !ctx.flag(node, "Parenthesized") {
             continue;
         }
         let need = needs(ctx, node, ctx.parent(node));
-        if need == Need::Never || (report_clarifying && need == Need::Clarifying) || (report_balancing && need == Need::Balancing) {
+        if need == Need::Never
+            || (report_clarifying && need == Need::Clarifying)
+            || (report_balancing && need == Need::Balancing)
+        {
             out.push(hit(node));
         }
     }

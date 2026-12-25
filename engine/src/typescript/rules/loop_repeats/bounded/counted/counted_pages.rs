@@ -21,22 +21,31 @@ fn changed_names(nodes: &[Node]) -> HashSet<String> {
             if node.is("VariableDeclarator") {
                 return pattern_names(node.node("id"));
             }
-            written_target(*node).map(|target| target_names(Some(target))).unwrap_or_default()
+            written_target(*node)
+                .map(|target| target_names(Some(target)))
+                .unwrap_or_default()
         })
         .collect()
 }
 
 fn is_steady_bound(bound: Node, nodes: &[Node]) -> bool {
     let changed = changed_names(nodes);
-    let mut calls = descendants(bound, is_function).into_iter().filter(|node| node.is("CallExpression"));
+    let mut calls = descendants(bound, is_function)
+        .into_iter()
+        .filter(|node| node.is("CallExpression"));
     calls.all(|call| {
-        call.node("callee").is_some_and(|callee| name_of(Some(member_root(callee))).as_deref() == Some("Math"))
+        call.node("callee")
+            .is_some_and(|callee| name_of(Some(member_root(callee))).as_deref() == Some("Math"))
     }) && referenced_names(bound).iter().all(|name| !changed.contains(name))
 }
 
 fn tests_count(lp: Node, nodes: &[Node], counters: &HashSet<String>) -> bool {
-    let Some(test) = lp.node("test").filter(|test| test.is("BinaryExpression")) else { return false };
-    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else { return false };
+    let Some(test) = lp.node("test").filter(|test| test.is("BinaryExpression")) else {
+        return false;
+    };
+    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else {
+        return false;
+    };
     let (counter, bound) = if has_operator(test, &["<", "<="]) {
         (left, right)
     } else if has_operator(test, &[">", ">="]) {
@@ -51,7 +60,9 @@ fn is_product_of_page(value: Node, counters: &HashSet<String>, sizes: &[Node]) -
     if !value.is("BinaryExpression") || !has_operator(value, &["*"]) {
         return false;
     }
-    let (Some(left), Some(right)) = (value.node("left"), value.node("right")) else { return false };
+    let (Some(left), Some(right)) = (value.node("left"), value.node("right")) else {
+        return false;
+    };
     [(left, right), (right, left)].into_iter().any(|(page, size)| {
         is_page_number(Some(page), counters) && sizes.iter().any(|each| is_same_amount(*each, size))
     })
@@ -71,10 +82,14 @@ pub fn is_counted_page<'v>(call: Node<'v>, lp: Node<'v>, nodes: &[Node<'v>]) -> 
     if offsets.is_empty() || sizes.iter().any(|size| number(Some(*size)) == Some(1.0)) {
         return false;
     }
-    let values: Vec<Node> =
-        offsets.iter().flat_map(|offset| [*offset, declared_value(*offset, nodes)]).collect();
+    let values: Vec<Node> = offsets
+        .iter()
+        .flat_map(|offset| [*offset, declared_value(*offset, nodes)])
+        .collect();
     let changed = changed_names(nodes);
-    let mut inputs = chain_arguments(call).into_iter().flat_map(|argument| descendants(argument, never));
+    let mut inputs = chain_arguments(call)
+        .into_iter()
+        .flat_map(|argument| descendants(argument, never));
     !inputs.any(|node| {
         let read = is_reference(node) && name_of(Some(node)).is_some_and(|name| changed.contains(&name));
         !values.iter().any(|value| value.contains(node)) && (is_consuming_call(node) || read)

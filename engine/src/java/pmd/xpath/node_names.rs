@@ -16,7 +16,11 @@ fn rule_files(folder: &Path, found: &mut Vec<PathBuf>) {
 }
 
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 fn queries(text: &str) -> Vec<String> {
@@ -37,8 +41,11 @@ fn queries(text: &str) -> Vec<String> {
 #[test]
 fn rules_name_only_node_types_pmd_has() {
     let engine = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let known: BTreeSet<String> =
-        std::fs::read_to_string(engine.join("tests/rules/pmd-node-names.txt")).expect("names").lines().map(str::to_string).collect();
+    let known: BTreeSet<String> = std::fs::read_to_string(engine.join("tests/rules/pmd-node-names.txt"))
+        .expect("names")
+        .lines()
+        .map(str::to_string)
+        .collect();
     let step = regex::Regex::new(r#"Step\((\w+), Named\("([^"]+)"\)"#).expect("regex");
     let mut files = Vec::new();
     rule_files(&engine.join("../languages/java"), &mut files);
@@ -50,13 +57,22 @@ fn rules_name_only_node_types_pmd_has() {
             continue;
         }
         for query in queries(&text) {
-            let (expr, _) = Parser::parse(&query, Vec::new()).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+            let (expr, _) =
+                Parser::parse(&query, Vec::new()).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
             checked += 1;
+            if let Some(what) = super::attributes::unrecorded(&expr) {
+                unknown.insert(format!("{}: {what}, which the engine does not record", file.display()));
+            }
             let shape = format!("{expr:?}");
-            let named = step.captures_iter(&shape).filter(|found| &found[1] != "Attribute" && !found[2].contains(':'));
+            let named = step
+                .captures_iter(&shape)
+                .filter(|found| &found[1] != "Attribute" && !found[2].contains(':'));
             for name in named.map(|found| found[2].to_string()) {
                 if !known.contains(&name) {
-                    unknown.insert(format!("{}: {name}", file.strip_prefix(engine.join("..")).unwrap_or(&file).display()));
+                    unknown.insert(format!(
+                        "{}: {name}",
+                        file.strip_prefix(engine.join("..")).unwrap_or(&file).display()
+                    ));
                 }
             }
         }

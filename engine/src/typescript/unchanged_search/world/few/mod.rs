@@ -86,7 +86,9 @@ impl World {
     }
 
     fn few_items(&self, module: usize, items: &[Item], seen: &mut Seen) -> bool {
-        items.iter().all(|item| !item.spread || self.few(module, item.value, seen))
+        items
+            .iter()
+            .all(|item| !item.spread || self.few(module, item.value, seen))
     }
 
     fn few_symbol(&self, module: usize, symbol: Symbol, seen: &mut Seen) -> bool {
@@ -135,7 +137,10 @@ impl World {
         };
         match self.called(module, id) {
             Called::Method { object, name } => {
-                let numbers: Vec<f64> = given.iter().filter_map(|item| self.number(module, item.value)).collect();
+                let numbers: Vec<f64> = given
+                    .iter()
+                    .filter_map(|item| self.number(module, item.value))
+                    .collect();
                 let cut = match numbers.as_slice() {
                     [only] => *only < 0.0,
                     [_, end] => *end > 0.0,
@@ -163,14 +168,18 @@ impl World {
             },
             Called::Unread => match code.kind(id) {
                 Kind::Call { callee, .. } if named(*callee) => match first.map(|first| self.meaning(module, first)) {
-                    Some(Meaning::Function(home, function)) => {
-                        self.module(home).answers(function).into_iter().all(|answer| self.few(home, answer, seen))
-                    }
+                    Some(Meaning::Function(home, function)) => self
+                        .module(home)
+                        .answers(function)
+                        .into_iter()
+                        .all(|answer| self.few(home, answer, seen)),
                     _ => false,
                 },
                 _ => false,
             },
-            Called::Project { module: home, function, .. } => {
+            Called::Project {
+                module: home, function, ..
+            } => {
                 let answers = self.module(home).answers(function);
                 !answers.is_empty() && answers.into_iter().all(|answer| self.few(home, answer, seen))
             }
@@ -224,7 +233,9 @@ impl World {
         if self.is_dictionary_type(&self.type_of(module, object)) {
             return false;
         }
-        let Kind::Name(symbol) = code.kind(object) else { return true };
+        let Kind::Name(symbol) = code.kind(object) else {
+            return true;
+        };
         !code.symbols[*symbol].uses.iter().any(|used| {
             let above = code.parent(*used);
             let is_key = matches!(code.kind(above), Kind::Index { object, .. } if object == used);

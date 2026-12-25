@@ -20,23 +20,38 @@ pub fn convertible(element: &Element) -> bool {
 pub fn characters(element: &Element) -> CharSet {
     match element {
         Element::Class { chars, .. } => chars.clone(),
-        Element::Quantifier { alternatives, .. } => {
-            single_character(alternatives).cloned().unwrap_or_else(|| CharSet::empty(0))
-        }
+        Element::Quantifier { alternatives, .. } => single_character(alternatives)
+            .cloned()
+            .unwrap_or_else(|| CharSet::empty(0)),
         _ => CharSet::empty(0),
     }
 }
 
 /// `startsWithCharConvertible` of an assertion.
 pub fn starts_with_convertible(element: &Element) -> bool {
-    let Element::Assertion { alternatives, behind, .. } = element else { return false };
-    let [single] = alternatives.as_slice() else { return false };
+    let Element::Assertion {
+        alternatives, behind, ..
+    } = element
+    else {
+        return false;
+    };
+    let [single] = alternatives.as_slice() else {
+        return false;
+    };
     first_of(single, *behind).is_some_and(convertible)
 }
 
 /// `getFirstAssertedCharacter` of an assertion that starts with a convertible element.
 pub fn first_asserted(element: &Element) -> Option<CharSet> {
-    let Element::Assertion { alternatives, behind, negate, .. } = element else { return None };
+    let Element::Assertion {
+        alternatives,
+        behind,
+        negate,
+        ..
+    } = element
+    else {
+        return None;
+    };
     if *negate && single_character(alternatives).is_none() {
         return None;
     }
@@ -82,7 +97,15 @@ fn take_first(concat: &mut Concat, backward: bool) -> Option<CharSet> {
 
 /// `assertCharacter`: the elements that replace the assertion and the character, if the assertion applies.
 fn assert_character(assertion: &mut Element, char: &mut CharSet, ctx: &mut Ctx) -> Result<Option<Vec<Element>>, Fail> {
-    let Element::Assertion { alternatives, behind, negate, source } = assertion else { return Ok(None) };
+    let Element::Assertion {
+        alternatives,
+        behind,
+        negate,
+        source,
+    } = assertion
+    else {
+        return Ok(None);
+    };
     let (backward, negate, source) = (*behind, *negate, *source);
     if try_remove_rejecting(alternatives, char, false, backward, ctx.max) {
         ctx.signal();
@@ -91,7 +114,9 @@ fn assert_character(assertion: &mut Element, char: &mut CharSet, ctx: &mut Ctx) 
         if alternatives.len() != 1 {
             return Ok(None);
         }
-        let Some(first) = take_first(&mut alternatives[0], backward) else { return Ok(None) };
+        let Some(first) = take_first(&mut alternatives[0], backward) else {
+            return Ok(None);
+        };
         ctx.signal();
         let intersection = first.intersect(char);
         if intersection.is_empty() {
@@ -115,7 +140,9 @@ fn assert_character(assertion: &mut Element, char: &mut CharSet, ctx: &mut Ctx) 
         return Ok(Some(directed(backward, vec![assertion.clone(), class(char.clone())])));
     }
     for index in 0..alternatives.len() {
-        let Some(first) = take_first(&mut alternatives[index], backward) else { continue };
+        let Some(first) = take_first(&mut alternatives[index], backward) else {
+            continue;
+        };
         ctx.signal();
         let mut out = Vec::new();
         if alternatives.len() != 1 {
@@ -125,7 +152,12 @@ fn assert_character(assertion: &mut Element, char: &mut CharSet, ctx: &mut Ctx) 
                 .filter(|(at, _)| *at != index)
                 .map(|(_, concat)| concat.clone())
                 .collect();
-            out.push(Element::Assertion { alternatives: others, behind: backward, negate: true, source });
+            out.push(Element::Assertion {
+                alternatives: others,
+                behind: backward,
+                negate: true,
+                source,
+            });
         }
         if first.is_superset_of(char) {
             out.push(class(char.clone()));
@@ -138,10 +170,18 @@ fn assert_character(assertion: &mut Element, char: &mut CharSet, ctx: &mut Ctx) 
         }
         ctx.signal();
         *char = char.without(&first);
-        let asserted =
-            Concat { elements: directed(backward, vec![class(intersection), assertion.clone()]), source: (0, 0) };
-        let plain = Concat { elements: vec![class(char.clone())], source: (0, 0) };
-        out.push(Element::Alternation { alternatives: vec![plain, asserted], source: (0, 0) });
+        let asserted = Concat {
+            elements: directed(backward, vec![class(intersection), assertion.clone()]),
+            source: (0, 0),
+        };
+        let plain = Concat {
+            elements: vec![class(char.clone())],
+            source: (0, 0),
+        };
+        out.push(Element::Alternation {
+            alternatives: vec![plain, asserted],
+            source: (0, 0),
+        });
         return Ok(Some(directed(backward, out)));
     }
     Ok(None)
@@ -179,8 +219,10 @@ pub fn one_character(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) -
                 elements.remove(at);
                 index -= step;
                 let target = if target > at { target - 1 } else { target };
-                let mut result: Vec<Element> =
-                    result.into_iter().filter(|element| !trivially_accepting(element)).collect();
+                let mut result: Vec<Element> = result
+                    .into_iter()
+                    .filter(|element| !trivially_accepting(element))
+                    .collect();
                 let replaced = elements.remove(target);
                 if let Element::Quantifier { .. } = replaced {
                     let mut quantifier = replaced;

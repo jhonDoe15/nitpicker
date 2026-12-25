@@ -13,7 +13,7 @@ fn run_range_array_index(name: &str, java: &str) -> Vec<(u64, String)> {
     let source = dir.join("A.java");
     std::fs::write(&source, java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -75,10 +75,7 @@ public class A {
 }
 "#;
     let found = run_range_array_index("public_interface_volatile", java);
-    assert_eq!(
-        found,
-        vec![(15, "Array index is out of bounds: -1".to_string())]
-    );
+    assert_eq!(found, vec![(15, "Array index is out of bounds: -1".to_string())]);
 }
 
 #[test]
@@ -130,21 +127,27 @@ fn run_rule(name: &str, rule: &str, java: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str() == Some(rule))
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["symbol"].as_str().expect("symbol").to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["data"]["symbol"].as_str().expect("symbol").to_string(),
+            )
+        })
         .collect()
 }
 
@@ -162,5 +165,8 @@ public class A {
 "#;
     let found = run_rule("issue_2721", "RANGE_ARRAY_LENGTH", java);
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].1.contains("java.io.PrintStream.write(byte[], int, int)"), "{found:?}");
+    assert!(
+        found[0].1.contains("java.io.PrintStream.write(byte[], int, int)"),
+        "{found:?}"
+    );
 }

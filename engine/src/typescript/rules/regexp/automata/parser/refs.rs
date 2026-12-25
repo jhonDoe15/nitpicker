@@ -39,7 +39,11 @@ impl Parser<'_> {
         if let Some(known) = self.constant.get(&group) {
             return Ok(known.clone());
         }
-        let inner = Context { backreferences: Backreferences::Unknown, simplify: true, ..context.clone() };
+        let inner = Context {
+            backreferences: Backreferences::Unknown,
+            simplify: true,
+            ..context.clone()
+        };
         let mut expression = self.expression(group, &inner)?;
         without_lookarounds(&mut expression.alternatives, true);
         without_lookarounds(&mut expression.alternatives, false);
@@ -76,8 +80,13 @@ impl Parser<'_> {
         for word in words {
             let mut resolved = (*context.resolved).clone();
             resolved.insert(group, word.clone());
-            let inner = Context { resolved: Rc::new(resolved), ..context.clone() };
-            let Some(rest) = self.elements(slice, &inner)? else { continue };
+            let inner = Context {
+                resolved: Rc::new(resolved),
+                ..context.clone()
+            };
+            let Some(rest) = self.elements(slice, &inner)? else {
+                continue;
+            };
             let mut elements = Vec::new();
             if let Made::Node(element) = self.word_element(source, &word, context)? {
                 elements.push(element);
@@ -87,7 +96,10 @@ impl Parser<'_> {
                 elements.reverse();
             }
             context.node()?;
-            alternatives.push(Concat { elements: joined(elements, context), source });
+            alternatives.push(Concat {
+                elements: joined(elements, context),
+                source,
+            });
         }
         context.node()?;
         Ok((Element::Alternation { alternatives, source }, affected))
@@ -130,17 +142,26 @@ impl Parser<'_> {
             [] => Ok(Made::EmptyConcat),
             [only] => {
                 context.node()?;
-                Ok(Made::Node(Element::Class { chars: set(only)?, source }))
+                Ok(Made::Node(Element::Class {
+                    chars: set(only)?,
+                    source,
+                }))
             }
             _ => {
                 context.node()?;
                 let mut elements = Vec::new();
                 for char in word {
                     context.node()?;
-                    elements.push(Element::Class { chars: set(char)?, source });
+                    elements.push(Element::Class {
+                        chars: set(char)?,
+                        source,
+                    });
                 }
                 context.node()?;
-                Ok(Made::Node(Element::Alternation { alternatives: vec![Concat { elements, source }], source }))
+                Ok(Made::Node(Element::Alternation {
+                    alternatives: vec![Concat { elements, source }],
+                    source,
+                }))
             }
         }
     }
@@ -169,7 +190,9 @@ impl Parser<'_> {
 
     fn follows(&self, reference: Id, always: bool) -> bool {
         let pattern = self.pattern;
-        let Some(group) = pattern.node(reference).resolved.first().copied() else { return false };
+        let Some(group) = pattern.node(reference).resolved.first().copied() else {
+            return false;
+        };
         if pattern.ancestors(reference).any(|ancestor| ancestor == group) {
             return false;
         }
@@ -180,15 +203,18 @@ impl Parser<'_> {
                 Kind::Alternative => {
                     let elements = pattern.children(parent);
                     let index = elements.iter().position(|id| *id == at).unwrap_or(0);
-                    let next =
-                        if matches_backward(pattern, at) { &elements[..index] } else { &elements[index + 1..] };
+                    let next = if matches_backward(pattern, at) {
+                        &elements[..index]
+                    } else {
+                        &elements[index + 1..]
+                    };
                     if next.iter().any(|id| pattern.descendants(*id).contains(&reference)) {
                         return true;
                     }
-                    let Some(holder) = pattern.parent(parent) else { return false };
-                    if pattern.node(holder).kind == Kind::Pattern
-                        || (always && pattern.children(holder).len() > 1)
-                    {
+                    let Some(holder) = pattern.parent(parent) else {
+                        return false;
+                    };
+                    if pattern.node(holder).kind == Kind::Pattern || (always && pattern.children(holder).len() > 1) {
                         return false;
                     }
                     at = holder;
@@ -211,7 +237,11 @@ fn without_lookarounds(alternatives: &mut Vec<Concat>, leading: bool) {
         // Leading elements are counted and drained once after the scan: removing them one by one shifts the rest.
         let mut dropped = 0;
         loop {
-            let next = if leading { alternative.elements.get_mut(dropped) } else { alternative.elements.last_mut() };
+            let next = if leading {
+                alternative.elements.get_mut(dropped)
+            } else {
+                alternative.elements.last_mut()
+            };
             let Some(element) = next else { break };
             let remove = match element {
                 Element::Assertion { behind, .. } => *behind == leading,

@@ -1,8 +1,8 @@
 //! `solveFacts` of `shared/logic/sync/solve-facts.mts`: the truth table first, the solver only when values matter.
 use super::formula::bounds_of;
 use super::table::{decide_by_truth_table, literal_choice};
-use super::{decide, Options, Verdict};
-use crate::typescript::rules::logic_terms::{any_node, key, Term};
+use super::{Options, Verdict, decide};
+use crate::typescript::rules::logic_terms::{Term, any_node, key};
 use std::collections::HashSet;
 
 fn is_relation(node: &Term) -> bool {
@@ -40,10 +40,15 @@ pub fn needs_values(conditions: &[Term], query: &Term) -> bool {
     let asked = collected(&[query], relation_operands);
     let before: Vec<&Term> = conditions.iter().collect();
     let known: HashSet<String> = collected(&before, relation_operands).into_iter().collect();
-    let linked = asked.iter().enumerate().any(|(index, operand)| known.contains(operand) || asked.iter().position(|other| other == operand) != Some(index));
+    let linked = asked.iter().enumerate().any(|(index, operand)| {
+        known.contains(operand) || asked.iter().position(|other| other == operand) != Some(index)
+    });
     let every: Vec<&Term> = conditions.iter().chain([query]).collect();
     let compared: HashSet<String> = collected(&every, relation_operands).into_iter().collect();
-    linked || collected(&every, choice_values).iter().any(|value| compared.contains(value))
+    linked
+        || collected(&every, choice_values)
+            .iter()
+            .any(|value| compared.contains(value))
 }
 
 fn has_exact_arithmetic(node: &Term) -> bool {
@@ -63,6 +68,12 @@ pub fn solve_facts(conditions: &[Term], query: &Term) -> Verdict {
         return settled;
     }
     let numbers = |node: &Term| bounds_of(node).is_some() || has_exact_arithmetic(node) || has_vector_operation(node);
-    let asks = quick.is_none() || needs_values(conditions, query) || conditions.iter().chain([query]).any(|term| any_node(term, &numbers));
-    if asks { decide(conditions, query, Options::default()) } else { Verdict::Open }
+    let asks = quick.is_none()
+        || needs_values(conditions, query)
+        || conditions.iter().chain([query]).any(|term| any_node(term, &numbers));
+    if asks {
+        decide(conditions, query, Options::default())
+    } else {
+        Verdict::Open
+    }
 }

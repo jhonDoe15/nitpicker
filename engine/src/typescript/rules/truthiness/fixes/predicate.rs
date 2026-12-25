@@ -41,7 +41,10 @@ fn edits(context: &Context, predicate: Node) -> Option<Vec<Edit>> {
         && predicate.is("ArrowFunctionExpression")
         && !is_parenthesized(context, *only)
     {
-        return Some(vec![Edit::insert(only.start(), "("), Edit::insert(only.end(), format!("){RETURN_TYPE}"))]);
+        return Some(vec![
+            Edit::insert(only.start(), "("),
+            Edit::insert(only.end(), format!("){RETURN_TYPE}")),
+        ]);
     }
     let from = parameters.last().map_or(predicate.start(), Node::end);
     let closing = closing_parenthesis(context, from)?;
@@ -54,5 +57,9 @@ pub fn explicit_return_type(context: &Context, predicate: Node) -> Option<Sugges
         return None;
     }
     let edits = edits(context, predicate)?;
-    Some(Suggestion { message_id: "explicitBooleanReturnType".to_string(), data: None, edits })
+    Some(Suggestion {
+        message_id: "explicitBooleanReturnType".to_string(),
+        data: None,
+        edits,
+    })
 }

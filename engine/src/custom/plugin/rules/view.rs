@@ -5,10 +5,25 @@
 use crate::custom::plugin::host::{Lines, Offered, Tree};
 
 fn line_of(tree: &dyn Tree, lines: &Lines, node: u32, depth: usize) -> Option<(String, Vec<u32>)> {
-    let offered = Offered { tree, lines, captures: &[] };
-    let field = tree.field_of(node)?.map(|field| format!("{field}: ")).unwrap_or_default();
+    let offered = Offered {
+        tree,
+        lines,
+        captures: &[],
+    };
+    let field = tree
+        .field_of(node)?
+        .map(|field| format!("{field}: "))
+        .unwrap_or_default();
     let span = offered.span(node)?;
-    let mut line = format!("{}{field}{} #{node} {}:{}-{}:{}", "  ".repeat(depth), tree.kind(node)?, span.line, span.column, span.end_line, span.end_column);
+    let mut line = format!(
+        "{}{field}{} #{node} {}:{}-{}:{}",
+        "  ".repeat(depth),
+        tree.kind(node)?,
+        span.line,
+        span.column,
+        span.end_line,
+        span.end_column
+    );
     let fields = tree.fields(node)?;
     if !fields.is_empty() {
         line.push_str(&format!(" fields=[{}]", fields.join(",")));
@@ -30,7 +45,9 @@ fn print(tree: &dyn Tree, roots: Vec<u32>) -> String {
     let mut out = String::new();
     let mut stack: Vec<(u32, usize)> = roots.into_iter().rev().map(|root| (root, 0)).collect();
     while let Some((node, depth)) = stack.pop() {
-        let Some((line, children)) = line_of(tree, &lines, node, depth) else { continue };
+        let Some((line, children)) = line_of(tree, &lines, node, depth) else {
+            continue;
+        };
         out.push_str(&line);
         out.push('\n');
         stack.extend(children.into_iter().rev().map(|child| (child, depth + 1)));
@@ -39,24 +56,52 @@ fn print(tree: &dyn Tree, roots: Vec<u32>) -> String {
 }
 
 /// Builds the ESTree view of a TypeScript or JavaScript file as plugins see it, and hands it over with the view.
-fn with_estree<R>(path: &str, text: &str, then: impl FnOnce(&crate::custom::plugin::typescript::Estree, &crate::typescript::rules::support::view::View) -> R) -> R {
+fn with_estree<R>(
+    path: &str,
+    text: &str,
+    then: impl FnOnce(&crate::custom::plugin::typescript::Estree, &crate::typescript::rules::support::view::View) -> R,
+) -> R {
     use crate::typescript::rules::support::{scope::Scopes, view::View};
     crate::typescript::with_parsed(path, text, |file| {
-        let built = oxc_semantic::SemanticBuilder::new().with_build_nodes(true).build(file.program);
+        let built = oxc_semantic::SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(file.program);
         let view = View::of(file.program, file.halves);
         let scopes = Scopes::of(&built.semantic, &view);
-        let typed = !path.ends_with(".js") && !path.ends_with(".jsx") && !path.ends_with(".mjs") && !path.ends_with(".cjs");
-        then(&crate::custom::plugin::typescript::Estree { view: &view, scopes: &scopes, text, path, typed }, &view)
+        let typed =
+            !path.ends_with(".js") && !path.ends_with(".jsx") && !path.ends_with(".mjs") && !path.ends_with(".cjs");
+        then(
+            &crate::custom::plugin::typescript::Estree {
+                view: &view,
+                scopes: &scopes,
+                text,
+                path,
+                typed,
+            },
+            &view,
+        )
     })
 }
 
 /// Builds the PMD-shaped tree of a Java file as plugins see it, without the project's types, and hands it over
 /// with the tree; none when the grammar cannot read the file.
-fn with_pmd<R>(path: &str, text: &str, then: impl FnOnce(&crate::custom::plugin::java::Pmd, &crate::java::pmd::tree::PmdTree) -> R) -> Option<R> {
+fn with_pmd<R>(
+    path: &str,
+    text: &str,
+    then: impl FnOnce(&crate::custom::plugin::java::Pmd, &crate::java::pmd::tree::PmdTree) -> R,
+) -> Option<R> {
     use crate::java::pmd::tree::PmdTree;
     let tree = crate::engine::runner::parse_text(text, &crate::java::Java)?;
     let names = crate::java::grammar::names::escaped(text, &tree);
-    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
+    let file = crate::engine::source::SourceFile {
+        path: path.into(),
+        text: text.to_string(),
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    };
     let index = crate::java::types::index::TypeIndex::default();
     let scope = crate::java::types::scope::FileScope::of(&file);
     let resolver = crate::java::types::scope::Resolver::new(&index, &file, &scope);
@@ -69,10 +114,18 @@ fn with_pmd<R>(path: &str, text: &str, then: impl FnOnce(&crate::custom::plugin:
 pub fn plugin_view(path: &str, text: &str, java: bool) -> Result<String, String> {
     use crate::java::pmd::tree::ROOT;
     if !java {
-        return Ok(with_estree(path, text, |tree, view| print(tree, vec![view.program().index])));
+        return Ok(with_estree(path, text, |tree, view| {
+            print(tree, vec![view.program().index])
+        }));
     }
     let printed = with_pmd(path, text, |tree, built| {
-        let roots = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| id as u32).collect();
+        let roots = built
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.parent == ROOT)
+            .map(|(id, _)| id as u32)
+            .collect();
         print(tree, roots)
     });
     printed.ok_or_else(|| "the Java grammar cannot read the file".to_string())

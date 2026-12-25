@@ -44,8 +44,15 @@ patterns! {
     );
 }
 /// Calls that take a class without checking anything against it.
-const PLAIN_CALLS: [&str; 7] =
-    ["PartialType", "PickType", "OmitType", "IntersectionType", "getSchemaPath", "forwardRef", "getRepositoryToken"];
+const PLAIN_CALLS: [&str; 7] = [
+    "PartialType",
+    "PickType",
+    "OmitType",
+    "IntersectionType",
+    "getSchemaPath",
+    "forwardRef",
+    "getRepositoryToken",
+];
 #[derive(Default)]
 pub struct Signs {
     /// NestJS's own pipe is named.
@@ -91,12 +98,19 @@ pub enum ForAll {
 }
 
 fn set(pattern: &Regex, text: &str) -> bool {
-    pattern.captures_iter(text).any(|found| found.get(1).is_none_or(|value| value.as_str() == "true"))
+    pattern
+        .captures_iter(text)
+        .any(|found| found.get(1).is_none_or(|value| value.as_str() == "true"))
 }
 
 /// The text with a space for each byte of a comment, so that places stay the same.
 fn without_comments(text: &str) -> String {
-    let blank = |comment: &str| comment.bytes().map(|byte| if byte == b'\n' { '\n' } else { ' ' }).collect::<String>();
+    let blank = |comment: &str| {
+        comment
+            .bytes()
+            .map(|byte| if byte == b'\n' { '\n' } else { ' ' })
+            .collect::<String>()
+    };
     COMMENT
         .replace_all(text, |found: &regex::Captures| match found.get(1) {
             Some(comment) => blank(comment.as_str()),
@@ -111,7 +125,9 @@ fn setups(text: &str) -> Vec<String> {
     if !creates && !text.contains("@Module(") {
         return Vec::new();
     }
-    let imports = IMPORT.captures_iter(text).filter(|found| creates || MODULE_NAME.is_match(&found[1]));
+    let imports = IMPORT
+        .captures_iter(text)
+        .filter(|found| creates || MODULE_NAME.is_match(&found[1]));
     let mut sources: Vec<String> = imports.map(|found| found[2].to_string()).collect();
     if creates {
         sources.extend(BARE_IMPORT.captures_iter(text).map(|found| found[1].to_string()));
@@ -122,7 +138,9 @@ fn setups(text: &str) -> Vec<String> {
 /// The file asks class-validator itself to check something.
 fn calls_package(text: &str) -> bool {
     let whole = WHOLE_PACKAGE.captures(text).is_some_and(|found| {
-        [".validate", ".Validator"].iter().any(|call| text.contains(&format!("{}{call}", &found[1])))
+        [".validate", ".Validator"]
+            .iter()
+            .any(|call| text.contains(&format!("{}{call}", &found[1])))
     });
     whole || BY_HAND.is_match(text)
 }
@@ -183,7 +201,10 @@ impl Signs {
             keeps_exposed: set(&KEEPS_NAMED, text),
             has_unknown_options: has_nest_pipe && has_unknown_options(text),
             by_hand: checked_names(text),
-            setups: setups(text).into_iter().map(|source| (file.to_path_buf(), source)).collect(),
+            setups: setups(text)
+                .into_iter()
+                .map(|source| (file.to_path_buf(), source))
+                .collect(),
         }
     }
 
@@ -213,10 +234,12 @@ impl Signs {
 
     /// An import may set up validation in a package, or in a file that was not read.
     fn takes_setup(&self, listed: &HashSet<PathBuf>) -> bool {
-        self.setups.iter().any(|(file, source)| match Modules::shared().followed(source, file) {
-            Some(target) => !listed.contains(&target),
-            None => !source.ends_with(".json") && !is_harmless(source),
-        })
+        self.setups
+            .iter()
+            .any(|(file, source)| match Modules::shared().followed(source, file) {
+                Some(target) => !listed.contains(&target),
+                None => !source.ends_with(".json") && !is_harmless(source),
+            })
     }
 
     pub fn for_all(&self, listed: &HashSet<PathBuf>) -> ForAll {

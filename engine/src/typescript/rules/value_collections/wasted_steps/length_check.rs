@@ -5,7 +5,12 @@ use crate::typescript::rules::support::view::Node;
 
 const NON_EMPTY: &[&str] = &[">0", "!==0", "!=0", ">=1"];
 const EMPTY: &[&str] = &["===0", "==0", "<1"];
-const CALLS: &[&str] = &["CallExpression", "NewExpression", "TaggedTemplateExpression", "AwaitExpression"];
+const CALLS: &[&str] = &[
+    "CallExpression",
+    "NewExpression",
+    "TaggedTemplateExpression",
+    "AwaitExpression",
+];
 
 fn mirrored(operator: &str) -> &str {
     match operator {
@@ -19,7 +24,11 @@ fn mirrored(operator: &str) -> &str {
 
 fn length_read(node: Node) -> Option<Node> {
     let value = unwrapped(node);
-    (value.is("MemberExpression") && !value.flag("computed") && !value.flag("optional") && member_name(value).as_deref() == Some("length")).then_some(value)
+    (value.is("MemberExpression")
+        && !value.flag("computed")
+        && !value.flag("optional")
+        && member_name(value).as_deref() == Some("length"))
+    .then_some(value)
 }
 
 fn has_call(node: Node) -> bool {
@@ -31,7 +40,11 @@ fn has_call(node: Node) -> bool {
         if CALLS.contains(&current.kind()) {
             return true;
         }
-        pending.extend(["object", "property", "expression"].iter().filter_map(|key| current.node(key)));
+        pending.extend(
+            ["object", "property", "expression"]
+                .iter()
+                .filter_map(|key| current.node(key)),
+        );
     }
     false
 }
@@ -55,12 +68,19 @@ fn length_test<'a>(node: Node, text: &'a str) -> Option<(&'a str, String)> {
     let on_left = length_read(left).is_some();
     let (length, bound) = if on_left { (left, right) } else { (right, left) };
     let operator = test.text("operator")?;
-    let operator = if on_left { operator.as_ref() } else { mirrored(operator.as_ref()) };
+    let operator = if on_left {
+        operator.as_ref()
+    } else {
+        mirrored(operator.as_ref())
+    };
     let count = super::number_value(Some(bound));
     let read = length_read(length)?;
     let count = count?;
     let object = unwrapped(read.node("object")?);
-    Some((&text[object.start() as usize..object.end() as usize], format!("{operator}{}", count_text(count))))
+    Some((
+        &text[object.start() as usize..object.end() as usize],
+        format!("{operator}{}", count_text(count)),
+    ))
 }
 
 pub fn length_check<'v>(logical: Node<'v>, text: &str) -> Option<(Node<'v>, String)> {
@@ -74,6 +94,16 @@ pub fn length_check<'v>(logical: Node<'v>, text: &str) -> Option<(Node<'v>, Stri
     let left = logical.node("left")?;
     let (receiver, test) = length_test(left, text)?;
     let (_, called) = method_call(logical.node("right")?, method)?;
-    let same = tests.contains(&test.as_str()) && !has_call(called) && &text[called.start() as usize..called.end() as usize] == receiver;
-    same.then(|| (left, format!("`{method}` already answers {} for an empty array, so this length check adds nothing. Drop it.", !and)))
+    let same = tests.contains(&test.as_str())
+        && !has_call(called)
+        && &text[called.start() as usize..called.end() as usize] == receiver;
+    same.then(|| {
+        (
+            left,
+            format!(
+                "`{method}` already answers {} for an empty array, so this length check adds nothing. Drop it.",
+                !and
+            ),
+        )
+    })
 }

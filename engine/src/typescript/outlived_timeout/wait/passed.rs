@@ -7,7 +7,9 @@ use oxc_ast::AstKind;
 impl<'w> World<'w> {
     /// The argument behind `inner`, an expression of `function` that reads a parameter.
     pub fn passed(&self, inner: At<'w>, call: At<'w>, function: At<'w>) -> Option<At<'w>> {
-        let Value::Parameter { parameter, path } = self.value(inner) else { return None };
+        let Value::Parameter { parameter, path } = self.value(inner) else {
+            return None;
+        };
         self.argument_for(parameter, &path, call, function)
     }
 
@@ -17,6 +19,7 @@ impl<'w> World<'w> {
             AstKind::FormalParameter(it) => it.initializer.as_ref().map(|value| parameter.to(&**value).bare()),
             _ => None,
         })?;
-        path.iter().try_fold(argument, |at, name| self.property(self.object(at)?, name))
+        path.iter()
+            .try_fold(argument, |at, name| self.property(self.object(at)?, name))
     }
 }

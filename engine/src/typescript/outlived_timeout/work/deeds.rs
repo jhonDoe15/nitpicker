@@ -85,12 +85,17 @@ impl Deeds<'_> {
 }
 
 fn is_call(at: At) -> bool {
-    matches!(at.kind(), AstKind::CallExpression(_) | AstKind::TaggedTemplateExpression(_))
+    matches!(
+        at.kind(),
+        AstKind::CallExpression(_) | AstKind::TaggedTemplateExpression(_)
+    )
 }
 
 /// Whether the code only runs once something else has failed.
 fn is_handler(at: At, region: At) -> bool {
-    at.ancestors().take_while(|above| *above != region).any(|above| matches!(above.kind(), AstKind::CatchClause(_)))
+    at.ancestors()
+        .take_while(|above| *above != region)
+        .any(|above| matches!(above.kind(), AstKind::CatchClause(_)))
 }
 
 /// `void count();` or `count().catch(log);`: nobody waits for it, with or without a timeout.
@@ -146,8 +151,11 @@ impl<'w> World<'w> {
         }
         self.deeds.borrow_mut().insert(key.clone(), Rc::default());
         let before = self.given.borrow().len();
-        let bound =
-            region.parameters().into_iter().zip(given).filter_map(|(parameter, thing)| Some((parameter, thing?)));
+        let bound = region
+            .parameters()
+            .into_iter()
+            .zip(given)
+            .filter_map(|(parameter, thing)| Some((parameter, thing?)));
         self.given.borrow_mut().extend(bound);
         let found = Rc::new(self.walked(region, depth));
         self.given.borrow_mut().truncate(before);
@@ -161,7 +169,11 @@ impl<'w> World<'w> {
             let flags: Vec<At<'w>> = own_flags(region);
             let looks_later = flags.iter().any(|flag| order.is_later(*flag));
             let looks_up = looks_later || self.looks_up(region);
-            Deeds { looks_up, looks_first: !flags.is_empty(), ..Deeds::default() }
+            Deeds {
+                looks_up,
+                looks_first: !flags.is_empty(),
+                ..Deeds::default()
+            }
         };
         let is_part = |at: &At<'w>| {
             is_call(*at) && !is_handler(*at, region) && !is_let_go(*at, region) && !is_before(*at, region)
@@ -174,7 +186,15 @@ impl<'w> World<'w> {
             let is_looped = order.is_looped(self, call);
             if let Some(act) = self.act(call) {
                 let lib = self.lib_of(call);
-                found.list.push(Deed { site: call, call, act, lib, is_looped, is_kept: false, ends_after: None });
+                found.list.push(Deed {
+                    site: call,
+                    call,
+                    act,
+                    lib,
+                    is_looped,
+                    is_kept: false,
+                    ends_after: None,
+                });
                 continue;
             }
             if self.may_store(call) {
@@ -208,18 +228,26 @@ impl<'w> World<'w> {
 
     /// How long a Prisma transaction may take: two seconds to start and five to run, unless its options say otherwise.
     fn transaction_limit(&self, call: At<'w>) -> Option<f64> {
-        let Callee::Method { thing, names } = self.callee(call) else { return None };
+        let Callee::Method { thing, names } = self.callee(call) else {
+            return None;
+        };
         if thing.lib != Lib::Prisma || names != ["$transaction"] {
             return None;
         }
         let options = call.argument(1);
         let Some(shown) = options.and_then(|options| self.object(options)) else {
-            return Some(if options.is_some() { 0.0 } else { PRISMA_LIMITS.iter().map(|(_, usual)| usual).sum() });
+            return Some(if options.is_some() {
+                0.0
+            } else {
+                PRISMA_LIMITS.iter().map(|(_, usual)| usual).sum()
+            });
         };
-        let own = PRISMA_LIMITS.iter().map(|(name, usual)| match self.property(shown, name) {
-            Some(own) => self.number(own),
-            None => Some(*usual),
-        });
+        let own = PRISMA_LIMITS
+            .iter()
+            .map(|(name, usual)| match self.property(shown, name) {
+                Some(own) => self.number(own),
+                None => Some(*usual),
+            });
         Some(own.sum::<Option<f64>>().unwrap_or(0.0))
     }
 
@@ -235,7 +263,11 @@ impl<'w> World<'w> {
         let callee = self.callee(call);
         let mut found = Vec::new();
         if let Callee::Own(function) = &callee {
-            let given = call.arguments().into_iter().map(|argument| self.thing(argument)).collect();
+            let given = call
+                .arguments()
+                .into_iter()
+                .map(|argument| self.thing(argument))
+                .collect();
             found.push(self.deeds_with(*function, given, depth + 1));
         }
         if KEEPERS.contains(&call.called()) {

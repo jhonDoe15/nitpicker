@@ -9,14 +9,22 @@ fn hashcode_patterns_end_on_a_superclass_loop() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("c")).expect("temp dir");
     let equals = "int f; public boolean equals(Object o) { return o != null; }";
-    let java = format!("package c;\nclass Self extends Self {{ {equals} }}\nclass Left extends Right {{ {equals} }}\nclass Right extends Left {{ }}\npublic class Below extends Left {{ int g; }}\n");
+    let java = format!(
+        "package c;\nclass Self extends Self {{ {equals} }}\nclass Left extends Right {{ {equals} }}\nclass Right extends Left {{ }}\npublic class Below extends Left {{ int g; }}\n"
+    );
     std::fs::write(dir.join("c").join("Below.java"), java).expect("write java");
     let out = dir.join("out.json");
     let patterns = "HE_EQUALS_USE_HASHCODE,HE_EQUALS_NO_HASHCODE,HE_INHERITS_EQUALS_USE_HASHCODE";
     let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
+        .args([
+            "--rules",
+            "_SpotBugs",
+            "--spotbugs-exact",
+            "--spotbugs-only",
+            patterns,
+            "--out",
+        ])
         .arg(&out)
         .spawn()
         .expect("engine runs");
@@ -32,7 +40,8 @@ fn hashcode_patterns_end_on_a_superclass_loop() {
         std::thread::sleep(Duration::from_millis(50));
     };
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(report["findings"].as_array().map(Vec::len), Some(0), "{report}");
 }

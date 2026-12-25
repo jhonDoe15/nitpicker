@@ -52,7 +52,10 @@ pub fn entries() -> &'static [Entry] {
     ENTRIES.get_or_init(|| {
         let rows: Vec<Row> = serde_json::from_str(include_str!("kinds.json")).expect("kinds.json is valid");
         let entry = |row: Row| {
-            let kind = [DATABASE, REMOTE, MESSAGE].into_iter().find(|kind| *kind == row.kind).expect("a known kind");
+            let kind = [DATABASE, REMOTE, MESSAGE]
+                .into_iter()
+                .find(|kind| *kind == row.kind)
+                .expect("a known kind");
             Entry {
                 owner: row.kind_of,
                 kind,

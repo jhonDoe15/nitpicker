@@ -2,17 +2,26 @@
 //! `require-process-timeout.mts`.
 use super::completion::{is_awaited, waits_for_child_end};
 use super::deadline::{lacks_deadline, options_argument};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::bindings::{subprocess_bindings, with_promisified};
-use crate::typescript::rules::runtime::processes::callees::{callee_method, display_name, promisified_binding, template_tag};
+use crate::typescript::rules::runtime::processes::callees::{
+    callee_method, display_name, promisified_binding, template_tag,
+};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::test_assertions::unowned_async::nodes::{module_bindings, ModuleBindings};
-use crate::typescript::rules::Context;
+use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, module_bindings};
 
 const RULE: &str = "require-process-timeout";
 const EVENTS: [&str; 2] = ["events", "node:events"];
 const COMMAND_ONLY: [&str; 4] = ["execSync", "exec", "execaCommand", "execaCommandSync"];
-const SYNC_CALLS: [&str; 6] = ["execSync", "execFileSync", "spawnSync", "execaSync", "execaCommandSync", "$sync"];
+const SYNC_CALLS: [&str; 6] = [
+    "execSync",
+    "execFileSync",
+    "spawnSync",
+    "execaSync",
+    "execaCommandSync",
+    "$sync",
+];
 const BUFFERED_CALLS: [&str; 2] = ["exec", "execFile"];
 const EXECA_CALLS: [&str; 4] = ["execa", "execaCommand", "execaNode", "$"];
 const STREAM_CALLS: [&str; 2] = ["spawn", "fork"];
@@ -52,7 +61,10 @@ fn message(method: &str) -> String {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, source: context.file.text };
+    let env = Env {
+        scopes,
+        source: context.file.text,
+    };
     let program = view.program();
     let mut bindings = with_promisified(program, &subprocess_bindings(program));
     let events = module_bindings(program, &EVENTS);
@@ -65,8 +77,12 @@ pub fn check(context: &mut Context) {
                 }
             }
             "CallExpression" => {
-                let Some(method) = node.node("callee").and_then(|callee| callee_method(callee, &bindings)) else { continue };
-                let is_tag = node.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression") && parent.node("tag") == Some(node));
+                let Some(method) = node.node("callee").and_then(|callee| callee_method(callee, &bindings)) else {
+                    continue;
+                };
+                let is_tag = node
+                    .parent()
+                    .is_some_and(|parent| parent.is("TaggedTemplateExpression") && parent.node("tag") == Some(node));
                 if is_tag || !waits(env, node, &method, &events) {
                     continue;
                 }
@@ -76,7 +92,9 @@ pub fn check(context: &mut Context) {
                 }
             }
             "TaggedTemplateExpression" => {
-                let Some((method, call)) = node.node("tag").and_then(|tag| template_tag(tag, &bindings)) else { continue };
+                let Some((method, call)) = node.node("tag").and_then(|tag| template_tag(tag, &bindings)) else {
+                    continue;
+                };
                 if !(SYNC_CALLS.contains(&method.as_str()) || is_awaited(env, node)) {
                     continue;
                 }

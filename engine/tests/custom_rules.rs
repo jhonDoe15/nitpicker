@@ -1,10 +1,16 @@
 //! `check-rules` reads the rule files of `tests/fixtures/custom-rules/`: every file in `valid/` loads, and every file in `broken/`
 //! gives the problems listed in `expected.txt`, one per line as `file:line:column: message`. `unparsable/` holds
 //! files that are not YAML at all, under another extension so tools that read every `.yaml` file can.
+mod lint_rows;
 use std::process::{Command, Output};
 
 fn check(paths: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("check-rules").args(paths).current_dir(env!("CARGO_MANIFEST_DIR")).output().expect("engine")
+    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("check-rules")
+        .args(paths)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("engine")
 }
 
 #[test]
@@ -12,13 +18,20 @@ fn valid_rules_load() {
     let output = check(&["tests/fixtures/custom-rules/valid"]);
     assert_eq!(String::from_utf8_lossy(&output.stdout), "");
     assert_eq!(output.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "4 rules in 4 files, no problems\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "4 rules in 4 files, no problems\n"
+    );
 }
 
 #[test]
 fn broken_rules_name_file_line_and_key() {
     let output = check(&["tests/fixtures/custom-rules/broken"]);
-    let expected = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/expected.txt")).expect("expected");
+    let expected = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/custom-rules/expected.txt"
+    ))
+    .expect("expected");
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
     assert_eq!(output.status.code(), Some(2));
 }
@@ -27,7 +40,10 @@ fn broken_rules_name_file_line_and_key() {
 fn unparsable_yaml_names_file_line_and_column() {
     let folder = std::env::temp_dir().join(format!("custom-rules-unparsable-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
-    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/unparsable/bad-yaml.yaml.txt");
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/custom-rules/unparsable/bad-yaml.yaml.txt"
+    );
     let file = folder.join("bad-yaml.yaml");
     std::fs::copy(fixture, &file).expect("copy");
     let output = check(&[file.to_str().expect("path")]);
@@ -40,7 +56,10 @@ fn unparsable_yaml_names_file_line_and_column() {
 #[test]
 fn missing_path_is_a_problem() {
     let output = check(&["tests/fixtures/custom-rules/none"]);
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "tests/fixtures/custom-rules/none:1:1: no such file or folder\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "tests/fixtures/custom-rules/none:1:1: no such file or folder\n"
+    );
     assert_eq!(output.status.code(), Some(2));
 }
 
@@ -54,12 +73,22 @@ fn lint(rules: &str) -> Output {
     let run = LINTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let file = std::env::temp_dir().join(format!("custom-rules-{}-{run}.tsv", std::process::id()));
     std::fs::write(&file, list).expect("list");
-    let ids: Vec<String> = std::fs::read_dir(format!("{root}/rules")).expect("rules").map(|entry| {
-        let name = entry.expect("entry").file_name().to_string_lossy().replace(".yaml", "");
-        format!("custom/{name}")
-    }).collect();
+    let ids: Vec<String> = std::fs::read_dir(format!("{root}/rules"))
+        .expect("rules")
+        .map(|entry| {
+            let name = entry.expect("entry").file_name().to_string_lossy().replace(".yaml", "");
+            format!("custom/{name}")
+        })
+        .collect();
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &ids.join(","), "--custom-rules", rules, "--files"])
+        .args([
+            "typescript-lint",
+            "--rules",
+            &ids.join(","),
+            "--custom-rules",
+            rules,
+            "--files",
+        ])
         .arg(&file)
         .current_dir(root)
         .output()
@@ -84,10 +113,21 @@ fn walk(root: &std::path::Path, folder: &std::path::Path) -> Vec<String> {
 #[test]
 fn typescript_rules_report_what_their_matchers_match() {
     let output = lint("rules");
-    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
-    let rows: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).expect("rows");
-    let found: String = rows.iter().map(|row| format!("{row}\n")).collect();
-    let expected = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-rules/typescript/expected.jsonl")).expect("expected");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let found: String = lint_rows::rows(&output.stdout)
+        .into_iter()
+        .map(|row| format!("{}\n", serde_json::Value::Array(row)))
+        .collect();
+    let expected = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/custom-rules/typescript/expected.jsonl"
+    ))
+    .expect("expected");
     assert_eq!(found, expected);
 }
 

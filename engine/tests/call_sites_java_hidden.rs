@@ -6,14 +6,21 @@ static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn facts(source: &str, other: Option<&[u8]>) -> Value {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
-    let work = std::env::temp_dir().join(format!("nitpicker-engine-call-hidden-java-{}-{run}", std::process::id()));
+    let work = std::env::temp_dir().join(format!(
+        "nitpicker-engine-call-hidden-java-{}-{run}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&work).expect("folder");
     std::fs::write(work.join("A.java"), source).expect("source");
     std::fs::write(work.join("files.txt"), "A.java").expect("list");
     let out = work.join("calls.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.args(["call-sites", "--language", "java", "--out"]).arg(&out);
-    command.arg("--project").arg(&work).arg("--files").arg(work.join("files.txt"));
+    command
+        .arg("--project")
+        .arg(&work)
+        .arg("--files")
+        .arg(work.join("files.txt"));
     if let Some(bytes) = other {
         std::fs::write(work.join("names.properties"), bytes).expect("other");
         std::fs::write(work.join("other.txt"), "names.properties").expect("list");
@@ -26,7 +33,11 @@ fn facts(source: &str, other: Option<&[u8]>) -> Value {
 }
 
 fn function<'v>(facts: &'v Value, name: &str) -> &'v Value {
-    let found = facts["functions"].as_array().expect("functions").iter().find(|found| found["name"] == name);
+    let found = facts["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .find(|found| found["name"] == name);
     found.unwrap_or_else(|| panic!("no function {name}: {facts:#}"))
 }
 
@@ -51,7 +62,14 @@ fn a_switch_arm_and_a_lambda_keep_or_drop_the_result_as_java_does() {
                   boolean f(int k) { return switch (k) { case 0 -> one(); default -> false; }; }\n\
                   void g() { Runnable r = () -> one(); java.util.function.BooleanSupplier s = () -> one(); }\n}\n";
     let uses = each(&facts(source, None), "A.one", "uses");
-    assert_eq!(uses, [json!([{ "kind": "returned" }]), json!([]), json!([{ "kind": "returned" }])]);
+    assert_eq!(
+        uses,
+        [
+            json!([{ "kind": "returned" }]),
+            json!([]),
+            json!([{ "kind": "returned" }])
+        ]
+    );
 }
 
 #[test]
@@ -84,7 +102,10 @@ fn handlers_are_read_where_java_applies_them() {
     let handled =
         |only: bool, other: bool| json!({ "only": only, "substitute": null, "rethrows": false, "other": other });
     assert_eq!(each(&facts, "A.open", "catch"), [handled(false, false)]);
-    assert_eq!(each(&facts, "A.one", "catch"), [handled(true, true), handled(false, false), handled(true, false)]);
+    assert_eq!(
+        each(&facts, "A.one", "catch"),
+        [handled(true, true), handled(false, false), handled(true, false)]
+    );
 }
 
 #[test]
@@ -101,7 +122,10 @@ fn a_future_has_no_catch_and_other_files_need_not_be_utf8() {
 }
 
 fn reason(facts: &Value, name: &str) -> String {
-    function(facts, name)["incomplete"].as_str().unwrap_or("complete").to_string()
+    function(facts, name)["incomplete"]
+        .as_str()
+        .unwrap_or("complete")
+        .to_string()
 }
 
 #[test]

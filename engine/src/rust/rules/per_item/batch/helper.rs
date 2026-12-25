@@ -17,19 +17,32 @@ pub struct Helper {
 }
 
 fn parameters(view: &View, function: u32) -> Vec<u32> {
-    let list = view.field(function, "parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
-    list.into_iter().filter(|parameter| view.kind(*parameter) == "parameter").collect()
+    let list = view
+        .field(function, "parameters")
+        .map(|list| view.children(list).to_vec())
+        .unwrap_or_default();
+    list.into_iter()
+        .filter(|parameter| view.kind(*parameter) == "parameter")
+        .collect()
 }
 
 fn reads_parameter(view: &View, call: u32, library: Library, parameter: u32) -> bool {
-    let names = view.field(parameter, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default();
-    super::inputs(view, call, library).into_iter().any(|read| names.iter().any(|name| name == view.text(read)))
+    let names = view
+        .field(parameter, "pattern")
+        .map(|pattern| bound(view, pattern))
+        .unwrap_or_default();
+    super::inputs(view, call, library)
+        .into_iter()
+        .any(|read| names.iter().any(|name| name == view.text(read)))
 }
 
 pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
     let function = outer_function(view, call)?;
-    let queries =
-        calls(view, function).into_iter().filter(|inner| self::library(view, *inner).is_some()).take(2).count();
+    let queries = calls(view, function)
+        .into_iter()
+        .filter(|inner| self::library(view, *inner).is_some())
+        .take(2)
+        .count();
     let alone = queries == 1 && other_work(view, function, call).is_empty();
     let statement = statement(view, call, library)?;
     let kept = statement == Statement::Lookup || passed_on(view, call) || returned(view, function, call);
@@ -44,12 +57,21 @@ pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
         .map(|(at, _)| at)
         .collect();
     let (reads, writes) = (read_table(view, call), written_table(view, call));
-    (!keys.is_empty()).then(|| Helper { statement, site: Site::of(view, call), keys, reads, writes })
+    (!keys.is_empty()).then(|| Helper {
+        statement,
+        site: Site::of(view, call),
+        keys,
+        reads,
+        writes,
+    })
 }
 
 pub fn varying_arguments(view: &View, around: u32, call: u32) -> Vec<usize> {
     let given = arguments(view, call).into_iter().enumerate();
-    given.filter(|(_, argument)| varies(view, around, *argument)).map(|(at, _)| at).collect()
+    given
+        .filter(|(_, argument)| varies(view, around, *argument))
+        .map(|(at, _)| at)
+        .collect()
 }
 
 pub fn batchable(view: &View, around: u32, call: u32, library: Library) -> Option<Statement> {

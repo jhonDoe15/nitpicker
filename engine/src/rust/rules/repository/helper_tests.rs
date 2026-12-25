@@ -56,8 +56,16 @@ fn reads_the_own_folder_and_cleaned_environments_pass() {
 fn a_helper_is_judged_by_what_the_file_passes_to_it() {
     let helper =
         "fn git(dir: &Path, args: &[&str]) { Command::new(\"git\").args(args).current_dir(dir).output().unwrap(); }\n";
-    assert_eq!(reported(&format!("{helper}fn t(d: &Path) {{ git(d, &[\"log\"]); git(d, &[\"commit\"]); }}\n")), [1]);
-    assert_eq!(reported(&format!("{helper}fn t(d: &TempDir) {{ git(d, &[\"log\"]); }}\n")), [0usize; 0]);
+    assert_eq!(
+        reported(&format!(
+            "{helper}fn t(d: &Path) {{ git(d, &[\"log\"]); git(d, &[\"commit\"]); }}\n"
+        )),
+        [1]
+    );
+    assert_eq!(
+        reported(&format!("{helper}fn t(d: &TempDir) {{ git(d, &[\"log\"]); }}\n")),
+        [0usize; 0]
+    );
     assert_eq!(reported(&format!("use tempfile::TempDir;\n{helper}")), [2]);
     assert_eq!(reported(helper), [0usize; 0]);
     let method = "impl Repo { fn git(&self, args: &[&str]) { \
@@ -82,7 +90,10 @@ fn a_command_imported_under_another_name_is_followed() {
     let renamed = "use std::process::Command as StdCommand;\n\
         fn t(d: &Path) { StdCommand::new(\"git\").arg(\"init\").current_dir(d).output(); }\n";
     assert_eq!(reported(renamed), [2]);
-    assert_eq!(reported(&renamed.replace("std::process::Command as StdCommand", "crate::StdCommand")), [0usize; 0]);
+    assert_eq!(
+        reported(&renamed.replace("std::process::Command as StdCommand", "crate::StdCommand")),
+        [0usize; 0]
+    );
 }
 
 #[test]
@@ -90,7 +101,10 @@ fn a_command_a_helper_of_the_file_runs_or_hands_out_is_followed() {
     let run = "fn run(cmd: &mut Command) { cmd.status(); }\n\
         fn t(d: &Path) { run(Command::new(\"git\").args([\"init\"]).current_dir(d)); }\n";
     assert_eq!(reported(run), [2]);
-    assert_eq!(reported(&run.replace("cmd.status()", "cmd.env_remove(NAME).status()")), [0usize; 0]);
+    assert_eq!(
+        reported(&run.replace("cmd.status()", "cmd.env_remove(NAME).status()")),
+        [0usize; 0]
+    );
     let made = "fn git(d: &Path) -> Command { let mut c = Command::new(\"git\"); c.arg(\"init\").current_dir(d); c }\n";
     assert_eq!(reported(made), [1]);
     assert_eq!(reported(&format!("pub {made}")), [0usize; 0]);
@@ -119,8 +133,11 @@ fn only_test_code_is_judged_and_only_test_code_handles_the_variables() {
 #[test]
 fn loops_are_read_from_the_list_they_go_over() {
     let git = "fn a(d: &Path, x: &str) { Command::new(\"git\").arg(x).current_dir(d).output(); }\n";
-    let over =
-        |words: &str| reported(&format!("{git}fn t(dir: &TempDir) {{ for each in {words} {{ a(dir, each); }} }}\n"));
+    let over = |words: &str| {
+        reported(&format!(
+            "{git}fn t(dir: &TempDir) {{ for each in {words} {{ a(dir, each); }} }}\n"
+        ))
+    };
     assert_eq!(over("[\"log\", \"show\"]"), [0usize; 0]);
     assert_eq!(over("[\"log\", \"init\"]"), [1]);
     let lists = "fn t(d: &Path) { for args in [vec![\"init\"], vec![\"add\", \".\"]] {\n\
@@ -134,7 +151,9 @@ fn a_helper_called_through_many_others_is_not_guessed() {
         let git = "fn h0(d: &TempDir, x: &str) { Command::new(\"git\").arg(x).current_dir(d).output(); }\n";
         let hand = |at: usize| format!("fn h{}(d: &TempDir, x: &str) {{ h{at}(d, x) }}\n", at + 1);
         let hands: String = (0..helpers).map(hand).collect();
-        reported(&format!("{git}{hands}fn t(d: &TempDir) {{ h{helpers}(d, \"{command}\"); }}\n"))
+        reported(&format!(
+            "{git}{hands}fn t(d: &TempDir) {{ h{helpers}(d, \"{command}\"); }}\n"
+        ))
     };
     assert_eq!(deep(4, "init"), [1]);
     assert_eq!(deep(4, "status"), [0usize; 0]);
@@ -190,7 +209,10 @@ fn printing_a_command_and_retrying_it_in_a_closure_keep_its_environment() {
     let printed = "let mut c = Command::new(\"git\"); c.arg(\"init\").current_dir(dir); \
                    println!(\"{:?}\", c); c.output();";
     assert_eq!(in_function(printed), [1]);
-    assert_eq!(in_function("Command::new(\"git\").arg(\"init\").current_dir(dir).ok();"), [1]);
+    assert_eq!(
+        in_function("Command::new(\"git\").arg(\"init\").current_dir(dir).ok();"),
+        [1]
+    );
     let retried = |command: &str| {
         format!(
             "fn git(d: &Path, a: &[&str]) {{ retry(|| Command::new(\"git\").args(a).current_dir(d).status()); }}\n\
@@ -203,7 +225,10 @@ fn printing_a_command_and_retrying_it_in_a_closure_keep_its_environment() {
 
 #[test]
 fn a_folder_named_from_the_package_folder_is_another_one() {
-    for folder in ["concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../scratch\")", "current_dir().unwrap().join(\"fix\")"] {
+    for folder in [
+        "concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../scratch\")",
+        "current_dir().unwrap().join(\"fix\")",
+    ] {
         let statement = format!("Command::new(\"git\").arg(\"-C\").arg({folder}).arg(\"init\").output();");
         assert_eq!(in_function(&statement), [1], "{folder}");
     }

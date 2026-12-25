@@ -44,7 +44,9 @@ impl<'s> Widened<'_, '_, 's> {
         }
         let Some(name) = value.name() else { return false };
         let symbol = self.scopes.find_by_name(&name, value);
-        symbol.and_then(|symbol| self.scopes.defs(symbol).into_iter().next()).is_some_and(|definition| definition.kind == DefKind::ImportBinding)
+        symbol
+            .and_then(|symbol| self.scopes.defs(symbol).into_iter().next())
+            .is_some_and(|definition| definition.kind == DefKind::ImportBinding)
     }
 
     fn has_known_type(&self, value: Node) -> bool {
@@ -63,14 +65,22 @@ impl<'s> Widened<'_, '_, 's> {
     }
 
     fn is_assign_target(&self, identifier: Node) -> bool {
-        let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else { return false };
-        parent.list("arguments").first().copied().flatten() == Some(identifier) && parent.node("callee").is_some_and(|callee| self.text_of(callee) == "Object.assign")
+        let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else {
+            return false;
+        };
+        parent.list("arguments").first().copied().flatten() == Some(identifier)
+            && parent
+                .node("callee")
+                .is_some_and(|callee| self.text_of(callee) == "Object.assign")
     }
 
     fn opens_keys_at(&self, identifier: Node) -> bool {
-        let member = identifier.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
+        let member = identifier
+            .parent()
+            .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
         let opens_keys = member.is_some_and(|member| {
-            Self::is_written_member(member) || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
+            Self::is_written_member(member)
+                || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
         });
         opens_keys || (identifier.is("Identifier") && self.is_assign_target(identifier))
     }
@@ -96,7 +106,10 @@ impl<'s> Widened<'_, '_, 's> {
     }
 
     fn dictionary_holds(&self, declarator: Node, id: Node<'s>, init: Node) -> bool {
-        let exported = declarator.parent().and_then(|declaration| declaration.parent()).is_some_and(|holder| holder.is("ExportNamedDeclaration"));
+        let exported = declarator
+            .parent()
+            .and_then(|declaration| declaration.parent())
+            .is_some_and(|holder| holder.is("ExportNamedDeclaration"));
         !exported && has_written_keys(init) && !self.uses_open_keys(id)
     }
 
@@ -105,7 +118,9 @@ impl<'s> Widened<'_, '_, 's> {
         let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
         let annotation = id.node("typeAnnotation")?;
         let kind = widening_kind(annotation.node("typeAnnotation")?)?;
-        let constant = declarator.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+        let constant = declarator
+            .parent()
+            .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
         let init = declarator.node("init").filter(|_| constant)?;
         let holds = match kind {
             Widening::Dictionary => self.dictionary_holds(declarator, id, init),
@@ -116,14 +131,22 @@ impl<'s> Widened<'_, '_, 's> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let widened = Widened { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let widened = Widened {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("VariableDeclarator")
             && let Some((kind, id, annotation)) = widened.widened(node)
         {
-            let written = annotation.node("typeAnnotation").map_or("", |written| widened.text_of(bare(written)));
+            let written = annotation
+                .node("typeAnnotation")
+                .map_or("", |written| widened.text_of(bare(written)));
             let message = widened_message(kind, &id.name().unwrap_or_default(), written);
             found.push((annotation.start(), annotation.end(), message));
         }

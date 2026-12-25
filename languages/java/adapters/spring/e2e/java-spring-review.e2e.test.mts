@@ -8,7 +8,7 @@ import { FAN_OUT_LEAD, FAN_OUT_RULE } from '../../../messages/fan-out/fan-out-de
 import { exceptionRoute } from '../../../../../shared/exceptions/rule-names.mts';
 import { appendSentence } from '../../../../../shared/messages/exception-sentence.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { callUntyped, type JavaFinding } from '../../typed/java-values.mts';
+import { type JavaFinding } from '../../typed/java-values.mts';
 import {
   enabled,
   gradle,
@@ -62,7 +62,7 @@ function fanOutRest(): string {
   const message = textOf(/message="([^"]*)"/u.exec(rule)?.[1]).slice(FAN_OUT_LEAD.length);
   return appendSentence(
     message,
-    textOf(callUntyped(exceptionRoute, { rule: `pmd/${FAN_OUT_RULE}`, path: PREFETCH })),
+    textOf(exceptionRoute({ rule: `pmd/${FAN_OUT_RULE}`, path: PREFETCH })),
   );
 }
 

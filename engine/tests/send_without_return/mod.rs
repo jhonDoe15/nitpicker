@@ -13,16 +13,25 @@ static RUNS: AtomicUsize = AtomicUsize::new(0);
 pub type Finding = (u64, u64, u64, u64, String);
 
 fn message(kind: &str, text: &str) -> String {
-    let template = MESSAGES.lines().find_map(|line| line.strip_prefix(kind)?.strip_prefix('\t'));
-    template.unwrap_or_else(|| panic!("no message `{kind}`")).replace("{text}", text)
+    let template = MESSAGES
+        .lines()
+        .find_map(|line| line.strip_prefix(kind)?.strip_prefix('\t'));
+    template
+        .unwrap_or_else(|| panic!("no message `{kind}`"))
+        .replace("{text}", text)
 }
 
 /// The code of a case, and the line and message of each finding it expects.
 fn read(cases: &str, wanted: &str) -> (String, Vec<(u64, String)>) {
     let (mut code, mut expected) = (String::new(), Vec::new());
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
     for (line, number) in of_case.take_while(|line| !line.starts_with("=== ")).zip(1..) {
-        let (text, mark) = line.split_once(MARK).map_or((line, None), |(text, mark)| (text.trim_end(), Some(mark)));
+        let (text, mark) = line
+            .split_once(MARK)
+            .map_or((line, None), |(text, mark)| (text.trim_end(), Some(mark)));
         code.push_str(text);
         code.push('\n');
         if let Some((kind, text)) = mark.map(|mark| mark.split_once(' ').expect("kind and text")) {
@@ -42,13 +51,13 @@ pub fn findings(code: &str) -> Vec<Finding> {
     std::fs::write(&file, code).expect("code");
     std::fs::write(&list, format!("{}\thandler.ts", file.display())).expect("list");
     let output = Command::new(Path::new(env!("CARGO_BIN_EXE_nitpicker-engine")))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "no-send-without-return", "--files"])
+        .args(["typescript-lint", "--rules", "no-send-without-return", "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&root);
     assert!(output.status.success());
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows = crate::lint_rows::rows(&output.stdout);
     let number = |row: &[serde_json::Value], cell: usize| row[cell].as_u64().expect("number");
     let mut found: Vec<Finding> = rows
         .iter()
@@ -64,7 +73,9 @@ pub fn findings(code: &str) -> Vec<Finding> {
 /// Compares the lines and messages of the findings of a case with its marks.
 pub fn holds(cases: &str, name: &str) {
     let (code, expected) = read(cases, name);
-    let found = findings(&code).into_iter().map(|(line, _, _, _, message)| (line, message));
+    let found = findings(&code)
+        .into_iter()
+        .map(|(line, _, _, _, message)| (line, message));
     let found: Vec<(u64, String)> = found.collect();
     assert_eq!(found, expected, "found on the left, wanted on the right");
 }

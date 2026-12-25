@@ -10,7 +10,9 @@ use crate::java::types::scope::{FileScope, Resolver};
 const CALLS: usize = 400;
 
 fn source() -> String {
-    let calls: String = (0..CALLS).map(|at| format!("    if (ready) {{ list.add(\"{at}\"); }}\n")).collect();
+    let calls: String = (0..CALLS)
+        .map(|at| format!("    if (ready) {{ list.add(\"{at}\"); }}\n"))
+        .collect();
     format!("class Shop {{\n  java.util.List<String> list;\n  boolean ready;\n  void fill() {{\n{calls}  }}\n}}\n")
 }
 
@@ -37,9 +39,17 @@ fn with_machine<T>(text: &str, ask: impl FnOnce(&Machine) -> T) -> T {
 }
 
 fn nodes(machine: &Machine, query: &Expr) -> Vec<u32> {
-    let focus = Focus { item: Some(&Item::Node(0)), position: 1, size: 1 };
+    let focus = Focus {
+        item: Some(&Item::Node(0)),
+        position: 1,
+        size: 1,
+    };
     let found = machine.eval(query, &focus, &mut Vec::new());
-    found.items().iter().filter_map(|item| if let Item::Node(id) = item { Some(*id) } else { None }).collect()
+    found
+        .items()
+        .iter()
+        .filter_map(|item| if let Item::Node(id) = item { Some(*id) } else { None })
+        .collect()
 }
 
 fn parsed(query: &str) -> Expr {
@@ -88,11 +98,19 @@ fn a_known_pattern_signature_and_type_are_looked_up_without_a_copy() {
     let plain = asked("//VariableAccess[starts-with(@Name, 'b')]").1.count;
     for asks in ["matches(@Name, '^b')", "pmd-java:typeIs('java.lang.Runnable')"] {
         let made = asked(&format!("//VariableAccess[{asks}]")).1.count;
-        assert!(made < plain + CALLS / 4, "{made} allocations with {asks}, {plain} without");
+        assert!(
+            made < plain + CALLS / 4,
+            "{made} allocations with {asks}, {plain} without"
+        );
     }
     let called = asked("//MethodCall[starts-with(@MethodName, 'b')]").1.count;
-    let signed = asked("//MethodCall[pmd-java:matchesSig('java.lang.Runnable#run()')]").1.count;
-    assert!(signed < called + CALLS / 4, "{signed} allocations with a signature, {called} without");
+    let signed = asked("//MethodCall[pmd-java:matchesSig('java.lang.Runnable#run()')]")
+        .1
+        .count;
+    assert!(
+        signed < called + CALLS / 4,
+        "{signed} allocations with a signature, {called} without"
+    );
 }
 
 #[test]
@@ -101,27 +119,63 @@ fn a_predicate_that_asks_for_a_place_is_judged_with_the_whole_step() {
         Expr::Step(_, _, predicates) => predicates.one_by_one,
         other => panic!("{other:?}"),
     };
-    for predicate in ["1", "last()", "position() = 2", "not(position() = 1)", "@A = last()", "count(B)", "if (@A) then 1 else 2"] {
+    for predicate in [
+        "1",
+        "last()",
+        "position() = 2",
+        "not(position() = 1)",
+        "@Image = last()",
+        "count(B)",
+        "if (@Image) then 1 else 2",
+    ] {
         assert!(!alone(predicate), "{predicate}");
     }
-    for predicate in ["@A = 'x'", "B", "not(B[1])", "@A = 'x' and C", "@A is @B", "some $a in B satisfies $a/@C"] {
+    for predicate in [
+        "@Image = 'x'",
+        "B",
+        "not(B[1])",
+        "@Image = 'x' and C",
+        "@Image is @Name",
+        "some $a in B satisfies $a/@Image",
+    ] {
         assert!(alone(predicate), "{predicate}");
     }
 }
 
 #[test]
 fn both_ways_find_the_same_nodes() {
-    let text = "class A { int a; int b; void m() { if (a > 1) { a = b; } else { b = a; } int c = a; } class B { int a; } }";
+    let text =
+        "class A { int a; int b; void m() { if (a > 1) { a = b; } else { b = a; } int c = a; } class B { int a; } }";
     let axes = [
-        "self", "child", "descendant", "descendant-or-self", "parent", "ancestor", "ancestor-or-self", "following-sibling",
-        "preceding-sibling", "following", "preceding",
+        "self",
+        "child",
+        "descendant",
+        "descendant-or-self",
+        "parent",
+        "ancestor",
+        "ancestor-or-self",
+        "following-sibling",
+        "preceding-sibling",
+        "following",
+        "preceding",
     ];
     with_machine(text, |machine| {
         let mut some = 0;
         for axis in axes {
             for test in ["*", "node()", "VariableAccess", "Block", "ClassBody", "text()"] {
-                for predicate in ["", "[@Name = 'a']", "[*]", "[ancestor::Block]", "[@Name != 'a'][not(*)]", "[1]", "[last()]"] {
-                    for query in [format!("//*/{axis}::{test}{predicate}"), format!("//*[{axis}::{test}{predicate}]")] {
+                for predicate in [
+                    "",
+                    "[@Image = 'a']",
+                    "[*]",
+                    "[ancestor::Block]",
+                    "[@Image != 'a'][not(*)]",
+                    "[1]",
+                    "[last()]",
+                ] {
+                    for query in [
+                        format!("//*/{axis}::{test}{predicate}"),
+                        format!("//*[{axis}::{test}{predicate}]"),
+                    ] {
                         let query = parsed(&query);
                         let quick = nodes(machine, &query);
                         machine.seen.replace(Some(Seen::default()));

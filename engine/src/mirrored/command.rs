@@ -80,10 +80,7 @@ impl Project<'_> {
             .cloned()
             .zip(arguments.iter().cloned())
             .collect();
-        returned
-            .substituted(&bound)
-            .same(expected)
-            .then(|| method.name.clone())
+        returned.substituted(&bound).same(expected).then(|| method.name.clone())
     }
 }
 
@@ -107,8 +104,7 @@ fn findings(root: &Path, listed: &[String]) -> Vec<Value> {
         let tests = java::tests(&String::from_utf8_lossy(&bytes));
         let mut reported = std::collections::HashSet::new();
         for assertion in &tests.assertions {
-            let Some(method) = project.mirrored(&assertion.expected, &assertion.actual, &tests)
-            else {
+            let Some(method) = project.mirrored(&assertion.expected, &assertion.actual, &tests) else {
                 continue;
             };
             if !reported.insert(assertion.line) {
@@ -139,10 +135,7 @@ pub fn run(rest: &[String]) {
     let root = arguments.required(root, "--root");
     let files = arguments.required(files, "--files");
     let root = std::path::absolute(&root).unwrap_or_else(|_| root.clone().into());
-    let listed: Vec<String> = args::lines(&files)
-        .iter()
-        .map(|line| line.trim().to_string())
-        .collect();
+    let listed: Vec<String> = args::lines(&files).iter().map(|line| line.trim().to_string()).collect();
     let mut report = report::header(PASS);
     report["findings"] = json!(findings(&root, &listed));
     args::emit(out.as_deref(), &report.to_string());

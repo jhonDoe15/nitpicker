@@ -24,7 +24,12 @@ pub fn single_character_assertion(elements: &mut Vec<Element>, behind: bool, ctx
         let fits = match (&elements[assertion_at], &elements[quantifier_at]) {
             (
                 assertion @ Element::Assertion { alternatives, .. },
-                Element::Quantifier { alternatives: inner, min, max, .. },
+                Element::Quantifier {
+                    alternatives: inner,
+                    min,
+                    max,
+                    ..
+                },
             ) => {
                 is_kind(assertion, behind)
                     && single_character(alternatives).is_some()
@@ -45,13 +50,22 @@ pub fn single_character_assertion(elements: &mut Vec<Element>, behind: bool, ctx
             };
             let assertion = elements[assertion_at].clone();
             let quantifier = elements[quantifier_at].clone();
-            let both = Concat { elements: directed(behind, vec![assertion.clone(), quantifier]), source: (0, 0) };
-            let alone = Concat { elements: vec![assertion], source: (0, 0) };
+            let both = Concat {
+                elements: directed(behind, vec![assertion.clone(), quantifier]),
+                source: (0, 0),
+            };
+            let alone = Concat {
+                elements: vec![assertion],
+                source: (0, 0),
+            };
             let mut alternatives = vec![both, alone];
             if lazy {
                 alternatives.reverse();
             }
-            elements[assertion_at] = Element::Alternation { alternatives, source: (0, 0) };
+            elements[assertion_at] = Element::Alternation {
+                alternatives,
+                source: (0, 0),
+            };
             elements.remove(quantifier_at);
         }
         index += step;
@@ -69,18 +83,33 @@ pub fn remove_rejected_branches(concat: &mut Concat, behind: bool, ctx: &mut Ctx
         let elements = &concat.elements;
         let at = position(elements.len(), index);
         index += step;
-        let Element::Assertion { alternatives, behind: kind, negate, .. } = &elements[at] else { continue };
+        let Element::Assertion {
+            alternatives,
+            behind: kind,
+            negate,
+            ..
+        } = &elements[at]
+        else {
+            continue;
+        };
         if *kind != behind || (*negate && single_character(alternatives).is_none()) {
             continue;
         }
-        let Some(parent) = next_parent(elements, index, step) else { continue };
+        let Some(parent) = next_parent(elements, index, step) else {
+            continue;
+        };
         let first = of_alternatives(alternatives, behind, ctx.max);
         if first.empty {
             continue;
         }
         let char = if *negate { first.char.negate() } else { first.char };
         let edge = *negate;
-        if let Element::Quantifier { alternatives: inner, min, max, .. } = &elements[parent]
+        if let Element::Quantifier {
+            alternatives: inner,
+            min,
+            max,
+            ..
+        } = &elements[parent]
             && *min == 0.0
             && *max >= 1.0
         {

@@ -31,10 +31,33 @@ mod slices;
 
 pub const RULE: &str = "IoCallInLoop";
 const BATCH: &[&str] = &[
-    "saveAll", "saveAllAndFlush", "deleteAll", "deleteAllById", "deleteAllInBatch", "deleteAllByIdInBatch",
-    "findAllById", "batchUpdate", "batchInsert", "batchStore", "insertMany", "bulkWrite", "bulkOps", "multiGet",
-    "multiSet", "batchGetItem", "batchWriteItem", "sendMessageBatch", "publishBatch", "executeBatch",
-    "executeLargeBatch", "executePipelined", "mget", "mset", "hmget", "hmset", "findAllByIdIn",
+    "saveAll",
+    "saveAllAndFlush",
+    "deleteAll",
+    "deleteAllById",
+    "deleteAllInBatch",
+    "deleteAllByIdInBatch",
+    "findAllById",
+    "batchUpdate",
+    "batchInsert",
+    "batchStore",
+    "insertMany",
+    "bulkWrite",
+    "bulkOps",
+    "multiGet",
+    "multiSet",
+    "batchGetItem",
+    "batchWriteItem",
+    "sendMessageBatch",
+    "publishBatch",
+    "executeBatch",
+    "executeLargeBatch",
+    "executePipelined",
+    "mget",
+    "mset",
+    "hmget",
+    "hmset",
+    "findAllByIdIn",
 ];
 const WRITE_BEHIND: &[&str] = &["EntityManager.persist()", "EntityManager.remove()"];
 const COLLECTIONS: &[&str] = &["java/util/Collection", "java/lang/Iterable", "java/util/Map"];
@@ -63,8 +86,19 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let (batching, memo) = (Batching::new(program), Memo::new(program));
     let (entered, outer, declared) = (HashMap::new(), HashMap::new(), HashMap::new());
     let (handled, quiet, partitioned) = (HashMap::new(), HashMap::new(), HashSet::new());
-    let mut rule =
-        LoopIo { program, batching, memo, summaries, report, entered, outer, declared, partitioned, handled, quiet };
+    let mut rule = LoopIo {
+        program,
+        batching,
+        memo,
+        summaries,
+        report,
+        entered,
+        outer,
+        declared,
+        partitioned,
+        handled,
+        quiet,
+    };
     for entry in program.entries() {
         walker.walk(&entry, Ctx::NONE, &mut rule);
     }
@@ -82,7 +116,8 @@ impl Visitor for LoopIo<'_> {
             }
             return;
         }
-        if ctx.element && !self.chunked(flow, index, call) && !self.stepped(flow, index) {
+        let batched = || self.chunked(flow, index, call) || self.stepped(flow, index) || self.paged_walk(flow, index);
+        if ctx.element && !batched() {
             self.check(flow, index, call, ctx);
         } else if ctx.later {
             if let Some(direct) = runs::direct(self.program, &call.owner, &call.name, &call.desc) {
@@ -92,7 +127,9 @@ impl Visitor for LoopIo<'_> {
     }
 
     fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
-        let chunk = descriptor::arguments(&target.desc).iter().any(|kind| self.collection(kind));
+        let chunk = descriptor::arguments(&target.desc)
+            .iter()
+            .any(|kind| self.collection(kind));
         let quiet = self.memo.guarded(flow, index) || self.memo.keyed(flow, index) || self.only_handled(flow, index);
         if ctx.element && !chunk && !quiet {
             self.check(flow, index, target, ctx);
@@ -106,7 +143,12 @@ impl Visitor for LoopIo<'_> {
             return true;
         }
         let per_item = |found: &&Loop| !found.paging && !found.fixed && !found.polling;
-        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.repeats(at));
+        let looped = self
+            .program
+            .loops(flow)
+            .iter()
+            .filter(per_item)
+            .any(|found| found.repeats(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
         let parts = self.over_parts(flow, lambda);
         for body in &lambda.bodies {
@@ -114,7 +156,11 @@ impl Visitor for LoopIo<'_> {
             let all = descriptor::argument_count(&body.def().desc);
             let receiver = usize::from(body.def().access & ACC_STATIC == 0);
             let anonymous = self.program.anonymous(body.owner_name());
-            let declared = if anonymous { all } else { (all + receiver).saturating_sub(lambda.captured) };
+            let declared = if anonymous {
+                all
+            } else {
+                (all + receiver).saturating_sub(lambda.captured)
+            };
             self.declared.insert(body.id, declared);
             if parts {
                 self.partitioned.insert(body.id);
@@ -132,13 +178,26 @@ impl LoopIo<'_> {
     /// Whether the lambda is run over the parts of a known partition.
     fn over_parts(&self, flow: &MethodFlow, lambda: &Use) -> bool {
         let steps = ["forEach", "forEachOrdered", "map", "flatMap"];
-        lambda.consumer.filter(|at| flow.analyzed() && flow.calls_one_of(*at, &steps)).is_some_and(|at| {
-            slices::partitions::partitioned(flow, &Origins::new(flow), flow.receiver(at))
-        })
+        lambda
+            .consumer
+            .filter(|at| flow.analyzed() && flow.calls_one_of(*at, &steps))
+            .is_some_and(|at| slices::partitions::partitioned(flow, &Origins::new(flow), flow.receiver(at)))
+    }
+
+    /// Whether the one loop around the call walks counted pages and the call asks for the page.
+    fn paged_walk(&self, flow: &MethodFlow, index: usize) -> bool {
+        let origins = Origins::new(flow);
+        flow.analyzed()
+            && self
+                .repeat(flow, &origins, index)
+                .is_some_and(|repeat| repeat.walks_pages(index))
     }
 
     fn only_handled(&mut self, flow: &MethodFlow, index: usize) -> bool {
-        let handled = self.handled.entry(flow.id).or_insert_with(|| Rc::new(handled_only(flow)));
+        let handled = self
+            .handled
+            .entry(flow.id)
+            .or_insert_with(|| Rc::new(handled_only(flow)));
         handled.get(index).copied().unwrap_or(false)
     }
 
@@ -148,13 +207,24 @@ impl LoopIo<'_> {
             return;
         }
         let direct = runs::direct(self.program, owner, name, desc);
-        let call = || Call { flow: flow.clone(), index, target: target.clone() };
-        let helper = if direct.is_none() { self.summaries.reached(self.program, &call()) } else { Default::default() };
+        let call = || Call {
+            flow: flow.clone(),
+            index,
+            target: target.clone(),
+        };
+        let helper = if direct.is_none() {
+            self.summaries.reached(self.program, &call())
+        } else {
+            Default::default()
+        };
         let reached = [DATABASE, REMOTE].into_iter().find(|kind| helper.contains(kind));
         let form = if ctx.concurrent { "concurrent" } else { "loop" };
         let Some(kind) = direct.or(reached) else {
             let key = program::key(owner, name, desc);
-            let known = self.quiet.entry(key).or_insert_with(|| plain::plain_body(self.program, target));
+            let known = self
+                .quiet
+                .entry(key)
+                .or_insert_with(|| plain::plain_body(self.program, target));
             if let Some(open) = known {
                 self.report.cover_quiet(RULE, flow, index, form, open);
             }
@@ -165,10 +235,14 @@ impl LoopIo<'_> {
             path.extend(helper.get(kind).into_iter().flat_map(|rest| rest.iter().cloned()));
         }
         let last = path.last().cloned().unwrap_or_default();
-        let last_name = last.get(last.find('.').map_or(0, |dot| dot + 1)..last.find('(').unwrap_or(0)).unwrap_or("");
+        let last_name = last
+            .get(last.find('.').map_or(0, |dot| dot + 1)..last.find('(').unwrap_or(0))
+            .unwrap_or("");
         let batch = BATCH.contains(&name) || BATCH.contains(&last_name);
-        let stepped =
-            direct.is_some() && flow.call(index).is_some_and(|at| self.batching.flushed_in_steps(flow, index, at));
+        let stepped = direct.is_some()
+            && flow
+                .call(index)
+                .is_some_and(|at| self.batching.flushed_in_steps(flow, index, at));
         let write_behind = WRITE_BEHIND.contains(&last.as_str());
         let exempt = kind == MESSAGE || batch || stepped || write_behind || (ctx.concurrent && kind != DATABASE);
         if direct.is_some() {
@@ -222,8 +296,11 @@ impl LoopIo<'_> {
                 break;
             }
             let receivers = origins.identity(flow.receiver(current)).terminals;
-            let Some(previous) =
-                receivers.items().iter().rev().find(|terminal| flow.call(**terminal as usize).is_some())
+            let Some(previous) = receivers
+                .items()
+                .iter()
+                .rev()
+                .find(|terminal| flow.call(**terminal as usize).is_some())
             else {
                 break;
             };
@@ -264,7 +341,10 @@ impl LoopIo<'_> {
             Some(Operand::Var(var)) => flow.is(next, ISTORE) && u32::from(*var) == slot,
             _ => false,
         };
-        self.program.loops(flow).iter().any(|found| found.contains(call) && (found.start..=found.end).any(changes))
+        self.program
+            .loops(flow)
+            .iter()
+            .any(|found| found.contains(call) && (found.start..=found.end).any(changes))
     }
 
     /// Whether a type descriptor is an array or a collection.
@@ -273,4 +353,3 @@ impl LoopIo<'_> {
         kind.starts_with('[') || class.is_some_and(|name| self.program.index.is_subtype_of_any(name, COLLECTIONS))
     }
 }
-

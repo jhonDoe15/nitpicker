@@ -23,7 +23,13 @@ pub(super) struct StackMap {
 impl StackMap {
     /// The attribute body at `at` with `length` bytes.
     pub fn new(at: usize, length: usize, compressed: bool) -> StackMap {
-        StackMap { at: at + 2, end: at + length, compressed, offset: -1, kind: 0 }
+        StackMap {
+            at: at + 2,
+            end: at + length,
+            compressed,
+            offset: -1,
+            kind: 0,
+        }
     }
 
     /// The type of the frame node ASM adds for the frame read last (frames are not expanded).

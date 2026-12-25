@@ -6,8 +6,21 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 const IDENTITY: &[&str] = &["equals", "hashCode", "toString", "compareTo"];
-const QUIET: &[&str] = &["Nullable", "NotNull", "NonNull", "Nonnull", "SuppressWarnings", "Deprecated", "SafeVarargs"];
-const HOLDERS: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
+const QUIET: &[&str] = &[
+    "Nullable",
+    "NotNull",
+    "NonNull",
+    "Nonnull",
+    "SuppressWarnings",
+    "Deprecated",
+    "SafeVarargs",
+];
+const HOLDERS: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+];
 
 struct File<'t> {
     text: &'t str,
@@ -59,9 +72,16 @@ impl<'t> File<'t> {
             Visibility::Package
         };
         let test = test_file(self.name);
-        let throws = named_children(method).into_iter().find(|child| child.kind() == "throws");
+        let throws = named_children(method)
+            .into_iter()
+            .find(|child| child.kind() == "throws");
         let generics = method.child_by_field_name("type_parameters");
-        let extra = [generics, throws].into_iter().flatten().map(|part| self.of(part)).collect::<Vec<_>>().join(" ");
+        let extra = [generics, throws]
+            .into_iter()
+            .flatten()
+            .map(|part| self.of(part))
+            .collect::<Vec<_>>()
+            .join(" ");
         let traits = Traits {
             test,
             generated: self.text.contains("@Generated") || self.name.contains("/generated"),
@@ -72,8 +92,21 @@ impl<'t> File<'t> {
             ..Traits::default()
         };
         let line = method.start_position().row as u32 + 1;
-        let owner = if package.is_empty() { owner } else { format!("{package}.{owner}") };
-        Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner: Some(owner), traits, extra })
+        let owner = if package.is_empty() {
+            owner
+        } else {
+            format!("{package}.{owner}")
+        };
+        Some(Declared {
+            unit,
+            line,
+            name,
+            visibility,
+            exported_as: Vec::new(),
+            owner: Some(owner),
+            traits,
+            extra,
+        })
     }
 }
 
@@ -84,7 +117,9 @@ fn test_file(name: &str) -> bool {
 pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
     let units = crate::java::reuse::parse_units(text, name)?;
     let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&tree_sitter_java::LANGUAGE.into()).map_err(|problem| problem.to_string())?;
+    parser
+        .set_language(&tree_sitter_java::LANGUAGE.into())
+        .map_err(|problem| problem.to_string())?;
     let tree = parser.parse(text, None).ok_or("the parser gave no tree")?;
     if tree.root_node().has_error() {
         return Err("syntax error".to_string());
@@ -121,14 +156,22 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
         _ => {}
     });
     for declared in types {
-        let Some(simple) = declared.child_by_field_name("name").map(|found| file.of(found)) else { continue };
+        let Some(simple) = declared.child_by_field_name("name").map(|found| file.of(found)) else {
+            continue;
+        };
         let (owner, ..) = file.holder(declared);
         let path = [source.space.as_str(), owner.as_str(), simple];
-        let full = path.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(".");
+        let full = path
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(".");
         source.origins.insert(simple.to_string(), full);
     }
-    let starts: HashMap<u32, Node> =
-        methods.into_iter().map(|method| (method.start_position().row as u32 + 1, method)).collect();
+    let starts: HashMap<u32, Node> = methods
+        .into_iter()
+        .map(|method| (method.start_position().row as u32 + 1, method))
+        .collect();
     for unit in units {
         let found = unit.start.and_then(|start| starts.get(&start));
         match found.and_then(|method| file.declared(*method, unit.name.clone(), &source.space)) {
@@ -142,8 +185,16 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
 pub fn link(sources: &mut [Source]) {
     let mut types: HashMap<(String, String), String> = HashMap::new();
     for source in sources.iter() {
-        let simple = source.file.rsplit('/').next().unwrap_or_default().trim_end_matches(".java");
-        types.insert((source.space.clone(), simple.to_string()), format!("{}.{simple}", source.space));
+        let simple = source
+            .file
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches(".java");
+        types.insert(
+            (source.space.clone(), simple.to_string()),
+            format!("{}.{simple}", source.space),
+        );
     }
     for source in sources.iter_mut() {
         for ((space, simple), full) in &types {

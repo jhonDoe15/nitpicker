@@ -22,10 +22,14 @@ impl<'w> World<'w> {
 
     pub fn step_into(&self, value: Value<'w>, name: &str) -> Option<Value<'w>> {
         match value {
-            Value::Package { package, path } if path.is_empty() => {
-                Some(Value::Package { package, path: name.to_string() })
-            }
-            Value::Package { package, path } => Some(Value::Package { package, path: format!("{path}.{name}") }),
+            Value::Package { package, path } if path.is_empty() => Some(Value::Package {
+                package,
+                path: name.to_string(),
+            }),
+            Value::Package { package, path } => Some(Value::Package {
+                package,
+                path: format!("{path}.{name}"),
+            }),
             Value::Global(path) => Some(Value::Global(format!("{path}.{name}"))),
             Value::Parameter { parameter, mut path } => {
                 path.push(name.to_string());
@@ -62,21 +66,30 @@ impl<'w> World<'w> {
     }
 
     fn found_property(&self, object: At<'w>, name: &str) -> Option<At<'w>> {
-        let AstKind::ObjectExpression(it) = object.bare().kind() else { return None };
-        it.properties.iter().rev().filter(|_| self.step(1)).find_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(it) => {
-                it.key.is_specific_static_name(name).then(|| object.to(&it.value).bare())
-            }
-            ObjectPropertyKind::SpreadProperty(it) => match self.value(object.to(&it.argument)) {
-                Value::Code(spread) if spread != object => self.property(spread, name),
-                _ => None,
-            },
-        })
+        let AstKind::ObjectExpression(it) = object.bare().kind() else {
+            return None;
+        };
+        it.properties
+            .iter()
+            .rev()
+            .filter(|_| self.step(1))
+            .find_map(|property| match property {
+                ObjectPropertyKind::ObjectProperty(it) => it
+                    .key
+                    .is_specific_static_name(name)
+                    .then(|| object.to(&it.value).bare()),
+                ObjectPropertyKind::SpreadProperty(it) => match self.value(object.to(&it.argument)) {
+                    Value::Code(spread) if spread != object => self.property(spread, name),
+                    _ => None,
+                },
+            })
     }
 
     /// Whether every property of an object literal is written out where the engine sees it.
     pub fn is_shown(&self, object: At<'w>) -> bool {
-        let AstKind::ObjectExpression(it) = object.kind() else { return false };
+        let AstKind::ObjectExpression(it) = object.kind() else {
+            return false;
+        };
         if let Some(known) = self.shown.borrow().get(&object.key()) {
             return *known;
         }
@@ -117,25 +130,39 @@ impl<'w> World<'w> {
             ClassElement::PropertyDefinition(it) if it.key.static_name().is_some_and(|key| key == name) => {
                 match &it.value {
                     Some(value) => Some(self.value(class.to(value))),
-                    None => self.set_in_constructor(class, name).or(Some(Value::Code(class.to(&**it)))),
+                    None => self
+                        .set_in_constructor(class, name)
+                        .or(Some(Value::Code(class.to(&**it)))),
                 }
             }
             ClassElement::MethodDefinition(it) if it.kind.is_constructor() => {
-                let given = class.to(&*it.value).parameters().into_iter().find(|parameter| match parameter.kind() {
-                    AstKind::FormalParameter(it) => {
-                        (it.accessibility.is_some() || it.readonly)
-                            && it.pattern.get_binding_identifier().is_some_and(|given| given.name == name)
-                    }
-                    _ => false,
-                })?;
-                Some(Value::Parameter { parameter: given, path: Vec::new() })
+                let given = class
+                    .to(&*it.value)
+                    .parameters()
+                    .into_iter()
+                    .find(|parameter| match parameter.kind() {
+                        AstKind::FormalParameter(it) => {
+                            (it.accessibility.is_some() || it.readonly)
+                                && it
+                                    .pattern
+                                    .get_binding_identifier()
+                                    .is_some_and(|given| given.name == name)
+                        }
+                        _ => false,
+                    })?;
+                Some(Value::Parameter {
+                    parameter: given,
+                    path: Vec::new(),
+                })
             }
             _ => None,
         });
-        found.or_else(|| self.set_in_constructor(class, name)).or_else(|| match self.superclass(class)? {
-            Value::Code(above) if above != class => self.of_member(above, name),
-            _ => None,
-        })
+        found
+            .or_else(|| self.set_in_constructor(class, name))
+            .or_else(|| match self.superclass(class)? {
+                Value::Code(above) if above != class => self.of_member(above, name),
+                _ => None,
+            })
     }
 
     fn set_in_constructor(&self, class: At<'w>, name: &str) -> Option<Value<'w>> {
@@ -145,7 +172,9 @@ impl<'w> World<'w> {
             _ => None,
         })?;
         constructor.own().find_map(|inner| {
-            let AstKind::AssignmentExpression(it) = inner.kind() else { return None };
+            let AstKind::AssignmentExpression(it) = inner.kind() else {
+                return None;
+            };
             let (object, set) = inner.to(&it.left).member()?;
             (matches!(object.kind(), AstKind::ThisExpression(_)) && set == name)
                 .then(|| self.value(inner.to(&it.right)))

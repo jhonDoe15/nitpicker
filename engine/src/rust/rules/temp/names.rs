@@ -52,7 +52,10 @@ impl<'v, 'f> Names<'v, 'f> {
     pub fn new(view: &'v View<'f>) -> Names<'v, 'f> {
         let mut functions = HashMap::new();
         let mut twice = Vec::new();
-        for item in view.all().filter(|node| view.kind(*node) == "function_item" && free(view, *node)) {
+        for item in view
+            .all()
+            .filter(|node| view.kind(*node) == "function_item" && free(view, *node))
+        {
             let Some(name) = view.field(item, "name").map(|name| view.text(name)) else {
                 continue;
             };
@@ -70,10 +73,16 @@ impl<'v, 'f> Names<'v, 'f> {
         let lets = view
             .below(function)
             .filter(|node| view.kind(*node) == "let_declaration" && view.nodes[*node as usize].end <= before);
-        let named = lets.filter(|node| view.field(*node, "pattern").is_some_and(|pattern| view.text(pattern) == name));
-        let last = named
-            .last()
-            .filter(|node| !view.children(*node).iter().any(|child| view.kind(*child) == "mutable_specifier"));
+        let named = lets.filter(|node| {
+            view.field(*node, "pattern")
+                .is_some_and(|pattern| view.text(pattern) == name)
+        });
+        let last = named.last().filter(|node| {
+            !view
+                .children(*node)
+                .iter()
+                .any(|child| view.kind(*child) == "mutable_specifier")
+        });
         last.and_then(|node| view.field(node, "value"))
     }
 
@@ -103,7 +112,9 @@ impl<'v, 'f> Names<'v, 'f> {
                 }
             }
             "macro_invocation"
-                if view.field(node, "macro").is_some_and(|name| matches!(view.text(name), "env" | "concat")) =>
+                if view
+                    .field(node, "macro")
+                    .is_some_and(|name| matches!(view.text(name), "env" | "concat")) =>
             {
                 Some(view.text(node).to_string())
             }
@@ -122,18 +133,25 @@ impl<'v, 'f> Names<'v, 'f> {
         }
         let name = callee(view, call)?;
         let given = arguments(view, call);
-        let made = view.field(call, "function").map(|named| view.text(named)).filter(|path| MAKES.contains(path));
+        let made = view
+            .field(call, "function")
+            .map(|named| view.text(named))
+            .filter(|path| MAKES.contains(path));
         if let (Some(path), [only]) = (made, given.as_slice()) {
             return Some(format!("{path}({})", self.read(function, *only, bound, depth + 1)?));
         }
         if let Some(on) = receiver(view, call) {
             let on = self.read(function, on, bound, depth + 1)?;
-            let given: Option<Vec<String>> =
-                given.iter().map(|each| self.read(function, *each, bound, depth + 1)).collect();
+            let given: Option<Vec<String>> = given
+                .iter()
+                .map(|each| self.read(function, *each, bound, depth + 1))
+                .collect();
             let given = given?.join(",");
             return PURE.contains(&name).then(|| format!("{on}.{name}({given})"));
         }
-        let bare = view.field(call, "function").is_some_and(|named| view.kind(named) == "identifier");
+        let bare = view
+            .field(call, "function")
+            .is_some_and(|named| view.kind(named) == "identifier");
         let item = *self.functions.get(name).filter(|_| bare && given.is_empty())?;
         self.fixed_body(item, depth).map(|_| format!("{name}()"))
     }
@@ -143,7 +161,10 @@ impl<'v, 'f> Names<'v, 'f> {
         let view = self.view;
         let body = view.field(item, "body")?;
         let (last, before) = view.children(body).split_last()?;
-        if before.iter().any(|statement| view.kind(*statement) != "let_declaration") {
+        if before
+            .iter()
+            .any(|statement| view.kind(*statement) != "let_declaration")
+        {
             return None;
         }
         self.read(item, *last, &Bound::new(), depth + 1)
@@ -155,15 +176,30 @@ impl<'v, 'f> Names<'v, 'f> {
         if view.field(node, "macro").is_none_or(|name| view.text(name) != "format") {
             return None;
         }
-        let parts: Vec<u32> = view.below(node).filter(|inner| view.kind(*inner) == "string_literal").take(1).collect();
+        let parts: Vec<u32> = view
+            .below(node)
+            .filter(|inner| view.kind(*inner) == "string_literal")
+            .take(1)
+            .collect();
         let template = *parts.first()?;
         let holder = view.parent(template)?;
         let mut read = view.text(template).to_string();
-        for part in view.children(holder).iter().copied().skip_while(|child| *child != template).skip(1) {
+        for part in view
+            .children(holder)
+            .iter()
+            .copied()
+            .skip_while(|child| *child != template)
+            .skip(1)
+        {
             read.push('|');
             read.push_str(&self.read(function, part, bound, depth + 1)?);
         }
-        for name in view.text(template).split('{').skip(1).filter_map(|piece| piece.split(['}', ':']).next()) {
+        for name in view
+            .text(template)
+            .split('{')
+            .skip(1)
+            .filter_map(|piece| piece.split(['}', ':']).next())
+        {
             if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
                 continue;
             }

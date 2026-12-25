@@ -12,7 +12,12 @@ fn root() -> &'static Path {
 }
 
 fn classes(folder: &str) -> String {
-    root().join("tests/fixtures/effects/classes").join(folder).to_str().expect("text").to_string()
+    root()
+        .join("tests/fixtures/effects/classes")
+        .join(folder)
+        .to_str()
+        .expect("text")
+        .to_string()
 }
 
 fn work(name: &str) -> PathBuf {
@@ -23,7 +28,11 @@ fn work(name: &str) -> PathBuf {
 
 fn engine(arguments: &[&str]) -> String {
     let binary = env!("CARGO_BIN_EXE_nitpicker-engine");
-    let run = Command::new(binary).arg("effects").args(arguments).output().expect("engine runs");
+    let run = Command::new(binary)
+        .arg("effects")
+        .args(arguments)
+        .output()
+        .expect("engine runs");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     String::from_utf8(run.stderr).expect("text")
 }
@@ -35,19 +44,34 @@ fn expected(file: &str) -> String {
 fn assert_report(expected_file: &str, found: &Path) {
     let wanted: Value = serde_json::from_str(&expected(expected_file)).expect("json");
     let report: Value = serde_json::from_str(&std::fs::read_to_string(found).expect("report")).expect("json");
-    for member in ["classes", "skipped", "unreadableLibraries", "unresolved", "degraded", "covered", "violations"] {
+    for member in [
+        "classes",
+        "skipped",
+        "unreadableLibraries",
+        "unresolved",
+        "degraded",
+        "covered",
+        "violations",
+    ] {
         assert_eq!(wanted[member], report[member], "{expected_file}: {member}");
     }
 }
 
 fn assert_dump(expected_file: &str, found: &Path) {
     let (wanted, dump) = (expected(expected_file), std::fs::read_to_string(found).expect("dump"));
-    let different = wanted.lines().zip(dump.lines()).position(|(wanted, found)| wanted != found);
+    let different = wanted
+        .lines()
+        .zip(dump.lines())
+        .position(|(wanted, found)| wanted != found);
     if let Some(line) = different {
         let (java, engine) = (wanted.lines().nth(line).unwrap(), dump.lines().nth(line).unwrap());
         panic!("{expected_file} line {}:\n java:   {java}\n engine: {engine}", line + 1);
     }
-    assert_eq!(wanted.lines().count(), dump.lines().count(), "{expected_file}: number of lines");
+    assert_eq!(
+        wanted.lines().count(),
+        dump.lines().count(),
+        "{expected_file}: number of lines"
+    );
 }
 
 fn module_input() -> String {
@@ -62,10 +86,21 @@ fn module_input() -> String {
 #[test]
 fn a_module_with_a_dependency_equals_the_java_pass() {
     let folder = work("module");
-    let (input, output, dump) = (folder.join("input.txt"), folder.join("effects.json"), folder.join("dump.txt"));
+    let (input, output, dump) = (
+        folder.join("input.txt"),
+        folder.join("effects.json"),
+        folder.join("dump.txt"),
+    );
     std::fs::write(&input, module_input()).expect("input");
     let text = |path: &Path| path.to_str().unwrap().to_string();
-    engine(&["--input", &text(&input), "--output", &text(&output), "--dump", &text(&dump)]);
+    engine(&[
+        "--input",
+        &text(&input),
+        "--output",
+        &text(&output),
+        "--dump",
+        &text(&dump),
+    ]);
     assert_report("module.json", &output);
     assert_dump("module.dump", &dump);
 }
@@ -97,12 +132,24 @@ fn the_rows_keep_the_order_of_the_java_pass() {
     engine(&["--input", input.to_str().unwrap(), "--output", output.to_str().unwrap()]);
     let text = std::fs::read_to_string(&output).expect("report");
     let report: Value = serde_json::from_str(&text).expect("json");
-    let rows = report["covered"].as_array().into_iter().chain(report["violations"].as_array()).flatten();
+    let rows = report["covered"]
+        .as_array()
+        .into_iter()
+        .chain(report["violations"].as_array())
+        .flatten();
     let forms: Vec<&str> = rows.filter_map(|row| row["form"].as_str()).collect();
     for form in ["loop", "concurrent", "later", "reduce"] {
         assert!(forms.contains(&form), "no row of form {form}");
     }
-    let members = ["classes", "skipped", "unreadableLibraries", "unresolved", "degraded", "covered", "violations"];
+    let members = [
+        "classes",
+        "skipped",
+        "unreadableLibraries",
+        "unresolved",
+        "degraded",
+        "covered",
+        "violations",
+    ];
     let place = |member: &&str| text.find(&format!("\"{member}\":")).expect("member");
     let places: Vec<usize> = members.iter().map(place).collect();
     assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{places:?}");
@@ -122,8 +169,16 @@ fn every_data_rule_reports_one_fixture_and_leaves_its_twin_alone() {
         .map(|row| (row["rule"].as_str().unwrap_or(""), row["method"].as_str().unwrap_or("")))
         .collect();
     let cases = [
-        ("LazyRelationInLoop", "Customers.purchasesPerCustomer", "Customers.fetchedPurchases"),
-        ("GraphqlFieldPerParent", "Resolvers.purchases", "Resolvers.accountPurchases"),
+        (
+            "LazyRelationInLoop",
+            "Customers.purchasesPerCustomer",
+            "Customers.fetchedPurchases",
+        ),
+        (
+            "GraphqlFieldPerParent",
+            "Resolvers.purchases",
+            "Resolvers.accountPurchases",
+        ),
         ("ReactiveLookupPerElement", "Resolvers.lookups", "Resolvers.batched"),
         ("RowsChangedInMemory", "Customers.rename", "Customers.renameAndLog"),
         ("EntityLoadedForOneColumn", "Customers.emails", "Customers.labels"),
@@ -141,14 +196,40 @@ fn every_data_rule_reports_one_fixture_and_leaves_its_twin_alone() {
 #[test]
 fn methods_with_jsr_are_analysed_like_the_java_pass() {
     let folder = work("old");
-    let (input, output, dump) = (folder.join("input.txt"), folder.join("effects.json"), folder.join("dump.txt"));
+    let (input, output, dump) = (
+        folder.join("input.txt"),
+        folder.join("effects.json"),
+        folder.join("dump.txt"),
+    );
     let classes = root().join("tests/fixtures/bytecode/classes");
-    std::fs::write(&input, format!("main {}\nclasspath {}\n", classes.join("made").display(), classes.display()))
-        .expect("input");
+    std::fs::write(
+        &input,
+        format!(
+            "main {}\nclasspath {}\n",
+            classes.join("made").display(),
+            classes.display()
+        ),
+    )
+    .expect("input");
     let text = |path: &Path| path.to_str().unwrap().to_string();
-    engine(&["--input", &text(&input), "--output", &text(&output), "--dump", &text(&dump)]);
+    engine(&[
+        "--input",
+        &text(&input),
+        "--output",
+        &text(&output),
+        "--dump",
+        &text(&dump),
+    ]);
     let facts = std::fs::read_to_string(&dump).expect("dump");
-    assert!(facts.lines().any(|line| line.contains("cleanup(I)I") && line.ends_with("analyzed=1")), "{facts}");
+    assert!(
+        facts
+            .lines()
+            .any(|line| line.contains("cleanup(I)I") && line.ends_with("analyzed=1")),
+        "{facts}"
+    );
     let report = std::fs::read_to_string(&output).expect("report");
-    assert!(report.contains(r#""detail":"Subroutines.load|Items.findById()""#), "{report}");
+    assert!(
+        report.contains(r#""detail":"Subroutines.load|Items.findById()""#),
+        "{report}"
+    );
 }

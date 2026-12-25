@@ -54,7 +54,11 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         flags: flags | if is_static { flag::STATIC } else { 0 },
         throws: Vec::new(),
         names: Vec::new(),
-        detail: Detail { access, generated: true, ..Detail::default() },
+        detail: Detail {
+            access,
+            generated: true,
+            ..Detail::default()
+        },
         contract: String::new(),
         starts: false,
     }
@@ -62,18 +66,26 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
 
 fn capitalized(name: &str) -> String {
     let mut letters = name.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 fn decapitalized(name: &str) -> String {
     let mut letters = name.chars();
-    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
+    letters
+        .next()
+        .map(|first| first.to_lowercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 /// The access bits an `AccessLevel` argument asks for, `None` for `NONE`.
 fn level(arguments: &str) -> Option<u16> {
     let named = |level: &str| {
-        arguments.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == level)
+        arguments
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| word == level)
     };
     match () {
         _ if named("NONE") => None,
@@ -86,21 +98,39 @@ fn level(arguments: &str) -> Option<u16> {
 
 /// The values of `key = ...` in annotation arguments: one string or a braced list of strings.
 fn strings(arguments: &str, key: &str) -> Vec<String> {
-    let Some(at) = arguments.find(key) else { return Vec::new() };
+    let Some(at) = arguments.find(key) else {
+        return Vec::new();
+    };
     let rest = arguments[at + key.len()..].trim_start();
-    let Some(rest) = rest.strip_prefix('=') else { return Vec::new() };
+    let Some(rest) = rest.strip_prefix('=') else {
+        return Vec::new();
+    };
     let rest = rest.trim_start();
-    let end = if rest.starts_with('{') { rest.find('}') } else { rest.find(|c| c == ',' || c == ')') };
+    let end = if rest.starts_with('{') {
+        rest.find('}')
+    } else {
+        rest.find(|c| c == ',' || c == ')')
+    };
     let value = &rest[..end.unwrap_or(rest.len())];
     value.split('"').skip(1).step_by(2).map(str::to_string).collect()
 }
 
 fn naming(arguments: &str) -> Naming {
     let set = |key: &str| {
-        arguments.find(key).is_some_and(|at| arguments[at + key.len()..].trim_start().trim_start_matches('=').trim_start().starts_with("true"))
+        arguments.find(key).is_some_and(|at| {
+            arguments[at + key.len()..]
+                .trim_start()
+                .trim_start_matches('=')
+                .trim_start()
+                .starts_with("true")
+        })
     };
     let fluent = set("fluent");
-    Naming { fluent, chain: fluent || set("chain"), prefixes: strings(arguments, "prefix") }
+    Naming {
+        fluent,
+        chain: fluent || set("chain"),
+        prefixes: strings(arguments, "prefix"),
+    }
 }
 
 /// The property of a field after a prefix comes off, or `None` when prefixes are listed and none fits.
@@ -123,9 +153,14 @@ fn names(field: &str, boolean: bool, naming: &Naming) -> Option<(String, String)
         let name = decapitalized(base);
         return Some((name.clone(), name));
     }
-    let rest = base.strip_prefix("is").filter(|rest| boolean && rest.chars().next().is_some_and(char::is_uppercase));
+    let rest = base
+        .strip_prefix("is")
+        .filter(|rest| boolean && rest.chars().next().is_some_and(char::is_uppercase));
     let property = rest.map_or_else(|| capitalized(base), str::to_string);
-    Some((format!("{}{property}", if boolean { "is" } else { "get" }), format!("set{property}")))
+    Some((
+        format!("{}{property}", if boolean { "is" } else { "get" }),
+        format!("set{property}"),
+    ))
 }
 
 impl Resolver<'_> {
@@ -137,7 +172,11 @@ impl Resolver<'_> {
         written == name
             && match self.scope.single.get(name) {
                 Some(imported) => full.contains(imported),
-                None => self.scope.on_demand.iter().any(|package| package == "lombok" || package == "lombok.experimental"),
+                None => self
+                    .scope
+                    .on_demand
+                    .iter()
+                    .any(|package| package == "lombok" || package == "lombok.experimental"),
             }
     }
 
@@ -149,9 +188,17 @@ impl Resolver<'_> {
     fn asked(&self, declaration: Node) -> Asked {
         let mut asked = Asked::default();
         let annotations = modifiers(declaration).map(children).unwrap_or_default();
-        for annotation in annotations.into_iter().filter(|child| matches!(child.kind(), "marker_annotation" | "annotation")) {
-            let Some(name) = annotation.field("name").map(|name| self.file.text_of(name)) else { continue };
-            let arguments = annotation.field("arguments").map(|arguments| self.file.text_of(arguments)).unwrap_or_default();
+        for annotation in annotations
+            .into_iter()
+            .filter(|child| matches!(child.kind(), "marker_annotation" | "annotation"))
+        {
+            let Some(name) = annotation.field("name").map(|name| self.file.text_of(name)) else {
+                continue;
+            };
+            let arguments = annotation
+                .field("arguments")
+                .map(|arguments| self.file.text_of(arguments))
+                .unwrap_or_default();
             match () {
                 _ if self.lombok_name(name, "Getter") => asked.getter = Some(level(arguments)),
                 _ if self.lombok_name(name, "Setter") => asked.setter = Some(level(arguments)),
@@ -168,7 +215,11 @@ impl Resolver<'_> {
     /// Adds the `log` field PMD gives every class annotated with `@lombok.extern.slf4j.Slf4j`, Lombok on the class path
     /// or not.
     pub fn slf4j_field(&self, declaration: Node, info: &mut ClassInfo) {
-        if !self.annotation_names(declaration).iter().any(|name| name == "lombok.extern.slf4j.Slf4j") {
+        if !self
+            .annotation_names(declaration)
+            .iter()
+            .any(|name| name == "lombok.extern.slf4j.Slf4j")
+        {
             return;
         }
         let logger = Type::class("org.slf4j.Logger");
@@ -200,52 +251,106 @@ impl Resolver<'_> {
         let class = self.asked(declaration);
         let Some(body) = declaration.field("body") else { return };
         let mut members = children(body);
-        members.extend(members.clone().into_iter().filter(|child| child.kind() == "enum_body_declarations").flat_map(children));
+        members.extend(
+            members
+                .clone()
+                .into_iter()
+                .filter(|child| child.kind() == "enum_body_declarations")
+                .flat_map(children),
+        );
         let public = Some(Some(1)).filter(|_| class.data || class.value);
         let chained = Type::class(&info.name);
-        for member in members.into_iter().filter(|member| member.kind() == "field_declaration") {
+        for member in members
+            .into_iter()
+            .filter(|member| member.kind() == "field_declaration")
+        {
             let own = self.asked(member);
             let is_static = has_modifier(member, "static");
             let fixed = has_modifier(member, "final") || class.value;
             let inherited = |asked: Option<Option<u16>>| if is_static { None } else { asked.or(public) };
             let getter = own.getter.or(inherited(class.getter)).flatten();
-            let setter = if fixed { None } else { own.setter.or(inherited(class.setter.or(public.filter(|_| class.data)))).flatten() };
+            let setter = if fixed {
+                None
+            } else {
+                own.setter
+                    .or(inherited(class.setter.or(public.filter(|_| class.data))))
+                    .flatten()
+            };
             let naming = own.naming.or(class.naming.clone()).unwrap_or_default();
             let statics = if is_static { 8 } else { 0 };
             for declarator in declarators(member) {
-                let Some(name) = declarator.field("name").map(|name| self.file.text_of(name)) else { continue };
-                let Some(field) = info.fields.iter().find(|field| field.name == name).cloned() else { continue };
+                let Some(name) = declarator.field("name").map(|name| self.file.text_of(name)) else {
+                    continue;
+                };
+                let Some(field) = info.fields.iter().find(|field| field.name == name).cloned() else {
+                    continue;
+                };
                 let boolean = field.kind == Type::Primitive("boolean");
-                let Some((read, write)) = names(name, boolean, &naming) else { continue };
+                let Some((read, write)) = names(name, boolean, &naming) else {
+                    continue;
+                };
                 let written = |method: &str, count: usize| {
                     info.methods.iter().any(|known| {
                         known.name.eq_ignore_ascii_case(method) && (known.parameters.len() == count || known.varargs)
                     })
                 };
-                let other = boolean.then(|| format!("get{}", &read[2..])).filter(|_| !naming.fluent && read.starts_with("is"));
-                let add_getter = getter.filter(|_| !written(&read, 0) && !other.as_ref().is_some_and(|other| written(other, 0)));
+                let other = boolean
+                    .then(|| format!("get{}", &read[2..]))
+                    .filter(|_| !naming.fluent && read.starts_with("is"));
+                let add_getter =
+                    getter.filter(|_| !written(&read, 0) && !other.as_ref().is_some_and(|other| written(other, 0)));
                 let add_setter = setter.filter(|_| !written(&write, 1));
                 if let Some(access) = add_getter {
-                    info.methods.push(accessor(&read, Vec::new(), field.kind.clone(), field.generic.clone(), access | statics));
+                    info.methods.push(accessor(
+                        &read,
+                        Vec::new(),
+                        field.kind.clone(),
+                        field.generic.clone(),
+                        access | statics,
+                    ));
                 }
                 if let Some(access) = add_setter {
-                    let returns = if naming.chain && !is_static { chained.clone() } else { Type::Primitive("void") };
-                    let mut method = accessor(&write, vec![field.kind.clone()], returns.clone(), returns, access | statics);
+                    let returns = if naming.chain && !is_static {
+                        chained.clone()
+                    } else {
+                        Type::Primitive("void")
+                    };
+                    let mut method = accessor(
+                        &write,
+                        vec![field.kind.clone()],
+                        returns.clone(),
+                        returns,
+                        access | statics,
+                    );
                     method.generic_parameters = vec![field.generic.clone()];
                     method.names = vec![name.to_string()];
                     info.methods.push(method);
                 }
             }
         }
-        let declared = |name: &str, count: usize| info.methods.iter().any(|known| !known.is_static && known.name == name && known.parameters.len() == count);
+        let declared = |name: &str, count: usize| {
+            info.methods
+                .iter()
+                .any(|known| !known.is_static && known.name == name && known.parameters.len() == count)
+        };
         if (class.data || class.value || class.equals) && !declared("equals", 1) && !declared("hashCode", 0) {
             let object = Type::class(super::model::OBJECT);
             let boolean = Type::Primitive("boolean");
-            info.methods.push(accessor("equals", vec![object], boolean.clone(), boolean, 1));
-            info.methods.push(accessor("hashCode", Vec::new(), Type::Primitive("int"), Type::Primitive("int"), 1));
+            info.methods
+                .push(accessor("equals", vec![object], boolean.clone(), boolean, 1));
+            info.methods.push(accessor(
+                "hashCode",
+                Vec::new(),
+                Type::Primitive("int"),
+                Type::Primitive("int"),
+                1,
+            ));
         }
         let own = Type::class(&info.name);
-        info.setter_like |= info.methods.iter().any(|method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own);
+        info.setter_like |= info
+            .methods
+            .iter()
+            .any(|method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own);
     }
 }
 
@@ -253,6 +358,10 @@ const DEEP_ANNOTATION_COPIES: [u32; 3] = [1, 18, 38];
 
 /// Whether a Lombok version copies annotations onto what it writes sharing their names and arguments: before 1.18.38.
 pub fn shares_annotations(version: &str) -> bool {
-    let parts: Vec<u32> = version.split(['.', '-']).take(3).map(|part| part.parse().unwrap_or(0)).collect();
+    let parts: Vec<u32> = version
+        .split(['.', '-'])
+        .take(3)
+        .map(|part| part.parse().unwrap_or(0))
+        .collect();
     parts.as_slice() < DEEP_ANNOTATION_COPIES.as_slice()
 }

@@ -12,7 +12,9 @@ pub fn role_value(attributes: &[Node]) -> Result<V, Unsure> {
 
 /// `getExplicitRole`: the `role` prop, lower case, when it names a role.
 pub fn explicit_role(attributes: &[Node]) -> Result<Option<String>, Unsure> {
-    let Some(role) = role_value(attributes)?.as_str().map(str::to_lowercase) else { return Ok(None) };
+    let Some(role) = role_value(attributes)?.as_str().map(str::to_lowercase) else {
+        return Ok(None);
+    };
     Ok(tables().role(&role).map(|_| role))
 }
 
@@ -24,14 +26,20 @@ fn type_value(attributes: &[Node], name: &str) -> Result<Option<V>, Unsure> {
 }
 
 fn upper_type(attributes: &[Node]) -> Result<Option<String>, Unsure> {
-    Ok(type_value(attributes, "type")?.map(|value| match value.truthy().then_some(value) {
-        Some(V::Str(text)) => text.to_uppercase(),
-        _ => String::new(),
-    }))
+    Ok(
+        type_value(attributes, "type")?.map(|value| match value.truthy().then_some(value) {
+            Some(V::Str(text)) => text.to_uppercase(),
+            _ => String::new(),
+        }),
+    )
 }
 
 fn has_href(attributes: &[Node]) -> Result<&'static str, Unsure> {
-    Ok(if get_prop(attributes, "href")?.is_some() { "link" } else { "" })
+    Ok(if get_prop(attributes, "href")?.is_some() {
+        "link"
+    } else {
+        ""
+    })
 }
 
 fn image(attributes: &[Node]) -> Result<&'static str, Unsure> {
@@ -79,7 +87,11 @@ fn select(attributes: &[Node]) -> Result<&'static str, Unsure> {
         return Ok("listbox");
     }
     let size = type_value(attributes, "size")?.unwrap_or(V::Undefined);
-    Ok(if less_than(&V::Num(1.0), &size) == Some(true) { "listbox" } else { "combobox" })
+    Ok(if less_than(&V::Num(1.0), &size) == Some(true) {
+        "listbox"
+    } else {
+        "combobox"
+    })
 }
 
 /// The implicit role `implicitRoles/<type>.js` gives, before it is checked against the roles.
@@ -127,7 +139,10 @@ pub fn implicit_role(element: &str, attributes: &[Node]) -> Result<Option<String
 /// The roles a `role` value names: its space-separated words, lower case, that are roles.
 fn named_roles(value: &V) -> Vec<String> {
     let text = value.string().to_lowercase();
-    text.split(' ').filter(|name| tables().role(name).is_some()).map(str::to_string).collect()
+    text.split(' ')
+        .filter(|name| tables().role(name).is_some())
+        .map(str::to_string)
+        .collect()
 }
 
 /// `isInteractiveRole`: the first role the prop names descends from `widget`, or is `toolbar`.
@@ -137,7 +152,10 @@ pub fn is_interactive_role(attributes: &[Node]) -> Result<bool, Unsure> {
         return Ok(false);
     }
     Ok(named_roles(&value).first().is_some_and(|first| {
-        first == "toolbar" || tables().role(first).is_some_and(|role| !role.is_abstract && role.widget)
+        first == "toolbar"
+            || tables()
+                .role(first)
+                .is_some_and(|role| !role.is_abstract && role.widget)
     }))
 }
 
@@ -147,7 +165,11 @@ pub fn is_non_interactive_role(element: &str, attributes: &[Node]) -> Result<boo
         return Ok(false);
     }
     let value = role_value(attributes)?;
-    Ok(named_roles(&value).first().is_some_and(|first| tables().role(first).is_some_and(|role| !role.is_abstract && !role.widget)))
+    Ok(named_roles(&value).first().is_some_and(|first| {
+        tables()
+            .role(first)
+            .is_some_and(|role| !role.is_abstract && !role.widget)
+    }))
 }
 
 /// `isAbstractRole`, for a DOM element.

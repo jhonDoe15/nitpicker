@@ -52,11 +52,21 @@ pub fn found(command_name: &str, field: &str, files: &[(&str, &str)]) -> Vec<(St
     std::fs::remove_dir_all(&work).expect("clean up");
     let text = |value: &Value| value.as_str().expect("text").to_string();
     let rows = answer["loaded"].as_array().expect("rows").iter();
-    rows.map(|row| (text(&row["by"]), row[field].as_array().expect("files").iter().map(text).collect())).collect()
+    rows.map(|row| {
+        (
+            text(&row["by"]),
+            row[field].as_array().expect("files").iter().map(text).collect(),
+        )
+    })
+    .collect()
 }
 
 pub fn by_main(files: &[(&str, &str)]) -> Vec<String> {
-    loaded(files).into_iter().find(|(by, _)| by.starts_with("src/main")).map(|(_, files)| files).unwrap_or_default()
+    loaded(files)
+        .into_iter()
+        .find(|(by, _)| by.starts_with("src/main"))
+        .map(|(_, files)| files)
+        .unwrap_or_default()
 }
 
 pub fn check(cases: &[(&str, &str)], head: &str, main: &str, expected: &[&str]) {

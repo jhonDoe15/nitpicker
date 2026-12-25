@@ -4,8 +4,10 @@ use num_traits::Num;
 
 /// JavaScript's WhiteSpace and LineTerminator: not every Unicode space (U+0085 is not one).
 fn is_blank(character: char) -> bool {
-    matches!(character, '\t' | '\u{b}' | '\u{c}' | ' ' | '\u{a0}' | '\u{feff}' | '\n' | '\r' | '\u{2028}' | '\u{2029}')
-        || (character != '\u{85}' && character.is_whitespace() && !character.is_ascii())
+    matches!(
+        character,
+        '\t' | '\u{b}' | '\u{c}' | ' ' | '\u{a0}' | '\u{feff}' | '\n' | '\r' | '\u{2028}' | '\u{2029}'
+    ) || (character != '\u{85}' && character.is_whitespace() && !character.is_ascii())
 }
 
 pub fn value_of(text: &str) -> Option<BigInt> {
@@ -13,7 +15,12 @@ pub fn value_of(text: &str) -> Option<BigInt> {
     if trimmed.is_empty() {
         return Some(BigInt::from(0));
     }
-    let prefixed = |prefix: &str| trimmed.get(..2).filter(|head| head.eq_ignore_ascii_case(prefix)).map(|_| &trimmed[2..]);
+    let prefixed = |prefix: &str| {
+        trimmed
+            .get(..2)
+            .filter(|head| head.eq_ignore_ascii_case(prefix))
+            .map(|_| &trimmed[2..])
+    };
     for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
         if let Some(digits) = prefixed(prefix) {
             let valid = !digits.is_empty() && digits.chars().all(|digit| digit.is_digit(radix));
@@ -23,7 +30,11 @@ pub fn value_of(text: &str) -> Option<BigInt> {
     let unsigned = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     let valid = !unsigned.is_empty() && unsigned.bytes().all(|byte| byte.is_ascii_digit());
     let magnitude: BigInt = valid.then(|| unsigned.parse().ok()).flatten()?;
-    Some(if trimmed.starts_with('-') { -magnitude } else { magnitude })
+    Some(if trimmed.starts_with('-') {
+        -magnitude
+    } else {
+        magnitude
+    })
 }
 
 #[cfg(test)]

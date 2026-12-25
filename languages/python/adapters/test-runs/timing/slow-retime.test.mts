@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rerunCommand, retimeSlowTests } from './slow-retime.mts';
-import { readSlowTestFindings } from '../../typed/report/report-views.mts';
+import { readSlowTestFindings } from '../slow-tests.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { retimeContext } from './test-support/retime-context.mts';

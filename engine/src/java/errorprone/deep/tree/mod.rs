@@ -5,12 +5,12 @@ mod constructors;
 mod members;
 mod statements;
 
-use crate::engine::nodes::java_kinds::Tag;
 use super::super::Context;
 use super::{CHECK, Slot};
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 pub struct Build<'c, 't> {
     pub context: &'c Context<'c>,
@@ -26,21 +26,43 @@ pub struct Build<'c, 't> {
 
 /// The statements of a block or a switch group: the named children and the `;` of empty statements.
 pub fn statements(node: Node) -> Vec<Node> {
-    children(node).into_iter().filter(|part| (part.is_named() && !part.kind().ends_with("comment")) || part.kind() == ";").collect()
+    children(node)
+        .into_iter()
+        .filter(|part| (part.is_named() && !part.kind().ends_with("comment")) || part.kind() == ";")
+        .collect()
 }
 
 /// The type of a parameter or a record component; a `...` one has no `type` field.
 pub fn written_type(holder: Node) -> Option<Node> {
-    let skipped = ["variable_declarator", "identifier", "modifiers", "annotation", "marker_annotation"];
-    holder.child_by_field_name("type").or_else(|| code_children(holder).into_iter().find(|part| !skipped.contains(&part.kind())))
+    let skipped = [
+        "variable_declarator",
+        "identifier",
+        "modifiers",
+        "annotation",
+        "marker_annotation",
+    ];
+    holder.child_by_field_name("type").or_else(|| {
+        code_children(holder)
+            .into_iter()
+            .find(|part| !skipped.contains(&part.kind()))
+    })
 }
 
 /// The first token child with this text.
 pub fn token(node: Node, text: &str) -> Option<usize> {
-    children(node).into_iter().find(|part| !part.is_named() && part.kind() == text).map(|part| part.start_byte())
+    children(node)
+        .into_iter()
+        .find(|part| !part.is_named() && part.kind() == text)
+        .map(|part| part.start_byte())
 }
 
-pub const CLASSES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+pub const CLASSES: [&str; 5] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 
 /// Where a variable's type comes from.
 pub enum Typed<'t> {
@@ -52,7 +74,13 @@ pub enum Typed<'t> {
 
 impl<'c, 't> Build<'c, 't> {
     pub fn new(context: &'c Context<'c>) -> Self {
-        Build { context, slots: Vec::new(), unsure: false, why: 0, applicable: 0 }
+        Build {
+            context,
+            slots: Vec::new(),
+            unsure: false,
+            why: 0,
+            applicable: 0,
+        }
     }
     pub fn text(&self, node: Node) -> &'c str {
         &self.context.file.text[node.byte_range()]
@@ -64,13 +92,27 @@ impl<'c, 't> Build<'c, 't> {
         self.unsure = true;
     }
     pub fn push(&mut self, level: usize, kind: &'static str, pos: Option<usize>, node: Option<Node<'t>>) {
-        self.slots.push(Slot { level, kind, pos, node, span: (0, 0), cut: false });
+        self.slots.push(Slot {
+            level,
+            kind,
+            pos,
+            node,
+            span: (0, 0),
+            cut: false,
+        });
     }
     pub fn null(&mut self, level: usize) {
         self.push(level, "NULL", None, None);
     }
     pub fn made(&mut self, level: usize, pos: Option<usize>, span: (usize, usize)) {
-        self.slots.push(Slot { level, kind: "?", pos, node: None, span, cut: false });
+        self.slots.push(Slot {
+            level,
+            kind: "?",
+            pos,
+            node: None,
+            span,
+            cut: false,
+        });
     }
     /// Error Prone's scan skips what a `@SuppressWarnings` on a declaration turns off, after the depth test.
     pub fn suppressed(&mut self, declaration: Node) -> bool {
@@ -89,7 +131,10 @@ impl<'c, 't> Build<'c, 't> {
         }
         let mut found = false;
         crate::engine::source::walk(root, |node| {
-            let literal = matches!(node.tag(), "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal") || node.tag().ends_with("comment");
+            let literal = matches!(
+                node.tag(),
+                "string_fragment" | "escape_sequence" | "multiline_string_fragment" | "character_literal"
+            ) || node.tag().ends_with("comment");
             if node.child_count() == 0 && !literal && text[node.byte_range()].contains("\\u") {
                 found = true;
             }
@@ -102,10 +147,29 @@ impl<'c, 't> Build<'c, 't> {
             self.give_up(line!());
             return;
         }
-        let all: Vec<Node<'t>> = children(root).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
-        let last_import = all.iter().rposition(|part| part.kind() == "import_declaration").unwrap_or(0);
-        let items: Vec<Node<'t>> = all.iter().enumerate().filter(|(index, part)| part.kind() != ";" || *index > last_import).map(|(_, part)| *part).collect();
-        self.push(0, "COMPILATION_UNIT", Some(all.first().map_or(self.context.file.text.len(), |first| first.start_byte())), Some(root));
+        let all: Vec<Node<'t>> = children(root)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .collect();
+        let last_import = all
+            .iter()
+            .rposition(|part| part.kind() == "import_declaration")
+            .unwrap_or(0);
+        let items: Vec<Node<'t>> = all
+            .iter()
+            .enumerate()
+            .filter(|(index, part)| part.kind() != ";" || *index > last_import)
+            .map(|(_, part)| *part)
+            .collect();
+        self.push(
+            0,
+            "COMPILATION_UNIT",
+            Some(
+                all.first()
+                    .map_or(self.context.file.text.len(), |first| first.start_byte()),
+            ),
+            Some(root),
+        );
         match items.iter().find(|part| part.kind() == "package_declaration") {
             Some(package) => {
                 self.push(1, "PACKAGE", token(*package, "package"), Some(*package));
@@ -132,9 +196,15 @@ impl<'c, 't> Build<'c, 't> {
     pub fn import(&mut self, import: Node<'t>) {
         self.push(1, "IMPORT", Some(import.start_byte()), Some(import));
         let found = code_children(import);
-        let Some(name) = found.iter().find(|part| part.kind() != "asterisk") else { return };
+        let Some(name) = found.iter().find(|part| part.kind() != "asterisk") else {
+            return;
+        };
         if found.iter().any(|part| part.kind() == "asterisk") {
-            let dot = children(import).into_iter().filter(|part| part.kind() == ".").last().map(|part| part.start_byte());
+            let dot = children(import)
+                .into_iter()
+                .filter(|part| part.kind() == ".")
+                .last()
+                .map(|part| part.start_byte());
             self.push(2, "MEMBER_SELECT", dot, Some(import));
             self.name(*name, 3);
         } else {
@@ -171,7 +241,14 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     /// A variable: modifiers, type, an empty name slot and the initializer.
-    pub fn variable(&mut self, declaration: Node<'t>, pos: Option<usize>, level: usize, typed: Typed<'t>, init: Option<Node<'t>>) {
+    pub fn variable(
+        &mut self,
+        declaration: Node<'t>,
+        pos: Option<usize>,
+        level: usize,
+        typed: Typed<'t>,
+        init: Option<Node<'t>>,
+    ) {
         self.push(level, "VARIABLE", pos, Some(declaration));
         if self.suppressed(declaration) {
             return;
@@ -191,20 +268,31 @@ impl<'c, 't> Build<'c, 't> {
 
     /// The members of a class body, with what javac adds: a default constructor, a record's fields and constructor.
     pub fn members(&mut self, class: Node<'t>, level: usize, at: Option<usize>, anonymous: Option<Node<'t>>) {
-        let body = if class.kind() == "class_body" { Some(class) } else { class.child_by_field_name("body") };
+        let body = if class.kind() == "class_body" {
+            Some(class)
+        } else {
+            class.child_by_field_name("body")
+        };
         let mut items: Vec<Node<'t>> = body.map(code_children).unwrap_or_default();
         if let Some(position) = items.iter().position(|part| part.kind() == "enum_body_declarations") {
             let tail = code_children(items.remove(position));
             items.extend(tail);
         }
-        let constructors = items.iter().any(|part| matches!(part.kind(), "constructor_declaration" | "compact_constructor_declaration"));
+        let constructors = items.iter().any(|part| {
+            matches!(
+                part.kind(),
+                "constructor_declaration" | "compact_constructor_declaration"
+            )
+        });
         match class.kind() {
             "class_declaration" | "enum_declaration" if !constructors => self.default_constructor(level, at, &[]),
             "class_body" => self.anonymous_constructor(level, at, anonymous),
             "record_declaration" => self.record_members(class, level, at, &items),
             _ => {}
         }
-        let enum_name = (class.kind() == "enum_declaration").then(|| class.child_by_field_name("name")).flatten();
+        let enum_name = (class.kind() == "enum_declaration")
+            .then(|| class.child_by_field_name("name"))
+            .flatten();
         for item in items {
             self.member(item, level, enum_name);
         }
@@ -213,7 +301,9 @@ impl<'c, 't> Build<'c, 't> {
     pub fn member(&mut self, item: Node<'t>, level: usize, enum_name: Option<Node<'t>>) {
         match item.kind() {
             "field_declaration" | "constant_declaration" => self.fields(item, level),
-            "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration" => self.method(item, level),
+            "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration" => {
+                self.method(item, level)
+            }
             "compact_constructor_declaration" => self.compact_constructor(item, level),
             "block" => self.statement(item, level),
             "static_initializer" => {
@@ -231,7 +321,9 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     pub fn fields(&mut self, declaration: Node<'t>, level: usize) {
-        let Some(written) = declaration.child_by_field_name("type") else { return };
+        let Some(written) = declaration.child_by_field_name("type") else {
+            return;
+        };
         let mut cursor = declaration.walk();
         let declarators: Vec<Node<'t>> = declaration.children_by_field_name("declarator", &mut cursor).collect();
         for declarator in declarators {

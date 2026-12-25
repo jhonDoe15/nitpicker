@@ -53,7 +53,9 @@ impl<'b> Sources<'b> {
 
     fn is_decoder(&self, expression: &'b Expression<'b>) -> bool {
         self.values(expression).into_iter().any(|value| {
-            let Expression::NewExpression(made) = value.get_inner_expression() else { return false };
+            let Expression::NewExpression(made) = value.get_inner_expression() else {
+                return false;
+            };
             self.called(&made.callee) == Some(("string_decoder", "StringDecoder"))
         })
     }
@@ -66,14 +68,23 @@ impl<'b> Sources<'b> {
             match self.kind(above) {
                 AstKind::FormalParameter(parameter) => {
                     let (function, position) = self.parameter(above, parameter.span.start)?;
-                    return Some(Chunk { symbol, origin: self.handed_origin(function, position, depth) });
+                    return Some(Chunk {
+                        symbol,
+                        origin: self.handed_origin(function, position, depth),
+                    });
                 }
                 AstKind::VariableDeclarator(declarator) => {
                     if let AstKind::ForOfStatement(each) = nodes.parent_kind(nodes.parent_node(above).id()) {
-                        return each.r#await.then(|| Chunk { symbol, origin: self.origin(&each.right) });
+                        return each.r#await.then(|| Chunk {
+                            symbol,
+                            origin: self.origin(&each.right),
+                        });
                     }
                     if let AstKind::ForOfStatement(each) = nodes.parent_kind(above) {
-                        return each.r#await.then(|| Chunk { symbol, origin: self.origin(&each.right) });
+                        return each.r#await.then(|| Chunk {
+                            symbol,
+                            origin: self.origin(&each.right),
+                        });
                     }
                     let init = declarator.init.as_ref()?;
                     if self.nodes.text(init.span()).contains(".read(") {
@@ -92,7 +103,9 @@ impl<'b> Sources<'b> {
     fn parameter(&self, id: NodeId, start: u32) -> Option<(NodeId, usize)> {
         let nodes = self.nodes.semantic.nodes();
         let list = nodes.parent_node(id);
-        let AstKind::FormalParameters(parameters) = list.kind() else { return None };
+        let AstKind::FormalParameters(parameters) = list.kind() else {
+            return None;
+        };
         let position = parameters.items.iter().position(|each| each.span.start == start)?;
         Some((nodes.parent_node(list.id()).id(), position))
     }

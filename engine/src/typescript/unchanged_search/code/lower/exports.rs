@@ -44,7 +44,10 @@ impl Builder<'_> {
         let id = self.declaration(declaration);
         let names: Vec<String> = match declaration {
             Declaration::VariableDeclaration(variables) => {
-                let each = variables.declarations.iter().flat_map(|each| each.id.get_binding_identifiers());
+                let each = variables
+                    .declarations
+                    .iter()
+                    .flat_map(|each| each.id.get_binding_identifiers());
                 each.map(|name| name.name.to_string()).collect()
             }
             other => other.id().iter().map(|name| name.name.to_string()).collect(),
@@ -58,7 +61,9 @@ impl Builder<'_> {
     }
 
     fn import(&mut self, import: &ImportDeclaration) {
-        let Some(source) = import.source.value.as_str() else { return };
+        let Some(source) = import.source.value.as_str() else {
+            return;
+        };
         for specifier in import.specifiers.iter().flatten() {
             let name = match specifier {
                 ImportDeclarationSpecifier::ImportSpecifier(named) => Some(text(&named.imported)),
@@ -66,7 +71,9 @@ impl Builder<'_> {
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => None,
             };
             let local = specifier.local();
-            self.module.imports.insert(local.name.to_string(), (source.to_string(), name.clone()));
+            self.module
+                .imports
+                .insert(local.name.to_string(), (source.to_string(), name.clone()));
             if let Some(symbol) = Self::bound(local) {
                 self.module.symbols[symbol].role = Role::Import(source.to_string(), name);
             }
@@ -89,13 +96,20 @@ impl Builder<'_> {
                 }
             }
             Statement::ExportFromDeclaration(export) => {
-                let Some(source) = export.source.value.as_str() else { return self.nothing(export.span) };
+                let Some(source) = export.source.value.as_str() else {
+                    return self.nothing(export.span);
+                };
                 for each in &export.specifiers {
-                    self.export(text(&each.exported), Export::From(source.to_string(), Some(text(&each.local))));
+                    self.export(
+                        text(&each.exported),
+                        Export::From(source.to_string(), Some(text(&each.local))),
+                    );
                 }
             }
             Statement::ExportAllDeclaration(export) => {
-                let Some(source) = export.source.value.as_str() else { return self.nothing(export.span) };
+                let Some(source) = export.source.value.as_str() else {
+                    return self.nothing(export.span);
+                };
                 match &export.exported {
                     Some(name) => self.export(text(name), Export::From(source.to_string(), None)),
                     None => self.module.stars.push(source.to_string()),
@@ -122,7 +136,9 @@ impl Builder<'_> {
         };
         let mut found = Vec::new();
         for node in &self.module.nodes {
-            let Kind::Assign { target, value, .. } = node.kind else { continue };
+            let Kind::Assign { target, value, .. } = node.kind else {
+                continue;
+            };
             if is_module(self, target) {
                 found.push(("default".to_string(), value));
                 if let Kind::Object(entries) = self.module.kind(value) {

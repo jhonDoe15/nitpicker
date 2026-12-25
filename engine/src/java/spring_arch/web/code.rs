@@ -4,8 +4,8 @@
 //! synthetic accessor (`access$n`) does counts for the code units that create the lambda or call the accessor.
 //! `throw_sites` is `web/ThrowSites.java`: where a constructor call is directly thrown (or returned by a
 //! synthetic method, a lambda supplying the exception).
-use super::bytecode::{self, Event};
 use super::super::Classes;
+use super::bytecode::{self, Event};
 use std::collections::{HashMap, HashSet};
 
 const CONSTRUCTOR: &str = "<init>";
@@ -70,7 +70,9 @@ impl Code {
         let mut read: Vec<(String, Vec<bytecode::Method>)> = Vec::new();
         let mut seen = HashSet::new();
         for file in files {
-            let Some((name, methods)) = std::fs::read(&file).ok().and_then(|bytes| bytecode::read(&bytes)) else { continue };
+            let Some((name, methods)) = std::fs::read(&file).ok().and_then(|bytes| bytecode::read(&bytes)) else {
+                continue;
+            };
             if classes.main.contains_key(&name) && seen.insert(name.clone()) {
                 read.push((name, methods));
             }
@@ -96,7 +98,9 @@ impl Code {
 
     /// Whether the class's code throws a new `class` on `line`; `None` when ArchUnit could not read the class.
     pub fn is_throw_site(&self, origin: &str, class: &str, line: usize) -> Option<bool> {
-        self.sites.get(origin).map(|sites| sites.contains(&(class.to_string(), line)))
+        self.sites
+            .get(origin)
+            .map(|sites| sites.contains(&(class.to_string(), line)))
     }
 
     fn place(&mut self, records: Vec<Record>) {
@@ -104,14 +108,27 @@ impl Code {
         let mut accessors: HashMap<Key, Vec<Key>> = HashMap::new();
         for record in &records {
             match record.kind {
-                Kind::Lambda => lambdas.entry(record.target.clone()).or_default().push(record.origin.clone()),
-                Kind::Accessor => accessors.entry(record.target.clone()).or_default().push(record.origin.clone()),
+                Kind::Lambda => lambdas
+                    .entry(record.target.clone())
+                    .or_default()
+                    .push(record.origin.clone()),
+                Kind::Accessor => accessors
+                    .entry(record.target.clone())
+                    .or_default()
+                    .push(record.origin.clone()),
                 _ => {}
             }
         }
         for record in records {
-            let through_accessors = matches!(record.kind, Kind::MethodCall | Kind::ConstructorCall | Kind::MethodReference);
-            let first = if through_accessors { origins(&record.origin, &accessors, is_accessor, 0) } else { vec![record.origin.clone()] };
+            let through_accessors = matches!(
+                record.kind,
+                Kind::MethodCall | Kind::ConstructorCall | Kind::MethodReference
+            );
+            let first = if through_accessors {
+                origins(&record.origin, &accessors, is_accessor, 0)
+            } else {
+                vec![record.origin.clone()]
+            };
             for origin in first.iter().flat_map(|origin| origins(origin, &lambdas, is_lambda, 0)) {
                 self.add(origin, &record);
             }
@@ -121,7 +138,13 @@ impl Code {
     fn add(&mut self, origin: Key, record: &Record) {
         let unit = self.units.entry(origin).or_default();
         let (owner, name, descriptor) = record.target.clone();
-        let access = Access { owner, name, descriptor, line: record.line, open: !record.closed };
+        let access = Access {
+            owner,
+            name,
+            descriptor,
+            line: record.line,
+            open: !record.closed,
+        };
         match record.kind {
             Kind::MethodCall => unit.method_calls.push(access),
             Kind::ConstructorCall => unit.constructor_calls.push(access),
@@ -142,7 +165,10 @@ fn origins(origin: &Key, invokers: &HashMap<Key, Vec<Key>>, synthetic: fn(&str) 
         return Vec::new();
     }
     let callers = invokers.get(origin).map_or(&[][..], Vec::as_slice);
-    callers.iter().flat_map(|caller| origins(caller, invokers, synthetic, depth + 1)).collect()
+    callers
+        .iter()
+        .flat_map(|caller| origins(caller, invokers, synthetic, depth + 1))
+        .collect()
 }
 
 fn numbered(rest: &str) -> bool {
@@ -151,7 +177,9 @@ fn numbered(rest: &str) -> bool {
 
 /// ArchUnit's lambda method names: `lambda\$.*\$\d+`.
 pub fn is_lambda(name: &str) -> bool {
-    name.strip_prefix("lambda$").and_then(|rest| rest.rsplit_once('$')).is_some_and(|(_, number)| numbered(number))
+    name.strip_prefix("lambda$")
+        .and_then(|rest| rest.rsplit_once('$'))
+        .is_some_and(|(_, number)| numbered(number))
 }
 
 /// ArchUnit's synthetic accessor names: `access\$\d+`.
@@ -163,7 +191,12 @@ pub fn is_accessor(name: &str) -> bool {
 pub(super) fn record_of(event: &Event) -> Option<(Kind, Key)> {
     let key = |owner: &str, name: &str, descriptor: &str| (owner.to_string(), name.to_string(), descriptor.to_string());
     match event {
-        Event::Invoke { owner, name, descriptor, .. } => {
+        Event::Invoke {
+            owner,
+            name,
+            descriptor,
+            ..
+        } => {
             let kind = if name == CONSTRUCTOR {
                 Kind::ConstructorCall
             } else if is_accessor(name) {
@@ -173,7 +206,10 @@ pub(super) fn record_of(event: &Event) -> Option<(Kind, Key)> {
             };
             Some((kind, key(owner, name, descriptor)))
         }
-        Event::Dynamic { bootstrap, handle: Some((owner, name, descriptor)) } if bootstrap == METAFACTORY => {
+        Event::Dynamic {
+            bootstrap,
+            handle: Some((owner, name, descriptor)),
+        } if bootstrap == METAFACTORY => {
             let kind = if is_lambda(name) {
                 Kind::Lambda
             } else if name == CONSTRUCTOR {
@@ -206,9 +242,18 @@ fn throw_sites(methods: &[bytecode::Method]) -> HashSet<(String, usize)> {
             })
             .collect();
         for (at, (line, instruction)) in instructions.iter().enumerate() {
-            let Event::Invoke { opcode: INVOKESPECIAL, owner, name, .. } = instruction else { continue };
+            let Event::Invoke {
+                opcode: INVOKESPECIAL,
+                owner,
+                name,
+                ..
+            } = instruction
+            else {
+                continue;
+            };
             let next = instructions.get(at + 1).map(|(_, next)| *next);
-            let leaves = matches!(next, Some(Event::Op(ATHROW))) || (supplier && matches!(next, Some(Event::Op(ARETURN))));
+            let leaves =
+                matches!(next, Some(Event::Op(ATHROW))) || (supplier && matches!(next, Some(Event::Op(ARETURN))));
             if name == CONSTRUCTOR && leaves {
                 sites.insert((owner.clone(), *line));
             }
@@ -219,7 +264,9 @@ fn throw_sites(methods: &[bytecode::Method]) -> HashSet<(String, usize)> {
 
 /// The class files under a directory, in directory order (the first directory that holds a class wins).
 pub fn class_files(directory: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(directory) else { return };
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
     let mut paths: Vec<std::path::PathBuf> = entries.filter_map(Result::ok).map(|entry| entry.path()).collect();
     paths.sort();
     for path in paths {

@@ -75,7 +75,10 @@ impl Partition {
 pub fn blocks(count: usize, finals: &[usize], tails: &[usize], labels: &[usize], heads: &[usize]) -> Vec<usize> {
     let transitions = tails.len();
     let size = count.max(transitions) + 1;
-    let mut work = Work { marked: vec![0; size], touched: Vec::new() };
+    let mut work = Work {
+        marked: vec![0; size],
+        touched: Vec::new(),
+    };
     let mut blocks = Partition::new(count);
     let mut reached = 0;
     for last in finals {

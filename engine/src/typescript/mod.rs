@@ -1,13 +1,12 @@
 //! TypeScript and JavaScript front end: one oxc parse per file, shared by every check of this language.
 pub mod calls;
 pub mod client_env;
-pub mod server_actions;
 pub mod context;
 mod depth;
 pub mod failures;
 pub mod ignored_falsy;
-pub mod imported_state;
 pub mod import_scan;
+pub mod imported_state;
 pub mod imports;
 pub mod js_regex;
 pub mod knip;
@@ -22,19 +21,20 @@ pub mod rescanned_stream;
 pub mod resolve;
 pub mod row_fetches;
 pub mod rules;
+pub mod server_actions;
 pub mod sibling_files;
 pub mod stale_copy;
 pub mod strings;
+pub mod structure;
 pub mod support;
 pub mod tokens;
-pub mod structure;
 pub mod tree;
 pub mod typed;
 pub mod types;
 pub mod unchanged_search;
-pub mod value_flow;
 pub mod unicode;
 pub mod unrounded_cents;
+pub mod value_flow;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;
@@ -125,19 +125,37 @@ fn marked_hashbang(text: &str) -> Option<String> {
     text.strip_prefix("\u{feff}#!").map(|rest| format!("#!   {rest}"))
 }
 
-fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
+fn parsed_as<R>(
+    path: &str,
+    text: &str,
+    tokens: bool,
+    source_type: SourceType,
+    run: impl FnOnce(&ParsedFile) -> R,
+) -> R {
     let allocator = Allocator::default();
     run(&parsed_in(&allocator, (path, text), tokens, source_type))
 }
 
 /// The parsed file, whose tree lives in `allocator`.
-fn parsed_in<'a>(allocator: &'a Allocator, (path, text): (&'a str, &'a str), tokens: bool, source_type: SourceType) -> ParsedFile<'a> {
-    let options = ParseOptions { preserve_parens: true, allow_return_outside_function: true, ..ParseOptions::default() };
+fn parsed_in<'a>(
+    allocator: &'a Allocator,
+    (path, text): (&'a str, &'a str),
+    tokens: bool,
+    source_type: SourceType,
+) -> ParsedFile<'a> {
+    let options = ParseOptions {
+        preserve_parens: true,
+        allow_return_outside_function: true,
+        ..ParseOptions::default()
+    };
     let read = marked_hashbang(text).map_or(text, |marked| allocator.alloc_str(&marked));
     let deep = depth::text_too_deep(read, source_type, options);
     let (text, read) = if deep { ("", "") } else { (text, read) };
     let parsed = if tokens {
-        Parser::new(allocator, read, source_type).with_options(options).with_config(TokensParserConfig).parse()
+        Parser::new(allocator, read, source_type)
+            .with_options(options)
+            .with_config(TokensParserConfig)
+            .parse()
     } else {
         Parser::new(allocator, read, source_type).with_options(options).parse()
     };
@@ -156,5 +174,15 @@ fn parsed_in<'a>(allocator: &'a Allocator, (path, text): (&'a str, &'a str), tok
     }
     let tokens: &[Token] = allocator.alloc(parsed.tokens);
     let program = allocator.alloc(parsed.program);
-    ParsedFile { path, text, source_type, program, lines: lines::LineTable::of(text), tokens, halves: strings::Halves::of(text), panicked, errors }
+    ParsedFile {
+        path,
+        text,
+        source_type,
+        program,
+        lines: lines::LineTable::of(text),
+        tokens,
+        halves: strings::Halves::of(text),
+        panicked,
+        errors,
+    }
 }

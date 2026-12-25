@@ -1,12 +1,12 @@
 //! `react-no-random-key`: a `key` built from randomness or the clock, directly, through a constant or a helper.
 mod generators;
 
+use crate::typescript::resolve::Modules;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::react::jsx::attribute_named;
 use crate::typescript::rules::react::{defs_of, is_function, name_of, own_nodes, string_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
-use crate::typescript::resolve::Modules;
 use generators::{Binding, export_generates, generator_call, is_generator_module};
 use std::path::Path;
 
@@ -33,7 +33,13 @@ fn member_chain(node: Node) -> Option<(Node, Vec<String>)> {
     let names = pending
         .iter()
         .rev()
-        .filter_map(|part| name_of(if part.is("MemberExpression") { part.node("property") } else { Some(*part) }))
+        .filter_map(|part| {
+            name_of(if part.is("MemberExpression") {
+                part.node("property")
+            } else {
+                Some(*part)
+            })
+        })
         .collect();
     Some((root, names))
 }
@@ -47,7 +53,12 @@ fn import_of(scopes: &Scopes, identifier: Node) -> Binding {
         .find(|definition| definition.kind == DefKind::ImportBinding)
         .and_then(|definition| definition.node.parent())
         .filter(|parent| parent.is("ImportDeclaration"));
-    Binding { bound: true, source: declaration.and_then(|declaration| declaration.node("source")).and_then(string_of) }
+    Binding {
+        bound: true,
+        source: declaration
+            .and_then(|declaration| declaration.node("source"))
+            .and_then(string_of),
+    }
 }
 
 fn generator_name(scopes: &Scopes, callee: Node) -> Option<String> {
@@ -74,21 +85,35 @@ fn local_function<'s>(definition: Option<&Def<'s>>) -> Option<Node<'s>> {
 }
 
 fn returned_expressions(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![body];
     }
     let found = own_nodes(body);
-    found.into_iter().filter(|node| node.is("ReturnStatement")).filter_map(|node| node.node("argument")).collect()
+    found
+        .into_iter()
+        .filter(|node| node.is("ReturnStatement"))
+        .filter_map(|node| node.node("argument"))
+        .collect()
 }
 
 fn imported_helper_generates(definition: &Def, filename: &str) -> bool {
     let Some(declaration) = definition.node.parent().filter(|parent| parent.is("ImportDeclaration")) else {
         return false;
     };
-    let Some(source) = declaration.node("source").and_then(string_of) else { return false };
-    let imported = definition.node.node("imported").filter(|_| definition.node.is("ImportSpecifier"));
-    let Some(name) = imported.filter(|imported| imported.is("Identifier")).and_then(|imported| imported.name()) else {
+    let Some(source) = declaration.node("source").and_then(string_of) else {
+        return false;
+    };
+    let imported = definition
+        .node
+        .node("imported")
+        .filter(|_| definition.node.is("ImportSpecifier"));
+    let Some(name) = imported
+        .filter(|imported| imported.is("Identifier"))
+        .and_then(|imported| imported.name())
+    else {
         return false;
     };
     if is_generator_module(&source) {
@@ -107,14 +132,20 @@ fn helper_generates(scopes: &Scopes, callee: Node, filename: &str) -> bool {
             .into_iter()
             .any(|expression| first_found_in(expression, |node| directly_generated_by(scopes, node)).is_some());
     }
-    definition.is_some_and(|definition| definition.kind == DefKind::ImportBinding && imported_helper_generates(definition, filename))
+    definition.is_some_and(|definition| {
+        definition.kind == DefKind::ImportBinding && imported_helper_generates(definition, filename)
+    })
 }
 
 fn directly_generated_by(scopes: &Scopes, node: Node) -> Option<String> {
     if node.is("NewExpression") {
         return is_clock_read(scopes, node).then(|| "new Date".to_string());
     }
-    if node.is("CallExpression") { generator_name(scopes, node.node("callee")?) } else { None }
+    if node.is("CallExpression") {
+        generator_name(scopes, node.node("callee")?)
+    } else {
+        None
+    }
 }
 
 fn generated_by(scopes: &Scopes, node: Node, filename: &str) -> Option<String> {
@@ -154,7 +185,10 @@ fn declared_in_function(declarator: Node) -> bool {
 fn generated_constant(scopes: &Scopes, identifier: Node, filename: &str) -> Option<String> {
     let definitions = defs_of(scopes, identifier)?;
     let definition = definitions.first()?;
-    let declaration = definition.node.parent().filter(|_| definition.kind == DefKind::Variable)?;
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|_| definition.kind == DefKind::Variable)?;
     if declaration.text("kind").as_deref() != Some("const") || !declared_in_function(definition.node) {
         return None;
     }
@@ -163,7 +197,9 @@ fn generated_constant(scopes: &Scopes, identifier: Node, filename: &str) -> Opti
 }
 
 fn in_key_attribute(node: Node) -> bool {
-    let Some(owner) = node.ancestors().find(|ancestor| ancestor.is("JSXAttribute")) else { return false };
+    let Some(owner) = node.ancestors().find(|ancestor| ancestor.is("JSXAttribute")) else {
+        return false;
+    };
     owner.parent().and_then(|opening| attribute_named(opening, "key")) == Some(owner)
 }
 
@@ -173,16 +209,22 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         let (call, reported) = match node.kind() {
             "JSXAttribute" => {
-                let expression = node.node("value").filter(|value| value.is("JSXExpressionContainer")).and_then(|value| value.node("expression"));
+                let expression = node
+                    .node("value")
+                    .filter(|value| value.is("JSXExpressionContainer"))
+                    .and_then(|value| value.node("expression"));
                 let key = node.parent().and_then(|opening| attribute_named(opening, "key")) == Some(node);
                 match expression.filter(|expression| key && expression.is("Identifier")) {
                     Some(expression) => (generated_constant(scopes, expression, filename), expression),
                     None => continue,
                 }
             }
-            "CallExpression" | "NewExpression" => {
-                (in_key_attribute(node).then(|| generated_by(scopes, node, filename)).flatten(), node)
-            }
+            "CallExpression" | "NewExpression" => (
+                in_key_attribute(node)
+                    .then(|| generated_by(scopes, node, filename))
+                    .flatten(),
+                node,
+            ),
             _ => continue,
         };
         if let Some(call) = call {

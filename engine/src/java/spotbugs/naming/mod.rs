@@ -13,8 +13,8 @@
 //!   or of a directly implemented interface (priority 2). The SARIF place is the supertype.
 mod members;
 
-use super::{Context, names, place};
 use super::classes::lines;
+use super::{Context, names, place};
 use crate::java::types::model::OBJECT;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
@@ -30,7 +30,9 @@ pub const PATTERNS: &[&str] = &[
 /// Whether a name breaks the convention the way SpotBugs tests it: upper case, then lower case, and no `_`.
 pub fn badly_named(name: &str) -> bool {
     let mut letters = name.chars();
-    let (Some(first), Some(second)) = (letters.next(), letters.next()) else { return false };
+    let (Some(first), Some(second)) = (letters.next(), letters.next()) else {
+        return false;
+    };
     first.is_uppercase() && second.is_lowercase() && !name.contains('_')
 }
 
@@ -57,11 +59,21 @@ fn not_exception(context: &Context, own: &str, class: Node, binary: &str, first:
         return;
     }
     let message = format!("Class {binary} is not derived from an Exception, even though it is named as such");
-    context.report_listed("NM_CLASS_NOT_EXCEPTION", class, line_of(first), message, format!("type:{binary}"), 2, vec![binary.to_string()]);
+    context.report_listed(
+        "NM_CLASS_NOT_EXCEPTION",
+        class,
+        line_of(first),
+        message,
+        format!("type:{binary}"),
+        2,
+        vec![binary.to_string()],
+    );
 }
 
 fn shadows(context: &Context, own: &str, class: Node, binary: &str, first: Option<usize>) {
-    let Some(info) = context.resolver.index.get(own) else { return };
+    let Some(info) = context.resolver.index.get(own) else {
+        return;
+    };
     let package = names::package_of(binary);
     let report = |pattern: &'static str, above: &str, wording: &str, priority: u8| {
         let shown = names::binary(context, above);
@@ -70,10 +82,23 @@ fn shadows(context: &Context, own: &str, class: Node, binary: &str, first: Optio
         }
         let message = format!("The class name {binary} shadows the simple name of {wording} {shown}");
         let place = format!("type:{shown}|{package}");
-        context.report_listed(pattern, class, line_of(first), message, place, priority, vec![binary.to_string(), shown]);
+        context.report_listed(
+            pattern,
+            class,
+            line_of(first),
+            message,
+            place,
+            priority,
+            vec![binary.to_string(), shown],
+        );
     };
     if !info.is_interface && class.kind() == "class_declaration" {
-        report("NM_SAME_SIMPLE_NAME_AS_SUPERCLASS", info.superclass.as_deref().unwrap_or(OBJECT), "the superclass", 1);
+        report(
+            "NM_SAME_SIMPLE_NAME_AS_SUPERCLASS",
+            info.superclass.as_deref().unwrap_or(OBJECT),
+            "the superclass",
+            1,
+        );
     }
     for above in &info.interfaces {
         report("NM_SAME_SIMPLE_NAME_AS_INTERFACE", above, "implemented interface", 2);
@@ -84,9 +109,15 @@ pub fn naming<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
     let named = TYPE_DECLARATIONS.contains(&class.kind());
-    let body = class.child_by_field_name("body").or_else(|| crate::engine::source::children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let body = class.child_by_field_name("body").or_else(|| {
+        crate::engine::source::children(class)
+            .into_iter()
+            .find(|part| part.kind() == "class_body")
+    });
     let Some(body) = body else { return };
     let members = place::members(body);
     let binary = names::binary(context, &own);

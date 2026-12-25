@@ -49,11 +49,19 @@ pub fn module_name(file: &Path) -> Option<String> {
     let package = manifest::of(&file)?;
     let within = |path: &Path| -> Vec<String> {
         let relative = path.strip_prefix(&package.directory).unwrap_or(path).with_extension("");
-        relative.iter().map(|part| part.to_string_lossy().into_owned()).collect()
+        relative
+            .iter()
+            .map(|part| part.to_string_lossy().into_owned())
+            .collect()
     };
     let mut name = package.crate_name();
     let Some((root, module)) = package.home_of(&file) else {
-        return Some(std::iter::once(name).chain(within(&file)).collect::<Vec<_>>().join("::"));
+        return Some(
+            std::iter::once(name)
+                .chain(within(&file))
+                .collect::<Vec<_>>()
+                .join("::"),
+        );
     };
     if root > 0 {
         name = format!("{name}[{}]", within(&package.crates[root].root).join("/"));

@@ -75,14 +75,10 @@ function reportedFindings(
   const checks = errorProneChecks();
   const exempted = withoutExemptCode(diagnostics, readSource, checks);
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
-  const ingested = callUntyped(
-    ingestErrorProne,
-    withoutFluentReturns(exempted, reportRoots, context),
-    {
-      resolvePath: (file: string) => lintedPath(file, placement),
-      guava: guavaRead(manifest, testRoots),
-    },
-  );
+  const ingested = ingestErrorProne(withoutFluentReturns(exempted, reportRoots, context), {
+    resolvePath: (file: string) => lintedPath(file, placement),
+    guava: guavaRead(manifest, testRoots),
+  });
   return [
     ...withGroupedTestCalls(
       listOf(fieldOf(ingested, 'findings'))

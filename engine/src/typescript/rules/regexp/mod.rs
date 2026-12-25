@@ -88,8 +88,12 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for call in regexp_calls(context.semantic, scopes, &globals) {
         let arguments = call.nodes("arguments");
-        let Some(pattern) = arguments.first().filter(|pattern| !pattern.is("SpreadElement")) else { continue };
-        let Ok(source) = Source::of_expression(scopes, *pattern) else { return refuse(context) };
+        let Some(pattern) = arguments.first().filter(|pattern| !pattern.is("SpreadElement")) else {
+            continue;
+        };
+        let Ok(source) = Source::of_expression(scopes, *pattern) else {
+            return refuse(context);
+        };
         if let Some(source) = &source {
             owned.extend(source.owned_literals().iter().map(|literal| literal.start()));
         }
@@ -104,21 +108,43 @@ pub fn check(context: &mut Context) {
                 None => (Some(String::new()), None),
             },
         };
-        found.push(Found { node: call, source, flags, flags_node });
+        found.push(Found {
+            node: call,
+            source,
+            flags,
+            flags_node,
+        });
     }
     if take_unsure() {
         return refuse(context);
     }
-    for literal in view.nodes().filter(|node| is_regex_literal(*node) && !owned.contains(&node.start())) {
+    for literal in view
+        .nodes()
+        .filter(|node| is_regex_literal(*node) && !owned.contains(&node.start()))
+    {
         if let Some(source) = Source::of_literal(literal) {
-            let flags = source.regexp.as_ref().map(|(flags, _)| flags.clone()).unwrap_or_default();
-            found.push(Found { node: literal, source: Some(source), flags: Some(flags), flags_node: Some(literal) });
+            let flags = source
+                .regexp
+                .as_ref()
+                .map(|(flags, _)| flags.clone())
+                .unwrap_or_default();
+            found.push(Found {
+                node: literal,
+                source: Some(source),
+                flags: Some(flags),
+                flags_node: Some(literal),
+            });
         }
     }
     let mut parsed = Vec::with_capacity(found.len());
     for regexp in &found {
         let pattern = match &regexp.source {
-            Some(source) => match verify(context, regexp.node, source, regexp.flags.as_deref().unwrap_or_default()) {
+            Some(source) => match verify(
+                context,
+                regexp.node,
+                source,
+                regexp.flags.as_deref().unwrap_or_default(),
+            ) {
                 Ok(pattern) => pattern,
                 Err(()) => return refuse(context),
             },
@@ -139,15 +165,35 @@ fn verify(context: &mut Context, regexp: Node, source: &Source, flags: &str) -> 
         return Err(());
     }
     let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else {
-        return if negated_strings(&source.value, flags) || huge_count(&source.value) { Err(()) } else { Ok(None) };
+        return if negated_strings(&source.value, flags) || huge_count(&source.value) {
+            Err(())
+        } else {
+            Ok(None)
+        };
     };
-    if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
+    if pattern
+        .nodes
+        .iter()
+        .any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1)
+    {
         return Err(());
     }
     let analysis = Analysis::new(&pattern, flags);
-    let mut run = Run { pattern: &pattern, flags, source, context, regexp, refused: false, analysis };
+    let mut run = Run {
+        pattern: &pattern,
+        flags,
+        source,
+        context,
+        regexp,
+        refused: false,
+        analysis,
+    };
     checks::check(&mut run);
-    if run.refused || run.analysis.refused.get() { Err(()) } else { Ok(Some(pattern)) }
+    if run.refused || run.analysis.refused.get() {
+        Err(())
+    } else {
+        Ok(Some(pattern))
+    }
 }
 
 pub const MAX_NESTING: usize = 256;
@@ -159,10 +205,17 @@ pub fn super_linear(source: &str) -> Option<bool> {
         return None;
     }
     let pattern = ast::parse(source, false, false)?;
-    if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
+    if pattern
+        .nodes
+        .iter()
+        .any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1)
+    {
         return None;
     }
-    Some(checks::backtracking::backtracks(&Analysis::new(&pattern, Flags::of(""))))
+    Some(checks::backtracking::backtracks(&Analysis::new(
+        &pattern,
+        Flags::of(""),
+    )))
 }
 
 /// Whether a `v` pattern has a negated class and a string: regexpp 4.12.2 lets a negated class that starts with a
@@ -202,14 +255,32 @@ pub fn nesting(source: &str, unicode_sets: bool) -> usize {
 
 /// Whether a count of more than 2^53 - 1 is written, which regexpp reads and oxc refuses.
 pub fn huge_count(source: &str) -> bool {
-    source.split(|character: char| !character.is_ascii_digit()).any(|digits| digits.trim_start_matches('0').len() >= 16)
+    source
+        .split(|character: char| !character.is_ascii_digit())
+        .any(|digits| digits.trim_start_matches('0').len() >= 16)
 }
 
 fn refuse(context: &mut Context) {
-    context.findings.retain(|reported| !reported.finding.rule.starts_with("regexp/"));
+    context
+        .findings
+        .retain(|reported| !reported.finding.rule.starts_with("regexp/"));
     let file = context.display().to_string();
-    let rules: Vec<&str> = RULES.iter().copied().filter(|rule| context.selected.contains(rule)).collect();
-    let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message: rules.join(","), symbol: None, priority: None, arguments: None, end: None };
+    let rules: Vec<&str> = RULES
+        .iter()
+        .copied()
+        .filter(|rule| context.selected.contains(rule))
+        .collect();
+    let finding = Finding {
+        file,
+        line: 1,
+        column: 1,
+        rule: HAND_BACK.into(),
+        message: rules.join(","),
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    };
     context.findings.push(Reported::from(finding));
 }
 

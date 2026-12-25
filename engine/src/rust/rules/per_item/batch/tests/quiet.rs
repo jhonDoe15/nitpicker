@@ -33,13 +33,25 @@ fn a_loop_that_is_not_one_query_per_item_is_left() {
         ("literal", format!("for id in [1, 2] {{ {READ} }}")),
         ("constant", format!("for id in KNOWN {{ {READ} }}")),
         ("capped", format!("for id in ids.iter().take(5) {{ {READ} }}")),
-        ("array", format!("let few: [i64; 4] = first(ids); for id in few {{ {READ} }}")),
+        (
+            "array",
+            format!("let few: [i64; 4] = first(ids); for id in few {{ {READ} }}"),
+        ),
         ("while", format!("while let Some(id) = next() {{ {READ} }}")),
         ("first", format!("for id in ids {{ {READ} break; }}")),
         ("sleep", format!("for id in ids {{ {ADD} std::thread::sleep(PAUSE); }}")),
-        ("spawn", format!("for id in ids {{ tokio::spawn(async move {{ {READ} }}); }}")),
-        ("transaction", format!("for id in ids {{ let tx = pool.begin()?; {ADD} tx.commit()?; }}")),
-        ("pools", format!("for pool in ids {{ {} }}", READ.replace("id)", "pool.id)"))),
+        (
+            "spawn",
+            format!("for id in ids {{ tokio::spawn(async move {{ {READ} }}); }}"),
+        ),
+        (
+            "transaction",
+            format!("for id in ids {{ let tx = pool.begin()?; {ADD} tx.commit()?; }}"),
+        ),
+        (
+            "pools",
+            format!("for pool in ids {{ {} }}", READ.replace("id)", "pool.id)")),
+        ),
         ("same", format!("for other in ids {{ {} }}", READ.replace("id)", "at)"))),
     ] {
         silent(name, "", &body);
@@ -50,14 +62,23 @@ fn a_loop_that_is_not_one_query_per_item_is_left() {
 fn a_statement_without_a_known_batched_form_is_left() {
     for (name, sql) in [
         ("ddl", "create index a on b (c)"),
-        ("introspection", "select * from information_schema.columns where table_name = $1"),
+        (
+            "introspection",
+            "select * from information_schema.columns where table_name = $1",
+        ),
         ("lock", "select * from jobs where id = $1 for update skip locked"),
         ("advisory", "select pg_advisory_xact_lock(1) from locks where id = $1"),
-        ("newest", "select * from posts where author = $1 order by id desc limit 1"),
+        (
+            "newest",
+            "select * from posts where author = $1 order by id desc limit 1",
+        ),
         ("range", "select * from posts where at > $1 and author = $1"),
         ("unequal", "delete from members where team != $1"),
         ("negated", "delete from members where not (team = $1)"),
-        ("search", "select * from docs where org = $1 and body @@ plainto_tsquery($1)"),
+        (
+            "search",
+            "select * from docs where org = $1 and body @@ plainto_tsquery($1)",
+        ),
         ("counted", "update totals set n = n + 1 where id = $1"),
         ("copied", "insert into a select * from b where id = $1"),
         ("different", "update users set name = $1 where id = $1"),
@@ -67,21 +88,46 @@ fn a_statement_without_a_known_batched_form_is_left() {
         let run = format!("for id in ids {{ sqlx::query(\"{sql}\").bind(id).execute(pool).await?; }}");
         silent(name, "", &run);
     }
-    silent("written", "", "for sql in statements { sqlx::query(sql).bind(at).execute(pool).await?; }");
+    silent(
+        "written",
+        "",
+        "for sql in statements { sqlx::query(sql).bind(at).execute(pool).await?; }",
+    );
 }
 
 #[test]
 fn diesel_statements_without_a_batched_form_are_left() {
     for (name, query) in [
-        ("set", "diesel::update(users::table.find(id)).set(name.eq(id)).execute(conn)?;"),
-        ("newest", "posts::table.filter(author.eq(id)).order(at.desc()).first::<Post>(conn)?;"),
-        ("range", "posts::table.filter(at.gt(id)).filter(author.eq(id)).load::<Post>(conn)?;"),
+        (
+            "set",
+            "diesel::update(users::table.find(id)).set(name.eq(id)).execute(conn)?;",
+        ),
+        (
+            "newest",
+            "posts::table.filter(author.eq(id)).order(at.desc()).first::<Post>(conn)?;",
+        ),
+        (
+            "range",
+            "posts::table.filter(at.gt(id)).filter(author.eq(id)).load::<Post>(conn)?;",
+        ),
         ("locked", "jobs::table.find(id).for_update().first::<Job>(conn)?;"),
         ("table", "diesel::delete(id).execute(conn)?;"),
-        ("unequal", "diesel::delete(users::table.filter(org.eq(1)).filter(users::id.ne(id))).execute(conn)?;"),
-        ("either", "users::table.filter(org.eq(1)).or_filter(users::id.eq(id)).load::<User>(conn)?;"),
-        ("upsert", "diesel::insert_into(a::table).values(b.eq(id)).on_conflict(b).do_update().set(c).execute(conn)?;"),
-        ("marker", "diesel::insert_into(cursors::table).values(at.eq(id)).execute(conn)?;"),
+        (
+            "unequal",
+            "diesel::delete(users::table.filter(org.eq(1)).filter(users::id.ne(id))).execute(conn)?;",
+        ),
+        (
+            "either",
+            "users::table.filter(org.eq(1)).or_filter(users::id.eq(id)).load::<User>(conn)?;",
+        ),
+        (
+            "upsert",
+            "diesel::insert_into(a::table).values(b.eq(id)).on_conflict(b).do_update().set(c).execute(conn)?;",
+        ),
+        (
+            "marker",
+            "diesel::insert_into(cursors::table).values(at.eq(id)).execute(conn)?;",
+        ),
         ("raw", "diesel::sql_query(id).execute(conn)?;"),
     ] {
         silent(name, "use diesel::prelude::*;", &format!("for id in ids {{ {query} }}"));
@@ -92,11 +138,17 @@ fn diesel_statements_without_a_batched_form_are_left() {
 fn a_write_whose_failure_or_moment_matters_per_item_is_left() {
     let write = ADD.trim_end_matches("?;");
     for (name, body) in [
-        ("logged", format!("for id in ids {{ if let Err(e) = {write} {{ warn(e); }} }}")),
+        (
+            "logged",
+            format!("for id in ids {{ if let Err(e) = {write} {{ warn(e); }} }}"),
+        ),
         ("dropped", format!("for id in ids {{ let _ = {write}; }}")),
         ("ok", format!("for id in ids {{ {write}.ok(); }}")),
         ("sent", format!("for id in ids {{ mailer.send(id); {ADD} }}")),
-        ("called", format!("for id in ids {{ service.cancel(id).await?; {ADD} }}")),
+        (
+            "called",
+            format!("for id in ids {{ service.cancel(id).await?; {ADD} }}"),
+        ),
     ] {
         silent(name, "", &body);
     }
@@ -104,7 +156,11 @@ fn a_write_whose_failure_or_moment_matters_per_item_is_left() {
 
 #[test]
 fn one_off_work_and_named_small_lists_are_left() {
-    for (name, list) in [("owners", "team.owners"), ("admins", "admin_ids"), ("settings", "self.settings")] {
+    for (name, list) in [
+        ("owners", "team.owners"),
+        ("admins", "admin_ids"),
+        ("settings", "self.settings"),
+    ] {
         silent(name, "", &format!("for id in {list} {{ {ADD} }}"));
     }
     let migration = format!("async fn migrate_users(pool: &P, ids: &[i64]) -> R {{ for id in ids {{ {ADD} }} }}");
@@ -115,13 +171,28 @@ fn one_off_work_and_named_small_lists_are_left() {
 fn a_query_only_some_items_need_is_left() {
     let end = "sqlx::query(\"update a set b = $1 where c = $1\").bind(id).execute(pool).await?;";
     for (name, body) in [
-        ("none", format!("match known.get(&id) {{ Some(user) => keep(user), None => {{ {READ} }} }}")),
-        ("else", format!("if let Some(user) = known.get(&id) {{ keep(user); }} else {{ {READ} }}")),
+        (
+            "none",
+            format!("match known.get(&id) {{ Some(user) => keep(user), None => {{ {READ} }} }}"),
+        ),
+        (
+            "else",
+            format!("if let Some(user) = known.get(&id) {{ keep(user); }} else {{ {READ} }}"),
+        ),
         ("absent", format!("if !known.contains_key(&id) {{ {READ} }}")),
-        ("rest", format!("match known.get(&id) {{ Some(user) => keep(user), _ => {{ {READ} }} }}")),
+        (
+            "rest",
+            format!("match known.get(&id) {{ Some(user) => keep(user), _ => {{ {READ} }} }}"),
+        ),
         ("equal", format!("if known.get(&id) == None {{ {READ} }}")),
-        ("let", format!("let Some(user) = known.get(&id) else {{ {READ} continue; }}; keep(user);")),
-        ("events", format!("match id {{ Event::Start(id) => {{ {ADD} }} Event::End(id) => {{ {end} }} }}")),
+        (
+            "let",
+            format!("let Some(user) = known.get(&id) else {{ {READ} continue; }}; keep(user);"),
+        ),
+        (
+            "events",
+            format!("match id {{ Event::Start(id) => {{ {ADD} }} Event::End(id) => {{ {end} }} }}"),
+        ),
     ] {
         silent(name, "", &format!("for id in ids {{ {body} }}"));
     }
@@ -148,8 +219,16 @@ fn a_list_that_is_not_known_to_be_data_is_left() {
         let (before, list) = list.rsplit_once("; ").unwrap_or(("", list));
         silent(name, "", &format!("{before}; for id in {list} {{ {ADD} }}"));
     }
-    for (name, list) in [("loaded", "load(pool).await?"), ("nested", "at.children"), ("local", "ids.to_vec()")] {
-        assert_eq!(found(name, "", &format!("let all = {list}; for id in all {{ {ADD} }}")), 1, "{name}");
+    for (name, list) in [
+        ("loaded", "load(pool).await?"),
+        ("nested", "at.children"),
+        ("local", "ids.to_vec()"),
+    ] {
+        assert_eq!(
+            found(name, "", &format!("let all = {list}; for id in all {{ {ADD} }}")),
+            1,
+            "{name}"
+        );
     }
 }
 
@@ -174,7 +253,11 @@ fn numbers_and_checked_mysql_statements_are_left() {
 #[test]
 fn a_loop_that_hands_the_item_to_more_than_queries_is_left() {
     let stop = "async fn stop(pool: &P, id: i64) -> R { container(id).kill().await?; Ok(()) }";
-    silent("handed", stop, &format!("for id in ids {{ {READ} stop(pool, id).await?; }}"));
+    silent(
+        "handed",
+        stop,
+        &format!("for id in ids {{ {READ} stop(pool, id).await?; }}"),
+    );
 }
 
 #[test]
@@ -183,12 +266,19 @@ fn a_helper_that_does_more_than_the_query_is_left() {
     for (name, body) in [
         ("two", format!("{READ} {ADD}")),
         ("work", format!("let user = {READ} render(user).await?;")),
-        ("cached", format!("if let Some(found) = CACHE.get(id) {{ return found; }} {READ}")),
+        (
+            "cached",
+            format!("if let Some(found) = CACHE.get(id) {{ return found; }} {READ}"),
+        ),
         ("once", format!("CELL.get_or_init(|| async {{ {READ} }}).await")),
         ("detached", format!("tokio::spawn(async move {{ {READ} }});")),
         ("transaction", format!("let tx = pool.begin()?; {ADD} tx.commit()?;")),
     ] {
-        silent(name, &format!("async fn load(pool: &P, id: i64) -> Result<()> {{ {body} }}"), call);
+        silent(
+            name,
+            &format!("async fn load(pool: &P, id: i64) -> Result<()> {{ {body} }}"),
+            call,
+        );
     }
 }
 
@@ -205,12 +295,20 @@ impl Repo<Mem> {
 }
 ";
     assert_eq!(io("twice", text), Vec::<usize>::new());
-    silent("channel", "", "let tx: std::sync::mpsc::Sender<u8> = open(); for job in ids { job.execute(tx)?; }");
+    silent(
+        "channel",
+        "",
+        "let tx: std::sync::mpsc::Sender<u8> = open(); for job in ids { job.execute(tx)?; }",
+    );
 }
 
 #[test]
 fn an_embedded_database_is_left() {
-    silent("sqlite", "use sqlx::SqlitePool;", &format!("for id in ids {{ {READ} }}"));
+    silent(
+        "sqlite",
+        "use sqlx::SqlitePool;",
+        &format!("for id in ids {{ {READ} }}"),
+    );
 }
 
 #[test]
@@ -224,7 +322,11 @@ fn a_table_that_differs_per_pass_is_left() {
         sqlx::query(&format!(\"delete from {table} where id = $1\")).bind(id).execute(pool).await
     }";
     let named = "let sql = format!(\"delete from {} where id = $1\", id.table); client.execute(&sql, &[id]).await?;";
-    silent("postgres", "", &format!("let client: tokio_postgres::Client = open(); for id in ids {{ {named} }}"));
+    silent(
+        "postgres",
+        "",
+        &format!("let client: tokio_postgres::Client = open(); for id in ids {{ {named} }}"),
+    );
     silent("handed", wipe, "for id in ids { wipe(pool, id.table, id.key).await?; }");
 }
 
@@ -232,7 +334,11 @@ fn a_table_that_differs_per_pass_is_left() {
 fn a_progress_marker_and_a_users_roles_are_left() {
     let mark = "sqlx::query(\"insert into cursors (owner, at) values ($1, $2)\").bind(me).bind(id).execute(pool)";
     silent("marker", "", &format!("for id in ids {{ {mark}.await?; }}"));
-    silent("roles", "", &format!("for role in ids.roles {{ {ADD} }}").replace("bind(id)", "bind(role)"));
+    silent(
+        "roles",
+        "",
+        &format!("for role in ids.roles {{ {ADD} }}").replace("bind(id)", "bind(role)"),
+    );
 }
 
 #[test]
@@ -240,7 +346,11 @@ fn a_loop_beside_a_function_that_locks_rows_is_left() {
     let held = "async fn held(pool: &P, id: i64) -> R {
         sqlx::query(\"select a from a where id = $1 for update\").bind(id).fetch_one(pool).await
     }";
-    silent("locks", held, &format!("for id in ids {{ held(pool, id).await?; {ADD} }}"));
+    silent(
+        "locks",
+        held,
+        &format!("for id in ids {{ held(pool, id).await?; {ADD} }}"),
+    );
 }
 
 #[test]
@@ -272,7 +382,11 @@ fn changes_that_build_on_an_earlier_change_are_left() {
 
 #[test]
 fn migration_state_and_a_loop_named_as_the_fallback_are_left() {
-    silent("state", "", &format!("for id in ids {{ {ADD} }}").replace("insert into ", "insert into migration_"));
+    silent(
+        "state",
+        "",
+        &format!("for id in ids {{ {ADD} }}").replace("insert into ", "insert into migration_"),
+    );
     let fallback = format!("async fn per_row(pool: &P, ids: &[i64]) -> R {{ for id in ids {{ {ADD} }} Ok(()) }}");
     silent("fallback", &fallback, "");
 }
@@ -285,12 +399,27 @@ fn a_pass_that_needs_the_result_of_the_one_before_is_left() {
     let child = format!(
         "async fn child(pool: &P, parent: i64, id: i64) -> R {{ {step}.bind(parent).bind(id).fetch_one(pool).await }}"
     );
-    silent("helper", &child, "let mut parent = 0; for id in ids { parent = child(pool, parent, *id).await?; }");
+    silent(
+        "helper",
+        &child,
+        "let mut parent = 0; for id in ids { parent = child(pool, parent, *id).await?; }",
+    );
     let add = "let new = sqlx::query_scalar(\"insert into a (b, c) values ($1, $2) returning id\")";
     let chained = format!("{add}.bind(last).bind(id).fetch_one(pool).await?; last = Some(new);");
-    silent("chained", "", &format!("let mut last = None; for id in ids {{ {chained} }}"));
+    silent(
+        "chained",
+        "",
+        &format!("let mut last = None; for id in ids {{ {chained} }}"),
+    );
     let counted = ADD.replace("bind(id)", "bind(id).bind(at)");
-    assert_eq!(found("counted", "", &format!("let mut at = 0; for id in ids {{ at += 1; {counted} }}")), 1);
+    assert_eq!(
+        found(
+            "counted",
+            "",
+            &format!("let mut at = 0; for id in ids {{ at += 1; {counted} }}")
+        ),
+        1
+    );
 }
 
 #[test]

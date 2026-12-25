@@ -12,8 +12,15 @@ const DEFAULT: &str = "default";
 
 #[derive(Clone)]
 pub enum Origin<'v> {
-    Module { reference: Ref, spec: Rc<ClientSpec>, member: Option<String> },
-    Instance { spec: Rc<ClientSpec>, creation: Option<Node<'v>> },
+    Module {
+        reference: Ref,
+        spec: Rc<ClientSpec>,
+        member: Option<String>,
+    },
+    Instance {
+        spec: Rc<ClientSpec>,
+        creation: Option<Node<'v>>,
+    },
 }
 
 impl Origin<'_> {
@@ -49,7 +56,13 @@ struct Goal<'v> {
 }
 
 fn goal_for<'v>(depth: i32, node: Option<Node<'v>>, value: Option<Origin<'v>>) -> Goal<'v> {
-    Goal { node, depth: depth + 1, value, children: Vec::new(), combine: Combine::First }
+    Goal {
+        node,
+        depth: depth + 1,
+        value,
+        children: Vec::new(),
+        combine: Combine::First,
+    }
 }
 
 fn class_of(node: Node) -> Option<Node> {
@@ -59,18 +72,33 @@ fn class_of(node: Node) -> Option<Node> {
 impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
     /// `createOrigins`.
     pub fn of(env: Env<'s, 'a, 'v>, program: Node<'v>, spec_of: SpecOf) -> Self {
-        Origins { env, spec_of, entries: module_entries(program, spec_of), type_imports: type_imports(program, spec_of) }
+        Origins {
+            env,
+            spec_of,
+            entries: module_entries(program, spec_of),
+            type_imports: type_imports(program, spec_of),
+        }
     }
 
     /// `moduleRef`: the import a name stands for, unless a parameter of that name is in scope.
     pub fn module_ref(&self, scope_node: Node<'v>, name: &str) -> Option<Ref> {
-        let local = self.env.defs(scope_node, name).is_some_and(|defs| defs.iter().any(|definition| definition.kind == DefKind::Parameter));
+        let local = self
+            .env
+            .defs(scope_node, name)
+            .is_some_and(|defs| defs.iter().any(|definition| definition.kind == DefKind::Parameter));
         if local {
             return None;
         }
         self.entries.iter().find_map(|entry| {
-            let imported = entry.named.get(name).cloned().or_else(|| entry.namespaces.contains(name).then(|| DEFAULT.to_string()))?;
-            Some(Ref { source: entry.source.clone(), imported: Some(imported) })
+            let imported = entry
+                .named
+                .get(name)
+                .cloned()
+                .or_else(|| entry.namespaces.contains(name).then(|| DEFAULT.to_string()))?;
+            Some(Ref {
+                source: entry.source.clone(),
+                imported: Some(imported),
+            })
         })
     }
 
@@ -87,19 +115,31 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         let key = owner.clone().or_else(|| name.clone()).unwrap_or_default();
         let reference = self.type_imports.get(&key)?;
         let spec = self.spec(&reference.source)?;
-        let wanted = if owner.is_none() { reference.imported.clone() } else { name };
+        let wanted = if owner.is_none() {
+            reference.imported.clone()
+        } else {
+            name
+        };
         spec.matches_type(wanted.as_deref()).then(|| self.instance(spec, None))
     }
 
     fn parameter_origin(&self, name: Node<'v>) -> Option<Origin<'v>> {
-        let parameter = if name.is("AssignmentPattern") { name.node("left")? } else { name };
+        let parameter = if name.is("AssignmentPattern") {
+            name.node("left")?
+        } else {
+            name
+        };
         let typed = name.is("Identifier") || name.is("AssignmentPattern");
         self.type_origin(if typed { annotation_of(parameter) } else { None })
     }
 
     fn made_by(&self, target: Node<'v>, call: Node<'v>, base: Option<Origin<'v>>) -> Option<Origin<'v>> {
         if let Some(Origin::Instance { spec, .. }) = &base {
-            let name = if target.is("MemberExpression") { member_name(target) } else { None };
+            let name = if target.is("MemberExpression") {
+                member_name(target)
+            } else {
+                None
+            };
             return name.filter(|name| spec.derivers.contains(&name.as_str())).and(base);
         }
         let identifier = target.is("Identifier");
@@ -111,21 +151,34 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
                 _ => None,
             }
         }?;
-        let member = if target.is("MemberExpression") { member_name(target) } else { None };
+        let member = if target.is("MemberExpression") {
+            member_name(target)
+        } else {
+            None
+        };
         let name = if identifier { reference.imported.clone() } else { member };
         let spec = self.spec(&reference.source)?;
         let default = reference.imported.as_deref() == Some(DEFAULT) && identifier;
-        (spec.matches_maker(name.as_deref()) || (default && spec.makers.contains(&DEFAULT))).then(|| self.instance(spec, Some(call)))
+        (spec.matches_maker(name.as_deref()) || (default && spec.makers.contains(&DEFAULT)))
+            .then(|| self.instance(spec, Some(call)))
     }
 
     fn injected(&self, call: Node<'v>, target: Node<'v>) -> Option<Origin<'v>> {
         let definition = self.env.first_def(target)?;
-        let declaration = definition.node.parent().filter(|parent| definition.kind == DefKind::ImportBinding && parent.is("ImportDeclaration"))?;
+        let declaration = definition
+            .node
+            .parent()
+            .filter(|parent| definition.kind == DefKind::ImportBinding && parent.is("ImportDeclaration"))?;
         let angular = declaration.node("source").and_then(|source| source.text("value"))?;
-        let token = call.nodes("arguments").into_iter().next().filter(|token| token.is("Identifier"))?;
+        let token = call
+            .nodes("arguments")
+            .into_iter()
+            .next()
+            .filter(|token| token.is("Identifier"))?;
         let reference = self.type_imports.get(&token.name()?.into_owned())?;
         let spec = self.spec(&reference.source)?;
-        (angular == "@angular/core" && spec.matches_type(reference.imported.as_deref())).then(|| self.instance(spec, Some(call)))
+        (angular == "@angular/core" && spec.matches_type(reference.imported.as_deref()))
+            .then(|| self.instance(spec, Some(call)))
     }
 
     fn follow(goals: &mut Vec<Goal<'v>>, at: usize, node: Option<Node<'v>>, combine: Combine<'v>) {
@@ -138,15 +191,27 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
     fn expand_identifier(&self, goals: &mut Vec<Goal<'v>>, at: usize, identifier: Node<'v>) {
         let Some(name) = identifier.name() else { return };
         if let Some(reference) = self.module_ref(identifier, &name) {
-            goals[at].value = self.spec(&reference.source).map(|spec| Origin::Module { reference, spec, member: None });
+            goals[at].value = self.spec(&reference.source).map(|spec| Origin::Module {
+                reference,
+                spec,
+                member: None,
+            });
             return;
         }
-        let Some(definition) = self.env.single_def(identifier) else { return };
+        let Some(definition) = self.env.single_def(identifier) else {
+            return;
+        };
         if definition.kind == DefKind::Parameter {
             goals[at].value = self.parameter_origin(definition.name);
             return;
         }
-        let Some(id) = definition.node.node("id").filter(|id| definition.kind == DefKind::Variable && id.is("Identifier")) else { return };
+        let Some(id) = definition
+            .node
+            .node("id")
+            .filter(|id| definition.kind == DefKind::Variable && id.is("Identifier"))
+        else {
+            return;
+        };
         goals[at].value = self.type_origin(id.node("typeAnnotation"));
         if goals[at].value.is_none() {
             Self::follow(goals, at, definition.node.node("init"), Combine::Same);
@@ -154,23 +219,35 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
     }
 
     fn field_candidate(&self, node: Node<'v>, key: &str) -> Option<(Option<Origin<'v>>, Option<Node<'v>>)> {
-        if node.is("PropertyDefinition") && !node.flag("computed") && name_of(node.node("key")).as_deref() == Some(key) {
+        if node.is("PropertyDefinition") && !node.flag("computed") && name_of(node.node("key")).as_deref() == Some(key)
+        {
             return Some((self.type_origin(node.node("typeAnnotation")), node.node("value")));
         }
         if node.is("TSParameterProperty") && name_of(node.node("parameter")).as_deref() == Some(key) {
             return Some((self.parameter_origin(node.node("parameter")?), None));
         }
-        let left = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression"));
-        let assigns = left.is_some_and(|left| left.node("object").is_some_and(|object| object.is("ThisExpression")) && member_name(left).as_deref() == Some(key));
+        let left = node
+            .node("left")
+            .filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression"));
+        let assigns = left.is_some_and(|left| {
+            left.node("object").is_some_and(|object| object.is("ThisExpression"))
+                && member_name(left).as_deref() == Some(key)
+        });
         assigns.then(|| (None, node.node("right")))
     }
 
     fn expand_field(&self, goals: &mut Vec<Goal<'v>>, at: usize, member: Node<'v>) {
-        let (Some(key), Some(owner)) = (member_name(member), class_of(member)) else { return };
+        let (Some(key), Some(owner)) = (member_name(member), class_of(member)) else {
+            return;
+        };
         let Some(body) = owner.node("body") else { return };
         let depth = goals[at].depth;
-        let candidates: Vec<Goal<'v>> =
-            body.descendants().into_iter().filter_map(|node| self.field_candidate(node, &key)).map(|(value, next)| goal_for(depth, next, value)).collect();
+        let candidates: Vec<Goal<'v>> = body
+            .descendants()
+            .into_iter()
+            .filter_map(|node| self.field_candidate(node, &key))
+            .map(|(value, next)| goal_for(depth, next, value))
+            .collect();
         let first = goals.len();
         goals.extend(candidates);
         goals[at].children = (first..goals.len()).collect();
@@ -178,14 +255,18 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
     }
 
     fn expand(&self, goals: &mut Vec<Goal<'v>>, at: usize) {
-        let Some(target) = goals[at].node.map(skipped) else { return };
+        let Some(target) = goals[at].node.map(skipped) else {
+            return;
+        };
         if goals[at].value.is_some() || goals[at].depth > MAX_DEPTH {
             return;
         }
         if target.is("Identifier") {
             self.expand_identifier(goals, at, target);
         } else if target.is("CallExpression") || target.is("NewExpression") {
-            let Some(callee) = target.node("callee").map(skipped) else { return };
+            let Some(callee) = target.node("callee").map(skipped) else {
+                return;
+            };
             if callee.is("Identifier") && callee.name().as_deref() == Some("inject") {
                 goals[at].value = self.injected(target, callee);
             } else if callee.is("MemberExpression") {
@@ -208,7 +289,11 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
             Combine::AnyDefined => values.into_iter().flatten().next(),
             Combine::MadeBy(target, call) => self.made_by(target, call, values.into_iter().next().flatten()),
             Combine::MemberOf(member) => match values.into_iter().next().flatten() {
-                Some(Origin::Module { reference, spec, .. }) => Some(Origin::Module { reference, spec, member: member_name(member) }),
+                Some(Origin::Module { reference, spec, .. }) => Some(Origin::Module {
+                    reference,
+                    spec,
+                    member: member_name(member),
+                }),
                 other => other.filter(|base| base.spec().deep),
             },
         }
@@ -224,7 +309,11 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         }
         for at in (0..goals.len()).rev() {
             if !goals[at].children.is_empty() {
-                let values = goals[at].children.iter().map(|child| goals[*child].value.clone()).collect();
+                let values = goals[at]
+                    .children
+                    .iter()
+                    .map(|child| goals[*child].value.clone())
+                    .collect();
                 goals[at].value = self.combined(goals[at].combine, values);
             }
         }

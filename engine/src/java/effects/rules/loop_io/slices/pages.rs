@@ -22,7 +22,9 @@ impl Repeat<'_> {
         let flow = self.flow;
         let shortened = flow.calls_one_of(end, &["min"]);
         let ends: Vec<usize> = if shortened {
-            (0..2).filter_map(|position| self.one(flow.argument(end, position))).collect()
+            (0..2)
+                .filter_map(|position| self.one(flow.argument(end, position)))
+                .collect()
         } else {
             vec![end]
         };
@@ -38,7 +40,7 @@ impl Repeat<'_> {
     }
 
     /// The one node a value comes from, through the locals it passed.
-    fn one(&self, value: Option<Sources<'_>>) -> Option<usize> {
+    pub(super) fn one(&self, value: Option<Sources<'_>>) -> Option<usize> {
         match self.origins.identity(value).terminals.items() {
             [single] => Some(*single as usize),
             _ => None,
@@ -67,7 +69,9 @@ impl Repeat<'_> {
 
     /// `page * size`: the counter's slot and the page size.
     fn product(&self, at: usize) -> Option<(u32, i32)> {
-        self.pairs(at, IMUL).into_iter().find_map(|(page, size)| Some((self.counter(page)?, self.size(size)?)))
+        self.pairs(at, IMUL)
+            .into_iter()
+            .find_map(|(page, size)| Some((self.counter(page)?, self.size(size)?)))
     }
 
     fn sum(&self, at: usize) -> Option<usize> {
@@ -77,7 +81,9 @@ impl Repeat<'_> {
     /// Whether the sum is the counter plus one.
     fn next(&self, sum: usize, page: u32) -> bool {
         let one = |at: usize| int_constant(self.flow, at) == Some(1);
-        self.pairs(sum, IADD).into_iter().any(|(load, step)| self.counter(load) == Some(page) && one(step))
+        self.pairs(sum, IADD)
+            .into_iter()
+            .any(|(load, step)| self.counter(load) == Some(page) && one(step))
     }
 
     /// The slot of the local the node loads, when the loop counts with it.
@@ -85,7 +91,11 @@ impl Repeat<'_> {
         let flow = self.flow;
         let slot = flow.var(at).filter(|_| flow.is(at, ILOAD))?;
         let step = self.step(slot)?;
-        matches!(flow.insn(step).map(|insn| &insn.operand), Some(Operand::Iinc { by: 1, .. })).then_some(slot)
+        matches!(
+            flow.insn(step).map(|insn| &insn.operand),
+            Some(Operand::Iinc { by: 1, .. })
+        )
+        .then_some(slot)
     }
 
     /// A page size the code shows: a constant above one.

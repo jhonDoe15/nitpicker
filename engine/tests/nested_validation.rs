@@ -4,23 +4,32 @@ use std::process::Command;
 
 fn lines(files: &[&str]) -> Vec<(String, u64)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nestedvalidation");
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-nested-{}-{}.json", std::process::id(), files.len()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-nested-{}-{}.json",
+        std::process::id(),
+        files.len()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .args(files.iter().map(|file| fixtures.join(file)))
         .args(["--rules", "NestedConstraintsNotCascaded", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let mut found: Vec<(String, u64)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .map(|finding| {
-            let file = finding["file"].as_str().expect("file").rsplit(['/', '\\']).next().expect("name");
+            let file = finding["file"]
+                .as_str()
+                .expect("file")
+                .rsplit(['/', '\\'])
+                .next()
+                .expect("name");
             (file.to_string(), finding["line"].as_u64().expect("line"))
         })
         .collect();
@@ -30,6 +39,9 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
 
 #[test]
 fn only_a_nested_constraint_validation_cannot_reach_is_reported() {
-    let expected: Vec<(String, u64)> = [10, 10, 17, 32].iter().map(|line| ("Reported.java".to_string(), *line)).collect();
+    let expected: Vec<(String, u64)> = [10, 10, 17, 32]
+        .iter()
+        .map(|line| ("Reported.java".to_string(), *line))
+        .collect();
     assert_eq!(lines(&["Reported.java", "Kept.java"]), expected);
 }

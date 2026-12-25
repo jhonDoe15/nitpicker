@@ -118,6 +118,7 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
       symbol: 'discount',
       anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
       location: { line: 2 },
+      enclosingFunction: { name: 'discount', startLine: 1, endLine: 2 },
     });
   });
   it('keeps mutating the files a do_not_mutate of the project config would skip, and reports them as ignored', async () => {

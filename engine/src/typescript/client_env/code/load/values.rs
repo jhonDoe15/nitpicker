@@ -45,7 +45,10 @@ pub struct Val {
 
 impl Val {
     pub fn of(state: State) -> Val {
-        Val { state, causes: Vec::new() }
+        Val {
+            state,
+            causes: Vec::new(),
+        }
     }
 
     pub fn unknown() -> Val {
@@ -63,7 +66,11 @@ impl Val {
 
     /// The value came about under a condition, which explains it only when nothing nearer does.
     pub fn under(self, condition: &[Cause]) -> Val {
-        if self.causes.is_empty() { self.because(condition) } else { self }
+        if self.causes.is_empty() {
+            self.because(condition)
+        } else {
+            self
+        }
     }
 
     pub fn truth(&self) -> Option<bool> {
@@ -93,7 +100,11 @@ pub struct Thrown(pub Vec<Cause>);
 impl Thrown {
     /// The variable that a throw is about is the one tested last: a test further out only says whether to check.
     pub fn under(self, condition: &[Cause]) -> Thrown {
-        if self.0.is_empty() { Thrown(condition.to_vec()) } else { self }
+        if self.0.is_empty() {
+            Thrown(condition.to_vec())
+        } else {
+            self
+        }
     }
 }
 

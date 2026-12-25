@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
-import { callUntyped } from './typed/java-values.mts';
 import { javaRouteRule } from './java-policy.mts';
 
 const finding = (tool: string, file: string) => ({
@@ -31,7 +30,7 @@ describe('exception routes of the Java route rule', () => {
     const archunit = finding('archunit', 'src/main/java/app/A.java');
 
     expect(
-      callUntyped(applyFindingPolicy, [archunit], {
+      applyFindingPolicy([archunit], {
         routeRule: javaRouteRule,
         exceptions: [{ rule: 'archunit/Rule', paths: ['src/main/java/app/**'] }],
       }),

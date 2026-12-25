@@ -59,7 +59,10 @@ impl<'s> Rule<'_, '_, 's> {
         }
         let parent = node.parent().map(|parent| parent.kind());
         if is_use_effect_event(bare) && !matches!(parent, Some("VariableDeclarator" | "ExpressionStatement")) {
-            self.reports.push(Report { node, message: effect_events::message(None, false) });
+            self.reports.push(Report {
+                node,
+                message: effect_events::message(None, false),
+            });
         }
     }
 
@@ -67,7 +70,10 @@ impl<'s> Rule<'_, '_, 's> {
         if self.last_effect.is_none() && self.effect_functions.contains(&node.index) {
             let text = self.context.file.slice(node.start(), node.end()).to_string();
             let called = node.parent().is_some_and(|parent| parent.is("CallExpression"));
-            self.reports.push(Report { node, message: effect_events::message(Some(&text), called) });
+            self.reports.push(Report {
+                node,
+                message: effect_events::message(Some(&text), called),
+            });
         }
     }
 }
@@ -107,7 +113,9 @@ impl<'s> Listener<'s> for Rule<'_, '_, 's> {
             "Identifier" => self.identifier(node),
             _ => {}
         }
-        if (node.is("FunctionDeclaration") || node.is("ArrowFunctionExpression")) && names::is_inside_component_or_hook(node) {
+        if (node.is("FunctionDeclaration") || node.is("ArrowFunctionExpression"))
+            && names::is_inside_component_or_hook(node)
+        {
             effect_events::record(self.scopes, self.tree, node, &mut self.effect_functions);
         }
     }
@@ -123,7 +131,18 @@ impl<'s> Listener<'s> for Rule<'_, '_, 's> {
 /// hook it finds on no reachable segment.
 pub fn reports<'s>(context: &Context<'_, 's>, tree: Tree) -> Option<Vec<Report<'s>>> {
     let (view, scopes) = context.estree?;
-    let mut rule = Rule { context, scopes, tree, hooks: Vec::new(), segments: Vec::new(), effect_functions: HashSet::new(), last_effect: None, reports: Vec::new(), too_deep: false, crashed: false };
+    let mut rule = Rule {
+        context,
+        scopes,
+        tree,
+        hooks: Vec::new(),
+        segments: Vec::new(),
+        effect_functions: HashSet::new(),
+        last_effect: None,
+        reports: Vec::new(),
+        too_deep: false,
+        crashed: false,
+    };
     walk_bundled(view.program(), &mut rule);
     (!rule.too_deep && !rule.crashed).then_some(rule.reports)
 }

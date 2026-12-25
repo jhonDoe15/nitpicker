@@ -8,11 +8,23 @@ use std::process::Command;
 fn des_lines() -> BTreeSet<u64> {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs-des");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-des-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&case).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&case)
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
-    report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == "DES_USAGE").map(|finding| finding["line"].as_u64().expect("line")).collect()
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] == "DES_USAGE")
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect()
 }
 
 #[test]

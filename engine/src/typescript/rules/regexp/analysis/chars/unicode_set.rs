@@ -20,7 +20,11 @@ impl PartialEq for UnicodeSet {
 
 impl UnicodeSet {
     pub fn of_chars(chars: CharSet) -> UnicodeSet {
-        UnicodeSet { chars, words: BTreeSet::new(), folding: None }
+        UnicodeSet {
+            chars,
+            words: BTreeSet::new(),
+            folding: None,
+        }
     }
 
     /// The set of the given characters and words, the words folded to their canonical form.
@@ -30,9 +34,15 @@ impl UnicodeSet {
         folding: Option<&'static Folding>,
     ) -> UnicodeSet {
         let canonical = |word: Vec<u32>| {
-            word.into_iter().map(|code| folding.map_or(code, |folding| folding.canonical(code))).collect()
+            word.into_iter()
+                .map(|code| folding.map_or(code, |folding| folding.canonical(code)))
+                .collect()
         };
-        UnicodeSet { chars, words: words.into_iter().map(canonical).collect(), folding }
+        UnicodeSet {
+            chars,
+            words: words.into_iter().map(canonical).collect(),
+            folding,
+        }
     }
 
     fn folding_of(&self, other: &UnicodeSet) -> Option<&'static Folding> {
@@ -41,17 +51,29 @@ impl UnicodeSet {
 
     pub fn union(&self, other: &UnicodeSet) -> UnicodeSet {
         let words = self.words.union(&other.words).cloned().collect();
-        UnicodeSet { chars: self.chars.union(&other.chars), words, folding: self.folding_of(other) }
+        UnicodeSet {
+            chars: self.chars.union(&other.chars),
+            words,
+            folding: self.folding_of(other),
+        }
     }
 
     pub fn intersect(&self, other: &UnicodeSet) -> UnicodeSet {
         let words = self.words.intersection(&other.words).cloned().collect();
-        UnicodeSet { chars: self.chars.intersect(&other.chars), words, folding: self.folding_of(other) }
+        UnicodeSet {
+            chars: self.chars.intersect(&other.chars),
+            words,
+            folding: self.folding_of(other),
+        }
     }
 
     pub fn without(&self, other: &UnicodeSet) -> UnicodeSet {
         let words = self.words.difference(&other.words).cloned().collect();
-        UnicodeSet { chars: self.chars.without(&other.chars), words, folding: self.folding_of(other) }
+        UnicodeSet {
+            chars: self.chars.without(&other.chars),
+            words,
+            folding: self.folding_of(other),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -76,12 +98,19 @@ impl UnicodeSet {
             Some(orbit) => CharSet::of_chars(self.chars.max, orbit.iter().copied()),
             None => CharSet::of_chars(self.chars.max, [code]),
         };
-        self.words.iter().map(|word| word.iter().map(|code| set(*code)).collect()).collect()
+        self.words
+            .iter()
+            .map(|word| word.iter().map(|code| set(*code)).collect())
+            .collect()
     }
 
     /// `getLengthRange()`: the shortest and longest member, `None` for the empty set.
     pub fn length_range(&self) -> Option<(f64, f64)> {
-        let lengths = self.words.iter().map(|word| word.len() as f64).chain((!self.chars.is_empty()).then_some(1.0));
+        let lengths = self
+            .words
+            .iter()
+            .map(|word| word.len() as f64)
+            .chain((!self.chars.is_empty()).then_some(1.0));
         lengths.fold(None, |range, length| match range {
             None => Some((length, length)),
             Some((low, high)) => Some((f64::min(low, length), f64::max(high, length))),

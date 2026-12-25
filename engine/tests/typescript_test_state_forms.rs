@@ -1,37 +1,23 @@
 //! Design tests for no-fixed-sleep-synchronization and no-shared-test-state: other forms of the same flaky test, and
 //! the tests that look like one. Each fixture marks every line that must be reported.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
 fn assert_marked(rule: &str, file: &str, mark: &str) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(file);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
     let name = file.replace('/', "-");
-    let list = std::env::temp_dir().join(format!(
-        "nitpicker-test-state-{}-{name}.tsv",
-        std::process::id()
-    ));
+    let list = std::env::temp_dir().join(format!("nitpicker-test-state-{}-{name}.tsv", std::process::id()));
     std::fs::write(&list, format!("{}\ttest/{name}", path.display())).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args([
-            "typescript-lint",
-            "--format",
-            "legacy",
-            "--rules",
-            rule,
-            "--files",
-        ])
+        .args(["typescript-lint", "--rules", rule, "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
-    let mut reported: Vec<u64> = rows
-        .iter()
-        .map(|row| row[2].as_u64().expect("line"))
-        .collect();
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(&output.stdout);
+    let mut reported: Vec<u64> = rows.iter().map(|row| row[2].as_u64().expect("line")).collect();
     reported.sort_unstable();
     let source = std::fs::read_to_string(path).expect("fixture");
     let marked: Vec<u64> = (1..)

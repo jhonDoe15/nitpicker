@@ -24,7 +24,14 @@ pub(super) const DEPTH: usize = 64;
 const STEPS: usize = 6000;
 /// Calls of the JDK that give the same id in another form.
 const CONVERSIONS: &[&str] = &[
-    "toString", "valueOf", "longValue", "intValue", "requireNonNull", "parseLong", "parseInt", "fromString",
+    "toString",
+    "valueOf",
+    "longValue",
+    "intValue",
+    "requireNonNull",
+    "parseLong",
+    "parseInt",
+    "fromString",
 ];
 const FRESH: &[&str] = &["random", "generate", "next"];
 /// Their `next` gives a value that was there before.
@@ -50,7 +57,10 @@ pub struct Bound {
 
 impl Bound {
     pub fn plain(flow: &Rc<MethodFlow>) -> Bound {
-        Bound { flow: flow.clone(), slots: Vec::new() }
+        Bound {
+            flow: flow.clone(),
+            slots: Vec::new(),
+        }
     }
 }
 
@@ -83,7 +93,10 @@ fn getter_of(property: &str, name: &str) -> bool {
 /// Whether the name says that the call makes a new id, as `randomUUID`, `generateId` and `nextId` do.
 fn makes_id(call: &Member) -> bool {
     let word = |rest: &str| rest.chars().next().is_none_or(char::is_uppercase);
-    !call.desc.ends_with(")V") && FRESH.iter().any(|start| call.name.strip_prefix(start).is_some_and(word))
+    !call.desc.ends_with(")V")
+        && FRESH
+            .iter()
+            .any(|start| call.name.strip_prefix(start).is_some_and(word))
 }
 
 fn merged(first: Option<Given>, second: Given) -> Option<Given> {
@@ -103,12 +116,21 @@ fn merged(first: Option<Given>, second: Given) -> Option<Given> {
 
 impl<'a> Tracer<'a> {
     pub fn new(program: &'a Program) -> Tracer<'a> {
-        Tracer { program, row: None, steps: Cell::new(0), open: RefCell::default() }
+        Tracer {
+            program,
+            row: None,
+            steps: Cell::new(0),
+            open: RefCell::default(),
+        }
     }
 
     /// The tracer that knows the row, with its count of values started again.
     pub fn of(program: &'a Program, row: Row) -> Tracer<'a> {
-        Tracer { program, row: Some(row), ..Tracer::new(program) }
+        Tracer {
+            program,
+            row: Some(row),
+            ..Tracer::new(program)
+        }
     }
 
     /// Counts a value or body that is read; `false` when the row has asked about enough of them.
@@ -145,16 +167,21 @@ impl<'a> Tracer<'a> {
 
     fn node(&self, at: &Bound, node: u32, depth: usize) -> Option<Given> {
         let (flow, index) = (&at.flow, node as usize);
-        if self.row.as_ref().is_some_and(|row| row.flow == flow.id && row.nodes.contains(&node)) {
+        if self
+            .row
+            .as_ref()
+            .is_some_and(|row| row.flow == flow.id && row.nodes.contains(&node))
+        {
             return Some(Given::Row);
         }
         let insn = flow.insn(index)?;
         match &insn.operand {
             _ if [ACONST_NULL, ICONST_0, LCONST_0].contains(&insn.opcode) => Some(Given::Nothing),
             Operand::Type(class) if insn.opcode == NEW => Made::new(self, at, depth).object(node, class),
-            Operand::Field(field) if insn.opcode == GETFIELD => {
-                self.field(&self.value(at, flow.operands(index).first().copied(), depth + 1)?, field)
-            }
+            Operand::Field(field) if insn.opcode == GETFIELD => self.field(
+                &self.value(at, flow.operands(index).first().copied(), depth + 1)?,
+                field,
+            ),
             Operand::Method(call) => self.result(at, index, call, depth),
             _ => None,
         }
@@ -162,7 +189,13 @@ impl<'a> Tracer<'a> {
 
     fn field(&self, holder: &Given, field: &Member) -> Option<Given> {
         match holder {
-            Given::Row => self.row.as_ref()?.ids.iter().any(|id| **id == *field.name).then_some(Given::Id),
+            Given::Row => self
+                .row
+                .as_ref()?
+                .ids
+                .iter()
+                .any(|id| **id == *field.name)
+                .then_some(Given::Id),
             Given::Object(object) => object.field(&field.name),
             _ => None,
         }
@@ -176,7 +209,9 @@ impl<'a> Tracer<'a> {
 
     fn converted(&self, at: &Bound, index: usize, call: &Member, depth: usize) -> Option<Given> {
         let operands = at.flow.operands(index);
-        let mut known = operands.iter().filter_map(|operand| self.value(at, Some(operand), depth + 1));
+        let mut known = operands
+            .iter()
+            .filter_map(|operand| self.value(at, Some(operand), depth + 1));
         match known.next()? {
             Given::Row if &*call.name != "requireNonNull" => None,
             given if CONVERSIONS.contains(&&*call.name) => Some(given),
@@ -193,7 +228,9 @@ impl<'a> Tracer<'a> {
         if call.owner.starts_with("java/") {
             return self.converted(at, index, call, depth);
         }
-        let receiver = flow.receiver(index).and_then(|value| self.value(at, Some(value), depth + 1));
+        let receiver = flow
+            .receiver(index)
+            .and_then(|value| self.value(at, Some(value), depth + 1));
         if let (Some(Given::Row), Some(row)) = (&receiver, &self.row) {
             let inherited = self.program.declaration(&row.entity, &call.name, &call.desc).is_none();
             let reads = row.ids.iter().any(|id| getter_of(id, &call.name)) || (inherited && &*call.name == "getId");
@@ -210,7 +247,11 @@ impl<'a> Tracer<'a> {
 
     /// Whether the call saves the row once more, which gives the same row back.
     fn saved_again(&self, at: &Bound, index: usize, call: &Arc<Member>, depth: usize) -> bool {
-        let site = Call { flow: at.flow.clone(), index, target: call.clone() };
+        let site = Call {
+            flow: at.flow.clone(),
+            index,
+            target: call.clone(),
+        };
         let saves = self.row.is_some() && rows::saves(self.program, &site);
         saves && matches!(self.value(at, at.flow.argument(index, 0), depth + 1), Some(Given::Row))
     }
@@ -257,7 +298,9 @@ impl<'a> Tracer<'a> {
         let index = &self.program.index;
         let (mut declaring, mut method) = self.program.declaration(class, &call.name, &call.desc)?;
         if program::is_abstract(declaring.method(method)) {
-            let [only] = index.implementations(class) else { return None };
+            let [only] = index.implementations(class) else {
+                return None;
+            };
             (declaring, method) = self.program.declaration(&only.class.name, &call.name, &call.desc)?;
         }
         self.program.body(&declaring, method)

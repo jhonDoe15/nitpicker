@@ -14,11 +14,15 @@ const CLASS_VALIDATOR_EXAMPLE: &str = "@IsString() @MinLength(1) or @IsEmail()";
 const TYPIA_EXAMPLE: &str = "string & tags.MinLength<1> or string & tags.Format<'email'>";
 
 fn unvalidated(factory: &str, example: &str) -> String {
-    format!("{factory} lets any value of this field through unchecked. Validate the field in the schema, e.g. {example}. An exception fits only when the field is genuinely opaque.")
+    format!(
+        "{factory} lets any value of this field through unchecked. Validate the field in the schema, e.g. {example}. An exception fits only when the field is genuinely opaque."
+    )
 }
 
 fn loose(form: &str, allowed: &str) -> String {
-    format!("{form} lets unknown keys through unvalidated. Use {allowed}. An exception fits only when the extra keys are genuinely opaque.")
+    format!(
+        "{form} lets unknown keys through unvalidated. Use {allowed}. An exception fits only when the extra keys are genuinely opaque."
+    )
 }
 
 fn leaf_message(leaf: &Leaf) -> String {
@@ -37,7 +41,11 @@ fn shape_values<'v>(shape: Node<'v>, owner: Option<&'static SchemaLibrary>) -> V
     while index < pending.len() {
         let current = pending[index];
         index += 1;
-        let properties: Vec<Node> = current.nodes("properties").into_iter().filter(|property| property.is("Property")).collect();
+        let properties: Vec<Node> = current
+            .nodes("properties")
+            .into_iter()
+            .filter(|property| property.is("Property"))
+            .collect();
         for value in properties.iter().filter_map(|property| property.node("value")) {
             if nests && value.is("ObjectExpression") {
                 if !pending.contains(&value) {
@@ -56,10 +64,23 @@ impl<'v> Receivers<'_, 'v, '_> {
         let owner = match self.called_export(node) {
             Some(called) if called.library.forms.objects.contains(&called.name.as_str()) => Some(called.library),
             Some(_) => return,
-            None if node.node("callee").is_some_and(|callee| is_shape_method(property_name(callee).as_deref())) => None,
+            None if node
+                .node("callee")
+                .is_some_and(|callee| is_shape_method(property_name(callee).as_deref())) =>
+            {
+                None
+            }
             None => return,
         };
-        let Some(shape) = node.list("arguments").into_iter().next().flatten().filter(|shape| shape.is("ObjectExpression")) else { return };
+        let Some(shape) = node
+            .list("arguments")
+            .into_iter()
+            .next()
+            .flatten()
+            .filter(|shape| shape.is("ObjectExpression"))
+        else {
+            return;
+        };
         for value in shape_values(shape, owner) {
             if let Some(leaf) = self.unvalidated_root(Some(value), owner) {
                 found.push((value, leaf_message(&leaf)));
@@ -75,7 +96,11 @@ impl<'v> Receivers<'_, 'v, '_> {
         if let Some(schema) = self.ajv_schema_argument(node) {
             let ajv = &library("ajv").forms;
             for finding in super::schema_fields::json_schema::json_schema_findings(schema) {
-                let text = if finding.loose { loose(finding.text, ajv.allowed) } else { unvalidated(finding.text, ajv.example) };
+                let text = if finding.loose {
+                    loose(finding.text, ajv.allowed)
+                } else {
+                    unvalidated(finding.text, ajv.example)
+                };
                 found.push((finding.node, text));
             }
         }
@@ -90,20 +115,29 @@ impl<'v> Receivers<'_, 'v, '_> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let receivers = Receivers { scopes, text: context.file.text };
+    let receivers = Receivers {
+        scopes,
+        text: context.file.text,
+    };
     let mut found: Vec<(Node, String)> = Vec::new();
     for node in view.nodes() {
         match node.kind() {
             "CallExpression" => receivers.call_findings(node, view.program(), &mut found),
             "PropertyDefinition" | "AccessorProperty" => {
                 if let Some(decorators) = receivers.presence_only_decorators(node) {
-                    found.push((node, unvalidated(&format!("{decorators} alone"), CLASS_VALIDATOR_EXAMPLE)));
+                    found.push((
+                        node,
+                        unvalidated(&format!("{decorators} alone"), CLASS_VALIDATOR_EXAMPLE),
+                    ));
                 }
             }
             _ => {}
         }
     }
-    let reports: Vec<(u32, u32, String)> = found.into_iter().map(|(node, text)| (node.start(), node.end(), text)).collect();
+    let reports: Vec<(u32, u32, String)> = found
+        .into_iter()
+        .map(|(node, text)| (node.start(), node.end(), text))
+        .collect();
     for (start, end, text) in reports {
         context.report_range(RULE, start, Some(end), text);
     }

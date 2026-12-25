@@ -46,10 +46,18 @@ pub fn literal_kind(node: Node, text: &str) -> Option<&'static str> {
     let long = text.ends_with(['l', 'L']);
     Some(match node.kind() {
         "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
-            if long { "LONG_LITERAL" } else { "INT_LITERAL" }
+            if long {
+                "LONG_LITERAL"
+            } else {
+                "INT_LITERAL"
+            }
         }
         "decimal_floating_point_literal" | "hex_floating_point_literal" => {
-            if text.ends_with(['f', 'F']) { "FLOAT_LITERAL" } else { "DOUBLE_LITERAL" }
+            if text.ends_with(['f', 'F']) {
+                "FLOAT_LITERAL"
+            } else {
+                "DOUBLE_LITERAL"
+            }
         }
         "true" | "false" => "BOOLEAN_LITERAL",
         "character_literal" => "CHAR_LITERAL",

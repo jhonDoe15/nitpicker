@@ -60,9 +60,16 @@ fn of_held(module: &Module, id: NodeId, depth: usize) -> Usage {
                     }
                 }
                 if let BindingPattern::ObjectPattern(pattern) = &declarator.id {
-                    let keys: Vec<String> = pattern.properties.iter().filter_map(|each| key_text(&each.key)).collect();
+                    let keys: Vec<String> = pattern
+                        .properties
+                        .iter()
+                        .filter_map(|each| key_text(&each.key))
+                        .collect();
                     if !keys.is_empty() && pattern.rest.is_none() {
-                        usage.paths = keys.into_iter().map(|key| [members.clone(), vec![key]].concat()).collect();
+                        usage.paths = keys
+                            .into_iter()
+                            .map(|key| [members.clone(), vec![key]].concat())
+                            .collect();
                         return usage;
                     }
                 }
@@ -85,5 +92,7 @@ fn is_local(module: &Module, declarator: NodeId) -> bool {
 /// The names that code reads from an object held under a name.
 pub fn names_read(module: &Module, symbol: SymbolId) -> Vec<String> {
     let uses = module.uses(symbol).map(|id| of(module, id));
-    uses.flat_map(|usage| usage.paths).filter_map(|path| path.into_iter().next()).collect()
+    uses.flat_map(|usage| usage.paths)
+        .filter_map(|path| path.into_iter().next())
+        .collect()
 }

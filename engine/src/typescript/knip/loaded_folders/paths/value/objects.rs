@@ -4,9 +4,9 @@ use super::super::module::{key_name, literal};
 use super::super::shape::{is_deep, is_frozen, property};
 use super::super::text::{Slot, Text};
 use super::calls::{READ_FOLDER, SAME_ENTRIES};
+use super::entries::tables::Ask;
 use super::many::{both, each, unknown};
 use super::state::Part;
-use super::entries::tables::Ask;
 use super::{Reader, Texts};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, ArrayExpressionElement, BindingPattern, CallExpression, Class, Expression};
@@ -45,7 +45,9 @@ impl<'b> Reader<'_, 'b> {
 
     fn field_of(&self, symbol: SymbolId, name: &str, depth: usize) -> Texts {
         self.state.settled(Part::Property(symbol, name.to_string()), || {
-            self.changed(symbol, Some(name), depth).into_iter().fold(self.made_with(symbol, name, depth), both)
+            self.changed(symbol, Some(name), depth)
+                .into_iter()
+                .fold(self.made_with(symbol, name, depth), both)
         })
     }
 
@@ -94,17 +96,32 @@ impl<'b> Reader<'_, 'b> {
         self.state.settled(Part::Field(field.clone()), || {
             let fields = self.fields.get_or_init(|| Fields::of(self.module));
             let own = fields.values(&field).iter().map(|value| self.known(*value, depth));
-            let given = fields.parameters.get(&field).map(|symbol| self.name(*symbol, depth + 1));
-            let found = own.chain(given).reduce(both).unwrap_or_else(|| self.inherited(class, name, depth));
-            fields.outside(name).iter().map(|value| self.known(*value, depth)).fold(found, both)
+            let given = fields
+                .parameters
+                .get(&field)
+                .map(|symbol| self.name(*symbol, depth + 1));
+            let found = own
+                .chain(given)
+                .reduce(both)
+                .unwrap_or_else(|| self.inherited(class, name, depth));
+            fields
+                .outside(name)
+                .iter()
+                .map(|value| self.known(*value, depth))
+                .fold(found, both)
         })
     }
 
     fn inherited(&self, class: &'b Class<'b>, name: &str, depth: usize) -> Texts {
-        match class.heritage.as_ref().map(|above| above.expression.get_inner_expression()) {
-            Some(Expression::Identifier(above)) => {
-                self.module.symbol(above).map_or_else(unknown, |symbol| self.field_of(symbol, name, depth + 1))
-            }
+        match class
+            .heritage
+            .as_ref()
+            .map(|above| above.expression.get_inner_expression())
+        {
+            Some(Expression::Identifier(above)) => self
+                .module
+                .symbol(above)
+                .map_or_else(unknown, |symbol| self.field_of(symbol, name, depth + 1)),
             _ => unknown(),
         }
     }
@@ -117,12 +134,18 @@ impl<'b> Reader<'_, 'b> {
         {
             let folders = self.read(folder, depth + 1);
             let below = vec![Text::unknown_path()];
-            return if is_deep(call) { each(folders, &below, |one, other| one.joined(other, false)) } else { folders };
+            return if is_deep(call) {
+                each(folders, &below, |one, other| one.joined(other, false))
+            } else {
+                folders
+            };
         }
         let of_entry = |value: &'b Expression<'b>| self.field(value, name, depth + 1);
         let (made, later) = match list.get_inner_expression() {
             Expression::Identifier(list) => {
-                let Some(symbol) = self.module.symbol(list) else { return unknown() };
+                let Some(symbol) = self.module.symbol(list) else {
+                    return unknown();
+                };
                 let changes = self.module.changes(symbol).filter(|change| change.is_of(None));
                 let added = self.module.added(symbol).into_iter().map(of_entry);
                 let set = changes.map(|change| change.value.map_or_else(unknown, of_entry));
@@ -191,7 +214,10 @@ impl<'b> Reader<'_, 'b> {
             return None;
         };
         let property = pattern.properties.iter().find(|property| {
-            property.value.get_binding_identifier().is_some_and(|bound| bound.symbol_id.get() == Some(symbol))
+            property
+                .value
+                .get_binding_identifier()
+                .is_some_and(|bound| bound.symbol_id.get() == Some(symbol))
         })?;
         key_name(&property.key)
     }

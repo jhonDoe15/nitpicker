@@ -1,5 +1,6 @@
 //! The rules without types whose answer depends on the version of a library, on small projects that name a version. The
 //! ESLint rules are tested with the same cases in `library-versions.test.mts`.
+mod lint_rows;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -32,18 +33,39 @@ fn rules_answer_for_the_version_a_project_uses() {
     for (at, case) in cases.iter().enumerate() {
         let project = root.join(at.to_string());
         let source = project.join(&case.source);
-        let written = case.files.iter().map(|(file, content)| (project.join(file), content.to_string()));
+        let written = case
+            .files
+            .iter()
+            .map(|(file, content)| (project.join(file), content.to_string()));
         for (path, content) in written.chain([(source.clone(), case.code.join("\n"))]) {
             std::fs::create_dir_all(path.parent().expect("a parent")).expect("a folder");
             std::fs::write(path, content).expect("a file");
         }
         let list = project.join("files.tsv");
-        std::fs::write(&list, format!("{}\t{}\t{}.restores-all={}", source.display(), case.source, case.rule, case.restores_all)).expect("a list");
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &case.rule, "--files"]).arg(&list).output().expect("engine runs");
+        std::fs::write(
+            &list,
+            format!(
+                "{}\t{}\t{}.restores-all={}",
+                source.display(),
+                case.source,
+                case.rule,
+                case.restores_all
+            ),
+        )
+        .expect("a list");
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+            .args(["typescript-lint", "--rules", &case.rule, "--files"])
+            .arg(&list)
+            .output()
+            .expect("engine runs");
         assert!(output.status.success(), "{}", case.name);
-        let found: Vec<Vec<Value>> = serde_json::from_slice(&output.stdout).expect("json");
+        let found: Vec<Vec<Value>> = lint_rows::rows(&output.stdout);
         let messages: Vec<&str> = found.iter().filter_map(|row| row[4].as_str()).collect();
-        let as_expected = messages.len() == case.reports.len() && messages.iter().zip(&case.reports).all(|(message, start)| message.starts_with(start));
+        let as_expected = messages.len() == case.reports.len()
+            && messages
+                .iter()
+                .zip(&case.reports)
+                .all(|(message, start)| message.starts_with(start));
         assert!(as_expected, "{}: {messages:?}", case.name);
     }
     std::fs::remove_dir_all(&root).ok();

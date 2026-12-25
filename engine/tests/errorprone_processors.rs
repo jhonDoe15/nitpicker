@@ -2,6 +2,7 @@
 //! hand-written code, `errorprone-processors-generated` what AutoValue 1.11.0 and MapStruct 1.6.3 wrote for it and
 //! `errorprone-processors-classes` the class files of the compile. `expected/errorprone-processors.json` holds what
 //! Error Prone 2.50.0 reported on the hand-written code with those processors.
+mod handed;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -36,18 +37,34 @@ fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row,
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let stem = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}", std::process::id()));
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
-    std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
+    std::fs::write(
+        &list,
+        files
+            .iter()
+            .map(|file| format!("{}\n", file.display()))
+            .collect::<String>(),
+    )
+    .expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
-    command.arg("--files").arg(&list).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
+    command
+        .arg("--files")
+        .arg(&list)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out);
     command.arg("--errorprone-audit-classes").arg(fixtures().join(classes));
     if let Some(context) = context {
         command.arg("--errorprone-context-roots").arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = (std::fs::remove_file(&out), std::fs::remove_file(&list));
     let prefix = format!("{}/", source.display());
+    assert_eq!(
+        handed::handed_back(&report, &prefix),
+        Default::default(),
+        "checks left to Error Prone"
+    );
     let mut counts = BTreeMap::new();
     for finding in report["findings"].as_array().expect("findings") {
         let file = finding["file"].as_str().expect("file");
@@ -63,16 +80,22 @@ fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row,
 }
 
 fn without(rows: BTreeMap<Row, usize>, rules: &[&str]) -> BTreeMap<Row, usize> {
-    rows.into_iter().filter(|(row, _)| !rules.contains(&row.1.as_str())).collect()
+    rows.into_iter()
+        .filter(|(row, _)| !rules.contains(&row.1.as_str()))
+        .collect()
 }
 
 /// `Prices.java` compares a field that may be null: the engine's nullness dataflow answers it as Error Prone does.
 #[test]
 fn error_prone_checks_report_what_error_prone_reports_next_to_autovalue_and_mapstruct() {
-    let all = without(rows_of("errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes"), &["NullAway", "_MayReport"]);
-    let handed: Vec<&str> = all.keys().filter(|row| row.1 == "_HandBack").map(|row| row.0.as_str()).collect();
-    assert_eq!(handed, Vec::<&str>::new());
-    let found = without(all.clone(), &["_HandBack"]);
+    let found = without(
+        rows_of(
+            "errorprone-processors",
+            Some("errorprone-processors-generated"),
+            "errorprone-processors-classes",
+        ),
+        &["NullAway", "_MayReport"],
+    );
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/errorprone-processors.json");
     let mut wanted = BTreeMap::new();
     for row in serde_json::from_str::<Vec<Row>>(&std::fs::read_to_string(file).expect("expected")).expect("rows") {
@@ -84,10 +107,14 @@ fn error_prone_checks_report_what_error_prone_reports_next_to_autovalue_and_maps
 
 #[test]
 fn classes_processors_only_added_files_to_match_their_class_files() {
-    let rewritten: Vec<Row> = rows_of("errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes")
-        .into_keys()
-        .filter(|row| row.1 == "_Rewritten" || row.0.starts_with('/'))
-        .collect();
+    let rewritten: Vec<Row> = rows_of(
+        "errorprone-processors",
+        Some("errorprone-processors-generated"),
+        "errorprone-processors-classes",
+    )
+    .into_keys()
+    .filter(|row| row.1 == "_Rewritten" || row.0.starts_with('/'))
+    .collect();
     assert_eq!(rewritten, Vec::<Row>::new());
 }
 
@@ -113,10 +140,15 @@ fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> 
     let source = fixtures().join(fixture);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-audit-{}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
-    command.arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-audit-classes").arg(fixtures().join(classes));
+    command
+        .arg(&source)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .arg("--errorprone-audit-classes")
+        .arg(fixtures().join(classes));
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let mut rows: Vec<(String, u64, String)> = report["findings"]
@@ -126,7 +158,11 @@ fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> 
         .filter(|finding| finding["rule"] == "_Rewritten")
         .map(|finding| {
             let file = finding["file"].as_str().expect("file");
-            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string())
+            (
+                file.strip_prefix(&prefix).unwrap_or(file).to_string(),
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
         })
         .collect();
     rows.sort();
@@ -149,31 +185,98 @@ fn classes_whose_types_access_annotations_or_local_and_anonymous_classes_differ_
         ("audit/Nested.java", 5, "audit.Nested$Mode$1: method extra/0"),
         ("audit/Nested.java", 18, "audit.Nested$1Local: method thrice/1"),
         ("audit/Nested.java", 23, "audit.Nested$1: method added/0"),
-        ("audit/Types.java", 4, "audit.Types$Parameter: method take(Ljava/lang/Object;)V"),
-        ("audit/Types.java", 8, "audit.Types$Returned: method name()Ljava/lang/Object;"),
+        (
+            "audit/Types.java",
+            4,
+            "audit.Types$Parameter: method take(Ljava/lang/Object;)V",
+        ),
+        (
+            "audit/Types.java",
+            8,
+            "audit.Types$Returned: method name()Ljava/lang/Object;",
+        ),
         ("audit/Types.java", 14, "audit.Types$FieldType: field count type long"),
         ("audit/Types.java", 18, "audit.Types$Visibility: method open()V access"),
         ("audit/Types.java", 22, "audit.Types$Final: method run()V access"),
-        ("audit/Types.java", 26, "audit.Types$Annotated: field label annotation java.lang.Deprecated"),
+        (
+            "audit/Types.java",
+            26,
+            "audit.Types$Annotated: field label annotation java.lang.Deprecated",
+        ),
         ("audit/Types.java", 30, "audit.Types$Arity: method <init>(II)V"),
         ("audit/Types.java", 34, "audit.Types$Sealed: class access"),
-        ("audit/Types.java", 36, "audit.Types$Listed: interfaces java.io.Serializable"),
-        ("audit/Types.java", 38, "audit.Types$Spread: method all([Ljava/lang/String;)V access"),
-        ("audit/Types.java", 42, "audit.Types$Dropped: method old()V annotation java.lang.Deprecated dropped"),
-        ("audit/Values.java", 55, "audit.Values$Changed: field field annotation audit.Values$Mark value"),
-        ("audit/Values.java", 60, "audit.Values$ChangedMethod: method run()V annotation audit.Values$Mark value"),
-        ("audit/Values.java", 65, "audit.Values$Counted: method run()V annotation audit.Values$Dup count"),
-        ("audit/Values.java", 71, "audit.Values$Lost: method run()V annotation audit.Values.Mark dropped"),
-        ("audit/Values.java", 76, "audit.Values$Parameters: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values$Mark value"),
-        ("audit/Values.java", 80, "audit.Values$ParameterAdded: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark"),
-        ("audit/Values.java", 84, "audit.Values$ParameterLost: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark dropped"),
-        ("audit/Values.java", 88, "audit.Values$Typed: method name()Ljava/lang/String; annotation audit.Values.Use dropped"),
-        ("audit/Values.java", 94, "audit.Values$TypedAdded: method name()Ljava/lang/String; type annotation audit.Values.Use"),
+        (
+            "audit/Types.java",
+            36,
+            "audit.Types$Listed: interfaces java.io.Serializable",
+        ),
+        (
+            "audit/Types.java",
+            38,
+            "audit.Types$Spread: method all([Ljava/lang/String;)V access",
+        ),
+        (
+            "audit/Types.java",
+            42,
+            "audit.Types$Dropped: method old()V annotation java.lang.Deprecated dropped",
+        ),
+        (
+            "audit/Values.java",
+            55,
+            "audit.Values$Changed: field field annotation audit.Values$Mark value",
+        ),
+        (
+            "audit/Values.java",
+            60,
+            "audit.Values$ChangedMethod: method run()V annotation audit.Values$Mark value",
+        ),
+        (
+            "audit/Values.java",
+            65,
+            "audit.Values$Counted: method run()V annotation audit.Values$Dup count",
+        ),
+        (
+            "audit/Values.java",
+            71,
+            "audit.Values$Lost: method run()V annotation audit.Values.Mark dropped",
+        ),
+        (
+            "audit/Values.java",
+            76,
+            "audit.Values$Parameters: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values$Mark value",
+        ),
+        (
+            "audit/Values.java",
+            80,
+            "audit.Values$ParameterAdded: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark",
+        ),
+        (
+            "audit/Values.java",
+            84,
+            "audit.Values$ParameterLost: method take(Ljava/lang/String;)V parameter 0 annotation audit.Values.Mark dropped",
+        ),
+        (
+            "audit/Values.java",
+            88,
+            "audit.Values$Typed: method name()Ljava/lang/String; annotation audit.Values.Use dropped",
+        ),
+        (
+            "audit/Values.java",
+            94,
+            "audit.Values$TypedAdded: method name()Ljava/lang/String; type annotation audit.Values.Use",
+        ),
         ("audit/Values.java", 100, "audit.Values$Cached: field cache transient"),
         ("audit/Values.java", 104, "audit.Values$Throwing: method run()V throws"),
         ("audit/Values.java", 108, "audit.Values$Text: field CS constant"),
         ("audit/Values.java", 112, "audit.Values$Number: field N constant"),
-        ("audit/Values.java", 116, "audit.Values$Named: method run()V annotation ext2.Flag"),
+        (
+            "audit/Values.java",
+            116,
+            "audit.Values$Named: method run()V annotation ext2.Flag",
+        ),
     ];
-    assert_eq!(report, wanted.map(|(file, line, message)| (file.to_string(), line, message.to_string())));
+    assert_eq!(
+        report,
+        wanted.map(|(file, line, message)| (file.to_string(), line, message.to_string()))
+    );
 }

@@ -19,6 +19,7 @@ use super::inheritance;
 use super::jobs;
 use super::jpa::{entities::Entities, lazy_relation};
 use super::kinds::summaries::Summaries;
+use super::left_out_day;
 use super::lost_update;
 use super::races;
 use super::reactive;
@@ -40,7 +41,7 @@ pub struct Sums {
     pub starts: Option<Summaries>,
 }
 
-pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
+pub fn run(program: &Program, report: &mut Report, module: &Module, shared: bool) -> Sums {
     let roots: Vec<String> = module.main.iter().chain(&module.resources).cloned().collect();
     let list_types = schema::list_types(&roots);
     races::check_then_write::run(program, report);
@@ -48,7 +49,8 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     summaries.compute(program);
     let known = summaries.clone();
     program.set_io(Rc::new(move |program, flow, index| {
-        flow.call(index).is_some_and(|call| known.may(program, &call.owner, &call.name, &call.desc))
+        flow.call(index)
+            .is_some_and(|call| known.may(program, &call.owner, &call.name, &call.desc))
     }));
     // The loop rule alone leaves out the branches a literal argument rules out.
     let pruning = Summaries::pruning(loop_io::runs::classifier());
@@ -78,16 +80,26 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     uncommitted_row::run(program, &summaries, &scopes, report);
     swallowed_rollback::run(program, report);
     lost_update::run(program, report, &roots);
+    left_out_day::run(program, report, shared);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);
         starts::report(program, &found, report);
         found
     });
-    Sums { kinds: summaries, writes, events, starts }
+    Sums {
+        kinds: summaries,
+        writes,
+        events,
+        starts,
+    }
 }
 
 /// `Effects.batchFetchSize`: an `int` option; zero when it is absent or no number.
 fn batch_fetch_size(module: &Module) -> i32 {
-    module.options.get("batchFetchSize").and_then(|value| trim(value).parse().ok()).unwrap_or(0)
+    module
+        .options
+        .get("batchFetchSize")
+        .and_then(|value| trim(value).parse().ok())
+        .unwrap_or(0)
 }

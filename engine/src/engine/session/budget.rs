@@ -21,8 +21,14 @@ pub struct Budget {
 impl Budget {
     /// The budget given, else half the machine's memory, else 4 GB.
     pub fn new(given: Option<u64>, kinds: usize) -> Budget {
-        let limit = given.or_else(|| total_memory().map(|total| total / 2)).unwrap_or(4 << 30).max(1);
-        Budget { limit, scales: vec![1.0; kinds] }
+        let limit = given
+            .or_else(|| total_memory().map(|total| total / 2))
+            .unwrap_or(4 << 30)
+            .max(1);
+        Budget {
+            limit,
+            scales: vec![1.0; kinds],
+        }
     }
 
     pub fn limit(&self) -> u64 {
@@ -44,7 +50,13 @@ impl Budget {
 
     /// Drops class path entries no unit named in `named` needs until the next unit (`head`) would fit, or, with
     /// nothing running, until the resident memory is inside the budget. Returns the entries and bytes dropped.
-    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: impl FnOnce() -> HashSet<PathBuf>) -> (usize, u64) {
+    pub fn relieve(
+        &self,
+        kinds: Kinds,
+        head: Option<(usize, &Estimate)>,
+        running: &[Running],
+        named: impl FnOnce() -> HashSet<PathBuf>,
+    ) -> (usize, u64) {
         let wanted = in_use(running) + head.map_or(0, |(kind, estimate)| self.footprint(kind, estimate));
         if wanted <= self.limit {
             return (0, 0);
@@ -63,7 +75,9 @@ impl Budget {
 
     /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw estimate.
     pub fn learn(&mut self, unit: &Running) {
-        let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else { return };
+        let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else {
+            return;
+        };
         if !unit.alone {
             return;
         }
@@ -80,7 +94,13 @@ fn raw(estimate: &Estimate) -> u64 {
 fn in_use(running: &[Running]) -> u64 {
     let live = || running.iter().filter(|unit| !unit.wanted.ended());
     let growing: u64 = live()
-        .map(|unit| unit.footprint.saturating_sub(unit.peak_rss.zip(unit.start_rss).map_or(0, |(peak, start)| peak.saturating_sub(start))))
+        .map(|unit| {
+            unit.footprint.saturating_sub(
+                unit.peak_rss
+                    .zip(unit.start_rss)
+                    .map_or(0, |(peak, start)| peak.saturating_sub(start)),
+            )
+        })
         .sum();
     match resident() {
         Some(rss) => rss + growing,
@@ -132,16 +152,28 @@ mod tests {
 
     #[test]
     fn one_unit_always_runs_and_a_second_waits_for_room() {
-        let budget = Budget { limit: 1, scales: vec![1.0] };
+        let budget = Budget {
+            limit: 1,
+            scales: vec![1.0],
+        };
         assert!(budget.admit(0, &Estimate::default(), &[]).is_some());
         assert!(budget.admit(0, &Estimate::default(), &[running(BASE)]).is_none());
-        let abandoned = Running { wanted: crate::engine::cancel::Wanted::until(|| true), ..running(BASE) };
+        let abandoned = Running {
+            wanted: crate::engine::cancel::Wanted::until(|| true),
+            ..running(BASE)
+        };
         assert!(abandoned.wanted.ask());
         assert!(budget.admit(0, &Estimate::default(), &[abandoned]).is_some());
-        let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
+        let roomy = Budget {
+            limit: u64::MAX / 4,
+            scales: vec![1.0],
+        };
         let parallel = std::thread::available_parallelism().map_or(1, usize::from);
         assert!(parallel < 2 || roomy.admit(0, &Estimate::default(), &[running(BASE)]).is_some());
-        let left = || Running { wanted: crate::engine::cancel::Wanted::until(|| true), ..running(BASE) };
+        let left = || Running {
+            wanted: crate::engine::cancel::Wanted::until(|| true),
+            ..running(BASE)
+        };
         let mut units: Vec<Running> = (0..parallel).map(|_| left()).collect();
         units.iter().for_each(|unit| assert!(unit.wanted.ask()));
         units.push(running(BASE));
@@ -150,10 +182,16 @@ mod tests {
 
     #[test]
     fn the_named_entries_are_only_collected_when_some_must_go() {
-        let roomy = Budget { limit: u64::MAX / 4, scales: vec![1.0] };
+        let roomy = Budget {
+            limit: u64::MAX / 4,
+            scales: vec![1.0],
+        };
         assert_eq!(roomy.relieve(&[], None, &[], || panic!("collected")), (0, 0));
         let asked = std::cell::Cell::new(false);
-        let tight = Budget { limit: 1, scales: vec![1.0] };
+        let tight = Budget {
+            limit: 1,
+            scales: vec![1.0],
+        };
         let named = || {
             asked.set(true);
             HashSet::new()
@@ -164,7 +202,10 @@ mod tests {
 
     #[test]
     fn the_scale_follows_units_that_ran_alone() {
-        let mut budget = Budget { limit: 1 << 40, scales: vec![1.0] };
+        let mut budget = Budget {
+            limit: 1 << 40,
+            scales: vec![1.0],
+        };
         let mut unit = running(BASE);
         unit.start_rss = Some(100 << 20);
         unit.peak_rss = Some((100 << 20) + 3 * BASE);

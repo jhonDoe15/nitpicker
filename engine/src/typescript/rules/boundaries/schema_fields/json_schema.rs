@@ -27,7 +27,10 @@ struct Entry<'v> {
 
 /// `unwrapOf(node, TYPE_ASSERTIONS)`.
 fn unwrapped(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion") {
+    while matches!(
+        node.kind(),
+        "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion"
+    ) {
         match node.node("expression") {
             Some(inner) => node = inner,
             None => break,
@@ -38,9 +41,18 @@ fn unwrapped(mut node: Node) -> Node {
 
 impl<'v> Receivers<'_, 'v, '_> {
     fn is_ajv_constructor(&self, node: Node<'v>) -> bool {
-        let Some(callee) = node.node("callee").filter(|callee| node.is("NewExpression") && callee.is("Identifier")) else { return false };
+        let Some(callee) = node
+            .node("callee")
+            .filter(|callee| node.is("NewExpression") && callee.is("Identifier"))
+        else {
+            return false;
+        };
         let packages = library("ajv").packages;
-        self.defs(callee).iter().flatten().filter_map(of_definition).any(|binding| is_from_packages(&binding.source, packages))
+        self.defs(callee)
+            .iter()
+            .flatten()
+            .filter_map(of_definition)
+            .any(|binding| is_from_packages(&binding.source, packages))
     }
 
     fn is_ajv_instance(&self, receiver: Node<'v>) -> bool {
@@ -52,7 +64,12 @@ impl<'v> Receivers<'_, 'v, '_> {
         }
         match self.initializer(receiver) {
             Some(init) => self.is_ajv_constructor(unwrapped(init)),
-            None => self.is_unresolved(receiver) && receiver.name().is_some_and(|name| name.to_ascii_lowercase().contains("ajv")),
+            None => {
+                self.is_unresolved(receiver)
+                    && receiver
+                        .name()
+                        .is_some_and(|name| name.to_ascii_lowercase().contains("ajv"))
+            }
         }
     }
 
@@ -62,7 +79,10 @@ impl<'v> Receivers<'_, 'v, '_> {
         while index < chain.len() {
             let current = chain[index];
             index += 1;
-            let init = current.is("Identifier").then(|| constant_initializer(self.scopes, current)).flatten();
+            let init = current
+                .is("Identifier")
+                .then(|| constant_initializer(self.scopes, current))
+                .flatten();
             if let Some(init) = init.filter(|_| chain.len() <= MAX_DEPTH) {
                 chain.push(unwrapped(init));
             }
@@ -74,7 +94,9 @@ impl<'v> Receivers<'_, 'v, '_> {
     pub fn ajv_schema_argument(&self, call: Node<'v>) -> Option<Node<'v>> {
         let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
         let method = property_name(callee);
-        if !method.is_some_and(|method| SCHEMA_METHODS.contains(&method.as_str())) || !callee.node("object").is_some_and(|object| self.is_ajv_instance(object)) {
+        if !method.is_some_and(|method| SCHEMA_METHODS.contains(&method.as_str()))
+            || !callee.node("object").is_some_and(|object| self.is_ajv_instance(object))
+        {
             return None;
         }
         self.literal_schema(call.list("arguments").into_iter().next().flatten())
@@ -88,18 +110,33 @@ fn entries(object: Node) -> Vec<Entry> {
         .filter(|property| property.is("Property") && !property.flag("computed"))
         .filter_map(|property| {
             let key = property.node("key")?;
-            let key = if key.is("Identifier") { key.name() } else { key.text("value") }.map(|name| name.into_owned()).unwrap_or_default();
-            Some(Entry { key, value: unwrapped(property.node("value")?), property })
+            let key = if key.is("Identifier") {
+                key.name()
+            } else {
+                key.text("value")
+            }
+            .map(|name| name.into_owned())
+            .unwrap_or_default();
+            Some(Entry {
+                key,
+                value: unwrapped(property.node("value")?),
+                property,
+            })
         })
         .collect()
 }
 
 fn is_any_schema(node: Node) -> bool {
-    (node.is("Literal") && node.get("value") == Value::Bool(true)) || (node.is("ObjectExpression") && node.nodes("properties").is_empty())
+    (node.is("Literal") && node.get("value") == Value::Bool(true))
+        || (node.is("ObjectExpression") && node.nodes("properties").is_empty())
 }
 
 fn object_values(node: Node) -> Vec<Node> {
-    if node.is("ObjectExpression") { entries(node).into_iter().map(|entry| entry.value).collect() } else { Vec::new() }
+    if node.is("ObjectExpression") {
+        entries(node).into_iter().map(|entry| entry.value).collect()
+    } else {
+        Vec::new()
+    }
 }
 
 fn child_schemas<'v>(key: &str, value: Node<'v>) -> Vec<Node<'v>> {
@@ -109,27 +146,44 @@ fn child_schemas<'v>(key: &str, value: Node<'v>) -> Vec<Node<'v>> {
     if SCHEMA_LISTS.contains(&key) && value.is("ArrayExpression") {
         return value.list("elements").into_iter().flatten().map(unwrapped).collect();
     }
-    if SCHEMA_MAPS.contains(&key) || key == "patternProperties" { object_values(value) } else { Vec::new() }
+    if SCHEMA_MAPS.contains(&key) || key == "patternProperties" {
+        object_values(value)
+    } else {
+        Vec::new()
+    }
 }
 
 fn schema_findings<'v>(schema: Node<'v>, findings: &mut Vec<Finding<'v>>) {
     for Entry { key, value, property } in entries(schema) {
-        let loose = (key == ADDITIONAL_PROPERTIES && is_any_schema(value)) || (key == "patternProperties" && object_values(value).into_iter().any(is_any_schema));
+        let loose = (key == ADDITIONAL_PROPERTIES && is_any_schema(value))
+            || (key == "patternProperties" && object_values(value).into_iter().any(is_any_schema));
         if loose {
             let text = match (key == ADDITIONAL_PROPERTIES, value.is("Literal")) {
                 (true, true) => "additionalProperties: true",
                 (true, false) => "additionalProperties: {}",
                 _ => "A patternProperties entry of {} or true",
             };
-            findings.push(Finding { loose: true, node: property, text });
+            findings.push(Finding {
+                loose: true,
+                node: property,
+                text,
+            });
         }
         if key != "properties" || !value.is("ObjectExpression") {
             continue;
         }
         for field in entries(value).into_iter().filter(|field| is_any_schema(field.value)) {
-            let text = if field.value.is("Literal") { "The JSON Schema true" } else { "An empty JSON Schema {}" };
+            let text = if field.value.is("Literal") {
+                "The JSON Schema true"
+            } else {
+                "An empty JSON Schema {}"
+            };
             if let Some(node) = field.property.node("value") {
-                findings.push(Finding { loose: false, node, text });
+                findings.push(Finding {
+                    loose: false,
+                    node,
+                    text,
+                });
             }
         }
     }
@@ -148,7 +202,11 @@ pub fn json_schema_findings(root: Node) -> Vec<Finding> {
         }
         schema_findings(schema, &mut findings);
         for entry in entries(schema) {
-            let children = if entry.key == "properties" { object_values(entry.value) } else { child_schemas(&entry.key, entry.value) };
+            let children = if entry.key == "properties" {
+                object_values(entry.value)
+            } else {
+                child_schemas(&entry.key, entry.value)
+            };
             pending.extend(children.into_iter().map(|child| (child, depth + 1)));
         }
     }

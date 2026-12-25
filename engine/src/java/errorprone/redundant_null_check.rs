@@ -6,9 +6,9 @@
 //! `Objects.requireNonNull` is flagged only with the check's `CheckRequireNonNull` option, which sends the check to
 //! Error Prone, so it is not looked at here. The null check that Lombok's `@NonNull` writes into a method sits on the
 //! annotation, generated code whose findings the engine never reports (see the README).
+use super::Context;
 use super::may_report::has_word;
 use super::null_check_gate::{Gate, Verdict, null_check};
-use super::Context;
 use crate::engine::source::walk;
 use tree_sitter::Node;
 
@@ -24,9 +24,12 @@ pub fn redundant_null_check(context: &Context, root: Node) {
     if !has_word(&file.text, "null") {
         return;
     }
-    let gate = Gate::new(file, context.resolver.index, context.resolver.scope).with_sources(Some((&context.project.sources, context.project.run)));
+    let gate = Gate::new(file, context.resolver.index, context.resolver.scope)
+        .with_sources(Some((&context.project.sources, context.project.run)));
     walk(root, |node| {
-        let Some((offset, expression)) = null_check(file, node) else { return };
+        let Some((offset, expression)) = null_check(file, node) else {
+            return;
+        };
         match gate.verdict(expression) {
             Verdict::Row => context.report(CHECK, node, offset, MESSAGE),
             Verdict::Unsure => context.hand_back(CHECK, node),

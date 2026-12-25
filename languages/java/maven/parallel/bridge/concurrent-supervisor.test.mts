@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { rerunUnserved, runToolsConcurrently } from '../concurrent-tools.mts';
 import { stopToolCalls } from '../calls/tool-calls.mts';
 
@@ -44,7 +43,7 @@ describe('runToolsConcurrently in a supervisor process', () => {
     vi.stubEnv(CALLS_OFF, '1');
     const file = path.join(trees.tree(), 'marker');
 
-    callUntyped(runToolsConcurrently, [markerTask(file)], {});
+    runToolsConcurrently([markerTask(file)], {});
 
     expect(readFileSync(file, 'utf8')).toBe('ran');
   });
@@ -54,7 +53,7 @@ describe('runToolsConcurrently in a supervisor process', () => {
     vi.mocked(spawnSync).mockReturnValueOnce(supervisorReply({ error: new Error('no node') }));
 
     expect(() => {
-      callUntyped(runToolsConcurrently, [markerTask('unused')], {});
+      runToolsConcurrently([markerTask('unused')], {});
     }).toThrow(new Error('no node'));
   });
 
@@ -63,7 +62,7 @@ describe('runToolsConcurrently in a supervisor process', () => {
     vi.mocked(spawnSync).mockReturnValueOnce(supervisorReply({ status: 2, stderr: ' boom \n' }));
 
     expect(() => {
-      callUntyped(runToolsConcurrently, [markerTask('unused')], {});
+      runToolsConcurrently([markerTask('unused')], {});
     }).toThrow(new Error(SUPERVISOR_FAILED));
   });
 
@@ -81,7 +80,7 @@ describe('runToolsConcurrently in a supervisor process', () => {
     const task = { ...markerTask('unused'), options: failingOnce };
     vi.mocked(spawnSync).mockReturnValueOnce(supervisorReply({ stdout: '[{}]' }));
 
-    callUntyped(runToolsConcurrently, [task], {});
+    runToolsConcurrently([task], {});
 
     expect(reads).toBe(2);
   });

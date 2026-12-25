@@ -86,11 +86,7 @@ export function engineFindingOf(finding: unknown): EngineFinding {
 }
 
 export function engineFindings(report: unknown): EngineFinding[] {
-  const rows = lintRows(report);
-  if (!Array.isArray(rows)) {
-    throw new TypeError('nitpicker-engine did not write a list of findings');
-  }
-  return rows.map(findingOf);
+  return lintRows(report).map(findingOf);
 }
 
 export function readEngineFindings(file: string): EngineFinding[] {

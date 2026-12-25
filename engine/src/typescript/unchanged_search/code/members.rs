@@ -22,7 +22,9 @@ impl Module {
             for node in &self.nodes {
                 match node.kind {
                     Kind::Assign { target, value, .. } => {
-                        let Kind::Member { object, name } = self.kind(target) else { continue };
+                        let Kind::Member { object, name } = self.kind(target) else {
+                            continue;
+                        };
                         if matches!(self.kind(*object), Kind::This) {
                             found.replaced.insert(name.clone());
                         }
@@ -69,7 +71,9 @@ impl Module {
             let above = self.parent(at);
             let given_back = |holder: Option<usize>| {
                 let function = holder.map(|holder| self.function(holder));
-                let name = function.filter(|function| function.class.is_some()).and_then(|one| one.name.as_deref());
+                let name = function
+                    .filter(|function| function.class.is_some())
+                    .and_then(|one| one.name.as_deref());
                 name.is_none_or(|name| used.contains(name))
             };
             return match self.kind(above) {
@@ -106,7 +110,10 @@ impl Module {
     /// Whether a class of the module that extends this one declares the method again.
     pub fn overrides(&self, class: usize, name: &str) -> bool {
         let declared = self.members().declared.get(name);
-        declared.into_iter().flatten().any(|other| *other != class && self.descends(*other, class))
+        declared
+            .into_iter()
+            .flatten()
+            .any(|other| *other != class && self.descends(*other, class))
     }
 
     fn descends(&self, class: usize, from: usize) -> bool {

@@ -16,17 +16,26 @@ pub struct CharSet {
 
 impl CharSet {
     pub fn empty(max: u32) -> CharSet {
-        CharSet { max, ranges: Vec::new() }
+        CharSet {
+            max,
+            ranges: Vec::new(),
+        }
     }
 
     pub fn all(max: u32) -> CharSet {
-        CharSet { max, ranges: vec![(0, max)] }
+        CharSet {
+            max,
+            ranges: vec![(0, max)],
+        }
     }
 
     /// The set of the given ranges, sorted and merged; ranges past the maximum are cut.
     pub fn of(max: u32, ranges: impl IntoIterator<Item = (u32, u32)>) -> CharSet {
-        let mut sorted: Vec<(u32, u32)> =
-            ranges.into_iter().filter(|(low, _)| *low <= max).map(|(low, high)| (low, high.min(max))).collect();
+        let mut sorted: Vec<(u32, u32)> = ranges
+            .into_iter()
+            .filter(|(low, _)| *low <= max)
+            .map(|(low, high)| (low, high.min(max)))
+            .collect();
         sorted.sort_unstable();
         let mut merged: Vec<(u32, u32)> = Vec::with_capacity(sorted.len());
         for (low, high) in sorted {
@@ -70,7 +79,10 @@ impl CharSet {
     }
 
     pub fn union(&self, other: &CharSet) -> CharSet {
-        CharSet::of(self.max.max(other.max), self.ranges.iter().chain(&other.ranges).copied())
+        CharSet::of(
+            self.max.max(other.max),
+            self.ranges.iter().chain(&other.ranges).copied(),
+        )
     }
 
     pub fn negate(&self) -> CharSet {
@@ -104,7 +116,13 @@ impl CharSet {
     }
 
     pub fn without(&self, other: &CharSet) -> CharSet {
-        self.intersect(&CharSet { max: self.max, ranges: other.ranges.clone() }.negate())
+        self.intersect(
+            &CharSet {
+                max: self.max,
+                ranges: other.ranges.clone(),
+            }
+            .negate(),
+        )
     }
 
     pub fn is_disjoint_with(&self, other: &CharSet) -> bool {

@@ -86,7 +86,6 @@ fn four_hundred_reads_that_each_lose_their_failure_are_followed_in_time() {
     let read = "    let open = store.list_open(user).await.unwrap_or_default();\n    \
                 for one in open { store.delete_open(one).await?; }\n"
         .repeat(400);
-    let text =
-        format!("pub async fn close(store: &Store, user: i64) -> Result<(), Error> {{\n{read}    Ok(())\n}}\n");
+    let text = format!("pub async fn close(store: &Store, user: i64) -> Result<(), Error> {{\n{read}    Ok(())\n}}\n");
     takes_less_than(Duration::from_secs(10), "read-many-reads", &text);
 }

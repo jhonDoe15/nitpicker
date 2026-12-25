@@ -48,7 +48,10 @@ impl<'a, 'v> Check<'a, 'v> {
     fn check(&mut self, unit: Node<'v>, body: Node<'v>) -> Option<()> {
         let mut sites = Vec::new();
         for call in calls_within(body) {
-            sites.push(Site { call, effects: self.effects_of(call)? });
+            sites.push(Site {
+                call,
+                effects: self.effects_of(call)?,
+            });
         }
         let publishes = sites_with(&sites, MESSAGE, &[WRITE]);
         if publishes.is_empty() {
@@ -62,7 +65,9 @@ impl<'a, 'v> Check<'a, 'v> {
                 break;
             }
         }
-        let (Some(publish), Some(first)) = (chosen, writes.first()) else { return Some(()) };
+        let (Some(publish), Some(first)) = (chosen, writes.first()) else {
+            return Some(());
+        };
         let (template, write) = if self.publishes_after_commit(publish, &writes, unit) {
             (AFTER_COMMIT, first)
         } else if let Some(open) = self.write_in_open_transaction(publish, &writes) {
@@ -70,8 +75,15 @@ impl<'a, 'v> Check<'a, 'v> {
         } else {
             (DUAL_WRITE, first)
         };
-        let describe = |site: &Site, tag: &str| describe_path(get(&site.effects, tag).map(Vec::as_slice).unwrap_or_default());
-        let text = interpolate(template, &[("message", &describe(publish, MESSAGE)), ("write", &describe(write, WRITE))]);
+        let describe =
+            |site: &Site, tag: &str| describe_path(get(&site.effects, tag).map(Vec::as_slice).unwrap_or_default());
+        let text = interpolate(
+            template,
+            &[
+                ("message", &describe(publish, MESSAGE)),
+                ("write", &describe(write, WRITE)),
+            ],
+        );
         if self.refused() {
             return None;
         }
@@ -93,7 +105,9 @@ impl<'a, 'v> Check<'a, 'v> {
 }
 
 pub fn no_dual_write(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let setting = context.setting(&format!("{RULE}.test-sources")).map(str::to_string);
     let (mut state, mut publishers): (State, Publishers) = {
         let mut borrowed = types.borrow_mut();
@@ -104,7 +118,14 @@ pub fn no_dual_write(context: &mut Context) {
     };
     state.with_tests(setting.as_deref());
     let may = may_publish(&mut types.borrow_mut(), &mut publishers);
-    let mut check = Check { types, state, scopes, held: Held::of(scopes), program: view.program(), found: Vec::new() };
+    let mut check = Check {
+        types,
+        state,
+        scopes,
+        held: Held::of(scopes),
+        program: view.program(),
+        found: Vec::new(),
+    };
     if may == Some(true) {
         check.run(view.nodes());
     }

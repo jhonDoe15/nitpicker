@@ -5,12 +5,27 @@ use crate::typescript::rules::support::nodes::is_identifier_in;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
-use crate::typescript::rules::test_quality::test_calls::{chain_has_property, enclosing_function, is_test_function_chain};
+use crate::typescript::rules::test_quality::test_calls::{
+    chain_has_property, enclosing_function, is_test_function_chain,
+};
 
 const HOOKS: [&str; 6] = ["beforeEach", "afterEach", "beforeAll", "afterAll", "before", "after"];
 const FLOW_METHODS: [&str; 15] = [
-    "act", "then", "catch", "finally", "map", "flatMap", "forEach", "filter", "reduce", "evaluate", "evaluateHandle",
-    "waitFor", "poll", "toPass", "step",
+    "act",
+    "then",
+    "catch",
+    "finally",
+    "map",
+    "flatMap",
+    "forEach",
+    "filter",
+    "reduce",
+    "evaluate",
+    "evaluateHandle",
+    "waitFor",
+    "poll",
+    "toPass",
+    "step",
 ];
 const CHAINED: [&str; 3] = ["then", "catch", "finally"];
 const ALL: [&str; 2] = ["all", "allSettled"];
@@ -37,48 +52,73 @@ fn given(owner: Node) -> Given {
         let promise = is_identifier_in(owner.node("callee"), &["Promise"]);
         return if promise { Given::ToFlow } else { Given::Away };
     }
-    let Some(callee) = owner.node("callee") else { return Given::Away };
+    let Some(callee) = owner.node("callee") else {
+        return Given::Away;
+    };
     let name = callee_name(owner).unwrap_or_default();
-    let hook = HOOKS.contains(&name.as_str())
-        && (callee.is("Identifier") || is_identifier_in(callee.node("object"), &["t"]));
+    let hook =
+        HOOKS.contains(&name.as_str()) && (callee.is("Identifier") || is_identifier_in(callee.node("object"), &["t"]));
     if is_test_function_chain(callee) && !chain_has_property(callee, "extend") || hook {
         return Given::ToRunner;
     }
-    if FLOW_METHODS.contains(&name.as_str()) { Given::ToFlow } else { Given::Away }
+    if FLOW_METHODS.contains(&name.as_str()) {
+        Given::ToFlow
+    } else {
+        Given::Away
+    }
 }
 
 fn argument_owner(node: Node) -> Option<Node> {
-    node.parent()
-        .filter(|parent| (parent.is("CallExpression") || parent.is("NewExpression")) && parent.nodes("arguments").contains(&node))
+    node.parent().filter(|parent| {
+        (parent.is("CallExpression") || parent.is("NewExpression")) && parent.nodes("arguments").contains(&node)
+    })
 }
 
 fn asserts_after(function: Node, sleep: Node) -> bool {
-    function.descendants().into_iter().filter(|node| node.start() > sleep.start()).any(|node| {
-        let callee = node.node("callee").filter(|_| node.is("CallExpression"));
-        let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
-        is_identifier_in(root, &["expect", "assert"])
-    })
+    function
+        .descendants()
+        .into_iter()
+        .filter(|node| node.start() > sleep.start())
+        .any(|node| {
+            let callee = node.node("callee").filter(|_| node.is("CallExpression"));
+            let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
+            is_identifier_in(root, &["expect", "assert"])
+        })
 }
 
 pub fn declared_id(function: Node) -> Option<Node> {
     if function.is("FunctionDeclaration") {
         return function.node("id");
     }
-    let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function))?;
+    let declarator = function
+        .parent()
+        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function))?;
     declarator.node("id").filter(|id| id.is("Identifier"))
 }
 
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, id: Node<'s>) -> Vec<Node<'s>> {
-    let Some(symbol) = variable_of(scopes, id) else { return Vec::new() };
-    scopes.references(symbol).into_iter().filter(|reference| reference.read).map(|reference| reference.identifier).collect()
+    let Some(symbol) = variable_of(scopes, id) else {
+        return Vec::new();
+    };
+    scopes
+        .references(symbol)
+        .into_iter()
+        .filter(|reference| reference.read)
+        .map(|reference| reference.identifier)
+        .collect()
 }
 
 fn is_value_of_property(node: Node) -> bool {
-    let Some(property) = node.parent().filter(|parent| parent.is("Property") && parent.node("value") == Some(node)) else {
+    let Some(property) = node
+        .parent()
+        .filter(|parent| parent.is("Property") && parent.node("value") == Some(node))
+    else {
         return false;
     };
     let owner = property.parent().and_then(argument_owner);
-    !owner.and_then(|call| call.node("callee")).is_some_and(|callee| chain_has_property(callee, "extend"))
+    !owner
+        .and_then(|call| call.node("callee"))
+        .is_some_and(|callee| chain_has_property(callee, "extend"))
 }
 
 fn passed_on(reference: Node) -> bool {
@@ -93,7 +133,9 @@ fn assigned_to_member(function: Node) -> bool {
 
 /// A class member or a generator runs when something else asks for it.
 fn run_by_others(function: Node) -> bool {
-    let member = function.parent().is_some_and(|parent| matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition"));
+    let member = function
+        .parent()
+        .is_some_and(|parent| matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition"));
     member || function.flag("generator")
 }
 
@@ -136,17 +178,25 @@ pub fn handed_over<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
 pub fn chained(node: Node) -> Node {
     let mut current = node;
     while let Some(member) = current.parent().filter(|parent| {
-        parent.is("MemberExpression") && parent.node("object") == Some(current) && CHAINED.contains(&property_name(Some(*parent)).unwrap_or_default().as_str())
+        parent.is("MemberExpression")
+            && parent.node("object") == Some(current)
+            && CHAINED.contains(&property_name(Some(*parent)).unwrap_or_default().as_str())
     }) {
-        let Some(call) = member.parent().filter(|parent| parent.is("CallExpression")) else { break };
+        let Some(call) = member.parent().filter(|parent| parent.is("CallExpression")) else {
+            break;
+        };
         current = call;
     }
     current
 }
 
 fn joined_in_all(node: Node) -> bool {
-    let Some(array) = node.parent().filter(|parent| parent.is("ArrayExpression")) else { return false };
-    let Some(call) = argument_owner(array) else { return false };
+    let Some(array) = node.parent().filter(|parent| parent.is("ArrayExpression")) else {
+        return false;
+    };
+    let Some(call) = argument_owner(array) else {
+        return false;
+    };
     let promise = call.node("callee").and_then(|callee| callee.node("object"));
     is_identifier_in(promise, &["Promise"]) && ALL.contains(&callee_name(call).unwrap_or_default().as_str())
 }
@@ -167,7 +217,12 @@ fn waited_within<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> b
     }
     let kept = parent.is("VariableDeclarator") && parent.node("init") == Some(value);
     let id = parent.node("id").filter(|id| kept && id.is("Identifier"));
-    depth < MAX_DEPTH && id.is_some_and(|id| references_of(scopes, id).into_iter().any(|reference| waited_within(scopes, reference, depth + 1)))
+    depth < MAX_DEPTH
+        && id.is_some_and(|id| {
+            references_of(scopes, id)
+                .into_iter()
+                .any(|reference| waited_within(scopes, reference, depth + 1))
+        })
 }
 
 fn waits_for_a_condition(looped: Node) -> bool {
@@ -175,7 +230,10 @@ fn waits_for_a_condition(looped: Node) -> bool {
         "WhileStatement" | "DoWhileStatement" => true,
         "ForStatement" => {
             let both = looped.node("test").is_some_and(|test| test.is("LogicalExpression"));
-            both || looped.descendants().into_iter().any(|node| matches!(node.kind(), "BreakStatement" | "ReturnStatement"))
+            both || looped
+                .descendants()
+                .into_iter()
+                .any(|node| matches!(node.kind(), "BreakStatement" | "ReturnStatement"))
         }
         _ => false,
     }
@@ -184,10 +242,14 @@ fn waits_for_a_condition(looped: Node) -> bool {
 /// A sleep between two looks at a condition, which `no-interval-polling-in-tests` reads.
 pub fn polls(node: Node) -> bool {
     let boundary = enclosing_function(node);
-    node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary).any(waits_for_a_condition)
+    node.ancestors()
+        .take_while(|ancestor| Some(*ancestor) != boundary)
+        .any(waits_for_a_condition)
 }
 
 pub fn polled(node: Node) -> bool {
     let boundary = enclosing_function(node);
-    node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary).any(|ancestor| LOOPS.contains(&ancestor.kind()))
+    node.ancestors()
+        .take_while(|ancestor| Some(*ancestor) != boundary)
+        .any(|ancestor| LOOPS.contains(&ancestor.kind()))
 }

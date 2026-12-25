@@ -19,7 +19,12 @@ fn bounded(name: &str, user: &str, published: bool) -> Vec<Value> {
         json!({ "id": "lib", "published": published, "sets": [set(&root, "main", "lib")] }),
         json!({ "id": "app", "needs": ["lib"], "published": false, "sets": [set(&root, "main", "app")] }),
     ];
-    let built = build(&root, "inbox", &requests, json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]));
+    let built = build(
+        &root,
+        "inbox",
+        &requests,
+        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+    );
     let found = built.report["boundedThreadLocals"].as_array().expect("answers").clone();
     let _ = std::fs::remove_dir_all(root);
     found
@@ -27,9 +32,12 @@ fn bounded(name: &str, user: &str, published: bool) -> Vec<Value> {
 
 #[test]
 fn a_field_of_a_class_made_only_in_initializers_is_bounded() {
-    for (at, user) in ["static final Serializer JSON = new Json();", "static final Serializer[] ALL; static { ALL = new Serializer[] { new Json(), new Serializer() {} }; }"]
-        .into_iter()
-        .enumerate()
+    for (at, user) in [
+        "static final Serializer JSON = new Json();",
+        "static final Serializer[] ALL; static { ALL = new Serializer[] { new Json(), new Serializer() {} }; }",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let found = bounded(&format!("bounded{at}"), user, false);
         assert_eq!(found.len(), 1, "{user}: {found:?}");
@@ -50,9 +58,16 @@ fn instances_made_per_call_or_out_of_sight_keep_the_finding() {
         "",
     ];
     for (at, user) in users.into_iter().enumerate() {
-        assert_eq!(bounded(&format!("unbounded{at}"), user, false), Vec::<Value>::new(), "{user}");
+        assert_eq!(
+            bounded(&format!("unbounded{at}"), user, false),
+            Vec::<Value>::new(),
+            "{user}"
+        );
     }
-    assert_eq!(bounded("published", "static final Serializer JSON = new Json();", true), Vec::<Value>::new());
+    assert_eq!(
+        bounded("published", "static final Serializer JSON = new Json();", true),
+        Vec::<Value>::new()
+    );
 }
 
 fn own(name: &str, members: &str) -> usize {
@@ -74,7 +89,9 @@ fn what_a_class_does_with_itself_keeps_the_finding() {
     let members = [
         format!("{field}\nstatic final java.util.function.Supplier<Own> EACH = Own::new;"),
         format!("{field}\n{once}\nstatic final Class<Own> KIND = Own.class;"),
-        format!("private ThreadLocal<String> context = new ThreadLocal<>();\n{once}\nvoid reset() {{ context = new ThreadLocal<>(); }}"),
+        format!(
+            "private ThreadLocal<String> context = new ThreadLocal<>();\n{once}\nvoid reset() {{ context = new ThreadLocal<>(); }}"
+        ),
     ];
     for (at, members) in members.iter().enumerate() {
         assert_eq!(own(&format!("own{at}"), members), 0, "{members}");
@@ -91,7 +108,12 @@ fn a_class_of_the_same_name_in_an_annotation_type_is_another_class() {
     compile(&root, "lib", &[("lib/Own.java", &source)], &[]);
     let requests = [json!({ "id": "lib", "published": false, "sets": [set(&root, "main", "lib")] })];
     let built = build(&root, "inbox", &requests, json!([{ "id": "lib" }]));
-    let lines: Vec<&Value> = built.report["boundedThreadLocals"].as_array().expect("answers").iter().map(|found| &found["line"]).collect();
+    let lines: Vec<&Value> = built.report["boundedThreadLocals"]
+        .as_array()
+        .expect("answers")
+        .iter()
+        .map(|found| &found["line"])
+        .collect();
     assert_eq!(lines, [&json!(4)]);
     let _ = std::fs::remove_dir_all(root);
 }

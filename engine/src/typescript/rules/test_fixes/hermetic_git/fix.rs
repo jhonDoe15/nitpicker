@@ -6,11 +6,12 @@ use crate::typescript::rules::support::fixes::edits::{adding_property, is_plain_
 use crate::typescript::rules::support::view::Node;
 
 const HERMETIC_VALUES: [(&str, &str); 2] = [("GIT_CONFIG_GLOBAL", "'/dev/null'"), ("GIT_CONFIG_NOSYSTEM", "'1'")];
-const WITHOUT_INHERITED_GIT: &str =
-    "...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]))";
+const WITHOUT_INHERITED_GIT: &str = "...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]))";
 
 fn assignments(keys: &[Option<String>]) -> Vec<String> {
-    let missing = HERMETIC_VALUES.iter().filter(|(key, _)| !keys.iter().any(|known| known.as_deref() == Some(*key)));
+    let missing = HERMETIC_VALUES
+        .iter()
+        .filter(|(key, _)| !keys.iter().any(|known| known.as_deref() == Some(*key)));
     missing.map(|(key, value)| format!("{key}: {value}")).collect()
 }
 
@@ -18,14 +19,17 @@ fn is_plain_object_allowing_spreads(node: Option<Node>) -> bool {
     node.is_some_and(|node| {
         node.is("ObjectExpression")
             && node.nodes("properties").into_iter().all(|property| {
-                property.is("SpreadElement") || (!property.flag("computed") && property.text("kind").as_deref() == Some("init"))
+                property.is("SpreadElement")
+                    || (!property.flag("computed") && property.text("kind").as_deref() == Some("init"))
             })
     })
 }
 
 fn is_process_env_spread(context: &Context, property: Node) -> bool {
     property.is("SpreadElement")
-        && property.node("argument").is_some_and(|argument| context.file.text[argument.start() as usize..argument.end() as usize] == *"process.env")
+        && property.node("argument").is_some_and(|argument| {
+            context.file.text[argument.start() as usize..argument.end() as usize] == *"process.env"
+        })
 }
 
 fn may_carry_git(context: &Context, property: Node) -> bool {
@@ -48,13 +52,24 @@ fn merges_env(options: Node) -> bool {
 fn completing(context: &Context, value: Node, missing: &str, merged: bool) -> Option<Edit> {
     let properties = value.nodes("properties");
     let last = properties.last().copied();
-    if let Some((at, last)) = properties.iter().rposition(|property| is_process_env_spread(context, *property)).zip(last) {
-        if properties[..at].iter().any(|property| may_carry_git(context, *property)) {
+    if let Some((at, last)) = properties
+        .iter()
+        .rposition(|property| is_process_env_spread(context, *property))
+        .zip(last)
+    {
+        if properties[..at]
+            .iter()
+            .any(|property| may_carry_git(context, *property))
+        {
             return None;
         }
         let spread = properties[at];
         let after = &context.file.text[spread.end() as usize..last.end() as usize];
-        return Some(Edit::replace(spread.end(), last.end(), format!(", {WITHOUT_INHERITED_GIT}{after}, {missing}")));
+        return Some(Edit::replace(
+            spread.end(),
+            last.end(),
+            format!(", {WITHOUT_INHERITED_GIT}{after}, {missing}"),
+        ));
     }
     if !merged {
         return adding_property(context, value, missing);
@@ -63,7 +78,11 @@ fn completing(context: &Context, value: Node, missing: &str, merged: bool) -> Op
         return adding_property(context, value, &format!("{WITHOUT_INHERITED_GIT}, {missing}"));
     };
     let written = &context.file.text[first.start() as usize..last.end() as usize];
-    Some(Edit::replace(first.start(), last.end(), format!("{WITHOUT_INHERITED_GIT}, {written}, {missing}")))
+    Some(Edit::replace(
+        first.start(),
+        last.end(),
+        format!("{WITHOUT_INHERITED_GIT}, {written}, {missing}"),
+    ))
 }
 
 pub fn hermetic_fix(context: &Context, options: Option<Node>) -> Option<Edit> {
@@ -71,14 +90,23 @@ pub fn hermetic_fix(context: &Context, options: Option<Node>) -> Option<Edit> {
         return None;
     }
     let options = options?;
-    let environment = options.nodes("properties").into_iter().find(|property| key_name(*property).as_deref() == Some("env"));
+    let environment = options
+        .nodes("properties")
+        .into_iter()
+        .find(|property| key_name(*property).as_deref() == Some("env"));
     let Some(environment) = environment else {
         let mut words = vec!["...process.env".to_string(), WITHOUT_INHERITED_GIT.to_string()];
         words.extend(assignments(&[]));
         return adding_property(context, options, &format!("env: {{ {} }}", words.join(", ")));
     };
-    let value = environment.node("value").filter(|value| is_plain_object_allowing_spreads(Some(*value)))?;
+    let value = environment
+        .node("value")
+        .filter(|value| is_plain_object_allowing_spreads(Some(*value)))?;
     let keys: Vec<Option<String>> = value.nodes("properties").into_iter().map(key_name).collect();
     let missing = assignments(&keys).join(", ");
-    if missing.is_empty() { None } else { completing(context, value, &missing, merges_env(options)) }
+    if missing.is_empty() {
+        None
+    } else {
+        completing(context, value, &missing, merges_env(options))
+    }
 }

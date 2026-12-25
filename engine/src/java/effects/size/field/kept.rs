@@ -22,7 +22,9 @@ impl Sizes<'_> {
             return true;
         }
         let loads = self.places().loads.get(field).map_or(&[][..], Vec::as_slice);
-        loads.iter().all(|(site, get)| self.kept(site, &|value| holds(site, value, *get), seen))
+        loads
+            .iter()
+            .all(|(site, get)| self.kept(site, &|value| holds(site, value, *get), seen))
     }
 
     pub(super) fn kept(&self, flow: &Rc<MethodFlow>, mine: &Mine<'_>, seen: &mut Seen) -> bool {
@@ -42,7 +44,9 @@ impl Sizes<'_> {
     }
 
     fn kept_argument(&self, flow: &Rc<MethodFlow>, at: usize, mine: &Mine<'_>, seen: &mut Seen) -> bool {
-        let Some((declaring, method)) = self.target(flow, at) else { return false };
+        let Some((declaring, method)) = self.target(flow, at) else {
+            return false;
+        };
         if declaring.method(method).code.is_none() {
             return false;
         }
@@ -51,7 +55,9 @@ impl Sizes<'_> {
         let operands = flow.operands(at);
         let mut held = (0..operands.len()).filter(|position| mine(Some(operands[*position])));
         held.all(|position| {
-            let Some(parameter) = position.checked_sub(skipped) else { return false };
+            let Some(parameter) = position.checked_sub(skipped) else {
+                return false;
+            };
             if !seen.parameters.insert((callee.id, parameter)) {
                 return true;
             }
@@ -72,6 +78,8 @@ impl Sizes<'_> {
         let sites = places.sites.get(&member).map_or(&[][..], Vec::as_slice);
         self.undispatched(class, def)
             && !places.referred.contains(&member)
-            && sites.iter().all(|(site, at)| self.kept(site, &|value| holds(site, value, *at), seen))
+            && sites
+                .iter()
+                .all(|(site, at)| self.kept(site, &|value| holds(site, value, *at), seen))
     }
 }

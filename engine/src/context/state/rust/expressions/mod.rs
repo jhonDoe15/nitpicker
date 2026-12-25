@@ -11,7 +11,9 @@ use tree_sitter::Node;
 
 impl Lower<'_> {
     fn literal(&mut self, node: Node, out: &mut Vec<Step>) {
-        let Some(name) = node.child_by_field_name("name") else { return };
+        let Some(name) = node.child_by_field_name("name") else {
+            return;
+        };
         let written = base(self.text(name));
         let own = written == self.owner || (written == "Self" && self.implementing());
         let listed = node.child_by_field_name("body").map(children).unwrap_or_default();
@@ -23,7 +25,9 @@ impl Lower<'_> {
                 "shorthand_field_initializer" => (item.named_child(0), item.named_child(0)),
                 _ => {
                     rest = true;
-                    item.named_child(0).into_iter().for_each(|base| self.expression(base, out));
+                    item.named_child(0)
+                        .into_iter()
+                        .for_each(|base| self.expression(base, out));
                     continue;
                 }
             };
@@ -83,12 +87,16 @@ impl Lower<'_> {
                         return;
                     }
                 }
-                node.child_by_field_name("value").into_iter().for_each(|it| self.expression(it, out));
+                node.child_by_field_name("value")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
             }
             "assignment_expression" | "compound_assignment_expr" => self.assign(node, out),
             "call_expression" => self.call(node, out),
             "binary_expression" if short_circuit(node.child_by_field_name("operator").map(|it| self.text(it))) => {
-                node.child_by_field_name("left").into_iter().for_each(|it| self.expression(it, out));
+                node.child_by_field_name("left")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
                 let right = node.child_by_field_name("right");
                 let skipped = self.arm(right, false);
                 out.push(Step::Branch(skipped, Vec::new()));
@@ -98,7 +106,9 @@ impl Lower<'_> {
             "reference_expression" => {
                 let value = node.child_by_field_name("value");
                 let mutable = children(node).iter().any(|it| it.kind() == "mutable_specifier");
-                let lent = value.and_then(|it| Some((it.id(), self.field_of(it)?))).filter(|_| mutable);
+                let lent = value
+                    .and_then(|it| Some((it.id(), self.field_of(it)?)))
+                    .filter(|_| mutable);
                 if let Some((id, (field, object))) = lent {
                     if self.elsewhere(object) {
                         self.accounted.insert(id);
@@ -134,18 +144,28 @@ impl Lower<'_> {
                 self.scopes.pop();
             }
             "let_condition" => {
-                node.child_by_field_name("value").into_iter().for_each(|it| self.expression(it, out));
-                node.child_by_field_name("pattern").into_iter().for_each(|it| self.pattern(it));
+                node.child_by_field_name("value")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
+                node.child_by_field_name("pattern")
+                    .into_iter()
+                    .for_each(|it| self.pattern(it));
             }
             "if_expression" => self.conditional(node, false, out),
             "match_expression" => self.matched(node, false, out),
             "while_expression" | "loop_expression" | "for_expression" => {
                 self.scopes.push(HashMap::new());
                 let mut steps = Vec::new();
-                node.child_by_field_name("value").into_iter().for_each(|it| self.expression(it, out));
-                node.child_by_field_name("pattern").into_iter().for_each(|it| self.pattern(it));
+                node.child_by_field_name("value")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
+                node.child_by_field_name("pattern")
+                    .into_iter()
+                    .for_each(|it| self.pattern(it));
                 for part in ["condition", "body"] {
-                    node.child_by_field_name(part).into_iter().for_each(|it| self.expression(it, &mut steps));
+                    node.child_by_field_name(part)
+                        .into_iter()
+                        .for_each(|it| self.expression(it, &mut steps));
                 }
                 self.scopes.pop();
                 out.push(Step::Loop(steps));
@@ -169,11 +189,19 @@ impl Lower<'_> {
             "closure_expression" => {
                 let name = format!("{}$closure@{}", self.method, self.file.line(node));
                 self.scopes.push(HashMap::new());
-                node.child_by_field_name("parameters").into_iter().for_each(|it| self.pattern(it));
+                node.child_by_field_name("parameters")
+                    .into_iter()
+                    .for_each(|it| self.pattern(it));
                 let steps = self.arm(node.child_by_field_name("body"), false);
                 self.scopes.pop();
                 let line = self.file.line(node);
-                self.deferred.push(Body { name, line, deferred: true, steps, ..Body::default() });
+                self.deferred.push(Body {
+                    name,
+                    line,
+                    deferred: true,
+                    steps,
+                    ..Body::default()
+                });
             }
             "function_item" | "struct_item" | "impl_item" => {}
             _ => children(node).into_iter().for_each(|child| self.expression(child, out)),

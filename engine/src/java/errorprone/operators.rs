@@ -1,7 +1,7 @@
 //! Checks on operators.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, unparenthesized};
 use crate::java::types::identity::compares_identity;
 use crate::java::types::model::{OBJECT, Type};
@@ -43,18 +43,33 @@ const PRECEDENCE: &str = "Use grouping parenthesis to make the operator preceden
 pub fn operator_precedence(context: &Context, node: Node) {
     match node.tag() {
         "binary_expression" => {
-            let Some(above) = parent(node).filter(|above| above.kind() == "binary_expression") else { return };
-            let (Some(own), Some(outer)) = (operator(node), operator(above)) else { return };
+            let Some(above) = parent(node).filter(|above| above.kind() == "binary_expression") else {
+                return;
+            };
+            let (Some(own), Some(outer)) = (operator(node), operator(above)) else {
+                return;
+            };
             let (this, that) = (context.text(own), context.text(outer));
             let confusing = (conditional(this) && conditional(that))
                 || (shift(this) && arithmetic(that))
                 || (shift(that) && arithmetic(this));
             if precedence(this) != precedence(that) && confusing {
-                context.report_fixed("OperatorPrecedence", node, own.start_byte(), PRECEDENCE, &[precedence_fix(context, node, this)]);
+                context.report_fixed(
+                    "OperatorPrecedence",
+                    node,
+                    own.start_byte(),
+                    PRECEDENCE,
+                    &[precedence_fix(context, node, this)],
+                );
             }
         }
         "ternary_expression" => {
-            let Some(condition) = node.child_by_field_name("condition").filter(|c| c.kind() == "binary_expression") else { return };
+            let Some(condition) = node
+                .child_by_field_name("condition")
+                .filter(|c| c.kind() == "binary_expression")
+            else {
+                return;
+            };
             let Some(own) = operator(condition) else { return };
             if !conditional(context.text(own)) {
                 return;
@@ -65,7 +80,9 @@ pub fn operator_precedence(context: &Context, node: Node) {
                 _ => false,
             };
             if boolean {
-                let fix = Fix::new().insert(condition.start_byte(), "(").insert(condition.end_byte(), ")");
+                let fix = Fix::new()
+                    .insert(condition.start_byte(), "(")
+                    .insert(condition.end_byte(), ")");
                 context.report_fixed("OperatorPrecedence", condition, own.start_byte(), PRECEDENCE, &[fix]);
             }
         }
@@ -77,7 +94,9 @@ pub fn operator_precedence(context: &Context, node: Node) {
 fn precedence_fix(context: &Context, node: Node, kind: &str) -> Fix {
     let (start, end) = (node.start_byte(), node.end_byte());
     let basic = Fix::new().insert(start, "(").insert(end, ")");
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return basic };
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return basic;
+    };
     let parenthesized = |side: Node| side.kind() == "parenthesized_expression";
     if !matches!(kind, "&&" | "||" | "+") || parenthesized(left) == parenthesized(right) {
         return basic;
@@ -87,20 +106,31 @@ fn precedence_fix(context: &Context, node: Node, kind: &str) -> Fix {
         return basic;
     }
     if parenthesized(right) {
-        Fix::new().insert(start, "(").delete(right.start_byte(), right.start_byte() + 1).insert(end, "")
+        Fix::new()
+            .insert(start, "(")
+            .delete(right.start_byte(), right.start_byte() + 1)
+            .insert(end, "")
     } else {
-        Fix::new().insert(start, "").delete(left.end_byte() - 1, left.end_byte()).insert(end, ")")
+        Fix::new()
+            .insert(start, "")
+            .delete(left.end_byte() - 1, left.end_byte())
+            .insert(end, ")")
     }
 }
 
 fn overrides_named(context: &Context, class: &str, method: Node, base: &str, name: &str) -> bool {
-    let Some((origin, own)) = super::hierarchy::declared_method(context, method) else { return false };
+    let Some((origin, own)) = super::hierarchy::declared_method(context, method) else {
+        return false;
+    };
     if own.name != name || origin.name != class || !context.resolver.index.is_subtype(class, base) {
         return false;
     }
     let index = context.resolver.index;
     index.get(base).is_some_and(|declaring| {
-        declaring.methods.iter().any(|other| other.name == name && super::hierarchy::sub_signature(index, origin, own, declaring, other))
+        declaring
+            .methods
+            .iter()
+            .any(|other| other.name == name && super::hierarchy::sub_signature(index, origin, own, declaring, other))
     })
 }
 
@@ -108,8 +138,9 @@ fn in_comparison_method(context: &Context, at: Node, class: &str, kind: &Type) -
     if let Some(lambda) = crate::engine::source::ancestor(at, &["lambda_expression"]) {
         return matches!(context.resolver.type_of(lambda), Some(Type::Class(name, _)) if name == "java.util.Comparator");
     }
-    let Some(method) = crate::engine::source::ancestor(at, &["method_declaration", "class_body", "interface_body", "enum_body"])
-        .filter(|found| found.kind() == "method_declaration")
+    let Some(method) =
+        crate::engine::source::ancestor(at, &["method_declaration", "class_body", "interface_body", "enum_body"])
+            .filter(|found| found.kind() == "method_declaration")
     else {
         return false;
     };
@@ -119,7 +150,8 @@ fn in_comparison_method(context: &Context, at: Node, class: &str, kind: &Type) -
     if overrides_named(context, class, method, "java.util.Comparator", "compare") {
         return true;
     }
-    (overrides_named(context, class, method, "java.lang.Comparable", "compareTo") || overrides_named(context, class, method, OBJECT, "equals"))
+    (overrides_named(context, class, method, "java.lang.Comparable", "compareTo")
+        || overrides_named(context, class, method, OBJECT, "equals"))
         && kind.erased().name() == class
 }
 
@@ -128,19 +160,28 @@ fn in_comparison_method(context: &Context, at: Node, class: &str, kind: &Type) -
 /// is the point. `this == other` on a parameter, a field or a call stays reported, as Error Prone does.
 fn excludes_self(context: &Context, node: Node) -> bool {
     let operand = |side: &str| node.child_by_field_name(side).map(unparenthesized);
-    let (Some(left), Some(right)) = (operand("left"), operand("right")) else { return false };
+    let (Some(left), Some(right)) = (operand("left"), operand("right")) else {
+        return false;
+    };
     let element = match (left.kind(), right.kind()) {
         ("this", _) => right,
         (_, "this") => left,
         _ => return false,
     };
-    let declared = match crate::java::javac::locals::declaration(context.resolver, context.scopes(), element, context.text(element)) {
+    let declared = match crate::java::javac::locals::declaration(
+        context.resolver,
+        context.scopes(),
+        element,
+        context.text(element),
+    ) {
         Some(crate::java::javac::locals::Found::Local(declared)) if element.kind() == "identifier" => declared,
         _ => return false,
     };
     let body = match declared.kind() {
         "enhanced_for_statement" => declared.child_by_field_name("body"),
-        _ => super::equality::element_step(context, declared).and_then(|(lambda, _)| lambda.child_by_field_name("body")),
+        _ => {
+            super::equality::element_step(context, declared).and_then(|(lambda, _)| lambda.child_by_field_name("body"))
+        }
     };
     body.is_some_and(|body| !super::equality::reassigned(context, body, element))
 }
@@ -149,10 +190,16 @@ pub fn reference_equality(context: &Context, node: Node) {
     if node.tag() != "binary_expression" {
         return;
     }
-    let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };
-    let Some(class) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node) else { return };
+    let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else {
+        return;
+    };
+    let Some(class) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node) else {
+        return;
+    };
     for side in ["left", "right"] {
-        let Some(operand) = node.child_by_field_name(side) else { return };
+        let Some(operand) = node.child_by_field_name(side) else {
+            return;
+        };
         if operand.kind() == "null_literal" {
             return;
         }
@@ -181,14 +228,22 @@ pub fn reference_equality(context: &Context, node: Node) {
         context.hand_back("ReferenceEquality", node);
         return;
     };
-    context.report_fixed("ReferenceEquality", node, own.start_byte(), "Comparison using reference equality instead of value equality", &fixes);
+    context.report_fixed(
+        "ReferenceEquality",
+        node,
+        own.start_byte(),
+        "Comparison using reference equality instead of value equality",
+        &fixes,
+    );
 }
 
 /// ReferenceEquality reads `==` and `!=` as written: a unicode escape that changes how javac reads the file, or a syntax
 /// error, sends the file to Error Prone.
 pub fn reference_equality_file(context: &Context, root: Node) {
     let text = &context.file.text;
-    if super::null_argument::has_lexical_escape(context.file) || (root.has_error() && (text.contains("==") || text.contains("!="))) {
+    if super::null_argument::has_lexical_escape(context.file)
+        || (root.has_error() && (text.contains("==") || text.contains("!=")))
+    {
         context.hand_back("ReferenceEquality", root);
     }
 }
@@ -202,13 +257,17 @@ pub fn memory_segment_reference_equality(context: &Context, node: Node) {
     if node.tag() != "binary_expression" {
         return;
     }
-    let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else { return };
+    let Some(own) = operator(node).filter(|own| matches!(context.text(*own), "==" | "!=")) else {
+        return;
+    };
     let index = context.resolver.index;
     if index.get(MEMORY_SEGMENT).is_none() {
         return;
     }
     for side in ["left", "right"] {
-        let Some(operand) = node.child_by_field_name(side) else { return };
+        let Some(operand) = node.child_by_field_name(side) else {
+            return;
+        };
         let segment = operand.kind() != "null_literal"
             && match context.resolver.type_of(operand) {
                 Some(Type::Null) => true,
@@ -219,6 +278,14 @@ pub fn memory_segment_reference_equality(context: &Context, node: Node) {
             return;
         }
     }
-    let Some(fixes) = super::equality::equality_fixes(context, node) else { return context.hand_back("MemorySegmentReferenceEquality", node) };
-    context.report_fixed("MemorySegmentReferenceEquality", node, own.start_byte(), "Do not compare MemorySegments using reference equality.", &fixes);
+    let Some(fixes) = super::equality::equality_fixes(context, node) else {
+        return context.hand_back("MemorySegmentReferenceEquality", node);
+    };
+    context.report_fixed(
+        "MemorySegmentReferenceEquality",
+        node,
+        own.start_byte(),
+        "Do not compare MemorySegments using reference equality.",
+        &fixes,
+    );
 }

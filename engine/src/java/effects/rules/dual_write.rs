@@ -54,11 +54,25 @@ struct Found<'r, 'a> {
 
 impl Visitor for Found<'_, '_> {
     fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, _ctx: Ctx) {
-        self.rule.add(&mut self.found, Call { flow: flow.clone(), index, target: call.clone() });
+        self.rule.add(
+            &mut self.found,
+            Call {
+                flow: flow.clone(),
+                index,
+                target: call.clone(),
+            },
+        );
     }
 
     fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.rule.add(&mut self.found, Call { flow: flow.clone(), index, target: target.clone() });
+        self.rule.add(
+            &mut self.found,
+            Call {
+                flow: flow.clone(),
+                index,
+                target: target.clone(),
+            },
+        );
     }
 }
 
@@ -68,10 +82,19 @@ pub fn run(program: &Program, report: &mut Report) -> Summaries {
     let classifier = events.clone();
     let direct: Classifier = Box::new(move |program, summaries, call| classifier.direct(program, summaries, call));
     let effects = Summaries::with(Which::Events, direct);
-    let rule = DualWrite { program, events, effects, walker: Walker::new(program, false), outers: OnceCell::new() };
+    let rule = DualWrite {
+        program,
+        events,
+        effects,
+        walker: Walker::new(program, false),
+        outers: OnceCell::new(),
+    };
     rule.effects.compute(program);
     for entry in program.entries() {
-        let mut visitor = Found { rule: &rule, found: Vec::new() };
+        let mut visitor = Found {
+            rule: &rule,
+            found: Vec::new(),
+        };
         rule.walker.walk(&entry, Ctx::NONE, &mut visitor);
         rule.check(&entry, &visitor.found, report);
     }
@@ -86,7 +109,11 @@ impl DualWrite<'_> {
         let mut kinds = self.effects.at(self.program, &call);
         if let Some(at) = kinds.0.iter().position(|(kind, _)| kind == MESSAGE) {
             let (_, message) = kinds.0.remove(at);
-            let kind = if self.events.after_commit(self.program, &call.flow) { DEFERRED } else { MESSAGE };
+            let kind = if self.events.after_commit(self.program, &call.flow) {
+                DEFERRED
+            } else {
+                MESSAGE
+            };
             if !kinds.contains(kind) {
                 kinds.0.push((kind.to_string(), message));
             }
@@ -97,11 +124,19 @@ impl DualWrite<'_> {
     }
 
     fn check(&self, entry: &MethodFlow, found: &[Effect], report: &mut Report) {
-        let single: Vec<&Effect> = found.iter().filter(|effect| !(effect.has(WRITE) && effect.publishes())).collect();
+        let single: Vec<&Effect> = found
+            .iter()
+            .filter(|effect| !(effect.has(WRITE) && effect.publishes()))
+            .collect();
         let writes: Vec<&Effect> = single.iter().copied().filter(|effect| effect.has(WRITE)).collect();
-        let published: Vec<&Effect> =
-            single.iter().copied().filter(|effect| effect.publishes() && !self.relayed(effect, &writes)).collect();
-        let (Some(write), Some(first)) = (writes.first(), published.first()) else { return };
+        let published: Vec<&Effect> = single
+            .iter()
+            .copied()
+            .filter(|effect| effect.publishes() && !self.relayed(effect, &writes))
+            .collect();
+        let (Some(write), Some(first)) = (writes.first(), published.first()) else {
+            return;
+        };
         let inline = published.iter().find(|effect| effect.has(MESSAGE));
         let message = inline.unwrap_or(first);
         let form = if inline.is_some() { MESSAGE } else { DEFERRED };
@@ -164,13 +199,17 @@ impl DualWrite<'_> {
             for flow in self.program.all() {
                 for lambda in self.program.lambdas(&flow).iter() {
                     for inner in &lambda.bodies {
-                        outers.entry(inner.id).or_insert_with(|| (flow.clone(), lambda.consumer));
+                        outers
+                            .entry(inner.id)
+                            .or_insert_with(|| (flow.clone(), lambda.consumer));
                     }
                 }
             }
             outers
         });
-        let Some((flow, Some(consumer))) = outers.get(&body.id) else { return HashSet::new() };
+        let Some((flow, Some(consumer))) = outers.get(&body.id) else {
+            return HashSet::new();
+        };
         if !flow.call(*consumer).is_some_and(|call| self.walker.iterating(call)) {
             return HashSet::new();
         }
@@ -182,6 +221,16 @@ impl DualWrite<'_> {
         if self.program.kinds.direct(&call.owner, &call.name, &call.desc) != Some(DATABASE) {
             return false;
         }
-        !self.effects.at(self.program, &Call { flow: flow.clone(), index, target: call.clone() }).contains(WRITE)
+        !self
+            .effects
+            .at(
+                self.program,
+                &Call {
+                    flow: flow.clone(),
+                    index,
+                    target: call.clone(),
+                },
+            )
+            .contains(WRITE)
     }
 }

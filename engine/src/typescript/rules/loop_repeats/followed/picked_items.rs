@@ -1,5 +1,7 @@
 //! `picked-items.mts`: whether a call takes the item of the pass, itself or through a variable of the pass.
-use crate::typescript::rules::loop_repeats::names::{descendants, is_consuming_call, is_function, name_of, pattern_names};
+use crate::typescript::rules::loop_repeats::names::{
+    descendants, is_consuming_call, is_function, name_of, pattern_names,
+};
 use crate::typescript::rules::loop_repeats::paging::is_reference;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
@@ -7,7 +9,11 @@ use std::collections::HashSet;
 pub type Binding<'v> = (Node<'v>, Node<'v>);
 
 fn bindings<'v>(nodes: &[Node<'v>], kind: &str, target: &str, value: &str) -> Vec<Binding<'v>> {
-    nodes.iter().filter(|node| node.is(kind)).filter_map(|node| node.node(target).zip(node.node(value))).collect()
+    nodes
+        .iter()
+        .filter(|node| node.is(kind))
+        .filter_map(|node| node.node(target).zip(node.node(value)))
+        .collect()
 }
 
 pub fn declared_bindings<'v>(nodes: &[Node<'v>]) -> Vec<Binding<'v>> {
@@ -20,7 +26,9 @@ pub fn assigned_bindings<'v>(nodes: &[Node<'v>]) -> Vec<Binding<'v>> {
 
 /// `picksItem`: a read by index, or a call that takes the next item out of a list.
 pub fn picks_item(node: Node) -> bool {
-    let by_name = node.node("property").is_some_and(|key| key.is("Literal") && matches!(key.get("value"), Value::Text(..)));
+    let by_name = node
+        .node("property")
+        .is_some_and(|key| key.is("Literal") && matches!(key.get("value"), Value::Text(..)));
     (node.is("MemberExpression") && node.flag("computed") && !by_name) || is_consuming_call(node)
 }
 

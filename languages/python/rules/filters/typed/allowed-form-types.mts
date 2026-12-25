@@ -11,7 +11,7 @@ type OwnerSite = {
   readonly path: string;
   readonly line: number;
 };
-type AllowedEntry = OwnerSite & { readonly rule: string };
+export type AllowedEntry = OwnerSite & { readonly rule: string };
 export type LineOf = (path: string, line: number) => string | undefined;
 export type KeepsOwner = (site: OwnerSite) => boolean;
 export type OwningSite = OwnerSite & { readonly owned: RegExp };

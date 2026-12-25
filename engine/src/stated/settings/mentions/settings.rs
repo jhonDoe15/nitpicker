@@ -1,5 +1,20 @@
 const OPENINGS: &[&str] = &[
-    "$", "{", ".", "%", "!", "#", "$(", "(\"", "('", "env:", "env(", "printenv ", "env \"", "env '", "env['", "env[\"",
+    "$",
+    "{",
+    ".",
+    "%",
+    "!",
+    "#",
+    "$(",
+    "(\"",
+    "('",
+    "env:",
+    "env(",
+    "printenv ",
+    "env \"",
+    "env '",
+    "env['",
+    "env[\"",
 ];
 const STORES: &[&str] = &["secrets.", "vars.", "inputs."];
 const NAMING: &[&str] = &["name", "key", "variable", "envvar", "secret", "id"];
@@ -18,7 +33,12 @@ fn value_is_open(value: &str, is_mapping: bool) -> bool {
 }
 
 fn sets_itself(before: &str, key: &str) -> bool {
-    let start = before.rfind(['|', ';']).into_iter().chain(before.rfind("&&")).max().unwrap_or(0);
+    let start = before
+        .rfind(['|', ';'])
+        .into_iter()
+        .chain(before.rfind("&&"))
+        .max()
+        .unwrap_or(0);
     let clause = &before[start..];
     clause.match_indices(key).any(|(at, _)| {
         let after = clause[at + key.len()..].trim_start_matches(['"', '\'', ' ', '?', '+']);
@@ -34,8 +54,12 @@ fn is_named_by_another(before: &str, after: &str) -> bool {
         Some(quote) => after.starts_with(quote),
         None => after.trim_end_matches([' ', ',', '\r']).is_empty(),
     };
-    let before = quote.map_or(before, |quote| before.strip_suffix(quote).unwrap_or(before)).trim_end();
-    let Some(owner) = before.strip_suffix([':', '=']) else { return false };
+    let before = quote
+        .map_or(before, |quote| before.strip_suffix(quote).unwrap_or(before))
+        .trim_end();
+    let Some(owner) = before.strip_suffix([':', '=']) else {
+        return false;
+    };
     let owner = owner.trim_end().trim_end_matches(['"', '\'']);
     let ends_name = |letter: char| !letter.is_ascii_alphanumeric() && letter != '_';
     let owner = owner.rsplit(ends_name).next().unwrap_or_default();

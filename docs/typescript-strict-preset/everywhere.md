@@ -271,7 +271,12 @@ file alone: a module variable that is not exported, a `private`or`#` field, or a
   (loop in a loop). A search whose position is compared with the index of a walk over the same list,
   for the walked item's key, finds repeats and is left alone. The same list under another name (a destructured property or
   a shallow copy) counts as changed when that name changes it, and a search in an `on...` handler
-  runs per event, not per item. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
+  runs per event, not per item. It reports a `Map`, a `Set`, `Map.groupBy`, `Object.groupBy` or `Object.fromEntries`
+  that is built again for every item from a list that stays the same and is then only searched, in the loop itself or
+  in a function of the file that the loop calls, also through other functions. Allowed form: build it once before the
+  loop and pass it in. It is left alone when the list, its owner or something a filter reads may change between the
+  items, when a loop waits for the list to change, for a list that is short, and when the table grows or is handed
+  on. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
   `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
   again later, or on a property, keeps the sorted array and is left alone. Allowed form: one pass
   with `reduce`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that

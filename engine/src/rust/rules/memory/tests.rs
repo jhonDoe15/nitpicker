@@ -96,7 +96,11 @@ fn sizes_of_data_in_memory_narrow_reads_and_unknown_calls_pass() {
         "limited(buf.get_u32())",
         "u32::MAX as usize",
     ] {
-        assert_eq!(found(&format!("    let v = Vec::with_capacity({size});")), NONE, "{size}");
+        assert_eq!(
+            found(&format!("    let v = Vec::with_capacity({size});")),
+            NONE,
+            "{size}"
+        );
     }
     assert_eq!(found("    let v = vec![buf.get_u32(), 2];\n    pool.reserve(4);"), NONE);
 }
@@ -104,7 +108,11 @@ fn sizes_of_data_in_memory_narrow_reads_and_unknown_calls_pass() {
 #[test]
 fn a_number_passed_in_and_test_code_pass() {
     assert_eq!(
-        lines(&UnboundedInputAllocation, "src/a.rs", "fn f(n: u32) { let v = Vec::with_capacity(n as usize); }\n"),
+        lines(
+            &UnboundedInputAllocation,
+            "src/a.rs",
+            "fn f(n: u32) { let v = Vec::with_capacity(n as usize); }\n"
+        ),
         NONE
     );
     let tested = "#[test]\nfn t() {\n    let v = Vec::with_capacity(buf.get_u32() as usize);\n}\n";
@@ -121,7 +129,11 @@ fn values_bounded_by_their_shape_pass_and_derived_or_helper_checks_bound() {
         "    let n = buf.get_u32();\n    let bytes = n * 8;\n    if bytes > MAX { return Err(TooBig); }",
         "    let n = buf.get_u32();\n    reject_oversized(n)?;",
     ] {
-        assert_eq!(found(&format!("{text}\n    let v = Vec::with_capacity(n as usize);")), NONE, "{text}");
+        assert_eq!(
+            found(&format!("{text}\n    let v = Vec::with_capacity(n as usize);")),
+            NONE,
+            "{text}"
+        );
     }
 }
 
@@ -134,6 +146,10 @@ fn lower_bounds_and_calls_that_only_sound_like_checks_do_not_bound() {
         "    let n = buf.get_u32();\n    let total = HEADER.checked_add(n);",
         "    let n = buf.get_u32();\n    let limited = r.take(n);",
     ] {
-        assert_eq!(found(&format!("{text}\n    let v = BytesMut::zeroed(n as usize);")).len(), 1, "{text}");
+        assert_eq!(
+            found(&format!("{text}\n    let v = BytesMut::zeroed(n as usize);")).len(),
+            1,
+            "{text}"
+        );
     }
 }

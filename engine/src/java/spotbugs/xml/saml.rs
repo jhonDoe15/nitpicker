@@ -9,16 +9,25 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &["SAML_IGNORE_COMMENTS"];
-const POOLS: &[&str] = &["org.opensaml.xml.parse.BasicParserPool", "org.opensaml.xml.parse.StaticBasicParserPool"];
+const POOLS: &[&str] = &[
+    "org.opensaml.xml.parse.BasicParserPool",
+    "org.opensaml.xml.parse.StaticBasicParserPool",
+];
 
 fn ignores_comments(context: &Context, node: Node) -> bool {
-    let Some(call) = context.resolver.resolve_call(node) else { return false };
+    let Some(call) = context.resolver.resolve_call(node) else {
+        return false;
+    };
     let named = match &call.receiver {
         Type::Class(..) => call.receiver.erased().name(),
         _ => call.declaring.clone(),
     };
     let flag = call.method.parameters.len() == 1 && call.method.parameters[0].erased().name() == "boolean";
-    let argument = node.child_by_field_name("arguments").and_then(|arguments| arguments.named_children(&mut arguments.walk()).find(|part| !part.kind().ends_with("comment")));
+    let argument = node.child_by_field_name("arguments").and_then(|arguments| {
+        arguments
+            .named_children(&mut arguments.walk())
+            .find(|part| !part.kind().ends_with("comment"))
+    });
     let off = argument.is_some_and(|argument| matches!(held(context, argument), Held::Text(text) if text == "false"));
     call.method.name == "setIgnoreComments" && flag && POOLS.contains(&named.as_str()) && off
 }
@@ -34,8 +43,18 @@ pub fn saml(context: &Context) {
         }
         let line = crate::java::spotbugs::taint::lines::line(context, node);
         for label in place::methods(context, node) {
-            let message = "Ignoring XML comments in Security Assertion Markup Language (SAML) may lead to authentication bypass".to_string();
-            context.report_listed("SAML_IGNORE_COMMENTS", node, line, message, place::function(&label), 1, Vec::new());
+            let message =
+                "Ignoring XML comments in Security Assertion Markup Language (SAML) may lead to authentication bypass"
+                    .to_string();
+            context.report_listed(
+                "SAML_IGNORE_COMMENTS",
+                node,
+                line,
+                message,
+                place::function(&label),
+                1,
+                Vec::new(),
+            );
         }
     });
 }

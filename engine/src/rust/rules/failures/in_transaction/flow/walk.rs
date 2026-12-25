@@ -12,17 +12,32 @@ impl Walker<'_, '_> {
         match view.kind(node) {
             "closure_expression" | "async_block" | "function_item" | "const_block" => Flow::default(),
             "return_expression" => self.returned(node, in_handler),
-            "break_expression" | "continue_expression" => {
-                Flow { stops: true, jump: target(view, node), ..Flow::default() }
-            }
+            "break_expression" | "continue_expression" => Flow {
+                stops: true,
+                jump: target(view, node),
+                ..Flow::default()
+            },
             "if_expression" => {
-                let condition =
-                    view.field(node, "condition").map(|inner| self.run(inner, in_handler)).unwrap_or_default();
-                if condition.is_final() { condition } else { condition.then(self.branches(node, in_handler)) }
+                let condition = view
+                    .field(node, "condition")
+                    .map(|inner| self.run(inner, in_handler))
+                    .unwrap_or_default();
+                if condition.is_final() {
+                    condition
+                } else {
+                    condition.then(self.branches(node, in_handler))
+                }
             }
             "match_expression" => {
-                let value = view.field(node, "value").map(|inner| self.run(inner, in_handler)).unwrap_or_default();
-                if value.is_final() { value } else { value.then(self.branches(node, in_handler)) }
+                let value = view
+                    .field(node, "value")
+                    .map(|inner| self.run(inner, in_handler))
+                    .unwrap_or_default();
+                if value.is_final() {
+                    value
+                } else {
+                    value.then(self.branches(node, in_handler))
+                }
             }
             kind if LOOPS.contains(&kind) => self.repeated(node, in_handler),
             "binary_expression" if matches!(view.marks(node), "&&" | "||") => self.halves(node, in_handler),
@@ -39,7 +54,15 @@ impl Walker<'_, '_> {
     }
 
     fn ended(&self, inner: Flow, stops: bool, gives_error: bool) -> Flow {
-        if inner.is_final() || !stops { inner } else { inner.then(Flow { stops, gives_error, ..Flow::default() }) }
+        if inner.is_final() || !stops {
+            inner
+        } else {
+            inner.then(Flow {
+                stops,
+                gives_error,
+                ..Flow::default()
+            })
+        }
     }
 
     pub fn in_order(&self, nodes: &[u32], in_handler: bool) -> Flow {
@@ -60,13 +83,31 @@ impl Walker<'_, '_> {
             return inner;
         }
         let effect = match self.effects.get(&node) {
-            Some(Effect::Stops) => Flow { stops: true, ..Flow::default() },
-            Some(Effect::StopsWith(at)) => Flow { unless: vec![Doubt::Statement(*at)], ..Flow::default() },
-            Some(Effect::Commits) => Flow { commit: Some(node), stops: true, ..Flow::default() },
+            Some(Effect::Stops) => Flow {
+                stops: true,
+                ..Flow::default()
+            },
+            Some(Effect::StopsWith(at)) => Flow {
+                unless: vec![Doubt::Statement(*at)],
+                ..Flow::default()
+            },
+            Some(Effect::Commits) => Flow {
+                commit: Some(node),
+                stops: true,
+                ..Flow::default()
+            },
             None => {
                 let ends = callee(view, node).is_some_and(|name| EXITS.contains(&name));
-                let unless = if in_handler && !ends { vec![Doubt::Call(node)] } else { Vec::new() };
-                Flow { stops: ends, unless, ..Flow::default() }
+                let unless = if in_handler && !ends {
+                    vec![Doubt::Call(node)]
+                } else {
+                    Vec::new()
+                };
+                Flow {
+                    stops: ends,
+                    unless,
+                    ..Flow::default()
+                }
             }
         };
         inner.then(effect)
@@ -78,19 +119,38 @@ impl Walker<'_, '_> {
         let is_good = !self.gives_result || text.starts_with("Ok");
         let tells = value.is_some_and(|value| tells(self.file, value));
         match self.scope.kind {
-            Kind::Named => Flow { stops: true, gives_error: !is_good, ..Flow::default() },
-            Kind::Closure { begin } if text.starts_with("Ok") => {
-                Flow { stops: true, commit: Some(begin), ..Flow::default() }
-            }
-            Kind::Parameter if is_good => Flow { stops: true, returns: true, tells, ..Flow::default() },
-            _ => Flow { stops: true, gives_error: true, ..Flow::default() },
+            Kind::Named => Flow {
+                stops: true,
+                gives_error: !is_good,
+                ..Flow::default()
+            },
+            Kind::Closure { begin } if text.starts_with("Ok") => Flow {
+                stops: true,
+                commit: Some(begin),
+                ..Flow::default()
+            },
+            Kind::Parameter if is_good => Flow {
+                stops: true,
+                returns: true,
+                tells,
+                ..Flow::default()
+            },
+            _ => Flow {
+                stops: true,
+                gives_error: true,
+                ..Flow::default()
+            },
         }
     }
 
     fn returned(&self, node: u32, in_handler: bool) -> Flow {
         let value = self.file.view.children(node).first().copied();
         let inner = value.map(|value| self.run(value, in_handler)).unwrap_or_default();
-        if inner.is_final() { inner } else { inner.then(self.leaving(value)) }
+        if inner.is_final() {
+            inner
+        } else {
+            inner.then(self.leaving(value))
+        }
     }
 
     pub fn body_of(&self, node: u32, in_handler: bool) -> Flow {
@@ -107,43 +167,75 @@ impl Walker<'_, '_> {
         let view = &self.file.view;
         let head = view.field(node, "value").or_else(|| view.field(node, "condition"));
         let head = head.map(|head| self.run(head, in_handler)).unwrap_or_default();
-        if head.is_final() { head } else { head.then(self.body_of(node, in_handler)) }
+        if head.is_final() {
+            head
+        } else {
+            head.then(self.body_of(node, in_handler))
+        }
     }
 
     fn halves(&self, node: u32, in_handler: bool) -> Flow {
         let view = &self.file.view;
-        let side = |name: &str| view.field(node, name).map(|side| self.run(side, in_handler)).unwrap_or_default();
+        let side = |name: &str| {
+            view.field(node, name)
+                .map(|side| self.run(side, in_handler))
+                .unwrap_or_default()
+        };
         let left = side("left");
         if left.is_final() {
             return left;
         }
         let right = side("right");
-        if right.commit.is_some() { left.then(Flow { stops: false, ..right }) } else { left }
+        if right.commit.is_some() {
+            left.then(Flow { stops: false, ..right })
+        } else {
+            left
+        }
     }
 
     fn held(&self, node: u32, in_handler: bool) -> Flow {
-        let value = self.file.view.field(node, "value").map(|value| self.run(value, in_handler)).unwrap_or_default();
-        if value.is_final() { value } else { value.then(self.branches(node, in_handler)) }
+        let value = self
+            .file
+            .view
+            .field(node, "value")
+            .map(|value| self.run(value, in_handler))
+            .unwrap_or_default();
+        if value.is_final() {
+            value
+        } else {
+            value.then(self.branches(node, in_handler))
+        }
     }
 
     pub fn branches(&self, node: u32, in_handler: bool) -> Flow {
         let view = &self.file.view;
         if let Some(choice) = self.choices.get(&node) {
-            let branches = if self.has_failed { &choice.failed } else { &choice.worked };
+            let branches = if self.has_failed {
+                &choice.failed
+            } else {
+                &choice.worked
+            };
             let flow = self.joined(node, branches, self.has_failed, choice.is_one_enough);
             let must_leave = self.has_failed && view.kind(node) == "let_declaration" && !flow.is_final();
-            return Flow { stops: flow.stops || must_leave, ..flow };
+            return Flow {
+                stops: flow.stops || must_leave,
+                ..flow
+            };
         }
         match view.kind(node) {
-            "if_expression" if view.field(node, "condition").is_some_and(|head| self.known.holds(head)) => {
-                view.field(node, "consequence").map(|taken| self.run(taken, in_handler)).unwrap_or_default()
-            }
+            "if_expression" if view.field(node, "condition").is_some_and(|head| self.known.holds(head)) => view
+                .field(node, "consequence")
+                .map(|taken| self.run(taken, in_handler))
+                .unwrap_or_default(),
             "if_expression" => {
                 let sides = [view.field(node, "consequence"), view.field(node, "alternative")];
                 self.joined(node, &sides, in_handler, false)
             }
             "match_expression" => {
-                let arms = view.field(node, "body").map(|body| view.children(body)).unwrap_or_default();
+                let arms = view
+                    .field(node, "body")
+                    .map(|body| view.children(body))
+                    .unwrap_or_default();
                 let arms = arms.iter().filter(|arm| view.kind(**arm) == "match_arm");
                 let values: Vec<Option<u32>> = arms.map(|arm| view.field(*arm, "value")).collect();
                 self.joined(node, &values, in_handler, false)
@@ -154,10 +246,18 @@ impl Walker<'_, '_> {
 
     fn is_about_the_database(&self, node: u32) -> bool {
         let view = &self.file.view;
-        let condition = view.field(node, "condition").map(|condition| view.text(condition).to_string());
+        let condition = view
+            .field(node, "condition")
+            .map(|condition| view.text(condition).to_string());
         let patterns = || {
-            let arms = view.field(node, "body").map(|body| view.children(body)).unwrap_or_default();
-            let patterns = arms.iter().filter_map(|arm| view.field(*arm, "pattern")).map(|pattern| view.text(pattern));
+            let arms = view
+                .field(node, "body")
+                .map(|body| view.children(body))
+                .unwrap_or_default();
+            let patterns = arms
+                .iter()
+                .filter_map(|arm| view.field(*arm, "pattern"))
+                .map(|pattern| view.text(pattern));
             patterns.collect::<Vec<&str>>().join(" ")
         };
         asks_about_the_database(&condition.unwrap_or_else(patterns))
@@ -171,7 +271,11 @@ impl Walker<'_, '_> {
         let gives_error = flows.iter().any(|flow| flow.gives_error);
         let is_let_go = in_handler && !is_known && !self.is_about_the_database(node);
         if flows.is_empty() || leaves_sometimes && (is_one_enough || is_let_go) {
-            return Flow { stops: leaves_sometimes, gives_error, ..Flow::default() };
+            return Flow {
+                stops: leaves_sometimes,
+                gives_error,
+                ..Flow::default()
+            };
         }
         if is_one_enough || is_let_go {
             let unless = flows.iter().flat_map(|flow| flow.unless.clone()).collect();
@@ -202,10 +306,17 @@ impl Walker<'_, '_> {
                 }
                 _ => first.unless.clone(),
             };
-            return Flow { stops, unless, ..(*first).clone() };
+            return Flow {
+                stops,
+                unless,
+                ..(*first).clone()
+            };
         }
         let gives_error = flows.iter().any(|flow| flow.gives_error);
-        let jumping = flows.iter().filter(|flow| flow.jump.is_some()).min_by_key(|flow| flow.waits_for_a_statement());
+        let jumping = flows
+            .iter()
+            .filter(|flow| flow.jump.is_some())
+            .min_by_key(|flow| flow.waits_for_a_statement());
         let before_the_jump = jumping.map(|flow| flow.unless.clone()).unwrap_or_default();
         Flow {
             stops,

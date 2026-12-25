@@ -4,12 +4,22 @@
 use super::context::Context;
 use super::names::{ClassScope, FileScope, Names, bound_names, class_scope, file_scope};
 use super::nodes::{at, code_children, field, present, required, stripped, text};
-use crate::near::units::{TreeNode, UnitNames, Unit, is_space, none, token_count};
+use crate::near::units::{TreeNode, Unit, UnitNames, is_space, none, token_count};
 use std::rc::Rc;
 use tree_sitter::Node;
 
-const TYPE_DECLARATIONS: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
-const UNIT_TYPES: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+const TYPE_DECLARATIONS: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
+const UNIT_TYPES: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+];
 const CLOSED_MODIFIERS: &[&str] = &["private", "static", "final"];
 
 /// Where a node stands: the class path before it and the names its enclosing classes give.
@@ -29,7 +39,11 @@ struct Root<'t> {
 const QUOTES: &[char] = &['"', '\''];
 
 fn joined(qualifier: &str, part: &str) -> String {
-    if qualifier.is_empty() { part.to_string() } else { format!("{qualifier}.{part}") }
+    if qualifier.is_empty() {
+        part.to_string()
+    } else {
+        format!("{qualifier}.{part}")
+    }
 }
 
 fn is_final(src: &str, node: Node) -> bool {
@@ -37,16 +51,26 @@ fn is_final(src: &str, node: Node) -> bool {
         && code_children(node)
             .into_iter()
             .find(|child| child.kind() == "modifiers")
-            .is_some_and(|modifiers| text(src, modifiers).split(is_space).any(|word| CLOSED_MODIFIERS.contains(&word)))
+            .is_some_and(|modifiers| {
+                text(src, modifiers)
+                    .split(is_space)
+                    .any(|word| CLOSED_MODIFIERS.contains(&word))
+            })
 }
 
 fn parameter_types(src: &str, node: Node) -> String {
-    let Some(parameters) = field(node, "parameters") else { return String::new() };
+    let Some(parameters) = field(node, "parameters") else {
+        return String::new();
+    };
     code_children(parameters)
         .into_iter()
         .filter(|parameter| parameter.kind() != "receiver_parameter")
         .map(|parameter| {
-            let kind = field(parameter, "type").or_else(|| code_children(parameter).into_iter().find(|child| child.kind() != "modifiers"));
+            let kind = field(parameter, "type").or_else(|| {
+                code_children(parameter)
+                    .into_iter()
+                    .find(|child| child.kind() != "modifiers")
+            });
             stripped(text(src, present(kind)))
         })
         .collect::<Vec<_>>()
@@ -57,7 +81,11 @@ fn unit_label(src: &str, node: Node, qualifier: &str) -> String {
     if node.kind() == "lambda_expression" {
         return qualifier.to_string();
     }
-    let name = if node.kind() == "method_declaration" { text(src, required(node, "name")) } else { "<init>" };
+    let name = if node.kind() == "method_declaration" {
+        text(src, required(node, "name"))
+    } else {
+        "<init>"
+    };
     joined(qualifier, &format!("{name}({})", parameter_types(src, node)))
 }
 
@@ -73,7 +101,10 @@ fn is_unit(node: Node) -> bool {
     if UNIT_TYPES.contains(&node.kind()) {
         return field(node, "body").is_some();
     }
-    node.kind() == "lambda_expression" && node.parent().is_some_and(|parent| parent.kind() == "variable_declarator")
+    node.kind() == "lambda_expression"
+        && node
+            .parent()
+            .is_some_and(|parent| parent.kind() == "variable_declarator")
 }
 
 /// The place inside `node` when it opens a class path or a class body, `None` when it leaves the place as it is.
@@ -82,23 +113,42 @@ fn place_in(src: &str, prefix: &str, node: Node, place: &Place) -> Option<Place>
     if TYPE_DECLARATIONS.contains(&kind) {
         let qualifier = joined(&place.qualifier, text(src, required(node, "name")));
         let scope = class_scope(src, &place.scope, &format!("{prefix}{qualifier}"), field(node, "body"));
-        return Some(Place { qualifier: qualifier.into(), scope: Rc::new(scope) });
+        return Some(Place {
+            qualifier: qualifier.into(),
+            scope: Rc::new(scope),
+        });
     }
     if kind == "object_creation_expression" || kind == "enum_constant" {
-        let body = code_children(node).into_iter().find(|child| child.kind() == "class_body").or_else(|| field(node, "body"))?;
-        let qualifier = if kind == "enum_constant" { joined(&place.qualifier, text(src, required(node, "name"))) } else { anonymous_label(src, node, &place.qualifier) };
+        let body = code_children(node)
+            .into_iter()
+            .find(|child| child.kind() == "class_body")
+            .or_else(|| field(node, "body"))?;
+        let qualifier = if kind == "enum_constant" {
+            joined(&place.qualifier, text(src, required(node, "name")))
+        } else {
+            anonymous_label(src, node, &place.qualifier)
+        };
         let scope = class_scope(src, &place.scope, &format!("{prefix}{qualifier}"), Some(body));
-        return Some(Place { qualifier: qualifier.into(), scope: Rc::new(scope) });
+        return Some(Place {
+            qualifier: qualifier.into(),
+            scope: Rc::new(scope),
+        });
     }
     if kind == "variable_declarator" && field(node, "value").is_some_and(|value| value.kind() == "lambda_expression") {
-        return Some(Place { qualifier: joined(&place.qualifier, text(src, required(node, "name"))).into(), scope: place.scope.clone() });
+        return Some(Place {
+            qualifier: joined(&place.qualifier, text(src, required(node, "name"))).into(),
+            scope: place.scope.clone(),
+        });
     }
     None
 }
 
 /// The nodes that are units, in the order of the source. A unit is not searched for units of its own.
 fn unit_roots<'t>(src: &str, program: Node<'t>, prefix: &str) -> Vec<Root<'t>> {
-    let start = Place { qualifier: "".into(), scope: Rc::new(ClassScope::default()) };
+    let start = Place {
+        qualifier: "".into(),
+        scope: Rc::new(ClassScope::default()),
+    };
     let mut pending = vec![(program, start)];
     let mut roots = Vec::new();
     let mut index = 0;
@@ -106,7 +156,11 @@ fn unit_roots<'t>(src: &str, program: Node<'t>, prefix: &str) -> Vec<Root<'t>> {
         let (node, place) = (pending[index].0, pending[index].1.clone());
         index += 1;
         if node.id() != program.id() && is_unit(node) {
-            roots.push(Root { node, label: unit_label(src, node, &place.qualifier), scope: place.scope });
+            roots.push(Root {
+                node,
+                label: unit_label(src, node, &place.qualifier),
+                scope: place.scope,
+            });
             continue;
         }
         let inner = place_in(src, prefix, node, &place).unwrap_or(place);
@@ -120,30 +174,69 @@ fn function_of(context: &Context, node: Node) -> TreeNode {
     if node.kind() == "lambda_expression" {
         let mut parts = context.lambda_of(node).children.into_iter();
         let (parameters, body) = (present(parts.next()), present(parts.next()));
-        let block = if body.kind == "block" { body } else { at("block", node, vec![at("return", node, vec![body])]) };
+        let block = if body.kind == "block" {
+            body
+        } else {
+            at("block", node, vec![at("return", node, vec![body])])
+        };
         return at("function", node, vec![none(), parameters, block]);
     }
     let parameters = field(node, "parameters");
-    let list: Vec<Node> = parameters.map(|list| code_children(list).into_iter().filter(|child| child.kind() != "receiver_parameter").collect::<Vec<_>>()).unwrap_or_default();
-    let converted = list.into_iter().map(|parameter| context.annotated_rest_parameter(parameter).unwrap_or_else(|| context.get(parameter))).collect();
+    let list: Vec<Node> = parameters
+        .map(|list| {
+            code_children(list)
+                .into_iter()
+                .filter(|child| child.kind() != "receiver_parameter")
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let converted = list
+        .into_iter()
+        .map(|parameter| {
+            context
+                .annotated_rest_parameter(parameter)
+                .unwrap_or_else(|| context.get(parameter))
+        })
+        .collect();
     at(
         "function",
         node,
-        vec![context.type_node(field(node, "type")), at("parameters", parameters.unwrap_or(node), converted), context.get(required(node, "body"))],
+        vec![
+            context.type_node(field(node, "type")),
+            at("parameters", parameters.unwrap_or(node), converted),
+            context.get(required(node, "body")),
+        ],
     )
 }
 
 fn unit_of(src: &str, file: &FileScope, root: Root, display: &str, names: &mut UnitNames) -> Unit {
-    let bound = Names { bound: bound_names(src, root.node), scope: &root.scope, file };
+    let bound = Names {
+        bound: bound_names(src, root.node),
+        scope: &root.scope,
+        file,
+    };
     let tree = function_of(&Context { src, names: bound }, root.node);
-    Unit::of(display, names.next(root.label), token_count(text(src, root.node), QUOTES), is_final(src, root.node), tree)
+    Unit::of(
+        display,
+        names.next(root.label),
+        token_count(text(src, root.node), QUOTES),
+        is_final(src, root.node),
+        tree,
+    )
 }
 
 /// Every unit of the file, named `Outer.name(types)`; a name that comes again gets `#2`, `#3`... and the id is the
 /// reported path and the name.
 pub fn java_units(src: &str, program: Node, display: &str) -> Vec<Unit> {
     let file = file_scope(src, program);
-    let prefix = if file.package.is_empty() { String::new() } else { format!("{}.", file.package) };
+    let prefix = if file.package.is_empty() {
+        String::new()
+    } else {
+        format!("{}.", file.package)
+    };
     let mut names = UnitNames::default();
-    unit_roots(src, program, &prefix).into_iter().map(|root| unit_of(src, &file, root, display, &mut names)).collect()
+    unit_roots(src, program, &prefix)
+        .into_iter()
+        .map(|root| unit_of(src, &file, root, display, &mut names))
+        .collect()
 }

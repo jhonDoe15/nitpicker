@@ -5,8 +5,10 @@ use crate::java::pmd::coded::{hit, hit_saying};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static FALLS_THROUGH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)/[/*].*\b[fF][aA][lL][lL][sS]?[ -]?[tT][hH][rR]([oO][uU][gG][hH]|[uU])\b.*").expect("valid pattern"));
+static FALLS_THROUGH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)/[/*].*\b[fF][aA][lL][lL][sS]?[ -]?[tT][hH][rR]([oO][uU][gG][hH]|[uU])\b.*")
+        .expect("valid pattern")
+});
 
 fn line(ctx: &Ctx, node: u32) -> i64 {
     ctx.whole(node, "BeginLine").unwrap_or(0)
@@ -23,7 +25,8 @@ fn unary_reassign(ctx: &Ctx, entry: &Entry) -> bool {
 }
 
 fn initializer(ctx: &Ctx, entry: &Entry) -> bool {
-    ctx.parent(entry.rhs).is_some_and(|parent| ctx.is(parent, "VariableDeclarator"))
+    ctx.parent(entry.rhs)
+        .is_some_and(|parent| ctx.is(parent, "VariableDeclarator"))
         && ctx.nth(ctx.parent(entry.rhs).unwrap_or(0), 0) != Some(entry.rhs)
 }
 
@@ -48,14 +51,22 @@ fn kind(ctx: &Ctx, variable: u32) -> &'static str {
 fn message(ctx: &Ctx, entry: &Entry, reason: Option<&str>, field: bool, unary: bool) -> String {
     let mut out = String::new();
     if initializer(ctx, entry) {
-        out.push_str(if field { "the field initializer for" } else { "the initializer for variable" });
+        out.push_str(if field {
+            "the field initializer for"
+        } else {
+            "the initializer for variable"
+        });
     } else if ctx.is(entry.rhs, "VariableId") {
         if reason.is_some() {
             out.push_str("the initial value of ");
         }
         out.push_str(kind(ctx, entry.node));
     } else {
-        out.push_str(if unary { "the updated value of " } else { "the value assigned to " });
+        out.push_str(if unary {
+            "the updated value of "
+        } else {
+            "the value assigned to "
+        });
         out.push_str(if field { "field" } else { "variable" });
     }
     out.push_str(&format!(" ''{}'' is never used", ctx.text(entry.node, "Name")));
@@ -63,13 +74,18 @@ fn message(ctx: &Ctx, entry: &Entry, reason: Option<&str>, field: bool, unary: b
         out.push_str(&format!(" ({reason})"));
     }
     let mut chars = out.chars();
-    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 fn ignorable_prefix(ctx: &Ctx, unary: u32, check: bool) -> bool {
     !check
-        && ctx.flag(unary, "Prefix")
-        && !ctx.parent(unary).is_some_and(|parent| ctx.is(parent, "ExpressionStatement"))
+        && ctx.flag(unary, "prefix")
+        && !ctx
+            .parent(unary)
+            .is_some_and(|parent| ctx.is(parent, "ExpressionStatement"))
 }
 
 fn explicitly_unused(name: &str) -> bool {
@@ -98,9 +114,15 @@ pub fn unused_assignment(ctx: &Ctx, out: &mut Vec<Hit>) {
                 }
                 (!super::is_foreach_variable(ctx, entry.node)).then(|| "reassigned every iteration".to_string())
             }
-            [killer] => Some(format!("overwritten on line {}", line(ctx, flow.entries[*killer as usize].rhs))),
+            [killer] => Some(format!(
+                "overwritten on line {}",
+                line(ctx, flow.entries[*killer as usize].rhs)
+            )),
             _ => {
-                let mut sorted: Vec<u32> = killers.iter().map(|killer| flow.entries[*killer as usize].rhs).collect();
+                let mut sorted: Vec<u32> = killers
+                    .iter()
+                    .map(|killer| flow.entries[*killer as usize].rhs)
+                    .collect();
                 sorted.sort_by_key(|rhs| (line(ctx, *rhs), ctx.whole(*rhs, "BeginColumn").unwrap_or(0)));
                 let lines: Vec<String> = sorted.iter().map(|rhs| line(ctx, *rhs).to_string()).collect();
                 let (last, rest) = lines.split_last().unwrap_or((&lines[0], &[]));
@@ -110,7 +132,10 @@ pub fn unused_assignment(ctx: &Ctx, out: &mut Vec<Hit>) {
         if reason.is_none() && explicitly_unused(&ctx.text(entry.node, "Name")) {
             continue;
         }
-        out.push(hit_saying(entry.rhs, message(ctx, entry, reason.as_deref(), field, unary)));
+        out.push(hit_saying(
+            entry.rhs,
+            message(ctx, entry, reason.as_deref(), field, unary),
+        ));
     }
 }
 
@@ -139,18 +164,27 @@ fn commented(ctx: &Ctx, branch: u32, next: u32) -> bool {
 
 pub fn implicit_switch_fall_through(ctx: &Ctx, out: &mut Vec<Hit>) {
     let flow = ctx.flow();
-    let mut switches: Vec<u32> = ["SwitchStatement", "SwitchExpression"].iter().flat_map(|name| ctx.all(name).to_vec()).collect();
+    let mut switches: Vec<u32> = ["SwitchStatement", "SwitchExpression"]
+        .iter()
+        .flat_map(|name| ctx.all(name).to_vec())
+        .collect();
     switches.sort_unstable();
     for switch in switches {
         let kids = ctx.kids(switch);
-        let branches: Vec<u32> = kids.iter().copied().filter(|kid| matches!(ctx.name(*kid), "SwitchArrowBranch" | "SwitchFallthroughBranch")).collect();
+        let branches: Vec<u32> = kids
+            .iter()
+            .copied()
+            .filter(|kid| matches!(ctx.name(*kid), "SwitchArrowBranch" | "SwitchFallthroughBranch"))
+            .collect();
         for (index, branch) in branches.iter().copied().enumerate() {
             if !ctx.is(branch, "SwitchFallthroughBranch") || kids.last() == Some(&branch) {
                 break;
             }
             let falls = flow.falls.get(&branch).copied().unwrap_or(Tri::No);
             let statements = ctx.kids(branch).iter().any(|kid| !ctx.is(*kid, "SwitchLabel"));
-            let Some(next) = branches.get(index + 1).copied() else { continue };
+            let Some(next) = branches.get(index + 1).copied() else {
+                continue;
+            };
             if falls != Tri::No && statements && !commented(ctx, branch, next) {
                 if let Some(label) = ctx.kid(next, "SwitchLabel") {
                     out.push(hit(label));

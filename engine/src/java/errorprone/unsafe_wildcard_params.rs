@@ -12,7 +12,10 @@ fn declaration_of<'t>(targets: &Targets<'t>, class: &str) -> Option<Node<'t>> {
     let scope = targets.context.resolver.scope;
     let mut found = None;
     walk(targets.context.file.tree.root_node(), |node| {
-        if found.is_none() && TYPE_DECLARATIONS.contains(&node.kind()) && scope.names.get(&node.id()).is_some_and(|name| name == class) {
+        if found.is_none()
+            && TYPE_DECLARATIONS.contains(&node.kind())
+            && scope.names.get(&node.id()).is_some_and(|name| name == class)
+        {
             found = Some(node);
         }
     });
@@ -21,42 +24,74 @@ fn declaration_of<'t>(targets: &Targets<'t>, class: &str) -> Option<Node<'t>> {
 
 /// The written parameters of a method or constructor: each node and whether it is the variable arity one.
 fn parameters(member: Node) -> Vec<(Node, bool)> {
-    let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    list.into_iter().filter_map(|part| match part.kind() {
-        "formal_parameter" => Some((part, false)),
-        "spread_parameter" => Some((part, true)),
-        _ => None,
-    }).collect()
+    let list = member
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default();
+    list.into_iter()
+        .filter_map(|part| match part.kind() {
+            "formal_parameter" => Some((part, false)),
+            "spread_parameter" => Some((part, true)),
+            _ => None,
+        })
+        .collect()
 }
 
 fn written_type(targets: &Targets, parameter: Node, spread: bool) -> Option<Type> {
     if !spread {
         return targets.printing.generic_declared_type(parameter, None);
     }
-    let element = named_children(parameter).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))?;
+    let element = named_children(parameter)
+        .into_iter()
+        .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))?;
     Some(Type::Array(Box::new(targets.printing.generic_type_node(element)?)))
 }
 
 /// The parameter at `position` (the last one for the arguments past it) of the one member of the class that the
 /// resolver's choice can be, with the class's type variables replaced by `arguments`.
-pub fn parameter<'t>(targets: &Targets<'t>, class: &str, name: &str, arguments: Option<Vec<Type>>, position: usize, call: Node<'t>) -> Target<'t> {
+pub fn parameter<'t>(
+    targets: &Targets<'t>,
+    class: &str,
+    name: &str,
+    arguments: Option<Vec<Type>>,
+    position: usize,
+    call: Node<'t>,
+) -> Target<'t> {
     let index = targets.context.resolver.index;
     let resolver = targets.context.resolver;
     let outer = class.rsplit_once('.').and_then(|(outer, _)| index.get(outer));
     if outer.is_some_and(|outer| !outer.type_parameters.is_empty()) {
         return Target::Unknown;
     }
-    let Some(declaration) = declaration_of(targets, class) else { return Target::Unknown };
-    let chosen = if name == "<init>" { resolver.resolve_constructor(call) } else { resolver.resolve_call(call) };
+    let Some(declaration) = declaration_of(targets, class) else {
+        return Target::Unknown;
+    };
+    let chosen = if name == "<init>" {
+        resolver.resolve_constructor(call)
+    } else {
+        resolver.resolve_call(call)
+    };
     let Some(chosen) = chosen else { return Target::Unknown };
     let (count, varargs) = (chosen.method.parameters.len(), chosen.method.varargs);
     let file = targets.context.file;
-    let body = declaration.child_by_field_name("body").map(children).unwrap_or_default();
-    let kind = if name == "<init>" { "constructor_declaration" } else { "method_declaration" };
+    let body = declaration
+        .child_by_field_name("body")
+        .map(children)
+        .unwrap_or_default();
+    let kind = if name == "<init>" {
+        "constructor_declaration"
+    } else {
+        "method_declaration"
+    };
     let mut members: Vec<Node> = body
         .into_iter()
         .filter(|member| member.kind() == kind)
-        .filter(|member| name == "<init>" || member.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name))
+        .filter(|member| {
+            name == "<init>"
+                || member
+                    .child_by_field_name("name")
+                    .is_some_and(|written| file.text_of(written) == name)
+        })
         .filter(|member| {
             let written = parameters(*member);
             written.len() == count && written.last().is_some_and(|last| last.1) == varargs
@@ -66,21 +101,35 @@ pub fn parameter<'t>(targets: &Targets<'t>, class: &str, name: &str, arguments: 
     if canonical {
         members.push(declaration);
     }
-    let [member] = members.as_slice() else { return Target::Unknown };
-    let generic = member.child_by_field_name("type_parameters").or_else(|| children(*member).into_iter().find(|part| part.kind() == "type_parameters"));
+    let [member] = members.as_slice() else {
+        return Target::Unknown;
+    };
+    let generic = member.child_by_field_name("type_parameters").or_else(|| {
+        children(*member)
+            .into_iter()
+            .find(|part| part.kind() == "type_parameters")
+    });
     if generic.is_some() && !canonical {
         return Target::Unknown;
     }
     let written = parameters(*member);
-    let Some((parameter, spread)) = written.get(position.min(written.len().saturating_sub(1))).copied() else { return Target::Unknown };
-    let Some(mut kind) = written_type(targets, parameter, spread) else { return Target::Unknown };
+    let Some((parameter, spread)) = written.get(position.min(written.len().saturating_sub(1))).copied() else {
+        return Target::Unknown;
+    };
+    let Some(mut kind) = written_type(targets, parameter, spread) else {
+        return Target::Unknown;
+    };
     if let Some(arguments) = arguments {
         let names: Vec<String> = declaration
             .child_by_field_name("type_parameters")
             .map(named_children)
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|parameter| children(parameter).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+            .filter_map(|parameter| {
+                children(parameter)
+                    .into_iter()
+                    .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
+            })
             .map(|name| file.text_of(name).to_string())
             .collect();
         if arguments.is_empty() && !names.is_empty() {
@@ -113,23 +162,43 @@ fn plain(kind: &Type) -> bool {
 /// parameter type with such an argument, so no row can come from it.
 pub fn without_lower_bound(targets: &Targets, call: Node, position: usize) -> bool {
     let resolver = targets.context.resolver;
-    let outer = call.kind() != "method_invocation" && children(call).first().is_some_and(|first| !matches!(first.kind(), "new" | "this" | "super"));
+    let outer = call.kind() != "method_invocation"
+        && children(call)
+            .first()
+            .is_some_and(|first| !matches!(first.kind(), "new" | "this" | "super"));
     let resolved = match call.kind() {
         "method_invocation" => resolver.resolve_call(call),
         "object_creation_expression" if !outer => resolver.resolve_constructor(call),
         "explicit_constructor_invocation" if !outer => resolver.resolve_delegation(call),
         _ => None,
     };
-    let Some(resolved) = resolved.filter(|resolved| !resolved.raw) else { return false };
+    let Some(resolved) = resolved.filter(|resolved| !resolved.raw) else {
+        return false;
+    };
     let formals = &resolved.method.generic_parameters;
-    let Some(formal) = formals.get(position.min(formals.len().saturating_sub(1))) else { return false };
+    let Some(formal) = formals.get(position.min(formals.len().saturating_sub(1))) else {
+        return false;
+    };
     if plain(formal) {
         return true;
     }
     let index = resolver.index;
-    let Some(info) = index.get(&resolved.declaring) else { return false };
-    let Some(given) = index.arguments_as(&resolved.receiver, &resolved.declaring).filter(|given| given.len() == info.type_parameters.len()) else { return false };
+    let Some(info) = index.get(&resolved.declaring) else {
+        return false;
+    };
+    let Some(given) = index
+        .arguments_as(&resolved.receiver, &resolved.declaring)
+        .filter(|given| given.len() == info.type_parameters.len())
+    else {
+        return false;
+    };
     let method = &resolved.method.type_parameters;
-    let map: HashMap<String, Type> = info.type_parameters.iter().map(|(name, _)| name.clone()).zip(given).filter(|(name, _)| !method.contains(name)).collect();
+    let map: HashMap<String, Type> = info
+        .type_parameters
+        .iter()
+        .map(|(name, _)| name.clone())
+        .zip(given)
+        .filter(|(name, _)| !method.contains(name))
+        .collect();
     plain(&formal.substitute(&map))
 }

@@ -6,13 +6,17 @@ use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static DIRECTIVE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"@(vitest|jest)-environment{SPACE}+((?-u:[\w-])+)(?-u:\b)")).expect("pattern"));
+static DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(r"@(vitest|jest)-environment{SPACE}+((?-u:[\w-])+)(?-u:\b)")).expect("pattern")
+});
 static REGISTRARS: LazyLock<[(Regex, &'static str); 3]> = LazyLock::new(|| {
     [
         (Regex::new(r"^global-jsdom(?:/|$)").expect("pattern"), "jsdom"),
         (Regex::new(r"^jsdom-global(?:/|$)").expect("pattern"), "jsdom"),
-        (Regex::new(r"^@happy-dom/global-registrator(?:/|$)").expect("pattern"), "happy-dom"),
+        (
+            Regex::new(r"^@happy-dom/global-registrator(?:/|$)").expect("pattern"),
+            "happy-dom",
+        ),
     ]
 });
 
@@ -27,12 +31,17 @@ pub struct Declared {
 }
 
 pub fn registered_environment(specifier: &str) -> Option<&'static str> {
-    REGISTRARS.iter().find(|(pattern, _)| pattern.is_match(specifier)).map(|(_, name)| *name)
+    REGISTRARS
+        .iter()
+        .find(|(pattern, _)| pattern.is_match(specifier))
+        .map(|(_, name)| *name)
 }
 
 fn registered_in_file(program: Node) -> Option<Declared> {
     program.nodes("body").into_iter().find_map(|statement| {
-        let specifier = sources_of_statement(statement).into_iter().find(|source| registered_environment(source).is_some())?;
+        let specifier = sources_of_statement(statement)
+            .into_iter()
+            .find(|source| registered_environment(source).is_some())?;
         let name = registered_environment(&specifier)?;
         Some(Declared {
             directive: specifier,
@@ -45,8 +54,12 @@ fn registered_in_file(program: Node) -> Option<Declared> {
 }
 
 pub fn declared_environment(context: &Context, view: &View, runner: &str) -> Option<Declared> {
-    let found = matches!(runner, "vitest" | "jest").then(|| DIRECTIVE.captures(context.file.text)).flatten();
-    let Some(found) = found else { return registered_in_file(view.program()) };
+    let found = matches!(runner, "vitest" | "jest")
+        .then(|| DIRECTIVE.captures(context.file.text))
+        .flatten();
+    let Some(found) = found else {
+        return registered_in_file(view.program());
+    };
     let (whole, tool, name) = (found.get(0)?, found.get(1)?, found.get(2)?);
     let comment = context
         .file
@@ -58,10 +71,13 @@ pub fn declared_environment(context: &Context, view: &View, runner: &str) -> Opt
         directive: format!("@{}-environment", tool.as_str()),
         name: name.as_str().to_string(),
         is_directive: true,
-        span: comment.map(|comment| (comment.span.start, comment.span.end)).or_else(|| {
-            let hashbang = context.file.program.hashbang.as_ref()?;
-            (hashbang.span.start as usize <= whole.start() && whole.start() < hashbang.span.end as usize).then_some((hashbang.span.start, hashbang.span.end))
-        }),
+        span: comment
+            .map(|comment| (comment.span.start, comment.span.end))
+            .or_else(|| {
+                let hashbang = context.file.program.hashbang.as_ref()?;
+                (hashbang.span.start as usize <= whole.start() && whole.start() < hashbang.span.end as usize)
+                    .then_some((hashbang.span.start, hashbang.span.end))
+            }),
         name_range: Some((name.start() as u32, name.end() as u32)),
     })
 }

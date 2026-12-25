@@ -1,9 +1,9 @@
 //! DeduplicateConstants: a string literal equal to a constant that is in scope.
-use crate::engine::nodes::java_kinds::Tag;
-use super::consts::{constant, Const};
+use super::Context;
+use super::consts::{Const, constant};
 use super::finals::assignments;
 use super::fixes::Fix;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{declarators, has_modifier};
 use tree_sitter::Node;
@@ -23,7 +23,13 @@ struct Scanner<'c, 'f> {
 impl Scanner<'_, '_> {
     fn get(&self, depth: usize, value: &str) -> Option<(usize, String)> {
         let scope = &self.scopes[depth];
-        let found = scope.values.iter().rev().find(|entry| entry.0 == value).map(|entry| (entry.1, entry.2.clone())).or_else(|| depth.checked_sub(1).and_then(|up| self.get(up, value)))?;
+        let found = scope
+            .values
+            .iter()
+            .rev()
+            .find(|entry| entry.0 == value)
+            .map(|entry| (entry.1, entry.2.clone()))
+            .or_else(|| depth.checked_sub(1).and_then(|up| self.get(up, value)))?;
         (!scope.hidden.contains(&found.1)).then_some(found)
     }
 
@@ -33,7 +39,9 @@ impl Scanner<'_, '_> {
     }
 
     fn literal(&mut self, node: Node) {
-        let Some((id, name)) = self.get(self.scopes.len() - 1, self.context.text(node)) else { return };
+        let Some((id, name)) = self.get(self.scopes.len() - 1, self.context.text(node)) else {
+            return;
+        };
         let span = (node.start_byte(), node.end_byte());
         match self.uses.iter_mut().find(|entry| entry.0 == id) {
             Some(entry) => entry.2.push(span),
@@ -42,17 +50,25 @@ impl Scanner<'_, '_> {
     }
 
     fn save(&mut self, declarator: Node, considered_final: bool) {
-        let Some(value) = declarator.child_by_field_name("value").filter(|_| considered_final) else { return };
-        let Some(Const::Str(text)) = constant(self.context, value) else { return };
+        let Some(value) = declarator.child_by_field_name("value").filter(|_| considered_final) else {
+            return;
+        };
+        let Some(Const::Str(text)) = constant(self.context, value) else {
+            return;
+        };
         if text.encode_utf16().count() <= 1 {
             return;
         }
-        let Some(name) = declarator.child_by_field_name("name") else { return };
+        let Some(name) = declarator.child_by_field_name("name") else {
+            return;
+        };
         let name = self.context.text(name).to_string();
         let scope = self.scopes.last_mut().expect("root scope");
         scope.hidden.retain(|hidden| *hidden != name);
         scope.values.retain(|entry| entry.0 != self.context.text(value));
-        scope.values.push((self.context.text(value).to_string(), declarator.id(), name));
+        scope
+            .values
+            .push((self.context.text(value).to_string(), declarator.id(), name));
     }
 
     fn declarator(&mut self, declarator: Node, considered_final: bool) {
@@ -69,13 +85,23 @@ impl Scanner<'_, '_> {
         if has_modifier(declaration, "final") {
             return true;
         }
-        let (Some(name), Some(scope)) = (declarator.child_by_field_name("name"), crate::engine::source::parent(declaration)) else { return false };
+        let (Some(name), Some(scope)) = (
+            declarator.child_by_field_name("name"),
+            crate::engine::source::parent(declaration),
+        ) else {
+            return false;
+        };
         let (count, _) = assignments(self.context, scope, self.context.text(name), name.end_byte());
         declarator.child_by_field_name("value").is_some() && count == 0
     }
 
     fn parameter(&mut self, parameter: Node) {
-        let name = parameter.child_by_field_name("name").or_else(|| children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|d| d.child_by_field_name("name")));
+        let name = parameter.child_by_field_name("name").or_else(|| {
+            children(parameter)
+                .into_iter()
+                .find(|part| part.kind() == "variable_declarator")
+                .and_then(|d| d.child_by_field_name("name"))
+        });
         if let Some(name) = name {
             self.hide(self.context.text(name));
         }
@@ -86,8 +112,17 @@ impl Scanner<'_, '_> {
         let mut operands = Vec::new();
         let mut current = node;
         loop {
-            let plus = current.kind() == "binary_expression" && current.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "+");
-            let (true, Some(left), Some(right)) = (plus, current.child_by_field_name("left"), current.child_by_field_name("right")) else { break };
+            let plus = current.kind() == "binary_expression"
+                && current
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| self.context.text(operator) == "+");
+            let (true, Some(left), Some(right)) = (
+                plus,
+                current.child_by_field_name("left"),
+                current.child_by_field_name("right"),
+            ) else {
+                break;
+            };
             operands.push(right);
             current = left;
         }
@@ -95,7 +130,10 @@ impl Scanner<'_, '_> {
         operands.reverse();
         let mut at = 0;
         while at < operands.len() {
-            let run = operands[at..].iter().take_while(|operand| operand.kind() == "string_literal").count();
+            let run = operands[at..]
+                .iter()
+                .take_while(|operand| operand.kind() == "string_literal")
+                .count();
             if run >= 2 {
                 at += run;
             } else {
@@ -108,15 +146,25 @@ impl Scanner<'_, '_> {
     fn scan(&mut self, node: Node) {
         match node.tag() {
             "string_literal" => self.literal(node),
-            "binary_expression" if node.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "+") => self.concatenation(node),
+            "binary_expression"
+                if node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| self.context.text(operator) == "+") =>
+            {
+                self.concatenation(node)
+            }
             "line_comment" | "block_comment" => {}
             "block" | "constructor_body" => {
                 self.scopes.push(Scope::default());
                 children(node).into_iter().for_each(|part| self.scan(part));
                 self.scopes.pop();
             }
-            "field_declaration" => declarators(node).into_iter().for_each(|part| self.declarator(part, has_modifier(node, "final"))),
-            "constant_declaration" => declarators(node).into_iter().for_each(|part| self.declarator(part, true)),
+            "field_declaration" => declarators(node)
+                .into_iter()
+                .for_each(|part| self.declarator(part, has_modifier(node, "final"))),
+            "constant_declaration" => declarators(node)
+                .into_iter()
+                .for_each(|part| self.declarator(part, true)),
             "local_variable_declaration" => {
                 for part in declarators(node) {
                     let settled = self.effectively_final(node, part);
@@ -146,7 +194,10 @@ impl Scanner<'_, '_> {
                 if let Some(list) = node.child_by_field_name("parameters") {
                     match list.kind() {
                         "identifier" => self.hide(self.context.text(list)),
-                        "inferred_parameters" => named_children(list).into_iter().filter(|part| part.kind() == "identifier").for_each(|part| self.hide(self.context.text(part))),
+                        "inferred_parameters" => named_children(list)
+                            .into_iter()
+                            .filter(|part| part.kind() == "identifier")
+                            .for_each(|part| self.hide(self.context.text(part))),
                         _ => named_children(list).into_iter().for_each(|part| self.parameter(part)),
                     }
                 }
@@ -155,7 +206,11 @@ impl Scanner<'_, '_> {
                 }
             }
             "type_pattern" => {
-                if let Some(name) = children(node).into_iter().rev().find(|part| part.kind() == "identifier") {
+                if let Some(name) = children(node)
+                    .into_iter()
+                    .rev()
+                    .find(|part| part.kind() == "identifier")
+                {
                     self.hide(self.context.text(name));
                 }
             }
@@ -173,7 +228,9 @@ impl Scanner<'_, '_> {
                 for field in ["parameters", "body"] {
                     if let Some(part) = node.child_by_field_name(field) {
                         if field == "parameters" {
-                            named_children(part).into_iter().for_each(|parameter| self.parameter(parameter));
+                            named_children(part)
+                                .into_iter()
+                                .for_each(|parameter| self.parameter(parameter));
                         } else {
                             self.scan(part);
                         }
@@ -186,7 +243,11 @@ impl Scanner<'_, '_> {
 }
 
 pub fn deduplicate_constants(context: &Context, root: Node) {
-    let mut scanner = Scanner { context, scopes: vec![Scope::default()], uses: Vec::new() };
+    let mut scanner = Scanner {
+        context,
+        scopes: vec![Scope::default()],
+        uses: Vec::new(),
+    };
     scanner.scan(root);
     for (_, name, spans) in &scanner.uses {
         if spans.len() < 2 {
@@ -197,7 +258,13 @@ pub fn deduplicate_constants(context: &Context, root: Node) {
             fix = fix.and(*start, *end, name.as_str());
         }
         for (start, _) in spans {
-            context.report_fixed("DeduplicateConstants", root, *start, "This expression was previously declared as a constant; consider replacing this occurrence.", std::slice::from_ref(&fix));
+            context.report_fixed(
+                "DeduplicateConstants",
+                root,
+                *start,
+                "This expression was previously declared as a constant; consider replacing this occurrence.",
+                std::slice::from_ref(&fix),
+            );
         }
     }
 }

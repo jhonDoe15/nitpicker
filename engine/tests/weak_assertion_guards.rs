@@ -18,7 +18,6 @@ fn judged(file: &str) -> (Vec<u64>, Vec<u64>) {
         file.replace('/', "-")
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&folder)
         .arg(
             tests()
@@ -45,10 +44,7 @@ fn judged(file: &str) -> (Vec<u64>, Vec<u64>) {
         .collect();
     found.sort_unstable();
     let text = std::fs::read_to_string(folder.join("p").join(file)).expect("fixture");
-    let marked = text
-        .lines()
-        .enumerate()
-        .filter(|(_, line)| line.ends_with("// weak"));
+    let marked = text.lines().enumerate().filter(|(_, line)| line.ends_with("// weak"));
     (found, marked.map(|(index, _)| index as u64 + 1).collect())
 }
 

@@ -89,8 +89,12 @@ fn holes(form: &str) -> HashSet<String> {
 }
 
 fn problem_of<C>(pair: &Pair<C>) -> Option<String> {
-    let known: HashSet<String> =
-        pair.conditions.keys().filter_map(|hole| metavariables::name(hole)).map(str::to_string).collect();
+    let known: HashSet<String> = pair
+        .conditions
+        .keys()
+        .filter_map(|hole| metavariables::name(hole))
+        .map(str::to_string)
+        .collect();
     if known.len() != pair.conditions.len() {
         return Some("a key of `where` is not a hole such as $LIST".into());
     }

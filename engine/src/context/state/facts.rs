@@ -73,7 +73,10 @@ impl Value {
     pub fn mentions(&self, name: &str) -> bool {
         let word = |c: char| !(c.is_alphanumeric() || c == '_' || c == '$' || c == '#');
         match self {
-            Value::Derived { from: Origin::Field(from) | Origin::Name(from), .. } => from == name,
+            Value::Derived {
+                from: Origin::Field(from) | Origin::Name(from),
+                ..
+            } => from == name,
             Value::Call { arguments, .. } => arguments.iter().any(|argument| argument.mentions(name)),
             Value::Source { text } | Value::Constant { text } => text.split(word).any(|part| part == name),
             _ => false,
@@ -87,12 +90,23 @@ impl Check {
     }
 
     pub fn of(subject: Value, operator: impl Into<String>, other: Option<Value>) -> Vec<Check> {
-        vec![Check { subject, operator: operator.into(), other }]
+        vec![Check {
+            subject,
+            operator: operator.into(),
+            other,
+        }]
     }
 }
 
 pub fn opposite(operator: &str) -> Option<(&'static str, &'static str)> {
-    let pairs = [("==", "!="), ("<", ">="), (">", "<="), ("<=", ">"), (">=", "<"), ("!=", "==")];
+    let pairs = [
+        ("==", "!="),
+        ("<", ">="),
+        (">", "<="),
+        ("<=", ">"),
+        (">=", "<"),
+        ("!=", "=="),
+    ];
     pairs.into_iter().find(|(known, _)| *known == operator)
 }
 
@@ -173,16 +187,28 @@ pub struct Owner {
 
 #[derive(Clone, Debug)]
 pub enum Step {
-    Write { field: String, line: usize, value: Value, other_instance: bool },
+    Write {
+        field: String,
+        line: usize,
+        value: Value,
+        other_instance: bool,
+    },
     Read(String),
-    Call { own: Option<String>, may_throw: bool },
+    Call {
+        own: Option<String>,
+        may_throw: bool,
+    },
     Suspend,
     Forget(String),
     Assume(Vec<Check>),
     Branch(Vec<Step>, Vec<Step>),
     Choice(Vec<Vec<Step>>),
     Loop(Vec<Step>),
-    Try { body: Vec<Step>, handlers: Vec<Vec<Step>>, last: Vec<Step> },
+    Try {
+        body: Vec<Step>,
+        handlers: Vec<Vec<Step>>,
+        last: Vec<Step>,
+    },
     Return,
     Throw,
     Break,

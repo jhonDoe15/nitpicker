@@ -17,7 +17,14 @@ pub struct Values {
 }
 type State = HashMap<String, Option<String>>;
 
-const BODIES: &[&str] = &["lambda_expression", "method_declaration", "constructor_declaration", "compact_constructor_declaration", "static_initializer", "class_body"];
+const BODIES: &[&str] = &[
+    "lambda_expression",
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "static_initializer",
+    "class_body",
+];
 
 /// The code a node runs in, as the body the flow is worked out on.
 fn body_of(node: Node) -> Option<Node> {
@@ -44,15 +51,30 @@ pub fn value(context: &Context, flows: &mut HashMap<usize, Values>, node: Node) 
         "cast_expression" => value(context, flows, node.child_by_field_name("value")?),
         "method_invocation" => {
             let name = context.text(node.child_by_field_name("name")?);
-            let bare = node.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
+            let bare = node
+                .child_by_field_name("arguments")
+                .is_some_and(|arguments| arguments.named_child_count() == 0);
             let object = node.child_by_field_name("object")?;
-            let string = context.resolver.type_of(object).is_some_and(|kind| kind.name() == "java.lang.String");
-            (bare && string && matches!(name, "intern" | "toString")).then(|| value(context, flows, object)).flatten()
+            let string = context
+                .resolver
+                .type_of(object)
+                .is_some_and(|kind| kind.name() == "java.lang.String");
+            (bare && string && matches!(name, "intern" | "toString"))
+                .then(|| value(context, flows, object))
+                .flatten()
         }
-        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => {
+        "identifier"
+            if matches!(
+                context.resolver.binding(node, context.text(node)),
+                Some(Binding::Local(_))
+            ) =>
+        {
             let body = body_of(node)?;
             let values = flows.entry(body.id()).or_insert_with(|| run(context, body));
-            (0..=values.copies).find_map(|copy| values.known.get(&(node.id(), copy))).cloned().flatten()
+            (0..=values.copies)
+                .find_map(|copy| values.known.get(&(node.id(), copy)))
+                .cloned()
+                .flatten()
         }
         "identifier" | "field_access" => super::fields::value(context, node),
         _ => None,
@@ -62,7 +84,10 @@ pub fn value(context: &Context, flows: &mut HashMap<usize, Values>, node: Node) 
 fn merge(one: &State, two: &State) -> State {
     let mut merged = one.clone();
     for (name, known) in two {
-        merged.entry(name.clone()).and_modify(|held| *held = held.clone().filter(|_| held == known)).or_insert_with(|| known.clone());
+        merged
+            .entry(name.clone())
+            .and_modify(|held| *held = held.clone().filter(|_| held == known))
+            .or_insert_with(|| known.clone());
     }
     merged
 }
@@ -73,7 +98,10 @@ fn run(context: &Context, body: Node) -> Values {
     let blocks = cfg.blocks.len();
     let mut entry: Vec<Option<State>> = vec![None; blocks];
     entry[0] = Some(State::new());
-    let mut values = Values { copies: cfg.blocks.iter().map(|block| block.copy).max().unwrap_or(0), ..Values::default() };
+    let mut values = Values {
+        copies: cfg.blocks.iter().map(|block| block.copy).max().unwrap_or(0),
+        ..Values::default()
+    };
     let mut pending = VecDeque::from([0]);
     let mut queued = vec![false; blocks];
     queued[0] = true;
@@ -84,7 +112,9 @@ fn run(context: &Context, body: Node) -> Values {
         if rounds > blocks * 40 + 100 {
             break;
         }
-        let Some(mut state) = entry[block].clone() else { continue };
+        let Some(mut state) = entry[block].clone() else {
+            continue;
+        };
         let start = state.clone();
         for step in &cfg.blocks[block].steps {
             step_into(context, *step, cfg.blocks[block].copy, &mut state, &mut values);
@@ -95,10 +125,21 @@ fn run(context: &Context, body: Node) -> Values {
             Exit::Branch(_, holds, fails) => vec![(*holds, &state), (*fails, &state)],
             Exit::Any(targets) => targets.iter().map(|to| (*to, &state)).collect(),
         };
-        let handlers: Vec<usize> = cfg.blocks[block].catches.iter().flatten().map(|caught| caught.block).collect();
-        next.extend(handlers.iter().flat_map(|handler| [(*handler, &start), (*handler, &state)]));
+        let handlers: Vec<usize> = cfg.blocks[block]
+            .catches
+            .iter()
+            .flatten()
+            .map(|caught| caught.block)
+            .collect();
+        next.extend(
+            handlers
+                .iter()
+                .flat_map(|handler| [(*handler, &start), (*handler, &state)]),
+        );
         for (to, given) in next {
-            let merged = entry[to].as_ref().map_or_else(|| given.clone(), |known| merge(known, given));
+            let merged = entry[to]
+                .as_ref()
+                .map_or_else(|| given.clone(), |known| merge(known, given));
             if entry[to].as_ref() != Some(&merged) {
                 entry[to] = Some(merged);
                 if !queued[to] {
@@ -118,14 +159,28 @@ fn given(context: &Context, node: Node, copy: usize, values: &Values) -> Option<
         return known.clone();
     }
     match node.kind() {
-        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => None,
+        "identifier"
+            if matches!(
+                context.resolver.binding(node, context.text(node)),
+                Some(Binding::Local(_))
+            ) =>
+        {
+            None
+        }
         "cast_expression" => given(context, node.child_by_field_name("value")?, copy, values),
         "method_invocation" => {
             let name = context.text(node.child_by_field_name("name")?);
-            let bare = node.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
+            let bare = node
+                .child_by_field_name("arguments")
+                .is_some_and(|arguments| arguments.named_child_count() == 0);
             let object = node.child_by_field_name("object")?;
-            let string = context.resolver.type_of(object).is_some_and(|kind| kind.name() == "java.lang.String");
-            (bare && string && matches!(name, "intern" | "toString")).then(|| given(context, object, copy, values)).flatten()
+            let string = context
+                .resolver
+                .type_of(object)
+                .is_some_and(|kind| kind.name() == "java.lang.String");
+            (bare && string && matches!(name, "intern" | "toString"))
+                .then(|| given(context, object, copy, values))
+                .flatten()
         }
         _ => value(context, &mut HashMap::new(), node),
     }
@@ -134,23 +189,52 @@ fn given(context: &Context, node: Node, copy: usize, values: &Values) -> Option<
 fn step_into(context: &Context, node: Node, copy: usize, state: &mut State, values: &mut Values) {
     match node.kind() {
         "variable_declarator" => {
-            let held = node.child_by_field_name("value").and_then(|value| given(context, value, copy, values));
-            state.extend(node.child_by_field_name("name").map(|name| (context.text(name).to_string(), held)));
+            let held = node
+                .child_by_field_name("value")
+                .and_then(|value| given(context, value, copy, values));
+            state.extend(
+                node.child_by_field_name("name")
+                    .map(|name| (context.text(name).to_string(), held)),
+            );
         }
         "enhanced_for_statement" | "catch_formal_parameter" => {
-            state.extend(node.child_by_field_name("name").map(|name| (context.text(name).to_string(), None)));
+            state.extend(
+                node.child_by_field_name("name")
+                    .map(|name| (context.text(name).to_string(), None)),
+            );
         }
-        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => {
-            values.known.insert((node.id(), copy), state.get(context.text(node)).cloned().flatten());
+        "identifier"
+            if matches!(
+                context.resolver.binding(node, context.text(node)),
+                Some(Binding::Local(_))
+            ) =>
+        {
+            values
+                .known
+                .insert((node.id(), copy), state.get(context.text(node)).cloned().flatten());
         }
         "assignment_expression" | "update_expression" => {
-            let target = if node.kind() == "assignment_expression" { node.child_by_field_name("left") } else { node.named_child(0) };
-            let Some(target) = target.map(unwrap).filter(|target| target.kind() == "identifier") else { return };
-            if !matches!(context.resolver.binding(target, context.text(target)), Some(Binding::Local(_))) {
+            let target = if node.kind() == "assignment_expression" {
+                node.child_by_field_name("left")
+            } else {
+                node.named_child(0)
+            };
+            let Some(target) = target.map(unwrap).filter(|target| target.kind() == "identifier") else {
+                return;
+            };
+            if !matches!(
+                context.resolver.binding(target, context.text(target)),
+                Some(Binding::Local(_))
+            ) {
                 return;
             }
-            let plain = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
-            let held = node.child_by_field_name("right").filter(|_| plain).and_then(|right| given(context, right, copy, values));
+            let plain = node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=");
+            let held = node
+                .child_by_field_name("right")
+                .filter(|_| plain)
+                .and_then(|right| given(context, right, copy, values));
             state.insert(context.text(target).to_string(), held);
         }
         _ => {}

@@ -54,7 +54,10 @@ pub struct Parsed {
 
 impl Parsed {
     pub fn get(&self, field: Field) -> Option<i64> {
-        self.fields.iter().find(|(key, _)| *key == field).map(|(_, value)| *value)
+        self.fields
+            .iter()
+            .find(|(key, _)| *key == field)
+            .map(|(_, value)| *value)
     }
 
     pub fn remove(&mut self, field: Field) -> Option<i64> {
@@ -86,11 +89,21 @@ pub struct Ctx {
 
 impl Ctx {
     pub fn new(jdk: u32) -> Ctx {
-        Ctx { jdk, strict: true, sensitive: true, parsed: vec![Parsed::default()] }
+        Ctx {
+            jdk,
+            strict: true,
+            sensitive: true,
+            parsed: vec![Parsed::default()],
+        }
     }
 
     pub fn copy(&self) -> Ctx {
-        Ctx { jdk: self.jdk, strict: self.strict, sensitive: self.sensitive, parsed: vec![Parsed::default()] }
+        Ctx {
+            jdk: self.jdk,
+            strict: self.strict,
+            sensitive: self.sensitive,
+            parsed: vec![Parsed::default()],
+        }
     }
 
     pub fn current(&mut self) -> &mut Parsed {
@@ -110,11 +123,17 @@ impl Ctx {
 }
 
 fn fold(unit: u16) -> u16 {
-    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) { unit - 32 } else { unit }
+    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) {
+        unit - 32
+    } else {
+        unit
+    }
 }
 
 pub fn digit(unit: u16) -> Option<i64> {
-    (u16::from(b'0')..=u16::from(b'9')).contains(&unit).then(|| i64::from(unit - u16::from(b'0')))
+    (u16::from(b'0')..=u16::from(b'9'))
+        .contains(&unit)
+        .then(|| i64::from(unit - u16::from(b'0')))
 }
 
 fn sign_allowed(sign: Sign, positive: bool, strict: bool, fixed: bool) -> bool {
@@ -225,7 +244,11 @@ fn one(ctx: &mut Ctx, element: &El, text: &[u16], position: usize) -> Step {
         }
         El::Text(literal) => {
             let end = position + literal.len();
-            let matched = end <= text.len() && literal.iter().zip(&text[position..end]).all(|(a, b)| ctx.char_equals(*b, u16::from(*a)));
+            let matched = end <= text.len()
+                && literal
+                    .iter()
+                    .zip(&text[position..end])
+                    .all(|(a, b)| ctx.char_equals(*b, u16::from(*a)));
             if matched { end as isize } else { !(position as isize) }
         }
         El::Value(field, min, max, sign) => value(ctx, text, position, *field, *min, *max, *sign),

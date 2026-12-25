@@ -12,7 +12,6 @@ fn assert_marked(file: &str) {
     let folder = root.join("fixtures/catch-forms");
     let out = std::env::temp_dir().join(format!("nitpicker-catch-forms-{}-{file}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&folder)
         .args(["--rules", "_XPath", "--xpath-only", RULE, "--xpath-rules"])
         .arg(root.join("rules/all.json"))
@@ -28,13 +27,20 @@ fn assert_marked(file: &str) {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["file"].as_str().is_some_and(|name| name.ends_with(&format!("/{file}"))))
+        .filter(|finding| {
+            finding["file"]
+                .as_str()
+                .is_some_and(|name| name.ends_with(&format!("/{file}")))
+        })
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
     reported.sort_unstable();
     let source = std::fs::read_to_string(folder.join("p").join(file)).expect("fixture");
-    let marked: Vec<u64> =
-        (1..).zip(source.lines()).filter(|(_, text)| text.contains(MARK)).map(|(line, _)| line).collect();
+    let marked: Vec<u64> = (1..)
+        .zip(source.lines())
+        .filter(|(_, text)| text.contains(MARK))
+        .map(|(line, _)| line)
+        .collect();
     assert_eq!(reported, marked, "{file}");
 }
 

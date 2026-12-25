@@ -4,7 +4,11 @@ use serde_json::{Value, json};
 
 /// The issues of `src/a.ts` when the entry `src/index.ts` is `index`. The expected ones are knip 6.32.3's.
 fn issues(name: &str, index: &str, library: &str) -> Value {
-    let files = [("package.json", MANIFEST), ("src/index.ts", index), ("src/a.ts", library)];
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", index),
+        ("src/a.ts", library),
+    ];
     names(&format!("flow-{name}"), &files, json!({}))["src/a.ts"].clone()
 }
 
@@ -23,11 +27,36 @@ const LETTERS: &str = "export enum E { A, B }\n";
 #[test]
 fn bindings_of_dynamic_imports_name_what_they_read() {
     check(&[
-        ("import-pattern", "const { a } = await import('./a');\nuse(a);\n", NUMBERS, json!({"exports": ["b"]})),
-        ("import-member", "const a = (await import('./a')).a;\nuse(a);\n", NUMBERS, json!(null)),
-        ("import-local", "const lib = await import('./a');\nlib.a();\n", NUMBERS, json!({"exports": ["b"]})),
-        ("import-then", "import('./a').then(lib => lib.a);\n", NUMBERS, json!(null)),
-        ("import-then-pattern", "import('./a').then(({ a }) => a);\n", NUMBERS, json!(null)),
+        (
+            "import-pattern",
+            "const { a } = await import('./a');\nuse(a);\n",
+            NUMBERS,
+            json!({"exports": ["b"]}),
+        ),
+        (
+            "import-member",
+            "const a = (await import('./a')).a;\nuse(a);\n",
+            NUMBERS,
+            json!(null),
+        ),
+        (
+            "import-local",
+            "const lib = await import('./a');\nlib.a();\n",
+            NUMBERS,
+            json!({"exports": ["b"]}),
+        ),
+        (
+            "import-then",
+            "import('./a').then(lib => lib.a);\n",
+            NUMBERS,
+            json!(null),
+        ),
+        (
+            "import-then-pattern",
+            "import('./a').then(({ a }) => a);\n",
+            NUMBERS,
+            json!(null),
+        ),
         (
             "import-all",
             "const [lib] = await Promise.all([import('./a')]);\nlib.a();\n",
@@ -46,7 +75,12 @@ fn bindings_of_dynamic_imports_name_what_they_read() {
             NUMBERS,
             json!(null),
         ),
-        ("import-template", "const { a } = require(`./a`);\nuse(a);\n", NUMBERS, json!({"exports": ["b"]})),
+        (
+            "import-template",
+            "const { a } = require(`./a`);\nuse(a);\n",
+            NUMBERS,
+            json!({"exports": ["b"]}),
+        ),
     ]);
 }
 
@@ -60,7 +94,12 @@ fn aliases_of_an_import_reach_its_members() {
             LETTERS,
             json!({"enumMembers": ["B"]}),
         ),
-        ("alias-chain", "import * as ns from './a';\nconst p = ns;\nconst q = p;\nq.a();\n", NUMBERS, json!(null)),
+        (
+            "alias-chain",
+            "import * as ns from './a';\nconst p = ns;\nconst q = p;\nq.a();\n",
+            NUMBERS,
+            json!(null),
+        ),
         (
             "alias-member",
             "import * as ns from './a';\nconst { E: { A } } = ns;\nuse(A);\n",
@@ -148,7 +187,12 @@ fn namespaces_report_the_members_nothing_reads() {
             "export namespace N { export const x = 1; export const y = 2; }\n",
             json!({"namespaceMembers": ["y"]}),
         ),
-        ("space-unused", "import './a';\n", "export namespace N { export const x = 1; }\n", json!({"exports": ["N"]})),
+        (
+            "space-unused",
+            "import './a';\n",
+            "export namespace N { export const x = 1; }\n",
+            json!({"exports": ["N"]}),
+        ),
         (
             "space-own-file",
             "import { N } from './a';\nN.x;\n",
@@ -174,24 +218,54 @@ fn whole_and_partial_uses_of_a_namespace_import() {
             "export interface I {}\nexport interface J {}\nexport interface K {}\n",
             json!({"types": ["K"]}),
         ),
-        ("whole-computed", "import * as ns from './a';\nns[key];\n", NUMBERS, json!(null)),
-        ("whole-rest", "import * as ns from './a';\nconst { a, ...rest } = ns;\nuse(a, rest);\n", NUMBERS, json!(null)),
-        ("whole-loop", "import * as ns from './a';\nfor (const key in ns) use(key);\n", NUMBERS, json!(null)),
+        (
+            "whole-computed",
+            "import * as ns from './a';\nns[key];\n",
+            NUMBERS,
+            json!(null),
+        ),
+        (
+            "whole-rest",
+            "import * as ns from './a';\nconst { a, ...rest } = ns;\nuse(a, rest);\n",
+            NUMBERS,
+            json!(null),
+        ),
+        (
+            "whole-loop",
+            "import * as ns from './a';\nfor (const key in ns) use(key);\n",
+            NUMBERS,
+            json!(null),
+        ),
         (
             "whole-conditional",
             "import * as ns from './a';\nconst p = test ? ns : other;\np.a();\n",
             NUMBERS,
             json!({"exports": ["b"]}),
         ),
-        ("whole-spread-export", "import * as ns from './a';\nexport const all = { ...ns };\n", NUMBERS, json!(null)),
+        (
+            "whole-spread-export",
+            "import * as ns from './a';\nexport const all = { ...ns };\n",
+            NUMBERS,
+            json!(null),
+        ),
         (
             "whole-default-export",
             "import * as ns from './a';\nexport default ns;\n",
             NUMBERS,
             json!({"exports": ["a", "b"]}),
         ),
-        ("whole-assignment", "import * as ns from './a';\nexport = ns;\n", NUMBERS, json!(null)),
-        ("whole-require", "import ns = require('./a');\nns.a();\n", NUMBERS, json!({"exports": ["a", "b"]})),
+        (
+            "whole-assignment",
+            "import * as ns from './a';\nexport = ns;\n",
+            NUMBERS,
+            json!(null),
+        ),
+        (
+            "whole-require",
+            "import ns = require('./a');\nns.a();\n",
+            NUMBERS,
+            json!({"exports": ["a", "b"]}),
+        ),
     ]);
 }
 
@@ -232,12 +306,25 @@ fn a_re_exported_default_import_goes_by_its_local_name() {
 #[test]
 fn a_script_of_a_call_is_an_entry() {
     let index = "import { execSync } from 'node:child_process';\nexecSync('node ./job.ts');\n";
-    let files = [("package.json", MANIFEST), ("src/index.ts", index), ("src/job.ts", NUMBERS)];
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", index),
+        ("src/job.ts", NUMBERS),
+    ];
     assert_eq!(names("flow-script", &files, json!({})), json!({}));
     let index = format!("import './job';\n{index}");
-    let files = [("package.json", MANIFEST), ("src/index.ts", &index), ("src/job.ts", "export default 1;\n")];
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", &index),
+        ("src/job.ts", "export default 1;\n"),
+    ];
     let found = names("flow-script-imported", &files, json!({}));
-    assert!(found["handBack"][0].as_str().is_some_and(|reason| reason.contains("an entry of a call")), "{found}");
+    assert!(
+        found["handBack"][0]
+            .as_str()
+            .is_some_and(|reason| reason.contains("an entry of a call")),
+        "{found}"
+    );
 }
 
 // The knex visitor adds the driver package of a client name to the imports of the file.
@@ -246,10 +333,22 @@ fn a_knex_client_imports_its_driver() {
     let dir = std::env::temp_dir().join(format!("knip-knex-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("dir");
     let file = dir.join("db.ts");
-    std::fs::write(&file, "import knex from 'knex';\nexport const db = knex({ client: 'pg' });\n").expect("write");
+    std::fs::write(
+        &file,
+        "import knex from 'knex';\nexport const db = knex({ client: 'pg' });\n",
+    )
+    .expect("write");
     let named = |knex: bool| -> Vec<String> {
         let resolver = Resolver::new(&dir.to_string_lossy(), &json!({})).expect("resolver");
-        let found = super::facts(&file, super::Reading { skip_exports: false, knex }, &resolver).expect("facts");
+        let found = super::facts(
+            &file,
+            super::Reading {
+                skip_exports: false,
+                knex,
+            },
+            &resolver,
+        )
+        .expect("facts");
         found.packages.into_iter().map(|package| package.specifier).collect()
     };
     let (on, off) = (named(true), named(false));
@@ -262,7 +361,11 @@ fn a_knex_client_imports_its_driver() {
 #[test]
 fn an_overloaded_default_export_starts_at_function() {
     let library = "export default function f(a: string): void;\nexport default function f(a: any) {}\n";
-    let files = [("package.json", MANIFEST), ("src/index.ts", "import './a';\n"), ("src/a.ts", library)];
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import './a';\n"),
+        ("src/a.ts", library),
+    ];
     let found = answer("flow-overload", &files, json!({}));
     let expected = json!([{ "name": "default", "line": 1, "col": 16, "pos": 15 }]);
     assert_eq!(found["issues"][0]["exports"], expected);
@@ -277,5 +380,10 @@ fn jsx_in_a_js_file_goes_back() {
         ("src/a.js", "export const App = () => <p />;\n"),
     ];
     let found = answer("flow-jsx", &files, json!({}));
-    assert!(found["handBack"][0].as_str().is_some_and(|reason| reason.starts_with("not parsed")), "{found}");
+    assert!(
+        found["handBack"][0]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("not parsed")),
+        "{found}"
+    );
 }

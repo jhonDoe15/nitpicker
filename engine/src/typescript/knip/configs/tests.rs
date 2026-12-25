@@ -17,7 +17,12 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 fn plugin(name: &str, files: &[(&str, &str)], plugin: &str) -> (Value, PathBuf) {
     let dir = workspace(name, files);
     let answer = workspace_plugins(&dir, &json!({}), false);
-    let found = answer["plugins"].as_array().expect("plugins").iter().find(|p| p["name"] == plugin).cloned();
+    let found = answer["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|p| p["name"] == plugin)
+        .cloned();
     std::fs::remove_dir_all(&dir).expect("clean");
     (found.expect(plugin), dir)
 }
@@ -38,7 +43,10 @@ fn described(list: &Value) -> Vec<String> {
 
 #[test]
 fn strips_comments_and_trailing_commas_like_the_npm_package() {
-    assert_eq!(strip_json_comments("{\"a\": 1, // x\n \"b\": [1,2,],}"), "{\"a\": 1, \n \"b\": [1,2]}");
+    assert_eq!(
+        strip_json_comments("{\"a\": 1, // x\n \"b\": [1,2,],}"),
+        "{\"a\": 1, \n \"b\": [1,2]}"
+    );
     assert_eq!(strip_json_comments("{\"a\": \"//not\" /* c */}"), "{\"a\": \"//not\" }");
     assert_eq!(strip_json_comments("[1, /* c */ ]"), "[1  ]");
     assert_eq!(strip_json_comments("{\"a\\\"//\": 1} // end"), "{\"a\\\"//\": 1} ");
@@ -53,7 +61,11 @@ fn reads_a_tsconfig_with_comments() {
       "references": [{ "path": "./a" }, { "path": "./b/tsconfig.json" }],
       "compilerOptions": { "types": ["node"], "importHelpers": true, "jsxImportSource": "preact", },
     }"#;
-    let (found, dir) = plugin("tsconfig", &[("package.json", manifest), ("tsconfig.json", tsconfig)], "typescript");
+    let (found, dir) = plugin(
+        "tsconfig",
+        &[("package.json", manifest), ("tsconfig.json", tsconfig)],
+        "typescript",
+    );
     assert_eq!(found["pending"], json!([]));
     let dir = super::absolute(&dir);
     assert_eq!(
@@ -87,11 +99,17 @@ fn reads_lint_staged_scripts_and_prettier_plugins_from_the_manifest() {
       "lint-staged":{"*.ts":["eslint --fix","prettier -w"],"_skip":"tsc"},
       "prettier":{"plugins":["prettier-plugin-x"],"overrides":[{"options":{"plugins":["y"]}}]}}"#;
     let (lint, _) = plugin("staged", &[("package.json", manifest)], "lint-staged");
-    assert_eq!(described(&lint["inputs"]), ["binary:eslint (package.json)", "binary:prettier (package.json)"]);
+    assert_eq!(
+        described(&lint["inputs"]),
+        ["binary:eslint (package.json)", "binary:prettier (package.json)"]
+    );
     let (prettier, _) = plugin("prettier", &[("package.json", manifest)], "prettier");
     assert_eq!(
         described(&prettier["inputs"]),
-        ["dependency:prettier-plugin-x (package.json)", "dependency:y (package.json)"]
+        [
+            "dependency:prettier-plugin-x (package.json)",
+            "dependency:y (package.json)"
+        ]
     );
 }
 
@@ -99,12 +117,23 @@ fn reads_lint_staged_scripts_and_prettier_plugins_from_the_manifest() {
 fn leaves_what_knip_reads_otherwise_to_knip() {
     let manifest = r#"{"devDependencies":{"typescript":"5","prettier":"3"}}"#;
     let tsconfig = r#"{"compilerOptions":{"plugins":[{"transform":"x"}]}}"#;
-    let (found, _) = plugin("refused", &[("package.json", manifest), ("tsconfig.json", tsconfig)], "typescript");
+    let (found, _) = plugin(
+        "refused",
+        &[("package.json", manifest), ("tsconfig.json", tsconfig)],
+        "typescript",
+    );
     assert_eq!(found["pending"], json!(["config file tsconfig.json"]));
-    let (broken, _) =
-        plugin("broken", &[("package.json", manifest), ("tsconfig.json", "{\"a\": 1e400}")], "typescript");
+    let (broken, _) = plugin(
+        "broken",
+        &[("package.json", manifest), ("tsconfig.json", "{\"a\": 1e400}")],
+        "typescript",
+    );
     assert_eq!(broken["pending"], json!(["config file tsconfig.json"]));
-    let (prettier, _) = plugin("prettierrc", &[("package.json", manifest), (".prettierrc.json", "{}")], "prettier");
+    let (prettier, _) = plugin(
+        "prettierrc",
+        &[("package.json", manifest), (".prettierrc.json", "{}")],
+        "prettier",
+    );
     assert_eq!(prettier["pending"], json!(["config file .prettierrc.json"]));
 }
 
@@ -112,14 +141,25 @@ fn leaves_what_knip_reads_otherwise_to_knip() {
 fn leaves_root_relative_and_filtered_configs_to_knip() {
     let manifest = r#"{"devDependencies":{"@biomejs/biome":"2","prettier":"3"}}"#;
     let biome = r#"{"extends":["//"]}"#;
-    let (found, _) = plugin("biomeroot", &[("package.json", manifest), ("biome.json", biome)], "biome");
+    let (found, _) = plugin(
+        "biomeroot",
+        &[("package.json", manifest), ("biome.json", biome)],
+        "biome",
+    );
     assert_eq!(found["pending"], json!(["config file biome.json"]));
     let shared = r#""@co/cfg/base.json""#;
-    let (prettier, _) = plugin("prettierid", &[("package.json", manifest), (".prettierrc.json", shared)], "prettier");
+    let (prettier, _) = plugin(
+        "prettierid",
+        &[("package.json", manifest), (".prettierrc.json", shared)],
+        "prettier",
+    );
     assert_eq!(prettier["pending"], json!(["config file .prettierrc.json"]));
     let keyed = r#"{"devDependencies":{"prettier":"3"},"prettier":"@co/cfg/base.json"}"#;
     let (manifest_key, _) = plugin("prettierkey", &[("package.json", keyed)], "prettier");
-    assert_eq!(described(&manifest_key["inputs"]), ["deferResolve:@co/cfg/base.json (package.json)"]);
+    assert_eq!(
+        described(&manifest_key["inputs"]),
+        ["deferResolve:@co/cfg/base.json (package.json)"]
+    );
 }
 
 #[test]
@@ -136,7 +176,11 @@ fn reads_yaml_and_rc_configs_of_package_name_plugins() {
         ]
     );
     let commitlint = "{ \"extends\": [\"@commitlint/config-conventional\", \"lerna\"] }";
-    let (found, _) = plugin("clrc", &[("package.json", manifest), (".commitlintrc", commitlint)], "commitlint");
+    let (found, _) = plugin(
+        "clrc",
+        &[("package.json", manifest), (".commitlintrc", commitlint)],
+        "commitlint",
+    );
     assert_eq!(
         described(&found["inputs"]),
         [
@@ -146,7 +190,11 @@ fn reads_yaml_and_rc_configs_of_package_name_plugins() {
         ]
     );
     let stylelint = "extends:\n  - stylelint-config-standard\noverrides:\n  - customSyntax: postcss-scss\n";
-    let (style, _) = plugin("slrc", &[("package.json", manifest), (".stylelintrc.yml", stylelint)], "stylelint");
+    let (style, _) = plugin(
+        "slrc",
+        &[("package.json", manifest), (".stylelintrc.yml", stylelint)],
+        "stylelint",
+    );
     assert_eq!(
         described(&style["inputs"]),
         [
@@ -162,10 +210,18 @@ fn reads_package_extensions_of_pnpm_and_yarn() {
     let manifest = r#"{"packageManager":"pnpm@9.0.0"}"#;
     let workspace = "packages: [\"packages/*\"]\npackageExtensions:\n  react-x@1:\n    peerDependencies:\n      \
                      react: \"*\"\n      dom: \"*\"\n    peerDependenciesMeta:\n      dom:\n        optional: true\n";
-    let (pnpm, _) = plugin("pnpmws", &[("package.json", manifest), ("pnpm-workspace.yaml", workspace)], "pnpm");
+    let (pnpm, _) = plugin(
+        "pnpmws",
+        &[("package.json", manifest), ("pnpm-workspace.yaml", workspace)],
+        "pnpm",
+    );
     assert_eq!(pnpm["pending"], json!([]));
-    let deps: Vec<&Value> =
-        pnpm["inputs"].as_array().expect("inputs").iter().filter(|i| i["type"] == "dependency").collect();
+    let deps: Vec<&Value> = pnpm["inputs"]
+        .as_array()
+        .expect("inputs")
+        .iter()
+        .filter(|i| i["type"] == "dependency")
+        .collect();
     assert_eq!(deps[1]["optional"], json!(true));
     assert_eq!(
         described(&pnpm["inputs"]),
@@ -178,7 +234,11 @@ fn reads_package_extensions_of_pnpm_and_yarn() {
     );
     let yarn_manifest = r#"{"packageManager":"yarn@4.0.0"}"#;
     let yarnrc = "yarnPath: .yarn/releases/yarn-4.cjs\nplugins:\n  - path: .yarn/plugins/x.cjs\n";
-    let (yarn, _) = plugin("yarnrc", &[("package.json", yarn_manifest), (".yarnrc.yml", yarnrc)], "yarn");
+    let (yarn, _) = plugin(
+        "yarnrc",
+        &[("package.json", yarn_manifest), (".yarnrc.yml", yarnrc)],
+        "yarn",
+    );
     assert_eq!(
         described(&yarn["inputs"]),
         [

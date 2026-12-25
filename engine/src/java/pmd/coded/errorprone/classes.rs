@@ -137,7 +137,12 @@ fn hash_code_method(ctx: &Ctx, method: u32) -> bool {
 pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
     let mut types = Vec::new();
     for name in ["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"] {
-        types.extend(ctx.all(name).iter().copied().filter(|class| !ctx.flag(*class, "Interface")));
+        types.extend(
+            ctx.all(name)
+                .iter()
+                .copied()
+                .filter(|class| !ctx.flag(*class, "Interface")),
+        );
     }
     types.sort_unstable();
     for declaration in types {

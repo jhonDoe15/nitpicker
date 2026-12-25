@@ -1,8 +1,8 @@
 //! `no-repeated-call`: a costly call tested and then made again to use its result, and recursion that repeats a
 //! sub-result. Ported from `no-repeated-call.mts`.
+use super::Tokens;
 use super::recursion::repeated_recursion;
 use super::tested::tested_then_used;
-use super::Tokens;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::is_function;
 use crate::typescript::rules::repeated_work::text_of;

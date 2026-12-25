@@ -52,7 +52,11 @@ impl Repeat<'_> {
             let conditional = flow.jump(at).filter(|_| !flow.is(at, GOTO) && !flow.is(at, JSR));
             let leaves = conditional.is_some_and(|target| !self.found.contains(target) || target == self.found.start);
             let reads = |load: usize| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
-            leaves && flow.operands(at).iter().any(|operand| self.origins.depends_on(Some(operand), reads))
+            leaves
+                && flow
+                    .operands(at)
+                    .iter()
+                    .any(|operand| self.origins.depends_on(Some(operand), reads))
         };
         (steps.next().is_none() && (self.found.start..=self.found.end).any(tests)).then_some(step)
     }
@@ -69,7 +73,12 @@ impl Repeat<'_> {
 
     /// The one value a store puts into its local.
     fn stored(&self, store: usize) -> Option<usize> {
-        match self.origins.identity(self.flow.operands(store).first().copied()).terminals.items() {
+        match self
+            .origins
+            .identity(self.flow.operands(store).first().copied())
+            .terminals
+            .items()
+        {
             [single] => Some(*single as usize),
             _ => None,
         }
@@ -94,12 +103,21 @@ impl Repeat<'_> {
         let reads = |value: &Sources<'_>, wanted: u32| {
             direct(value).is_some_and(|load| flow.is(load, ILOAD) && flow.var(load) == Some(wanted))
         };
-        let other = if reads(left, slot) { right } else if reads(right, slot) { left } else { return None };
+        let other = if reads(left, slot) {
+            right
+        } else if reads(right, slot) {
+            left
+        } else {
+            return None;
+        };
         let at = direct(other)?;
         if let Some(constant) = int_constant(flow, at) {
             return Some((constant, None));
         }
-        let kept = flow.var(at).filter(|_| flow.is(at, ILOAD)).filter(|other| self.step_any(*other).is_none())?;
+        let kept = flow
+            .var(at)
+            .filter(|_| flow.is(at, ILOAD))
+            .filter(|other| self.step_any(*other).is_none())?;
         Some((0, Some(kept)))
     }
 

@@ -130,18 +130,40 @@ pub enum Expr {
 }
 
 const SYMBOLS: &[&str] = &[
-    "//", "||", "!=", "<=", ">=", "<<", ">>", "::", ":=", "=>", "..", "(", ")", "[", "]", "{", "}", ",", "/", "|", "!", "=", "<", ">", "+", "-",
-    "*", "@", ".", "$", "?", "#", ":",
+    "//", "||", "!=", "<=", ">=", "<<", ">>", "::", ":=", "=>", "..", "(", ")", "[", "]", "{", "}", ",", "/", "|", "!",
+    "=", "<", ">", "+", "-", "*", "@", ".", "$", "?", "#", ":",
 ];
 
 pub fn gives_a_flag(function: &str) -> bool {
     matches!(
         function,
-        "not" | "exists" | "empty" | "starts-with" | "ends-with" | "contains" | "matches" | "boolean" | "true" | "false"
-            | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
-            | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
-            | "nitpicker:leavesLoops" | "nitpicker:polling" | "nitpicker:inMemoryLock" | "nitpicker:supportClass" | "nitpicker:reflectedInTests"
-            | "nitpicker:comparesIdentity" | "nitpicker:declaresBean" | "nitpicker:runsAsync"
+        "not"
+            | "exists"
+            | "empty"
+            | "starts-with"
+            | "ends-with"
+            | "contains"
+            | "matches"
+            | "boolean"
+            | "true"
+            | "false"
+            | "pmd-java:typeIs"
+            | "pmd-java:typeIsExactly"
+            | "pmd-java:matchesSig"
+            | "pmd-java:hasAnnotation"
+            | "pmd-java:nodeIs"
+            | "nitpicker:runsAt"
+            | "nitpicker:writtenOnlyAt"
+            | "nitpicker:changedOnlyAt"
+            | "nitpicker:injected"
+            | "nitpicker:leavesLoops"
+            | "nitpicker:polling"
+            | "nitpicker:inMemoryLock"
+            | "nitpicker:supportClass"
+            | "nitpicker:reflectedInTests"
+            | "nitpicker:comparesIdentity"
+            | "nitpicker:declaresBean"
+            | "nitpicker:runsAsync"
     )
 }
 
@@ -149,8 +171,17 @@ pub fn gives_a_flag(function: &str) -> bool {
 fn yes_or_no(predicate: &Expr) -> bool {
     match predicate {
         Expr::Or(left, right) | Expr::And(left, right) => yes_or_no(left) && yes_or_no(right),
-        Expr::General(..) | Expr::Single(..) | Expr::Nodes(..) | Expr::Quantified(..) | Expr::Step(..) | Expr::Path(..) | Expr::Sets(..) => true,
-        Expr::Filter(base, _) => matches!(base.as_ref(), Expr::Step(..) | Expr::Path(..) | Expr::Sets(..) | Expr::Context),
+        Expr::General(..)
+        | Expr::Single(..)
+        | Expr::Nodes(..)
+        | Expr::Quantified(..)
+        | Expr::Step(..)
+        | Expr::Path(..)
+        | Expr::Sets(..) => true,
+        Expr::Filter(base, _) => matches!(
+            base.as_ref(),
+            Expr::Step(..) | Expr::Path(..) | Expr::Sets(..) | Expr::Context
+        ),
         Expr::Call(name, _) => gives_a_flag(name.as_ref()),
         _ => false,
     }
@@ -162,7 +193,9 @@ fn deepened(step: Expr, allowed: bool) -> Result<Expr, Expr> {
         return Err(step);
     }
     match step {
-        Expr::Step(Axis::Child, test, predicates) if predicates.iter().all(yes_or_no) => Ok(Expr::Step(Axis::Descendant, test, predicates)),
+        Expr::Step(Axis::Child, test, predicates) if predicates.iter().all(yes_or_no) => {
+            Ok(Expr::Step(Axis::Descendant, test, predicates))
+        }
         Expr::Filter(base, predicate) if yes_or_no(&predicate) => match deepened(*base, true) {
             Ok(base) => Ok(Expr::Filter(boxed(base), predicate)),
             Err(base) => Err(Expr::Filter(boxed(base), predicate)),
@@ -226,7 +259,8 @@ fn lex(source: &str) -> Result<Vec<Tok>, String> {
             }
             if matches!(chars.get(at), Some('e' | 'E'))
                 && (chars.get(at + 1).is_some_and(char::is_ascii_digit)
-                    || (matches!(chars.get(at + 1), Some('+' | '-')) && chars.get(at + 2).is_some_and(char::is_ascii_digit)))
+                    || (matches!(chars.get(at + 1), Some('+' | '-'))
+                        && chars.get(at + 2).is_some_and(char::is_ascii_digit)))
             {
                 real = true;
                 at += 2;
@@ -262,7 +296,9 @@ fn lex(source: &str) -> Result<Vec<Tok>, String> {
                 }
             }
             tokens.push(Tok::Text(value));
-        } else if starts_name(c) || (c == '*' && chars.get(at + 1) == Some(&':') && chars.get(at + 2).copied().is_some_and(starts_name)) {
+        } else if starts_name(c)
+            || (c == '*' && chars.get(at + 1) == Some(&':') && chars.get(at + 2).copied().is_some_and(starts_name))
+        {
             let start = at;
             if c == '*' {
                 at += 2;
@@ -273,7 +309,13 @@ fn lex(source: &str) -> Result<Vec<Tok>, String> {
             while at > start + 1 && matches!(chars[at - 1], '-' | '.') {
                 at -= 1;
             }
-            if c != '*' && chars.get(at) == Some(&':') && chars.get(at + 1).copied().is_some_and(|next| starts_name(next) || next == '*') {
+            if c != '*'
+                && chars.get(at) == Some(&':')
+                && chars
+                    .get(at + 1)
+                    .copied()
+                    .is_some_and(|next| starts_name(next) || next == '*')
+            {
                 at += 1;
                 if chars[at] == '*' {
                     at += 1;
@@ -325,8 +367,16 @@ fn count_reads(expr: &Expr, name: u32, looped: bool, reads: &mut (usize, bool)) 
                 reads.1 |= looped;
             }
         }
-        Expr::Whole(_) | Expr::Real(_) | Expr::Text(_) | Expr::Fixed(_) | Expr::Context | Expr::Root | Expr::Reference(..) => {}
-        Expr::Sequence(parts) | Expr::Array(parts) | Expr::Call(_, parts) => parts.iter().for_each(|part| see(part, looped)),
+        Expr::Whole(_)
+        | Expr::Real(_)
+        | Expr::Text(_)
+        | Expr::Fixed(_)
+        | Expr::Context
+        | Expr::Root
+        | Expr::Reference(..) => {}
+        Expr::Sequence(parts) | Expr::Array(parts) | Expr::Call(_, parts) => {
+            parts.iter().for_each(|part| see(part, looped))
+        }
         Expr::Path(base, step) | Expr::Filter(base, step) | Expr::Each(base, step) => {
             see(base, looped);
             see(step, true);
@@ -385,10 +435,21 @@ fn count_reads(expr: &Expr, name: u32, looped: bool, reads: &mut (usize, bool)) 
 /// Anything not known to be free of them counts as reading them.
 fn unfocused(expr: &Expr) -> bool {
     match expr {
-        Expr::Whole(_) | Expr::Real(_) | Expr::Text(_) | Expr::Fixed(_) | Expr::Variable(_) | Expr::Inline(_) | Expr::Reference(..) => true,
+        Expr::Whole(_)
+        | Expr::Real(_)
+        | Expr::Text(_)
+        | Expr::Fixed(_)
+        | Expr::Variable(_)
+        | Expr::Inline(_)
+        | Expr::Reference(..) => true,
         Expr::Path(base, _) | Expr::Filter(base, _) | Expr::Each(base, _) => unfocused(base),
         Expr::Lookup(base, key) => unfocused(base) && !matches!(key, Key::Computed(_)),
-        Expr::Call(name, arguments) => !arguments.is_empty() && !name.starts_with("pmd-java:") && !name.starts_with("nitpicker:") && arguments.iter().all(unfocused),
+        Expr::Call(name, arguments) => {
+            !arguments.is_empty()
+                && !name.starts_with("pmd-java:")
+                && !name.starts_with("nitpicker:")
+                && arguments.iter().all(unfocused)
+        }
         Expr::Dynamic(function, arguments) => unfocused(function) && arguments.iter().all(unfocused),
         Expr::Sequence(parts) | Expr::Array(parts) => parts.iter().all(unfocused),
         Expr::Map(entries) => entries.iter().all(|(key, value)| unfocused(key) && unfocused(value)),
@@ -415,7 +476,10 @@ impl Parser {
     /// when in doubt the answer is no, which keeps the value at the declaration.
     fn several(&self, expr: &Expr) -> bool {
         match expr {
-            Expr::Step(axis, test, _) => !matches!((axis, test), (Axis::Parent | Axis::Own, _) | (Axis::Attribute, Test::Named(_))),
+            Expr::Step(axis, test, _) => !matches!(
+                (axis, test),
+                (Axis::Parent | Axis::Own, _) | (Axis::Attribute, Test::Named(_))
+            ),
             Expr::Path(base, step) => self.several(base) || self.several(step),
             Expr::Filter(base, predicate) => {
                 let place = match predicate.as_ref() {
@@ -435,11 +499,17 @@ impl Parser {
     }
 
     pub fn parse(source: &str, names: Vec<String>) -> Result<(Expr, Vec<String>), String> {
-        let mut parser = Parser { tokens: lex(source)?, at: 0, names, singles: std::collections::HashSet::new() };
+        let mut parser = Parser {
+            tokens: lex(source)?,
+            at: 0,
+            names,
+            singles: std::collections::HashSet::new(),
+        };
         let expr = parser.expr()?;
         if parser.peek() != &Tok::End {
             return Err(format!("unexpected {:?} at token {}", parser.peek(), parser.at));
         }
+        super::attributes::check(&expr)?;
         Ok((expr, parser.names))
     }
 
@@ -472,11 +542,23 @@ impl Parser {
     }
 
     fn expect(&mut self, symbol: &str) -> Result<(), String> {
-        if self.take(symbol) { Ok(()) } else { Err(format!("expected {symbol}, found {:?} at token {}", self.peek(), self.at)) }
+        if self.take(symbol) {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected {symbol}, found {:?} at token {}",
+                self.peek(),
+                self.at
+            ))
+        }
     }
 
     fn expect_word(&mut self, word: &str) -> Result<(), String> {
-        if self.take_word(word) { Ok(()) } else { Err(format!("expected {word}, found {:?} at token {}", self.peek(), self.at)) }
+        if self.take_word(word) {
+            Ok(())
+        } else {
+            Err(format!("expected {word}, found {:?} at token {}", self.peek(), self.at))
+        }
     }
 
     fn name(&mut self) -> Result<String, String> {
@@ -557,7 +639,11 @@ impl Parser {
                 let mut reads = (0, false);
                 count_reads(&body, name, false, &mut reads);
                 let later = later || (!each && reads.0 <= 1 && !reads.1);
-                body = if each { Expr::For(name, boxed(value), boxed(body)) } else { Expr::Let(name, Own(Arc::new(value)), boxed(body), later) };
+                body = if each {
+                    Expr::For(name, boxed(value), boxed(body))
+                } else {
+                    Expr::Let(name, Own(Arc::new(value)), boxed(body), later)
+                };
             }
             return Ok(body);
         }
@@ -740,11 +826,31 @@ impl Parser {
 
     fn starts_step(&self) -> bool {
         match self.peek() {
-            Tok::Name(word) => !matches!(
-                word.as_str(),
-                "or" | "and" | "div" | "idiv" | "mod" | "to" | "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "is" | "union" | "intersect" | "except"
-                    | "return" | "satisfies" | "then" | "else" | "in"
-            ) || matches!(self.ahead(1), Tok::Sym("(" | "::")),
+            Tok::Name(word) => {
+                !matches!(
+                    word.as_str(),
+                    "or" | "and"
+                        | "div"
+                        | "idiv"
+                        | "mod"
+                        | "to"
+                        | "eq"
+                        | "ne"
+                        | "lt"
+                        | "le"
+                        | "gt"
+                        | "ge"
+                        | "is"
+                        | "union"
+                        | "intersect"
+                        | "except"
+                        | "return"
+                        | "satisfies"
+                        | "then"
+                        | "else"
+                        | "in"
+                ) || matches!(self.ahead(1), Tok::Sym("(" | "::"))
+            }
             Tok::Int(_) | Tok::Real(_) | Tok::Text(_) => true,
             Tok::Sym(symbol) => matches!(*symbol, "(" | "@" | "." | ".." | "$" | "*" | "?" | "["),
             Tok::End => false,
@@ -778,11 +884,16 @@ impl Parser {
     fn below(&mut self, left: Expr) -> Parsed {
         let from = self.at;
         let step = self.step()?;
-        let positional = self.tokens[from..self.at].iter().any(|token| matches!(token, Tok::Name(name) if matches!(name.trim_start_matches("fn:"), "position" | "last")));
+        let positional = self.tokens[from..self.at].iter().any(
+            |token| matches!(token, Tok::Name(name) if matches!(name.trim_start_matches("fn:"), "position" | "last")),
+        );
         match deepened(step, !positional) {
             Ok(direct) => Ok(Expr::Path(boxed(left), boxed(direct))),
             Err(step) => {
-                let all = Expr::Path(boxed(left), boxed(Expr::Step(Axis::DescendantOrSelf, Test::Any, Vec::new().into())));
+                let all = Expr::Path(
+                    boxed(left),
+                    boxed(Expr::Step(Axis::DescendantOrSelf, Test::Any, Vec::new().into())),
+                );
                 Ok(Expr::Path(boxed(all), boxed(step)))
             }
         }
@@ -802,7 +913,12 @@ impl Parser {
             return Ok(Test::Wild);
         }
         let name = self.name()?;
-        if self.sym("(") && matches!(name.as_str(), "node" | "text" | "element" | "attribute" | "comment" | "processing-instruction" | "document-node") {
+        if self.sym("(")
+            && matches!(
+                name.as_str(),
+                "node" | "text" | "element" | "attribute" | "comment" | "processing-instruction" | "document-node"
+            )
+        {
             self.at += 1;
             let inner = if self.sym(")") { None } else { Some(self.test()?) };
             self.expect(")")?;
@@ -813,7 +929,11 @@ impl Parser {
                 _ => Test::Nothing,
             });
         }
-        Ok(if name == "*:*" { Test::Wild } else { Test::Named(Name::new(&name)) })
+        Ok(if name == "*:*" {
+            Test::Wild
+        } else {
+            Test::Named(Name::new(&name))
+        })
     }
 
     fn step(&mut self) -> Parsed {
@@ -851,10 +971,17 @@ impl Parser {
             Tok::Sym("*") => None,
             Tok::Name(name) => {
                 let called = matches!(self.ahead(1), Tok::Sym("("));
-                let kind = matches!(name.as_str(), "node" | "text" | "element" | "attribute" | "comment" | "processing-instruction" | "document-node");
+                let kind = matches!(
+                    name.as_str(),
+                    "node" | "text" | "element" | "attribute" | "comment" | "processing-instruction" | "document-node"
+                );
                 let built = matches!(self.ahead(1), Tok::Sym("{")) && matches!(name.as_str(), "map" | "array");
                 let reference = matches!(self.ahead(1), Tok::Sym("#"));
-                if (called && !kind) || built || reference { Some(self.primary()?) } else { None }
+                if (called && !kind) || built || reference {
+                    Some(self.primary()?)
+                } else {
+                    None
+                }
             }
             _ => Some(self.primary()?),
         };
@@ -897,7 +1024,11 @@ impl Parser {
             }
             Tok::Sym("(") => {
                 self.at += 1;
-                let inner = if self.sym(")") { Expr::Sequence(Vec::new()) } else { self.expr()? };
+                let inner = if self.sym(")") {
+                    Expr::Sequence(Vec::new())
+                } else {
+                    self.expr()?
+                };
                 self.expect(")")?;
                 Ok(Key::Computed(boxed(inner)))
             }
@@ -987,7 +1118,11 @@ impl Parser {
                         self.sequence_type()?;
                     }
                     self.expect("{")?;
-                    let body = if self.sym("}") { Expr::Sequence(Vec::new()) } else { self.expr()? };
+                    let body = if self.sym("}") {
+                        Expr::Sequence(Vec::new())
+                    } else {
+                        self.expr()?
+                    };
                     self.expect("}")?;
                     return Ok(Expr::Inline(Own(Arc::new(Lambda { parameters, body }))));
                 }
@@ -1007,14 +1142,23 @@ impl Parser {
                     return Ok(Expr::Map(entries));
                 }
                 if name == "array" && self.take("{") {
-                    let inner = if self.sym("}") { Expr::Sequence(Vec::new()) } else { self.expr()? };
+                    let inner = if self.sym("}") {
+                        Expr::Sequence(Vec::new())
+                    } else {
+                        self.expr()?
+                    };
                     self.expect("}")?;
                     return Ok(Expr::Call(Own(Arc::from("array:of")), vec![inner]));
                 }
                 if self.take("#") {
-                    let Tok::Int(arity) = self.peek().clone() else { return Err("expected an arity".to_string()) };
+                    let Tok::Int(arity) = self.peek().clone() else {
+                        return Err("expected an arity".to_string());
+                    };
                     self.at += 1;
-                    return Ok(Expr::Reference(Own(Arc::from(name.trim_start_matches("fn:"))), arity as usize));
+                    return Ok(Expr::Reference(
+                        Own(Arc::from(name.trim_start_matches("fn:"))),
+                        arity as usize,
+                    ));
                 }
                 let arguments = self.arguments()?;
                 Ok(Expr::Call(Own(Arc::from(name.trim_start_matches("fn:"))), arguments))

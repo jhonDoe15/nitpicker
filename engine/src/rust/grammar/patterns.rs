@@ -17,7 +17,9 @@ fn ends_pattern(tokens: &Tokens, open: usize) -> bool {
         if tokens.at(open) == "{" && !is_named(tokens, open) {
             return false;
         }
-        let Some(close) = tokens.partner(open) else { return false };
+        let Some(close) = tokens.partner(open) else {
+            return false;
+        };
         match tokens.at(close + 1) {
             "=" | "=>" | "|" | ":" | "in" => return true,
             "if" => return is_guard(tokens, close + 1),

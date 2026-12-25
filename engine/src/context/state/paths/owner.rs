@@ -36,14 +36,27 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
     let first = walk.writes.len();
     let ends = walk.all(&body.steps, vec![start]);
     for path in &ends {
-        walk.leave(path, if path.flow == Flow::Throw { Leave::Throw } else { Leave::Return });
+        walk.leave(
+            path,
+            if path.flow == Flow::Throw {
+                Leave::Throw
+            } else {
+                Leave::Return
+            },
+        );
     }
-    let mut completing = ends.iter().filter(|path| path.flow != Flow::Throw).map(|path| &path.written);
+    let mut completing = ends
+        .iter()
+        .filter(|path| path.flow != Flow::Throw)
+        .map(|path| &path.written);
     let stored_on_return = completing.next().cloned().unwrap_or_default();
-    let stored_on_return =
-        completing.fold(stored_on_return, |all, written| all.intersection(written).cloned().collect());
+    let stored_on_return = completing.fold(stored_on_return, |all, written| {
+        all.intersection(written).cloned().collect()
+    });
     for index in first..walk.writes.len() {
-        let mut holding = ends.iter().filter(|path| path.flow != Flow::Throw && path.done.contains(&index));
+        let mut holding = ends
+            .iter()
+            .filter(|path| path.flow != Flow::Throw && path.done.contains(&index));
         let after = holding.next().map(|path| path.checks.clone()).unwrap_or_default();
         let after = holding.fold(after, |all, path| all.intersection(&path.checks).cloned().collect());
         let before = walk.before.remove(&index).unwrap_or_default();
@@ -71,9 +84,20 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
 }
 
 pub fn owner(declared: Declared) -> Owner {
-    let Declared { name, kind, line, extends, mut fields, bodies } = declared;
+    let Declared {
+        name,
+        kind,
+        line,
+        extends,
+        mut fields,
+        bodies,
+    } = declared;
     let names = fields.iter().map(|field| field.name.clone()).collect();
-    let mut walk = Walk { fields: names, callees: callees(&bodies), ..Walk::default() };
+    let mut walk = Walk {
+        fields: names,
+        callees: callees(&bodies),
+        ..Walk::default()
+    };
     let mut methods = Vec::new();
     for (index, body) in bodies.iter().enumerate() {
         walk.method = index;
@@ -90,5 +114,13 @@ pub fn owner(declared: Declared) -> Owner {
             }
         }
     }
-    Owner { name, kind, line, extends, fields, methods, writes: walk.writes }
+    Owner {
+        name,
+        kind,
+        line,
+        extends,
+        fields,
+        methods,
+        writes: walk.writes,
+    }
 }

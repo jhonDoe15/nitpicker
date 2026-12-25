@@ -15,7 +15,11 @@ use std::path::Path;
 use std::time::Instant;
 
 fn texts(value: Option<&Value>) -> Option<Vec<String>> {
-    value?.as_array()?.iter().map(|item| item.as_str().map(String::from)).collect()
+    value?
+        .as_array()?
+        .iter()
+        .map(|item| item.as_str().map(String::from))
+        .collect()
 }
 
 struct Request {
@@ -29,11 +33,16 @@ struct Request {
 }
 
 fn package_of(value: &Value) -> Option<Package> {
-    Some(Package { dir: value.get("dir")?.as_str()?.to_string(), name: value.get("name")?.as_str()?.to_string() })
+    Some(Package {
+        dir: value.get("dir")?.as_str()?.to_string(),
+        name: value.get("name")?.as_str()?.to_string(),
+    })
 }
 
 fn alias_of(value: &Value) -> Option<(String, Vec<String>)> {
-    let [pattern, targets] = value.as_array()?.as_slice() else { return None };
+    let [pattern, targets] = value.as_array()?.as_slice() else {
+        return None;
+    };
     Some((pattern.as_str()?.to_string(), texts(Some(targets))?))
 }
 
@@ -49,31 +58,56 @@ fn request_of(value: &Value) -> Option<Request> {
     Some(Request {
         project_root: value.get("projectRoot")?.as_str()?.to_string(),
         roots: texts(value.get("roots"))?,
-        packages: value.get("packages")?.as_array()?.iter().map(package_of).collect::<Option<_>>()?,
+        packages: value
+            .get("packages")?
+            .as_array()?
+            .iter()
+            .map(package_of)
+            .collect::<Option<_>>()?,
         excluded_globs: texts(value.get("excludedGlobs"))?,
-        aliases: value.get("aliases")?.as_array()?.iter().map(alias_of).collect::<Option<_>>()?,
+        aliases: value
+            .get("aliases")?
+            .as_array()?
+            .iter()
+            .map(alias_of)
+            .collect::<Option<_>>()?,
         base_url: optional_text(value.get("baseUrl"))?,
         scans: optional_text(value.get("scans"))?,
     })
 }
 
 fn is_absolute_path(path: &str) -> bool {
-    path.starts_with('/') && !path.split('/').skip(1).any(|part| part.is_empty() || part == "." || part == "..")
+    path.starts_with('/')
+        && !path
+            .split('/')
+            .skip(1)
+            .any(|part| part.is_empty() || part == "." || part == "..")
 }
 
 fn unsure(request: &Request) -> Option<String> {
-    if let Some(glob) = request.excluded_globs.iter().find(|glob| !text::glob_is_supported(glob)) {
+    if let Some(glob) = request
+        .excluded_globs
+        .iter()
+        .find(|glob| !text::glob_is_supported(glob))
+    {
         return Some(format!("the excluded glob {glob} is not one the engine matches"));
     }
-    let mut paths = std::iter::once(&request.project_root).chain(&request.roots).chain(request.packages.iter().map(|it| &it.dir));
-    paths.find(|path| !is_absolute_path(path)).map(|path| format!("{path} is not a plain absolute path"))
+    let mut paths = std::iter::once(&request.project_root)
+        .chain(&request.roots)
+        .chain(request.packages.iter().map(|it| &it.dir));
+    paths
+        .find(|path| !is_absolute_path(path))
+        .map(|path| format!("{path} is not a plain absolute path"))
 }
 
 fn answer(request: &Request) -> Result<Vec<String>, String> {
     if let Some(reason) = unsure(request) {
         return Err(reason);
     }
-    let walk = walk::Walk { project_root: &request.project_root, excluded_globs: &request.excluded_globs };
+    let walk = walk::Walk {
+        project_root: &request.project_root,
+        excluded_globs: &request.excluded_globs,
+    };
     let files = walk.code_files(&request.roots)?;
     let scans = scans::scans_of(&files, request.scans.as_deref().map(Path::new))?;
     let resolution = Resolution {
@@ -99,13 +133,18 @@ pub fn run(args: &[String]) {
     let path = arguments.required(request, "--request");
     let value: Value = serde_json::from_str(&crate::cli::args::read(&path))
         .unwrap_or_else(|problem| crate::cli::args::fail(&format!("{path} is not JSON: {problem}")));
-    let request = request_of(&value).unwrap_or_else(|| crate::cli::args::fail(&format!("{path} is not a sibling files request")));
+    let request =
+        request_of(&value).unwrap_or_else(|| crate::cli::args::fail(&format!("{path} is not a sibling files request")));
     let line = match answer(&request) {
         Ok(files) => json!({ "files": files }),
         Err(reason) => json!({ "handBack": reason }),
     };
     crate::cli::args::emit(out.as_deref(), &line.to_string());
-    eprintln!("{} roots; {:.0} ms", request.roots.len(), started.elapsed().as_secs_f64() * 1e3);
+    eprintln!(
+        "{} roots; {:.0} ms",
+        request.roots.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
 }
 
 #[cfg(test)]

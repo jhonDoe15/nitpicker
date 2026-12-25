@@ -13,19 +13,34 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-const REFLECTION: &[&str] =
-    &["rethrowRuntimeException", "rethrowException", "handleReflectionException", "handleInvocationTargetException"];
+const REFLECTION: &[&str] = &[
+    "rethrowRuntimeException",
+    "rethrowException",
+    "handleReflectionException",
+    "handleInvocationTargetException",
+];
 /// Methods of libraries that always throw.
 const RETHROW: &[(&str, &[&str])] = &[
     ("org/springframework/util/ReflectionUtils", REFLECTION),
-    ("org/apache/commons/lang3/exception/ExceptionUtils", &["rethrow", "wrapAndThrow"]),
+    (
+        "org/apache/commons/lang3/exception/ExceptionUtils",
+        &["rethrow", "wrapAndThrow"],
+    ),
     ("com/google/common/base/Throwables", &["propagate"]),
     ("org/junit/Assert", &["fail"]),
 ];
 /// Methods that give the exception to whoever waits for a future.
 const HANDS_ON: &[&str] = &["completeExceptionally", "failedFuture", "failedStage"];
 /// Classes whose methods throw when what they are handed is not as it should be.
-const CHECKS: &[&str] = &["Assert", "Preconditions", "Validate", "Verify", "Asserts", "Assertions", "Intrinsics"];
+const CHECKS: &[&str] = &[
+    "Assert",
+    "Preconditions",
+    "Validate",
+    "Verify",
+    "Asserts",
+    "Assertions",
+    "Intrinsics",
+];
 const DEPTH: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -59,7 +74,13 @@ fn returns(flow: &MethodFlow, at: usize) -> bool {
 impl<'a> Calls<'a> {
     pub fn new(program: &'a Program, bodies: Rc<Bodies<'a>>) -> Calls<'a> {
         let (known, ran, returning) = (RefCell::default(), RefCell::default(), RefCell::default());
-        Calls { program, bodies, known, ran, returning }
+        Calls {
+            program,
+            bodies,
+            known,
+            ran,
+            returning,
+        }
     }
 
     fn library(&self, call: &Member) -> Outcome {
@@ -70,7 +91,12 @@ impl<'a> Calls<'a> {
             "setRollbackOnly" | "rollbackToSavepoint" => Outcome::RollsBack,
             _ if HANDS_ON.contains(&name) => Outcome::RollsBack,
             "rollback" if index.is_subtype(owner, MANAGER) => Outcome::RollsBack,
-            _ if RETHROW.iter().any(|(class, names)| *class == owner && names.contains(&name)) => Outcome::Throws,
+            _ if RETHROW
+                .iter()
+                .any(|(class, names)| *class == owner && names.contains(&name)) =>
+            {
+                Outcome::Throws
+            }
             "throwOnFailure" | "orElseThrow" => Outcome::Checks,
             "get" if owner == "java/util/Optional" => Outcome::Checks,
             "requireNonNull" if owner == "java/util/Objects" => Outcome::Checks,
@@ -84,7 +110,9 @@ impl<'a> Calls<'a> {
     }
 
     fn outcome_within(&self, flow: &MethodFlow, at: usize, depth: usize) -> Outcome {
-        let Some(call) = flow.call(at) else { return Outcome::Passes };
+        let Some(call) = flow.call(at) else {
+            return Outcome::Passes;
+        };
         if let Some(known) = self.known.borrow().get(&(flow.id, at)).filter(|_| depth == 0) {
             return *known;
         }
@@ -124,17 +152,27 @@ impl<'a> Calls<'a> {
         let found = self.bodies.of(flow, at);
         let mut runs: Vec<_> = found.bodies.iter().map(|body| (body.clone(), false)).collect();
         if found.functions || flow.call(at).is_some_and(|call| targets::is_function(call)) {
-            runs.extend(self.bodies.functions_run(flow, at)?.iter().map(|body| (body.clone(), true)));
+            runs.extend(
+                self.bodies
+                    .functions_run(flow, at)?
+                    .iter()
+                    .map(|body| (body.clone(), true)),
+            );
         }
         (!found.missing).then_some(runs)
     }
 
     /// What the call does when any of the methods it can run does it. Code that is not shown can throw what it gets.
     fn any(&self, flow: &MethodFlow, at: usize, depth: usize) -> Outcome {
-        let Some(runs) = self.runs(flow, at) else { return Outcome::Checks };
+        let Some(runs) = self.runs(flow, at) else {
+            return Outcome::Checks;
+        };
         let found: Vec<Outcome> = runs.iter().map(|(body, _)| self.body(body, depth)).collect();
         let order = [Outcome::RollsBack, Outcome::Throws, Outcome::Checks];
-        order.into_iter().find(|one| found.contains(one)).unwrap_or(Outcome::Passes)
+        order
+            .into_iter()
+            .find(|one| found.contains(one))
+            .unwrap_or(Outcome::Passes)
     }
 
     fn body(&self, flow: &Rc<MethodFlow>, depth: usize) -> Outcome {
@@ -144,7 +182,9 @@ impl<'a> Calls<'a> {
         if let Some(known) = self.ran.borrow().get(&(flow.id, depth)) {
             return *known;
         }
-        let inner: Vec<Outcome> = (0..flow.len()).map(|at| self.outcome_within(flow, at, depth + 1)).collect();
+        let inner: Vec<Outcome> = (0..flow.len())
+            .map(|at| self.outcome_within(flow, at, depth + 1))
+            .collect();
         let found = if inner.contains(&Outcome::RollsBack) {
             Outcome::RollsBack
         } else if !going_on(flow, &inner)[0] {
@@ -179,12 +219,19 @@ fn going_on(flow: &MethodFlow, calls: &[Outcome]) -> Vec<bool> {
         let next = match call {
             Outcome::RollsBack => Vec::new(),
             Outcome::Throws => {
-                let covers = blocks.iter().filter(|block| (block.start..block.end).contains(&(at as u32)));
-                covers.filter(|block| block.kind.is_some()).map(|block| block.handler as usize).collect()
+                let covers = blocks
+                    .iter()
+                    .filter(|block| (block.start..block.end).contains(&(at as u32)));
+                covers
+                    .filter(|block| block.kind.is_some())
+                    .map(|block| block.handler as usize)
+                    .collect()
             }
             _ => onward(flow, at),
         };
-        next.into_iter().filter(|to| *to < flow.len()).for_each(|to| from[to].push(at));
+        next.into_iter()
+            .filter(|to| *to < flow.len())
+            .for_each(|to| from[to].push(at));
     }
     let mut found = vec![false; flow.len()];
     let mut stack: Vec<usize> = (0..flow.len()).filter(|at| returns(flow, *at)).collect();

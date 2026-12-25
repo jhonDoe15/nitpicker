@@ -1,3 +1,5 @@
+import type { HintData } from '../../rules/hints/hint-types.mts';
+
 type IngestedLocation = {
   readonly line?: number | undefined;
   readonly column?: number | undefined;
@@ -10,7 +12,7 @@ export type IngestedFinding = {
   readonly identity: string;
   readonly message: string;
   readonly classification: string;
-  readonly subject?: string;
+  readonly subject?: string | undefined;
   readonly hintData?: unknown;
   readonly location?: IngestedLocation;
   readonly symbol?: string;
@@ -23,7 +25,7 @@ export type RulesReportEntry = {
   readonly path: string;
   readonly subject: string;
   readonly line?: number | undefined;
-  readonly data?: unknown;
+  readonly data?: HintData | undefined;
   readonly error?: string;
   readonly via?: string;
 };

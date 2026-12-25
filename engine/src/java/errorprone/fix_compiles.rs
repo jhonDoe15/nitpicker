@@ -1,28 +1,40 @@
 //! StaticMockMember and MutableGuiceModule: Error Prone offers their fix only when the compile still succeeds with it
 //! (`SuggestedFixes.compilesWithFix`), which the engine answers from how the run's code uses the field.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
 use super::guice::has_annotation;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::field_uses::{OUTSIDE_WRITE, STATIC_USE, UNKNOWN};
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
-const MOCK_MESSAGE: &str = "@Mock members of test classes shouldn't share state between tests and preferably be non-static";
+const MOCK_MESSAGE: &str =
+    "@Mock members of test classes shouldn't share state between tests and preferably be non-static";
 
 fn names<'t>(context: &Context, field: Node<'t>) -> Vec<(Node<'t>, String)> {
-    declarators(field).into_iter().filter_map(|declarator| declarator.child_by_field_name("name")).map(|name| (name, context.text(name).to_string())).collect()
+    declarators(field)
+        .into_iter()
+        .filter_map(|declarator| declarator.child_by_field_name("name"))
+        .map(|name| (name, context.text(name).to_string()))
+        .collect()
 }
 
 fn owner(context: &Context, field: Node) -> Option<String> {
-    crate::java::types::scope::enclosing_types(context.resolver.scope, field).into_iter().next()
+    crate::java::types::scope::enclosing_types(context.resolver.scope, field)
+        .into_iter()
+        .next()
 }
 
 fn uses(context: &Context, class: &str, name: &str) -> u8 {
-    context.project.field_uses.get(&(class.to_string(), name.to_string())).copied().unwrap_or_default()
+    context
+        .project
+        .field_uses
+        .get(&(class.to_string(), name.to_string()))
+        .copied()
+        .unwrap_or_default()
 }
 
 fn body_kind<'t>(field: Node<'t>) -> &'t str {
@@ -40,17 +52,31 @@ pub fn static_mock_member(context: &Context, field: Node) {
     let declared = names(context, field);
     let compiles = match body_kind(field) {
         "interface_body" | "annotation_type_body" => true,
-        _ if parent(field).and_then(parent).is_some_and(|declaration| declaration.kind() == "record_declaration") => false,
-        _ if declared.iter().any(|(_, name)| uses(context, &class, name) & UNKNOWN != 0) => {
+        _ if parent(field)
+            .and_then(parent)
+            .is_some_and(|declaration| declaration.kind() == "record_declaration") =>
+        {
+            false
+        }
+        _ if declared
+            .iter()
+            .any(|(_, name)| uses(context, &class, name) & UNKNOWN != 0) =>
+        {
             for (name, _) in &declared {
                 context.report_fixed("StaticMockMember", field, name.start_byte(), MOCK_MESSAGE, &[]);
             }
             context.hand_back("StaticMockMember", field);
             return;
         }
-        _ => declared.iter().all(|(_, name)| uses(context, &class, name) & STATIC_USE == 0),
+        _ => declared
+            .iter()
+            .all(|(_, name)| uses(context, &class, name) & STATIC_USE == 0),
     };
-    let fixes = if compiles { vec![remove_modifiers(Fix::new(), field, &["static"])] } else { Vec::new() };
+    let fixes = if compiles {
+        vec![remove_modifiers(Fix::new(), field, &["static"])]
+    } else {
+        Vec::new()
+    };
     for (name, _) in &declared {
         context.report_fixed("StaticMockMember", field, name.start_byte(), MOCK_MESSAGE, &fixes);
     }
@@ -61,23 +87,31 @@ pub fn static_mock_member(context: &Context, field: Node) {
 fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -> Option<bool> {
     let mentions = |node: Node| -> usize {
         let mut count = 0;
-        crate::engine::source::walk(node, |part| count += usize::from(super::fix_compiles_writes::refers(context, part, name)));
+        crate::engine::source::walk(node, |part| {
+            count += usize::from(super::fix_compiles_writes::refers(context, part, name))
+        });
         count
     };
-    let assigns = |statement: Node| super::fix_compiles_writes::assigns(context, statement, name) && mentions(statement) == 1;
+    let assigns =
+        |statement: Node| super::fix_compiles_writes::assigns(context, statement, name) && mentions(statement) == 1;
     let mut initialized = 0;
     let mut constructors = Vec::new();
     for member in named_children(class_body) {
         match member.kind() {
             "block" => {
-                let own = code_children(member).into_iter().filter(|statement| assigns(*statement)).count();
+                let own = code_children(member)
+                    .into_iter()
+                    .filter(|statement| assigns(*statement))
+                    .count();
                 if mentions(member) != own {
                     return None;
                 }
                 initialized += own;
             }
             "constructor_declaration" => constructors.push(member),
-            "field_declaration" | "static_initializer" if member.id() != field.id() && mentions(member) > 0 => return None,
+            "field_declaration" | "static_initializer" if member.id() != field.id() && mentions(member) > 0 => {
+                return None;
+            }
             _ => {}
         }
     }
@@ -93,13 +127,20 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     for constructor in constructors {
         let body = constructor.child_by_field_name("body")?;
         let parts = code_children(body);
-        if parts.first().is_some_and(|first| first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")) {
+        if parts.first().is_some_and(|first| {
+            first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")
+        }) {
             if mentions(body) > 0 {
                 return None;
             }
             continue;
         }
-        let own: Vec<usize> = parts.iter().enumerate().filter(|(_, statement)| assigns(**statement)).map(|(at, _)| at).collect();
+        let own: Vec<usize> = parts
+            .iter()
+            .enumerate()
+            .filter(|(_, statement)| assigns(**statement))
+            .map(|(at, _)| at)
+            .collect();
         let Some(&first) = own.first() else {
             if mentions(body) > 0 || !super::reach::can_complete_normally(context, body) {
                 return None;
@@ -107,12 +148,17 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
             answer = answer.and(settled(initialized));
             continue;
         };
-        let later_writes = parts[first + 1..].iter().any(|statement| super::fix_compiles_writes::writes(context, *statement, name));
+        let later_writes = parts[first + 1..]
+            .iter()
+            .any(|statement| super::fix_compiles_writes::writes(context, *statement, name));
         if own.len() != 1 || initialized != 0 || later_writes {
             return Some(false);
         }
         let earlier = &parts[..first];
-        if earlier.iter().any(|statement| super::fix_compiles_writes::mentioned_directly(context, *statement, name)) {
+        if earlier
+            .iter()
+            .any(|statement| super::fix_compiles_writes::mentioned_directly(context, *statement, name))
+        {
             return Some(false);
         }
         if earlier.iter().any(|statement| mentions(*statement) > 0) {
@@ -142,12 +188,18 @@ pub fn mutable_guice_module(context: &Context, field: Node) {
         return;
     }
     let Some(class) = owner(context, field) else { return };
-    if !context.resolver.index.is_subtype(&class, "com.google.inject.AbstractModule") {
+    if !context
+        .resolver
+        .index
+        .is_subtype(&class, "com.google.inject.AbstractModule")
+    {
         return;
     }
     let mut answer = Some(true);
     for declarator in declarators(field) {
-        let Some(name) = declarator.child_by_field_name("name") else { continue };
+        let Some(name) = declarator.child_by_field_name("name") else {
+            continue;
+        };
         answer = match final_compiles(context, field, declarator, &class, context.text(name)) {
             Some(false) => Some(false),
             found => answer.and(found),
@@ -157,10 +209,22 @@ pub fn mutable_guice_module(context: &Context, field: Node) {
         }
     }
     for declarator in declarators(field) {
-        let Some(name) = declarator.child_by_field_name("name") else { continue };
+        let Some(name) = declarator.child_by_field_name("name") else {
+            continue;
+        };
         if !has_modifier(field, "final") {
-            let fixes = if answer == Some(true) { vec![add_modifiers(Fix::new(), field, &["final"])] } else { Vec::new() };
-            context.report_fixed("MutableGuiceModule", field, name.start_byte(), "Fields in Guice modules should be final", &fixes);
+            let fixes = if answer == Some(true) {
+                vec![add_modifiers(Fix::new(), field, &["final"])]
+            } else {
+                Vec::new()
+            };
+            context.report_fixed(
+                "MutableGuiceModule",
+                field,
+                name.start_byte(),
+                "Fields in Guice modules should be final",
+                &fixes,
+            );
             if answer.is_none() {
                 context.hand_back("MutableGuiceModule", field);
             }

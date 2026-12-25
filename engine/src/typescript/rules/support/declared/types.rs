@@ -23,9 +23,13 @@ pub enum DeclaredType {
 /// What is done with a node that was reached, while the file that holds it is parsed.
 type Visit<'v> = &'v mut dyn FnMut(Module, Node, Vec<Step>);
 
-fn toward(step: Option<Step>, mut steps: Vec<Step>) -> Option<Vec<Step>> {
-    steps.insert(0, step?);
-    Some(steps)
+pub fn pushed(step: Step, mut steps: Vec<Step>) -> Vec<Step> {
+    steps.insert(0, step);
+    steps
+}
+
+fn toward(step: Option<Step>, steps: Vec<Step>) -> Option<Vec<Step>> {
+    step.map(|step| pushed(step, steps))
 }
 
 fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
@@ -34,7 +38,7 @@ fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
 }
 
 /// `patternRoute`: from a declared name or pattern to its type, the pattern around it or the value it takes apart.
-fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+pub fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
     let stated = node.node("typeAnnotation").filter(|_| !node.is("AssignmentPattern"));
     if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
         return Some((stated, steps));
@@ -67,14 +71,17 @@ fn local_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<St
         }
         "TSUnionType" => {
             let types = node.nodes("types").into_iter();
-            let stated: Vec<Node> =
-                types.filter(|member| !matches!(member.kind(), "TSUndefinedKeyword" | "TSNullKeyword")).collect();
+            let stated: Vec<Node> = types
+                .filter(|member| !matches!(member.kind(), "TSUndefinedKeyword" | "TSNullKeyword"))
+                .collect();
             let [value] = stated.as_slice() else { return None };
             Some((*value, steps))
         }
         "ArrayExpression" => {
             let elements = node.list("elements");
-            let [Some(element)] = elements.as_slice() else { return None };
+            let [Some(element)] = elements.as_slice() else {
+                return None;
+            };
             Some((*element, past_element(steps).filter(|_| !element.is("SpreadElement"))?))
         }
         "ObjectExpression" => {
@@ -84,7 +91,11 @@ fn local_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<St
         "MemberExpression" => Some((node.node("object")?, toward(member_step(node), steps)?)),
         "ArrayPattern" | "AssignmentPattern" | "ObjectPattern" => pattern_route(node, steps),
         "TSAsExpression" => {
-            let kept = if is_const_assertion(node) { "expression" } else { "typeAnnotation" };
+            let kept = if is_const_assertion(node) {
+                "expression"
+            } else {
+                "typeAnnotation"
+            };
             Some((node.node(kept)?, steps))
         }
         "ChainExpression" | "TSNonNullExpression" | "TSSatisfiesExpression" => Some((node.node("expression")?, steps)),
@@ -95,7 +106,9 @@ fn local_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<St
 fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Option<String> {
     let name = node.node("typeName")?;
     let text = name_of(Some(name)).unwrap_or_default();
-    let argument = node.node("typeArguments").and_then(|arguments| arguments.nodes("params").into_iter().next());
+    let argument = node
+        .node("typeArguments")
+        .and_then(|arguments| arguments.nodes("params").into_iter().next());
     if let Some(argument) = argument {
         if text == "Readonly" {
             visit(module, argument, steps);
@@ -114,7 +127,9 @@ fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Opti
                 visit(module, stated, steps.clone());
             }
         }
-        Declared::Here(module, definition) if matches!(definition.node.kind(), "TSEnumDeclaration" | "TSInterfaceDeclaration") => {
+        Declared::Here(module, definition)
+            if matches!(definition.node.kind(), "TSEnumDeclaration" | "TSInterfaceDeclaration") =>
+        {
             visit(module, definition.node, steps.clone());
         }
         _ => {}
@@ -143,7 +158,9 @@ fn next(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Option<St
         "MemberExpression" if namespace_import(module, node).is_some() => named(module, node, &steps, visit),
         "CallExpression" => {
             declaration_of(module, node.node("callee")?, &mut |declared| {
-                let (Declared::Here(module, _) | Declared::Default(module, _)) = declared else { return };
+                let (Declared::Here(module, _) | Declared::Default(module, _)) = declared else {
+                    return;
+                };
                 let stated = declared.function().and_then(|called| called.node("returnType"));
                 if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
                     visit(module, stated, steps.clone());
@@ -159,13 +176,19 @@ fn next(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Option<St
 }
 
 fn is_object_type(node: Node) -> bool {
-    matches!(node.kind(), "TSInterfaceDeclaration" | "TSIntersectionType" | "TSTypeLiteral")
+    matches!(
+        node.kind(),
+        "TSInterfaceDeclaration" | "TSIntersectionType" | "TSTypeLiteral"
+    )
 }
 
 fn parts_of(node: Node) -> Option<Vec<Node>> {
     match node.kind() {
         "TSIntersectionType" => Some(node.nodes("types")),
-        "TSInterfaceDeclaration" => node.nodes("extends").is_empty().then(|| node.node("body").map(|body| body.nodes("body")))?,
+        "TSInterfaceDeclaration" => node
+            .nodes("extends")
+            .is_empty()
+            .then(|| node.node("body").map(|body| body.nodes("body")))?,
         _ => Some(node.nodes("members")),
     }
 }
@@ -192,14 +215,21 @@ fn members(module: Module, node: Node, left: &mut usize, found: &mut dyn FnMut(M
         return parts_of(node).is_some_and(|parts| parts.into_iter().all(|part| members(module, part, left, found)));
     }
     let mut known = false;
-    next(module, node, Vec::new(), &mut |module, node, _| known = members(module, node, left, found));
+    next(module, node, Vec::new(), &mut |module, node, _| {
+        known = members(module, node, left, found)
+    });
     known
 }
 
 fn named_member(node: Node) -> Option<Member> {
     let name = key_of(node).filter(|_| matches!(node.kind(), "TSPropertySignature" | "TSMethodSignature"))?;
-    let stated = node.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation"));
-    Some(Member { name, is_string: stated.is_some_and(|stated| unparenthesized_type(stated).is("TSStringKeyword")) })
+    let stated = node
+        .node("typeAnnotation")
+        .and_then(|stated| stated.node("typeAnnotation"));
+    Some(Member {
+        name,
+        is_string: stated.is_some_and(|stated| unparenthesized_type(stated).is("TSStringKeyword")),
+    })
 }
 
 /// Visits the type a member of an object type is stated with, or gives false when a part of the type is not known.
@@ -210,7 +240,10 @@ fn member_type(module: Module, node: Node, step: &Step, visit: &mut dyn FnMut(Mo
         if !named || !std::mem::take(&mut first) || !member.is("TSPropertySignature") {
             return;
         }
-        if let Some(stated) = member.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation")) {
+        if let Some(stated) = member
+            .node("typeAnnotation")
+            .and_then(|stated| stated.node("typeAnnotation"))
+        {
             visit(module, stated);
         }
     })
@@ -219,11 +252,15 @@ fn member_type(module: Module, node: Node, step: &Step, visit: &mut dyn FnMut(Mo
 fn object_type(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<DeclaredType> {
     let Some((step, rest)) = steps.split_first() else {
         let mut listed = Vec::new();
-        let known = members(module, node, &mut MAX_PARTS.clone(), &mut |_, member| listed.extend(named_member(member)));
+        let known = members(module, node, &mut MAX_PARTS.clone(), &mut |_, member| {
+            listed.extend(named_member(member))
+        });
         return known.then_some(DeclaredType::Members(listed));
     };
     let mut answer = None;
-    let known = member_type(module, node, step, &mut |module, stated| answer = reached(module, stated, rest.to_vec(), left));
+    let known = member_type(module, node, step, &mut |module, stated| {
+        answer = reached(module, stated, rest.to_vec(), left)
+    });
     answer.filter(|_| known)
 }
 
@@ -234,7 +271,9 @@ fn reached(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<
         return object_type(module, node, steps, left);
     }
     let mut answer = None;
-    let library = next(module, node, steps, &mut |module, node, steps| answer = reached(module, node, steps, left));
+    let library = next(module, node, steps, &mut |module, node, steps| {
+        answer = reached(module, node, steps, left)
+    });
     library.map(DeclaredType::Library).or(answer)
 }
 
@@ -246,8 +285,13 @@ pub fn declared_type_of(module: Module, expression: Node) -> Option<DeclaredType
 fn is_const_value(module: Module, name: Node) -> bool {
     let mut constant = false;
     declaration_of(module, name, &mut |declared| {
-        let Declared::Here(_, definition) = declared else { return };
-        let init = definition.node.node("init").filter(|init| definition.node.is("VariableDeclarator") && init.is("TSAsExpression"));
+        let Declared::Here(_, definition) = declared else {
+            return;
+        };
+        let init = definition
+            .node
+            .node("init")
+            .filter(|init| definition.node.is("VariableDeclarator") && init.is("TSAsExpression"));
         constant = init.is_some_and(is_const_assertion);
     });
     constant
@@ -262,8 +306,12 @@ fn is_choice(module: Module, node: Node) -> bool {
             node.text("operator").as_deref() == Some("keyof") && kept.is_some_and(|kept| kept.is("TSTypeQuery"))
         }
         "TSIndexedAccessType" => {
-            let list = node.node("objectType").map(unparenthesized_type).filter(|list| list.is("TSTypeQuery"));
-            list.and_then(|list| list.node("exprName")).is_some_and(|name| is_const_value(module, name))
+            let list = node
+                .node("objectType")
+                .map(unparenthesized_type)
+                .filter(|list| list.is("TSTypeQuery"));
+            list.and_then(|list| list.node("exprName"))
+                .is_some_and(|name| is_const_value(module, name))
         }
         _ => false,
     }
@@ -276,15 +324,24 @@ fn reaches_choice(module: Module, node: Node, steps: Vec<Step>, left: usize) -> 
         return true;
     }
     if steps.is_empty() && node.is("TSUnionType") {
-        return node.nodes("types").into_iter().all(|member| reaches_choice(module, member, Vec::new(), left));
+        return node
+            .nodes("types")
+            .into_iter()
+            .all(|member| reaches_choice(module, member, Vec::new(), left));
     }
     let mut answer = false;
     if is_object_type(node) {
-        let Some((step, rest)) = steps.split_first() else { return false };
-        let known = member_type(module, node, step, &mut |module, stated| answer = reaches_choice(module, stated, rest.to_vec(), left));
+        let Some((step, rest)) = steps.split_first() else {
+            return false;
+        };
+        let known = member_type(module, node, step, &mut |module, stated| {
+            answer = reaches_choice(module, stated, rest.to_vec(), left)
+        });
         return known && answer;
     }
-    next(module, node, steps, &mut |module, node, steps| answer = reaches_choice(module, node, steps, left));
+    next(module, node, steps, &mut |module, node, steps| {
+        answer = reaches_choice(module, node, steps, left)
+    });
     answer
 }
 

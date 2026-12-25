@@ -36,5 +36,8 @@ pub fn package_version(declaration_file: &str, name: &str) -> Option<String> {
     }
     let text = std::fs::read_to_string(folder.join("package.json")).ok()?;
     let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
-    manifest.get("version").and_then(|version| version.as_str()).map(str::to_string)
+    manifest
+        .get("version")
+        .and_then(|version| version.as_str())
+        .map(str::to_string)
 }

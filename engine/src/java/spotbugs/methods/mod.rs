@@ -7,12 +7,12 @@ mod documented;
 mod equals;
 mod hiding;
 mod marked_params;
-mod relaxing;
 pub(crate) mod notify;
+mod relaxing;
 
-use crate::java::helpers::class_body;
 use super::Context;
 use crate::engine::source::{children, named_children};
+use crate::java::helpers::class_body;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
@@ -33,7 +33,10 @@ fn bodies<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 pub(super) fn first_statement(body: Node) -> Option<Node> {
     named_children(body).into_iter().find(|statement| {
         let declared_only = statement.kind() == "local_variable_declaration"
-            && named_children(*statement).iter().filter(|part| part.kind() == "variable_declarator").all(|part| part.child_by_field_name("value").is_none());
+            && named_children(*statement)
+                .iter()
+                .filter(|part| part.kind() == "variable_declarator")
+                .all(|part| part.child_by_field_name("value").is_none());
         !statement.kind().ends_with("comment") && !declared_only
     })
 }
@@ -45,15 +48,24 @@ pub fn methods<'a>(context: &Context<'a>, class: Node<'a>) {
 }
 
 pub fn method_patterns<'a>(context: &Context<'a>, class: Node<'a>) {
-    if !context.wants(&[booleans::PATTERN, booleans::OPTIONAL, equals::PATTERN, marked_params::PATTERN]) {
+    if !context.wants(&[
+        booleans::PATTERN,
+        booleans::OPTIONAL,
+        equals::PATTERN,
+        marked_params::PATTERN,
+    ]) {
         return;
     }
     let Some(body) = class_body(class) else { return };
-    let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
     let mut found = Vec::new();
     for member in children(body) {
         if member.kind() == "enum_body_declarations" {
-            children(member).into_iter().for_each(|inner| collect(inner, &mut found));
+            children(member)
+                .into_iter()
+                .for_each(|inner| collect(inner, &mut found));
         } else {
             collect(member, &mut found);
         }

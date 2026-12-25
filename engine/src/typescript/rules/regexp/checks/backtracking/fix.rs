@@ -21,7 +21,10 @@ pub struct Trade<'a, 'p> {
 }
 
 fn is_character(kind: Kind) -> bool {
-    matches!(kind, Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass)
+    matches!(
+        kind,
+        Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass
+    )
 }
 
 /// `charToLiteral(set, flags)` throws where the `i` flag is asked for and the class is not closed under case.
@@ -113,7 +116,9 @@ impl Trade<'_, '_> {
         let (pattern, flags) = (self.analysis.pattern, self.analysis.flags);
         let node = self.node(between);
         let elements = [self.element(self.start), self.element(self.end), self.element(between)];
-        let empty = elements.iter().any(|at| is_potentially_zero_length(pattern, *at, flags));
+        let empty = elements
+            .iter()
+            .any(|at| is_potentially_zero_length(pattern, *at, flags));
         if node.max == 0.0 || node.min != 0.0 || empty {
             return false;
         }

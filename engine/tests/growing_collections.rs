@@ -50,8 +50,14 @@ fn a_collection_that_code_fills_or_that_shrinks_is_not_reported() {
 
 fn many_fields() -> String {
     (0..150).fold(String::from("## many fields\n"), |mut text, at| {
-        let _ = writeln!(text, "    private final Map<String, String> M{at} = new HashMap<>(); // reported");
-        let _ = writeln!(text, "    void put{at}(String value) {{ M{at}.put(UUID.randomUUID().toString(), value); }}");
+        let _ = writeln!(
+            text,
+            "    private final Map<String, String> M{at} = new HashMap<>(); // reported"
+        );
+        let _ = writeln!(
+            text,
+            "    void put{at}(String value) {{ M{at}.put(UUID.randomUUID().toString(), value); }}"
+        );
         text
     })
 }
@@ -60,7 +66,10 @@ fn call_chain() -> String {
     let mut text = String::from("## a chain of calls\n    private final Map<String, String> M = new HashMap<>();\n");
     for at in 0..200 {
         let next = at + 1;
-        let _ = writeln!(text, "    private void f{at}(String url) {{ f{next}(url); f{next}(url); }}");
+        let _ = writeln!(
+            text,
+            "    private void f{at}(String url) {{ f{next}(url); f{next}(url); }}"
+        );
     }
     text + "    private void f200(String url) { M.put(url, url); }\n"
 }
@@ -90,6 +99,10 @@ fn many_fields_long_chains_and_doubled_values_take_no_time() {
         let start = Instant::now();
         own_java_rules::check(RULE, HEAD, "speed", &case);
         let name = case.lines().next().unwrap_or_default();
-        assert!(start.elapsed() < Duration::from_secs(5), "{name} took {:?}", start.elapsed());
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "{name} took {:?}",
+            start.elapsed()
+        );
     }
 }

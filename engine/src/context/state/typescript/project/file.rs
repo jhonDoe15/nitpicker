@@ -48,7 +48,12 @@ struct Hit<'v> {
 type Hits<'v> = BTreeMap<usize, Vec<Hit<'v>>>;
 
 fn lower<'a>(file: &'a ParsedFile, whole: bool) -> Lower<'a> {
-    Lower { text: file.text, lines: Some(&file.lines), whole, ..Lower::default() }
+    Lower {
+        text: file.text,
+        lines: Some(&file.lines),
+        whole,
+        ..Lower::default()
+    }
 }
 
 fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mut Read) -> Hits<'v> {
@@ -59,7 +64,9 @@ fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mu
             handed(classes, bindings, node, read);
         }
         destructured(classes, bindings, node, read);
-        let Some(object) = node.node("object").filter(|_| node.is("MemberExpression")) else { continue };
+        let Some(object) = node.node("object").filter(|_| node.is("MemberExpression")) else {
+            continue;
+        };
         let receiver = bindings.of_object(object);
         let Some(name) = member_name(node) else {
             if let (Receiver::This(class) | Receiver::Exact(class) | Receiver::Typed(class), true) =
@@ -69,7 +76,9 @@ fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mu
             }
             continue;
         };
-        let Some(holders) = classes.holders.get(name.as_str()) else { continue };
+        let Some(holders) = classes.holders.get(name.as_str()) else {
+            continue;
+        };
         let (wrote, leaves) = (written(node), probe.escapes(node));
         for &owner in holders {
             match judge(classes, &receiver, owner) {
@@ -94,7 +103,9 @@ fn function_name(function: Node) -> String {
     let own = text(function, "id");
     let bound = holder.and_then(|it| text(it, "key").or_else(|| text(it, "id")));
     let name = own.or(bound).unwrap_or_else(|| "<anonymous>".to_string());
-    let class = function.ancestors().find_map(|it| class_name(it).filter(|_| it.kind().starts_with("Class")));
+    let class = function
+        .ancestors()
+        .find_map(|it| class_name(it).filter(|_| it.kind().starts_with("Class")));
     class.map_or_else(|| name.clone(), |class| format!("{class}.{name}"))
 }
 
@@ -106,7 +117,9 @@ fn external(file: &ParsedFile, path: Option<&str>, classes: &Classes, owner: usi
     let (mut bodies, mut seen) = (Vec::new(), HashSet::new());
     for hit in hits {
         let around = hit.node.ancestors().filter(|it| it.kind().contains("Function"));
-        let Some(function) = around.last().filter(|function| seen.insert(function.index)) else { continue };
+        let Some(function) = around.last().filter(|function| seen.insert(function.index)) else {
+            continue;
+        };
         bodies.push(lower.body(function_name(function), false, function));
         bodies.append(&mut lower.deferred);
     }
@@ -115,7 +128,10 @@ fn external(file: &ParsedFile, path: Option<&str>, classes: &Classes, owner: usi
         body.deferred = true;
         body.file = path.map(str::to_string);
     }
-    let mut touched = Touched { bodies, ..Touched::default() };
+    let mut touched = Touched {
+        bodies,
+        ..Touched::default()
+    };
     for hit in hits {
         let Some(name) = member_name(hit.node) else { continue };
         if lower.escapes(hit.node) {
@@ -140,10 +156,15 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
         match node.kind() {
             "ClassDeclaration" | "ClassExpression" => {
                 let name = class_name(node);
-                let class = name.and_then(|name| classes.named(at, &name)).filter(|id| classes.list[*id].file == at);
+                let class = name
+                    .and_then(|name| classes.named(at, &name))
+                    .filter(|id| classes.list[*id].file == at);
                 let within = |hit: &Hit| hit.node.start() >= node.start() && hit.node.end() <= node.end();
-                let (inside, outside): (Vec<Hit>, Vec<Hit>) =
-                    class.and_then(|id| hits.remove(&id)).unwrap_or_default().into_iter().partition(within);
+                let (inside, outside): (Vec<Hit>, Vec<Hit>) = class
+                    .and_then(|id| hits.remove(&id))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .partition(within);
                 if let Some(id) = class.filter(|_| !outside.is_empty()) {
                     hits.insert(id, outside);
                 }
@@ -162,7 +183,12 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
                         }
                     }
                 }
-                read.owners.push(Own { class, declared, written: assigned, shared });
+                read.owners.push(Own {
+                    class,
+                    declared,
+                    written: assigned,
+                    shared,
+                });
             }
             "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" => {
                 let component = owners::component(lower(file, true), node);

@@ -75,22 +75,35 @@ pub fn of(file: &SourceFile) -> Vec<Declared> {
     let root = file.tree.root_node();
     let _parents = ParentTable::of(root);
     let structs = structs(file, root);
-    let types: Types =
-        structs.iter().map(|item| (owners::name(file, *item), owners::declared_types(file, *item))).collect();
+    let types: Types = structs
+        .iter()
+        .map(|item| (owners::name(file, *item), owners::declared_types(file, *item)))
+        .collect();
     let code = owners::code(file, root);
     let children_outside = !owners::outside_modules(file, root).is_empty();
-    let reach = owners::Reach { kept: &|_| true, children_outside };
+    let reach = owners::Reach {
+        kept: &|_| true,
+        children_outside,
+    };
     structs
         .into_iter()
         .filter_map(|item| {
             let owner = owners::name(file, item);
             let fields = owners::names(file, item).into_iter().map(|(name, _)| name).collect();
-            let target = owners::Target { owner: &owner, fields, types: &types, foreign: false };
+            let target = owners::Target {
+                owner: &owner,
+                fields,
+                types: &types,
+                foreign: false,
+            };
             owners::declared(file, item, &reach, owners::visit(file, target, &code))
         })
         .collect()
 }
 
 fn children(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|child| !child.kind().ends_with("comment")).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|child| !child.kind().ends_with("comment"))
+        .collect()
 }

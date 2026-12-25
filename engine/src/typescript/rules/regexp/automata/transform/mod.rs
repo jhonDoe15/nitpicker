@@ -25,7 +25,10 @@ const MAX_PASSES: usize = 10;
 
 /// `transform(Transformers.simplify(...), expression)`; `Thrown` where a transformer throws.
 pub fn simplify(expression: &mut Expression) -> Result<(), Fail> {
-    let mut ctx = Ctx { max: first_maximum(&expression.alternatives).unwrap_or(0), changed: false };
+    let mut ctx = Ctx {
+        max: first_maximum(&expression.alternatives).unwrap_or(0),
+        changed: false,
+    };
     for _ in 0..MAX_PASSES {
         ctx.changed = false;
         for concat in &mut expression.alternatives {
@@ -47,10 +50,13 @@ pub fn simplify(expression: &mut Expression) -> Result<(), Fail> {
 
 /// `determineMaxCharacter`: the maximum of the first character class met, entering nodes in order.
 fn first_maximum(alternatives: &[Concat]) -> Option<u32> {
-    alternatives.iter().flat_map(|concat| &concat.elements).find_map(|element| match element {
-        Element::Class { chars, .. } => Some(chars.max),
-        other => other.alternatives().and_then(|inner| first_maximum(inner)),
-    })
+    alternatives
+        .iter()
+        .flat_map(|concat| &concat.elements)
+        .find_map(|element| match element {
+            Element::Class { chars, .. } => Some(chars.max),
+            other => other.alternatives().and_then(|inner| first_maximum(inner)),
+        })
 }
 
 fn visit_concat(concat: &mut Concat, ctx: &mut Ctx) -> Result<(), Fail> {
@@ -67,7 +73,9 @@ fn visit_concat(concat: &mut Concat, ctx: &mut Ctx) -> Result<(), Fail> {
 }
 
 fn visit_element(element: &mut Element, ctx: &mut Ctx) -> Result<(), Fail> {
-    let Some(alternatives) = element.alternatives_mut() else { return Ok(()) };
+    let Some(alternatives) = element.alternatives_mut() else {
+        return Ok(());
+    };
     for concat in alternatives.iter_mut() {
         visit_concat(concat, ctx)?;
     }
@@ -77,7 +85,9 @@ fn visit_element(element: &mut Element, ctx: &mut Ctx) -> Result<(), Fail> {
     if assertion {
         assertions::unnecessary_assertion(element, ctx);
     }
-    parent(element, source, ctx, |alternatives, ctx| passes::factor::factor_out(alternatives, source, ctx))?;
+    parent(element, source, ctx, |alternatives, ctx| {
+        passes::factor::factor_out(alternatives, source, ctx)
+    })?;
     if let Element::Quantifier { lazy, .. } = element
         && *lazy
     {

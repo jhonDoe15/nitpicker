@@ -55,12 +55,13 @@ export function properties() {
   expect(config.ids).toContain('a');
   expect(objects.known.ids).toContain('a');
   expect(local.ids).toContain('a');
+  expect(taken).toContain('a');
+  expect(changing.ids).toContain('a');
 }
 
 export function reported(name: string) {
   expect(TEXT).toContain('a');
   expect(inner.NAMES).toContain('a');
-  expect(taken).toContain('a');
   expect(TAKEN).toContain('a');
   expect(FIRST).toContain('a');
   expect(GONE).toContain('a');
@@ -79,6 +80,5 @@ export function reported(name: string) {
   expect(twice.ids).toContain('a');
   expect(getter.ids).toContain('a');
   expect(typed.ids).toContain('a');
-  expect(changing.ids).toContain('a');
   expect(local.text).toContain('a');
 }

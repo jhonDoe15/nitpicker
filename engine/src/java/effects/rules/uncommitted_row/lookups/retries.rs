@@ -23,7 +23,9 @@ pub fn retried(program: &Program, flow: &MethodFlow) -> bool {
         methods.any(|method| annotated(class, method, RETRYABLE).is_some())
     };
     let kinds = std::iter::once(flow.owner_name()).chain(ancestors.order.iter().map(|kind| &**kind));
-    kinds.filter_map(|kind| program.index.library(kind)).any(|header| header.class().is_some_and(declares))
+    kinds
+        .filter_map(|kind| program.index.library(kind))
+        .any(|header| header.class().is_some_and(declares))
 }
 
 /// Whether the call runs the function object it is given until it succeeds.
@@ -39,7 +41,13 @@ pub fn again(
     index: usize,
     asks: &dyn Fn(usize) -> bool,
 ) -> bool {
-    let site = |at: usize| flow.call(at).map(|target| Call { flow: flow.clone(), index: at, target: target.clone() });
+    let site = |at: usize| {
+        flow.call(at).map(|target| Call {
+            flow: flow.clone(),
+            index: at,
+            target: target.clone(),
+        })
+    };
     let pauses = |at: usize| site(at).is_some_and(|call| slow.pauses(&call));
     let round = |at: usize| {
         let loops = program.loops(flow);
@@ -52,7 +60,8 @@ pub fn again(
     let next = reach::after(flow, index, false);
     let sometimes = |at: usize| next[at] && !reach::always(flow, index, at);
     let itself = |at: usize| {
-        flow.call(at).is_some_and(|call| call.name == flow.def().name && call.desc == flow.def().desc)
+        flow.call(at)
+            .is_some_and(|call| call.name == flow.def().name && call.desc == flow.def().desc)
     };
     (0..flow.len()).any(|at| {
         let later = flow.call(at).is_some_and(|call| LATER.contains(&&*call.name));

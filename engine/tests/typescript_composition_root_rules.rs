@@ -3,6 +3,7 @@
 //! laid out under `src/main.ts`, `main/composition-root/`, `feature/` and `resources/`, and compares the findings with what the ESLint-plugin
 //! rules reported for the same files. The expected file comes from
 //! `parity/typescript-lint-expected.mts <list> <out> <the rules>`, with each file's path relative to the fixture directory.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,18 +34,37 @@ fn composition_root_rules_report_what_the_eslint_rules_report() {
     let mut files = Vec::new();
     listed(&fixtures, &mut files);
     files.sort();
-    let lines: Vec<String> = files.iter().map(|file| {
-        let name = file.strip_prefix(&fixtures).expect("inside").to_string_lossy().replace('\\', "/");
-        let setup = name == "setupTests.ts";
-        format!("{}\t{name}\tno-process-access-outside-composition-root.test-setup={setup}", file.display())
-    }).collect();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| {
+            let name = file
+                .strip_prefix(&fixtures)
+                .expect("inside")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let setup = name == "setupTests.ts";
+            format!(
+                "{}\t{name}\tno-process-access-outside-composition-root.test-setup={setup}",
+                file.display()
+            )
+        })
+        .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-composition-roots-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", RULES, "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found = sorted(serde_json::from_slice(&output.stdout).expect("json"));
-    let expected: Vec<Row> = sorted(serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-composition-roots.json")).expect("rows")).expect("json"));
+    let found = sorted(lint_rows::rows(&output.stdout));
+    let expected: Vec<Row> = sorted(
+        serde_json::from_str(
+            &std::fs::read_to_string(root.join("expected").join("typescript-composition-roots.json")).expect("rows"),
+        )
+        .expect("json"),
+    );
     assert!(!expected.is_empty());
     assert_eq!(found, expected);
 }

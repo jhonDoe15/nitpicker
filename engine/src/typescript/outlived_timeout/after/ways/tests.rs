@@ -70,7 +70,9 @@ impl<'w> World<'w> {
             && object.name() == Some(known.name)
         {
             let shown = self.object(known.value).filter(|object| self.is_shown(*object))?;
-            return self.property(shown, name).map_or(Some(Plain::Nothing), |value| self.plain(value));
+            return self
+                .property(shown, name)
+                .map_or(Some(Plain::Nothing), |value| self.plain(value));
         }
         self.plain(at)
     }

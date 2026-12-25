@@ -49,8 +49,18 @@ fn read(root: &Path, (name, text): &(String, String)) -> Result<Read, Value> {
 }
 
 /// A file without any of these declares nothing, passes nothing on and decides nothing.
-const HOLDS: [&str; 10] =
-    ["enum ", "type ", "class ", "interface ", "record ", "switch", "export ", "if (", "if(", " ? "];
+const HOLDS: [&str; 10] = [
+    "enum ",
+    "type ",
+    "class ",
+    "interface ",
+    "record ",
+    "switch",
+    "export ",
+    "if (",
+    "if(",
+    " ? ",
+];
 
 fn declares(text: &str) -> bool {
     text.contains("enum ") || text.contains("type ") || text.contains("sealed ")
@@ -81,7 +91,8 @@ fn all(root: &Path, files: &[(String, String)], hand_backs: &mut Vec<Value>) -> 
 /// A set that both sides declare in a file that the change touches.
 fn touches_a_set(base: &Files, head: &Files) -> bool {
     let old: HashMap<&str, &str> = base.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect();
-    head.iter().any(|(name, text)| old.get(name.as_str()).is_some_and(|old| old != text) && declares(text))
+    head.iter()
+        .any(|(name, text)| old.get(name.as_str()).is_some_and(|old| old != text) && declares(text))
 }
 
 pub fn run(args: &[String]) {

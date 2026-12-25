@@ -13,20 +13,26 @@ pub fn selects(t: T, clause: u32) -> bool {
             statements = t.listed(block, "statements");
         }
     }
-    let [only] = statements[..] else { return !statements.is_empty() };
+    let [only] = statements[..] else {
+        return !statements.is_empty();
+    };
     let kind = t.kind(only);
     if !matches!(kind, K::RETURN_STATEMENT | K::EXPRESSION_STATEMENT) {
         return !matches!(kind, K::THROW_STATEMENT | K::BREAK_STATEMENT);
     }
-    let Some(answer) = expression(t, only).map(|answer| unwrap(t, answer)) else { return true };
+    let Some(answer) = expression(t, only).map(|answer| unwrap(t, answer)) else {
+        return true;
+    };
     let asks = kind == K::RETURN_STATEMENT && matches!(t.kind(answer), K::TRUE_KEYWORD | K::FALSE_KEYWORD);
     !asks && !never_comes_here(t, answer)
 }
 
 fn never_comes_here(t: T, answer: u32) -> bool {
     t.kind(answer) == K::CALL_EXPRESSION
-        && expression(t, answer).filter(|callee| t.kind(*callee) == K::IDENTIFIER).is_some_and(|callee| {
-            let name = own_text(t, callee).to_lowercase();
-            NEVER_HERE.iter().any(|part| name.contains(part))
-        })
+        && expression(t, answer)
+            .filter(|callee| t.kind(*callee) == K::IDENTIFIER)
+            .is_some_and(|callee| {
+                let name = own_text(t, callee).to_lowercase();
+                NEVER_HERE.iter().any(|part| name.contains(part))
+            })
 }

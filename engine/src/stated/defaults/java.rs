@@ -42,11 +42,21 @@ fn push(stated: &mut Stated, found: &Found, key: &str, value: &str) {
     let start = found.node.start_position();
     let (key, value) = (key.to_string(), value.to_string());
     let (namespace, conditional) = (found.namespace, found.conditional);
-    stated.defaults.push(Fallback { namespace, key, value, conditional, line: start.row + 1, column: start.column + 1 });
+    stated.defaults.push(Fallback {
+        namespace,
+        key,
+        value,
+        conditional,
+        line: start.row + 1,
+        column: start.column + 1,
+    });
 }
 
 fn is_key(written: &str) -> bool {
-    !written.is_empty() && written.chars().all(|it| it.is_ascii_alphanumeric() || "._-[]".contains(it))
+    !written.is_empty()
+        && written
+            .chars()
+            .all(|it| it.is_ascii_alphanumeric() || "._-[]".contains(it))
 }
 
 fn placeholders(written: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -58,7 +68,10 @@ fn placeholders(written: &str) -> impl Iterator<Item = (&str, &str)> {
 }
 
 fn annotation_name<'f>(file: &'f SourceFile, node: Node) -> &'f str {
-    let name = node.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    let name = node
+        .child_by_field_name("name")
+        .map(|name| file.text_of(name))
+        .unwrap_or_default();
     name.rsplit('.').next().unwrap_or(name)
 }
 
@@ -66,8 +79,14 @@ fn value_annotation(file: &SourceFile, node: Node, conditional: bool, stated: &m
     if annotation_name(file, node) != "Value" {
         return;
     }
-    let Some(given) = node.child_by_field_name("arguments") else { return };
-    let found = Found { node, namespace: Namespace::Property, conditional };
+    let Some(given) = node.child_by_field_name("arguments") else {
+        return;
+    };
+    let found = Found {
+        node,
+        namespace: Namespace::Property,
+        conditional,
+    };
     for argument in named_children(given) {
         let argument = argument.child_by_field_name("value").unwrap_or(argument);
         for (key, value) in string(file, argument).into_iter().flat_map(placeholders) {
@@ -91,27 +110,57 @@ fn namespace(file: &SourceFile, call: Node, environments: &HashSet<&str>) -> Opt
 }
 
 fn call(file: &SourceFile, node: Node, environments: &HashSet<&str>, conditional: bool, stated: &mut Stated) {
-    let Some(namespace) = namespace(file, node, environments) else { return };
-    let given = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    let (Some(first), Some(last)) = (given.first(), given.last()) else { return };
+    let Some(namespace) = namespace(file, node, environments) else {
+        return;
+    };
+    let given = node
+        .child_by_field_name("arguments")
+        .map(named_children)
+        .unwrap_or_default();
+    let (Some(first), Some(last)) = (given.first(), given.last()) else {
+        return;
+    };
     let typed = given.len() == 3 && given[1].kind() == "class_literal";
     if given.len() != 2 && !typed {
         return;
     }
     if let (Some(key), Some(value)) = (string(file, *first), literal(file, *last)) {
-        push(stated, &Found { node, namespace, conditional }, key, value);
+        push(
+            stated,
+            &Found {
+                node,
+                namespace,
+                conditional,
+            },
+            key,
+            value,
+        );
     }
 }
 
 fn spring_types<'f>(file: &'f SourceFile) -> HashSet<String> {
-    let imports = named_children(file.tree.root_node()).into_iter().filter(|node| node.kind() == "import_declaration");
-    let mut types: HashSet<String> = ENVIRONMENTS.iter().map(|name| format!("{SPRING_PACKAGE}{name}")).collect();
+    let imports = named_children(file.tree.root_node())
+        .into_iter()
+        .filter(|node| node.kind() == "import_declaration");
+    let mut types: HashSet<String> = ENVIRONMENTS
+        .iter()
+        .map(|name| format!("{SPRING_PACKAGE}{name}"))
+        .collect();
     for import in imports {
         let text = file.text_of(import).trim_end_matches(';');
-        let Some(imported) = text.split_whitespace().last().and_then(|name| name.strip_prefix(SPRING_PACKAGE)) else {
+        let Some(imported) = text
+            .split_whitespace()
+            .last()
+            .and_then(|name| name.strip_prefix(SPRING_PACKAGE))
+        else {
             continue;
         };
-        types.extend(ENVIRONMENTS.iter().filter(|name| imported == "*" || imported == **name).map(|it| it.to_string()));
+        types.extend(
+            ENVIRONMENTS
+                .iter()
+                .filter(|name| imported == "*" || imported == **name)
+                .map(|it| it.to_string()),
+        );
     }
     types
 }
@@ -122,10 +171,20 @@ fn environment_names<'f>(file: &'f SourceFile) -> HashSet<&'f str> {
     let mut pending = vec![file.tree.root_node()];
     while let Some(node) = pending.pop() {
         if let Some(declared) = node.child_by_field_name("type") {
-            let names = if types.contains(file.text_of(declared)) { &mut spring } else { &mut other };
-            let declarators = named_children(node).into_iter().filter(|it| it.kind() == "variable_declarator");
+            let names = if types.contains(file.text_of(declared)) {
+                &mut spring
+            } else {
+                &mut other
+            };
+            let declarators = named_children(node)
+                .into_iter()
+                .filter(|it| it.kind() == "variable_declarator");
             let named = declarators.chain([node]).filter(|it| it.kind() != "method_declaration");
-            names.extend(named.filter_map(|it| it.child_by_field_name("name")).map(|name| file.text_of(name)));
+            names.extend(
+                named
+                    .filter_map(|it| it.child_by_field_name("name"))
+                    .map(|name| file.text_of(name)),
+            );
         }
         pending.extend(named_children(node));
     }
@@ -144,8 +203,12 @@ fn outside_production(path: &str) -> bool {
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
     let folders: Vec<&str> = folders.split('/').collect();
     let source = folders.iter().position(|folder| *folder == "src");
-    let other_set = source.and_then(|at| folders.get(at + 1)).is_some_and(|set| *set != "main");
-    let example = folders[..source.unwrap_or(folders.len())].iter().any(|folder| EXAMPLE_FOLDERS.contains(folder));
+    let other_set = source
+        .and_then(|at| folders.get(at + 1))
+        .is_some_and(|set| *set != "main");
+    let example = folders[..source.unwrap_or(folders.len())]
+        .iter()
+        .any(|folder| EXAMPLE_FOLDERS.contains(folder));
     other_set || example || name.ends_with("ITCase.java")
 }
 

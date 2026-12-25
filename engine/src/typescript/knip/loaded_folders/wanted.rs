@@ -25,7 +25,9 @@ fn called(file: &Path) -> Option<String> {
     if stem != "index" {
         return Some(stem);
     }
-    file.parent()?.file_name().map(|name| name.to_string_lossy().into_owned())
+    file.parent()?
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
 }
 
 /// The names of the functions, and those that other modules export them under. `each` reads the files whose text a
@@ -114,14 +116,25 @@ fn respelled(specifiers: &[ExportSpecifier], names: &Words, is_module: bool) -> 
     let is_wanted = |each: &&ExportSpecifier| {
         names.contains(each.local.name().as_str()) || is_module && each.local.name() == DEFAULT
     };
-    specifiers.iter().filter(is_wanted).map(|each| each.exported.name().to_string()).collect()
+    specifiers
+        .iter()
+        .filter(is_wanted)
+        .map(|each| each.exported.name().to_string())
+        .collect()
 }
 
 fn declared(declaration: &Declaration, names: &Words) -> Vec<String> {
-    let Declaration::VariableDeclaration(variables) = declaration else { return Vec::new() };
+    let Declaration::VariableDeclaration(variables) = declaration else {
+        return Vec::new();
+    };
     let is_wanted = |init: &Option<Expression>| init.as_ref().is_some_and(|value| stands_for(value, names));
-    let named = variables.declarations.iter().filter(|declarator| is_wanted(&declarator.init));
-    named.filter_map(|declarator| Some(declarator.id.get_binding_identifier()?.name.to_string())).collect()
+    let named = variables
+        .declarations
+        .iter()
+        .filter(|declarator| is_wanted(&declarator.init));
+    named
+        .filter_map(|declarator| Some(declarator.id.get_binding_identifier()?.name.to_string()))
+        .collect()
 }
 
 /// The names of `exports.name = value` and `module.exports = { name: value }`; `default` for the whole value.
@@ -152,7 +165,10 @@ pub fn exported(module: &Module, words: &Words) -> Words {
         }
         Statement::ExportDeclaration(export) => declared(&export.declaration, &names),
         Statement::ExportDefaultDeclaration(export) => {
-            let value = export.declaration.as_expression().filter(|value| stands_for(value, &names));
+            let value = export
+                .declaration
+                .as_expression()
+                .filter(|value| stands_for(value, &names));
             value.map(|_| DEFAULT.to_string()).into_iter().collect()
         }
         other => assigned(other, &names),

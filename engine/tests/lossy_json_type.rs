@@ -12,18 +12,48 @@ fn found(case: &str, body: &str) -> Vec<String> {
 #[test]
 fn a_date_in_the_type_of_a_response_is_reported() {
     let bodies = [
-        ("cast", "export const load = async () => (await (await fetch('/e')).json()) as Event;"),
-        ("variable", "export const load = async (r: Response) => { const e: Event = await r.json(); return e; };"),
-        ("returned", "export async function load(r: Response): Promise<Event> { return r.json(); }"),
-        ("arrow", "export const load = async (r: Response): Promise<Event[]> => r.json();"),
-        ("named", "export const load = async (r: Response) => { const d = await r.json(); return d as Event; };"),
-        ("parsed", "export const load = (text: string) => JSON.parse(text) as Event;"),
-        ("copied", "export const copy = (event: Event) => JSON.parse(JSON.stringify(event)) as Event;"),
-        ("stored", "export const load = (): Event | null => JSON.parse(localStorage.getItem('e') ?? 'null');"),
+        (
+            "cast",
+            "export const load = async () => (await (await fetch('/e')).json()) as Event;",
+        ),
+        (
+            "variable",
+            "export const load = async (r: Response) => { const e: Event = await r.json(); return e; };",
+        ),
+        (
+            "returned",
+            "export async function load(r: Response): Promise<Event> { return r.json(); }",
+        ),
+        (
+            "arrow",
+            "export const load = async (r: Response): Promise<Event[]> => r.json();",
+        ),
+        (
+            "named",
+            "export const load = async (r: Response) => { const d = await r.json(); return d as Event; };",
+        ),
+        (
+            "parsed",
+            "export const load = (text: string) => JSON.parse(text) as Event;",
+        ),
+        (
+            "copied",
+            "export const copy = (event: Event) => JSON.parse(JSON.stringify(event)) as Event;",
+        ),
+        (
+            "stored",
+            "export const load = (): Event | null => JSON.parse(localStorage.getItem('e') ?? 'null');",
+        ),
     ];
     for (case, body) in bodies {
-        let [row] = found(case, body).try_into().unwrap_or_else(|rows| panic!("{case}: {rows:?}"));
-        assert_eq!(row.replace("[]", "").replace(" | null", ""), "load.ts:2 Event Date at Set tags", "{case}");
+        let [row] = found(case, body)
+            .try_into()
+            .unwrap_or_else(|rows| panic!("{case}: {rows:?}"));
+        assert_eq!(
+            row.replace("[]", "").replace(" | null", ""),
+            "load.ts:2 Event Date at Set tags",
+            "{case}"
+        );
     }
 }
 
@@ -32,18 +62,33 @@ fn a_type_is_followed_through_names_and_members() {
     let body = "type Page = { items: Event[] } & { next: Partial<Row> }; interface Row extends Base { n: number }
 interface Base { made: Date }
 export const load = async (r: Response) => (await r.json()) as Page;";
-    assert_eq!(found("followed", body), ["load.ts:4 Page Date items.at next.made Set items.tags"]);
+    assert_eq!(
+        found("followed", body),
+        ["load.ts:4 Page Date items.at next.made Set items.tags"]
+    );
 }
 
 #[test]
 fn what_json_can_hold_is_fine() {
     let bodies = [
-        ("text", "export const load = (t: string) => JSON.parse(t) as { at: string; n: number };"),
-        ("either", "export const load = (t: string) => JSON.parse(t) as { at: string | Date };"),
+        (
+            "text",
+            "export const load = (t: string) => JSON.parse(t) as { at: string; n: number };",
+        ),
+        (
+            "either",
+            "export const load = (t: string) => JSON.parse(t) as { at: string | Date };",
+        ),
         ("unknown", "export const load = (t: string): unknown => JSON.parse(t);"),
-        ("own", "interface Date { year: number }\nexport const load = (t: string) => JSON.parse(t) as { at: Date };"),
+        (
+            "own",
+            "interface Date { year: number }\nexport const load = (t: string) => JSON.parse(t) as { at: Date };",
+        ),
         ("other", "export const load = (e: unknown) => e as Event;"),
-        ("argument", "export const load = (r: { json(a: string): Event }) => r.json('x') as Event;"),
+        (
+            "argument",
+            "export const load = (r: { json(a: string): Event }) => r.json('x') as Event;",
+        ),
     ];
     for (case, body) in bodies {
         assert!(found(case, body).is_empty(), "{case}");
@@ -54,10 +99,19 @@ fn what_json_can_hold_is_fine() {
 fn a_value_that_is_converted_is_fine() {
     let load = "export const load = (text: string) => { const raw = JSON.parse(text) as Event;";
     let bodies = [
-        ("built", format!("{load} return {{ ...raw, at: new Date(raw.at), tags: new Set(raw.tags) }}; }};")),
-        ("assigned", format!("{load} raw.at = new Date(raw.at); raw.tags = new Set(raw.tags); return raw; }};")),
+        (
+            "built",
+            format!("{load} return {{ ...raw, at: new Date(raw.at), tags: new Set(raw.tags) }}; }};"),
+        ),
+        (
+            "assigned",
+            format!("{load} raw.at = new Date(raw.at); raw.tags = new Set(raw.tags); return raw; }};"),
+        ),
         ("helper", format!("{load} return reviveEvent(raw); }};")),
-        ("reviver", "export const load = (text: string) => JSON.parse(text, revive) as Event;".to_string()),
+        (
+            "reviver",
+            "export const load = (text: string) => JSON.parse(text, revive) as Event;".to_string(),
+        ),
         (
             "library",
             "import superjson from 'superjson';\nexport const load = (t: string) => JSON.parse(t) as Event;".into(),
@@ -72,12 +126,22 @@ fn a_value_that_is_converted_is_fine() {
 
 #[test]
 fn types_that_json_cannot_hold_are_reported() {
-    assert_cases("lossy-json-type", "f.ts", "", include_str!("project_check/cases/lossy-reported.txt"));
+    assert_cases(
+        "lossy-json-type",
+        "f.ts",
+        "",
+        include_str!("project_check/cases/lossy-reported.txt"),
+    );
 }
 
 #[test]
 fn types_and_values_that_hold_are_fine() {
-    assert_cases("lossy-json-type", "f.ts", "", include_str!("project_check/cases/lossy-fine.txt"));
+    assert_cases(
+        "lossy-json-type",
+        "f.ts",
+        "",
+        include_str!("project_check/cases/lossy-fine.txt"),
+    );
 }
 
 #[test]

@@ -3,12 +3,8 @@ use std::process::Command;
 
 fn reported_lines(rule: &str, file: &str) -> Vec<u64> {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let out = std::env::temp_dir().join(format!(
-        "nitpicker-value-fp-{rule}-{}.json",
-        std::process::id()
-    ));
+    let out = std::env::temp_dir().join(format!("nitpicker-value-fp-{rule}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(tests.join("fixtures/own-rule-fp/java-values"))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
@@ -48,11 +44,7 @@ fn marked_lines(file: &str, marker: &str) -> Vec<u64> {
 }
 
 fn assert_reports_marked(rule: &str, file: &str, marker: &str) {
-    assert_eq!(
-        reported_lines(rule, file),
-        marked_lines(file, marker),
-        "{rule}"
-    );
+    assert_eq!(reported_lines(rule, file), marked_lines(file, marker), "{rule}");
 }
 
 #[test]

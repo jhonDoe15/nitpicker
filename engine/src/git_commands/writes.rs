@@ -1,40 +1,145 @@
 //! Which git commands change a repository. A `None` operand is one the file does not spell out.
 
 const ALWAYS: [&str; 25] = [
-    "add", "am", "apply", "checkout", "checkout-index", "cherry-pick", "clean", "commit", "commit-tree", "fetch", "gc",
-    "init", "merge", "mv", "pull", "push", "read-tree", "rebase", "reset", "restore", "revert", "rm", "switch",
-    "update-index", "update-ref",
+    "add",
+    "am",
+    "apply",
+    "checkout",
+    "checkout-index",
+    "cherry-pick",
+    "clean",
+    "commit",
+    "commit-tree",
+    "fetch",
+    "gc",
+    "init",
+    "merge",
+    "mv",
+    "pull",
+    "push",
+    "read-tree",
+    "rebase",
+    "reset",
+    "restore",
+    "revert",
+    "rm",
+    "switch",
+    "update-index",
+    "update-ref",
 ];
 /// Commands that write the index or the files it lists.
 const INDEX: [&str; 18] = [
-    "add", "am", "apply", "checkout", "checkout-index", "cherry-pick", "commit", "merge", "mv", "pull", "read-tree",
-    "rebase", "reset", "restore", "revert", "rm", "switch", "update-index",
+    "add",
+    "am",
+    "apply",
+    "checkout",
+    "checkout-index",
+    "cherry-pick",
+    "commit",
+    "merge",
+    "mv",
+    "pull",
+    "read-tree",
+    "rebase",
+    "reset",
+    "restore",
+    "revert",
+    "rm",
+    "switch",
+    "update-index",
 ];
 const DRY_RUN_SHORT: [&str; 5] = ["add", "clean", "mv", "push", "rm"];
 const APPLY_CHECKS: [&str; 4] = ["--check", "--numstat", "--stat", "--summary"];
 
-const CONFIG_EDITS: [&str; 7] =
-    ["--add", "--remove-section", "--rename-section", "--replace-all", "--unset", "--unset-all", "unset"];
+const CONFIG_EDITS: [&str; 7] = [
+    "--add",
+    "--remove-section",
+    "--rename-section",
+    "--replace-all",
+    "--unset",
+    "--unset-all",
+    "unset",
+];
 const CONFIG_READS: [&str; 9] = [
-    "--get", "--get-all", "--get-color", "--get-colorbool", "--get-regexp", "--get-urlmatch", "--list", "-l",
+    "--get",
+    "--get-all",
+    "--get-color",
+    "--get-colorbool",
+    "--get-regexp",
+    "--get-urlmatch",
+    "--list",
+    "-l",
     "--show-origin",
 ];
 const CONFIG_ELSEWHERE: [&str; 4] = ["--file", "--global", "--system", "-f"];
 const CONFIG_VALUED: [&str; 3] = ["--blob", "--default", "--type"];
 
-const BRANCH_EDITS: [&str; 10] =
-    ["--copy", "--delete", "--move", "--unset-upstream", "-C", "-D", "-M", "-c", "-d", "-m"];
+const BRANCH_EDITS: [&str; 10] = [
+    "--copy",
+    "--delete",
+    "--move",
+    "--unset-upstream",
+    "-C",
+    "-D",
+    "-M",
+    "-c",
+    "-d",
+    "-m",
+];
 const BRANCH_LISTINGS: [&str; 16] = [
-    "--all", "--contains", "--format", "--list", "--merged", "--no-contains", "--no-merged", "--points-at",
-    "--remotes", "--show-current", "--sort", "-a", "-l", "-r", "-v", "-vv",
+    "--all",
+    "--contains",
+    "--format",
+    "--list",
+    "--merged",
+    "--no-contains",
+    "--no-merged",
+    "--points-at",
+    "--remotes",
+    "--show-current",
+    "--sort",
+    "-a",
+    "-l",
+    "-r",
+    "-v",
+    "-vv",
 ];
-const TAG_EDITS: [&str; 9] = ["--annotate", "--delete", "--force", "--sign", "-a", "-d", "-f", "-m", "-s"];
+const TAG_EDITS: [&str; 9] = [
+    "--annotate",
+    "--delete",
+    "--force",
+    "--sign",
+    "-a",
+    "-d",
+    "-f",
+    "-m",
+    "-s",
+];
 const TAG_LISTINGS: [&str; 12] = [
-    "--contains", "--format", "--list", "--merged", "--no-contains", "--no-merged", "--points-at", "--sort",
-    "--verify", "-l", "-n", "-v",
+    "--contains",
+    "--format",
+    "--list",
+    "--merged",
+    "--no-contains",
+    "--no-merged",
+    "--points-at",
+    "--sort",
+    "--verify",
+    "-l",
+    "-n",
+    "-v",
 ];
-const REMOTE_EDITS: [&str; 9] =
-    ["add", "prune", "remove", "rename", "rm", "set-branches", "set-head", "set-url", "update"];
+const REMOTE_EDITS: [&str; 9] = [
+    "add",
+    "prune",
+    "remove",
+    "rename",
+    "rm",
+    "set-branches",
+    "set-head",
+    "set-url",
+    "update",
+];
 
 fn flag(argument: &str) -> &str {
     let name = argument.split('=').next().unwrap_or(argument);
@@ -43,7 +148,9 @@ fn flag(argument: &str) -> &str {
 
 /// Whether short options hold `-n`, alone or as in `-dn`.
 fn short_dry_run(argument: &str) -> bool {
-    let letters = argument.strip_prefix('-').filter(|letters| letters.chars().all(char::is_alphabetic));
+    let letters = argument
+        .strip_prefix('-')
+        .filter(|letters| letters.chars().all(char::is_alphabetic));
     letters.is_some_and(|letters| letters.contains('n'))
 }
 

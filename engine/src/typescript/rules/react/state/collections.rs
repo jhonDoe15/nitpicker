@@ -1,11 +1,21 @@
 //! `rules/react/state/state-collections.mts`: which in-place methods a state value or a reducer's state parameter
 //! has, from its type annotation or its initial value.
+use crate::typescript::rules::support::nodes::{unparenthesized_type, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::{unparenthesized_type, unwrap};
 
 const ASSERTIONS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
-const ARRAY: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
+const ARRAY: &[&str] = &[
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+];
 const SET: &[&str] = &["add", "delete", "clear"];
 const MAP: &[&str] = &["set", "delete", "clear"];
 
@@ -28,8 +38,12 @@ fn single_member(node: Node) -> Option<Node> {
     if !node.is("TSUnionType") {
         return None;
     }
-    let members: Vec<Node> =
-        node.nodes("types").into_iter().map(unparenthesized_type).filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword")).collect();
+    let members: Vec<Node> = node
+        .nodes("types")
+        .into_iter()
+        .map(unparenthesized_type)
+        .filter(|member| !matches!(member.kind(), "TSNullKeyword" | "TSUndefinedKeyword"))
+        .collect();
     (members.len() == 1).then(|| members[0])
 }
 
@@ -46,7 +60,9 @@ fn kind_of_type<'s>(scopes: &Scopes<'_, 's>, annotation: Option<Node<'s>>) -> Op
 }
 
 fn expression_body(node: Node) -> Option<Node> {
-    let body = node.node("body").filter(|body| node.is("ArrowFunctionExpression") && !body.is("BlockStatement"))?;
+    let body = node
+        .node("body")
+        .filter(|body| node.is("ArrowFunctionExpression") && !body.is("BlockStatement"))?;
     Some(unwrap(body, &ASSERTIONS))
 }
 
@@ -64,13 +80,19 @@ fn kind_of_value<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> Option
 
 /// `stateMutators`: from `useState<Type>(...)` first, else from the initial value.
 pub fn state_mutators<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Mutators {
-    let annotation = call.node("typeArguments").and_then(|arguments| arguments.list("params").first().copied().flatten());
+    let annotation = call
+        .node("typeArguments")
+        .and_then(|arguments| arguments.list("params").first().copied().flatten());
     let value = call.list("arguments").first().copied().flatten();
-    kind_of_type(scopes, annotation).or_else(|| kind_of_value(scopes, value)).unwrap_or(&[])
+    kind_of_type(scopes, annotation)
+        .or_else(|| kind_of_value(scopes, value))
+        .unwrap_or(&[])
 }
 
 /// `parameterMutators`.
 pub fn parameter_mutators<'s>(scopes: &Scopes<'_, 's>, parameter: Node<'s>) -> Mutators {
-    let annotation = parameter.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"));
+    let annotation = parameter
+        .node("typeAnnotation")
+        .and_then(|annotation| annotation.node("typeAnnotation"));
     kind_of_type(scopes, annotation).unwrap_or(&[])
 }

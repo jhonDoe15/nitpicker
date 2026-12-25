@@ -30,11 +30,7 @@ fn side(root: &Path, files: &[(&str, String)]) -> PathBuf {
     let list = root.join("files.txt");
     std::fs::write(
         &list,
-        files
-            .iter()
-            .map(|(file, _)| *file)
-            .collect::<Vec<_>>()
-            .join("\n"),
+        files.iter().map(|(file, _)| *file).collect::<Vec<_>>().join("\n"),
     )
     .expect("list");
     list
@@ -51,10 +47,7 @@ fn reported(types: &str, judged: &str) -> Vec<u64> {
     let (base, head) = (root.join("base"), root.join("head"));
     let old = side(
         &base,
-        &[
-            (types, without_added(&fixture(types))),
-            (judged, fixture(judged)),
-        ],
+        &[(types, without_added(&fixture(types))), (judged, fixture(judged))],
     );
     let new = side(&head, &[(types, fixture(types)), (judged, fixture(judged))]);
     let out = root.join("out.json");
@@ -73,8 +66,7 @@ fn reported(types: &str, judged: &str) -> Vec<u64> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: Value =
-        serde_json::from_str(&std::fs::read_to_string(&out).expect("output")).expect("json");
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("output")).expect("json");
     let _ = std::fs::remove_dir_all(&root);
     let mut lines: Vec<u64> = report["findings"]
         .as_array()

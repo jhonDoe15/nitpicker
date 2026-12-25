@@ -7,14 +7,42 @@ use crate::wording::verbs::Act;
 
 const CHANGING: &[&str] = &["update", "delete", "replace", "merge", "truncate", "drop", "alter"];
 const AROUND: &[&str] = &[
-    "begin", "commit", "acquire", "transaction", "connection", "conn", "connect", "lock", "prepare", "prepare_cached",
-    "map_err", "context", "with_context", "ok_or", "ok_or_else", "interact", "run", "call", "spawn_blocking",
-    "to_string", "to_value", "to_vec", "try_into", "try_from",
+    "begin",
+    "commit",
+    "acquire",
+    "transaction",
+    "connection",
+    "conn",
+    "connect",
+    "lock",
+    "prepare",
+    "prepare_cached",
+    "map_err",
+    "context",
+    "with_context",
+    "ok_or",
+    "ok_or_else",
+    "interact",
+    "run",
+    "call",
+    "spawn_blocking",
+    "to_string",
+    "to_value",
+    "to_vec",
+    "try_into",
+    "try_from",
 ];
 
 fn changes_a_row(literal: &str) -> bool {
-    let text = literal.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase().replace('"', "");
-    let text = text.trim_start_matches(['r', '#', '\\', '(', ' ']).replace("conflict(", "conflict (");
+    let text = literal
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
+        .replace('"', "");
+    let text = text
+        .trim_start_matches(['r', '#', '\\', '(', ' '])
+        .replace("conflict(", "conflict (");
     let text = text.replace("on conflict (id) do update set", "");
     let mut words = text.split(|letter: char| !letter.is_alphanumeric() && letter != '_');
     let first = words.clone().find(|word| !word.is_empty()).unwrap_or_default();
@@ -27,7 +55,8 @@ fn is_waited_for(view: &View, call: u32) -> bool {
         "await_expression" | "try_expression" => true,
         "field_expression" => {
             let next = view.parent(outer).filter(|next| receiver(view, *next) == Some(call));
-            next.and_then(|next| callee(view, next)).is_some_and(|name| name == "unwrap" || name == "expect")
+            next.and_then(|next| callee(view, next))
+                .is_some_and(|name| name == "unwrap" || name == "expect")
         }
         _ => false,
     })
@@ -46,7 +75,10 @@ fn may_change_a_row(view: &View, call: u32) -> bool {
     if AROUND.contains(&name) || act == Some(Act::Read) || name.starts_with(char::is_uppercase) {
         return false;
     }
-    let is_built = chain(view, call).into_iter().skip(1).any(|link| store_of(view, link).is_some());
+    let is_built = chain(view, call)
+        .into_iter()
+        .skip(1)
+        .any(|link| store_of(view, link).is_some());
     let is_change = act.is_some_and(|act| act != Act::Make);
     let on_the_store = || arguments(view, call).iter().any(|given| connection(view, *given));
     !is_built && (is_change || is_waited_for(view, call) || on_the_store())

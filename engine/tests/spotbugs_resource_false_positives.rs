@@ -5,20 +5,24 @@ use std::process::Command;
 fn findings(source: &str, flags: &[&str]) -> Vec<(String, u64, u64)> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-resource-false-positives-{run}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-resource-false-positives-{run}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
     std::fs::write(dir.join("T.java"), source).expect("write");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
         .args(flags)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -26,14 +30,22 @@ fn findings(source: &str, flags: &[&str]) -> Vec<(String, u64, u64)> {
         .iter()
         .map(|finding| {
             let rule = finding["rule"].as_str().unwrap_or_default().to_string();
-            (rule, finding["line"].as_u64().expect("line"), finding["priority"].as_u64().unwrap_or(0))
+            (
+                rule,
+                finding["line"].as_u64().expect("line"),
+                finding["data"]["priority"].as_u64().unwrap_or(0),
+            )
         })
         .collect()
 }
 
 /// The lines a rule is reported on, in order.
 fn lines(rule: &str, source: &str, flags: &[&str]) -> Vec<u64> {
-    let mut found: Vec<u64> = findings(source, flags).into_iter().filter(|(name, ..)| name == rule).map(|(_, line, _)| line).collect();
+    let mut found: Vec<u64> = findings(source, flags)
+        .into_iter()
+        .filter(|(name, ..)| name == rule)
+        .map(|(_, line, _)| line)
+        .collect();
     found.sort_unstable();
     found
 }
@@ -125,7 +137,10 @@ class T {
 
 #[test]
 fn a_newline_written_to_a_file_is_not_reported() {
-    assert_eq!(lines("VA_FORMAT_STRING_USES_NEWLINE", NEWLINES, &[]), [8, 9, 10, 11, 12]);
+    assert_eq!(
+        lines("VA_FORMAT_STRING_USES_NEWLINE", NEWLINES, &[]),
+        [8, 9, 10, 11, 12]
+    );
 }
 
 const PATTERNS: &str = "package e;
@@ -327,7 +342,10 @@ fn a_parameter_a_caller_may_hand_null_to_is_still_reported() {
 fn a_null_test_of_a_parameter_no_caller_hands_null_to_is_not_reported() {
     let some = lines("NP_NULL_ON_SOME_PATH", GIVEN, &[]);
     let exact = lines("NP_NULL_ON_SOME_PATH", GIVEN, &["--spotbugs-exact"]);
-    assert_eq!((some, exact), (vec![35, 39, 43, 47, 51, 55], vec![23, 31, 35, 39, 43, 47, 51, 55, 59]));
+    assert_eq!(
+        (some, exact),
+        (vec![35, 39, 43, 47, 51, 55], vec![23, 31, 35, 39, 43, 47, 51, 55, 59])
+    );
     assert_eq!(lines("NP_NULL_PARAM_DEREF", GIVEN, &[]), [0; 0]);
     assert_eq!(lines("NP_NULL_PARAM_DEREF", GIVEN, &["--spotbugs-exact"]), [27]);
 }
@@ -384,10 +402,26 @@ class T {
 
 #[test]
 fn a_documented_tri_state_boolean_is_reported_at_low_priority() {
-    let mut found: Vec<(u64, u64)> =
-        findings(BOOLEANS, &[]).into_iter().filter(|(rule, ..)| rule == "NP_BOOLEAN_RETURN_NULL").map(|(_, line, priority)| (line, priority)).collect();
+    let mut found: Vec<(u64, u64)> = findings(BOOLEANS, &[])
+        .into_iter()
+        .filter(|(rule, ..)| rule == "NP_BOOLEAN_RETURN_NULL")
+        .map(|(_, line, priority)| (line, priority))
+        .collect();
     found.sort_unstable();
-    assert_eq!(found, [(4, 3), (5, 3), (7, 2), (9, 2), (10, 2), (12, 2), (14, 2), (16, 2), (18, 2)]);
+    assert_eq!(
+        found,
+        [
+            (4, 3),
+            (5, 3),
+            (7, 2),
+            (9, 2),
+            (10, 2),
+            (12, 2),
+            (14, 2),
+            (16, 2),
+            (18, 2)
+        ]
+    );
 }
 
 const HELPERS: &str = "package e;
@@ -456,5 +490,8 @@ class T {
 #[test]
 fn a_statement_closed_through_a_helper_is_not_reported() {
     assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &[]), vec![21, 30, 39, 48]);
-    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &["--spotbugs-exact"]), vec![11, 21, 30, 39, 48]);
+    assert_eq!(
+        lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &["--spotbugs-exact"]),
+        vec![11, 21, 30, 39, 48]
+    );
 }

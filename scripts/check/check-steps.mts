@@ -1,3 +1,5 @@
+import { ENGINE_WARNINGS_CHECK } from './engine-warnings.mts';
+
 export const TEST_RESULTS = 'reports/test-results';
 
 export function recordedResults(directory: string): string[] {
@@ -23,6 +25,7 @@ export function checkSteps(
 ): CheckStep[] {
   const whole = testArguments.length === 0;
   return [
+    ...(whole ? [{ name: 'engine-warnings', args: ENGINE_WARNINGS_CHECK, environment }] : []),
     {
       name: 'tests',
       args: [

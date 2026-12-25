@@ -9,14 +9,15 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
     std::fs::create_dir_all(dir.join("p")).expect("create temp dir");
     std::fs::write(dir.join("p/Case.java"), source).expect("write java file");
     let out = dir.with_extension("json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
@@ -24,7 +25,13 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == "FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string(), finding["priority"].as_u64().expect("priority")))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+                finding["data"]["priority"].as_u64().expect("priority"),
+            )
+        })
         .collect()
 }
 
@@ -41,6 +48,12 @@ class Case implements java.util.Comparator<double[]> {
     boolean plain(double a, double b) { return a < b; }
 }
 "#;
-    let expected: BTreeSet<_> = [(5, "Doomed test for equality to NaN in p.Case.compare(double[], double[])".to_string(), 1)].into_iter().collect();
+    let expected: BTreeSet<_> = [(
+        5,
+        "Doomed test for equality to NaN in p.Case.compare(double[], double[])".to_string(),
+        1,
+    )]
+    .into_iter()
+    .collect();
     assert_eq!(nan_rows(src), expected);
 }

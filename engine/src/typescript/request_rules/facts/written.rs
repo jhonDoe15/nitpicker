@@ -13,7 +13,11 @@ pub struct Base {
 
 impl Base {
     pub fn whole(name: &str) -> Base {
-        Base { name: name.to_string(), picked: Vec::new(), omitted: Vec::new() }
+        Base {
+            name: name.to_string(),
+            picked: Vec::new(),
+            omitted: Vec::new(),
+        }
     }
 }
 
@@ -48,21 +52,26 @@ fn plain(kind: &TSType) -> Option<String> {
 
 pub fn held(kind: &TSType) -> Option<Held> {
     match kind {
-        TSType::TSArrayType(list) => {
-            held(&list.element_type).filter(|item| !item.is_list).map(|item| Held { is_list: true, ..item })
-        }
+        TSType::TSArrayType(list) => held(&list.element_type)
+            .filter(|item| !item.is_list)
+            .map(|item| Held { is_list: true, ..item }),
         TSType::TSParenthesizedType(inner) => held(&inner.type_annotation),
         TSType::TSUnionType(union) => {
             let mut parts = union.types.iter().filter(|part| !is_nothing(part));
             parts.next().filter(|_| parts.next().is_none()).and_then(held)
         }
         TSType::TSTypeReference(reference) => {
-            let TSTypeName::IdentifierReference(name) = &reference.type_name else { return None };
+            let TSTypeName::IdentifierReference(name) = &reference.type_name else {
+                return None;
+            };
             match (&reference.type_arguments, name.name.as_str()) {
-                (None, name) => Some(Held { name: name.to_string(), is_list: false }),
-                (Some(given), "Array" | "ReadonlyArray") => {
-                    held(given.params.first()?).filter(|item| !item.is_list).map(|item| Held { is_list: true, ..item })
-                }
+                (None, name) => Some(Held {
+                    name: name.to_string(),
+                    is_list: false,
+                }),
+                (Some(given), "Array" | "ReadonlyArray") => held(given.params.first()?)
+                    .filter(|item| !item.is_list)
+                    .map(|item| Held { is_list: true, ..item }),
                 _ => None,
             }
         }
@@ -90,7 +99,9 @@ fn keys(kind: &TSType) -> Option<Vec<String>> {
 }
 
 fn built(reference: &TSTypeReference) -> Option<Form> {
-    let TSTypeName::IdentifierReference(helper) = &reference.type_name else { return None };
+    let TSTypeName::IdentifierReference(helper) = &reference.type_name else {
+        return None;
+    };
     let given = &reference.type_arguments.as_ref()?.params;
     let class = plain(given.first()?)?;
     let mut base = Base::whole(&class);
@@ -116,10 +127,16 @@ pub fn written(kind: &TSType) -> Option<Written> {
             let parts: Vec<&TSType> = union.types.iter().filter(|part| !is_nothing(part)).collect();
             let is_nullable = parts.len() < union.types.len();
             return match parts.as_slice() {
-                [one] => written(one).map(|found| Written { is_nullable: found.is_nullable || is_nullable, ..found }),
+                [one] => written(one).map(|found| Written {
+                    is_nullable: found.is_nullable || is_nullable,
+                    ..found
+                }),
                 many => {
                     let names: Option<Vec<String>> = many.iter().map(|part| plain(part)).collect();
-                    names.map(|names| Written { form: Form::Union(names), is_nullable })
+                    names.map(|names| Written {
+                        form: Form::Union(names),
+                        is_nullable,
+                    })
                 }
             };
         }
@@ -133,14 +150,23 @@ pub fn written(kind: &TSType) -> Option<Written> {
         },
         other => {
             let held = held(other)?;
-            if held.is_list { Form::List(held.name) } else { Form::One(held.name) }
+            if held.is_list {
+                Form::List(held.name)
+            } else {
+                Form::One(held.name)
+            }
         }
     };
-    Some(Written { form, is_nullable: false })
+    Some(Written {
+        form,
+        is_nullable: false,
+    })
 }
 
 fn texts(list: Option<&Argument>) -> Option<Vec<String>> {
-    let Expression::ArrayExpression(list) = list?.as_expression()?.get_inner_expression() else { return None };
+    let Expression::ArrayExpression(list) = list?.as_expression()?.get_inner_expression() else {
+        return None;
+    };
     list.elements
         .iter()
         .map(|item| match item.as_expression()?.get_inner_expression() {
@@ -157,7 +183,9 @@ pub fn bases(expression: &Expression) -> Option<Vec<Base>> {
         Expression::CallExpression(call) => call,
         _ => return None,
     };
-    let Expression::Identifier(helper) = &call.callee else { return None };
+    let Expression::Identifier(helper) = &call.callee else {
+        return None;
+    };
     let given = |argument: &Argument| bases(argument.as_expression()?);
     let mut first = call.arguments.first().and_then(given)?;
     match helper.name.as_str() {
@@ -173,7 +201,9 @@ pub fn bases(expression: &Expression) -> Option<Vec<Base>> {
         }
         "OmitType" => {
             let keys = texts(call.arguments.get(1))?;
-            first.iter_mut().for_each(|base| base.omitted.extend(keys.iter().cloned()));
+            first
+                .iter_mut()
+                .for_each(|base| base.omitted.extend(keys.iter().cloned()));
             Some(first)
         }
         _ => None,

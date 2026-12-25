@@ -9,7 +9,10 @@ pub enum Lost {
 
 fn shown(file: &str) -> String {
     let path = Path::new(file);
-    let root = path.ancestors().skip(1).find(|folder| folder.join("Cargo.toml").is_file());
+    let root = path
+        .ancestors()
+        .skip(1)
+        .find(|folder| folder.join("Cargo.toml").is_file());
     let short = root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path);
     short.to_string_lossy().replace('\\', "/")
 }
@@ -17,7 +20,11 @@ fn shown(file: &str) -> String {
 pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, at: &Place, is_in_a_helper: bool) -> String {
     let line = commit.line;
     let place = if is_in_a_helper {
-        format!("in `{}` (line {line} of `{}`)", transaction.function, shown(&commit.file))
+        format!(
+            "in `{}` (line {line} of `{}`)",
+            transaction.function,
+            shown(&commit.file)
+        )
     } else {
         format!("on line {line}")
     };

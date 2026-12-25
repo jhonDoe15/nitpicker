@@ -10,7 +10,11 @@ fn attribute<'a>(element: &'a str, name: &str) -> &'a str {
 }
 
 fn unescaped(value: &str) -> String {
-    value.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    value
+        .replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 fn summary(xml: &str, prefix: &str) -> String {
@@ -19,7 +23,11 @@ fn summary(xml: &str, prefix: &str) -> String {
     for line in xml.lines().map(str::trim) {
         if line.starts_with("<duplication ") {
             in_duplication = true;
-            out.push_str(&format!("duplication lines={} tokens={}\n", attribute(line, "lines"), attribute(line, "tokens")));
+            out.push_str(&format!(
+                "duplication lines={} tokens={}\n",
+                attribute(line, "lines"),
+                attribute(line, "tokens")
+            ));
         } else if line.starts_with("</duplication>") {
             in_duplication = false;
         } else if line.starts_with("<error ") {
@@ -31,7 +39,12 @@ fn summary(xml: &str, prefix: &str) -> String {
                 let at = |name: &str| attribute(line, name).to_string();
                 out.push_str(&format!(
                     "  {path} {}:{}-{}:{} tokens {}-{}\n",
-                    at("line"), at("column"), at("endline"), at("endcolumn"), at("begintoken"), at("endtoken")
+                    at("line"),
+                    at("column"),
+                    at("endline"),
+                    at("endcolumn"),
+                    at("begintoken"),
+                    at("endtoken")
                 ));
             } else {
                 out.push_str(&format!("file {path} {}\n", attribute(line, "totalNumberOfTokens")));
@@ -49,7 +62,8 @@ fn compare(fixture: &str) {
     let report = folder.join("cpd.xml");
     let tokens = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}.txt", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .arg("--debug").arg(format!("cpd-tokens={}", tokens.display()))
+        .arg("--debug")
+        .arg(format!("cpd-tokens={}", tokens.display()))
         .args(["cpd", "--report"])
         .arg(&report)
         .arg(&fixtures)
@@ -60,15 +74,23 @@ fn compare(fixture: &str) {
     let mut found = summary(&std::fs::read_to_string(&report).expect("report"), &prefix);
     let skipped = report.with_file_name("cpd-skipped.txt");
     if let Ok(lines) = std::fs::read_to_string(&skipped) {
-        found.extend(lines.lines().map(|line| format!("skipped {}\n", line.replace(&prefix, ""))));
+        found.extend(
+            lines
+                .lines()
+                .map(|line| format!("skipped {}\n", line.replace(&prefix, ""))),
+        );
         let _ = std::fs::remove_file(&skipped);
     }
     let found_tokens = std::fs::read_to_string(&tokens).expect("tokens").replace(&prefix, "");
     let _ = std::fs::remove_dir_all(&folder);
     let _ = std::fs::remove_file(&tokens);
-    let expected_tokens = std::fs::read_to_string(root.join("expected").join(format!("{fixture}-tokens.txt"))).expect("expected");
+    let expected_tokens =
+        std::fs::read_to_string(root.join("expected").join(format!("{fixture}-tokens.txt"))).expect("expected");
     assert_eq!(found_tokens, expected_tokens);
-    assert_eq!(found, std::fs::read_to_string(root.join("expected").join(format!("{fixture}.txt"))).expect("expected"));
+    assert_eq!(
+        found,
+        std::fs::read_to_string(root.join("expected").join(format!("{fixture}.txt"))).expect("expected")
+    );
 }
 
 #[test]
@@ -125,8 +147,17 @@ fn links_are_followed_as_cpd_report_follows_them() {
         .filter(|line| line.starts_with("file "))
         .map(str::to_string)
         .collect();
-    let skipped = std::fs::read_to_string(root.join("report/cpd-skipped.txt")).expect("skipped").replace(&prefix, "");
+    let skipped = std::fs::read_to_string(root.join("report/cpd-skipped.txt"))
+        .expect("skipped")
+        .replace(&prefix, "");
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(files, ["file a/First.java 216", "file b/Then.java 216", "file b/out/Out.java 216"]);
+    assert_eq!(
+        files,
+        [
+            "file a/First.java 216",
+            "file b/Then.java 216",
+            "file b/out/Out.java 216"
+        ]
+    );
     assert_eq!(skipped, "a/self: symbolic link loop\n");
 }

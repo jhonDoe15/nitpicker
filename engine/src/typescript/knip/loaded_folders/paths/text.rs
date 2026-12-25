@@ -12,7 +12,8 @@ const FILE_URL: &str = "file://";
 
 /// Whether a name ends as one of a file without code.
 pub fn is_data(name: &str) -> bool {
-    name.rsplit_once('.').is_some_and(|(_, extension)| DATA.contains(&extension.to_ascii_lowercase().as_str()))
+    name.rsplit_once('.')
+        .is_some_and(|(_, extension)| DATA.contains(&extension.to_ascii_lowercase().as_str()))
 }
 
 /// A parameter that a path starts with: the function, by where it starts, the position, and the property when the
@@ -45,23 +46,41 @@ pub struct Text {
 
 impl Text {
     pub fn fixed(text: impl Into<String>) -> Text {
-        Text { start: None, fixed: text.into(), tail: Tail::None, end: String::new(), from_process: false }
+        Text {
+            start: None,
+            fixed: text.into(),
+            tail: Tail::None,
+            end: String::new(),
+            from_process: false,
+        }
     }
 
     pub fn unknown() -> Text {
-        Text { tail: Tail::Name, ..Text::fixed("") }
+        Text {
+            tail: Tail::Name,
+            ..Text::fixed("")
+        }
     }
 
     pub fn unknown_path() -> Text {
-        Text { tail: Tail::Deep, ..Text::fixed("") }
+        Text {
+            tail: Tail::Deep,
+            ..Text::fixed("")
+        }
     }
 
     pub fn process_folder(root: &Path) -> Text {
-        Text { from_process: true, ..Text::fixed(root.to_string_lossy()) }
+        Text {
+            from_process: true,
+            ..Text::fixed(root.to_string_lossy())
+        }
     }
 
     pub fn given(slot: Slot) -> Text {
-        Text { start: Some(slot), ..Text::fixed("") }
+        Text {
+            start: Some(slot),
+            ..Text::fixed("")
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -82,12 +101,25 @@ impl Text {
         if self.tail == Tail::None {
             let fixed = self.fixed + &next.fixed;
             let is_folder = fixed.ends_with('/') || (fixed.is_empty() && self.start.is_some());
-            let tail = if next.tail == Tail::Name && !is_folder { Tail::Deep } else { next.tail };
-            return Text { fixed, tail, end: next.end, ..self };
+            let tail = if next.tail == Tail::Name && !is_folder {
+                Tail::Deep
+            } else {
+                next.tail
+            };
+            return Text {
+                fixed,
+                tail,
+                end: next.end,
+                ..self
+            };
         }
         let is_same_name = next.tail == Tail::None && !next.fixed.contains('/');
         let tail = if is_same_name { self.tail } else { Tail::Deep };
-        let end = if next.tail == Tail::None { self.end + &next.fixed } else { next.end };
+        let end = if next.tail == Tail::None {
+            self.end + &next.fixed
+        } else {
+            next.end
+        };
         Text { tail, end, ..self }
     }
 
@@ -100,7 +132,11 @@ impl Text {
             return self;
         }
         let has_slash = self.tail == Tail::None && self.fixed.ends_with('/') || next.fixed.starts_with('/');
-        if has_slash { self.then(next) } else { self.then(Text::fixed("/")).then(next) }
+        if has_slash {
+            self.then(next)
+        } else {
+            self.then(Text::fixed("/")).then(next)
+        }
     }
 
     /// `new URL(relative, base)`.
@@ -113,11 +149,19 @@ impl Text {
 
     /// `path.dirname`, with the last slash when a URL is resolved against it.
     pub fn folder(mut self, keeps_slash: bool) -> Text {
-        let cut = if keeps_slash { self.fixed.as_str() } else { self.fixed.trim_end_matches('/') };
+        let cut = if keeps_slash {
+            self.fixed.as_str()
+        } else {
+            self.fixed.trim_end_matches('/')
+        };
         match cut.rfind('/') {
             Some(at) if self.tail != Tail::Deep => {
                 self.fixed.truncate(if keeps_slash { at + 1 } else { at });
-                Text { tail: Tail::None, end: String::new(), ..self }
+                Text {
+                    tail: Tail::None,
+                    end: String::new(),
+                    ..self
+                }
             }
             _ => Text::unknown_path(),
         }
@@ -128,7 +172,9 @@ impl Text {
         if self.tail != Tail::None {
             return vec![self];
         }
-        let texts = alternatives(&self.fixed).into_iter().map(|fixed| Text { fixed, ..self.clone() });
+        let texts = alternatives(&self.fixed)
+            .into_iter()
+            .map(|fixed| Text { fixed, ..self.clone() });
         texts.map(Text::matched).collect()
     }
 
@@ -138,15 +184,25 @@ impl Text {
         };
         let pattern = self.fixed.split_off(at);
         let is_folder = self.fixed.is_empty() || self.fixed.ends_with('/');
-        self.tail =
-            if is_folder && !pattern.contains('/') && !pattern.contains("**") { Tail::Name } else { Tail::Deep };
-        self.end = pattern.rsplit(['*', '?', '}', ']', ')']).next().unwrap_or_default().to_string();
+        self.tail = if is_folder && !pattern.contains('/') && !pattern.contains("**") {
+            Tail::Name
+        } else {
+            Tail::Deep
+        };
+        self.end = pattern
+            .rsplit(['*', '?', '}', ']', ')'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
         self
     }
 
     /// A parameter replaced by what a call passes for it.
     pub fn with(&self, argument: &Text) -> Text {
-        let rest = Text { start: None, ..self.clone() };
+        let rest = Text {
+            start: None,
+            ..self.clone()
+        };
         if rest.fixed.is_empty() && rest.tail == Tail::Name {
             argument.clone().joined(rest, false)
         } else {

@@ -1,8 +1,8 @@
 //! A tree shaped like PMD's Java tree, built from the tree-sitter tree, so XPath rules written for PMD run as they are.
 //! The shape and the attribute names follow PMD's documented node reference and its tree dump.
 use crate::engine::source::Up;
-use crate::java::fields::Fields;
 use crate::engine::source::{SourceFile, children};
+use crate::java::fields::Fields;
 use crate::java::pmd::xpath::quick::names::Named;
 use crate::java::types::expr::{Receiver, literal_text};
 use crate::java::types::model::Type;
@@ -50,7 +50,10 @@ const PLACES: [&str; 4] = ["BeginLine", "BeginColumn", "EndLine", "EndColumn"];
 /// Renumbers the nodes so that their index is their place in document order.
 fn ordered(nodes: Vec<PNode>) -> (Vec<PNode>, Vec<u32>) {
     let mut order: Vec<u32> = Vec::with_capacity(nodes.len());
-    let mut stack: Vec<u32> = (0..nodes.len() as u32).rev().filter(|id| nodes[*id as usize].parent == ROOT).collect();
+    let mut stack: Vec<u32> = (0..nodes.len() as u32)
+        .rev()
+        .filter(|id| nodes[*id as usize].parent == ROOT)
+        .collect();
     while let Some(id) = stack.pop() {
         order.push(id);
         stack.extend(nodes[id as usize].children.iter().rev());
@@ -62,7 +65,9 @@ fn ordered(nodes: Vec<PNode>) -> (Vec<PNode>, Vec<u32>) {
     let mut slots: Vec<Option<PNode>> = nodes.into_iter().map(Some).collect();
     let mut sorted: Vec<PNode> = Vec::with_capacity(order.len());
     for old in &order {
-        let Some(mut node) = slots[*old as usize].take() else { continue };
+        let Some(mut node) = slots[*old as usize].take() else {
+            continue;
+        };
         if node.parent != ROOT {
             node.parent = renamed[node.parent as usize];
         }
@@ -81,11 +86,28 @@ fn ordered(nodes: Vec<PNode>) -> (Vec<PNode>, Vec<u32>) {
 }
 
 const ORDER: &[&str] = &[
-    "public", "protected", "private", "sealed", "non-sealed", "abstract", "static", "final", "synchronized", "native", "default",
-    "strictfp", "transient", "volatile",
+    "public",
+    "protected",
+    "private",
+    "sealed",
+    "non-sealed",
+    "abstract",
+    "static",
+    "final",
+    "synchronized",
+    "native",
+    "default",
+    "strictfp",
+    "transient",
+    "volatile",
 ];
-const TYPE_DECLARATIONS: &[&str] =
-    &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+const TYPE_DECLARATIONS: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Owner {
@@ -98,7 +120,9 @@ enum Owner {
 
 fn kids<'t>(node: Node<'t>) -> Vec<Node<'t>> {
     let mut cursor = node.walk();
-    node.named_children(&mut cursor).filter(|kid| !kid.kind().ends_with("comment")).collect()
+    node.named_children(&mut cursor)
+        .filter(|kid| !kid.kind().ends_with("comment"))
+        .collect()
 }
 
 fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
@@ -109,17 +133,31 @@ fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
 /// Whether a field of a class around a name is declared with that name, whatever its type: the type index keeps only
 /// fields whose type it can write, while PMD binds the name to the field even when the field's type does not resolve.
 fn untyped_field(usage: Node, name: &str, file: &SourceFile) -> bool {
-    let named = |declarator: Node| declarator.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name);
-    std::iter::successors(crate::engine::source::parent(usage), |node| crate::engine::source::parent(*node)).any(|node| match node.kind() {
+    let named = |declarator: Node| {
+        declarator
+            .child_by_field_name("name")
+            .is_some_and(|written| file.text_of(written) == name)
+    };
+    std::iter::successors(crate::engine::source::parent(usage), |node| {
+        crate::engine::source::parent(*node)
+    })
+    .any(|node| match node.kind() {
         "class_body" | "interface_body" | "enum_body" | "annotation_type_body" => {
             let mut members = children(node);
-            members.extend(children(node).into_iter().filter(|member| member.kind() == "enum_body_declarations").flat_map(children));
+            members.extend(
+                children(node)
+                    .into_iter()
+                    .filter(|member| member.kind() == "enum_body_declarations")
+                    .flat_map(children),
+            );
             members
                 .into_iter()
                 .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
                 .any(|member| crate::java::helpers::declarators(member).into_iter().any(named))
         }
-        "record_declaration" => node.child_by_field_name("parameters").is_some_and(|list| children(list).into_iter().any(named)),
+        "record_declaration" => node
+            .child_by_field_name("parameters")
+            .is_some_and(|list| children(list).into_iter().any(named)),
         _ => false,
     })
 }
@@ -158,6 +196,10 @@ pub(crate) fn unicode_unescaped(written: &str) -> String {
     String::from_utf16_lossy(&out)
 }
 
+fn engine_only(key: &str) -> bool {
+    key.starts_with(char::is_lowercase) && key != "containsComment"
+}
+
 fn flag(value: bool) -> Value {
     Value::Flag(value)
 }
@@ -181,8 +223,20 @@ impl<'t> PmdTree<'t> {
 
     /// The tree, with the names that stand before a dot and only a pattern variable makes a variable: PMD's flow
     /// scoping of pattern variables decides those, and a second build reads the ones it does not see as ambiguous.
-    fn assemble(file: &SourceFile, tree_root: Node<'t>, resolver: &Resolver, denied: std::collections::HashSet<usize>) -> (PmdTree<'t>, Vec<usize>) {
-        let mut builder = Builder { file, resolver, nodes: Vec::new(), compact: false, denied, tentative: Vec::new() };
+    fn assemble(
+        file: &SourceFile,
+        tree_root: Node<'t>,
+        resolver: &Resolver,
+        denied: std::collections::HashSet<usize>,
+    ) -> (PmdTree<'t>, Vec<usize>) {
+        let mut builder = Builder {
+            file,
+            resolver,
+            nodes: Vec::new(),
+            compact: false,
+            denied,
+            tentative: Vec::new(),
+        };
         builder.unit(tree_root);
         // PMD's lexer reads `>>` as one token, and a type that ends inside it ends where the token ends.
         let bytes = file.text.as_bytes();
@@ -194,15 +248,34 @@ impl<'t> PmdTree<'t> {
             }
         }
         let mut lines = vec![0];
-        lines.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
+        lines.extend(
+            file.text
+                .bytes()
+                .enumerate()
+                .filter(|(_, byte)| *byte == b'\n')
+                .map(|(at, _)| at + 1),
+        );
+        super::xpath::attributes::defaults::fill(&mut builder.nodes);
         let (nodes, last) = ordered(builder.nodes);
         let (named, numbers) = Named::of(nodes.iter().map(|node| node.name));
-        (PmdTree { nodes, last, named, numbers, lines }, builder.tentative)
+        (
+            PmdTree {
+                nodes,
+                last,
+                named,
+                numbers,
+                lines,
+            },
+            builder.tentative,
+        )
     }
 
     /// Line and column as PMD counts them: both from 1, columns in UTF-16 units.
     pub fn place(&self, file: &SourceFile, byte: usize) -> (usize, usize) {
-        let byte = (0..=byte.min(file.text.len())).rev().find(|at| file.text.is_char_boundary(*at)).unwrap_or(0);
+        let byte = (0..=byte.min(file.text.len()))
+            .rev()
+            .find(|at| file.text.is_char_boundary(*at))
+            .unwrap_or(0);
         let line = self.lines.partition_point(|start| *start <= byte) - 1;
         (line + 1, file.text[self.lines[line]..byte].encode_utf16().count() + 1)
     }
@@ -234,15 +307,27 @@ impl<'t> PmdTree<'t> {
     pub fn image(&self, id: u32) -> Option<std::sync::Arc<str>> {
         let node = &self.nodes[id as usize];
         let named = match node.name {
-            "VariableId" | "VariableAccess" | "FieldAccess" | "AmbiguousName" | "TypeParameter" | "MethodDeclaration" | "ConstructorDeclaration" => "Name",
+            "VariableId"
+            | "VariableAccess"
+            | "FieldAccess"
+            | "AmbiguousName"
+            | "TypeParameter"
+            | "MethodDeclaration"
+            | "ConstructorDeclaration" => "Name",
             "MethodCall" => "MethodName",
-            "ClassDeclaration" | "EnumDeclaration" | "RecordDeclaration" | "AnnotationTypeDeclaration" | "ClassType" => "SimpleName",
+            "ClassDeclaration"
+            | "EnumDeclaration"
+            | "RecordDeclaration"
+            | "AnnotationTypeDeclaration"
+            | "ClassType" => "SimpleName",
             _ => "Image",
         };
-        [named, "Image"].iter().find_map(|key| match node.attributes.iter().find(|(name, _)| name == key) {
-            Some((_, Value::Text(text))) => Some(text.clone()),
-            _ => None,
-        })
+        [named, "Image"]
+            .iter()
+            .find_map(|key| match node.attributes.iter().find(|(name, _)| name == key) {
+                Some((_, Value::Text(text))) => Some(text.clone()),
+                _ => None,
+            })
     }
 
     pub fn works_out(name: &str) -> bool {
@@ -252,11 +337,22 @@ impl<'t> PmdTree<'t> {
     /// The name of an attribute as the tree keeps it, when the node has it.
     pub fn attribute_key(&self, id: u32, name: &str) -> Option<&'static str> {
         let node = &self.nodes[id as usize];
-        node.attributes.iter().map(|(key, _)| *key).chain(PLACES).chain(["Image"]).find(|key| *key == name)
+        node.attributes
+            .iter()
+            .map(|(key, _)| *key)
+            .filter(|key| !engine_only(key))
+            .chain(PLACES)
+            .chain(["Image"])
+            .find(|key| *key == name)
     }
 
     pub fn attribute_names(&self, id: u32) -> Vec<&'static str> {
-        let mut names: Vec<&'static str> = self.nodes[id as usize].attributes.iter().map(|(key, _)| *key).collect();
+        let mut names: Vec<&'static str> = self.nodes[id as usize]
+            .attributes
+            .iter()
+            .map(|(key, _)| *key)
+            .filter(|key| !engine_only(key))
+            .collect();
         names.extend(["BeginLine", "BeginColumn", "EndLine", "EndColumn"]);
         names
     }
@@ -276,7 +372,16 @@ struct Builder<'a, 't> {
 impl<'a, 't> Builder<'a, 't> {
     fn open(&mut self, parent: u32, name: &'static str, source: Option<Node<'t>>, start: usize, end: usize) -> u32 {
         let id = self.nodes.len() as u32;
-        self.nodes.push(PNode { name, parent, children: Vec::new(), source, start, end, report: None, attributes: Vec::new() });
+        self.nodes.push(PNode {
+            name,
+            parent,
+            children: Vec::new(),
+            source,
+            start,
+            end,
+            report: None,
+            attributes: Vec::new(),
+        });
         if parent != ROOT {
             self.nodes[parent as usize].children.push(id);
         }
@@ -288,6 +393,15 @@ impl<'a, 't> Builder<'a, 't> {
     }
 
     fn set(&mut self, id: u32, key: &'static str, value: Value) {
+        let name = self.nodes[id as usize].name;
+        debug_assert!(
+            engine_only(key) || !super::xpath::attributes::pmd_lacks(name, key),
+            "{name} has no @{key} in PMD"
+        );
+        debug_assert!(
+            !super::xpath::attributes::listed_as_unrecorded(name, key),
+            "take {name} @{key} off unrecorded.txt"
+        );
         let attributes = &mut self.nodes[id as usize].attributes;
         match attributes.iter_mut().find(|(known, _)| *known == key) {
             Some(slot) => slot.1 = value,
@@ -296,7 +410,11 @@ impl<'a, 't> Builder<'a, 't> {
     }
 
     fn get(&self, id: u32, key: &str) -> Option<&Value> {
-        self.nodes[id as usize].attributes.iter().find(|(known, _)| *known == key).map(|(_, value)| value)
+        self.nodes[id as usize]
+            .attributes
+            .iter()
+            .find(|(known, _)| *known == key)
+            .map(|(_, value)| value)
     }
 
     fn is(&self, id: u32, key: &str) -> bool {
@@ -314,13 +432,20 @@ impl<'a, 't> Builder<'a, 't> {
 
     fn unit(&mut self, root: Node<'t>) {
         let all = kids(root);
-        let compact = all.iter().any(|kid| matches!(kid.kind(), "method_declaration" | "local_variable_declaration" | "field_declaration"));
+        let compact = all.iter().any(|kid| {
+            matches!(
+                kid.kind(),
+                "method_declaration" | "local_variable_declaration" | "field_declaration"
+            )
+        });
         let mut implicit = None;
         self.compact = compact;
         let start = all.first().map_or(0, |first| first.start_byte());
         let id = self.open(ROOT, "CompilationUnit", Some(root), start, self.file.text.len());
         self.set(id, "PackageName", text(""));
-        let parts = children(root).into_iter().filter(|kid| kid.kind() == ";" || kid.is_named() && !kid.kind().ends_with("comment"));
+        let parts = children(root)
+            .into_iter()
+            .filter(|kid| kid.kind() == ";" || kid.is_named() && !kid.kind().ends_with("comment"));
         for kid in parts {
             match kid.kind() {
                 ";" => {
@@ -328,9 +453,16 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 "package_declaration" => {
                     let declaration = self.at(id, "PackageDeclaration", kid);
-                    let name = kids(kid).into_iter().rev().find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"));
+                    let name = kids(kid)
+                        .into_iter()
+                        .rev()
+                        .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"));
                     self.nodes[declaration as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
-                    let package: String = name.map(|name| self.text(name)).unwrap_or_default().split_whitespace().collect();
+                    let package: String = name
+                        .map(|name| self.text(name))
+                        .unwrap_or_default()
+                        .split_whitespace()
+                        .collect();
                     self.set(declaration, "Name", text(&package));
                     self.set(id, "PackageName", text(&package));
                     self.modifiers(declaration, kid, &[]);
@@ -344,13 +476,25 @@ impl<'a, 't> Builder<'a, 't> {
                         .map(|name| self.text(name).split_whitespace().collect())
                         .unwrap_or_default();
                     let wide = parts.iter().any(|part| part.kind() == "asterisk");
-                    self.set(declaration, "Static", flag(parts.iter().any(|part| part.kind() == "static")));
+                    self.set(
+                        declaration,
+                        "Static",
+                        flag(parts.iter().any(|part| part.kind() == "static")),
+                    );
                     self.set(declaration, "ImportOnDemand", flag(wide));
                     self.set(declaration, "ImportedName", text(&name));
                     if !wide {
-                        self.set(declaration, "ImportedSimpleName", text(name.rsplit('.').next().unwrap_or_default()));
+                        self.set(
+                            declaration,
+                            "ImportedSimpleName",
+                            text(name.rsplit('.').next().unwrap_or_default()),
+                        );
                     }
-                    let package = if wide { name.as_str() } else { name.rsplit_once('.').map_or("", |(package, _)| package) };
+                    let package = if wide {
+                        name.as_str()
+                    } else {
+                        name.rsplit_once('.').map_or("", |(package, _)| package)
+                    };
                     self.set(declaration, "PackageName", text(package));
                 }
                 kind if TYPE_DECLARATIONS.contains(&kind) && implicit.is_none() => {
@@ -378,8 +522,12 @@ impl<'a, 't> Builder<'a, 't> {
             keyword = comment.prev_sibling();
         }
         let keyword = keyword.filter(|before| before.kind() == "ERROR" && self.text(*before) == "static");
-        let Some(keyword) = keyword.filter(|_| block.kind() == "block") else { return };
-        let Some(&initializer) = self.nodes[body as usize].children.last() else { return };
+        let Some(keyword) = keyword.filter(|_| block.kind() == "block") else {
+            return;
+        };
+        let Some(&initializer) = self.nodes[body as usize].children.last() else {
+            return;
+        };
         if self.nodes[initializer as usize].name == "Initializer" {
             self.set(initializer, "Static", flag(true));
             self.nodes[initializer as usize].start = keyword.start_byte();
@@ -393,10 +541,29 @@ impl<'a, 't> Builder<'a, 't> {
         let modifiers = self.open(id, "ModifierList", None, start, start);
         self.set(modifiers, "ExplicitModifiers", Value::List(Vec::new()));
         self.set(modifiers, "EffectiveModifiers", Value::List(Vec::new()));
-        for (key, value) in [("SimpleName", ""), ("CanonicalName", ""), ("BinaryName", ""), ("PackageName", ""), ("Visibility", "package")] {
+        for (key, value) in [
+            ("SimpleName", ""),
+            ("CanonicalName", ""),
+            ("BinaryName", ""),
+            ("PackageName", ""),
+            ("Visibility", "package"),
+        ] {
             self.set(id, key, text(value));
         }
-        for key in ["Abstract", "Annotation", "Anonymous", "Enum", "Final", "Interface", "Local", "Nested", "Record", "RegularClass", "RegularInterface", "Static"] {
+        for key in [
+            "Abstract",
+            "Annotation",
+            "Anonymous",
+            "Enum",
+            "Final",
+            "Interface",
+            "Local",
+            "Nested",
+            "Record",
+            "RegularClass",
+            "RegularInterface",
+            "Static",
+        ] {
             self.set(id, key, flag(false));
         }
         self.set(id, "TopLevel", flag(true));
@@ -407,9 +574,20 @@ impl<'a, 't> Builder<'a, 't> {
     /// The modifier list of a declaration; returns the effective modifiers.
     fn modifiers(&mut self, parent: u32, declaration: Node<'t>, implicit: &[&'static str]) -> Vec<&'static str> {
         if declaration.kind() == "package_declaration" {
-            let notes: Vec<Node<'t>> = kids(declaration).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")).collect();
-            let start = notes.first().map_or(declaration.start_byte(), |first| first.start_byte());
-            let id = self.open(parent, "ModifierList", None, start, notes.last().map_or(start, |last| last.end_byte()));
+            let notes: Vec<Node<'t>> = kids(declaration)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+                .collect();
+            let start = notes
+                .first()
+                .map_or(declaration.start_byte(), |first| first.start_byte());
+            let id = self.open(
+                parent,
+                "ModifierList",
+                None,
+                start,
+                notes.last().map_or(start, |last| last.end_byte()),
+            );
             for note in notes {
                 self.annotation(id, note);
             }
@@ -419,7 +597,9 @@ impl<'a, 't> Builder<'a, 't> {
         }
         let written = find(declaration, "modifiers");
         let bare = if declaration.kind() == "enhanced_for_statement" {
-            declaration.field("type").map_or(declaration.start_byte(), |written| written.start_byte())
+            declaration
+                .field("type")
+                .map_or(declaration.start_byte(), |written| written.start_byte())
         } else {
             declaration.start_byte()
         };
@@ -440,20 +620,35 @@ impl<'a, 't> Builder<'a, 't> {
         effective.extend(implicit.iter().filter(|modifier| !explicit.contains(modifier)));
         effective.sort_by_key(rank);
         effective.dedup();
-        self.set(id, "ExplicitModifiers", Value::List(explicit.iter().map(|modifier| modifier.to_string()).collect()));
-        self.set(id, "EffectiveModifiers", Value::List(effective.iter().map(|modifier| modifier.to_string()).collect()));
+        self.set(
+            id,
+            "ExplicitModifiers",
+            Value::List(explicit.iter().map(|modifier| modifier.to_string()).collect()),
+        );
+        self.set(
+            id,
+            "EffectiveModifiers",
+            Value::List(effective.iter().map(|modifier| modifier.to_string()).collect()),
+        );
         effective
     }
 
     fn visibility(effective: &[&'static str]) -> &'static str {
-        ["public", "protected", "private"].into_iter().find(|level| effective.contains(level)).unwrap_or("package")
+        ["public", "protected", "private"]
+            .into_iter()
+            .find(|level| effective.contains(level))
+            .unwrap_or("package")
     }
 
     fn annotation(&mut self, parent: u32, node: Node<'t>) -> u32 {
         let id = self.at(parent, "Annotation", node);
         if let Some(name) = node.field("name") {
             self.named_type(id, name);
-            self.set(id, "SimpleName", text(self.text(name).rsplit('.').next().unwrap_or_default().trim()));
+            self.set(
+                id,
+                "SimpleName",
+                text(self.text(name).rsplit('.').next().unwrap_or_default().trim()),
+            );
         }
         if let Some(arguments) = node.field("arguments") {
             let list = self.at(id, "AnnotationMemberList", arguments);
@@ -481,13 +676,18 @@ impl<'a, 't> Builder<'a, 't> {
 
     /// Whether the one parameter of a method is a `String[]`, written as an array or as varargs, as `main` takes it.
     fn takes_string_array(&self, parameters: Node<'t>) -> bool {
-        let Some(parameter) = kids(parameters).into_iter().find(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter")) else {
+        let Some(parameter) = kids(parameters)
+            .into_iter()
+            .find(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter"))
+        else {
             return false;
         };
         let written = |node: Node<'t>| self.text(node).split_whitespace().collect::<String>();
         let string = |name: &str| name == "String" || name == "java.lang.String";
         if parameter.kind() == "spread_parameter" {
-            return kids(parameter).into_iter().any(|kid| kid.kind().ends_with("type_identifier") && string(&written(kid)));
+            return kids(parameter)
+                .into_iter()
+                .any(|kid| kid.kind().ends_with("type_identifier") && string(&written(kid)));
         }
         let kind = parameter.field("type").map(written).unwrap_or_default();
         let dimensions = parameter.field("dimensions").map(written).unwrap_or_default();
@@ -520,9 +720,18 @@ impl<'a, 't> Builder<'a, 't> {
             // A name brought in by a single-type import is a class even when its jar is not on the class path.
             Some(name) => {
                 let first = written.split('.').next().unwrap_or(written);
-                self.resolver.index.has(&name) || self.resolver.scope.single.get(first).is_some_and(|imported| name.starts_with(imported.as_str()))
+                self.resolver.index.has(&name)
+                    || self
+                        .resolver
+                        .scope
+                        .single
+                        .get(first)
+                        .is_some_and(|imported| name.starts_with(imported.as_str()))
             }
-            None => written.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase)),
+            None => written
+                .rsplit('.')
+                .next()
+                .is_some_and(|last| last.starts_with(char::is_uppercase)),
         }
     }
 
@@ -532,8 +741,16 @@ impl<'a, 't> Builder<'a, 't> {
             "scoped_identifier" | "scoped_type_identifier" | "field_access" => {
                 let id = self.at(parent, "ClassType", node);
                 let parts = kids(node);
-                let simple = parts.iter().rev().find(|part| matches!(part.kind(), "identifier" | "type_identifier")).copied();
-                self.set(id, "SimpleName", text(simple.map(|simple| self.text(simple)).unwrap_or_default()));
+                let simple = parts
+                    .iter()
+                    .rev()
+                    .find(|part| matches!(part.kind(), "identifier" | "type_identifier"))
+                    .copied();
+                self.set(
+                    id,
+                    "SimpleName",
+                    text(simple.map(|simple| self.text(simple)).unwrap_or_default()),
+                );
                 if let Some(scope) = parts.first().copied().filter(|scope| Some(*scope) != simple) {
                     let written: String = self.text(scope).split_whitespace().collect();
                     if scope.kind() == "generic_type" || self.names_class(node, &written) {
@@ -553,7 +770,9 @@ impl<'a, 't> Builder<'a, 't> {
                 let written = self.text(node);
                 match written.rfind('.') {
                     // A record pattern's qualified type, which the grammar read as one name (see `grammar::masked`).
-                    Some(dot) if !written.contains(char::is_whitespace) => self.dotted_type(parent, node, node.start_byte(), dot),
+                    Some(dot) if !written.contains(char::is_whitespace) => {
+                        self.dotted_type(parent, node, node.start_byte(), dot)
+                    }
                     _ => {
                         let id = self.at(parent, "ClassType", node);
                         self.set(id, "SimpleName", text(written));
@@ -638,7 +857,9 @@ impl<'a, 't> Builder<'a, 't> {
         let mut target = written;
         while self.nodes[target as usize].name == "ArrayType" {
             self.nodes[target as usize].start = first.start_byte();
-            let Some(element) = self.nodes[target as usize].children.first().copied() else { break };
+            let Some(element) = self.nodes[target as usize].children.first().copied() else {
+                break;
+            };
             target = element;
         }
         self.nodes[target as usize].start = first.start_byte();
@@ -653,7 +874,9 @@ impl<'a, 't> Builder<'a, 't> {
         match node.kind() {
             "generic_type" => {
                 let parts = kids(node);
-                let Some(base) = parts.first().copied() else { return self.at(parent, "ClassType", node) };
+                let Some(base) = parts.first().copied() else {
+                    return self.at(parent, "ClassType", node);
+                };
                 let id = self.ty(parent, base);
                 self.nodes[id as usize].end = node.end_byte();
                 self.nodes[id as usize].source = Some(node);
@@ -667,7 +890,9 @@ impl<'a, 't> Builder<'a, 't> {
                 if let Some(element) = node.field("element") {
                     self.ty(id, element);
                 }
-                let depth = node.field("dimensions").map_or(0, |dimensions| self.dimensions(id, dimensions));
+                let depth = node
+                    .field("dimensions")
+                    .map_or(0, |dimensions| self.dimensions(id, dimensions));
                 self.set(id, "ArrayDepth", Value::Whole(depth as i64));
                 id
             }
@@ -679,14 +904,20 @@ impl<'a, 't> Builder<'a, 't> {
             "void_type" => self.at(parent, "VoidType", node),
             "annotated_type" => {
                 let parts = kids(node);
-                let Some(inner) = parts.last().copied() else { return self.at(parent, "ClassType", node) };
+                let Some(inner) = parts.last().copied() else {
+                    return self.at(parent, "ClassType", node);
+                };
                 let id = self.ty(parent, inner);
                 self.annotate(id, &parts[..parts.len() - 1]);
                 id
             }
             "wildcard" => {
                 let id = self.at(parent, "WildcardType", node);
-                self.set(id, "LowerBound", flag(children(node).iter().any(|part| part.kind() == "super")));
+                self.set(
+                    id,
+                    "LowerBound",
+                    flag(children(node).iter().any(|part| part.kind() == "super")),
+                );
                 for kid in kids(node) {
                     if matches!(kid.kind(), "marker_annotation" | "annotation") {
                         self.annotation(id, kid);
@@ -756,7 +987,9 @@ impl<'a, 't> Builder<'a, 't> {
             Owner::Enum => {
                 implicit.extend(inside.map(|_| "static"));
                 let bodied = node.field("body").is_some_and(|body| {
-                    kids(body).iter().any(|constant| constant.kind() == "enum_constant" && constant.field("body").is_some())
+                    kids(body)
+                        .iter()
+                        .any(|constant| constant.kind() == "enum_constant" && constant.field("body").is_some())
                 });
                 if !bodied {
                     implicit.push("final");
@@ -776,7 +1009,13 @@ impl<'a, 't> Builder<'a, 't> {
             if let Some(parameters) = node.field("parameters") {
                 let parts = kids(parameters);
                 let list = match (parts.first(), parts.last()) {
-                    (Some(first), Some(last)) => self.open(id, "RecordComponentList", Some(parameters), first.start_byte(), last.end_byte()),
+                    (Some(first), Some(last)) => self.open(
+                        id,
+                        "RecordComponentList",
+                        Some(parameters),
+                        first.start_byte(),
+                        last.end_byte(),
+                    ),
                     _ => {
                         let close = find(parameters, ")").map_or(parameters.end_byte(), |close| close.start_byte());
                         self.open(id, "RecordComponentList", Some(parameters), close, close)
@@ -788,7 +1027,15 @@ impl<'a, 't> Builder<'a, 't> {
                     self.set(component, "Varargs", flag(kid.kind() == "spread_parameter"));
                 }
                 self.sized(list);
-                self.set(list, "Varargs", flag(kids(parameters).last().is_some_and(|last| last.kind() == "spread_parameter")));
+                self.set(
+                    list,
+                    "Varargs",
+                    flag(
+                        kids(parameters)
+                            .last()
+                            .is_some_and(|last| last.kind() == "spread_parameter"),
+                    ),
+                );
             }
         }
         for part in children(node) {
@@ -808,19 +1055,37 @@ impl<'a, 't> Builder<'a, 't> {
         if let Some(name) = node.field("name") {
             self.set(id, "SimpleName", text(self.text(name)));
         }
-        let keyword = children(node).into_iter().find(|part| matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface"));
-        self.nodes[id as usize].report =
-            keyword.map(|keyword| (keyword.start_byte(), if keyword.kind() == "@interface" { keyword.start_byte() + 1 } else { keyword.end_byte() }));
+        let keyword = children(node)
+            .into_iter()
+            .find(|part| matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface"));
+        self.nodes[id as usize].report = keyword.map(|keyword| {
+            (
+                keyword.start_byte(),
+                if keyword.kind() == "@interface" {
+                    keyword.start_byte() + 1
+                } else {
+                    keyword.end_byte()
+                },
+            )
+        });
         if !local {
             let known = self.resolver.scope.names.get(&node.id());
-            if let Some(canonical) = known.filter(|name| !name.split('.').any(|part| part.starts_with(|first: char| first.is_ascii_digit()))) {
+            if let Some(canonical) = known.filter(|name| {
+                !name
+                    .split('.')
+                    .any(|part| part.starts_with(|first: char| first.is_ascii_digit()))
+            }) {
                 self.set(id, "CanonicalName", text(canonical));
                 self.set(id, "BinaryName", text(canonical));
             }
         }
         let package = &self.resolver.scope.package;
         self.set(id, "PackageName", text(package));
-        self.set(id, "Interface", flag(matches!(owner, Owner::Interface | Owner::Annotation)));
+        self.set(
+            id,
+            "Interface",
+            flag(matches!(owner, Owner::Interface | Owner::Annotation)),
+        );
         self.set(id, "RegularInterface", flag(owner == Owner::Interface));
         self.set(id, "RegularClass", flag(owner == Owner::Class));
         self.set(id, "Enum", flag(owner == Owner::Enum));
@@ -833,7 +1098,11 @@ impl<'a, 't> Builder<'a, 't> {
         self.set(id, "Anonymous", flag(false));
         self.set(id, "Nested", flag(inside.is_some() && !local));
         self.set(id, "TopLevel", flag(inside.is_none() && !local));
-        self.set(id, "Visibility", text(if local { "local" } else { Self::visibility(&effective) }));
+        self.set(
+            id,
+            "Visibility",
+            text(if local { "local" } else { Self::visibility(&effective) }),
+        );
         if let Some(body) = node.field("body") {
             self.body(id, body, body_name, owner);
         }
@@ -894,18 +1163,35 @@ impl<'a, 't> Builder<'a, 't> {
         let id = self.at(parent, "AnonymousClassDeclaration", body);
         let fixed = crate::engine::source::ancestor(
             body,
-            &["method_declaration", "static_initializer", "field_declaration", "constant_declaration", "class_body"],
+            &[
+                "method_declaration",
+                "static_initializer",
+                "field_declaration",
+                "constant_declaration",
+                "class_body",
+            ],
         );
         let fixed = constant
             || fixed.is_some_and(|scope| match scope.kind() {
                 "static_initializer" | "constant_declaration" => true,
                 "class_body" => false,
-                _ => find(scope, "modifiers").is_some_and(|list| children(list).iter().any(|part| part.kind() == "static")),
+                _ => find(scope, "modifiers")
+                    .is_some_and(|list| children(list).iter().any(|part| part.kind() == "static")),
             });
         let list = self.open(id, "ModifierList", None, body.start_byte(), body.start_byte());
         self.set(list, "ExplicitModifiers", Value::List(Vec::new()));
-        self.set(list, "EffectiveModifiers", Value::List(if fixed { vec!["static".to_string()] } else { Vec::new() }));
-        for (key, value) in [("Anonymous", true), ("Interface", false), ("RegularClass", false), ("Local", false), ("Abstract", false)] {
+        self.set(
+            list,
+            "EffectiveModifiers",
+            Value::List(if fixed { vec!["static".to_string()] } else { Vec::new() }),
+        );
+        for (key, value) in [
+            ("Anonymous", true),
+            ("Interface", false),
+            ("RegularClass", false),
+            ("Local", false),
+            ("Abstract", false),
+        ] {
             self.set(id, key, flag(value));
         }
         self.set(id, "Static", flag(fixed));
@@ -923,11 +1209,20 @@ impl<'a, 't> Builder<'a, 't> {
     }
 
     /// Modifier list, type and variable id of a parameter-like declaration.
-    fn parameter_parts(&mut self, id: u32, node: Node<'t>, implicit: &[&'static str], visibility: &'static str, field: bool) {
+    fn parameter_parts(
+        &mut self,
+        id: u32,
+        node: Node<'t>,
+        implicit: &[&'static str],
+        visibility: &'static str,
+        field: bool,
+    ) {
         let effective = self.modifiers(id, node, implicit);
         let spread = node.kind() == "spread_parameter";
         let written = if spread {
-            kids(node).into_iter().find(|kid| !matches!(kid.kind(), "modifiers" | "variable_declarator"))
+            kids(node)
+                .into_iter()
+                .find(|kid| !matches!(kid.kind(), "modifiers" | "variable_declarator"))
         } else {
             node.field("type")
         };
@@ -956,7 +1251,11 @@ impl<'a, 't> Builder<'a, 't> {
                     if let Some(at) = between.find('@') {
                         let name = between[at + 1..].trim();
                         let (start, end) = (from + at, from + at + 1 + name.len());
-                        if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '$')) {
+                        if !name.is_empty()
+                            && name
+                                .chars()
+                                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '$'))
+                        {
                             self.nodes[dim as usize].start = start;
                             if inner.is_none() {
                                 self.nodes[dims as usize].start = start;
@@ -977,17 +1276,34 @@ impl<'a, 't> Builder<'a, 't> {
             }
         }
         let declarator = find(node, "variable_declarator");
-        let name = declarator.and_then(|declarator| declarator.field("name")).or_else(|| node.field("name"));
+        let name = declarator
+            .and_then(|declarator| declarator.field("name"))
+            .or_else(|| node.field("name"));
         if let Some(name) = name {
             let dims = declarator.unwrap_or(node).field("dimensions");
-            let variable = self.open(id, "VariableId", Some(name), name.start_byte(), dims.map_or(name.end_byte(), |dims| dims.end_byte()));
-            self.variable_flags(variable, self.text(name), field, false, visibility, effective.contains(&"final"));
+            let variable = self.open(
+                id,
+                "VariableId",
+                Some(name),
+                name.start_byte(),
+                dims.map_or(name.end_byte(), |dims| dims.end_byte()),
+            );
+            self.variable_flags(
+                variable,
+                self.text(name),
+                field,
+                false,
+                visibility,
+                effective.contains(&"final"),
+            );
             if let Some(dims) = dims {
                 self.dimensions(variable, dims);
             }
         }
         self.set(id, "Visibility", text(visibility));
-        self.set(id, "Final", flag(effective.contains(&"final")));
+        if self.nodes[id as usize].name != "RecordComponent" {
+            self.set(id, "Final", flag(effective.contains(&"final")));
+        }
     }
 
     fn formal_parameters(&mut self, parent: u32, node: Node<'t>) -> (usize, bool) {
@@ -1005,7 +1321,10 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 "receiver_parameter" => {
                     let receiver = self.at(id, "ReceiverParameter", kid);
-                    if let Some(written) = kids(kid).into_iter().find(|part| part.kind().ends_with("type") || part.kind() == "type_identifier") {
+                    if let Some(written) = kids(kid)
+                        .into_iter()
+                        .find(|part| part.kind().ends_with("type") || part.kind() == "type_identifier")
+                    {
                         self.ty(receiver, written);
                     }
                 }
@@ -1016,13 +1335,27 @@ impl<'a, 't> Builder<'a, 't> {
         (count, varargs)
     }
 
-    fn declarator(&mut self, parent: u32, node: Node<'t>, field: bool, fixed: bool, visibility: &'static str, last: bool) {
+    fn declarator(
+        &mut self,
+        parent: u32,
+        node: Node<'t>,
+        field: bool,
+        fixed: bool,
+        visibility: &'static str,
+        last: bool,
+    ) {
         let id = self.at(parent, "VariableDeclarator", node);
         let Some(name) = node.field("name") else { return };
         let dims = node.field("dimensions");
         self.set(id, "Name", text(self.text(name)));
         self.set(id, "Initializer", flag(node.field("value").is_some()));
-        let variable = self.open(id, "VariableId", Some(name), name.start_byte(), dims.map_or(name.end_byte(), |dims| dims.end_byte()));
+        let variable = self.open(
+            id,
+            "VariableId",
+            Some(name),
+            name.start_byte(),
+            dims.map_or(name.end_byte(), |dims| dims.end_byte()),
+        );
         self.variable_flags(variable, self.text(name), field, fixed, visibility, last);
         if let Some(dims) = dims {
             self.dimensions(variable, dims);
@@ -1041,7 +1374,11 @@ impl<'a, 't> Builder<'a, 't> {
                 if let Some(written) = node.field("type") {
                     self.ty(id, written);
                 }
-                let (fixed, last, visibility) = (effective.contains(&"static"), effective.contains(&"final"), Self::visibility(&effective));
+                let (fixed, last, visibility) = (
+                    effective.contains(&"static"),
+                    effective.contains(&"final"),
+                    Self::visibility(&effective),
+                );
                 let declarators = fields(node, "declarator");
                 let first = declarators.first().and_then(|first| first.field("name"));
                 self.nodes[id as usize].report = first.map(|name| (name.start_byte(), name.end_byte()));
@@ -1049,18 +1386,27 @@ impl<'a, 't> Builder<'a, 't> {
                     self.declarator(id, declarator, true, fixed, visibility, last);
                 }
                 self.set(id, "Static", flag(fixed));
-                self.set(id, "Final", flag(last));
                 self.set(id, "Visibility", text(visibility));
             }
             "method_declaration" | "annotation_type_element_declaration" => {
                 let id = self.at(parent, "MethodDeclaration", node);
-                let written: Vec<&str> = find(node, "modifiers").map(children).unwrap_or_default().iter().map(|part| part.kind()).collect();
+                let written: Vec<&str> = find(node, "modifiers")
+                    .map(children)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|part| part.kind())
+                    .collect();
                 let bodied = node.field("body").is_some();
                 let mut implicit: Vec<&'static str> = Vec::new();
                 if shared && !written.contains(&"private") {
                     implicit.push("public");
                 }
-                if shared && !bodied && !written.contains(&"static") && !written.contains(&"default") && !written.contains(&"private") {
+                if shared
+                    && !bodied
+                    && !written.contains(&"static")
+                    && !written.contains(&"default")
+                    && !written.contains(&"private")
+                {
                     implicit.push("abstract");
                 }
                 let effective = self.modifiers(id, node, &implicit);
@@ -1072,7 +1418,10 @@ impl<'a, 't> Builder<'a, 't> {
                     let written = self.ty(id, result);
                     let loose: Vec<Node<'t>> = kids(node)
                         .into_iter()
-                        .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation") && part.end_byte() <= result.start_byte())
+                        .filter(|part| {
+                            matches!(part.kind(), "marker_annotation" | "annotation")
+                                && part.end_byte() <= result.start_byte()
+                        })
                         .collect();
                     self.annotate(written, &loose);
                 }
@@ -1080,7 +1429,10 @@ impl<'a, 't> Builder<'a, 't> {
                     Some(parameters) => self.formal_parameters(id, parameters),
                     None => {
                         let at = node.field("name").map_or(node.end_byte(), |name| name.end_byte());
-                        let (from, to) = (find(node, "(").map_or(at, |open| open.start_byte()), find(node, ")").map_or(at, |close| close.end_byte()));
+                        let (from, to) = (
+                            find(node, "(").map_or(at, |open| open.start_byte()),
+                            find(node, ")").map_or(at, |close| close.end_byte()),
+                        );
                         let list = self.open(id, "FormalParameters", None, from, to);
                         self.set(list, "Size", Value::Whole(0));
                         (0, false)
@@ -1111,10 +1463,14 @@ impl<'a, 't> Builder<'a, 't> {
                     kids(list).iter().any(|part| {
                         let written: String = self.text(*part).chars().filter(|c| !c.is_whitespace()).collect();
                         let bare = written.trim_start_matches('@').trim_end_matches("()");
-                        matches!(part.kind(), "marker_annotation" | "annotation") && matches!(bare, "Override" | "java.lang.Override")
+                        matches!(part.kind(), "marker_annotation" | "annotation")
+                            && matches!(bare, "Override" | "java.lang.Override")
                     })
                 });
-                let strings = || node.field("parameters").is_some_and(|parameters| self.takes_string_array(parameters));
+                let strings = || {
+                    node.field("parameters")
+                        .is_some_and(|parameters| self.takes_string_array(parameters))
+                };
                 let entry = named == "main"
                     && void
                     && (effective.contains(&"public") && effective.contains(&"static") && arity == 1 && strings()
@@ -1132,12 +1488,22 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "constructor_declaration" | "compact_constructor_declaration" => {
                 let compact = node.kind() == "compact_constructor_declaration";
-                let id = self.at(parent, if compact { "CompactConstructorDeclaration" } else { "ConstructorDeclaration" }, node);
+                let id = self.at(
+                    parent,
+                    if compact {
+                        "CompactConstructorDeclaration"
+                    } else {
+                        "ConstructorDeclaration"
+                    },
+                    node,
+                );
                 let effective = self.modifiers(id, node, if owner == Owner::Enum { &["private"] } else { &[] });
                 if let Some(parameters) = node.field("type_parameters") {
                     self.type_parameters(id, parameters);
                 }
-                let (arity, varargs) = node.field("parameters").map_or((0, false), |parameters| self.formal_parameters(id, parameters));
+                let (arity, varargs) = node
+                    .field("parameters")
+                    .map_or((0, false), |parameters| self.formal_parameters(id, parameters));
                 if let Some(throws) = find(node, "throws") {
                     let list = self.at(id, "ThrowsList", throws);
                     for thrown in kids(throws) {
@@ -1165,7 +1531,11 @@ impl<'a, 't> Builder<'a, 't> {
             "static_initializer" | "block" => {
                 let id = self.at(parent, "Initializer", node);
                 self.set(id, "Static", flag(node.kind() == "static_initializer"));
-                let body = if node.kind() == "block" { Some(node) } else { find(node, "block") };
+                let body = if node.kind() == "block" {
+                    Some(node)
+                } else {
+                    find(node, "block")
+                };
                 if let Some(body) = body {
                     self.block(id, body);
                 }
@@ -1179,12 +1549,24 @@ impl<'a, 't> Builder<'a, 't> {
 
     /// The parameter types, type variables and their bounds a method declaration writes.
     fn written_signature(&self, method: Node) -> super::overridden::Written {
-        let formals: Vec<Node> = method.field("parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let formals: Vec<Node> = method
+            .field("parameters")
+            .map(kids)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter"))
+            .collect();
         let shapes = formals
             .iter()
             .map(|kid| {
-                let written = kid.field("type").or_else(|| kids(*kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")));
-                written.map(|written| super::overridden::shape(self.text(written))).unwrap_or_default()
+                let written = kid.field("type").or_else(|| {
+                    kids(*kid)
+                        .into_iter()
+                        .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))
+                });
+                written
+                    .map(|written| super::overridden::shape(self.text(written)))
+                    .unwrap_or_default()
             })
             .collect();
         let parameters = formals
@@ -1192,25 +1574,47 @@ impl<'a, 't> Builder<'a, 't> {
             .copied()
             .map(|kid| {
                 if kid.kind() == "spread_parameter" {
-                    let written = kids(kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"));
+                    let written = kids(kid)
+                        .into_iter()
+                        .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"));
                     let array = |kind: Type| Type::Array(Box::new(kind));
                     (
                         written.and_then(|written| self.resolver.type_node(written)).map(array),
-                        written.and_then(|written| self.resolver.generic_type_node(written)).map(array),
+                        written
+                            .and_then(|written| self.resolver.generic_type_node(written))
+                            .map(array),
                     )
                 } else {
-                    (self.resolver.declared_type(kid, None), self.resolver.generic_declared_type(kid, None))
+                    (
+                        self.resolver.declared_type(kid, None),
+                        self.resolver.generic_declared_type(kid, None),
+                    )
                 }
             })
             .collect();
-        let declared: Vec<Node> = method.field("type_parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| kid.kind() == "type_parameter").collect();
+        let declared: Vec<Node> = method
+            .field("type_parameters")
+            .map(kids)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|kid| kid.kind() == "type_parameter")
+            .collect();
         let variables = declared
             .iter()
-            .filter_map(|kid| kids(*kid).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+            .filter_map(|kid| {
+                kids(*kid)
+                    .into_iter()
+                    .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
+            })
             .map(|name| self.text(name).to_string())
             .collect();
         let bounds = declared.iter().map(|kid| self.resolver.bound(*kid)).collect();
-        super::overridden::Written { parameters, variables, bounds, shapes }
+        super::overridden::Written {
+            parameters,
+            variables,
+            bounds,
+            shapes,
+        }
     }
 
     /// A method of a supertype of the class around the declaration has a signature this one is a subsignature of.
@@ -1218,11 +1622,22 @@ impl<'a, 't> Builder<'a, 't> {
     /// signature as the inherited one, as PMD reads that name clash.
     fn overrides(&self, method: Node, name: &str, arity: usize) -> bool {
         use super::overridden::{Fit, fit};
-        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else { return false };
+        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else {
+            return false;
+        };
         let index = self.resolver.index;
         let info = index.get(&own);
-        let variables = info.map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
-        let class_bounds: HashMap<String, Type> = info.map(|info| info.type_parameters.iter().cloned().collect()).unwrap_or_default();
+        let variables = info
+            .map(|info| {
+                info.type_parameters
+                    .iter()
+                    .map(|(name, _)| Type::Variable(name.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let class_bounds: HashMap<String, Type> = info
+            .map(|info| info.type_parameters.iter().cloned().collect())
+            .unwrap_or_default();
         let receiver = Type::Class(own.clone(), variables);
         let written = self.written_signature(method);
         let siblings: Vec<super::overridden::Written> = method
@@ -1255,7 +1670,9 @@ impl<'a, 't> Builder<'a, 't> {
                     visible
                         && match fit(&written, known, &map, &class_bounds) {
                             Some(Fit::Same) => true,
-                            Some(Fit::Erased) => !siblings.iter().any(|sibling| fit(sibling, known, &map, &class_bounds) == Some(Fit::Same)),
+                            Some(Fit::Erased) => !siblings
+                                .iter()
+                                .any(|sibling| fit(sibling, known, &map, &class_bounds) == Some(Fit::Same)),
                             None => false,
                         }
                 })
@@ -1296,8 +1713,21 @@ impl<'a, 't> Builder<'a, 't> {
                 self.set(declarator, "Name", text(self.text(name)));
                 self.set(declarator, "Initializer", flag(value.is_some()));
                 let dims = node.field("dimensions");
-                let variable = self.open(declarator, "VariableId", Some(name), name.start_byte(), dims.map_or(name.end_byte(), |dims| dims.end_byte()));
-                self.variable_flags(variable, self.text(name), false, false, "local", effective.contains(&"final"));
+                let variable = self.open(
+                    declarator,
+                    "VariableId",
+                    Some(name),
+                    name.start_byte(),
+                    dims.map_or(name.end_byte(), |dims| dims.end_byte()),
+                );
+                self.variable_flags(
+                    variable,
+                    self.text(name),
+                    false,
+                    false,
+                    "local",
+                    effective.contains(&"final"),
+                );
                 if let Some(value) = value {
                     self.expr(declarator, value);
                 }
@@ -1314,13 +1744,18 @@ impl<'a, 't> Builder<'a, 't> {
             .iter()
             .filter(|kid| self.nodes[**kid as usize].name == "VariableDeclarator")
             .find_map(|kid| self.nodes[*kid as usize].children.first().copied());
-        self.nodes[id as usize].report = first.map(|first| (self.nodes[first as usize].start, self.nodes[first as usize].end));
+        self.nodes[id as usize].report =
+            first.map(|first| (self.nodes[first as usize].start, self.nodes[first as usize].end));
         id
     }
 
     /// The expression inside the parentheses a statement requires around its condition.
     fn condition(&mut self, parent: u32, node: Node<'t>) {
-        let inner = if node.kind() == "parenthesized_expression" { kids(node).first().copied().unwrap_or(node) } else { node };
+        let inner = if node.kind() == "parenthesized_expression" {
+            kids(node).first().copied().unwrap_or(node)
+        } else {
+            node
+        };
         self.expr(parent, inner);
     }
 
@@ -1357,13 +1792,25 @@ impl<'a, 't> Builder<'a, 't> {
                 }
             }
             "while_statement" | "do_statement" => {
-                let id = self.at(parent, if node.kind() == "do_statement" { "DoStatement" } else { "WhileStatement" }, node);
+                let id = self.at(
+                    parent,
+                    if node.kind() == "do_statement" {
+                        "DoStatement"
+                    } else {
+                        "WhileStatement"
+                    },
+                    node,
+                );
                 let (condition, body) = (node.field("condition"), node.field("body"));
                 if node.kind() == "do_statement" {
                     body.into_iter().for_each(|body| self.stmt(id, body));
-                    condition.into_iter().for_each(|condition| self.condition(id, condition));
+                    condition
+                        .into_iter()
+                        .for_each(|condition| self.condition(id, condition));
                 } else {
-                    condition.into_iter().for_each(|condition| self.condition(id, condition));
+                    condition
+                        .into_iter()
+                        .for_each(|condition| self.condition(id, condition));
                     body.into_iter().for_each(|body| self.stmt(id, body));
                 }
             }
@@ -1372,12 +1819,24 @@ impl<'a, 't> Builder<'a, 't> {
                 let inits = fields(node, "init");
                 if let (Some(first), Some(last)) = (inits.first(), inits.last()) {
                     let declares = first.kind() == "local_variable_declaration";
-                    let end = if declares { fields(*first, "declarator").last().map_or(last.end_byte(), |last| last.end_byte()) } else { last.end_byte() };
+                    let end = if declares {
+                        fields(*first, "declarator")
+                            .last()
+                            .map_or(last.end_byte(), |last| last.end_byte())
+                    } else {
+                        last.end_byte()
+                    };
                     let init = self.open(id, "ForInit", None, first.start_byte(), end);
                     if declares {
                         self.local(init, *first, &[]);
                     } else {
-                        let list = self.open(init, "StatementExpressionList", None, first.start_byte(), last.end_byte());
+                        let list = self.open(
+                            init,
+                            "StatementExpressionList",
+                            None,
+                            first.start_byte(),
+                            last.end_byte(),
+                        );
                         for init in &inits {
                             self.expr(list, *init);
                         }
@@ -1390,7 +1849,13 @@ impl<'a, 't> Builder<'a, 't> {
                 let updates = fields(node, "update");
                 if let (Some(first), Some(last)) = (updates.first(), updates.last()) {
                     let update = self.open(id, "ForUpdate", None, first.start_byte(), last.end_byte());
-                    let list = self.open(update, "StatementExpressionList", None, first.start_byte(), last.end_byte());
+                    let list = self.open(
+                        update,
+                        "StatementExpressionList",
+                        None,
+                        first.start_byte(),
+                        last.end_byte(),
+                    );
                     for update in &updates {
                         self.expr(list, *update);
                     }
@@ -1403,7 +1868,9 @@ impl<'a, 't> Builder<'a, 't> {
             "enhanced_for_statement" => {
                 let id = self.at(parent, "ForeachStatement", node);
                 let declaration = self.local(id, node, &[]);
-                let start = find(node, "modifiers").or(node.field("type")).map_or(node.start_byte(), |first| first.start_byte());
+                let start = find(node, "modifiers")
+                    .or(node.field("type"))
+                    .map_or(node.start_byte(), |first| first.start_byte());
                 self.nodes[declaration as usize].start = start;
                 self.nodes[declaration as usize].source = None;
                 if let Some(value) = node.field("value") {
@@ -1426,7 +1893,15 @@ impl<'a, 't> Builder<'a, 't> {
                 }
             }
             "break_statement" | "continue_statement" => {
-                let id = self.at(parent, if node.kind() == "break_statement" { "BreakStatement" } else { "ContinueStatement" }, node);
+                let id = self.at(
+                    parent,
+                    if node.kind() == "break_statement" {
+                        "BreakStatement"
+                    } else {
+                        "ContinueStatement"
+                    },
+                    node,
+                );
                 self.labelled(id, node);
             }
             "labeled_statement" => {
@@ -1456,7 +1931,11 @@ impl<'a, 't> Builder<'a, 't> {
                             self.local(resource, kid, &["final"]);
                             self.set(resource, "ConciseResource", flag(false));
                         } else {
-                            let inner = if kid.kind() == "resource" { kids(kid).first().copied().unwrap_or(kid) } else { kid };
+                            let inner = if kid.kind() == "resource" {
+                                kids(kid).first().copied().unwrap_or(kid)
+                            } else {
+                                kid
+                            };
                             self.expr(resource, inner);
                             self.set(resource, "ConciseResource", flag(true));
                         }
@@ -1478,14 +1957,22 @@ impl<'a, 't> Builder<'a, 't> {
                                 if let [only] = types.as_slice() {
                                     self.ty(caught, *only);
                                 } else if let (Some(first), Some(last)) = (types.first(), types.last()) {
-                                    let union = self.open(caught, "UnionType", None, first.start_byte(), last.end_byte());
+                                    let union =
+                                        self.open(caught, "UnionType", None, first.start_byte(), last.end_byte());
                                     for written in &types {
                                         self.ty(union, *written);
                                     }
                                 }
                                 if let Some(name) = parameter.field("name") {
                                     let variable = self.at(caught, "VariableId", name);
-                                    self.variable_flags(variable, self.text(name), false, false, "package", effective.contains(&"final"));
+                                    self.variable_flags(
+                                        variable,
+                                        self.text(name),
+                                        false,
+                                        false,
+                                        "package",
+                                        effective.contains(&"final"),
+                                    );
                                     self.set(caught, "Name", text(self.text(name)));
                                 }
                                 self.set(caught, "Visibility", text("package"));
@@ -1516,7 +2003,9 @@ impl<'a, 't> Builder<'a, 't> {
                 if let Some(arguments) = node.field("type_arguments") {
                     self.type_arguments(id, arguments);
                 }
-                let count = node.field("arguments").map_or(0, |arguments| self.arguments(id, arguments));
+                let count = node
+                    .field("arguments")
+                    .map_or(0, |arguments| self.arguments(id, arguments));
                 self.set(id, "MethodName", text("new"));
                 self.set(id, "This", flag(target == Some("this")));
                 self.set(id, "Super", flag(target == Some("super")));
@@ -1543,19 +2032,37 @@ impl<'a, 't> Builder<'a, 't> {
         let mut seen: Vec<u32> = Vec::new();
         for group in kids(body) {
             let parts = kids(group);
-            let labels: Vec<Node> = parts.iter().filter(|part| part.kind() == "switch_label").copied().collect();
+            let labels: Vec<Node> = parts
+                .iter()
+                .filter(|part| part.kind() == "switch_label")
+                .copied()
+                .collect();
             let arrow = group.kind() == "switch_rule";
             for (position, label) in labels.iter().enumerate() {
                 let last = position + 1 == labels.len();
                 let end = if last { group.end_byte() } else { label.end_byte() + 1 };
-                let branch = self.open(id, if arrow { "SwitchArrowBranch" } else { "SwitchFallthroughBranch" }, None, label.start_byte(), end);
+                let branch = self.open(
+                    id,
+                    if arrow {
+                        "SwitchArrowBranch"
+                    } else {
+                        "SwitchFallthroughBranch"
+                    },
+                    None,
+                    label.start_byte(),
+                    end,
+                );
                 // `case null, default` is the default label too; the grammar reads its `default` as a name.
-                let default = self.text(*label).trim_start().starts_with("default") || kids(*label).iter().any(|part| self.text(*part) == "default");
+                let default = self.text(*label).trim_start().starts_with("default")
+                    || kids(*label).iter().any(|part| self.text(*part) == "default");
                 self.set(branch, "Default", flag(default));
                 let written = self.at(branch, "SwitchLabel", *label);
                 self.set(written, "Default", flag(default));
                 seen.push(written);
-                let constants: Vec<Node<'t>> = kids(*label).into_iter().filter(|part| self.text(*part) != "default").collect();
+                let constants: Vec<Node<'t>> = kids(*label)
+                    .into_iter()
+                    .filter(|part| self.text(*part) != "default")
+                    .collect();
                 for constant in constants {
                     match constant.kind() {
                         "guard" => {
@@ -1568,7 +2075,10 @@ impl<'a, 't> Builder<'a, 't> {
                             self.pattern(written, constant);
                         }
                         // `case String a, Integer b`, which javac rejects: the grammar keeps the first pattern in an error.
-                        "ERROR" if !kids(constant).is_empty() && kids(constant).iter().all(|part| part.kind() == "pattern") => {
+                        "ERROR"
+                            if !kids(constant).is_empty()
+                                && kids(constant).iter().all(|part| part.kind() == "pattern") =>
+                        {
                             kids(constant).into_iter().for_each(|part| self.pattern(written, part));
                         }
                         _ => {
@@ -1579,7 +2089,10 @@ impl<'a, 't> Builder<'a, 't> {
                 if !last {
                     continue;
                 }
-                let statements = children(group).into_iter().filter(|part| (part.is_named() && !part.kind().ends_with("comment") || part.kind() == ";") && part.kind() != "switch_label");
+                let statements = children(group).into_iter().filter(|part| {
+                    (part.is_named() && !part.kind().ends_with("comment") || part.kind() == ";")
+                        && part.kind() != "switch_label"
+                });
                 for part in statements.collect::<Vec<_>>().iter() {
                     if arrow && part.kind() == "expression_statement" {
                         kids(*part).first().into_iter().for_each(|inner| {
@@ -1604,17 +2117,31 @@ impl<'a, 't> Builder<'a, 't> {
         let mut written: Vec<Node<'t>> = Vec::new();
         for label in labels {
             let kids = self.nodes[*label as usize].children.clone();
-            let patterned = kids.iter().any(|kid| PATTERNS.contains(&self.nodes[*kid as usize].name));
+            let patterned = kids
+                .iter()
+                .any(|kid| PATTERNS.contains(&self.nodes[*kid as usize].name));
             self.set(*label, "PatternLabel", flag(patterned));
             default_case |= self.is(*label, "Default");
             any_pattern |= patterned;
             count += kids.len();
-            for kid in kids.iter().filter(|kid| self.nodes[**kid as usize].name == "TypePattern") {
-                let kind = self.nodes[*kid as usize].children.iter().find(|part| self.nodes[**part as usize].name != "ModifierList");
+            for kid in kids
+                .iter()
+                .filter(|kid| self.nodes[**kid as usize].name == "TypePattern")
+            {
+                let kind = self.nodes[*kid as usize]
+                    .children
+                    .iter()
+                    .find(|part| self.nodes[**part as usize].name != "ModifierList");
                 written.extend(kind.and_then(|kind| self.nodes[*kind as usize].source));
             }
         }
-        let tested = tested.map(|tested| if tested.kind() == "parenthesized_expression" { kids(tested).first().copied().unwrap_or(tested) } else { tested });
+        let tested = tested.map(|tested| {
+            if tested.kind() == "parenthesized_expression" {
+                kids(tested).first().copied().unwrap_or(tested)
+            } else {
+                tested
+            }
+        });
         let facts = super::switches::facts(self.resolver, tested, default_case, any_pattern, count, &written);
         self.set(id, "DefaultCase", flag(facts.default_case));
         self.set(id, "ExhaustiveEnumSwitch", flag(facts.exhaustive_enum));
@@ -1624,7 +2151,10 @@ impl<'a, 't> Builder<'a, 't> {
     fn pattern(&mut self, parent: u32, node: Node<'t>) {
         match node.kind() {
             "pattern" => {
-                kids(node).first().into_iter().for_each(|inner| self.pattern(parent, *inner));
+                kids(node)
+                    .first()
+                    .into_iter()
+                    .for_each(|inner| self.pattern(parent, *inner));
             }
             "record_pattern" => {
                 let id = self.at(parent, "RecordPattern", node);
@@ -1633,7 +2163,11 @@ impl<'a, 't> Builder<'a, 't> {
                         "record_pattern_body" => {
                             let list = self.at(id, "PatternList", kid);
                             for part in kids(kid) {
-                                let inner = if part.kind() == "record_pattern_component" { kids(part) } else { vec![part] };
+                                let inner = if part.kind() == "record_pattern_component" {
+                                    kids(part)
+                                } else {
+                                    vec![part]
+                                };
                                 if inner.len() == 2 {
                                     let typed = self.at(list, "TypePattern", part);
                                     self.modifiers(typed, part, &[]);
@@ -1661,7 +2195,10 @@ impl<'a, 't> Builder<'a, 't> {
                 self.set(id, "Visibility", text("package"));
                 let parts = kids(node);
                 let name = parts.iter().rev().find(|part| part.kind() == "identifier").copied();
-                if let Some(written) = parts.iter().find(|part| part.kind() != "modifiers" && Some(**part) != name) {
+                if let Some(written) = parts
+                    .iter()
+                    .find(|part| part.kind() != "modifiers" && Some(**part) != name)
+                {
                     self.ty(id, *written);
                 }
                 if let Some(name) = name {
@@ -1724,7 +2261,11 @@ impl<'a, 't> Builder<'a, 't> {
                 let written: String = self.text(node).split_whitespace().collect();
                 let first = written.split('.').next().unwrap_or_default();
                 // Only names made of plain identifiers can be ambiguous: `this.x` and `f().x` are values.
-                let plain = written.split('.').all(|part| !part.is_empty() && !matches!(part, "this" | "super") && part.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$'));
+                let plain = written.split('.').all(|part| {
+                    !part.is_empty()
+                        && !matches!(part, "this" | "super")
+                        && part.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$')
+                });
                 let denied = self.denied.contains(&node.start_byte());
                 let receiver = if denied { None } else { self.resolver.receiver(node) };
                 let bound = !denied && self.resolver.is_variable(node, first);
@@ -1733,26 +2274,52 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 let untyped = !bound && !denied && untyped_field(node, first, self.file);
                 let variable = bound || untyped;
-                let class_prefix = || (2..=written.split('.').count()).rev().find(|end| self.resolver.index.has(&written.split('.').take(*end).collect::<Vec<_>>().join(".")));
+                let class_prefix = || {
+                    (2..=written.split('.').count()).rev().find(|end| {
+                        self.resolver
+                            .index
+                            .has(&written.split('.').take(*end).collect::<Vec<_>>().join("."))
+                    })
+                };
                 match receiver {
                     _ if untyped => self.expr(parent, node),
                     Some(Receiver::Static(_)) => self.type_expression(parent, node),
                     Some(Receiver::Value(_)) => self.expr(parent, node),
                     None if variable => self.expr(parent, node),
-                    None if !written.contains('.') && !written.starts_with(char::is_uppercase) => self.ambiguous(parent, node, &written),
-                    None if written.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase))
+                    None if !written.contains('.') && !written.starts_with(char::is_uppercase) => {
+                        self.ambiguous(parent, node, &written)
+                    }
+                    None if written
+                        .rsplit('.')
+                        .next()
+                        .is_some_and(|last| last.starts_with(char::is_uppercase))
                         && (written.contains('.') || self.resolver.class_name(node, first).is_some()) =>
                     {
                         self.type_expression(parent, node)
                     }
-                    None if plain && written.contains('.') && self.resolver.class_name(node, first).is_none() && class_prefix().is_some() => {
-                        if class_prefix() == Some(written.split('.').count()) { self.type_expression(parent, node) } else { self.expr(parent, node) }
+                    None if plain
+                        && written.contains('.')
+                        && self.resolver.class_name(node, first).is_none()
+                        && class_prefix().is_some() =>
+                    {
+                        if class_prefix() == Some(written.split('.').count()) {
+                            self.type_expression(parent, node)
+                        } else {
+                            self.expr(parent, node)
+                        }
                     }
-                    None if plain && self.resolver.class_name(node, first).is_none() => self.ambiguous(parent, node, &written),
+                    None if plain && self.resolver.class_name(node, first).is_none() => {
+                        self.ambiguous(parent, node, &written)
+                    }
                     None => self.expr(parent, node),
                 }
             }
-            "generic_type" | "array_type" | "integral_type" | "floating_point_type" | "boolean_type" | "type_identifier"
+            "generic_type"
+            | "array_type"
+            | "integral_type"
+            | "floating_point_type"
+            | "boolean_type"
+            | "type_identifier"
             | "scoped_type_identifier" => self.type_expression(parent, node),
             _ => self.expr(parent, node),
         }
@@ -1762,15 +2329,17 @@ impl<'a, 't> Builder<'a, 't> {
         let mut inner = node;
         let mut depth = 0;
         while inner.kind() == "parenthesized_expression" {
-            let Some(next) = kids(inner).first().copied() else { break };
+            let Some(next) = kids(inner).first().copied() else {
+                break;
+            };
             inner = next;
             depth += 1;
         }
         let id = self.plain(parent, inner);
         if self.nodes[id as usize].name != "AmbiguousName" {
             self.set(id, "Parenthesized", flag(depth > 0));
+            self.set(id, "ParenthesisDepth", Value::Whole(depth));
             if depth > 0 {
-                self.set(id, "ParenthesisDepth", Value::Whole(depth));
                 self.nodes[id as usize].start = node.start_byte();
                 self.nodes[id as usize].end = node.end_byte();
             }
@@ -1790,12 +2359,17 @@ impl<'a, 't> Builder<'a, 't> {
             let open = raw[..start].iter().rposition(|byte| !byte.is_ascii_whitespace());
             let close = (end..raw.len()).find(|at| !raw[*at].is_ascii_whitespace());
             match (open, close) {
-                (Some(open), Some(close)) if raw[open] == b'(' && raw[close] == b')' => (start, end, depth) = (open, close + 1, depth + 1),
+                (Some(open), Some(close)) if raw[open] == b'(' && raw[close] == b')' => {
+                    (start, end, depth) = (open, close + 1, depth + 1)
+                }
                 _ => break,
             }
         }
         if depth > 0 {
-            let known = match self.get(id, "ParenthesisDepth") { Some(Value::Whole(known)) => *known, _ => 0 };
+            let known = match self.get(id, "ParenthesisDepth") {
+                Some(Value::Whole(known)) => *known,
+                _ => 0,
+            };
             self.set(id, "Parenthesized", flag(true));
             self.set(id, "ParenthesisDepth", Value::Whole(known + depth));
             let before = self.nodes[id as usize].start;
@@ -1811,15 +2385,27 @@ impl<'a, 't> Builder<'a, 't> {
     /// Whether an operator expression is made of compile-time constants only.
     fn constant(&self, id: u32) -> bool {
         let node = &self.nodes[id as usize];
-        let all = |from: usize| node.children[from..].iter().all(|child| self.is(*child, "CompileTimeConstant"));
+        let all = |from: usize| {
+            node.children[from..]
+                .iter()
+                .all(|child| self.is(*child, "CompileTimeConstant"))
+        };
         match node.name {
-            "InfixExpression" => !matches!(self.get(id, "Operator"), Some(Value::Text(sign)) if &**sign == "instanceof") && all(0),
-            "UnaryExpression" => !matches!(self.get(id, "Operator"), Some(Value::Text(sign)) if &**sign == "++" || &**sign == "--") && all(0),
+            "InfixExpression" => {
+                !matches!(self.get(id, "Operator"), Some(Value::Text(sign)) if &**sign == "instanceof") && all(0)
+            }
+            "UnaryExpression" => {
+                !matches!(self.get(id, "Operator"), Some(Value::Text(sign)) if &**sign == "++" || &**sign == "--")
+                    && all(0)
+            }
             "ConditionalExpression" | "ArrayInitializer" => all(0),
             "CastExpression" => {
                 let simple = node.children.first().is_some_and(|written| {
                     let written = &self.nodes[*written as usize];
-                    written.name == "PrimitiveType" || written.attributes.iter().any(|(key, value)| *key == "SimpleName" && matches!(value, Value::Text(name) if &**name == "String"))
+                    written.name == "PrimitiveType"
+                        || written.attributes.iter().any(|(key, value)| {
+                            *key == "SimpleName" && matches!(value, Value::Text(name) if &**name == "String")
+                        })
                 });
                 simple && all(1)
             }
@@ -1845,8 +2431,12 @@ impl<'a, 't> Builder<'a, 't> {
 
     fn plain(&mut self, parent: u32, node: Node<'t>) -> u32 {
         match node.kind() {
-            "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal"
-            | "decimal_floating_point_literal" | "hex_floating_point_literal" => {
+            "decimal_integer_literal"
+            | "hex_integer_literal"
+            | "octal_integer_literal"
+            | "binary_integer_literal"
+            | "decimal_floating_point_literal"
+            | "hex_floating_point_literal" => {
                 let id = self.at(parent, "NumericLiteral", node);
                 self.number(id, node);
                 id
@@ -1897,7 +2487,10 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 let id = self.at(parent, "FieldAccess", node);
                 if parts.iter().any(|part| part.kind() == "super") && object.kind() != "super" {
-                    let end = parts.iter().find(|part| part.kind() == "super").map_or(object.end_byte(), |keyword| keyword.end_byte());
+                    let end = parts
+                        .iter()
+                        .find(|part| part.kind() == "super")
+                        .map_or(object.end_byte(), |keyword| keyword.end_byte());
                     let qualified = self.open(id, "SuperExpression", None, object.start_byte(), end);
                     self.set(qualified, "CompileTimeConstant", flag(false));
                     self.set(qualified, "Parenthesized", flag(false));
@@ -1940,7 +2533,10 @@ impl<'a, 't> Builder<'a, 't> {
                 let id = self.at(parent, "ConstructorCall", node);
                 let parts = children(node);
                 let keyword = parts.iter().position(|part| part.kind() == "new").unwrap_or(0);
-                if let Some(object) = parts[..keyword].iter().find(|part| part.is_named() && !part.kind().ends_with("comment")) {
+                if let Some(object) = parts[..keyword]
+                    .iter()
+                    .find(|part| part.is_named() && !part.kind().ends_with("comment"))
+                {
                     self.expr(id, *object);
                 }
                 if let Some(arguments) = node.field("type_arguments") {
@@ -1962,13 +2558,19 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "array_creation_expression" => {
                 let id = self.at(parent, "ArrayAllocation", node);
-                let dims: Vec<Node> = kids(node).into_iter().filter(|kid| matches!(kid.kind(), "dimensions_expr" | "dimensions")).collect();
+                let dims: Vec<Node> = kids(node)
+                    .into_iter()
+                    .filter(|kid| matches!(kid.kind(), "dimensions_expr" | "dimensions"))
+                    .collect();
                 let mut depth = 0;
                 if let Some(element) = node.field("type") {
                     let end = dims.last().map_or(element.end_byte(), |last| last.end_byte());
                     let array = self.open(id, "ArrayType", None, element.start_byte(), end);
                     let written = self.ty(array, element);
-                    let notes: Vec<Node<'t>> = kids(node).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")).collect();
+                    let notes: Vec<Node<'t>> = kids(node)
+                        .into_iter()
+                        .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+                        .collect();
                     if let Some(first) = notes.first() {
                         self.nodes[array as usize].start = first.start_byte();
                     }
@@ -1985,8 +2587,16 @@ impl<'a, 't> Builder<'a, 't> {
                             } else {
                                 let written = self.text(*dim);
                                 for (offset, _) in written.match_indices('[') {
-                                    let close = written[offset..].find(']').map_or(written.len(), |close| offset + close + 1);
-                                    let plain = self.open(list, "ArrayTypeDim", None, dim.start_byte() + offset, dim.start_byte() + close);
+                                    let close = written[offset..]
+                                        .find(']')
+                                        .map_or(written.len(), |close| offset + close + 1);
+                                    let plain = self.open(
+                                        list,
+                                        "ArrayTypeDim",
+                                        None,
+                                        dim.start_byte() + offset,
+                                        dim.start_byte() + close,
+                                    );
                                     self.set(plain, "Varargs", flag(false));
                                 }
                             }
@@ -2041,7 +2651,10 @@ impl<'a, 't> Builder<'a, 't> {
                 let (written, name, pattern) = (node.field("right"), node.field("name"), node.field("pattern"));
                 match (written, name, pattern) {
                     (Some(written), Some(name), _) => {
-                        let start = children(node).iter().find(|part| part.kind() == "final").map_or(written.start_byte(), |part| part.start_byte());
+                        let start = children(node)
+                            .iter()
+                            .find(|part| part.kind() == "final")
+                            .map_or(written.start_byte(), |part| part.start_byte());
                         let wrapper = self.open(id, "PatternExpression", None, start, name.end_byte());
                         self.set(wrapper, "CompileTimeConstant", flag(false));
                         self.set(wrapper, "Parenthesized", flag(false));
@@ -2071,10 +2684,18 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "unary_expression" | "update_expression" => {
                 let id = self.at(parent, "UnaryExpression", node);
-                let sign = children(node).into_iter().find(|part| !part.is_named()).map(|sign| self.text(sign)).unwrap_or_default();
+                let sign = children(node)
+                    .into_iter()
+                    .find(|part| !part.is_named())
+                    .map(|sign| self.text(sign))
+                    .unwrap_or_default();
                 let operand = kids(node).first().copied();
                 self.set(id, "Operator", text(sign));
-                self.set(id, "Prefix", flag(operand.is_none_or(|operand| operand.start_byte() > node.start_byte())));
+                self.set(
+                    id,
+                    "prefix",
+                    flag(operand.is_none_or(|operand| operand.start_byte() > node.start_byte())),
+                );
                 if let Some(operand) = operand {
                     self.expr(id, operand);
                 }
@@ -2126,11 +2747,21 @@ impl<'a, 't> Builder<'a, 't> {
                 let mut arity = 0;
                 if let Some(parameters) = node.field("parameters") {
                     let list = self.at(id, "LambdaParameterList", parameters);
-                    let listed = if parameters.kind() == "identifier" { vec![parameters] } else { kids(parameters) };
+                    let listed = if parameters.kind() == "identifier" {
+                        vec![parameters]
+                    } else {
+                        kids(parameters)
+                    };
                     for parameter in listed {
                         let entry = self.at(list, "LambdaParameter", parameter);
                         if parameter.kind() == "identifier" {
-                            let modifiers = self.open(entry, "ModifierList", None, parameter.start_byte(), parameter.start_byte());
+                            let modifiers = self.open(
+                                entry,
+                                "ModifierList",
+                                None,
+                                parameter.start_byte(),
+                                parameter.start_byte(),
+                            );
                             self.set(modifiers, "ExplicitModifiers", Value::List(Vec::new()));
                             self.set(modifiers, "EffectiveModifiers", Value::List(Vec::new()));
                             let variable = self.at(entry, "VariableId", parameter);
@@ -2156,7 +2787,11 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 self.set(id, "Arity", Value::Whole(arity));
                 self.set(id, "BlockBody", flag(body.is_some_and(|body| body.kind() == "block")));
-                self.set(id, "ExpressionBody", flag(body.is_some_and(|body| body.kind() != "block")));
+                self.set(
+                    id,
+                    "ExpressionBody",
+                    flag(body.is_some_and(|body| body.kind() != "block")),
+                );
                 id
             }
             "method_reference" => {
@@ -2192,7 +2827,11 @@ pub fn java_double(value: f64) -> String {
         return "NaN".to_string();
     }
     if value.is_infinite() {
-        return if value > 0.0 { "Infinity".to_string() } else { "-Infinity".to_string() };
+        return if value > 0.0 {
+            "Infinity".to_string()
+        } else {
+            "-Infinity".to_string()
+        };
     }
     let size = value.abs();
     if size == 0.0 || (1e-3..1e7).contains(&size) {
@@ -2200,6 +2839,10 @@ pub fn java_double(value: f64) -> String {
     }
     let written = format!("{value:e}");
     let (digits, exponent) = written.split_once('e').unwrap_or((&written, "0"));
-    let digits = if digits.contains('.') { digits.to_string() } else { format!("{digits}.0") };
+    let digits = if digits.contains('.') {
+        digits.to_string()
+    } else {
+        format!("{digits}.0")
+    };
     format!("{digits}E{exponent}")
 }

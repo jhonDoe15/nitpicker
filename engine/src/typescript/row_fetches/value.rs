@@ -19,15 +19,24 @@ pub struct Value {
 
 impl Value {
     pub fn other() -> Value {
-        Value { other: true, ..Value::default() }
+        Value {
+            other: true,
+            ..Value::default()
+        }
     }
 
     pub fn data() -> Value {
-        Value { data: true, ..Value::default() }
+        Value {
+            data: true,
+            ..Value::default()
+        }
     }
 
     pub fn item(path: &str) -> Value {
-        Value { item: Some(path.to_string()), ..Value::default() }
+        Value {
+            item: Some(path.to_string()),
+            ..Value::default()
+        }
     }
 
     pub fn with(mut self, more: Value) -> Value {
@@ -77,11 +86,15 @@ fn member_of(mut value: Value, name: &str) -> Value {
     value
 }
 
-const IDENTIFIERS: [&str; 10] = ["Id", "Ids", "Uuid", "Slug", "Key", "Name", "Sha", "Email", "Url", "Handle"];
+const IDENTIFIERS: [&str; 10] = [
+    "Id", "Ids", "Uuid", "Slug", "Key", "Name", "Sha", "Email", "Url", "Handle",
+];
 
 /// Whether the field the data came from tells rows apart, unlike a kind or a status that many rows share.
 pub fn identifies(path: &str) -> bool {
-    let Some((_, field)) = path.rsplit_once('.') else { return true };
+    let Some((_, field)) = path.rsplit_once('.') else {
+        return true;
+    };
     let lower = field.to_ascii_lowercase();
     IDENTIFIERS.iter().any(|ending| {
         let whole = ending.to_ascii_lowercase();
@@ -187,14 +200,10 @@ pub fn eval(env: &Env, expression: &Expression) -> Value {
             }
             object => member_of(eval(env, object), &member.property.name),
         },
-        Expression::ComputedMemberExpression(member) => {
-            eval(env, &member.object).with(eval(env, &member.expression))
-        }
+        Expression::ComputedMemberExpression(member) => eval(env, &member.object).with(eval(env, &member.expression)),
         Expression::ChainExpression(chain) => match &chain.expression {
             ChainElement::CallExpression(found) => call(env, &found.callee, &found.arguments),
-            ChainElement::StaticMemberExpression(member) => {
-                member_of(eval(env, &member.object), &member.property.name)
-            }
+            ChainElement::StaticMemberExpression(member) => member_of(eval(env, &member.object), &member.property.name),
             ChainElement::ComputedMemberExpression(member) => {
                 eval(env, &member.object).with(eval(env, &member.expression))
             }
@@ -207,13 +216,21 @@ pub fn eval(env: &Env, expression: &Expression) -> Value {
         Expression::BinaryExpression(binary) => {
             let both = eval(env, &binary.left).with(eval(env, &binary.right));
             let compares = binary.operator.is_equality() || binary.operator.is_compare();
-            if compares || binary.operator.is_relational() { both.verdict() } else { both }
+            if compares || binary.operator.is_relational() {
+                both.verdict()
+            } else {
+                both
+            }
         }
         Expression::UnaryExpression(unary) => eval(env, &unary.argument).verdict(),
         Expression::LogicalExpression(logical) => {
             let left = eval(env, &logical.left);
             let gate = logical.operator == LogicalOperator::And && left.other && left.item.is_none();
-            if gate { left } else { left.with(eval(env, &logical.right)) }
+            if gate {
+                left
+            } else {
+                left.with(eval(env, &logical.right))
+            }
         }
         Expression::ConditionalExpression(choice) => {
             let test = eval(env, &choice.test);
@@ -224,9 +241,11 @@ pub fn eval(env: &Env, expression: &Expression) -> Value {
         }
         Expression::ObjectExpression(found) => object(env, &found.properties),
         Expression::ArrayExpression(found) => all(env, found.elements.iter().filter_map(array)),
-        Expression::SequenceExpression(sequence) => {
-            sequence.expressions.last().map(|last| eval(env, last)).unwrap_or_default()
-        }
+        Expression::SequenceExpression(sequence) => sequence
+            .expressions
+            .last()
+            .map(|last| eval(env, last))
+            .unwrap_or_default(),
         Expression::AwaitExpression(awaited) => eval(env, &awaited.argument),
         _ => Value::default(),
     }

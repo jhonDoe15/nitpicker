@@ -5,7 +5,12 @@ use crate::typescript::rules::support::fixes::edits::{adding_property, appending
 use crate::typescript::rules::support::view::Node;
 
 fn added_to_options(context: &Context, options: Node, timeout: u64) -> Option<Edit> {
-    if !is_plain_object(Some(options)) || options.nodes("properties").into_iter().any(|entry| key_name(entry).as_deref() == Some("timeout")) {
+    if !is_plain_object(Some(options))
+        || options
+            .nodes("properties")
+            .into_iter()
+            .any(|entry| key_name(entry).as_deref() == Some("timeout"))
+    {
         return None;
     }
     adding_property(context, options, &format!("timeout: {timeout}"))
@@ -15,7 +20,11 @@ fn missing_options(context: &Context, call: Node, method: &str, timeout: u64) ->
     let options = format!("{{ timeout: {timeout} }}");
     let arguments = call.nodes("arguments");
     if method == "execSync" {
-        return if arguments.len() == 1 { appending_argument(context, call, &options) } else { None };
+        return if arguments.len() == 1 {
+            appending_argument(context, call, &options)
+        } else {
+            None
+        };
     }
     match arguments.len() {
         1 => appending_argument(context, call, &format!("[], {options}")),
@@ -24,7 +33,13 @@ fn missing_options(context: &Context, call: Node, method: &str, timeout: u64) ->
     }
 }
 
-pub fn process_timeout_fix(context: &Context, call: Node, method: &str, timeout: u64, options: Option<Node>) -> Option<Edit> {
+pub fn process_timeout_fix(
+    context: &Context,
+    call: Node,
+    method: &str,
+    timeout: u64,
+    options: Option<Node>,
+) -> Option<Edit> {
     let arguments = call.nodes("arguments");
     if arguments.is_empty() || arguments.iter().any(|argument| argument.is("SpreadElement")) {
         return None;

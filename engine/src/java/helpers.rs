@@ -1,11 +1,15 @@
-use crate::engine::nodes::java_kinds::Tag;
-use crate::java::fields::Fields;
 use crate::engine::finding::Finding;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{SourceFile, children, named_children};
+use crate::java::fields::Fields;
 use tree_sitter::Node;
 
 /// The declarations that own a method body: methods, constructors and compact record constructors.
-pub const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+pub const METHODS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+];
 
 pub const TYPE_SCOPES: &[&str] = &[
     "class_declaration",
@@ -45,7 +49,9 @@ pub fn modifiers<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
     if !WITH_MODIFIERS.contains(&declaration.kind()) {
         return None;
     }
-    children(declaration).into_iter().find(|child| child.kind() == "modifiers")
+    children(declaration)
+        .into_iter()
+        .find(|child| child.kind() == "modifiers")
 }
 
 pub fn has_modifier(declaration: Node, keyword: &str) -> bool {
@@ -85,12 +91,17 @@ pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, m
         rule: rule.to_string(),
         message,
         symbol: None,
-        priority: None, arguments: None, end: None,
+        priority: None,
+        arguments: None,
+        end: None,
     });
 }
 
 pub fn declarators<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
-    children(declaration).into_iter().filter(|child| child.kind() == "variable_declarator").collect()
+    children(declaration)
+        .into_iter()
+        .filter(|child| child.kind() == "variable_declarator")
+        .collect()
 }
 
 /// Whether the array of a variable arity parameter may be null: `Object @Nullable ... rest`, an annotation NullAway
@@ -100,30 +111,72 @@ pub fn spread_marked_nullable(file: &SourceFile, parameter: Node) -> bool {
         return false;
     }
     let parts = children(parameter);
-    let Some(kind) = parts.iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")) else { return false };
-    let Some((found, _)) = crate::java::annotations_run::before_spread(&file.text, kind.end_byte()) else { return false };
-    found.iter().any(|written| matches!(file.text[written.name.0..written.name.1].rsplit('.').next().map(str::trim), Some("Nullable" | "CheckForNull" | "ParametricNullness")))
+    let Some(kind) = parts
+        .iter()
+        .find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator"))
+    else {
+        return false;
+    };
+    let Some((found, _)) = crate::java::annotations_run::before_spread(&file.text, kind.end_byte()) else {
+        return false;
+    };
+    found.iter().any(|written| {
+        matches!(
+            file.text[written.name.0..written.name.1]
+                .rsplit('.')
+                .next()
+                .map(str::trim),
+            Some("Nullable" | "CheckForNull" | "ParametricNullness")
+        )
+    })
 }
 
 /// Whether a declaration carries an annotation that NullAway reads as "may be null". An annotation that can
 /// only sit on a type (JSpecify's, the Checker Framework's) marks the elements when the type is an array.
 pub fn marked_nullable(file: &SourceFile, declaration: Node) -> bool {
-    let nullable = |name: &str| matches!(name.rsplit('.').next(), Some("Nullable" | "CheckForNull" | "ParametricNullness"));
+    let nullable = |name: &str| {
+        matches!(
+            name.rsplit('.').next(),
+            Some("Nullable" | "CheckForNull" | "ParametricNullness")
+        )
+    };
     let named = |annotation: Node| {
-        matches!(annotation.kind(), "marker_annotation" | "annotation") && annotation.child_by_field_name("name").is_some_and(|name| nullable(file.text_of(name)))
+        matches!(annotation.kind(), "marker_annotation" | "annotation")
+            && annotation
+                .child_by_field_name("name")
+                .is_some_and(|name| nullable(file.text_of(name)))
     };
     let kind = declaration.child_by_field_name("type");
     // Written on the type itself: before a method's return type, on an array's brackets, inside a qualified name.
-    let on_brackets = kind.filter(|kind| kind.kind() == "array_type").and_then(|kind| kind.child_by_field_name("dimensions")).is_some_and(|dimensions| children(dimensions).into_iter().next().is_some_and(named));
-    let qualified = kind.map(|kind| if kind.kind() == "generic_type" { kind.child(0).unwrap_or(kind) } else { kind });
-    let in_name = qualified.filter(|kind| kind.kind() == "scoped_type_identifier").is_some_and(|kind| children(kind).into_iter().any(named));
+    let on_brackets = kind
+        .filter(|kind| kind.kind() == "array_type")
+        .and_then(|kind| kind.child_by_field_name("dimensions"))
+        .is_some_and(|dimensions| children(dimensions).into_iter().next().is_some_and(named));
+    let qualified = kind.map(|kind| {
+        if kind.kind() == "generic_type" {
+            kind.child(0).unwrap_or(kind)
+        } else {
+            kind
+        }
+    });
+    let in_name = qualified
+        .filter(|kind| kind.kind() == "scoped_type_identifier")
+        .is_some_and(|kind| children(kind).into_iter().any(named));
     if on_brackets || in_name {
         return true;
     }
     let array = kind.is_some_and(|kind| kind.kind() == "array_type")
-        || children(declaration).iter().any(|part| part.kind() == "variable_declarator" && part.child_by_field_name("dimensions").is_some());
-    let on_types = || file.text.contains("import org.jspecify.annotations.Nullable;") || file.text.contains("import org.checkerframework.checker.nullness.qual.Nullable;");
-    let marked = annotation_names(file, declaration).iter().any(|name| nullable(name)) || children(declaration).into_iter().any(named);
+        || children(declaration)
+            .iter()
+            .any(|part| part.kind() == "variable_declarator" && part.child_by_field_name("dimensions").is_some());
+    let on_types = || {
+        file.text.contains("import org.jspecify.annotations.Nullable;")
+            || file
+                .text
+                .contains("import org.checkerframework.checker.nullness.qual.Nullable;")
+    };
+    let marked = annotation_names(file, declaration).iter().any(|name| nullable(name))
+        || children(declaration).into_iter().any(named);
     marked && !(array && on_types())
 }
 
@@ -149,7 +202,9 @@ pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
     if call.tag() != "method_invocation" {
         return "";
     }
-    call.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default()
+    call.child_by_field_name("name")
+        .map(|name| file.text_of(name))
+        .unwrap_or_default()
 }
 
 /// Whether the node is a method call of one of these names.
@@ -164,14 +219,21 @@ pub fn simple_name(name: &str) -> &str {
 
 /// The body of a class declaration or of an anonymous class.
 pub fn class_body(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
 }
 
 /// The arguments of a call, class creation or annotation, without comments. An annotation gives its
 /// `element_value_pair`s, or its one bare value.
 pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+    let list = call
+        .child_by_field_name("arguments")
+        .map(named_children)
+        .unwrap_or_default();
+    list.into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// The Levenshtein distance between two names.
@@ -181,7 +243,11 @@ pub fn edit_distance(from: &str, to: &str) -> usize {
     for (at, letter) in from.iter().enumerate() {
         let mut next = vec![at + 1];
         for (place, other) in to.iter().enumerate() {
-            next.push((usize::from(letter != other) + row[place]).min(row[place + 1] + 1).min(next[place] + 1));
+            next.push(
+                (usize::from(letter != other) + row[place])
+                    .min(row[place + 1] + 1)
+                    .min(next[place] + 1),
+            );
         }
         row = next;
     }

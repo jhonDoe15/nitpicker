@@ -33,8 +33,14 @@ impl Path {
             parts.insert(0, member.property.name.to_string());
             current = &member.object;
         }
-        let Expression::Identifier(root) = current else { return None };
-        Some(Path { root: root.name.to_string(), at: root.span.start, parts })
+        let Expression::Identifier(root) = current else {
+            return None;
+        };
+        Some(Path {
+            root: root.name.to_string(),
+            at: root.span.start,
+            parts,
+        })
     }
 
     fn of_type(name: &TSTypeName) -> Option<Path> {
@@ -44,15 +50,24 @@ impl Path {
             parts.insert(0, qualified.right.name.to_string());
             current = &qualified.left;
         }
-        let TSTypeName::IdentifierReference(root) = current else { return None };
-        Some(Path { root: root.name.to_string(), at: root.span.start, parts })
+        let TSTypeName::IdentifierReference(root) = current else {
+            return None;
+        };
+        Some(Path {
+            root: root.name.to_string(),
+            at: root.span.start,
+            parts,
+        })
     }
 }
 
 impl Collector<'_> {
     /// A member expression over `object`; `span` is the whole expression.
     pub(super) fn member(&mut self, object: &Expression, last: Last, span: Span) {
-        if object.as_member_expression().is_some_and(|inner| inner.object().as_member_expression().is_some()) {
+        if object
+            .as_member_expression()
+            .is_some_and(|inner| inner.object().as_member_expression().is_some())
+        {
             self.chained.insert(object.span());
         }
         if let Some(path) = Path::of(object) {
@@ -67,7 +82,11 @@ impl Collector<'_> {
         let Some(whole) = Path::of_type(name) else { return };
         for length in (1..=whole.parts.len()).rev() {
             let parts = whole.parts[..length - 1].to_vec();
-            let path = Path { root: whole.root.clone(), at: whole.at, parts };
+            let path = Path {
+                root: whole.root.clone(),
+                at: whole.at,
+                parts,
+            };
             let is_chained = length < whole.parts.len() && length >= 2;
             self.member_of(&path, Last::Static(whole.parts[length - 1].clone()), is_chained);
         }
@@ -116,7 +135,9 @@ impl Collector<'_> {
         }
         let Some(aliases) = self.aliases.get(name) else { return };
         self.accessed.insert(name.to_string());
-        let Some(property) = named.filter(|property| !property.is_empty()) else { return };
+        let Some(property) = named.filter(|property| !property.is_empty()) else {
+            return;
+        };
         for (id, target) in aliases {
             if let Some(maps) = self.facts.internal.get_mut(target) {
                 maps.refs.insert(format!("{id}.{property}"));
@@ -152,11 +173,16 @@ impl Collector<'_> {
 
     /// `container.key.last` where `const container = { key: namespace }`.
     fn container_member(&mut self, container: &str, key: &str, last: &Last) {
-        let Some(namespace) = self.containers.get(container).and_then(|keys| keys.get(key)).cloned() else { return };
-        let (Last::Static(name) | Last::Literal(name)) = last else { return };
+        let Some(namespace) = self.containers.get(container).and_then(|keys| keys.get(key)).cloned() else {
+            return;
+        };
+        let (Last::Static(name) | Last::Literal(name)) = last else {
+            return;
+        };
         if !name.is_empty() && self.maps_of_local(&namespace).is_some() {
             self.add_ref(&namespace, format!("{namespace}.{name}"));
-            self.accessed_containers.insert((container.to_string(), key.to_string()));
+            self.accessed_containers
+                .insert((container.to_string(), key.to_string()));
         }
     }
 
@@ -175,8 +201,14 @@ impl Collector<'_> {
     /// whole.
     pub(super) fn settle_aliases(&mut self) {
         let unread = self.aliases.iter().filter(|(alias, _)| !self.accessed.contains(*alias));
-        let aliased = unread.flat_map(|(_, ids)| ids).map(|(id, _)| id).filter(|id| self.is_namespace(id));
-        let keys = self.containers.iter().flat_map(|(name, keys)| keys.iter().map(move |(key, id)| (name, key, id)));
+        let aliased = unread
+            .flat_map(|(_, ids)| ids)
+            .map(|(id, _)| id)
+            .filter(|id| self.is_namespace(id));
+        let keys = self
+            .containers
+            .iter()
+            .flat_map(|(name, keys)| keys.iter().map(move |(key, id)| (name, key, id)));
         let contained = keys
             .filter(|(name, key, _)| !self.accessed_containers.contains(&(name.to_string(), key.to_string())))
             .map(|(_, _, id)| id);

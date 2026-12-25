@@ -18,7 +18,6 @@ fn tests() -> PathBuf {
 fn found(rule: &str, folder: &Path, tag: &str) -> Vec<String> {
     let out = std::env::temp_dir().join(format!("nitpicker-time-limits-{tag}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(folder)
         .args(["--rules", "_XPath", "--xpath-only", rule, "--xpath-rules"])
         .arg(tests().join("rules").join("all.json"))
@@ -35,7 +34,9 @@ fn found(rule: &str, folder: &Path, tag: &str) -> Vec<String> {
         .expect("findings")
         .iter()
         .map(|finding| {
-            let file = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name");
+            let file = Path::new(finding["file"].as_str().expect("file"))
+                .file_name()
+                .expect("name");
             format!("{}:{}", file.to_string_lossy(), finding["line"])
         })
         .collect();
@@ -44,7 +45,11 @@ fn found(rule: &str, folder: &Path, tag: &str) -> Vec<String> {
 }
 
 fn in_fixture(rule: &str, fixture: &str) -> Vec<String> {
-    found(rule, &tests().join("fixtures").join("own-rule-fp").join(fixture), fixture)
+    found(
+        rule,
+        &tests().join("fixtures").join("own-rule-fp").join(fixture),
+        fixture,
+    )
 }
 
 /// Runs a rule over one generated class and checks that it answers in time.
@@ -73,15 +78,30 @@ fn http_class(members: &str) -> String {
 /// a result kept after an open wait is not an answer handed back.
 #[test]
 fn a_limit_is_followed_to_the_request_that_is_sent() {
-    let open = ["Open.java:12", "Open.java:19", "Open.java:31", "Open.java:36", "Open.java:42", "Open.java:42"];
-    let kept = [16, 22, 27, 34, 44, 57, 62].map(|line| format!("Kept.java:{line}")).to_vec();
-    assert_eq!(in_fixture(HTTP, "http-limit-origins"), [kept, open.map(String::from).to_vec()].concat());
+    let open = [
+        "Open.java:12",
+        "Open.java:19",
+        "Open.java:31",
+        "Open.java:36",
+        "Open.java:42",
+        "Open.java:42",
+    ];
+    let kept = [16, 22, 27, 34, 44, 57, 62]
+        .map(|line| format!("Kept.java:{line}"))
+        .to_vec();
+    assert_eq!(
+        in_fixture(HTTP, "http-limit-origins"),
+        [kept, open.map(String::from).to_vec()].concat()
+    );
 }
 
 /// A helper limits the wait only when each of its returns has the limit.
 #[test]
 fn a_blocking_wait_is_limited_by_a_helper_that_always_sets_the_limit() {
-    assert_eq!(in_fixture(BLOCK, "block-limit-helpers"), ["Stock.java:31", "Stock.java:35", "Stock.java:41"]);
+    assert_eq!(
+        in_fixture(BLOCK, "block-limit-helpers"),
+        ["Stock.java:31", "Stock.java:35", "Stock.java:41"]
+    );
 }
 
 #[test]
@@ -108,7 +128,10 @@ fn one_request_and_one_answer_variable_used_again_are_followed_in_time() {
         writeln!(body, "{sent} f.get(1, java.util.concurrent.TimeUnit.SECONDS);").expect("text");
     }
     writeln!(body, "{sent} f.join();\n}}").expect("text");
-    assert_eq!(in_time(HTTP, "used-again", &http_class(&body)), ["Hard.java:3", "Hard.java:45"]);
+    assert_eq!(
+        in_time(HTTP, "used-again", &http_class(&body)),
+        ["Hard.java:3", "Hard.java:45"]
+    );
 }
 
 #[test]
@@ -137,8 +160,11 @@ fn long_publisher_chains_and_helpers_are_read_in_time() {
     );
     for at in 0..200 {
         let next = at + 1;
-        writeln!(source, "Mono<String> s{at}(boolean c) {{ if (c) return s{next}(c); return s{next}(!c); }}")
-            .expect("text");
+        writeln!(
+            source,
+            "Mono<String> s{at}(boolean c) {{ if (c) return s{next}(c); return s{next}(!c); }}"
+        )
+        .expect("text");
     }
     source.push_str("Mono<String> s200(boolean c) { return x().timeout(Duration.ofSeconds(1)); }\n");
     source.push_str("void go(boolean c) {\nMono<String> m = s0(c);\n");

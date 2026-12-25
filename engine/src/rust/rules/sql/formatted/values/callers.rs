@@ -18,16 +18,29 @@ impl<'f> Callers<'f> {
         let name = view.text(view.field(function, "name")?);
         let written = view.children(view.parent(parameter)?);
         let bound = written.iter().any(|child| view.kind(*child) == "self_parameter");
-        let places: Vec<u32> = written.iter().copied().filter(|child| view.kind(*child) == "parameter").collect();
+        let places: Vec<u32> = written
+            .iter()
+            .copied()
+            .filter(|child| view.kind(*child) == "parameter")
+            .collect();
         let place = places.iter().position(|other| *other == parameter)?;
-        let calls = self.0.get(name)?.iter().filter(|call| receiver(view, **call).is_some() == bound);
-        let given = calls.map(|call| arguments(view, *call)).filter(|given| given.len() == places.len());
+        let calls = self
+            .0
+            .get(name)?
+            .iter()
+            .filter(|call| receiver(view, **call).is_some() == bound);
+        let given = calls
+            .map(|call| arguments(view, *call))
+            .filter(|given| given.len() == places.len());
         Some(given.map(|given| given[place]).collect())
     }
 }
 
 pub fn open_to_others(view: &View, function: u32) -> bool {
-    let shown = view.children(function).iter().any(|child| view.kind(*child) == "visibility_modifier");
+    let shown = view
+        .children(function)
+        .iter()
+        .any(|child| view.kind(*child) == "visibility_modifier");
     let holder = view.parent(function).and_then(|body| view.parent(body));
     let promised = holder.is_some_and(|item| view.kind(item) == "trait_item" || view.field(item, "trait").is_some());
     shown || promised

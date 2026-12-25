@@ -106,8 +106,8 @@ Java and Kotlin source roots, and, when no directory matches (Kotlin style leave
 out of the directory tree, `src/main/kotlin/Flat.kt` with `package demo.flat`), by walking the
 source roots for that file name and reading its `package` declaration, which has to equal the
 report's package. Java files are found the same way in both presets, since `javac` also accepts a
-file outside its package directory; a file in its package directory wins over a copy elsewhere, for
-the CRAP score too. The same lookup resolves the source file of a PIT mutant. A `.kt` file with
+file outside its package directory; a file in its package directory wins over a copy elsewhere. The
+CRAP score joins a report with a source file by the package the file declares. The same lookup resolves the source file of a PIT mutant. A `.kt` file with
 missed branches that is not found, outside the `kotlin` and `kotlinx` packages (inlined standard
 library code such as `Delegates.kt`), is a descriptive `branch-source-not-found` finding saying so;
 nothing is gated for it.

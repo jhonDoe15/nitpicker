@@ -18,7 +18,14 @@ pub(super) struct NodeData {
 
 impl NodeData {
     pub fn open() -> NodeData {
-        NodeData { kind: (0, 0), start: 0, end: 0, parent: NONE, fields: (0, 0), last: 0 }
+        NodeData {
+            kind: (0, 0),
+            start: 0,
+            end: 0,
+            parent: NONE,
+            fields: (0, 0),
+            last: 0,
+        }
     }
 }
 
@@ -44,7 +51,11 @@ impl Table {
         let node = &mut self.nodes[index as usize];
         if parenthesized {
             node.kind = (0, 0);
-            return found.iter().map(|field| field.value).find(|value| matches!(value, Value::Node(_))).unwrap_or(Value::Null);
+            return found
+                .iter()
+                .map(|field| field.value)
+                .find(|value| matches!(value, Value::Node(_)))
+                .unwrap_or(Value::Null);
         }
         for field in found {
             match field.value {
@@ -96,11 +107,15 @@ impl Table {
     }
 
     fn read(&self, value: Value, halves: Halves) -> Option<String> {
-        let Value::Text(start, end, escaped) = value else { return None };
+        let Value::Text(start, end, escaped) = value else {
+            return None;
+        };
         if !escaped {
             return Some(self.text[start as usize..end as usize].to_string());
         }
-        serde_json::from_str(&self.text[start as usize - 1..end as usize + 1]).ok().or_else(|| kept_unescape(&self.text[start as usize..end as usize], halves))
+        serde_json::from_str(&self.text[start as usize - 1..end as usize + 1])
+            .ok()
+            .or_else(|| kept_unescape(&self.text[start as usize..end as usize], halves))
     }
 
     /// A string kept after the others, as a value; a lone half is written as the `\uXXXX` escape oxc writes.
@@ -115,26 +130,45 @@ impl Table {
     /// part is not followed by its digits, and the scanner's text otherwise: valid escapes read, the others as
     /// written. oxc gives none for any invalid escape, and a text for `\\x`.
     fn tagged_template_texts(&mut self, tag: u32, halves: Halves) {
-        let Some(literal) = self.child(tag, "quasi") else { return };
+        let Some(literal) = self.child(tag, "quasi") else {
+            return;
+        };
         self.cook_parts(literal, halves, true);
     }
 
     /// A template literal type without placeholders keeps the scanner's text of its odd escapes, where oxc keeps none.
     fn type_template_texts(&mut self, literal_type: u32, halves: Halves) {
-        let Some(literal) = self.child(literal_type, "literal").filter(|literal| self.kind(*literal) == "TemplateLiteral") else { return };
+        let Some(literal) = self
+            .child(literal_type, "literal")
+            .filter(|literal| self.kind(*literal) == "TemplateLiteral")
+        else {
+            return;
+        };
         self.cook_parts(literal, halves, false);
     }
 
     /// Gives each part of the template the scanner's cooked text where oxc gives none; with `tagged`, no cooked text
     /// where typescript-estree's test of a tagged template finds an escape it calls invalid.
     fn cook_parts(&mut self, literal: u32, halves: Halves, tagged: bool) {
-        let Some(slot) = self.slot(literal, "quasis") else { return };
-        let Value::List(first, last) = self.fields[slot].value else { return };
+        let Some(slot) = self.slot(literal, "quasis") else {
+            return;
+        };
+        let Value::List(first, last) = self.fields[slot].value else {
+            return;
+        };
         for item in first..last {
-            let Value::Node(part) = self.items[item as usize] else { continue };
-            let Some(value) = self.child(part, "value") else { continue };
-            let (Some(raw_slot), Some(cooked_slot)) = (self.slot(value, "raw"), self.slot(value, "cooked")) else { continue };
-            let Some(raw) = self.read(self.fields[raw_slot].value, halves) else { continue };
+            let Value::Node(part) = self.items[item as usize] else {
+                continue;
+            };
+            let Some(value) = self.child(part, "value") else {
+                continue;
+            };
+            let (Some(raw_slot), Some(cooked_slot)) = (self.slot(value, "raw"), self.slot(value, "cooked")) else {
+                continue;
+            };
+            let Some(raw) = self.read(self.fields[raw_slot].value, halves) else {
+                continue;
+            };
             let cooked = if tagged && !has_valid_escapes(&raw) {
                 Value::Null
             } else if self.fields[cooked_slot].value == Value::Null {
@@ -149,9 +183,15 @@ impl Table {
 
     /// typescript-estree decodes the character references of a JSX attribute string; oxc keeps them as written.
     fn attribute_text(&mut self, attribute: u32, halves: Halves) {
-        let Some(literal) = self.child(attribute, "value") else { return };
-        let Some(slot) = self.slot(literal, "value") else { return };
-        let Some(written) = self.read(self.fields[slot].value, halves) else { return };
+        let Some(literal) = self.child(attribute, "value") else {
+            return;
+        };
+        let Some(slot) = self.slot(literal, "value") else {
+            return;
+        };
+        let Some(written) = self.read(self.fields[slot].value, halves) else {
+            return;
+        };
         let decoded = decode_references(&written, halves);
         if decoded != written {
             self.fields[slot].value = self.appended(&decoded, halves);
@@ -163,9 +203,13 @@ impl Table {
 /// `\x` by two hexadecimal digits, wherever they appear (also after a backslash that is itself escaped).
 pub(super) fn has_valid_escapes(raw: &str) -> bool {
     let units: Vec<char> = raw.chars().collect();
-    let hex = |at: usize, count: usize| units.len() >= at + count && units[at..at + count].iter().all(char::is_ascii_hexdigit);
+    let hex = |at: usize, count: usize| {
+        units.len() >= at + count && units[at..at + count].iter().all(char::is_ascii_hexdigit)
+    };
     !(0..units.len().saturating_sub(1)).any(|at| {
-        units[at] == '\\' && (units[at + 1] == 'u' && !(hex(at + 2, 4) || units.get(at + 2) == Some(&'{')) || units[at + 1] == 'x' && !hex(at + 2, 2))
+        units[at] == '\\'
+            && (units[at + 1] == 'u' && !(hex(at + 2, 4) || units.get(at + 2) == Some(&'{'))
+                || units[at + 1] == 'x' && !hex(at + 2, 2))
     })
 }
 
@@ -185,7 +229,9 @@ pub(super) fn decode_references(text: &str, halves: Halves) -> String {
         } else if let Some(digits) = body.strip_prefix('#') {
             code_point(digits, 10)
         } else if !body.is_empty() && body.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-            oxc_syntax::xml_entities::XML_ENTITIES.get(body).map(|character| u32::from(*character))
+            oxc_syntax::xml_entities::XML_ENTITIES
+                .get(body)
+                .map(|character| u32::from(*character))
         } else {
             None
         };
@@ -209,7 +255,9 @@ fn code_point(digits: &str, radix: u32) -> Option<u32> {
     if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
         return None;
     }
-    u32::from_str_radix(digits, radix).ok().filter(|value| *value <= 0x10_ffff)
+    u32::from_str_radix(digits, radix)
+        .ok()
+        .filter(|value| *value <= 0x10_ffff)
 }
 
 fn push_code(units: &mut Vec<u16>, code: u32) {

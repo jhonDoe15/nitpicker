@@ -49,7 +49,18 @@ pub struct Conversion {
 impl Unit {
     /// The unit of `tree`, called `name` in the file shown as `display`.
     pub fn of(display: &str, name: String, tokens: usize, is_final: bool, tree: TreeNode) -> Unit {
-        Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens, is_final, tree, changing: Vec::new(), converts: None }
+        Unit {
+            id: format!("{display}#{name}"),
+            file: display.to_string(),
+            name,
+            start: tree.start,
+            end: tree.end,
+            tokens,
+            is_final,
+            tree,
+            changing: Vec::new(),
+            converts: None,
+        }
     }
 }
 

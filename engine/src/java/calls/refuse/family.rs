@@ -52,10 +52,14 @@ pub fn families(
     };
     let overrides = |one: &Declared, other: &Declared| {
         let positions = one.erased.iter().zip(&other.erased).enumerate();
-        positions.into_iter().all(|(at, (mine, theirs))| mine == theirs || one.generic[at] || other.generic[at])
+        positions
+            .into_iter()
+            .all(|(at, (mine, theirs))| mine == theirs || one.generic[at] || other.generic[at])
     };
     let own = |at: usize, class: &str| {
-        let same = shaped(at, class).into_iter().filter(|other| overrides(&list[at], &list[*other]));
+        let same = shaped(at, class)
+            .into_iter()
+            .filter(|other| overrides(&list[at], &list[*other]));
         same.collect::<Vec<_>>()
     };
     let unwritten = |at: usize, class: &str| {
@@ -90,13 +94,26 @@ pub fn families(
     }
     let family = |members: Vec<usize>| {
         let top = || members.iter().copied().filter(|at| !below.contains(at));
-        let interface = |at: &usize| project.index.get(&list[*at].class).is_some_and(|info| info.is_interface);
+        let interface = |at: &usize| {
+            project
+                .index
+                .get(&list[*at].class)
+                .is_some_and(|info| info.is_interface)
+        };
         let head = top().find(interface).or_else(|| top().next()).unwrap_or(members[0]);
         let classes: HashSet<&str> = members.iter().map(|at| list[*at].class.as_str()).collect();
         let overloaded = classes.len() < members.len();
-        Family { head, members, overloaded }
+        Family {
+            head,
+            members,
+            overloaded,
+        }
     };
-    let list = groups.into_values().filter(|members| members.len() > 1).map(family).collect();
+    let list = groups
+        .into_values()
+        .filter(|members| members.len() > 1)
+        .map(family)
+        .collect();
     Families { list, generated }
 }
 
@@ -107,7 +124,9 @@ impl Families {
         }
         for family in &self.list {
             let reasons = family.members.iter().filter_map(|at| functions[*at].incomplete.clone());
-            let reason = reasons.min().or_else(|| family.overloaded.then(|| "overloaded and overridden".to_string()));
+            let reason = reasons
+                .min()
+                .or_else(|| family.overloaded.then(|| "overloaded and overridden".to_string()));
             let mut calls = Vec::new();
             for at in &family.members {
                 calls.append(&mut functions[*at].calls);

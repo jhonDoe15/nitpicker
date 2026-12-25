@@ -49,6 +49,7 @@ mod jdk;
 mod jobs;
 mod jpa;
 pub mod kinds;
+mod left_out_day;
 mod lost_update;
 mod memo;
 mod races;
@@ -92,7 +93,10 @@ impl View<'_> {
     /// What the module that compiled a class of a dependency entry found out about it; `origin` is where `load`
     /// read the class from.
     fn home(&self, entry: &str, origin: &str) -> Option<Arc<Exported>> {
-        let resource = origin.strip_prefix(entry).unwrap_or(origin).trim_start_matches(['!', '/']);
+        let resource = origin
+            .strip_prefix(entry)
+            .unwrap_or(origin)
+            .trim_start_matches(['!', '/']);
         (self.summaries)(self.build.home(self.at, entry, resource)?)
     }
 }
@@ -111,7 +115,11 @@ fn class_file(name: &str) -> bool {
 /// cannot read.
 fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let path = Path::new(if source.is_empty() { "." } else { source });
-    if path.is_file() && path.file_name().is_some_and(|name| name.to_string_lossy().ends_with(".jar")) {
+    if path.is_file()
+        && path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().ends_with(".jar"))
+    {
         let Some(jar) = store.jar(path) else { return Vec::new() };
         let opened = store.opened(source);
         let entries = jar.names.iter().filter(|name| class_file(name));
@@ -125,9 +133,17 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     if !path.is_dir() {
         return Vec::new();
     }
-    let walked = walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
+    let walked = walkdir::WalkDir::new(path)
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path);
     let mut files: Vec<_> = walked.filter(|file| class_file(&file.to_string_lossy())).collect();
-    files.sort_by(|first, second| first.as_os_str().as_encoded_bytes().cmp(second.as_os_str().as_encoded_bytes()));
+    files.sort_by(|first, second| {
+        first
+            .as_os_str()
+            .as_encoded_bytes()
+            .cmp(second.as_os_str().as_encoded_bytes())
+    });
     let opened = store.opened(source);
     let read = |file: &std::path::PathBuf| {
         let origin = file.to_string_lossy().into_owned();
@@ -138,8 +154,13 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
 }
 
 fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut Report) -> ClassIndex {
-    let lookup: Vec<&str> =
-        module.main.iter().chain(&module.classpath).chain(&module.dependency).map(String::as_str).collect();
+    let lookup: Vec<&str> = module
+        .main
+        .iter()
+        .chain(&module.classpath)
+        .chain(&module.dependency)
+        .map(String::as_str)
+        .collect();
     let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
     let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
     for (source, external) in module.loads() {
@@ -198,16 +219,30 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
     prepare(&index);
     let budget = Rc::new(Budget::begin(module.number("timeBudgetSeconds")));
     let program = Program::new(index.clone(), budget.clone());
-    let sums = rules::run(&program, &mut report, module);
+    let sums = rules::run(&program, &mut report, module, view.build.used(view.at));
     report.unreadable_libraries = index.unreadable();
     let (missing, total) = index.supertype_coverage();
-    report.note("unresolved", vec![("supertypes", missing.into()), ("total", total.into())]);
-    let degraded =
-        vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
+    report.note(
+        "unresolved",
+        vec![("supertypes", missing.into()), ("total", total.into())],
+    );
+    let degraded = vec![
+        ("oversizedMethods", budget.oversized_methods().into()),
+        ("timeBudgetExceeded", budget.expired().into()),
+    ];
     report.note("degraded", degraded);
     if crate::engine::settings::debugging("effects-sizes") {
-        let roots = module.main.iter().chain(&module.dependency).chain(&module.resources).cloned().collect();
-        write(&format!("{}.sizes.tsv", module.output), &size::probe(&program, roots, &mut report));
+        let roots = module
+            .main
+            .iter()
+            .chain(&module.dependency)
+            .chain(&module.resources)
+            .cloned()
+            .collect();
+        write(
+            &format!("{}.sizes.tsv", module.output),
+            &size::probe(&program, roots, &mut report),
+        );
     }
     let json = report.to_json();
     let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));
@@ -256,20 +291,36 @@ fn request(args: &[String]) -> Request {
             ),
         }
     }
-    let (Some(module), Some(output)) = (module, output) else { fail("--input and --output are both needed") };
-    Request { modules: vec![Module { output, dump, ..module }] }
+    let (Some(module), Some(output)) = (module, output) else {
+        fail("--input and --output are both needed")
+    };
+    Request {
+        modules: vec![Module { output, dump, ..module }],
+    }
 }
 
 pub fn run(args: &[String]) {
     let request = request(args);
     let store = Arc::new(Store::default());
-    let build = if consumer_view() { Build::apart(request.modules.len()) } else { Build::of(&store, &request.modules) };
+    let build = if consumer_view() {
+        Build::apart(request.modules.len())
+    } else {
+        Build::of(&store, &request.modules)
+    };
     let held = Held::new(&build, &request.modules);
     let stats = crate::engine::settings::debug_value("effects-stats");
     build.each(|at| {
         let module = &request.modules[at];
         let summaries = |home| held.summary(home);
-        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, summaries: &summaries });
+        let (json, dump, found) = analyse(
+            &store,
+            module,
+            &View {
+                build: &build,
+                at,
+                summaries: &summaries,
+            },
+        );
         emit(module, &json, dump);
         if let Some(found) = found {
             held.keep(at, found);
