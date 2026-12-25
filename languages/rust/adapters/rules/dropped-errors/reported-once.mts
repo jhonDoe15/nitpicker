@@ -1,4 +1,5 @@
 import { RUST_RULES_TOOL } from '../../../catalog/rust-config.mts';
+import { isCertain } from '../certain-results/certain-results.mts';
 import type { FindingRow } from '../../rust-types.mts';
 
 const SILENT_DROP = 'no-silent-error-drop';
@@ -11,7 +12,7 @@ function placeOf({ path, location }: FindingRow): string {
 
 /**
  * Each dropped error once: clippy's `let _ =` lint stays only where the engine neither reports the
- * place nor knows that nothing is lost there. The engine's quiet marks are no findings.
+ * place nor knows that nothing is lost there. The engine's marks are no findings.
  */
 export function droppedErrorsOnce(
   built: readonly FindingRow[],
@@ -27,6 +28,6 @@ export function droppedErrorsOnce(
   );
   return [
     ...built.filter((finding) => finding.rule !== LET_UNDERSCORE || !judged.has(placeOf(finding))),
-    ...found.filter((finding) => finding.rule !== QUIET_DROP),
+    ...found.filter(({ rule }) => rule !== QUIET_DROP && !isCertain(rule)),
   ];
 }
