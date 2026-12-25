@@ -1,0 +1,74 @@
+=== a NestJS module with a payment service for several controllers
+--- src/payments/payments.service.ts
+import { BadRequestException, Injectable } from '@nestjs/common';
+import Stripe from 'stripe';
+import { CoursesService } from '../courses/courses.service';
+import type { CustomDto, EnrolDto, ExtrasDto } from './payments.dto';
+@Injectable()
+export class PaymentsService {
+  private readonly stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+  constructor(private readonly courses: CoursesService) {}
+  async enrol({ courseId, seats }: EnrolDto) {
+    const course = await this.courses.byId(courseId);
+    return this.charge(course.price * seats, course.title);
+  }
+  async enrolAt({ courseId, amount }: CustomDto) {
+    const course = await this.courses.byId(courseId);
+    if (course.price !== amount) {
+      throw new BadRequestException('The price has changed');
+    }
+    return this.charge(amount, course.title);
+  }
+  async enrolWith({ courseId, extrasPrice }: ExtrasDto) {
+    const course = await this.courses.byId(courseId);
+    return this.charge(course.price + extrasPrice, course.title);
+  }
+  private charge(amount: number, description: string) {
+    return this.stripe.paymentIntents.create({ amount: Math.round(amount * 100), currency: 'eur', description });
+  }
+}
+--- src/payments/payments.dto.ts
+import { IsInt, IsNumber, IsString, Min } from 'class-validator';
+export class EnrolDto {
+  @IsString() courseId: string;
+  @IsInt() @Min(1) seats: number;
+}
+export class CustomDto {
+  @IsString() courseId: string;
+  @IsNumber() amount: number;
+}
+export class ExtrasDto {
+  @IsString() courseId: string;
+  @IsNumber() @Min(0) extrasPrice: number;
+}
+--- src/payments/payments.controller.ts
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CustomDto, EnrolDto, ExtrasDto } from './payments.dto';
+import { PaymentsService } from './payments.service';
+@UseGuards(JwtAuthGuard)
+@Controller('payments')
+export class PaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+  @Post('enrol')
+  enrol(@Body() dto: EnrolDto) {
+    return this.payments.enrol(dto);
+  }
+  @Post('enrol-at')
+  enrolAt(@Body() dto: CustomDto) {
+    return this.payments.enrolAt(dto);
+  }
+  @Post('enrol-with')
+  enrolWith(@Body() dto: ExtrasDto) {
+    return this.payments.enrolWith(«dto»);
+  }
+}
+--- src/courses/courses.service.ts
+import { Injectable } from '@nestjs/common';
+import { db } from '../db';
+@Injectable()
+export class CoursesService {
+  byId(id: string) {
+    return db.course.findUniqueOrThrow({ where: { id } });
+  }
+}

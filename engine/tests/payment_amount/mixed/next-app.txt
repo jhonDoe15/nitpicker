@@ -1,0 +1,86 @@
+=== a Next.js app whose payments go through one module
+--- tsconfig.json
+{ "compilerOptions": { "strict": true, "baseUrl": ".", "paths": { "@/*": ["./*"] } } }
+--- lib/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const formatAmount = (amount: number) => Math.round(amount * 100);
+--- lib/payments.ts
+import { formatAmount, stripe } from '@/lib/stripe';
+type Line = { name: string; price: number; quantity: number };
+type Checkout = { email: string; lines: Line[]; origin: string };
+export async function createCheckout({ email, lines, origin }: Checkout) {
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer_email: email,
+    line_items: lines.map(({ name, price, quantity }) => ({
+      quantity,
+      price_data: { currency: 'usd', product_data: { name }, unit_amount: formatAmount(price) },
+    })),
+    success_url: `${origin}/thanks`,
+  });
+  return session.url;
+}
+export async function createIntent(amount: number, description: string) {
+  const intent = await stripe.paymentIntents.create({ amount: formatAmount(amount), currency: 'usd', description });
+  return intent.client_secret;
+}
+--- lib/catalog.ts
+import { db } from '@/lib/db';
+type Wanted = { id: string; quantity: number };
+export async function priced(wanted: Wanted[]) {
+  const products = await db.product.findMany({ where: { id: { in: wanted.map(({ id }) => id) } } });
+  return products.map(({ id, name, price }) => ({
+    name,
+    price,
+    quantity: wanted.find((each) => each.id === id)?.quantity ?? 1,
+  }));
+}
+--- app/api/checkout/route.ts
+import { auth } from '@/auth';
+import { priced } from '@/lib/catalog';
+import { createCheckout } from '@/lib/payments';
+export async function POST(request: Request) {
+  const session = await auth();
+  const { items, origin } = await request.json();
+  const url = await createCheckout({ email: session!.user.email, lines: await priced(items), origin });
+  return Response.json({ url });
+}
+--- app/api/quick-checkout/route.ts
+import { z } from 'zod';
+import { auth } from '@/auth';
+import { createCheckout } from '@/lib/payments';
+const line = z.object({ name: z.string(), price: z.number().positive(), quantity: z.number().int().positive() });
+const body = z.object({ items: z.array(line).nonempty(), origin: z.string().url() });
+export async function POST(request: Request) {
+  const session = await auth();
+  const { items, origin } = body.parse(await request.json());
+  const url = await createCheckout({ email: session!.user.email, lines: «items», origin });
+  return Response.json({ url });
+}
+--- app/api/donations/route.ts
+import { createIntent } from '@/lib/payments';
+export async function POST(request: Request) {
+  const { projectName, price } = await request.json();
+  return Response.json({ secret: await createIntent(price, projectName) });
+}
+--- app/actions/workshops.ts
+'use server';
+import { db } from '@/lib/db';
+import { createIntent } from '@/lib/payments';
+export async function payWorkshop(workshopId: string, seats: number) {
+  const workshop = await db.workshop.findUniqueOrThrow({ where: { id: workshopId } });
+  return createIntent(workshop.price * seats, workshop.title);
+}
+export async function payWorkshopFor(title: string, price: number, seats: number) {
+  if (!Number.isInteger(seats) || seats < 1) {
+    throw new Error('How many seats?');
+  }
+  return createIntent(«price * seats», title);
+}
+--- app/checkout/pay-button.tsx
+'use client';
+import { payWorkshop } from '@/app/actions/workshops';
+export function PayButton({ id, price }: { id: string; price: number }) {
+  return <button onClick={() => payWorkshop(id, 1)}>Pay {price}</button>;
+}

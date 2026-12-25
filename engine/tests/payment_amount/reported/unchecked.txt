@@ -1,0 +1,279 @@
+=== a schema that wants a positive number does not know the price
+--- app/api/checkout/route.ts
+import { z } from 'zod';
+import { NextRequest, NextResponse } from 'next/server';
+import { getStripe } from '../../../lib/stripe';
+const itemSchema = z.object({
+  name: z.string().min(1),
+  quantity: z.number().int().min(1),
+  amount: z.number().int().min(1),
+});
+const checkoutSchema = z.object({ productCart: z.array(itemSchema).min(1), return_url: z.string().url() });
+const stripe = getStripe();
+export async function POST(req: NextRequest) {
+  const validation = checkoutSchema.safeParse(await req.json());
+  if (!validation.success) {
+    return NextResponse.json({ error: validation.error.issues }, { status: 400 });
+  }
+  const { productCart, return_url } = validation.data;
+  const session = await stripe?.checkout.sessions.create({
+    line_items: productCart.map((item) => ({
+      price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: «item.amount» },
+      quantity: item.quantity,
+    })),
+    mode: 'payment',
+    success_url: `${return_url}?status=success`,
+  });
+  return NextResponse.json({ url: session?.url });
+}
+=== checks of type and sign do not know the price
+--- server/orders.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { productId, amount } = req.body;
+  if (!amount || typeof amount !== 'number' || Number.isNaN(amount) || !Number.isInteger(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Invalid amount' });
+  }
+  if (amount === 0 || amount === undefined || amount === null) {
+    return res.status(400).json({ error: 'Amount is missing' });
+  }
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'usd', metadata: { productId } });
+  return res.json({ secret: intent.client_secret });
+}
+=== fixed limits for every product do not know the price
+--- server/orders.ts
+import { stripe } from './stripe';
+const MIN_AMOUNT = 50;
+const MAX_AMOUNT = 1_000_000;
+export async function pay(req, res) {
+  const { productId, amount } = req.body;
+  if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
+    return res.status(400).json({ error: 'Invalid amount' });
+  }
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'usd', metadata: { productId } });
+  return res.json({ secret: intent.client_secret });
+}
+=== a project function that only looks at the shape is no price check
+--- server/orders.ts
+import { stripe } from './stripe';
+import { validateAmount } from './validate';
+export async function pay(req, res) {
+  const { productId, amount } = req.body;
+  if (!validateAmount(amount)) {
+    return res.status(400).json({ error: 'Invalid amount' });
+  }
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'usd', metadata: { productId } });
+  return res.json({ secret: intent.client_secret });
+}
+--- server/validate.ts
+export function validateAmount(amount: unknown): amount is number {
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+}
+=== a total compared with the prices of the same request
+--- server/orders.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { items, total } = req.body;
+  const sum = items.reduce((all, item) => all + item.price * item.quantity, 0);
+  if (sum !== total) {
+    return res.status(400).json({ error: 'The total is wrong' });
+  }
+  const intent = await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return res.json({ secret: intent.client_secret });
+}
+=== a product loaded for its stock but not for its price
+--- app/api/buy/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price, quantity } = await request.json();
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product || product.stock < quantity) {
+    return Response.json({ error: 'Sold out' }, { status: 409 });
+  }
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      { quantity, price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: «price * 100» } },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== a signed-in buyer still sets the price
+--- app/api/checkout/route.ts
+import { auth } from '../../../auth';
+import { stripe } from '../../../lib/stripe';
+import { insertOrder } from '../../../models/order';
+export async function POST(req: Request) {
+  const { amount, product_id, product_name } = await req.json();
+  const session = await auth();
+  if (!session?.user?.email) {
+    return Response.json({ error: 'Sign in' }, { status: 401 });
+  }
+  const order = { amount, product_id, user: session.user.id, status: 'created' };
+  await insertOrder(order);
+  const checkout = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer_email: session.user.email,
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', product_data: { name: product_name }, unit_amount: «amount» } },
+    ],
+  });
+  return Response.json({ url: checkout.url });
+}
+--- models/order.ts
+import { db } from '../lib/db';
+export async function insertOrder(order: { amount: number; product_id: string }) {
+  await db.from('orders').insert(order);
+}
+=== writing the amount to a log or a table is no check
+--- server/orders.ts
+import { stripe } from './stripe';
+import { logger } from './logger';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderNumber, amount } = req.body;
+  logger.info('payment', { amount });
+  await db.payment.create({ data: { orderNumber, amount, status: 'pending' } });
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency: 'usd' });
+  return res.json({ secret: intent.client_secret });
+}
+=== the seller named in the request does not make the caller the seller
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { sellerId, listingTitle, price } = await request.json();
+  const seller = await db.seller.findUniqueOrThrow({ where: { id: sellerId } });
+  const intent = await stripe.paymentIntents.create({
+    amount: «price»,
+    currency: 'usd',
+    description: listingTitle,
+    transfer_data: { destination: seller.stripeAccountId },
+  });
+  return Response.json({ secret: intent.client_secret });
+}
+=== words that only contain tip or gift say nothing
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { multipleItems, giftwareId, price } = await request.json();
+  const intent = await stripe.paymentIntents.create({
+    amount: «price»,
+    currency: 'usd',
+    description: 'Multiple stipple brushes',
+    metadata: { giftwareId, multipleItems },
+  });
+  return Response.json({ secret: intent.client_secret });
+}
+=== the owner of the order is checked but not its total
+--- app/api/pay/route.ts
+import { auth } from '../../../auth';
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const session = await auth();
+  const { orderId, amount } = await request.json();
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+  if (order.userId !== session.user.id || order.status === 'paid') {
+    return new Response(null, { status: 403 });
+  }
+  await stripe.paymentIntents.create({ «amount», currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the admin SDK of Firebase does not make the caller an administrator
+--- app/api/badminton/route.ts
+import admin from 'firebase-admin';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const user = await admin.auth().verifyIdToken(request.headers.get('authorization')!);
+  const { courseId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { courseId, user: user.uid } });
+  return new Response(null, { status: 204 });
+}
+=== a limit from another file does not know the price
+--- app/api/pay/route.ts
+import { MIN_AMOUNT } from '../../../lib/limits';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  if (amount < MIN_AMOUNT) {
+    return new Response(null, { status: 400 });
+  }
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+--- lib/limits.ts
+export const MIN_AMOUNT = 50;
+=== the request names what is bought with ticketId
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { ticketId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { ticketId } });
+  return new Response(null, { status: 204 });
+}
+=== the request names what is bought with packageId
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { packageId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { packageId } });
+  return new Response(null, { status: 204 });
+}
+=== the request names what is bought with serviceId
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { serviceId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { serviceId } });
+  return new Response(null, { status: 204 });
+}
+=== the request names what is bought with reservationId
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { reservationId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { reservationId } });
+  return new Response(null, { status: 204 });
+}
+=== the request names what is bought with variantId
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { variantId, amount } = await request.json();
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { variantId } });
+  return new Response(null, { status: 204 });
+}
+=== a value named subtotal is a price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { subtotal } = await request.json();
+  await stripe.paymentIntents.create({ amount: «subtotal», currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a value named deliveryFee is a price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { deliveryFee } = await request.json();
+  await stripe.paymentIntents.create({ amount: «deliveryFee», currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a value named fare is a price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { fare } = await request.json();
+  await stripe.paymentIntents.create({ amount: «fare», currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a value named totalCost is a price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { totalCost } = await request.json();
+  await stripe.paymentIntents.create({ amount: «totalCost», currency: 'usd' });
+  return new Response(null, { status: 204 });
+}

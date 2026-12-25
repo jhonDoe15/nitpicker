@@ -44,6 +44,9 @@ pub struct TypeIndex {
     lineages: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
     /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
     lineages_seen: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    /// What each constant field came to, by owner, name and how deep it was asked, kept like the ancestors: a
+    /// constant that uses the one before twice would otherwise be folded twice as often with every step.
+    pub(super) folded_fields: std::sync::RwLock<HashMap<(String, String, usize), Option<super::guards::Value>>>,
     /// The entries SpotBugs can load (`--spotbugs-classpath`), canonical where possible. `None`: every entry is visible.
     view: Option<HashSet<PathBuf>>,
     /// Classes whose winning entry is outside the view. SpotBugs cannot load them; a source class of the same name replaces them.
@@ -535,6 +538,10 @@ impl TypeIndex {
         self.lineage_in(name, true)
     }
 
+    pub(super) fn settled(&self) -> bool {
+        self.settled
+    }
+
     fn lineage_in(&self, name: &str, view: bool) -> std::sync::Arc<Vec<String>> {
         if !self.settled {
             return std::sync::Arc::new(self.walk_up(name, view));
@@ -686,9 +693,11 @@ impl TypeIndex {
             .collect()
     }
 
-    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8) -> Option<Vec<Type>> {
+    /// `seen` holds the classes already walked through: supertypes that go round would otherwise be walked once per
+    /// path, which doubles with every step.
+    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8, seen: &mut HashSet<String>) -> Option<Vec<Type>> {
         if name.contains('&') && name != target {
-            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1));
+            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
         let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
@@ -698,11 +707,11 @@ impl TypeIndex {
                 None => arguments.to_vec(),
             });
         }
-        if depth > 24 {
+        if depth > 24 || !seen.insert(name.to_string()) {
             return None;
         }
         info.map(|info| info.supers(bounded))?.iter().find_map(|ancestor| match ancestor.substitute(&map) {
-            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1),
+            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
             _ => None,
         })
     }
@@ -710,7 +719,7 @@ impl TypeIndex {
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
     pub fn arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {
-            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, false, 0),
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, false, 0, &mut HashSet::new()),
             _ => None,
         }
     }
@@ -718,7 +727,7 @@ impl TypeIndex {
     /// `arguments_as` with the bounded wildcards the supertypes on the way are written with.
     pub fn declared_arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {
-            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, true, 0),
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, true, 0, &mut HashSet::new()),
             _ => None,
         }
     }

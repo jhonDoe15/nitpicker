@@ -31,6 +31,12 @@ thread_local! {
     static PARSED: RefCell<Vec<((u64, String), Rc<Parsed>)>> = const { RefCell::new(Vec::new()) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many files this thread parsed for a question from another file.
+    pub static PARSES: Cell<usize> = const { Cell::new(0) };
+}
+
 pub struct Elsewhere {
     run: u64,
     dereferences: RwLock<HashMap<Key, u64>>,
@@ -62,6 +68,8 @@ fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
     if kept.is_some() {
         return kept;
     }
+    #[cfg(test)]
+    PARSES.set(PARSES.get() + 1);
     let file = crate::engine::runner::parse(&path.into(), &Java)?;
     let scope = FileScope::of(&file);
     let parsed = Rc::new(Parsed { file, scope, memory: RefCell::default() });
