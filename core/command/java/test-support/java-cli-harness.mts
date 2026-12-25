@@ -216,8 +216,8 @@ export function unusedFieldFields(file = SOURCE_FILE): UnusedFieldFields {
 export function unusedFieldConsoleEntry(name: string, line: number, file = SOURCE_FILE): string {
   const fix = unusedFieldFix();
   return [
-    `  pmd/UnusedPrivateField: Avoid unused field: ${name}. ${fix}`,
-    `    ${file}:${String(line)}`,
-    `    ${exceptionHint(UNUSED_FIELD_RULE, file)}`,
+    `  ${file}`,
+    `    line ${String(line)}: Avoid unused field: ${name}. ${fix} [pmd/UnusedPrivateField]`,
+    '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
   ].join('\n');
 }

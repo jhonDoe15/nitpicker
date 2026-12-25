@@ -206,6 +206,7 @@ export async function runStructure(options: QualityAreaOptions): Promise<Finding
       ...normalizeStructure(
         withFunctionSourceHashes(analysis, options.projectRoot),
         options.analyzerName,
+        [root],
       ),
       ...unparsedSourceNotes(analysis, options.analyzerName),
     ];

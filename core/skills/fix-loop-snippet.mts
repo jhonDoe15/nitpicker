@@ -102,8 +102,7 @@ function exitCodes(): string {
 
 function readReport(): string {
   const intro =
-    'The console summary lists each new code violation as `<tool>/<rule> <path>:<line>` ' +
-    'followed by its message.';
+    'Each new violation in the console summary reads `line <line>: <message> [<tool>/<rule>]`.';
   const folder =
     `${REPORT_FILES} Full reports are written to \`${REPORT_FOLDER}\` ` +
     '(`reports/quality/snapshot/` for `--all`):';

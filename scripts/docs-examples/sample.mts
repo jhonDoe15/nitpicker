@@ -20,6 +20,7 @@ function finding({ tool, rule, line, advice, column }: FindingSpec) {
     path: FILE,
     identity: `${tool}/${rule}:${String(line)}`,
     classification: 'enforceable',
+    enclosingFunction: { name: 'loadNames', startLine: 3, endLine: 11 },
     location: column === undefined ? { line } : { line, column },
     message: `${advice} ${entry(rule)}`,
   };

@@ -12,6 +12,7 @@ import type { LabelFilter } from '../labels/taxonomy.mts';
 import { withoutCrossToolOverlaps } from '../../shared/findings/overlaps/cross-tool.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
 import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
+import { withEnclosingFunctions } from '../diff/reporting/enclosing/enclosing-functions.mts';
 import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 const TOOL_ERROR = 'tool-error';
@@ -147,7 +148,7 @@ export async function runQualitySnapshot({
 
   return {
     summary: snapshotSummary({ ...collected, scope, analyzers, toolErrors, startedAt, labels }),
-    findings: sortFindings(collected.findings),
+    findings: withEnclosingFunctions(sortFindings(collected.findings), projectRoot),
     toolErrors: sortFindings(toolErrors.map((error) => ({ ...error, path: error.path ?? '' }))),
     notes: runNoteEntries(reports, 'head'),
   };

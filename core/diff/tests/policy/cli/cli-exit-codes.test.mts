@@ -94,8 +94,8 @@ fake-quality-analyzer: base=1 head=1 new=0 resolved=0 unchanged=1 changed-metric
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: ${repository.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('Per-tool counts:');
@@ -213,8 +213,6 @@ Full diagnostics: ${repository.outputRoot}/report.txt
 
 Quality gate summary
 ✓ No new enforceable violations
-Design note for review (not failing): 1 new
-  fake-quality-analyzer/fixture-rule src/main/new.ts:1 Fixture finding (fanIn 3)
 Full diagnostics: ${repository.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('introduced-metric');
@@ -329,8 +327,8 @@ Full diagnostics: ${repository.outputRoot}/report.txt
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/match-me: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/match-me]
 Full diagnostics: ${repository.outputRoot}/report.txt
 
 Findings matching --rule match-me:
