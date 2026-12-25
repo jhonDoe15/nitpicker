@@ -52,6 +52,7 @@ const SILENT = [
   upload('if (parts.length > options.most) return;\n  log(parts);'),
   upload('if (parts.length > 100) return;'),
   upload('if (parts.length > 10 * 10) return;'),
+  upload('if (parts.length >= 101) return;'),
   batched('options.size'),
   batched('this.settings.size'),
   collected([PUSH, 'if (pending.length < 8) continue;', WAIT, EMPTY]),
@@ -69,6 +70,7 @@ const REPORTED_ONCE = [
   upload('if (parts.length > 16) log(parts);'),
   upload('if (parts.length > 101) return;'),
   upload('if (parts.length >= 10 * 1000) return;'),
+  upload('if (102 <= parts.length) return;'),
   upload('const most = 500;\n  if (parts.length > most) return;'),
   upload('if (parts.length === 0) return;'),
   upload('if (parts.length < 2) return;'),
@@ -117,6 +119,7 @@ const REGIONS = [
   'export const MANY = 100 * 100;',
   'const base = 100;',
   'export const SCALED = base * 100;',
+  'export const FIXED = 500 as const;',
 ].join('\n');
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'nitpicker-short-lists-'));
@@ -162,6 +165,7 @@ tester.run('unbounded-fan-out imported lists', rule, {
   ].map((code) => ({ code, filename: IMPORTING })),
   invalid: [
     { code: capped('MANY'), filename: IMPORTING, errors: [unbounded] },
+    { code: capped('FIXED'), filename: IMPORTING, errors: [unbounded] },
     ...[
       imported("import { found } from './regions';", 'found'),
       imported("import { grown } from './regions';", 'grown'),

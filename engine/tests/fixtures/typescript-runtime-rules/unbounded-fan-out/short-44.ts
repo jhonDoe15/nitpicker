@@ -1,8 +1,7 @@
 let pending = [];
-for (let i = 0; i < urls.length; i++) {
-pending.push(fetch(urls[i]));
-if (i % 8 === 7) continue;
+for (const url of urls) {
+pending.push(fetch(url));
+if (pending.length < 8) continue;
 await Promise.all(pending);
-pending = [];
 }
 await Promise.all(pending);

@@ -55,6 +55,15 @@ function declarationName(context: Context, node: TSESTree.Node): TSESTree.Node |
     : undefined;
 }
 
+function isLengthOf(context: Context, size: TSESTree.Node, list: List): boolean {
+  return (
+    size.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(size) === 'length' &&
+    context.sourceCode.getText(size.object) === list.text &&
+    declarationName(context, rootOf(size.object)) === declarationName(context, list.root)
+  );
+}
+
 function comparesLength(context: Context, test: TSESTree.Node, list: List): boolean {
   if (test.type !== AST_NODE_TYPES.BinaryExpression) {
     return false;
@@ -63,13 +72,10 @@ function comparesLength(context: Context, test: TSESTree.Node, list: List): bool
   const [size, most] = operator.startsWith('>') ? [left, right] : [right, left];
   return (
     ['>', '>=', '<', '<='].includes(operator) &&
-    size.type === AST_NODE_TYPES.MemberExpression &&
-    memberName(size) === 'length' &&
-    context.sourceCode.getText(size.object) === list.text &&
-    declarationName(context, rootOf(size.object)) === declarationName(context, list.root) &&
+    isLengthOf(context, size, list) &&
     countOf(context, most) &&
     !isSmall(most) &&
-    !isLarge(context, most)
+    !isLarge(context, most, operator)
   );
 }
 
@@ -83,10 +89,11 @@ function limits(context: Context, test: TSESTree.Node, list: List): boolean {
   return sides.some((side) => comparesLength(context, side, list));
 }
 
-function isLarge(context: Context, most: TSESTree.Node): boolean {
-  const written = constantNumber(context, resolveConstant(context, most));
-  const value = written ?? importedNumber(context, most);
-  return value !== undefined && value > MOST_AT_ONCE;
+function isLarge(context: Context, most: TSESTree.Node, operator: string): boolean {
+  const named = resolveConstant(context, skipped(most));
+  const value = constantNumber(context, named) ?? importedNumber(context, named);
+  const allowed = operator.endsWith('=') ? MOST_AT_ONCE + 1 : MOST_AT_ONCE;
+  return value !== undefined && value > allowed;
 }
 
 function isSmall(most: TSESTree.Node): boolean {

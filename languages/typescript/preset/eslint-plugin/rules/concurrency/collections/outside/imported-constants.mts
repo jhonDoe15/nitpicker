@@ -41,7 +41,8 @@ function isNamed({ type }: TSESTree.Node): boolean {
 
 export function importedNumber(context: Context, target: TSESTree.Node): number | undefined {
   const found = declaredElsewhere(context, target);
-  const value = found && constantValue(found);
+  const written = found && constantValue(found);
+  const value = written && skipped(written);
   return found === undefined ||
     value === undefined ||
     [...depthFirst(value, nodeChildren)].some(isNamed)

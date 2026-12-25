@@ -1,5 +1,6 @@
-export async function upload(parts: string[], options: Options) {
-  if (options.items.length > 16) return;
-  options = await load();
-  await Promise.all(options.items.map((part) => fetch(part)));
+export async function upload(parts: string[], groups: string[][]) {
+  if (parts.length > 16) return;
+  for (const parts of groups) {
+    await Promise.all(parts.map((part) => fetch(part)));
+  }
 }

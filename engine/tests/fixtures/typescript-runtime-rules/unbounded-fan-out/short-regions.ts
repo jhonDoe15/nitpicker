@@ -11,3 +11,4 @@ export const FEW = 4 * 4;
 export const MANY = 100 * 100;
 const base = 100;
 export const SCALED = base * 100;
+export const FIXED = 500 as const;

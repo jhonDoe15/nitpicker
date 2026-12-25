@@ -1,4 +1,5 @@
 export async function upload(parts: string[], options: Options) {
-  if (parts.length < 2) return;
+  const most = 500;
+  if (parts.length > most) return;
   await Promise.all(parts.map((part) => fetch(part)));
 }

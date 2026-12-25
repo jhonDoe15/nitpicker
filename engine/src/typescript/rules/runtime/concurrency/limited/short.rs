@@ -109,15 +109,17 @@ fn imported_number(module: Module, target: Node) -> Option<f64> {
     let mut number = None;
     declaration_of(module, target, &mut |declared| {
         let Declared::Here(place, definition) = declared else { return };
-        let written = constant_value(definition).filter(|value| place.imported && !walk(*value, |_| false).into_iter().any(|part| part.is("Identifier")));
+        let written = constant_value(definition).map(skipped).filter(|value| place.imported && !walk(*value, |_| false).into_iter().any(|part| part.is("Identifier")));
         number = written.and_then(|value| Env { scopes: place.scopes, source: "" }.constant_number(Some(value)));
     });
     number
 }
 
-fn is_large<'v>(env: &Env<'_, '_, 'v>, module: Module, most: Node<'v>) -> bool {
-    let written = env.constant_number(env.resolve_constant(Some(most)));
-    written.or_else(|| imported_number(module, most)).is_some_and(|value| value > MOST_AT_ONCE)
+fn is_large<'v>(env: &Env<'_, '_, 'v>, module: Module, most: Node<'v>, operator: &str) -> bool {
+    let Some(named) = env.resolve_constant(Some(skipped(most))) else { return false };
+    let value = env.constant_number(Some(named)).or_else(|| imported_number(module, named));
+    let allowed = if operator.ends_with('=') { MOST_AT_ONCE + 1.0 } else { MOST_AT_ONCE };
+    value.is_some_and(|value| value > allowed)
 }
 
 fn limits<'v>(env: &Env<'_, '_, 'v>, module: Module, test: Node<'v>, list: &List<'_, 'v>) -> bool {
@@ -129,7 +131,7 @@ fn limits<'v>(env: &Env<'_, '_, 'v>, module: Module, test: Node<'v>, list: &List
     let of_list = size.is("MemberExpression")
         && member_name(size).as_deref() == Some("length")
         && size.node("object").is_some_and(|object| env.text(object) == list.text && declaration_name(env, root_of(object)) == declaration_name(env, list.root));
-    test.is("BinaryExpression") && [">", ">=", "<", "<="].contains(&operator.as_ref()) && of_list && Fixed { env }.count_of(Some(most)) && !is_small(most) && !is_large(env, module, most)
+    test.is("BinaryExpression") && [">", ">=", "<", "<="].contains(&operator.as_ref()) && of_list && Fixed { env }.count_of(Some(most)) && !is_small(most) && !is_large(env, module, most, &operator)
 }
 
 fn replaces(env: &Env, target: Node, list: &List) -> bool {
