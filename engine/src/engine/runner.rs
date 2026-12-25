@@ -118,6 +118,7 @@ pub fn run_read<F: Borrow<SourceFile>>(
     let parse_ms = started.elapsed().as_secs_f64() * 1e3;
     let project = language.project(&outlines, options, needed);
     drop(outlines);
+    rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - parse_ms;
     let per_file: Vec<Checked> = files
         .par_iter()

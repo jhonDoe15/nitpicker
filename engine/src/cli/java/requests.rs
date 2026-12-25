@@ -4,7 +4,7 @@
 //! settings, the debug switches and `--custom-rules` for every request, and the `--rules` of a line that names none.
 //! Every class path entry is listed and read once for all the requests that name it (see `types::index::entries`), and
 //! dropped after the last request that names it. Each request runs on a worker pool of its own, so nothing a request's
-//! workers kept on their threads reaches the next one.
+//! workers kept on their threads reaches the next one, except the copies of the prepared XPath rules.
 use super::super::args::{self, Args};
 use super::{Call, analyze, call_argument, selected};
 use crate::engine::request::{PER_REQUEST, Request};
