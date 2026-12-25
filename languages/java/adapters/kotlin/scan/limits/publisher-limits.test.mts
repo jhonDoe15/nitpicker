@@ -32,6 +32,13 @@ describe('a blocking wait and the timeout of its publisher', () => {
       ].concat('        return limited.block()', '    }'),
     ],
     [
+      'after arguments that end on the same line',
+      [
+        '    fun a(m: Mono<String>, n: Mono<String>) = zip(',
+        '        m, n).timeout(LIMIT).block()',
+      ],
+    ],
+    [
       'before a step without another publisher',
       ['    fun a(m: Mono<String>) = m.timeout(LIMIT).retry(3).then().block()'],
     ],
