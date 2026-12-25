@@ -200,7 +200,7 @@ export function nameNode(text: string, { bound, scope, file }: Names): ShapeNode
   return { kind: 'name', children: [], binding: 'free', value, text, ...unstable };
 }
 
-const QUALIFIED_TYPE = /^(?<root>[a-z]\w*)(?:\.[a-z][a-z\d_]*)+\.[A-Z]\w*$/u;
+const QUALIFIED_TYPE = /^(?!(?:this|super)\.)(?<root>[a-z]\w*)(?:\.[a-z][a-z\d_]*)+\.[A-Z]\w*$/u;
 
 export function qualifiedType(written: string, { bound, scope }: Names): string | undefined {
   const name = written.replaceAll(/\s+/gu, '');

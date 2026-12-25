@@ -148,6 +148,8 @@ fn a_member_of_an_own_name_is_no_type() {
         "class A { Shop shop; int f() { return shop.part.Size.hash(); } }\n",
         "class A { int f(Shop b) { return shop.Size.hash(); } }\n",
         "class A { int f(Shop b) { return shop.somePart.Size.hash(); } }\n",
+        "class A { Shop shop; int f(Shop b) { return this.shop.Size.hash(); } }\n",
+        "class A extends B { int f(Shop b) { return super.shop.Size.hash(); } }\n",
         "class A { int f(Shop b) { return shop.part.size.hash(); } }\n",
     ] {
         let written = source.split("return ").nth(1).and_then(|rest| rest.split(".hash").next()).expect("written");

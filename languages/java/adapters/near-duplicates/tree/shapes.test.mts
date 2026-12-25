@@ -48,6 +48,11 @@ describe('the shapes of Java code', () => {
         'evaluate(call(member=go(member=Size(member=part(name=shop))))))',
     ],
     ['a.Size.go();', 'block(evaluate(call(member=go(member=Size(name=a)))))'],
+    ['this.shop.Size.go();', 'block(evaluate(call(member=go(member=Size(member=shop(this))))))'],
+    [
+      'super.shop.Size.go();',
+      'block(evaluate(call(member=go(member=Size(member=shop(name=super))))))',
+    ],
   ])('converts %s', (statement, shape) => {
     expect(bodyOf(statement)).toBe(shape);
   });

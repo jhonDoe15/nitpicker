@@ -210,7 +210,7 @@ impl Names<'_> {
         let is_written = starts_with(root, |first| first.is_ascii_lowercase())
             && starts_with(simple, |first| first.is_ascii_uppercase())
             && packages.split('.').all(|part| starts_with(part, |first| first.is_ascii_lowercase()) && !part.contains(|letter: char| letter.is_ascii_uppercase()));
-        let is_own = self.bound.contains(root) || self.scope.fields.contains_key(root);
+        let is_own = matches!(root, "this" | "super") || self.bound.contains(root) || self.scope.fields.contains_key(root);
         (is_written && !is_own).then_some(name)
     }
 

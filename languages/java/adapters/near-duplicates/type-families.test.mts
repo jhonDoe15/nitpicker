@@ -151,3 +151,41 @@ describe('copies that differ in a method reference', () => {
     ]);
   });
 });
+
+function mergeClass(name: string, objects: string, head = ''): string {
+  return `${head}\n${javaClass(
+    name,
+    `  int merge(Order left, Order right, int limit) {
+    int first = ${objects}.hash(left.id(), right.id());
+    int second = ${objects}.hash(left.owner(), right.owner());
+    if (!${objects}.equals(left.shop(), right.shop())) {
+      return first * limit;
+    }
+    left.add(${objects}.requireNonNull(right.lines()));
+    return ${objects}.hash(first, second, limit);
+  }
+`,
+  )}`;
+}
+
+describe('copies that spell a class name differently', () => {
+  it.each([
+    ['the same class', 'java.util.Objects', ['B.merge(Order,Order,int)']],
+    ['another class of that name', 'com.shop.util.Objects', ['B.merge(Order,Order,int)']],
+    ['the same short name', 'Objects', []],
+  ])('are reported unless the clone analyzer sees them: %s', (_, written, symbols) => {
+    const files = {
+      'src/demo/A.java': mergeClass('A', 'Objects', 'import java.util.Objects;'),
+      'src/demo/B.java': mergeClass('B', written, 'import java.util.Objects;'),
+    };
+    const units = Object.entries(files)
+      .flatMap(([file, text]) => present(parse)(text, file))
+      .map((unit) => ({ ...unit, tokens: 100 }));
+    const found = nearDuplicateFindings(units, {
+      analyzerName: 'structure',
+      isExcepted: () => false,
+    });
+
+    expect(found.map(({ symbol }) => symbol)).toEqual(symbols);
+  });
+});
