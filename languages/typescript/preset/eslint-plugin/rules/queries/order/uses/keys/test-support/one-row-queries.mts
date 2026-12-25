@@ -13,7 +13,6 @@ export function on(table: string, filter: string): string {
   return `db.select().from(${table}).where(${filter}).limit(1)`;
 }
 
-/** Queries in a file that stands beside the table and filter files of the engine's fixtures. */
 export function importedQueries(
   head: string,
   bodies: readonly string[],

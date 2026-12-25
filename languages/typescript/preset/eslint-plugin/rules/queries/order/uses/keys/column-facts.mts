@@ -146,7 +146,6 @@ function innerParts({ tables, node }: Part): readonly Part[] | undefined {
   return returned === undefined ? written : written && [...written, returned];
 }
 
-/** Whether none of the parts reads a column of a table that can still give several rows. */
 export function isClosed(parts: readonly Part[]): boolean {
   const pending = [...parts];
   for (const part of pending) {

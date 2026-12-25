@@ -53,7 +53,6 @@ function isNamed(node: MaybeNode): boolean {
   return node?.type === AST_NODE_TYPES.Identifier || node?.type === AST_NODE_TYPES.MemberExpression;
 }
 
-/** The place where a name is declared, which is one for all files and import names, or else its text. */
 export function declaredLabel(module: FileContext, node: TSESTree.Node): string {
   const found = isNamed(node) ? declarationOf(module, node) : undefined;
   if (found === undefined || 'package' in found) {

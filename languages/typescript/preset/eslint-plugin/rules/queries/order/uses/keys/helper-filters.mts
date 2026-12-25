@@ -21,7 +21,6 @@ import {
   type Tables,
 } from './column-facts.mts';
 
-/** What a call gives to a parameter, or the parts it can come from when that is not known. */
 type Slot = {
   readonly pattern: TSESTree.Node;
   readonly value: Part | undefined;
@@ -146,7 +145,6 @@ function passedValues(own: Tables, given: readonly Slot[]): ReadonlyMap<string, 
   return new Map(slots.flatMap(passedBy));
 }
 
-/** What a function of the project returns for a call, when returning it is all the function does. */
 function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undefined {
   const { module, depth } = tables;
   const place =
@@ -162,7 +160,6 @@ function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undef
   return node && { node, tables: { ...own, ...tablesIn(place.module, passed) } };
 }
 
-/** The parts of the tables that depend on the file and the helper function they are read in. */
 export function tablesIn(
   module: FileContext,
   passed: ReadonlyMap<string, Passed>,
