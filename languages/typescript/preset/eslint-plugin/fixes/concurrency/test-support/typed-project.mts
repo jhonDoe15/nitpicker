@@ -6,7 +6,7 @@ import {
   type CaseError,
   type InvalidCase,
   type TypedCases,
-} from '../../test-support/typed-cases.mts';
+} from '../../../test-support/typed-cases.mts';
 
 const KEPT: CaseError[] = [{ messageId: 'unbounded' }];
 
