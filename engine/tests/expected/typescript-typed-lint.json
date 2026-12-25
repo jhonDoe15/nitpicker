@@ -1393,7 +1393,7 @@
   "nitpicker/no-chunkwise-stream-text",
   64,
   9,
-  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   64,
   31
  ],
@@ -1402,7 +1402,7 @@
   "nitpicker/no-chunkwise-stream-text",
   65,
   9,
-  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   65,
   33
  ],
@@ -1411,7 +1411,7 @@
   "nitpicker/no-chunkwise-stream-text",
   66,
   9,
-  "`test` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`test` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   66,
   39
  ],
@@ -1420,7 +1420,7 @@
   "nitpicker/no-chunkwise-stream-text",
   69,
   9,
-  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   69,
   23
  ],
@@ -1429,7 +1429,7 @@
   "nitpicker/no-chunkwise-stream-text",
   73,
   9,
-  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   73,
   20
  ],

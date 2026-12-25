@@ -1,0 +1,108 @@
+== a report command
+use anyhow::{Context, Result};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+pub struct Cache {
+    pub sizes: BTreeMap<String, u64>,
+}
+
+impl Cache {
+    pub fn load(path: &Path) -> Result<Self> {
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
+        serde_json::from_reader(file).context("cannot read the cache") //~
+    }
+
+    pub fn save(&self, path: &Path) -> Result<()> {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let out = BufWriter::new(File::create(path)?);
+        serde_json::to_writer(out, self)?;
+        Ok(())
+    }
+}
+
+pub fn write_csv(cache: &Cache, path: &Path) -> Result<()> {
+    let mut out = File::create(path)?;
+    out.write_all(b"file,size\n")?;
+    for (file, size) in &cache.sizes {
+        writeln!(out, "{file},{size}")?; //~
+    }
+    Ok(())
+}
+
+pub fn write_markdown(cache: &Cache, path: &Path) -> Result<()> {
+    let mut lines = vec!["| File | Size |".to_string(), "| --- | --- |".to_string()];
+    for (file, size) in &cache.sizes {
+        lines.push(format!("| {file} | {size} |"));
+    }
+    let mut out = File::create(path)?;
+    out.write_all(lines.join("\n").as_bytes())?;
+    out.write_all(b"\n")?;
+    Ok(())
+}
+
+pub fn write_all_parts(cache: &Cache, folder: &Path) -> Result<()> {
+    for (file, size) in &cache.sizes {
+        let mut out = File::create(folder.join(file))?;
+        writeln!(out, "{size}")?;
+    }
+    Ok(())
+}
+== a mesh exporter
+use std::fs::File;
+use std::io::{self, BufWriter, Read, Write};
+
+pub struct Mesh {
+    pub points: Vec<[f32; 3]>,
+    pub faces: Vec<[u32; 3]>,
+}
+
+fn write_text(out: &mut dyn Write, mesh: &Mesh) -> io::Result<()> {
+    for [x, y, z] in &mesh.points {
+        writeln!(out, "v {x} {y} {z}")?;
+    }
+    for [a, b, c] in &mesh.faces {
+        writeln!(out, "f {a} {b} {c}")?;
+    }
+    Ok(())
+}
+
+pub fn save(mesh: &Mesh, path: &str) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    write_text(&mut file, mesh) //~
+}
+
+pub fn save_buffered(mesh: &Mesh, path: &str) -> io::Result<()> {
+    let mut file = BufWriter::new(File::create(path)?);
+    write_text(&mut file, mesh)?;
+    file.flush()
+}
+
+pub fn print(mesh: &Mesh) -> io::Result<()> {
+    write_text(&mut io::stdout().lock(), mesh)
+}
+
+pub fn save_binary(mesh: &Mesh, path: &str) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(&(mesh.points.len() as u32).to_le_bytes())?;
+    for point in &mesh.points {
+        for part in point {
+            file.write_all(&part.to_le_bytes())?; //~
+        }
+    }
+    Ok(())
+}
+
+pub fn load_binary(path: &str) -> io::Result<Vec<f32>> {
+    let mut bytes = Vec::new();
+    File::open(path)?.read_to_end(&mut bytes)?;
+    Ok(bytes.chunks_exact(4).map(|part| f32::from_le_bytes([part[0], part[1], part[2], part[3]])).collect())
+}

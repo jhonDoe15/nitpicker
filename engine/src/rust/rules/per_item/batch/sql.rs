@@ -104,7 +104,7 @@ pub fn shape(written: &str) -> Option<Statement> {
         return None;
     }
     if sql.starts_with("insert into ") {
-        let one_row = sql.contains("values") && !sql.contains("select ");
+        let one_row = sql.contains("values") && !sql.contains("select ") && !sql.contains("clock_timestamp");
         return (one_row && placeholder(&sql)).then_some(Statement::Insert);
     }
     let (head, condition) = sql.split_once(" where ")?;

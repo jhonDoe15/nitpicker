@@ -50,6 +50,18 @@ describe('the call for a proof', () => {
     });
   });
 
+  it('lists a TypeScript file with its place on disk and its name in the case', () => {
+    const folder = project({});
+    const run = target(folder, { language: 'typescript' });
+
+    const { args } = callFor(run, folder, 'proven');
+
+    const list = path.join(folder, 'files.txt');
+    const out = path.join(folder, 'report.json');
+    expect(args).toEqual(['typescript-lint', '--files', list, '--rules', 'bug', '--out', out]);
+    expect(readFileSync(list, 'utf8')).toBe(`${path.join(folder, 'A.java')}\tA.java\n`);
+  });
+
   it('compiles an effects case with its class path and annotation processors', () => {
     const folder = project({});
     const run = target(folder, { runner: 'effects', engineArgs: ['-q'] }, ['a.jar', 'b.jar']);
@@ -69,6 +81,28 @@ describe('the call for a proof', () => {
       ['a.jar', 'b.jar'].join(path.delimiter),
       'A.java',
     ]);
+  });
+
+  it('gives an effects case the folders of its settings files, each once', () => {
+    const folder = project({});
+    const run = target(folder, { runner: 'effects' });
+    const settings = ['conf/a.yml', 'conf/b.yml', 'res/application.yml'];
+    const found = { ...run.found, every: ['A.java', ...settings] };
+
+    callFor({ ...run, found }, folder, 'proven');
+
+    const request = readFileSync(path.join(folder, 'request.json'), 'utf8');
+    expect(JSON.parse(request)).toEqual({
+      modules: [
+        {
+          id: 'case',
+          main: [path.join(folder, 'classes')],
+          classpath: [],
+          resources: [path.join(folder, 'conf'), path.join(folder, 'res')],
+          output: path.join(folder, 'effects.json'),
+        },
+      ],
+    });
   });
 
   it('refuses to compare with an engine that lists no other rule', () => {

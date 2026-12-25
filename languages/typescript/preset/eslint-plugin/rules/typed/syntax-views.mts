@@ -267,3 +267,34 @@ export function onlySpread(list: TSESTree.ArrayExpression): TSESTree.Node | unde
 export function isUndefined(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
+
+export function isEmptyList(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.ArrayExpression && node.elements.length === 0;
+}
+
+export function writtenKey(
+  property: TSESTree.Property | TSESTree.PropertyDefinition,
+): string | undefined {
+  if (property.computed) {
+    return undefined;
+  }
+  if (property.key.type === AST_NODE_TYPES.Identifier) {
+    return property.key.name;
+  }
+  return property.key.type === AST_NODE_TYPES.Literal && typeof property.key.value === 'string'
+    ? property.key.value
+    : undefined;
+}
+
+export function firstDeclarator(
+  init: TSESTree.ForStatement['init'],
+): TSESTree.VariableDeclarator | undefined {
+  return init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
+}
+
+/** Whether `node` is written as `undefined` or `null`. */
+export function isNothing(node: TSESTree.Node): boolean {
+  return (
+    nameOf(node) === 'undefined' || (node.type === AST_NODE_TYPES.Literal && node.value === null)
+  );
+}

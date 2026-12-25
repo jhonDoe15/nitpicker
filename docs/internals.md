@@ -285,6 +285,7 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
   `npm-range-cases.json` hold the cases both sides are tested with, and `rule-cases.json` holds small projects on which the ESLint rule and the engine
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
+
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
@@ -549,6 +550,58 @@ It does not see a prop that is handed on through a component in between, state h
 an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
 `user.name.trim()`, and class components.
 
+## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
+
+`nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>` reads the TypeScript and
+JavaScript files and reports, at the key that is lost, two optional spreads of one object literal that set the same key.
+An optional spread is `...(c && {..})`, `...(c ? {..} : {})` and its mirror, or a constant with such a value. All of
+these hold:
+
+- The two values are halves of one condition: objects with one operator each, on different sides (lower `gt gte min`,
+  `from after start since`, upper `lt lte max to before end until`, `in`, and `not notIn ne nin`, also with `$` or as
+  `[Op.gte]`), or two lists under `AND`, `OR`, `$and`, `$or` or `$nor`.
+- Each condition asks for an input of its own, such as `from`, `from != null`, `typeof from === 'number'` or
+  `ids?.length`, and its value reads that input. A term that both conditions share is ignored.
+- Nothing shows that both cannot be given or that the case is handled.
+
+It stays silent when:
+
+- one condition asks for what the other rules out, or the two compare one input with values or ranges;
+- one input is computed from the other, or a condition of one reads the other;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns, throws, breaks or continues before;
+  `invariant` or `assert` demands the same; or a branch around the object rules one out;
+- a union type written in the file types one of the two inputs `never` in each of its members;
+- a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
+  the object;
+- the file is a test.
+
+For `orderBy`, `sort` and `order` the message advises one list and shows no code.
+
+It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
+statements.
+
+## Merged values that a spread replaces (`engine/src/typescript/overwritten/merges/`)
+
+`nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
+or a path such as `this.options`, also as `x ?? {}` or `x || {}`, and all of these hold:
+
+- The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
+  or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
+  `combine..`, `chain..`, `deepMerge..`, `deepmerge..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String`, `Number`, `BigInt`, `parseInt` or `parseFloat`; meant to win, as in `denied || x.disabled`; or a function
+  that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
+  `useMemo` gives back is read the same way.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
+  `Reflect.set` or `Reflect.deleteProperty`.
+- `k` is not set again after the spread.
+- No still later spread is of something the value falls back from, which would set `k` as it was meant to be.
+
+A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
+`concat()`), `Boolean`, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
+variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
+
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
@@ -572,6 +625,44 @@ It stays silent for:
 It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
+
+## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
+
+`nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript
+file at a time, without types. It reports the assignment that adds a chunk to text or bytes which live longer than the
+chunk (`+=`, `a + b`, a template, `Buffer.concat`, `concat`, a copy into a new array of both sizes), where all of it is
+then read again for every chunk and the message can be long:
+
+- its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
+- whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
+  `node:tls` socket or a file stream, or a `stdout` or `stderr` that a type in the file declares as a stream; a line
+  whose parsed value the code types as numbers and booleans only is short;
+- all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
+  where it is emptied afterwards.
+
+Names are resolved by symbol: a variable that holds a length, or a function of the file that returns or is handed
+one, says nothing about another of the same name. A member of another object than `this` is
+matched by the name of the object and its own, so `header.size` says nothing about `options.size`. A
+number read with `Number`, `parseInt` or unary plus is a length only where the code that reads it names
+`Content-Length` or runs only for it. A mask, a shift of 8 bits or more or `Math.min` with a small number leaves it
+short. For text, functions of the file that the handler calls are read too, two calls deep.
+
+It stays silent:
+
+- where the chunk is tested first: `includes`, `indexOf`, `lastIndexOf`, `endsWith`, a pattern's `test`, its last
+  element, or a count of bytes;
+- where the length is remembered: the search stands behind a test of it, or in a branch or `case` that stores it and
+  moves the state that chose the branch;
+- where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
+  conditional, an assertion, a count that runs down, keeping the last part, or a function of the file that checks the
+  text it is handed or answers whether it is too long;
+- where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
+  it sets or clears after reading, and a handler that reads one line and then empties the rest or closes the source.
+  A listener taken off only where something fails does not count;
+- where bytes are only collected: nothing cuts them, resets them or takes a part;
+- in test files.
+
+A stream handed on through another file is not followed.
 
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)
 
@@ -1590,6 +1681,18 @@ A private instance field is followed to everything written to it, and is only ev
 
 `--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. A `loop` line answers for the collection the loop iterates, not for how many rounds it runs. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a returned `data` collection does not grow or a `fixed` one does.
 
+## Lost updates (`engine/src/java/effects/lost_update/`)
+
+`effects/LostUpdate` walks each request of a module once, forwards, from its root methods, and asks at every store whether the stored number was computed from an unprotected read of the same row.
+
+- **Roots** (`roots/`): methods no project code calls, and methods a framework calls. Start-up code is skipped. The changes of a root that runs alone (a scheduled job or a listener) count only when another root writes the same column (`kinds.rs`; annotations are followed to the annotations on them, `annotated.rs`). A plain `@EventListener` runs in the transaction and under the locks of its publisher, so nothing is reported in one whose event the project makes itself, but its writes count for other roots. Two kinds are taken for one of these too often: `@TransactionalEventListener` carries `@EventListener`, although one that opens its own transaction after the commit has left the publisher's locks, and a Redis `MessageListener` counts as running alone, although its container starts a task per message by default. `reach.rs` spreads two facts over the call graph, whether any path adds to a number and whether any path calls a data library. A root without data is never walked, and one without a sum only when a root that runs alone has a finding, for the columns it writes. `world()` reads the entities, the settings and whether code sets an isolation level or builds a pool.
+- **Walk** (`walk/`): project calls are followed into their body, with the callee's parameters bound to the caller's values, and both sides of a branch are kept as alternatives. The context holds the open transaction (`scopes/`, with propagation, calls on `this` that skip the proxy, and `TransactionTemplate`), and whether a lock is held. `owners.rs` remembers per class what its calls are: a repository, a mapper, a lock, a transaction template. A call or annotation that could lock or wrap and is not known makes the rest of the walk silent. `scopes/aspects.rs` finds the annotations that an aspect of the project turns into a lock: those its pointcuts name when its code takes one. A locking aspect without an annotation in its pointcut silences every method called through a proxy.
+- **Values** (`values/`): a value is a row of a numbered read, a field of one, a number read by a query, a sum, or unknown. `changed` accepts only sums and differences with the stored number in them, so a replaced value, a maximum or a status is not a change. `names.rs` leaves out columns that are no counted amount, such as a version, a position or a retry count.
+- **Data** (`data/`): what each library reads and stores: Spring Data repositories (derived names, `@Query`, `@Lock`), `EntityManager`, `JdbcTemplate`, MyBatis and MyBatis-Plus mappers, `MongoOperations`. `same_row` compares keys, so a read of another row is never the source. A row lock covers later reads by the same key, and reads whose key comes from an unknown call. A new object that is saved gets an id of its own, and a read by that id in the same transaction is a row no other request can see.
+- **Judge** (`judge/`): a managed entity is judged at the commit, everything else at the store. `protection.rs` gives the reason a number is lost, or nothing. Without a transaction it is always lost. Inside one, `settings.rs` finds the databases from `spring.datasource.url`, else the driver, and the isolation level from the pool (also a pool in Spring XML, `settings/pools.rs`), its first statement or the URL, and `databases.rs` says which of them lose it: PostgreSQL up to read committed, MySQL up to repeatable read. Every database named has to lose it. A specific reason (a lock taken too late, a query that skips the version) goes before the level in the message.
+
+A finding is placed on the line that changes the number, in the lowest method that has both the change and the store. `alsoReportedBy` names `CheckThenWriteWithoutLock` when that rule has a finding on the line of the store; the reader (`languages/java/adapters/effects/effects-findings.mts`) then drops the row. While the rule is report-only its findings are `descriptive`.
+
 ## Helper index (`engine/src/helpers/`)
 
 `helpers --language java|rust|typescript` answers which functions have the same body, which file may call which, and which code writes a short function out inline. `--findings` prints the proven answers as findings (`helper-copy`, `helper-spelled`) for the proof tool, and `--ask` takes a JSON list of `{from, helper}` to answer for chosen pairs. It is a fact for the reuse rules, not a rule of any preset.
@@ -1656,24 +1759,23 @@ in a project function whose only work is that query and that gets the item.
 - **Statements** (`batch/sql.rs`, `batch/table.rs`): a lookup or a delete whose condition compares a column with `=`,
   an insert of one row, and an update by key that writes constants. Not a condition with a range, `LIKE`, `!=`, `NOT`,
   a list or a text search, an update with a value per item or that adds to a column, any diesel update or
-  `do_update`, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
+  `do_update`, `clock_timestamp()` inserts, `LIMIT`, row and advisory locks, system tables, migration tables, a table named after a cursor,
   checkpoint, watermark, offset or progress, an insert into a roles table, and SQL that differs per item, such as its
   table.
 - **The list** (`batch/around/data.rs`) must be data: a parameter or a field of one, an awaited or queried value, or a
   list of `self` in a method that takes `self` or inserts a field of `self`. A constant, a fixed or capped list, a
-  number range, chunks, split text and a call of unknown size are left, as are `while` and `loop`.
+  number range, chunks, split text, a call of unknown size, a parameter every caller writes out, `while` and `loop` are left.
 - **The pass** (`batch/around/`): left when it awaits work that is not a query, hands the same connection to a project
   function that does more than query, sleeps, prints, opens a transaction or runs a script; when the query runs only
   after a lookup missed, in a branch that then leaves the pass, or beside a branch that does something else; when a
-  pass uses what the previous one fetched, reads a table the loop writes, or changes one table twice; when a failed
-  write is handled per item; and when a write records what was just sent. A write under any other condition is
-  reported.
+  pass uses what the previous one fetched, reads a table the loop writes, or changes or inserts into one twice; when a
+  new id is used further; when it picks one item or stops early; when a failed write is handled per item; and when a
+  write records what was sent. A write under another condition is reported. So is a lookup that asks elsewhere on a miss.
 - **Names.** A path, function or list named after set-up work (`migrate`, `seed`, `config`, `schema`, `table`, `args`,
   `lock` and others in `ONE_OFF`), a function named as a per-row fallback, and lists of owners, admins or roles are
   left. So is every file that mentions SQLite, where a query is no round trip, and a function declared twice.
 
-HTTP requests are not reported: the code cannot show whether the service has a batch endpoint. The TypeScript
-and Go rules for I/O in a loop do report them and do not share these limits.
+HTTP requests are not reported: a batch endpoint does not show in the code.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 

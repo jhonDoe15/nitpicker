@@ -1,0 +1,334 @@
+== writeln in a for loop
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== only the first small write of a file is reported
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[(String, u32)]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    writeln!(file, "name,count")?;
+    for (name, count) in rows {
+        write!(file, "{name},")?; //~
+        writeln!(file, "{count}")?;
+    }
+    for (name, _) in rows {
+        writeln!(file, "{name}")?;
+    }
+    Ok(())
+}
+== two files are two findings
+use std::fs::File;
+use std::io::Write;
+pub fn save(rows: &[Row]) -> std::io::Result<()> {
+    let mut names = File::create("names")?;
+    let mut sizes = File::create("sizes")?;
+    for row in rows {
+        writeln!(names, "{}", row.name)?; //~
+        writeln!(sizes, "{}", row.size)?; //~
+    }
+    Ok(())
+}
+== opened with options
+use std::fs::OpenOptions;
+use std::io::Write;
+pub fn append(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().append(true).create(true).open(path)?;
+    for row in rows {
+        writeln!(file, "{} {}", row.name, row.size)?; //~
+    }
+    Ok(())
+}
+== opened with File options and create_new
+pub fn both(rows: &[Row]) -> std::io::Result<()> {
+    let mut a = std::fs::File::options().write(true).open("a")?;
+    let mut b = std::fs::File::create_new("b")?;
+    for row in rows {
+        write!(a, "{}", row.name)?; //~
+        write!(b, "{}", row.name)?; //~
+    }
+    Ok(())
+}
+== a line and its line break as two writes
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        file.write_all(row.as_bytes())?;
+        file.write_all(b"\n")?; //~
+    }
+    Ok(())
+}
+== write_all of formatted text
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        file.write_all(format!("{}\t{}\n", row.name, row.size).as_bytes())?; //~
+    }
+    Ok(())
+}
+== write_all of the lines of a text
+use std::fs::File;
+use std::io::Write;
+pub fn strip(path: &str, text: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for line in text.lines() {
+        file.write_all(line.trim_end().as_bytes())?; //~
+    }
+    Ok(())
+}
+== numbers as bytes
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, numbers: &[f32]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for number in numbers {
+        file.write_all(&number.to_le_bytes())?; //~
+    }
+    Ok(())
+}
+== numbers by byteorder
+use byteorder::{LittleEndian, WriteBytesExt};
+use std::fs::File;
+pub fn save(path: &str, numbers: &[u32]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for number in numbers {
+        file.write_u32::<LittleEndian>(*number)?; //~
+    }
+    Ok(())
+}
+== an iterator closure
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    rows.iter().try_for_each(|row| writeln!(file, "{row}")) //~
+}
+== a while let loop over an iterator
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: Vec<String>) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    let mut rows = rows.into_iter().peekable();
+    while let Some(row) = rows.next() {
+        write!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== nested loops
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, grid: &[Vec<u8>]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in grid {
+        for cell in row {
+            write!(file, "{cell} ")?; //~
+        }
+        writeln!(file)?;
+    }
+    Ok(())
+}
+== a file per item with a loop inside
+use std::fs::File;
+use std::io::Write;
+pub fn save(tables: &[Table]) -> std::io::Result<()> {
+    for table in tables {
+        let mut file = File::create(&table.path)?;
+        for row in &table.rows {
+            writeln!(file, "{}", row.name)?; //~
+        }
+    }
+    Ok(())
+}
+== the error is handled in place
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> Result<(), String> {
+    let mut file = match File::create(path) {
+        Ok(file) => file,
+        Err(error) => return Err(error.to_string()),
+    };
+    for row in rows {
+        if let Err(error) = writeln!(file, "{row}") { //~
+            return Err(error.to_string());
+        }
+    }
+    Ok(())
+}
+== the error gets a context
+use anyhow::Context;
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> anyhow::Result<()> {
+    let mut file = File::create(path).with_context(|| format!("cannot create {path}"))?;
+    for row in rows {
+        writeln!(file, "{row}").context("cannot write")?; //~
+    }
+    Ok(())
+}
+== a file under another import name
+use std::fs::File as DiskFile;
+use std::io::Write as _;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = DiskFile::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== a file that a parameter names
+use std::fs::File;
+use std::io::Write;
+fn write_rows(file: &mut File, rows: &[String]) -> std::io::Result<()> {
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== a file kept in a field
+use std::fs::File;
+use std::io::Write;
+pub struct Export { file: File }
+impl Export {
+    pub fn rows(&mut self, rows: &[String]) -> std::io::Result<()> {
+        for row in rows {
+            writeln!(self.file, "{row}")?; //~
+        }
+        Ok(())
+    }
+}
+== a file handed to a function that writes in a loop
+use std::fs::File;
+use std::io::Write;
+fn write_rows(out: &mut impl Write, rows: &[String]) -> std::io::Result<()> {
+    for row in rows {
+        writeln!(out, "{row}")?;
+    }
+    Ok(())
+}
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    write_rows(&mut file, rows) //~
+}
+== a file handed to a generic function of another file
+use crate::table::write_rows;
+use std::fs::File;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    write_rows(File::create(path)?, rows) //~
+}
+@@ src/table.rs
+use std::io::Write;
+pub fn write_rows<W: Write>(mut out: W, rows: &[String]) -> std::io::Result<()> {
+    for row in rows {
+        writeln!(out, "{row}")?;
+    }
+    Ok(())
+}
+@@ src/lib.rs
+mod a;
+mod table;
+== a file as a dyn writer
+use std::fs::File;
+use std::io::Write;
+fn write_rows(out: &mut dyn Write, rows: &[String]) -> std::io::Result<()> {
+    rows.iter().try_for_each(|row| writeln!(out, "{row}"))
+}
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    write_rows(&mut file, rows)?; //~
+    file.sync_all()
+}
+== a temporary file
+use std::io::Write;
+pub fn save(rows: &[String]) -> std::io::Result<()> {
+    let mut file = tempfile::NamedTempFile::new()?;
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== a Tokio file
+use tokio::fs::File;
+use tokio::io::AsyncWriteExt;
+pub async fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path).await?;
+    for row in rows {
+        file.write_all(format!("{}\n", row.name).as_bytes()).await?; //~
+    }
+    file.flush().await
+}
+== a flush after the loop is no buffer
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    file.flush()
+}
+== another file of the same function is buffered
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub fn save(rows: &[Row]) -> std::io::Result<()> {
+    let mut names = BufWriter::new(File::create("names")?);
+    let mut sizes = File::create("sizes")?;
+    for row in rows {
+        writeln!(names, "{}", row.name)?;
+        writeln!(sizes, "{}", row.size)?; //~
+    }
+    names.flush()
+}
+== a counted loop over the data
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, points: &[Point]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for at in 0..points.len() {
+        writeln!(file, "{} {}", points[at].x, points[at].y)?; //~
+    }
+    Ok(())
+}
+== the lines of another file
+use std::fs::File;
+use std::io::{BufRead, BufReader, Write};
+pub fn strip(from: &str, to: &str) -> std::io::Result<()> {
+    let mut out = File::create(to)?;
+    for line in BufReader::new(File::open(from)?).lines() {
+        writeln!(out, "{}", line?.trim_end())?; //~
+    }
+    Ok(())
+}
+== a helper that writes one row, called in a loop
+use std::fs::File;
+use std::io::Write;
+fn write_row(out: &mut impl Write, row: &Row) -> std::io::Result<()> {
+    writeln!(out, "{}", row.name)
+}
+pub fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        write_row(&mut file, row)?; //~
+    }
+    Ok(())
+}
+== one JSON value per line
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[Row]) -> anyhow::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        serde_json::to_writer(&mut file, row)?; //~
+        file.write_all(b"\n")?;
+    }
+    Ok(())
+}
