@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 const LIMIT: Duration = Duration::from_secs(60);
 
 fn ends(case: &str, files: &[(&str, &str)]) {
+    ends_with(case, "_SpotBugs", files);
+}
+
+fn ends_with(case: &str, rules: &str, files: &[(&str, &str)]) {
     let root = std::env::temp_dir().join(format!("nitpicker-class-cycle-{case}-{}", std::process::id()));
     std::fs::create_dir_all(root.join("p")).expect("dir");
     for (name, source) in files {
@@ -13,7 +17,9 @@ fn ends(case: &str, files: &[(&str, &str)]) {
     }
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&root)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", rules, "--xpath-rules"])
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/rules/all.json"))
+        .arg("--out")
         .arg(root.join("out.json"))
         .spawn()
         .expect("engine runs");
@@ -38,4 +44,14 @@ fn classes_that_extend_each_other_end() {
     let b = "package p;\nclass B extends A { boolean f; }\n";
     ends("two", &[("A.java", a), ("B.java", b)]);
     ends("itself", &[("A.java", "package p;\nclass A extends A {}\n")]);
+}
+
+#[test]
+fn interfaces_that_extend_each_other_end() {
+    let interface = |name: &str, supers: &str| {
+        format!("package p;\ninterface {name} extends {supers} {{ boolean equals(Object o); }}\nclass I{name} implements {name} {{ boolean f({name} a, IA b) {{ return a.equals(b); }} }}\n")
+    };
+    let (a, b) = (interface("A", "B, C, D"), interface("B", "C, D, A"));
+    let (c, d) = (interface("C", "D, A, B"), interface("D", "A, B, C"));
+    ends_with("interfaces", "_XPath", &[("A.java", &a), ("B.java", &b), ("C.java", &c), ("D.java", &d)]);
 }

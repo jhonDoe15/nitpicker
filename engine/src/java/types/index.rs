@@ -693,9 +693,11 @@ impl TypeIndex {
             .collect()
     }
 
-    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8) -> Option<Vec<Type>> {
+    /// `seen` holds the classes already walked through: supertypes that go round would otherwise be walked once per
+    /// path, which doubles with every step.
+    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8, seen: &mut HashSet<String>) -> Option<Vec<Type>> {
         if name.contains('&') && name != target {
-            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1));
+            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
         let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
@@ -705,11 +707,11 @@ impl TypeIndex {
                 None => arguments.to_vec(),
             });
         }
-        if depth > 24 {
+        if depth > 24 || !seen.insert(name.to_string()) {
             return None;
         }
         info.map(|info| info.supers(bounded))?.iter().find_map(|ancestor| match ancestor.substitute(&map) {
-            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1),
+            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
             _ => None,
         })
     }
@@ -717,7 +719,7 @@ impl TypeIndex {
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
     pub fn arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {
-            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, false, 0),
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, false, 0, &mut HashSet::new()),
             _ => None,
         }
     }
@@ -725,7 +727,7 @@ impl TypeIndex {
     /// `arguments_as` with the bounded wildcards the supertypes on the way are written with.
     pub fn declared_arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {
-            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, true, 0),
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, true, 0, &mut HashSet::new()),
             _ => None,
         }
     }
