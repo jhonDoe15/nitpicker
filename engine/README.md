@@ -327,8 +327,12 @@ line, the symbol, and the values its message names. They are empty when any modu
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
 that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
-#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
-finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it, `place.rs`
+finds its line, and `circles.rs` the methods that only call each other. A call written in the source counts unless the
+class files show that it means another method. Rows of one circle share a `circle`, the name of one of its methods; the
+report's `sources` lists the source files behind the class files, whose calls Node need not look up by name. Node then drops the ones that other project files name. `coupling/unread-parameter`
+(`unread_parameters/`, #6213) reads the class files of every implementation of a method again (`bodies.rs`) and lists the
+parameters none of them loads. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:

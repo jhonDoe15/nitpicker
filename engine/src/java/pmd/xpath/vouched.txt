@@ -4,6 +4,7 @@ fn concat/2
 fn concat/3
 fn concat/4
 fn concat/5
+fn concat/6
 fn concat/9
 fn contains/2
 fn count/1

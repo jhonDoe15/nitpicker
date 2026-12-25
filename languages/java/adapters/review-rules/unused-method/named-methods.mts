@@ -56,6 +56,7 @@ function namedIn(file: string, inProject: string): (method: UnusedMethod) => boo
 export function unnamedMethods<Method extends UnusedMethod>(
   projectRoot: string,
   methods: readonly Method[],
+  judged: ReadonlySet<string> = new Set(),
 ): Method[] {
   function inProject(file: string): string {
     return `/${path.relative(projectRoot, file).replaceAll('\\', '/')}`;
@@ -65,7 +66,7 @@ export function unnamedMethods<Method extends UnusedMethod>(
   }
   let left = [...methods];
   const files = left.length === 0 ? [] : textFilesUnder(projectRoot, isRead);
-  for (const file of files) {
+  for (const file of files.filter((name) => !judged.has(name))) {
     if (left.length === 0) {
       break;
     }
