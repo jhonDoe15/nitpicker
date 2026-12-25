@@ -29,7 +29,7 @@ pub struct Options {
 }
 
 fn read_input<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
-    let text = std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))?;
+    let text = crate::engine::encoding::read_typescript(path).map_err(|error| format!("cannot read {path}: {error}"))?;
     serde_json::from_str(&text).map_err(|error| format!("cannot read {path}: {error}"))
 }
 
@@ -99,12 +99,6 @@ pub fn dump_trees(compiler: &Path, tsconfig: &str) -> Result<String, String> {
         session.release_table(path);
     }
     Ok(out)
-}
-
-/// Runs the named checks against one session. An error means the compiler's types are not available here.
-pub fn run(compiler: &Path, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
-    let mut session = Session::open(compiler, tsconfig)?;
-    run_on(&mut session, tsconfig, checks, options)
 }
 
 /// Runs the named checks against a session that is open already.

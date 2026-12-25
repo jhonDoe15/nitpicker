@@ -1,6 +1,6 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { rule } from '../no-costly-collection-form.mts';
-import { group, lookup, reported, silent } from './marked-cases.mts';
+import { group, lookup, reported, silent } from './test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
@@ -47,6 +47,14 @@ export function leads(users: User[]) {
     podium.push(ranks.find((rank) => rank.place === place));
   }
   return podium;
+}`,
+    ),
+    silent(
+      'the callback of the search does more than compare',
+      `export function known(ids: string[], seen: Trace) {
+  const names = [];
+  for (const id of ids) names.push(id);
+  return ids.filter((id) => names.some((name) => { seen.push(name); return name === id; }));
 }`,
     ),
     silent(

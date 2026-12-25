@@ -53,7 +53,7 @@ def module_named(node, aliases):
     return None
 
 
-def is_default_only(node, parents, aliases):
+def is_default_only(node, parents):
     call = parents.get(id(node))
     holder = call if isinstance(call, ast.Attribute) else None
     outer = parents.get(id(holder)) if holder is not None else None
@@ -129,7 +129,7 @@ def access_name(node, context):
     if (
         name in ENVIRONMENT_NAMES
         and is_imported(node, context.aliases)
-        and not is_default_only(node, context.parents, context.aliases)
+        and not is_default_only(node, context.parents)
     ):
         return name
     return (

@@ -149,7 +149,3 @@ export function readPytestConfig(projectRoot: string): PytestConfig {
     addopts: optionWords,
   };
 }
-
-export function readPythonFiles(projectRoot: string): string[] {
-  return readPytestConfig(projectRoot).pythonFiles;
-}

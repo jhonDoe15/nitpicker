@@ -3,16 +3,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { spotbugsPlanIn, engineWriting, type Started } from '../../test-support/engine-writing.mts';
-import {
-  SPOTBUGS_ENGINE_SARIF,
-  spotbugsOnEngine,
-  type SpotbugsEnginePlan,
-} from '../spotbugs-engine.mts';
+import { SPOTBUGS_ENGINE_SARIF, type SpotbugsEnginePlan } from '../spotbugs-engine.mts';
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
+import { finishedSpotbugsRun } from '../test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath, NITPICKER_SPOTBUGS_JVM: '1' };
@@ -35,7 +32,7 @@ describe('the SpotBugs plan', () => {
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
     const plan = planIn();
 
-    const added = spotbugsOnEngine(plan, MOVED, { run: engineWriting({ findings: [] }) });
+    const added = finishedSpotbugsRun(plan, MOVED, { run: engineWriting({ findings: [] }) });
 
     expect(added).toStrictEqual([]);
     expect(JSON.parse(readFileSync(reportOf(plan), 'utf8'))).toStrictEqual({
@@ -52,7 +49,7 @@ describe('the SpotBugs plan', () => {
       NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow,FieldItemSummary',
     };
 
-    const added = spotbugsOnEngine(plan, environment, { run: engineWriting({ findings: [] }) });
+    const added = finishedSpotbugsRun(plan, environment, { run: engineWriting({ findings: [] }) });
 
     expect(added).toStrictEqual([]);
     expect(JSON.parse(readFileSync(reportOf(plan), 'utf8'))).toStrictEqual({
@@ -68,7 +65,7 @@ describe('the SpotBugs plan', () => {
       NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow,FindNullDeref',
     };
 
-    const added = spotbugsOnEngine(plan, environment, { run: engineWriting({ findings: [] }) });
+    const added = finishedSpotbugsRun(plan, environment, { run: engineWriting({ findings: [] }) });
 
     expect(added[0]).toBe('-omitVisitors');
     expect(existsSync(reportOf(plan))).toBe(false);
@@ -90,7 +87,7 @@ describe('the SpotBugs plan', () => {
   it('leaves SpotBugs the default plan, which still has detectors off the engine', () => {
     const plan = planIn();
 
-    const added = spotbugsOnEngine(plan, ENGINE, { run: engineWriting({ findings: [] }) });
+    const added = finishedSpotbugsRun(plan, ENGINE, { run: engineWriting({ findings: [] }) });
 
     expect(added[0]).toBe('-omitVisitors');
     expect(existsSync(reportOf(plan))).toBe(false);
@@ -99,7 +96,7 @@ describe('the SpotBugs plan', () => {
   it('starts no SpotBugs by default, though the default plan has detectors off the engine', () => {
     const plan = planIn();
 
-    const added = spotbugsOnEngine(
+    const added = finishedSpotbugsRun(
       plan,
       { NITPICKER_ENGINE: process.execPath },
       { run: engineWriting({ findings: [] }) },
@@ -112,7 +109,7 @@ describe('the SpotBugs plan', () => {
   it('runs no SpotBugs for the engine detectors when the engine fails', () => {
     const plan = planIn();
 
-    const added = spotbugsOnEngine(plan, MOVED, {
+    const added = finishedSpotbugsRun(plan, MOVED, {
       run: () => ({ status: 3, stdout: '', stderr: 'broken' }),
       log: { write: () => undefined },
     });
@@ -127,7 +124,9 @@ describe('the SpotBugs plan', () => {
     writeFileSync(stale, '{}');
     const started: Started[] = [];
 
-    const added = spotbugsOnEngine(plan, MOVED, { run: engineWriting({ findings: [] }, started) });
+    const added = finishedSpotbugsRun(plan, MOVED, {
+      run: engineWriting({ findings: [] }, started),
+    });
 
     expect(added).toStrictEqual([]);
     expect(started).toStrictEqual([]);
@@ -138,7 +137,7 @@ describe('the SpotBugs plan', () => {
     const plan = planIn();
     const started: Started[] = [];
 
-    const added = spotbugsOnEngine(
+    const added = finishedSpotbugsRun(
       { ...plan, javaHome: path.join(plan.reportDir, 'none') },
       MOVED,
       {

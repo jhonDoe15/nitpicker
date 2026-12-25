@@ -122,7 +122,7 @@ fn build_index(types: &mut Types) -> Vec<SchemaRelation> {
         if is_declaration_file(&file) || !CODE.iter().any(|extension| file.ends_with(extension)) {
             continue;
         }
-        if std::fs::read_to_string(&file).is_ok_and(|text| !text.contains(ENTITY_SCHEMA)) {
+        if crate::engine::encoding::read_typescript(&file).is_ok_and(|text| !text.contains(ENTITY_SCHEMA)) {
             continue;
         }
         let Some(table) = types.table_of(&file) else { return Vec::new() };

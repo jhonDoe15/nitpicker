@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
+import { stringValue } from '../../../../analysis/constant-resolution.mts';
 import { matches } from '../../../../lifecycles/shared/scopes.mts';
 import { callName, namespaceMember, type Context } from '../../../../security/security-values.mts';
 import { isBooleanUse } from '../../../columns/boolean-uses.mts';
@@ -9,14 +10,24 @@ import { carrierCall, isWait } from './carried-rows.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
+const PROMISE = 'Promise';
+const ALL_SETTLED = 'allSettled';
 const RUNNER =
   /^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)/u;
 
 function allCall(call: MaybeNode): MaybeNode {
   return call?.type === AST_NODE_TYPES.CallExpression &&
-    ['Promise', 'Effect'].some((owner) => namespaceMember(call, owner) === 'all')
+    ([PROMISE, 'Effect'].some((owner) => namespaceMember(call, owner) === 'all') ||
+      namespaceMember(call, PROMISE) === ALL_SETTLED)
     ? call
     : undefined;
+}
+
+export function isSettledList(site: TSESTree.Node): boolean {
+  const call = site.parent?.parent;
+  return (
+    call?.type === AST_NODE_TYPES.CallExpression && namespaceMember(call, PROMISE) === ALL_SETTLED
+  );
 }
 
 function declaredPattern(value: TSESTree.Node, index: number): MaybeNode {
@@ -68,6 +79,24 @@ export function isPresenceTest(node: TSESTree.Node): boolean {
     appendAll(path, isLogical ? [outerOf(parent)] : []);
   }
   return path.some((site) => isBooleanUse(site));
+}
+
+export function isWritten(member: TSESTree.Node): boolean {
+  const { parent } = member;
+  return (
+    parent?.type === AST_NODE_TYPES.UpdateExpression ||
+    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member)
+  );
+}
+
+export function elementOf(
+  member: TSESTree.MemberExpression,
+  name: string | undefined,
+): TSESTree.Node | undefined {
+  if (name === 'at') {
+    return nextStep(member.object);
+  }
+  return member.computed && stringValue(member.property) === undefined ? member : undefined;
 }
 
 /** The choice between `site` and another value that the code goes on with. */

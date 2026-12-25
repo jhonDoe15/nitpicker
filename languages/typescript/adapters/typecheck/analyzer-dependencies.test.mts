@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createEslintAnalyzer, createStaticCheckAnalyzer } from './typed/analyzers.mts';
+import { createEslintAnalyzer } from '../eslint/analyzer.mts';
+import { createStaticCheckAnalyzer } from '../static-checks/analyzer.mts';
 
 describe('analyzers that need the installed dependencies in the snapshot', () => {
   it('asks the run to link them once, so a finished analyzer cannot remove them under a running one', () => {

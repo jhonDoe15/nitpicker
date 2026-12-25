@@ -92,14 +92,10 @@ export function filledWorkflow(parts: Readonly<Record<string, unknown>>): string
   return `${lines.flatMap((line) => expanded(line, parts)).join('\n')}\n`;
 }
 
-function workflowDocument(projectRoot: string, context: WorkflowContext): WorkflowDocument {
+export function workflowDocument(projectRoot: string, context: WorkflowContext): WorkflowDocument {
   const { runDefaults, notes, ...steps } = workflowParts(projectRoot, context);
   const parts = { ...steps, ...namedParts(projectRoot, context.repository, runDefaults) };
   return { content: filledWorkflow(parts), notes };
-}
-
-export function renderWorkflow(projectRoot: string, context: WorkflowContext): string {
-  return workflowDocument(projectRoot, context).content;
 }
 
 export function placeWorkflow(projectRoot: string, context: WorkflowContext): PlacedFile {

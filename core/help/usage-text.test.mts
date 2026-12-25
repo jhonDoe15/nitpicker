@@ -7,7 +7,6 @@ import { CACHE_PUBLISH_OPTIONS } from '../command/cache.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { AGGREGATE_OPTIONS } from '../diff/sharding/arguments.mts';
-import { INIT_OPTIONS } from '../init/init-arguments.mts';
 import { packageVersion } from './package-version.mts';
 import {
   AGGREGATE_FLAGS,
@@ -339,7 +338,7 @@ describe('nitpicker --help', () => {
 
   it('lists exactly the flags each command parses', () => {
     expect(flagNames(FLAGS)).toEqual(COMPARISON_OPTIONS.toSorted());
-    expect(flagNames(INIT_FLAGS)).toEqual(INIT_OPTIONS.toSorted());
+    expect(flagNames(INIT_FLAGS)).toEqual(['--agents-md', '--ci', '--help']);
     expect(flagNames(AGGREGATE_FLAGS)).toEqual(AGGREGATE_OPTIONS.toSorted());
     expect(flagNames(CACHE_PUBLISH_FLAGS)).toEqual(CACHE_PUBLISH_OPTIONS.toSorted());
   });

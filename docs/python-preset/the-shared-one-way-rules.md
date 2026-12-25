@@ -30,7 +30,7 @@ are listed at the end.
 | Pure domain                                              | clock, ids, random values and results passed in; ports implemented in `adapters/`; no logger or module state                                                                           | `clock-now`, `random-in-domain`, `io-in-domain`, `logger-in-domain`, `module-state-in-domain` (script)                                                                                                                                                                                                                                                                              |
 | Module state                                             | state in an object made in the composition root                                                                                                                                        | `module-level-mutable-state` (script), ruff `PLW0602`, `PLW0603`                                                                                                                                                                                                                                                                                                                    |
 | Updates across `await`                                   | `delta = await fetch()`, then `self.total += delta`, or one lock around the whole update                                                                                               | `atomic-update-across-await` (script)                                                                                                                                                                                                                                                                                                                                               |
-| Lock discipline                                          | take a class's locks in one order, and hold the same lock for every write of an attribute                                                                                              | `lock-order-inversion`, `inconsistent-attribute-locking` (script); see [Lock discipline](../spec/checks.md#lock-discipline)                                                                                                                                                                                                                                                         |
+| Lock discipline                                          | take a class's locks in one order, and hold the same lock for every write of an attribute                                                                                              | `lock-order-inversion`, `inconsistent-attribute-locking` (script); see [Lock discipline](../../spec/checks.md#lock-discipline)                                                                                                                                                                                                                                                      |
 | Import-time effects                                      | work done in a function the composition root calls, or under `if __name__ == "__main__":`                                                                                              | `import-time-effect` (script)                                                                                                                                                                                                                                                                                                                                                       |
 | Risky APIs                                               | JSON instead of pickle or marshal, `copy.deepcopy` to clone, a specific exception class                                                                                                | ruff `S301`, `S302`, `TRY002`, `TRY004`, `TRY201`, `TRY203`                                                                                                                                                                                                                                                                                                                         |
 | Deserialization                                          | `yaml.safe_load`, `torch.load(path, weights_only=True)`, `numpy.load` without `allow_pickle`                                                                                           | ruff `S506`, `unsafe-deserialization` (script)                                                                                                                                                                                                                                                                                                                                      |
@@ -131,7 +131,7 @@ are listed at the end.
 | Pure domain                                              | clock, ids, random values and results passed in; ports implemented in `adapters/`; no logger or module state                                                                           | `clock-now`, `random-in-domain`, `io-in-domain`, `logger-in-domain`, `module-state-in-domain` (script)                                                                                                                                                                                                                                                                              |
 | Module state                                             | state in an object made in the composition root                                                                                                                                        | `module-level-mutable-state` (script), ruff `PLW0602`, `PLW0603`                                                                                                                                                                                                                                                                                                                    |
 | Updates across `await`                                   | `delta = await fetch()`, then `self.total += delta`, or one lock around the whole update                                                                                               | `atomic-update-across-await` (script)                                                                                                                                                                                                                                                                                                                                               |
-| Lock discipline                                          | take a class's locks in one order, and hold the same lock for every write of an attribute                                                                                              | `lock-order-inversion`, `inconsistent-attribute-locking` (script); see [Lock discipline](../spec/checks.md#lock-discipline)                                                                                                                                                                                                                                                         |
+| Lock discipline                                          | take a class's locks in one order, and hold the same lock for every write of an attribute                                                                                              | `lock-order-inversion`, `inconsistent-attribute-locking` (script); see [Lock discipline](../../spec/checks.md#lock-discipline)                                                                                                                                                                                                                                                      |
 | Import-time effects                                      | work done in a function the composition root calls, or under `if __name__ == "__main__":`                                                                                              | `import-time-effect` (script)                                                                                                                                                                                                                                                                                                                                                       |
 | Risky APIs                                               | JSON instead of pickle or marshal, `copy.deepcopy` to clone, a specific exception class                                                                                                | ruff `S301`, `S302`, `TRY002`, `TRY004`, `TRY201`, `TRY203`                                                                                                                                                                                                                                                                                                                         |
 | Deserialization                                          | `yaml.safe_load`, `torch.load(path, weights_only=True)`, `numpy.load` without `allow_pickle`                                                                                           | ruff `S506`, `unsafe-deserialization` (script)                                                                                                                                                                                                                                                                                                                                      |
@@ -592,7 +592,8 @@ ssl._create_unverified_context`; `check_hostname = False` and `verify_mode = ssl
   `ssl_assert_hostname=False`, kafka `ssl_check_hostname=False`, ldap3 `Tls(validate=CERT_NONE)`, docker
   `TLSConfig(verify=False)` and minio `cert_check=False`; Playwright `ignore_https_errors=True`, Selenium
   `acceptInsecureCerts` (a capability or `accept_insecure_certs = True`) and the browser flag
-  `--ignore-certificate-errors`; MongoDB `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`,
+  `--ignore-certificate-errors` where it can reach a program (an argument list, a call, an attribute, also through a name, a property or a function that returns it; a flag that is only compared, printed, logged, raised, declared as an option
+  of this program or returned as the name of a problem passes); MongoDB `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`,
   `tlsInsecure` set to a value that can be `True`, also in a connection URI, including one built with an
   f-string or `+`; and environment switches set in code or for child processes (`PYTHONHTTPSVERIFY=0`, an
   empty `CURL_CA_BUNDLE` or `REQUESTS_CA_BUNDLE`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `GIT_SSL_NO_VERIFY`). A
@@ -849,7 +850,7 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   failures and both apply. No ruff rule covers this hazard (checked against ruff 0.16.9). Run over
   the standard library and installed async packages it reported nothing, which measures false
   positives only.
-- Parity with the other presets ([the matrix](../spec/checks.md#updates-across-a-suspension)):
+- Parity with the other presets ([the matrix](../../spec/checks.md#updates-across-a-suspension)):
   `self` and `cls` are followed, a saved local is followed, a lock is recognized when proven shared
   and exclusive, and a semaphore or limiter only when proven to have one slot. The TypeScript rule
   does not follow `this` and recognizes no lock; the Kotlin rule recognizes `Mutex.withLock` and a
@@ -1065,7 +1066,10 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   unknown call, an unannotated parameter, a number or a string is not reported. `acc += [x]` and `acc |= {k: v}` change the object in place and are fine. `sum(lists, [])` is
   ruff's `RUF017`, which the preset already selects, so the script does not report it twice. Ruff's
   `RUF005` suggests `[*acc, x]` for `acc + [x]`, which is still a copy, so it is dropped on the lines
-  where `accumulator-copy` reports.
+  where `accumulator-copy` reports. A loop that keeps the value of each pass needs a copy per pass and is not
+  reported: the name, alone or inside a container or a new object, is appended, added, put or yielded in the loop, or stored under a key or on an object of that pass. It is still
+  reported when a comparison picks the pass that keeps the value (`if i == last:`), or when what keeps it is made or
+  emptied in the loop.
 - `lazy-relation-in-loop` reports a relationship read for each row of a query the same function runs,
   when the query does not fetch it, so each row runs one more query. Django: the models of the project
   give the forward `ForeignKey`, `OneToOneField` and `ManyToManyField` accessors and the reverse ones
@@ -1441,7 +1445,16 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   `limiter`, `throttle`, `throttler`, `capacity` or `gate`; an `await gate.acquire()` on such a
   limiter or a `gather` that drains a window inside the loop; a literal or constant collection,
   the members of an `Enum` class of the project, a slice or `islice` with an explicit size, and
-  chunks from `batched`, `chunked`, `chunks` or `partition_all` with a size. A worker pool is
+  chunks from `batched`, `chunked`, `chunks` or `partition_all` with a size; a parameter annotated as
+  a tuple of fixed length (`tuple[str, str]`) and not assigned again; a non-empty literal list, tuple,
+  set or dictionary without unpacking under an upper-case name that another module of the project binds,
+  when nothing in the project assigns or grows that name a second time; and a collection whose length an
+  earlier `if` checks and leaves with `return` or `raise` (`if len(urls) > MAX: raise ...`, `>=` or
+  mirrored, alone or one side of `or`), when the function does not assign the name or an item of it, or
+  call a method that grows it, after the check. A written limit counts when it can be worked out and is
+  from 2 to 100 (101 with `>=`); one the script cannot read, such as a parameter or a call, counts too,
+  and arithmetic it cannot work out, `sys.maxsize`, infinity and another collection's `len` do not.
+  A worker pool is
   bounded by its count: `range(workers)` and `range(3)` pass, while `range(len(xs))` stays a
   fan-out over `xs`. A semaphore created inside the task, or a limit constant that nothing
   acquires, bounds nothing. `asyncio.to_thread` and `loop.run_in_executor(None, ...)` run on the
@@ -1706,9 +1719,12 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   that were not given are not reported. Single-letter names (`swap(a, b)`), names that differ only by a
   number or a letter suffix (`x1`/`x2`, `point_a`/`point_b`) and the pairs `left`/`right` and `lhs`/`rhs`
   are interchangeable and stay quiet; `max` passed into `min` is reported. A pair is reported when the two
-  arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot and the argument in
-  its own slot is not named like any parameter (`_pipe(pipe, docs, kwargs)`); a name that moved to an earlier
-  slot (`step(cur, next)` for `step(prev, cur)`) and a recursive call (`walk(child, node)`) are not reported.
+  arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot, the argument in
+  its own slot is not named like any parameter (`_pipe(pipe, docs, kwargs)`) and the two parameters take
+  different things: their annotations differ, or the function calls one of them and not the other. A name that
+  moved to an earlier slot (`step(cur, next)` for `step(prev, cur)`), a moved constant (`OPTIONS`), a recursive
+  call (`walk(child, node)`) and a question that the same function also asks the other way round (`references(a, b) and references(b, a)`, both
+  as conditions) are not reported.
   A called name that is a parameter of or assigned in an enclosing function is not the project function. The
   first parameter is skipped only for a method called through `self` or `cls` (not a `staticmethod`). One report per swapped pair. The allowed form is the arguments in the order of the parameters, or passed by keyword. The same form
   runs as `nitpicker/no-swapped-arguments` (TypeScript and JavaScript) and Error Prone
@@ -1988,19 +2004,26 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   reported once, on the call of the function declared first. The allowed forms are a `for` loop over
   `range(attempts)` for a retry or poll, a loop over a worklist that each step extends with the
   node's children for a tree walk, and a comprehension or `itertools.chain.from_iterable` for flat data;
-  a call on another object (`child.walk()`) and tests are not reported. A bounded, deliberate
-  recursion takes an exception.
+  a call on another object (`child.walk()`) and tests are not reported. A recursion that stops at a fixed depth is not reported either: every call of the
+  cycle passes on one parameter that counts the calls (`depth + 1`), and no way around the cycle misses a
+  comparison of it with a number, or a module constant (`if depth > MAX_DEPTH: return None`). The limit is at most 500 stack frames: 500 for one
+  function, 250 for a cycle of two or for a call inside a comprehension or generator.
+  Any other bounded, deliberate recursion takes an exception.
 - `null-branch-fall-through` reports `if x is None:` (or `x == None:`, `None is x`, `self.field`)
   with no `else` whose body does something (a call, a write, an append, a log, an assignment of a
   placeholder to another variable) and does not leave (`return`, `raise`, `break`, `continue`,
-  `sys.exit`, `exit`, `os._exit`, or an assignment to `x`), when later in the same block `x` is read
+  `sys.exit`, `exit`, `os._exit`, a call to a project function that never comes back, or an assignment to `x`), when later in the same block `x` is read
   as present: `x.attr`, `x.method()`, `x[i]`, `for item in x`, `len(x)` (also `list`, `tuple`,
   `set`, `sorted`, `sum`, `iter`, `enumerate`, `min`, `max`), unpacking, `*x`, or an argument of a
   call the branch also made with a placeholder (`out.append("null")` then `out.append(str(x))`). It is
   reported on the `if` line, and the message names the first later use (`x.foo()`, shortened to 40 characters), not its line. A branch that calls a function or method other than `print`, a logging call or a writer given
   literals does not count when `x` is `self.field` or a module variable, since that call may set
-  it; `fail(...)`, `abort`, `die`, `panic` or a same-file function that only raises count as leaving,
-  and `match x:` with a `case None` ends the search. A use inside `try` is still reported.
+  it; `fail(...)`, `abort`, `die`, `panic` and a project function that never comes back count as leaving. Such a
+  function is annotated `NoReturn` or `Never`, or raises on every path; a method that a subclass of the project replaces, or that raises `NotImplementedError`,
+  and a decorated function do not count. It is found through imports, also `from texts import refuse` in a script beside
+  `texts.py`, in a folder that is no package. `empty-sequence-access`, `null-branch-fall-through`, `self-recursion` and the rules that follow the
+  end of a loop read calls this way. A
+  `match x:` with a `case None` ends the search. A use inside `try` is still reported.
   Not reported: an empty branch (`pass`), `if not x:`, a use
   after another test of `x` (`if x is not None`, `x and x.attr`, `x if x else ...`, `assert x`,
   `isinstance`), a lambda or function that is not called on the spot, and test files.
@@ -2231,7 +2254,9 @@ ids: return`, `if not q:`), a `Q` that is not the Django one and test files. A l
   that is rebound or grows (`append`, `extend`, `insert`, `+=`) in the function, a function not annotated as returning
   a list, test files, and any access that a guard dominates: an enclosing `if`, conditional expression, `while`,
   `and`/`or` operand, loop or comprehension over the sequence whose test or source names it, an earlier `if` that
-  names it and returns, raises, continues, breaks or reassigns it, an earlier `assert` that names it, a local holding
+  names it and returns, raises, continues, breaks, calls a project function that never comes back or reassigns it,
+  the same tests of a name that is `None` for an empty sequence (`last = xs[-1].name if xs else None`, when nothing is
+  taken out of the sequence), an earlier `assert` that names it, a local holding
   `len(xs)` that such a test names, a `match` on it, an earlier early-exit `if` whose test holds a comprehension over
   the same source as an inline generator, or a `try` that catches `ValueError`, `IndexError`, `LookupError` or
   `Exception`. The guard check is lexical, so a sequence known to be non-empty by construction takes an exception. The

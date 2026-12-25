@@ -19,7 +19,7 @@ def is_inert_base(method):
     return is_trivial(method) or "abstractmethod" in decorator_names(method)
 
 
-def anchors_of(name, definer, libraries):
+def anchors_of(definer, libraries):
     found = []
     if definer is not None:
         cls, method = definer
@@ -49,7 +49,7 @@ def override_of(cls, context, name, method, ancestry_facts):
         context,
         method,
         calls_base(method, name, extras, receivers),
-        anchors_of(name, definer, libraries),
+        anchors_of(definer, libraries),
         definer[0].name if hook else None,
         seed[0].rsplit(".", 1)[-1] if seed else None,
     )

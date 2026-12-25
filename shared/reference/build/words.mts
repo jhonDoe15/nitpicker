@@ -8,10 +8,6 @@ export function wordsOfCamelCase(name: string): string {
   return sentence(name.split(CAMEL_BOUNDARY).join(' ').toLowerCase());
 }
 
-export function wordsOfConstant(name: string): string {
-  return sentence(name.replaceAll('_', ' ').toLowerCase());
-}
-
 export function wordsOfKebab(name: string): string {
   return sentence(name.replaceAll('-', ' '));
 }

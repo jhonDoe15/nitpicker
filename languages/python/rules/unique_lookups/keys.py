@@ -23,7 +23,7 @@ def merge(first, second, or_=False):
     )
 
 
-def is_q(node, context):
+def is_q(node):
     function = node.func if isinstance(node, ast.Call) else None
     name = getattr(function, "id", None) or getattr(function, "attr", None)
     return name == "Q"
@@ -33,7 +33,7 @@ def q_keys(node, context):
     if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.BitAnd, ast.BitOr)):
         both = merge(q_keys(node.left, context), q_keys(node.right, context))
         return both._replace(or_=both.or_ or isinstance(node.op, ast.BitOr))
-    if not is_q(node, context):
+    if not is_q(node):
         return UNKNOWN
     inner = NOTHING
     for argument in node.args:

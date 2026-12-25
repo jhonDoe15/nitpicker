@@ -45,13 +45,13 @@ def explicit_size(node):
     )
 
 
-def constant_window(slice_node, scope):
+def constant_window(slice_node):
     if not isinstance(slice_node, ast.Slice) or slice_node.upper is None:
         return False
     return explicit_size(slice_node.upper)
 
 
-def is_chunk_call(node, scope):
+def is_chunk_call(node):
     return (
         isinstance(node, ast.Call)
         and callee_name(node) in CHUNKERS
@@ -62,14 +62,14 @@ def is_chunk_call(node, scope):
 
 def is_chunk_value(node, scope):
     if isinstance(node, ast.Subscript):
-        return constant_window(node.slice, scope)
-    return is_chunk_call(node, scope)
+        return constant_window(node.slice)
+    return is_chunk_call(node)
 
 
 def yields_chunks(node, scope, depth=0):
     if depth > MAX_DEPTH:
         return False
-    if is_chunk_call(node, scope):
+    if is_chunk_call(node):
         return True
     if isinstance(node, (ast.ListComp, ast.GeneratorExp)):
         return is_chunk_value(node.elt, scope)
@@ -157,7 +157,7 @@ def fixed_size(node, scope, context, depth=0):
             or is_enum_class(node, context)
         )
     if isinstance(node, ast.Subscript):
-        return constant_window(node.slice, scope)
+        return constant_window(node.slice)
     if isinstance(node, (ast.ListComp, ast.GeneratorExp, ast.SetComp)):
         return fixed_size(node.generators[0].iter, scope, context, depth + 1)
     if isinstance(node, ast.Call):

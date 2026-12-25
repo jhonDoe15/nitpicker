@@ -125,7 +125,7 @@ fn is_plugin(value: &Value) -> bool {
 /// What knip reports besides the three parts: the catalogs of a package manager, the owners of each file, and the
 /// settings under `knip` in the manifest.
 fn other_issues(dir: &Path) -> Result<(), Hand> {
-    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap_or_default();
+    let read = |file: &str| crate::engine::encoding::read_typescript(dir.join(file)).unwrap_or_default();
     let text = read("package.json");
     let manifest: Value = serde_json::from_str(&text).unwrap_or_default();
     let has_catalogs = manifest.get("catalog").is_some() || manifest.get("catalogs").is_some();

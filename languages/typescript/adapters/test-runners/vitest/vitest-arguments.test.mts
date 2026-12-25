@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vitestArguments, vitestEnvironment } from './vitest.mts';
 import { applyVitestTimeouts } from './test-timeouts-setup.mts';
-import { testOptions } from '../typed/test-options.mts';
+import { testOptions } from '../test-support/test-options.mts';
 import type { TestOptions } from '../typed/runner-types.mts';
 
 const PATHS = { configPath: '/p/config.ts', reportPath: '/p/report.json' };

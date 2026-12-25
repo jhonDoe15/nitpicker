@@ -397,7 +397,7 @@ Thread.currentThread(); t.interrupt()`) or hands the exception off through a lam
   is identified by the class, the function and the call (`Archive.load.Files.readString`). Test sources are
   not checked. Kotlin projects on Maven are not supported by the Kotlin preset (a tool error says so), so
   this rule runs on Gradle builds; a Java module of the same build gets the Reactor rules of the
-  [Java preset](java-preset.md).
+  [Java preset](../java-preset.md).
 - Timeout blocks (`TimeoutWithoutSuspension`): `withTimeout(OrNull)`, also through an import alias, in a
   file that imports `kotlinx.coroutines`. The block is reported only when every call in it is known not to
   suspend (a blocking call of the table above, a function the project declares only without `suspend`, a
@@ -565,7 +565,19 @@ Thread.currentThread(); t.interrupt()`) or hands the exception off through a lam
   whose size does not read the collection's own size (`minOf(10, urls.size)` passes,
   `take(urls.size)` does not); a chunk variable over `chunked(n)` or `windowed(n)`; a count-driven
   worker pool (`repeat(workers)`, `1..workers`, `0 until concurrency`), while a count taken from a
-  size (`repeat(urls.size)`, `urls.indices`) stays a fan-out over the collection; and a task
+  size (`repeat(urls.size)`, `urls.indices`) stays a fan-out over the collection; a collection whose
+  size was checked earlier in the function (an `if` over `size`, `length` or `count()` with `>`, `>=`
+  or mirrored, alone or one side of `||`, that ends in `return`, `throw` or `error`, or a `require` or
+  `check` with `<`, `<=` or mirrored, alone or one side of `&&`), also when the loop runs over exactly
+  that size (`indices`, `0 until urls.size`, `repeat(urls.size)`). After the check the function must
+  not assign the name or an element of it, declare it again, or call a method on it whose name starts
+  with `add`, `put`, `offer`, `push`, `insert`, `compute`, `merge`, `plusAssign`, `set`, `apply` or
+  `also` (or pass such a method as a reference); an alias or a helper that fills it is not followed.
+  A written limit counts when it is a number from 2 to 100 (101 with `>=`), or a property of the
+  same file holding one. A limit the rule cannot read, such as a parameter, a call or a
+  configuration property, counts too. Arithmetic (`10 * 10`, `1 shl 20`), `MAX_VALUE` and a limit
+  read from another collection's size do not. So does a top-level `val`, or an `object` or companion
+  `val`, with an upper-case name (`MIRRORS`) that holds a builder without `*` spread; and a task
   awaited (`await`, `join`, `get`) before the next element. A task started per chunk of
   `chunked(n)` is reported, since the number of chunks grows with the collection. Limits:
   `limitedParallelism` caps the threads that run the tasks, not the suspended calls in flight, so

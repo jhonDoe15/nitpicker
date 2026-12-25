@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fieldOf, listOf, parseJson, isPlainObject } from '../values/readers.mts';
+import { fieldOf, listOf, isPlainObject } from '../values/readers.mts';
 import type { Finding } from '../values/findings.mts';
 import { IDENTITY_DIGEST_LENGTH } from './report-records.mts';
 import { normalizeUri } from './sarif/uri.mts';
@@ -36,10 +36,6 @@ export function ingestSarif(log: unknown, options: SarifOptions = {}): SarifInge
     });
   }
   return { findings, skipped };
-}
-
-export function ingestSarifText(text: string, options: SarifOptions = {}): SarifIngest {
-  return ingestSarif(parseJson(text), options);
 }
 
 function ingestRun({ run, context, options, findings, skipped }: RunInput): void {

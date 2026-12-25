@@ -78,7 +78,9 @@ final class FileSummary {
                 "initializer",
                 Initializers.callee(property),
                 "argument",
-                Initializers.argument(property)));
+                Initializers.argument(property),
+                "spread",
+                Initializers.spreads(property)));
       }
     }
     return found;

@@ -113,12 +113,12 @@
   "exceptions": [
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: the joined name is one of the case file names written in the tests beside it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: each reader is chosen by handing the analysis the environment of the test process, which has no composition root."
     },
     {
@@ -405,8 +405,7 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": [
         "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
       ],
       "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
     },
@@ -434,6 +433,16 @@
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
+      "rule": "no-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
     },
     {
       "rule": "no-production-runtime",
@@ -576,6 +585,13 @@
         "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/work/work.mts"
       ],
       "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/failing-values.mts"
+      ],
+      "reason": "Whether a promise can fail is followed through the functions and values of one file, mirroring the engine; each function and each assigned value is visited once (#6287)."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",
@@ -884,8 +900,11 @@
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
-      "paths": ["shared/project-files/listing-cache.mts"],
-      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+      "paths": [
+        "shared/project-files/listing-cache.mts",
+        "shared/project-files/scope/frozen-checks.mts"
+      ],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use, or once per folder while a phase freezes it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

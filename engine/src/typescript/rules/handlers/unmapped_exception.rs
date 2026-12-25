@@ -213,7 +213,7 @@ fn global_filters(types: &mut Types) -> Vec<At> {
         if is_declaration_file(&file) || file.contains("/node_modules/") {
             continue;
         }
-        let registers = std::fs::read_to_string(&file).is_ok_and(|text| REGISTRATIONS.iter().any(|name| text.contains(name)));
+        let registers = crate::engine::encoding::read_typescript(&file).is_ok_and(|text| REGISTRATIONS.iter().any(|name| text.contains(name)));
         let Some(table) = types.table_of(&file).filter(|_| registers) else { continue };
         let root = At { table, path: Rc::from(file.as_str()), index: ROOT };
         for node in breadth_first(&root) {

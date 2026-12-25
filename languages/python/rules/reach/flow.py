@@ -52,7 +52,7 @@ def subscript_level(node, state):
     return REACHED if level(node.value, state) else None
 
 
-def copy_source(call, state, context_copy):
+def copy_source(call, context_copy):
     func = call.func
     if isinstance(func, ast.Name) and func.id in COPY_CONSTRUCTORS and call.args:
         return call.args[0]
@@ -73,7 +73,7 @@ def spread_sources(node):
 
 def classify(value, state, context_copy):
     if isinstance(value, ast.Call):
-        source = copy_source(value, state, context_copy)
+        source = copy_source(value, context_copy)
         if source is not None:
             return SHALLOW if level(source, state) else None
     if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Slice):

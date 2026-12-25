@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { engineFolders, engineWriting, type Started } from '../../test-support/engine-writing.mts';
-import { spotbugsOnEngine, spotbugsPlanOf, type SpotbugsEnginePlan } from '../spotbugs-engine.mts';
+import { spotbugsPlanOf, type SpotbugsEnginePlan } from '../spotbugs-engine.mts';
+import { finishedSpotbugsRun } from '../test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-visible-');
 
@@ -23,7 +24,7 @@ function planIn(): SpotbugsEnginePlan {
 
 function engineArguments(plan: SpotbugsEnginePlan): readonly string[] {
   const started: Started[] = [];
-  spotbugsOnEngine(
+  finishedSpotbugsRun(
     plan,
     { NITPICKER_ENGINE: process.execPath },
     { run: engineWriting({ findings: [] }, started) },

@@ -55,7 +55,7 @@ impl<'a, 'v> Limited<'_, '_, 'a, 'v> {
 
     pub fn is_limited(&self, collection: Node<'v>, at: Node<'v>) -> bool {
         let fixed = Fixed { env: self.env };
-        short::is_checked_size(self.env, collection, at) || fixed.is_fixed_or(collection, &|target| {
+        short::is_checked_size(self.env, self.module(), collection, at) || fixed.is_fixed_or(collection, &|target| {
             let known = parts::is_part_of_list(&fixed, self.module(), target, at)
                 || pages::is_page_of_rows(&fixed, target)
                 || config::is_config_value(self.env, target)

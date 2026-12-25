@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isOpaqueChange } from './opaque-token.mts';
+import { opaqueClassOf, opaquePartners } from './opaque-token.mts';
+
+function isOpaqueChange(left: string, right: string): boolean {
+  const [leftKind, rightKind] = [left, right].map(opaqueClassOf);
+  return (
+    leftKind !== undefined &&
+    rightKind !== undefined &&
+    opaquePartners(leftKind).includes(rightKind)
+  );
+}
 
 describe('a changed word that looks like a random value', () => {
   it.each([

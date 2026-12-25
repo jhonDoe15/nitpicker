@@ -109,7 +109,9 @@ fn scan_use(context: &Context, node: Node, names: &HashSet<&str>, used: &mut Has
         }
         "scoped_type_identifier" | "scoped_identifier" | "field_access" => {
             let last = children(node).into_iter().rev().find(|part| part.is_named() && !part.kind().ends_with("comment"));
-            let Some(last) = last.filter(|last| names.contains(context.text(*last))) else { return };
+            if !last.is_some_and(|last| names.contains(context.text(last))) {
+                return;
+            }
             if node.kind() == "field_access" {
                 if let Some((declaring, _)) = super::lookup::field_of(context, node) {
                     mark(context, node, &declaring.name, used);

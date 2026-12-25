@@ -7,12 +7,11 @@ import {
   CONSTANT_PATTERN_FACTORIES,
   REUSABLE_CONSTRUCTORS,
   REUSABLE_FACTORIES,
-  REUSABLE_OBJECT_MESSAGE,
   REUSABLE_RESULT_TYPES,
   SETUP_ANNOTATIONS,
   SETUP_METHODS,
-  STORING_CALLS,
 } from '../../../../../messages/reuse/reusable-objects.mts';
+import { REUSABLE_OBJECT_MESSAGE, STORING_CALLS } from './test-support/reusable-object-texts.mts';
 
 function byText(left: string, right: string) {
   return left.localeCompare(right);

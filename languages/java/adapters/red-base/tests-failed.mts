@@ -100,14 +100,6 @@ export function timedOutTests(timedOut: unknown): TestsFailure {
   return { module: ROOT_MODULE, tests: [], timedOut: timedOutOf(timedOut) };
 }
 
-export function runOrNoteFailingTests<O extends { readonly policy?: JavaPolicy | undefined }>(
-  run: FailingRun<O>,
-  projectRoot: string,
-  options: O,
-): TestsFailure[] {
-  return failingTestsUnlessStopped({ run, projectRoot, options });
-}
-
 export function failingTestsUnlessStopped<O extends { readonly policy?: JavaPolicy | undefined }>({
   run,
   projectRoot,

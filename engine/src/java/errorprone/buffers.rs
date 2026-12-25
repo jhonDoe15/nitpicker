@@ -101,7 +101,7 @@ fn call_named(context: &Context, node: Node, name: &str) -> bool {
 /// Error Prone's scan for an `arrayOffset` call, or an initializer that allocates or wraps, before any `array` call.
 fn valid_in(context: &Context, root: Node, wanted: &Symbol) -> bool {
     let (mut visited, mut valid) = (false, false);
-    let mut check = |target: Option<Symbol>, expression: Option<Node>, visited: bool, valid: &mut bool| {
+    let check = |target: Option<Symbol>, expression: Option<Node>, visited: bool, valid: &mut bool| {
         if visited || *valid || target.as_ref() != Some(wanted) {
             return;
         }

@@ -44,7 +44,7 @@ fn recorded_scans(folder: &Path) -> HashMap<String, Recorded> {
         if !name.to_string_lossy().ends_with(PART) {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
+        let Ok(text) = crate::engine::encoding::read_typescript(entry.path()) else { continue };
         for line in text.lines().filter(|line| !line.is_empty()) {
             if let Some((file, recorded)) = serde_json::from_str::<Value>(line).ok().as_ref().and_then(recorded_of) {
                 known.insert(file, recorded);
@@ -68,7 +68,7 @@ fn fresh_scan(file: &str) -> Fresh {
         Ok((metadata, bytes))
     });
     match read {
-        Ok((metadata, bytes)) => match (stamp_of(&metadata), scanned(&String::from_utf8_lossy(&bytes))) {
+        Ok((metadata, bytes)) => match (stamp_of(&metadata), scanned(&crate::engine::encoding::typescript_lossy(&bytes))) {
             (Some(stamp), Some(scan)) => Fresh::Scanned(stamp, scan),
             (None, _) => Fresh::Unread(format!("{file} has no modification time")),
             (_, None) => Fresh::Unread(format!("a module name in {file} holds a lone surrogate")),

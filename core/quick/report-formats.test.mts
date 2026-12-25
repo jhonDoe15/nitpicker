@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { renderJunitReport } from '../diff/reporting/junit.mts';
 import { renderSarifReport } from '../diff/reporting/sarif.mts';
-import { renderTextReport } from '../diff/reporting/text.mts';
+import { textReport } from '../diff/reporting/test-support/report-reading.mts';
 import { report } from '../diff/reporting/test-support/report-builders.mts';
 import { writeSnapshotReports } from '../snapshot/reporters.mts';
 import type { Ctx } from './summary-view.mts';
@@ -131,7 +131,7 @@ describe('the run profile in the SARIF report', () => {
 describe('the run profile in report.txt', () => {
   it('names the staged head under the head commit and ends the summary with the quick line', () => {
     expect(
-      renderTextReport(profiledReport({ quick: QUICK, staged: true }))
+      textReport(profiledReport({ quick: QUICK, staged: true }))
         .split('\n')
         .slice(0, 13),
     ).toEqual([

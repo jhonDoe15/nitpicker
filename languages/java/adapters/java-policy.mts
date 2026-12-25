@@ -6,7 +6,6 @@ import {
   PROJECT_TOOL_CONFIGS,
   precedenceToolNames,
 } from '../../../core/tooling/runner-language/precedence-tools.mts';
-import { configureRunnerAnalyzer } from '../../../core/tooling/runner-language/configure/configure-runner.mts';
 import type {
   InvocationContext,
   LanguageConfiguration,
@@ -93,13 +92,6 @@ export const JAVA_CONFIGURATION: LanguageConfiguration<JavaConfigureOptions> = {
   declaredDigest: declaredPrecedence,
   movesArguments,
 };
-
-export function configureJavaAnalyzer(
-  analyzer: RunnerAnalyzer,
-  options: JavaConfigureOptions,
-): RunnerAnalyzer {
-  return configureRunnerAnalyzer(analyzer, options, JAVA_CONFIGURATION);
-}
 
 const LINT_TOOLS: readonly string[] = ['archunit'];
 

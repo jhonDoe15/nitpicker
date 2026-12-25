@@ -32,7 +32,7 @@ func formatOf(info *types.Info, call *ast.CallExpr) (string, bool) {
 	if len(call.Args) == 0 || !(support.IsFunc(info, call, "fmt", "Sprintf")) {
 		return "", false
 	}
-	return constString(info, call.Args[0])
+	return support.ConstString(info, call.Args[0])
 }
 
 func callEndsWithBoundary(info *types.Info, call *ast.CallExpr, depth int) bool {
@@ -53,7 +53,7 @@ func endsWithBoundary(info *types.Info, expr ast.Expr, depth int) bool {
 	if depth > maxDepth {
 		return true
 	}
-	if value, ok := constString(info, expr); ok {
+	if value, ok := support.ConstString(info, expr); ok {
 		return value == "" || strings.ContainsRune(boundaryCharacters, rune(value[len(value)-1]))
 	}
 	switch typed := ast.Unparen(expr).(type) {
@@ -66,7 +66,7 @@ func endsWithBoundary(info *types.Info, expr ast.Expr, depth int) bool {
 }
 
 func startsWithBoundary(info *types.Info, expr ast.Expr) bool {
-	if value, ok := constString(info, expr); ok {
+	if value, ok := support.ConstString(info, expr); ok {
 		return value == "" || strings.ContainsRune(leadingBoundaries, rune(value[0]))
 	}
 	if binary, ok := ast.Unparen(expr).(*ast.BinaryExpr); ok && binary.Op == token.ADD {
@@ -76,7 +76,7 @@ func startsWithBoundary(info *types.Info, expr ast.Expr) bool {
 }
 
 func leadingText(info *types.Info, expr ast.Expr) (string, bool) {
-	if value, ok := constString(info, expr); ok {
+	if value, ok := support.ConstString(info, expr); ok {
 		return value, true
 	}
 	switch typed := ast.Unparen(expr).(type) {

@@ -1,6 +1,7 @@
 import ast
 
 from accumulators.bounds import runs_once
+from accumulators.kept import keeps_steps
 from checks.common import dotted_name, finding, own_nodes
 from effect_kinds.concurrency import enclosing_function
 
@@ -269,7 +270,7 @@ def loop_sites(context):
             continue
         scope = enclosing_function(node, context.parents) or context.tree
         pair = assignment_form(node, loop, scope, context)
-        if pair is not None:
+        if pair is not None and not keeps_steps(pair[0], loop, context):
             yield node, pair
 
 

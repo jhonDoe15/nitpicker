@@ -1,6 +1,7 @@
 //! Changes that mark something as done.
 use crate::typescript::failures::calls::view::{argument, literal};
-use crate::typescript::failures::calls::{Act, Called, things::things};
+use crate::typescript::failures::calls::{Act, Called};
+use crate::wording::things::things;
 use oxc_ast::ast::{CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
 
 const FLAGS: &[&str] = &["sent", "done", "completed", "finished", "processed"];

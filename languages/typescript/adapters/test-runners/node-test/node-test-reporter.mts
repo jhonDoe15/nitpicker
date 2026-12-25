@@ -214,14 +214,6 @@ function reportOf(files: ReadonlyMap<string, FileState>): NodeTestReport {
   };
 }
 
-export function reportFromEvents(events: Iterable<ReporterEvent>): NodeTestReport {
-  const files = new Map<string, FileState>();
-  for (const event of events) {
-    collect(files, event);
-  }
-  return reportOf(files);
-}
-
 export default async function* nodeTestReporter(
   source: AsyncIterable<ReporterEvent>,
 ): AsyncGenerator<string> {

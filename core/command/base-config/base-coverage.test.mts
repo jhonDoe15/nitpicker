@@ -177,6 +177,31 @@ describe('baseConfigCoveringHead', () => {
     ).toEqual({ tools: { typescript: { compiler: 'tsgo' } } });
   });
 
+  it.each([
+    [['log'], undefined, []],
+    [['log'], [], []],
+    [['log'], ['report'], ['report']],
+    [['report'], ['log'], ['report']],
+    [['log'], ['log'], ['log']],
+    [['report', 'log'], ['log'], ['report', 'log']],
+    [[], ['log'], []],
+  ])('measures the base with what both sides accept: %j and %j', (base, head, both) => {
+    const accepting = (accept: readonly string[]) => ({
+      rules: { 'failed-read-as-empty': { accept } },
+    });
+
+    expect(
+      baseConfigCoveringHead(accepting(base), head === undefined ? {} : accepting(head)),
+    ).toEqual(accepting(both));
+  });
+
+  it('leaves a base without settings of rules strict when the head accepts more', () => {
+    const rules = { 'failed-read-as-empty': { accept: ['log'] } };
+
+    expect(baseConfigCoveringHead({}, { rules })).toEqual({});
+    expect(baseConfigCoveringHead({ rules: {} }, { rules })).toEqual({ rules: {} });
+  });
+
   it('measures the base with the python entry points both sides declare', () => {
     expect(
       baseConfigCoveringHead(

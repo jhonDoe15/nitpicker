@@ -57,7 +57,7 @@ fn manifest_at(directory: &str) -> Option<Manifest> {
     if std::fs::metadata(&file).is_err() {
         return None;
     }
-    let text = std::fs::read(&file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default();
+    let text = std::fs::read(&file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).unwrap_or_default();
     let Some(value @ Json::Object(..)) = parse(&text) else { return Some(Manifest { file, names: None }) };
     if !DEPENDENCY_SECTIONS.iter().any(|section| value.field(section).is_some()) {
         return None;

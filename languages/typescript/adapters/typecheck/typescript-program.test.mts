@@ -18,7 +18,7 @@ import {
   enclosingSymbol,
   formatDiagnostic,
   loadTypeScript,
-  preEmitDiagnostics,
+  preEmitResult,
   projectTypeScript,
   withoutProjectRoot,
 } from './typescript-program.mts';
@@ -76,7 +76,7 @@ function writeConfig(
 }
 
 async function described(engine: string, configPath: string, projectNative?: string) {
-  const diagnostics = await preEmitDiagnostics({
+  const { diagnostics } = await preEmitResult({
     ts,
     engine,
     configPath,
@@ -314,7 +314,7 @@ describe('a project whose own typescript is TypeScript 7', () => {
       writeFileSync(configPath, JSON.stringify({ extends: './missing.json', include: ['src'] }));
 
       await expect(
-        preEmitDiagnostics({
+        preEmitResult({
           ts,
           engine: 'project',
           configPath,
@@ -369,7 +369,7 @@ describe('the default quality config', () => {
         }),
       );
 
-      const diagnostics = await preEmitDiagnostics({
+      const { diagnostics } = await preEmitResult({
         ts,
         engine,
         configPath,
@@ -383,8 +383,8 @@ describe('the default quality config', () => {
 });
 
 describe('the tsrs compiler', () => {
-  function checkedWith(environment: Record<string, string>) {
-    return preEmitDiagnostics({
+  async function checkedWith(environment: Record<string, string>) {
+    const { diagnostics } = await preEmitResult({
       ts,
       engine: 'native',
       configPath: writeConfig('tsconfig.tsrs.json', { ...STRICT, types: [] }),
@@ -394,6 +394,7 @@ describe('the tsrs compiler', () => {
       compiler: 'tsrs',
       environment,
     });
+    return diagnostics;
   }
 
   it('is required to be installed when the project asks for it', async () => {

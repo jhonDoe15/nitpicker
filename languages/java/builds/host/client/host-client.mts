@@ -24,6 +24,7 @@ import {
 import { hostEnvironment } from '../config/host-environment.config.mts';
 import { stopHost, takeLease } from '../config/host-files.mts';
 import { traceHosting } from '../config/host-trace.mts';
+import { inFreeSlot, pooledSlots } from './host-polling.mts';
 import type { ExchangeJob } from './host-exchange-worker.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
@@ -138,7 +139,9 @@ function outcomeReply(outcome: unknown, command: string): SpawnSyncReturns<strin
     : undefined;
 }
 
-function exchange(job: ExchangeJob, command: string): SpawnSyncReturns<string> | undefined {
+type Exchanged = SpawnSyncReturns<string> | 'busy' | undefined;
+
+function exchange(job: ExchangeJob, command: string): Exchanged {
   const lease = attempt(() => takeLease(job.dir, job.key));
   if (!lease.ok) {
     return undefined;
@@ -149,7 +152,8 @@ function exchange(job: ExchangeJob, command: string): SpawnSyncReturns<string> |
       stopHost(job.dir, job.key);
       return timedOut(command);
     }
-    return outcomeReply(fieldOf(fieldOf(answer, 'reply'), 'outcome'), command);
+    const outcome = fieldOf(fieldOf(answer, 'reply'), 'outcome');
+    return fieldOf(outcome, 'reason') === 'busy' ? 'busy' : outcomeReply(outcome, command);
   } finally {
     removeQuietly(lease.value);
   }
@@ -165,13 +169,14 @@ export type Dispatch = {
   readonly timeout: number | undefined;
   readonly label: string;
   readonly waitWhenBusy: boolean;
+  readonly pooled: boolean;
+  readonly launchIn?: string | undefined;
 };
 
-function hostKey(job: Dispatch): string {
+function hostKey(job: Dispatch, slot: number): string {
+  const parts = [job.java, job.jvmArgs, job.identity, hostEnvironment().javaOptionVariables];
   return createHash('sha256')
-    .update(
-      JSON.stringify([job.java, job.jvmArgs, job.identity, hostEnvironment().javaOptionVariables]),
-    )
+    .update(JSON.stringify(slot === 0 ? parts : [...parts, slot]))
     .digest('hex')
     .slice(0, KEY_LENGTH);
 }
@@ -187,18 +192,17 @@ function hostable(job: Dispatch): boolean {
   return true;
 }
 
-type Target = { readonly dir: string; readonly key: string; readonly config: HostConfig };
+type Target = { readonly dir: string; readonly config: HostConfig };
 
 function targetOf(job: Dispatch): Target | undefined {
   const dir = hostsDirectory();
   const config = dir === undefined ? undefined : readHostConfig(dir);
-  const key = hostKey(job);
   return dir !== undefined &&
     config !== undefined &&
     privateDirectory(dir) &&
     hostable(job) &&
-    socketFits(dir, key)
-    ? { dir, key, config }
+    socketFits(dir, hostKey(job, 0))
+    ? { dir, config }
     : undefined;
 }
 
@@ -207,7 +211,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
   if (target === undefined) {
     return undefined;
   }
-  const { dir, key, config } = target;
+  const { dir, config } = target;
   const timeoutMs =
     typeof job.timeout === 'number' && job.timeout > 0 ? job.timeout : DEFAULT_TIMEOUT_MS;
   const launch = {
@@ -216,11 +220,30 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     classpath: config.classpath,
     owner: config.owner,
     maxHosts: config.maxHosts,
+    cwd: job.launchIn ?? dir,
   };
-  const { request, waitWhenBusy } = job;
-  const reply = exchange({ dir, key, launch, request, timeoutMs, waitWhenBusy }, job.java);
+  const slots = job.pooled ? pooledSlots(config.maxHosts) : 1;
+  const reply = inFreeSlot(slots, (slot, waits) =>
+    exchange(
+      {
+        dir,
+        key: hostKey(job, slot),
+        launch,
+        request: job.request,
+        timeoutMs,
+        waitWhenBusy: waits && (job.waitWhenBusy || slots > 1),
+      },
+      job.java,
+    ),
+  );
   traceHosting(reply === undefined ? 'fallback' : 'hosted', job.label);
   return reply;
+}
+
+function launchPlace(tool: HostedTool, cwd: string) {
+  return tool.launchedInCwd
+    ? { identity: [cwd], launchIn: cwd }
+    : { identity: [], launchIn: undefined };
 }
 
 export function hostedRun(
@@ -233,10 +256,11 @@ export function hostedRun(
     return undefined;
   }
   const classpath = run.classpath ?? [];
+  const place = launchPlace(tool, run.cwd);
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [classpath, tool.loader === 'fresh'],
+    identity: [classpath, tool.loader === 'fresh', ...place.identity],
     cwd: run.cwd,
     request: [
       'run',
@@ -250,6 +274,8 @@ export function hostedRun(
     timeout,
     label: run.mainClass,
     waitWhenBusy: false,
+    pooled: tool.pooled,
+    launchIn: place.launchIn,
   });
 }
 

@@ -11,7 +11,7 @@ reading Kover's own report is a follow-up only if it is wanted.
 The entry point needs no exclusion. A `fun main` (top-level or `@JvmStatic`) that builds the objects and passes
 `System.out` has no branch for `changed-branch-coverage` to count, `line-coverage` and
 `uncovered-method` are descriptive, and the PIT mutants of Kotlin classes never fail the gate (see
-[Mutation](#mutation-report-only-for-kotlin)). A branch in `main` itself (an `if` on `args`) is a
+[Mutation](mutation.md)). A branch in `main` itself (an `if` on `args`) is a
 changed branch like any other: move it into a function the tests call.
 
 ## Changed-branch coverage (`changed-branch-coverage`)
@@ -21,8 +21,7 @@ The rule and its differential mechanics are the Java ones (see
 and missed branch outcomes; a line below 95% is an enforceable `jacoco` finding whose identity is a
 hash of the line's source text without formatting (tokens: spacing and a trailing comma do not
 count, so a ktlint or ktfmt run keeps it), and it is new when its line is in a changed range.
-For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots` (before KT4 only
-`.java` files were read), so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
+For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots`, so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
 lines.
 
 **Generated branches (decision and measurement).** The Kotlin compiler emits branches that have no

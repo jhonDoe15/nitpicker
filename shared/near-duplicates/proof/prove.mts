@@ -21,8 +21,10 @@ export type Proof =
     };
 
 type Check = { readonly subject: string; readonly query: Term };
+type Answers = ReadonlyMap<string, unknown>;
 type Facts = { readonly integral: boolean; readonly valid: boolean };
 
+const NO_COUNTEREXAMPLE = 'none';
 const MAX_OUTCOMES = 12;
 const SOLVER_TIMEOUT_MS = 120_000;
 const INTEGER = /^-?\d+$/u;
@@ -171,27 +173,24 @@ function optionsOf(query: Term): { timeoutMs: number; integers: boolean } {
   return { timeoutMs: SOLVER_TIMEOUT_MS, integers: isIntegerQuery(query) };
 }
 
-function checkQuestion({ query }: Check, index: number): [string, DecisionQuestion] {
+function checkQuestion({ subject, query }: Check): [string, DecisionQuestion] {
   const { integers } = optionsOf(query);
-  return [String(index), { explain: false, conditions: [], query, options: { integers } }];
+  return [subject, { explain: true, conditions: [], query, options: { integers } }];
 }
 
-function settledFirst(
-  checks: readonly Check[],
-  answerFirst: AnswerFirst | undefined,
-): ReadonlyMap<string, unknown> {
+function settledFirst(checks: readonly Check[], answerFirst: AnswerFirst | undefined): Answers {
   return new Map(answerFirst === undefined ? [] : answerFirst(checks.map(checkQuestion)));
 }
 
-function firstFailed(
-  checks: readonly Check[],
-  answerFirst: AnswerFirst | undefined,
-): Check | undefined {
-  const settled = settledFirst(checks, answerFirst);
-  return checks.find(
-    ({ query }, index) =>
-      (settled.get(String(index)) ?? decideSync([], query, optionsOf(query))) !== 'true',
-  );
+function isProved({ subject, query }: Check, settled: Answers): boolean {
+  const known = settled.get(subject);
+  return known === undefined
+    ? decideSync([], query, optionsOf(query)) === 'true'
+    : known === NO_COUNTEREXAMPLE;
+}
+
+function counterexampleTo({ subject, query }: Check, settled: Answers): unknown {
+  return settled.get(subject) ?? counterexampleSync([], query, optionsOf(query));
 }
 
 function parameterNamer(
@@ -235,15 +234,15 @@ function provedWith(
   if (checks === undefined || checks.length === 0) {
     return undefined;
   }
-  const failed = firstFailed(checks, answerFirst);
+  const settled = settledFirst(checks, answerFirst);
+  const failed = checks.find((check) => !isProved(check, settled));
   if (failed === undefined) {
     return { proved: true };
   }
-  const counterexample = counterexampleSync([], failed.query, optionsOf(failed.query));
   return {
     proved: false,
     subject: failed.subject,
-    counterexample: readable(counterexample, sides[0]),
+    counterexample: readable(counterexampleTo(failed, settled), sides[0]),
   };
 }
 
@@ -253,8 +252,8 @@ export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | 
 
 /**
  * `proveSameLogic` that hands a pair's checks to `answerFirst` (the engine solver) in one batch and
- * asks Z3 only the checks it leaves open, in order, so the proof is the one Z3 alone would give.
- * The counterexample of a failed check stays Z3's.
+ * asks Z3 only the checks it leaves open, in order, so the verdict is the one Z3 alone would give.
+ * Its counterexample may show other values than Z3's.
  */
 export function proveSameLogicWith(
   answerFirst: AnswerFirst | undefined,

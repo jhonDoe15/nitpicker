@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { errorProneChecks, documentedChecks } from './checks-docs.mts';
+import { errorProneChecks } from './checks-docs.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
+import { documentedChecks } from './test-support/documented-checks.mts';
 
 const CHECKS = errorProneChecks();
 

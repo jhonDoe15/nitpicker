@@ -10,7 +10,7 @@ import { mutationSkipFor } from './quality-areas/runners/skips/mutation-skips.mt
 import { normalizeStructure } from './quality-areas/reporting/repository.mts';
 import { normalizeCrap } from './quality-areas/reporting/tests.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { runQualityArea } from './quality-areas-runner.mts';
+import { runQualityAreaReport } from './quality-areas-runner.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../shared/messages/troubleshooting.mts';
 import type { QualityAreaOptions } from './quality-areas/typed/area-types.mts';
 import type { CrapEntry } from './quality-areas/typed/reporting.mts';
@@ -52,12 +52,13 @@ function optionsFor(
   );
 }
 
-function runKind(
+async function runKind(
   kind: string,
   projectRoot: string,
   extra?: readonly string[],
 ): Promise<readonly Finding[]> {
-  return runQualityArea(optionsFor(kind, projectRoot, extra));
+  const { findings } = await runQualityAreaReport(optionsFor(kind, projectRoot, extra));
+  return findings;
 }
 
 describe('crap runner without a coverage report', () => {
@@ -107,7 +108,9 @@ describe('areas that do not depend on the project code files', () => {
       kind: 'unknown',
     };
 
-    await expect(runQualityArea(options)).rejects.toThrow('Unsupported quality area: unknown');
+    await expect(runQualityAreaReport(options)).rejects.toThrow(
+      'Unsupported quality area: unknown',
+    );
   });
 });
 

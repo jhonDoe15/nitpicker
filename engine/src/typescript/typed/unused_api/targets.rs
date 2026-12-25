@@ -1,4 +1,5 @@
 //! Which exported functions and components are checked, and the members of their options or props.
+use super::reads::{Reads, is_compared, props_read};
 use super::resolve::target_of;
 use super::syntax::{Candidate, Key, binding_members, candidates_of, is_component_candidate, is_options_parameter, is_wrapper_call, text, unwrap_expression};
 use super::{Analysis, Member, Target, declared};
@@ -8,6 +9,13 @@ use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::type_flags;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
+
+/// A property of a parameter's type, and whether several members of a union declare it.
+struct Owned {
+    name: String,
+    declaration: String,
+    several: bool,
+}
 
 struct Entry {
     target: Target,
@@ -35,7 +43,7 @@ fn exported_declarations(analysis: &mut Analysis, path: &str, table: &NodeTable)
 /// Properties of the parameter's type that are declared in a checked file, by name. A property found in
 /// several members of a union keeps the declaration that comes first by file name and position, so the answer
 /// does not depend on the order the compiler lists the members in.
-fn owned_members(analysis: &mut Analysis, kind: &Type) -> Result<Vec<(String, String)>, String> {
+fn owned_members(analysis: &mut Analysis, kind: &Type) -> Result<Vec<Owned>, String> {
     let bare: Option<Type> = analysis.session.ask("getNonNullableType", json!({ "objectId": kind.id }))?;
     let Some(bare) = bare else { return Ok(Vec::new()) };
     let apparent: Option<Type> = analysis.session.ask("getApparentType", json!({ "objectId": bare.id }))?;
@@ -59,23 +67,27 @@ fn owned_members(analysis: &mut Analysis, kind: &Type) -> Result<Vec<(String, St
             }
         }
     }
-    let mut members: Vec<(String, String, (Vec<u16>, u32))> = Vec::new();
+    let mut members: Vec<(Owned, (Vec<u16>, u32))> = Vec::new();
     for (name, declaration) in entries {
         let (table, node) = declared(analysis, &declaration)?;
         let (_, _, path) = parse_handle(&declaration).ok_or_else(|| format!("unexpected node handle {declaration}"))?;
         let place = (path.encode_utf16().collect::<Vec<u16>>(), table.start(node));
-        match members.iter_mut().find(|(known, _, _)| *known == name) {
-            Some(entry) if place < entry.2 => (entry.1, entry.2) = (declaration, place),
-            Some(_) => {}
-            None => members.push((name, declaration, place)),
+        match members.iter_mut().find(|(known, _)| known.name == name) {
+            Some((known, first)) => {
+                known.several |= known.declaration != declaration;
+                if place < *first {
+                    (known.declaration, *first) = (declaration, place);
+                }
+            }
+            None => members.push((Owned { name, declaration, several: false }, place)),
         }
     }
-    Ok(members.into_iter().map(|(name, declaration, _)| (name, declaration)).collect())
+    Ok(members.into_iter().map(|(member, _)| member).collect())
 }
 
-fn parameter_members(analysis: &mut Analysis, path: &str, table: &NodeTable, parameter: u32) -> Result<Vec<(String, String)>, String> {
+fn parameter_members(analysis: &mut Analysis, path: &str, table: &NodeTable, parameter: u32) -> Result<Vec<Owned>, String> {
     if is_javascript_file(path) {
-        return Ok(binding_members(table, parameter).into_iter().map(|(name, element)| (name, table.handle(element, path))).collect());
+        return Ok(binding_members(table, parameter).into_iter().map(|(name, element)| Owned { name, declaration: table.handle(element, path), several: false }).collect());
     }
     let kind: Option<Type> = analysis.session.ask("getTypeAtLocation", json!({ "location": table.handle(parameter, path) }))?;
     match kind {
@@ -84,10 +96,11 @@ fn parameter_members(analysis: &mut Analysis, path: &str, table: &NodeTable, par
     }
 }
 
-fn member_of(analysis: &mut Analysis, name: String, declaration: String) -> Result<Member, String> {
+fn member_of(analysis: &mut Analysis, Owned { name, declaration, several }: Owned, reads: Option<&Reads>) -> Result<Member, String> {
+    let unread = !several && reads.is_some_and(|reads| !reads.may_read(&name));
     let (table, index) = declared(analysis, &declaration)?;
     let (_, _, path) = parse_handle(&declaration).expect("handle");
-    Ok(Member { name, file_name: path.to_string(), line: table.source().line_of(table.start(index)), declaration })
+    Ok(Member { name, file_name: path.to_string(), line: table.source().line_of(table.start(index)), unread, declaration })
 }
 
 fn file_targets(analysis: &mut Analysis, path: &str) -> Result<Vec<Entry>, String> {
@@ -119,8 +132,9 @@ fn file_targets(analysis: &mut Analysis, path: &str) -> Result<Vec<Entry>, Strin
             continue;
         }
         let mut members = Vec::new();
-        for (member, declaration) in found {
-            members.push(member_of(analysis, member, declaration)?);
+        let reads = component.then(|| props_read(&table, function));
+        for member in found {
+            members.push(member_of(analysis, member, reads.as_ref())?);
         }
         let kind = if component { "component" } else { "function" };
         entries.push(Entry { target: Target { name, file_name: path.to_string(), kind, index, members, refs: Vec::new() }, key_nodes });
@@ -249,6 +263,9 @@ pub fn register_wrapper_aliases(analysis: &mut Analysis) -> Result<(), String> {
                 let Some(reference) = wrapped_reference(&table, value) else { continue };
                 if let Some(target) = target_of(analysis, &path, &table, reference)? {
                     aliases.push((target, table.handle(node, &path), name));
+                    if is_compared(&table, reference) {
+                        analysis.registry.targets[target].members.iter_mut().for_each(|member| member.unread = false);
+                    }
                 }
             }
         }

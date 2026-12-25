@@ -1,0 +1,31 @@
+== settings are replaced by the defaults and one change
+pub async fn set_theme(store: &Store, user: i64, theme: Theme) -> Result<(), Error> {
+    let mut settings = store.load_settings(user).await.ok().unwrap_or_default(); //~
+    settings.theme = theme;
+    store.save_settings(user, &settings).await?;
+    Ok(())
+}
+== the other entries of a map are lost
+pub async fn enable(flags: &FlagStore, team: i64, flag: &str) -> Result<(), Error> {
+    let mut all = flags.get_flags(team).await.unwrap_or_else(|_| HashMap::new()); //~
+    all.insert(flag.to_string(), true);
+    flags.set_flags(team, all).await
+}
+== the rest of a struct comes from the default
+pub async fn set_theme(store: &Store, user: i64, theme: Theme) -> Result<(), Error> {
+    let settings = store.load_settings(user).await.ok().unwrap_or_default(); //~
+    let changed = Settings { theme, ..settings };
+    store.save_settings(user, &changed).await
+}
+== a list grows by one and replaces the stored one
+pub async fn follow(store: &Store, user: i64, other: i64) -> Result<(), Error> {
+    let mut following = match store.load_following(user).await {
+        Ok(following) => following,
+        Err(error) => { //~
+            log::error!("could not load: {error}");
+            Vec::new()
+        }
+    };
+    following.push(other);
+    store.save_following(user, &following).await
+}
