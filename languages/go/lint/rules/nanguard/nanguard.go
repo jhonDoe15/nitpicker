@@ -13,31 +13,12 @@ var Analyzer = &analysis.Analyzer{
 	Name:     "nan_only_guard",
 	Doc:      "reports math.IsNaN as the only check on a parsed or computed float",
 	Requires: support.Requires,
-	Run:      run,
+	Run:      support.RunOnBodies(check),
 }
 
 const message = "`math.IsNaN(%s)` is the only check on a parsed or computed float, but `+Inf` and `-Inf` pass it " +
 	"(`strconv.ParseFloat(\"1e999\", 64)` and a division by zero produce them), so the value goes on as a limit or " +
 	"an amount: also reject infinities with `math.IsInf(%s, 0)`"
-
-func run(pass *analysis.Pass) (any, error) {
-	for cursor := range support.Root(pass).Preorder((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
-		if support.InTestFile(pass, cursor.Node()) {
-			continue
-		}
-		if body := bodyOf(cursor.Node()); body != nil {
-			check(pass, body)
-		}
-	}
-	return nil, nil
-}
-
-func bodyOf(node ast.Node) *ast.BlockStmt {
-	if declaration, ok := node.(*ast.FuncDecl); ok {
-		return declaration.Body
-	}
-	return node.(*ast.FuncLit).Body
-}
 
 func isFloat(pass *analysis.Pass, expression ast.Expr) bool {
 	basic, ok := types.Unalias(pass.TypesInfo.TypeOf(expression)).Underlying().(*types.Basic)

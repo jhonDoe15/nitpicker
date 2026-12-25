@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionHint } from '../typed/shared-readers.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { goDomainFindings } from './go-domain.mts';
 import type { FindingRow, GoFile, GoSelector } from '../go-types.mts';
 
