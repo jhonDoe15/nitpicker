@@ -15,8 +15,9 @@ pub struct Candidate<'a> {
     pub owner: &'a Type,
     pub signature: Signature<'a>,
     pub callers: BTreeSet<Symbol>,
-    pub caller: Option<Symbol>,
+    pub called_from: Vec<Symbol>,
     pub tested_from: HashSet<&'a str>,
+    pub is_private: bool,
 }
 
 fn family<'a>(view: &View<'a>, owner: &'a Type) -> Option<Vec<&'a Type>> {
@@ -53,28 +54,38 @@ pub fn candidate<'a>(view: &View<'a>, owner: &'a Type, member: &'a Member) -> Op
     let names = &view.index.names;
     let signature = Signature::read(names.text(member.name))?;
     let harmless = member.annotations.iter().all(|annotation| harmless_on_method(names.text(*annotation)));
-    if member.access & (PRIVATE | SYNTHETIC) != 0
+    let is_private = member.access & PRIVATE != 0;
+    if member.access & SYNTHETIC != 0
         || !harmless
         || called_by_name(signature.name, signature.parameters.len(), |name| has_field(view, owner, name))
         || view.published(member.name) != Answer::Known(false)
         || view.named(member.name)
         || !view.overridden(member.name).is_empty()
-        || (member.access & STATIC == 0 && may_override(view, owner, signature.name))
+        || (!is_private && member.access & STATIC == 0 && may_override(view, owner, signature.name))
     {
         return None;
     }
     let Answer::Known(mut methods) = view.overriders(member.name) else { return None };
     methods.push(member.name);
     let (mut callers, mut tested_from) = (BTreeSet::new(), HashSet::new());
-    for method in methods {
-        let Answer::Known(users) = view.direct_users(method) else { return None };
+    for method in &methods {
+        let Answer::Known(users) = view.direct_users(*method) else { return None };
         let (tests, code): (Vec<&User>, Vec<&User>) = users.iter().partition(|user| user.role == Role::Test);
         callers.extend(code.iter().map(|user| user.from));
         tested_from.extend(tests.iter().filter_map(|user| view.module_of(user.from)));
     }
-    let own = owner.members.iter().filter(|other| name_of(names.text(other.name)) == name_of(names.text(member.name)));
-    let caller = names.find(name_of(names.text(member.name))).filter(|_| own.count() == 1);
-    Some(Candidate { owner, signature, callers, caller, tested_from })
+    let overrides_only_these = |method: &&Symbol| view.overridden(**method).iter().all(|above| methods.contains(above));
+    let called_from =
+        methods.iter().filter(overrides_only_these).filter_map(|method| only_named(view, *method)).collect();
+    Some(Candidate { owner, signature, callers, called_from, tested_from, is_private })
+}
+
+/// The name a call from this method carries, when no other method of its type has it too.
+fn only_named(view: &View, method: Symbol) -> Option<Symbol> {
+    let names = &view.index.names;
+    let name = name_of(names.text(method));
+    let alike = view.type_around(method)?.members.iter().filter(|other| name_of(names.text(other.name)) == name);
+    names.find(name).filter(|_| alike.count() == 1)
 }
 
 fn name_of(member: &str) -> &str {

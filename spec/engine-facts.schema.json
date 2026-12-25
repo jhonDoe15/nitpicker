@@ -2294,6 +2294,10 @@
                 "type": "string",
                 "description": "`package.Class#member`, stable across edits."
               },
+              "circle": {
+                "type": "string",
+                "description": "One method of the circle, the same in every row of methods that only call each other."
+              },
               "values": {
                 "type": "object",
                 "description": "What the message names besides the symbol.",
@@ -2301,6 +2305,11 @@
               }
             }
           }
+        },
+        "sources": {
+          "type": "array",
+          "description": "The Java source files that the compiled classes come from.",
+          "items": { "type": "string" }
         },
         "modules": {
           "type": "array",

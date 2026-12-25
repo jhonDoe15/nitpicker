@@ -65,7 +65,8 @@ fn a_method_only_its_own_recursion_calls_is_reported() {
 
 #[test]
 fn methods_that_only_call_each_other_are_reported() {
-    let pair = "boolean even(int n) { return n == 0 || odd(n - 1); } boolean odd(int n) { return n != 0 && even(n - 1); }";
+    let pair =
+        "boolean even(int n) { return n == 0 || odd(n - 1); } boolean odd(int n) { return n != 0 && even(n - 1); }";
     assert_eq!(wrong(&[("pair", pair, &["app.Shop#even(int)", "app.Shop#odd(int)"])]), Vec::<String>::new());
 }
 
@@ -77,7 +78,8 @@ fn an_unused_overload_is_reported_when_its_own_class_calls_another_one() {
 
 #[test]
 fn a_recursive_method_that_something_else_calls_is_left_alone() {
-    let recursion = "class Shop { void open() { down(3); } int down(int left) { return left == 0 ? 0 : down(left - 1); } }";
+    let recursion =
+        "class Shop { void open() { down(3); } int down(int left) { return left == 0 ? 0 : down(left - 1); } }";
     assert!(unused(recursion, USER).is_empty());
     let pair = "class Shop { void open() { even(3); } boolean even(int n) { return n == 0 || odd(n - 1); } \
         boolean odd(int n) { return n != 0 && even(n - 1); } }";
@@ -105,4 +107,44 @@ fn an_overriding_method_that_calls_the_overridden_one_is_left_alone() {
         class Corner extends Shop { void settle(int code) { super.settle(code); } }";
     let user = "class Prices { Shop shop = new Corner(); void go() { shop.open(); } }";
     assert!(unused(family, user).is_empty());
+}
+
+#[test]
+fn a_circle_through_a_private_method_is_reported_without_it() {
+    let circle = "int a(int n) { return n == 0 ? 0 : b(n - 1); } int b(int n) { return c(n); } private int c(int n) { return a(n); }";
+    let alone = "private int down(int n) { return n == 0 ? 0 : down(n - 1); }";
+    let entered = "private int c(int n) { return n == 0 ? 0 : a(n); } int a(int n) { return c(n - 1); } { c(3); }";
+    let forms: [(&str, &str, &[&str]); 3] = [
+        ("circle", circle, &["app.Shop#a(int)", "app.Shop#b(int)"]),
+        ("only private", alone, &[]),
+        ("called from outside", entered, &[]),
+    ];
+    assert_eq!(wrong(&forms), Vec::<String>::new());
+}
+
+const NODES: &str = "interface Node { int depth(); } \
+    class Leaf implements Node { public int depth() { return 1; } } \
+    class Branch implements Node { List<Node> below; \
+    public int depth() { int most = 0; for (Node node : below) { most = Math.max(most, node.depth()); } return most + 1; } }";
+
+#[test]
+fn recursion_through_an_interface_is_reported_at_the_interface() {
+    let user = "class Prices { Shop shop; Node top = new Leaf(); void go() { shop.open(); top = new Branch(); } }";
+    let shop = format!("class Shop {{ void open() {{}} }} {NODES}");
+    assert_eq!(unused(&shop, user), ["app.Node#depth()"]);
+    let itself = "class Shop { void open() {} } interface Node { int depth(int left); } class Branch implements Node { \
+        public int depth(int left) { return left == 0 ? 0 : depth(left - 1); } }";
+    let user = "class Prices { Shop shop; Node top = new Branch(); void go() { shop.open(); } }";
+    assert_eq!(unused(itself, user), ["app.Node#depth(int)"]);
+}
+
+#[test]
+fn recursion_through_an_interface_that_something_enters_is_left_alone() {
+    let user = "class Prices { Shop shop; Node top = new Branch(); int go() { shop.open(); return top.depth(); } }";
+    let shop = format!("class Shop {{ void open() {{}} }} {NODES}");
+    assert!(unused(&shop, user).is_empty());
+    let entered = "class Shop { void open() {} } interface Node { int depth(); } interface Sized { int depth(); } \
+        class Branch implements Node, Sized { Node next; public int depth() { return next == null ? 0 : next.depth(); } }";
+    let user = "class Prices { Shop shop; Sized top = new Branch(); Node other = new Branch(); int go() { shop.open(); return top.depth(); } }";
+    assert!(unused(entered, user).is_empty());
 }

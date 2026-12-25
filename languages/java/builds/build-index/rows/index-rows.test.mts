@@ -77,6 +77,31 @@ describe('buildIndexFindings', () => {
     ]);
   });
 
+  it('drops a whole circle when a page calls one method of it', () => {
+    const row = (symbol: string, circle?: string) => ({
+      rule: 'coupling/unused-method',
+      line: 7,
+      symbol,
+      values: { callers: 'nothing in the build calls it' },
+      ...(circle === undefined ? {} : { circle }),
+    });
+    const rows = [
+      row('app.Shop#even(int)', 'app.Shop#even(int)'),
+      row('app.Shop#odd(int)', 'app.Shop#even(int)'),
+      row('app.Shop#first(int)', 'app.Shop#first(int)'),
+      row('app.Shop#second(int)', 'app.Shop#first(int)'),
+      row('app.Shop#alone(int)'),
+      row('app.Shop#shown(int)'),
+    ];
+    const page = { 'web/src/main/webapp/shop.jsp': '${shop.even(3)} ${shop.shown(3)}' };
+
+    expect(findingsFor(rows, page).map(({ symbol }) => symbol)).toEqual([
+      'app.Shop#first(int)',
+      'app.Shop#second(int)',
+      'app.Shop#alone(int)',
+    ]);
+  });
+
   it.each([
     ['nothing in the build calls it', 'app.Shop#stale(int)'],
     ['only tests call it', 'app.Shop$Till#stale(int)'],

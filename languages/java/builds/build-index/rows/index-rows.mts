@@ -58,6 +58,10 @@ function fileOf(row: unknown, projectRoot: string): string {
   return path.relative(realPath(projectRoot), source).replaceAll('\\', '/');
 }
 
+function circlesOf(row: unknown): unknown[] {
+  return [fieldOf(row, 'circle')].filter((circle) => circle !== undefined);
+}
+
 function withoutNamedMethods(
   rows: readonly unknown[],
   { projectRoot, judged }: { readonly projectRoot: string; readonly judged: ReadonlySet<string> },
@@ -75,7 +79,11 @@ function withoutNamedMethods(
       isTested: valuesOf(row)?.['callers'] === ONLY_TESTS,
     };
   });
-  return [...others, ...unnamedMethods(projectRoot, unused, judged).map(({ row }) => row)];
+  const unnamed = new Set(unnamedMethods(projectRoot, unused, judged).map(({ row }) => row));
+  const entered = new Set(methods.filter((row) => !unnamed.has(row)).flatMap(circlesOf));
+  const isLeft = (row: unknown) =>
+    unnamed.has(row) && !circlesOf(row).some((circle) => entered.has(circle));
+  return [...others, ...methods.filter(isLeft)];
 }
 
 function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
