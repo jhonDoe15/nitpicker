@@ -11,11 +11,13 @@ const REPORT_ONLY_RULES = new Set([
 ]);
 
 const LONG_DOC_COMMENT = /^This doc comment's description is \d+ lines \(limit \d+\)\./u;
+const ELSE_AFTER_OTHER_JUMP = /^Leave early instead of using `else` after `throw`/u;
 
 export function isReportOnly(ruleId: string, message: string): boolean {
   return (
     REPORT_ONLY_RULES.has(ruleId) ||
     carriesUpgradeNote(ruleId, message) ||
+    (ruleId === 'no-restricted-syntax' && ELSE_AFTER_OTHER_JUMP.test(message)) ||
     (ruleId === 'nitpicker/no-comments' && LONG_DOC_COMMENT.test(message))
   );
 }

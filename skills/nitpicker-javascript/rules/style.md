@@ -11,7 +11,7 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   the value you got.
 - A condition that mixes `&&` and `||` over five or more checks names its groups first: a `const` or a small
   function (`structure/mixed-condition`, report-only).
-- `===` only. Early returns, no `else` after a branch that always leaves, no nested ternaries, exhaustive `switch`
+- `===` only. Early returns, no `else` after a branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries, exhaustive `switch`
   over unions, with no `default`.
 - A branch that handles a null or `undefined` value either leaves or is the whole story
   (`nitpicker/no-null-branch-fall-through`): `if (value == null) { out.append('null'); }` followed by
