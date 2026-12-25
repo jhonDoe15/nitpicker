@@ -1,0 +1,108 @@
+{
+  "issue": 6001,
+  "language": "typescript",
+  "gate": ["eslint-lint", "eslint-errors", "typescript-typecheck", "structure", "duplicates"],
+  "rules": ["failed-read-as-empty"],
+  "runner": "command",
+  "command": ["failed-read-as-empty", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports a read whose failure becomes an empty value where the function or a caller in another file then makes a second thing, replaces what is stored, or skips a removal and goes on. No wrong reports.",
+  "cases": [
+    {
+      "name": "dokploy-preview-comment",
+      "kind": "fix",
+      "repo": "https://github.com/Dokploy/dokploy",
+      "commit": "009a8705440ab60e0d8c6b748add077ff3524066",
+      "fixed": "6dd280eeab9cf7ef48098070a7fa934180efd02a",
+      "files": [
+        "packages/server/src/services/github.ts",
+        "packages/server/src/services/application.ts",
+        "packages/server/src/services/preview-deployment.ts"
+      ],
+      "at": [
+        {
+          "file": "packages/server/src/services/github.ts",
+          "lines": [126, 126]
+        }
+      ]
+    },
+    {
+      "name": "botpress-merged-state",
+      "kind": "sample",
+      "repo": "https://github.com/botpress/botpress",
+      "commit": "9d1a032844c7ea9e36612556b2013645f4d3aa6d",
+      "files": [
+        "integrations/github/src",
+        "integrations/sharepoint/src",
+        "integrations/shopify-admin/src",
+        "integrations/zoho/src"
+      ]
+    },
+    {
+      "name": "calcom-paypal-webhooks",
+      "kind": "sample",
+      "repo": "https://github.com/calcom/cal.com",
+      "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": ["packages/app-store/paypal/lib"]
+    },
+    {
+      "name": "vibesdk-gateways",
+      "kind": "sample",
+      "repo": "https://github.com/cloudflare/vibesdk",
+      "commit": "32c9e429cd2712ea5959a89f65ae434162b89229",
+      "files": ["worker/services/cloudflare"]
+    },
+    {
+      "name": "documenso-installation-id",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": [
+        "packages/lib/server-only/telemetry",
+        "packages/lib/server-only/site-settings",
+        "packages/lib/universal/id.ts"
+      ]
+    },
+    {
+      "name": "expo-push-registration",
+      "kind": "sample",
+      "repo": "https://github.com/expo/expo",
+      "commit": "01bd5f1a1a9c20803368dca50005d3f04d150e95",
+      "files": ["packages/expo-notifications/src"]
+    },
+    {
+      "name": "novu-translations",
+      "kind": "sample",
+      "repo": "https://github.com/novuhq/novu",
+      "commit": "e23950204388dda93cce071a9160dc2f2b5c86c7",
+      "files": ["apps/dashboard/src/hooks"]
+    },
+    {
+      "name": "vscode-pending-review",
+      "kind": "sample",
+      "repo": "https://github.com/microsoft/vscode-pull-request-github",
+      "commit": "0f80c742e1d1947f3a5b60776a170393e795eaf5",
+      "files": ["src/github"]
+    },
+    {
+      "name": "copilotkit-memory-and-seed",
+      "kind": "sample",
+      "repo": "https://github.com/CopilotKit/CopilotKit",
+      "commit": "371568556658d7884da0f4cb124585129ee37a92",
+      "files": ["showcase/integrations/mastra/src/mastra", "showcase/shell-dashboard/scripts"]
+    },
+    {
+      "name": "element-pickle-key",
+      "kind": "sample",
+      "repo": "https://github.com/element-hq/element-web",
+      "commit": "4825122f0b83e69806026d6ccdd9e27cc44fc8bc",
+      "files": ["apps/web/src/Lifecycle.ts"]
+    },
+    {
+      "name": "zero-voice-tools",
+      "kind": "sample",
+      "repo": "https://github.com/Mail-0/Zero",
+      "commit": "4b642dfd9890a1fdcb1b98a177fe74ca3142c445",
+      "files": ["scripts/register-elevenlabs-tools.ts"]
+    }
+  ]
+}

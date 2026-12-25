@@ -163,6 +163,7 @@ function productionGuardRules({
   readonly react: boolean;
   readonly security: Partial<SecurityFacts> | undefined;
 }): RuleEntries {
+  const clients = httpClientOptions({ react, security });
   return {
     'nitpicker/no-process-access-outside-composition-root': [
       'error',
@@ -192,7 +193,10 @@ function productionGuardRules({
     'nitpicker/time-unit-mismatch': 'error',
     'nitpicker/no-sync-node-api-in-async': 'error',
     'nitpicker/no-unsafe-path-join': 'error',
-    'nitpicker/timeout-abandons-operation': ['error', httpClientOptions({ react, security })],
+    'nitpicker/timeout-abandons-operation': [
+      'error',
+      { ...clients, fetch: clients.fetch === true },
+    ],
     ...productionGuardEntries,
     ...learnedRules(learned),
     ...securityRules({ react, security }),

@@ -519,6 +519,8 @@ pub struct Selection {
     names: Vec<&'static str>,
     rules: Vec<Rule>,
     typed: Vec<Rule>,
+    /// Whether a rule of the selection reports nothing without types, so that its files go to ESLint then.
+    needs_types: bool,
     view: bool,
 }
 
@@ -536,9 +538,11 @@ pub fn selected(only: Option<&[String]>) -> Selection {
             rules.push(*rule);
         }
     }
-    let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
+    let mut typed: Vec<Rule> = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
+    let needs_types = !typed.is_empty();
+    typed.extend(typed::TYPED_PARTS.iter().filter(|(part, _)| chosen.iter().any(|(name, _)| name == part)).map(|(_, rule)| *rule));
     let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("cypress/") || name.starts_with("playwright/") || name.starts_with("regexp/") || name.starts_with("vitest/") || name.starts_with("jest/") || name.starts_with("node-test/") || name.starts_with("mocha/") || name.starts_with("jsx-a11y/") || name.starts_with("eslint/") || react_x::RULES.contains(name) || react_web_api::RULES.contains(name) || react_hooks::RULES.contains(name) || name.starts_with("functional/") || name.starts_with("formatjs/"));
-    Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
+    Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, needs_types, view }
 }
 
 impl Selection {
@@ -661,7 +665,8 @@ fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Report
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
     lint_files_typed_by(files, rules, |typed_files| match types {
         Some(types) => typed::sessions::typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
-        None => without_types(typed_files, "the TypeScript 7 compiler did not open the project"),
+        None if rules.needs_types || crate::custom::typescript::needs_types() => without_types(typed_files, "the TypeScript 7 compiler did not open the project"),
+        None => Vec::new(),
     })
 }
 
