@@ -1,6 +1,7 @@
 //! The engine's own solver for `shared/logic`: do the conditions before a test already decide it?
 //!
-//! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
+//! It answers what the JavaScript checks ask their solver through `decide` and
+//! `counterexample`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
 mod bits;

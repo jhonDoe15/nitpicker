@@ -43,6 +43,7 @@ function engineThatAnswers(result: string): string {
 
 describe('integer-slip with the engine solver', () => {
   it('shows the inputs the engine found', () => {
+    vi.stubEnv('NITPICKER_SOLVER_ENGINE', 'on');
     vi.stubEnv('NITPICKER_ENGINE', engineThatAnswers('name:"bound:a" = 7, name:"bound:b" = -9'));
 
     expect(slipMessages('func after(a, b int32) bool { return a-b > 0 }')).toEqual([
@@ -51,6 +52,7 @@ describe('integer-slip with the engine solver', () => {
   });
 
   it('reports nothing when the engine proves that no input breaks the check', () => {
+    vi.stubEnv('NITPICKER_SOLVER_ENGINE', 'on');
     vi.stubEnv('NITPICKER_ENGINE', engineThatAnswers('none'));
 
     expect(slipMessages('func after(a, b int64) bool { return a-b > 0 }')).toEqual([]);

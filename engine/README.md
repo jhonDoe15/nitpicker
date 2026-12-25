@@ -1606,6 +1606,9 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
 JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
 table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+`explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
+does, proves there is none where Z3 finds none, and names the same unknowns. `parity/solver/models.mts` puts the
+values back into Z3.
 
 | Questions                                                                                       | Count  | Different |
 | ----------------------------------------------------------------------------------------------- | ------ | --------- |

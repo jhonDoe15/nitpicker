@@ -1,6 +1,6 @@
 use crate::solver::{counterexample, Counterexample};
 use crate::solver::questions::{options_of, term_of};
-use crate::solver::replay::corpus_files;
+use crate::solver::replay::{corpus_files, recorded_files};
 use crate::typescript::rules::logic_terms::Term;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -42,6 +42,7 @@ fn recorded_counterexamples_name_what_z3_names() {
     let mut models = std::env::var("NITPICKER_SOLVER_MODELS")
         .ok()
         .map(|path| std::fs::File::create(path).expect("models file opens"));
+    let recorded = recorded_files();
     for file in corpus_files() {
         let text = std::fs::read_to_string(&file).expect("corpus file reads");
         for (number, line) in text.lines().enumerate() {
@@ -53,6 +54,9 @@ fn recorded_counterexamples_name_what_z3_names() {
                 row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
             let found = counterexample(&conditions, &term_of(&row["query"]), options_of(&row));
             let expected = row["z3"].as_str().unwrap_or("none");
+            if recorded.contains(&file) && found == Counterexample::Unsettled {
+                differences.push(format!("{}:{} is a recorded question left unsettled", file.display(), number + 1));
+            }
             match compared(expected, &found) {
                 Ok(kind) => *tally.entry(kind).or_default() += 1,
                 Err(difference) => differences.push(format!("{}:{} {difference}", file.display(), number + 1)),

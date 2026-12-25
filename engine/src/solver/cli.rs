@@ -20,7 +20,8 @@ fn arguments(args: &[String]) -> (String, String) {
 }
 
 fn answer(row: &Value) -> String {
-    let conditions: Vec<Term> = row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
+    let conditions: Vec<Term> =
+        row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
     let (query, options) = (term_of(&row["query"]), options_of(row));
     if row["explain"] != Value::Bool(true) {
         return decide(&conditions, &query, options).name().to_string();
