@@ -3,9 +3,11 @@ mod calls;
 mod targets;
 mod uses;
 
+pub use calls::{callee_name, is_leaving_call, throwing_names};
+
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
-use calls::{branch_facts, throwing_names};
+use calls::branch_facts;
 use targets::{is_shared_key, null_target};
 use uses::{first_use, use_text, UseScan};
 

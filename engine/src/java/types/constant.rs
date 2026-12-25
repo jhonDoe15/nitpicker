@@ -182,7 +182,7 @@ fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> 
         (Double(a), Double(b)) => a.to_bits() == b.to_bits(),
         (a, b) => a == b,
     };
-    use std::cmp::Ordering::{Greater, Less};
+    use std::cmp::Ordering::Less;
     Some(Bool(match operator {
         "==" => equal,
         "!=" => !equal,

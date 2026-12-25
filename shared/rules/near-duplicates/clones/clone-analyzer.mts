@@ -1,11 +1,13 @@
+import { depthFirst } from '../../../traversal.mts';
 import { KEY_MODES, keyOf } from '../../../near-duplicates/tree/keys.mts';
 import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
-import type { NearFinding, NearPair } from '../near-types.mts';
+import type { NearFinding, NearPair, NearSide } from '../near-types.mts';
 
 const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 const PARAMETERIZABLE = 'parameterizable';
+const NAME_SEPARATOR = /\.|::/u;
 
 function isNormalizedByCloneAnalyzer(node: TreeNode): boolean {
   return (
@@ -30,6 +32,14 @@ function cloneTokensMinimum([here, other]: NearPair): number {
   return left === right ? CLONE_ANALYZER_MINIMUM.exactTokens : CLONE_ANALYZER_MINIMUM.tokens;
 }
 
+function nameLengths({ tree }: NearSide): string {
+  const body = present(tree.children.at(-1));
+  return [...depthFirst<TreeNode>(body, ({ children }) => children)]
+    .filter(({ kind }) => kind === 'name')
+    .map(({ text = '' }) => text.split(NAME_SEPARATOR).length)
+    .join(' ');
+}
+
 export function isLeftToCloneAnalyzer(finding: NearFinding, pair: NearPair): boolean {
   const minimum = cloneTokensMinimum(pair);
   return (
@@ -38,6 +48,7 @@ export function isLeftToCloneAnalyzer(finding: NearFinding, pair: NearPair): boo
     pair.every(
       ({ start, end, tokens }) =>
         end - start + 1 >= CLONE_ANALYZER_MINIMUM.lines && tokens >= minimum,
-    )
+    ) &&
+    nameLengths(pair[0]) === nameLengths(pair[1])
   );
 }

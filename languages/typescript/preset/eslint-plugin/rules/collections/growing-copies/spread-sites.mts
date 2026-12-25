@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../typed/node-views.mts';
 import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { calledMember, memberName, outerOf } from '../costly-forms/repeated-runs.mts';
@@ -12,7 +12,7 @@ export type Helped = { readonly kind: 'loopArray' | 'loopObject' };
 const REDUCERS = new Set(['reduce', 'reduceRight']);
 
 export function grownProperty(
-  sourceCode: SourceCode,
+  context: FileContext,
   spread: TSESTree.SpreadElement,
 ): string | undefined {
   const { argument, parent } = spread;
@@ -20,10 +20,10 @@ export function grownProperty(
     return undefined;
   }
   const site = assignedFrom(parent);
-  const name = sourceCode.getText(argument);
+  const name = context.sourceCode.getText(argument);
   return site !== undefined &&
-    sourceCode.getText(site.left) === name &&
-    growsEveryPass(sourceCode, { site, listeners: false })
+    context.sourceCode.getText(site.left) === name &&
+    growsEveryPass(context, { site, listeners: false })
     ? name
     : undefined;
 }
@@ -47,7 +47,7 @@ function usesOf(
 }
 
 function reducingCall(
-  sourceCode: SourceCode,
+  context: FileContext,
   use: TSESTree.Node,
 ): TSESTree.CallExpression | undefined {
   const call = use.parent;
@@ -56,15 +56,15 @@ function reducingCall(
   }
   const callee = calledMember(call);
   const reduces = callee !== undefined && REDUCERS.has(String(memberName(callee)));
-  return reduces && !isShortList(sourceCode, callee.object) ? call : undefined;
+  return reduces && !isShortList(context, callee.object) ? call : undefined;
 }
 
 export function namedReduceCall(
-  sourceCode: SourceCode,
+  context: FileContext,
   fn: FunctionNode,
 ): TSESTree.CallExpression | undefined {
-  return usesOf(sourceCode, fn)
-    .map((use) => reducingCall(sourceCode, use))
+  return usesOf(context.sourceCode, fn)
+    .map((use) => reducingCall(context, use))
     .find((call) => call !== undefined);
 }
 
@@ -115,7 +115,7 @@ function fedSite(
 }
 
 function growsThroughHelper(
-  sourceCode: SourceCode,
+  context: FileContext,
   use: TSESTree.Node,
   helper: { uses: ReadonlySet<TSESTree.Node>; at: number },
 ): boolean {
@@ -123,23 +123,23 @@ function growsThroughHelper(
   const site = call?.type === AST_NODE_TYPES.CallExpression ? assignedFrom(call) : undefined;
   return (
     site !== undefined &&
-    fedSite(sourceCode, site, helper) &&
-    growsEveryPass(sourceCode, { site, listeners: false })
+    fedSite(context.sourceCode, site, helper) &&
+    growsEveryPass(context, { site, listeners: false })
   );
 }
 
 export function helpedCopy(
-  sourceCode: SourceCode,
+  context: FileContext,
   spread: TSESTree.SpreadElement,
   { fn, name }: { fn: FunctionNode; name: TSESTree.Node },
 ): Helped | undefined {
   const container = spread.parent;
   const at = fn.params.findIndex((parameter) => parameter === name);
-  if (at === -1 || !returnedFrom(fn, container) || !addsEntry(sourceCode, container)) {
+  if (at === -1 || !returnedFrom(fn, container) || !addsEntry(context.sourceCode, container)) {
     return undefined;
   }
-  const uses = new Set<TSESTree.Node>(usesOf(sourceCode, fn));
-  const grows = [...uses].some((use) => growsThroughHelper(sourceCode, use, { uses, at }));
+  const uses = new Set<TSESTree.Node>(usesOf(context.sourceCode, fn));
+  const grows = [...uses].some((use) => growsThroughHelper(context, use, { uses, at }));
   const kind = container.type === AST_NODE_TYPES.ArrayExpression ? 'loopArray' : 'loopObject';
   return grows ? { kind } : undefined;
 }

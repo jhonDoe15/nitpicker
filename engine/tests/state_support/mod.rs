@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use serde_json::Value;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
