@@ -6,12 +6,12 @@ import {
   runStepsTogether,
   type EngineSteps,
 } from '../../../../shared/engine/module/engine-steps.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { once } from '../../../../shared/values/caching/memoized.mts';
 import { writeRulesets } from '../../adapters/tool-config/pmd-wrappers.mts';
 import { NITPICKER_RULESET } from '../../adapters/tool-config/layer-files.mts';
 import { PMD_LOG } from '../../adapters/reporting/sarif/processing/pmd-rule-crashes.mts';
-import { callUntyped, type JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { type JavaSpawn } from '../../adapters/typed/java-values.mts';
 import {
   customRulesSteps,
   type CustomRulesPlan,
@@ -23,6 +23,7 @@ import { writeGuardRulesets } from '../../builds/rulesets/pmd-rulesets.mts';
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
 import { EMPTY_SARIF } from '../results/empty-sarif.mts';
+import { pmdChoiceOf } from '../../adapters/tool-config/tool-config-choices.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { type SourceModule, compilerOf } from '../compile-sets/compiler-types.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
@@ -38,9 +39,9 @@ type PmdOptions = {
   readonly module: SourceModule & { readonly buildDirectory?: string };
   readonly classpaths: Pick<Classpaths, 'mainCompile' | 'mainRuntime' | 'testCompile'>;
   readonly configs: unknown;
-  readonly spring: unknown;
-  readonly springRules?: unknown;
-  readonly reactor?: unknown;
+  readonly spring: boolean;
+  readonly springRules?: string | undefined;
+  readonly reactor: boolean;
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 
@@ -102,23 +103,26 @@ function pmdRulesets(
   const springData =
     classpaths.mainCompile.length === 0 ||
     classpaths.mainCompile.some((entry) => SPRING_DATA_JAR.test(entry));
-  const written = callUntyped(writeRulesets, { ...context, springData });
-  const layers = fieldOf(written, 'layers');
-  const project = textsOf([fieldOf(layers, 'project')].filter((file) => file !== undefined));
+  const { mainRuleset, testsRuleset, layers } = writeRulesets({
+    ...context,
+    configs: { pmd: pmdChoiceOf(configs) },
+    springData,
+  });
+  const project = layers.project === undefined ? [] : [layers.project];
   return {
     project,
-    overlaid: textsOf(fieldOf(layers, 'overlaid')),
-    rulesets: textsOf([
-      fieldOf(layers, 'nitpicker') ?? NITPICKER_RULESET,
+    overlaid: layers.overlaid,
+    rulesets: [
+      layers.nitpicker ?? NITPICKER_RULESET,
       ...project,
-      fieldOf(written, 'testsRuleset'),
-      fieldOf(written, 'mainRuleset'),
+      testsRuleset,
+      mainRuleset,
       ...writeGuardRulesets({
         reportDir,
         testDirectories: lintedRoots(module, module.testSourceRoots, configs),
         compiler: guardCompiler(compilerOf(module.compiler)),
       }),
-    ]),
+    ],
   };
 }
 

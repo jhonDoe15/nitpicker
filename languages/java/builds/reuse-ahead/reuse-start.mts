@@ -90,7 +90,7 @@ function startFor(projectRoot: string, projects: readonly ReportProject[], parts
 }
 
 function plannedManifest(module: MavenModule): JavaManifest {
-  return { ...moduleSourceRoots(module), published: module['published'] === true };
+  return { ...moduleSourceRoots(module), published: module.published };
 }
 
 function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): ReportProject[] {
@@ -121,14 +121,14 @@ function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): Re
 
 function reviewRootsOf(module: MavenModule, kotlin: boolean): JavaManifest {
   const roots = moduleReviewRoots(module);
-  const own = module['kotlin'];
+  const own = module.kotlin;
   if (!kotlin || own === undefined) {
     return roots;
   }
   return {
     ...roots,
-    kotlinSourceRoots: relativeRoots(module, textsOf(fieldOf(own, 'sourceRoots'))),
-    kotlinTestSourceRoots: relativeRoots(module, textsOf(fieldOf(own, 'testSourceRoots'))),
+    kotlinSourceRoots: relativeRoots(module, own.sourceRoots),
+    kotlinTestSourceRoots: relativeRoots(module, own.testSourceRoots),
   };
 }
 
@@ -153,7 +153,7 @@ function mavenReviewProjects(
   return modules.map((module) =>
     moduleProjectOf(projectRoot, module.basedir, {
       reportDirectory,
-      manifest: { ...reviewRootsOf(module, kotlin), published: module['published'] },
+      manifest: { ...reviewRootsOf(module, kotlin), published: module.published },
     }),
   );
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ReactorModule } from '../maven-project.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 import { readReactor } from '../maven-project.mts';
 
 export function raw(artifactId: string, parent = ''): string {
@@ -24,7 +24,7 @@ export function inBuild(plugins: string): string {
 
 export function reactorKit(): {
   readonly reactor: (files: Readonly<Record<string, string>>) => string;
-  readonly soloModule: (inner: string) => ReactorModule;
+  readonly soloModule: (inner: string) => MavenModule;
   readonly removeReactors: () => void;
 } {
   const roots: string[] = [];
@@ -43,7 +43,7 @@ export function reactorKit(): {
     return root;
   }
 
-  function soloModule(inner: string): ReactorModule {
+  function soloModule(inner: string): MavenModule {
     const root = reactor({ 'pom.xml': raw('solo') });
     const [module] = readReactor(
       root,

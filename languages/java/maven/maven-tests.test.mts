@@ -1,3 +1,4 @@
+import { mavenModule } from './test-support/maven-module.mts';
 import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -144,6 +145,7 @@ describe('collectTestResults', () => {
     const reportDir = tree({});
 
     collectTestResults({
+      retriesPass: false,
       module: {
         basedir: '/m',
         testOutputDirectory: '/missing',
@@ -167,6 +169,7 @@ describe('collectTestResults', () => {
     const reports = tree({ 'TEST-shop.OrderTest.xml': suite('shop.OrderTest', cases) });
 
     const { failure } = collectTestResults({
+      retriesPass: false,
       module: {
         basedir: '/m',
         testOutputDirectory: '/missing',
@@ -191,6 +194,7 @@ describe('collectTestResults', () => {
     const failsafe = tree({ 'TEST-shop.OrderIT.xml': suite('shop.OrderIT', [['stores', 'gone']]) });
     const run = (failsafeReports: string) =>
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           testOutputDirectory: '/missing',
@@ -211,6 +215,7 @@ describe('collectTestResults', () => {
   it('reports whether any test ran', () => {
     const run = (files: Readonly<Record<string, string>>) =>
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           surefireReports: tree(files),
@@ -235,6 +240,7 @@ describe('collectTestResults', () => {
 
     expect(
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           testOutputDirectory: '/missing',
@@ -261,6 +267,7 @@ describe('collectTestResults', () => {
 
     expect(() => {
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           surefireReports: tree({
@@ -368,6 +375,7 @@ describe('runPit', () => {
       module,
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn,
@@ -381,19 +389,20 @@ describe('runPit', () => {
     const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
     const calls: string[][] = [];
     runPit({
-      module: {
+      module: mavenModule({
         basedir: root,
         buildDirectory: path.join(root, 'target'),
         outputDirectory: path.join(root, 'classes'),
         testOutputDirectory: path.join(root, 'test-classes'),
         sourceRoots: [],
         testJvmArgs: [],
-      },
+      }),
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
-      history: { snapshot: 'base', projectRoot: root },
+      history: { snapshot: 'base', baselineRoot: undefined, projectRoot: root },
       spawn: (_command: string, [argumentFile]: readonly string[]) => {
         calls.push(readFileSync(textOf(argumentFile).slice(1), 'utf8').split('\n'));
         return { status: 0, stdout: '', stderr: '' };
@@ -421,15 +430,16 @@ describe('runPit with test JVM arguments', () => {
     );
     const calls: string[][] = [];
     runPit({
-      module: {
+      module: mavenModule({
         basedir: root,
         outputDirectory: path.join(root, 'classes'),
         testOutputDirectory: path.join(root, 'test-classes'),
         sourceRoots: [],
         testJvmArgs: ['-Xmx1g'],
-      },
+      }),
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn: (_command: string, [argumentFile]: readonly string[]) => {

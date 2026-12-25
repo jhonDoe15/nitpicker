@@ -52,6 +52,7 @@ export type JavaPolicy = {
   readonly kotlinDetektConfig?: string | undefined;
   readonly neverReturns?: readonly string[] | undefined;
   readonly mutationOff?: true | undefined;
+  readonly changedFiles?: readonly string[] | undefined;
   readonly [field: string]: unknown;
 };
 
@@ -59,11 +60,18 @@ const POLICY_TEXTS = ['snapshot', 'preset', 'baselineRoot', 'policyRoot', 'logRo
 
 export type SourceReader = (file: string) => string | undefined;
 
+export type SpawnResult = Pick<SpawnSyncReturns<string>, 'status' | 'stdout' | 'stderr'> &
+  Partial<Pick<SpawnSyncReturns<string>, 'signal'>> & {
+    readonly error?: (Error & { readonly code?: string }) | undefined;
+  };
 export type JavaSpawn = (
   command: string,
   args: readonly string[],
-  options: SpawnSyncOptionsWithStringEncoding,
-) => SpawnSyncReturns<string>;
+  options: Omit<SpawnSyncOptionsWithStringEncoding, 'cwd' | 'input'> & {
+    readonly cwd?: string | undefined;
+    readonly input?: string | undefined;
+  },
+) => SpawnResult;
 
 export type JavaEnvironment = Readonly<Record<string, string | undefined>>;
 
