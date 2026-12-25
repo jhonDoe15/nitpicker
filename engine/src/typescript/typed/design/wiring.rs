@@ -1,5 +1,5 @@
 //! Whether a class or a module does more than hold what it calls and declare functions.
-use super::documented::effective_type;
+use super::documented::written_type;
 use super::syntax::*;
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
@@ -32,7 +32,7 @@ fn is_built(t: T, value: u32) -> bool {
 }
 
 pub fn generic_signature(t: T, node: u32, script: bool) -> Option<String> {
-    let written = |part: u32| effective_type(t, part, script).map(|kind| t.node_text(kind).split_whitespace().collect::<String>()).unwrap_or_default();
+    let written = |part: u32| written_type(t, part, script).map(|kind| t.node_text(kind).split_whitespace().collect::<String>()).unwrap_or_default();
     let mut parts: Vec<String> = declared_parameters(t, node).into_iter().map(written).collect();
     parts.push(written(node));
     let joined = parts.join(";");

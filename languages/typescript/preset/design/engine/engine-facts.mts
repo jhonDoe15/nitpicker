@@ -103,6 +103,10 @@ function factsOf<Kind extends string>(
   }));
 }
 
+function forbidsImplicitAny(options: object): boolean {
+  return (Reflect.get(options, 'noImplicitAny') ?? Reflect.get(options, 'strict')) === true;
+}
+
 export function engineDesignPart(request: Request): EnginePart<DesignFacts> | undefined {
   const { projectRoot, configPath, layout, frameworks } = request;
   if (path.dirname(path.resolve(configPath)) !== path.resolve(projectRoot)) {
@@ -128,6 +132,7 @@ export function engineDesignPart(request: Request): EnginePart<DesignFacts> | un
           pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
         ),
         published: published !== undefined,
+        implicitAny: !forbidsImplicitAny(inputs.options),
       },
       project: engineProjectConfig(inputs, request),
     },

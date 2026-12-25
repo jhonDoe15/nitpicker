@@ -77,26 +77,109 @@ const READ_ALIKE = {
   'literal and tuple types':
     "/** @param {'a' | 'b'} k @returns {[string, number]} */\nexport function f(k) { return [k, 1]; }",
   'callback type': '/** @param {(x: string) => void} cb */\nexport function f(cb) { cb("a"); }',
-};
-
-const READ_DIFFERENTLY = {
   'Object, which JavaScript reads as any':
     '/** @param {Object} o */\nexport function f(o) { return o; }',
-  'a nullable type': '/** @param {?string} s */\nexport function f(s) { return s; }',
+  'object, where implicit any is an error':
+    '/** @param {object} o */\nexport function f(o) { return o; }',
+  'nullable types':
+    '/** @param {?string} s @param {number?} n */\nexport function f(s, n) { return s ?? n; }',
   'an optional parameter': '/** @param {string} [s] */\nexport function f(s) { return s; }',
-  'a function type on a function':
-    '/** @type {(x: string) => number} */\nexport function f(x) { return x.length; }',
   'a function type on a variable':
     '/** @type {(x: string) => number} */\nexport const f = (x) => x.length;',
+  'a call signature on a variable':
+    '/** @type {{ (x: string): number }} */\nexport const f = function (x) { return x.length; };',
+  'a function type on a default export':
+    '/** @type {(x: string) => number} */\nexport default (x) => x.length;',
+  'a named function type on a variable':
+    '/** @type {MutationCallback} */\nexport const f = (records) => { records.at(0); };',
   'a template': '/** @template T @param {T} t @returns {T} */\nexport function f(t) { return t; }',
   'nested parameter properties':
     '/** @param {object} options @param {string} options.a */\nexport function f(options) { return options.a; }',
-  'a tag above a second declarator':
-    '/** @param {string} a @returns {string} */\nexport const g = 1, f = (a) => a;',
-  'a tag above two functions':
-    '/** @param {string} a @returns {string} */\nexport const f = (a) => a, g = (a) => a;',
-  'a type alias': '/** @typedef {{ a: string }} Shape */\nexport function f() { return 1; }',
+  'nested generic parameter properties':
+    '/** @param {object} options @param {Map<string, string>} options.a */\nexport function f(options) { return options.a; }',
+  'a type alias': [
+    "import { Cart } from './model.js';",
+    '/** @typedef {{ cart: Cart, name?: string }} Shape */',
+    '/** @param {Shape} shape */',
+    'export function f(shape) { return shape.cart.lines(); }',
+  ].join('\n'),
+  'parameter tags above a property that is no function':
+    'export const props = {\n  /** @param {object} event @param {string} [reason] */\n  onChange: String,\n};',
+  'fields that are only assigned': [
+    'export class K {',
+    '  constructor(name) { this.name = name; this.parts = []; /** @type {string} */ this.label; }',
+    '  /** @returns {string[]} */',
+    "  add() { this['extra'] = {}; this.parts.push('a'); return this.parts; }",
+    '}',
+  ].join('\n'),
 };
+
+const COMMENTS = 'declares types in documentation comments';
+const FIELDS = 'gives a class fields';
+
+const READ_DIFFERENTLY = {
+  'a function type on a function': [
+    COMMENTS,
+    '/** @type {(x: string) => number} */\nexport function f(x) { return x.length; }',
+  ],
+  'a tag above a second declarator': [
+    COMMENTS,
+    '/** @param {string} a @returns {string} */\nexport const g = 1, f = (a) => a;',
+  ],
+  'a tag above two functions': [
+    COMMENTS,
+    '/** @param {string} a @returns {string} */\nexport const f = (a) => a, g = (a) => a;',
+  ],
+  'a Closure function type': [
+    COMMENTS,
+    '/** @param {function(string): number} f */\nexport function g(f) { return f("a"); }',
+  ],
+  'an Object with type arguments': [
+    COMMENTS,
+    '/** @param {Object<string, number>} o */\nexport function f(o) { return o; }',
+  ],
+  'NaN as a type': [COMMENTS, '/** @param {NaN} n */\nexport function f(n) { return n; }'],
+  'a repeated parameter type': [
+    COMMENTS,
+    '/** @param {...string} s */\nexport function f(s) { return s; }',
+  ],
+  'a unique symbol': [
+    COMMENTS,
+    '/** @param {unique symbol} s */\nexport const f = (s) => s;',
+  ],
+  'text after a type': [
+    COMMENTS,
+    '/** @param {string @x} s */\nexport function f(s) { return s; }',
+  ],
+  'an optional function in options with a default': [
+    COMMENTS,
+    '/** @param {object} o @param {() => void} [o.done] */\nexport function f({ done } = {}) { done?.(); }',
+  ],
+  'an optional function in options of a callback': [
+    COMMENTS,
+    'export const all = [{}].map(/** @param {object} o @param {(() => void)} [o.done] */ ({ done }) => { done?.(); });',
+  ],
+  'a field set through another name for this': [
+    FIELDS,
+    'export class K { constructor() { const self = this; self.parts = []; } }',
+  ],
+  'a field named by a constant': [
+    FIELDS,
+    "const KEY = 'parts';\nexport class K { constructor() { this[KEY] = []; } }",
+  ],
+  'a field named by a symbol': [
+    FIELDS,
+    'export class K { constructor() { this[Symbol.iterator] = []; } }',
+  ],
+  'a member put on the prototype of a class': [
+    FIELDS,
+    'export class K {}\nK.prototype.parts = 1;',
+  ],
+  'a member put on the prototype of a parent': [
+    FIELDS,
+    "export function Base() {}\nBase['prototype'].parts = 1;\nexport class K extends Base {}",
+  ],
+} as const;
 
 describe.runIf(hasEngine)('scripts that declare types in documentation comments', () => {
   it.each(Object.entries(READ_ALIKE))('gives the Node facts on the engine for %s', (_, source) => {
@@ -108,13 +191,24 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
 
   it.each(Object.entries(READ_DIFFERENTLY))(
     'hands the design check back to Node for %s',
-    (_, source) => {
+    (_, [reason, source]) => {
       const root = projectWith(source);
 
-      expect(handedBack(root)).toMatch(
-        /^(?:.*\/)?case\.js declares types in documentation comments that the two compilers read differently$/u,
+      expect(String(handedBack(root)).split('/').at(-1)).toBe(
+        `case.js ${reason} that the two compilers read differently`,
       );
       expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
     },
   );
+
+  it('hands object back to Node where implicit any is allowed', () => {
+    const root = projectWith('/** @param {object} o */\nexport function f(o) { return o; }');
+    vi.stubEnv(SWITCH, 'required');
+
+    expect(
+      String(fieldOf(engineDesignAnswerOf(root, { noImplicitAny: false }), 'handedBack'))
+        .split('/')
+        .at(-1),
+    ).toBe(`case.js ${COMMENTS} that the two compilers read differently`);
+  });
 });

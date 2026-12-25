@@ -46,6 +46,9 @@ pub struct Input {
     pub path_prefixes: Vec<String>,
     /// Whether the project publishes anything, so export names are worth collecting.
     pub published: bool,
+    /// Whether the project lets a value be `any` without saying so (`noImplicitAny` is off).
+    #[serde(rename = "implicitAny")]
+    pub implicit_any: bool,
 }
 
 /// A node of some file of the program.
@@ -240,7 +243,7 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     let mut names = HashMap::new();
     for (name, _) in &input.files {
         let file = cx.file(name)?;
-        if documented::is_script(name) && !documented::reads_documented_types_alike(&cx.table(file)) {
+        if documented::is_script(name) && !documented::reads_documented_types_alike(&cx.table(file), input.implicit_any) {
             return Ok(handed_back(format!("{name} declares types in documentation comments that the two compilers read differently")));
         }
         if mixes_export_forms(&cx.table(file)) {
