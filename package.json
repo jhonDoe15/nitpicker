@@ -50,7 +50,6 @@
     "prepack": "node scripts/typescript/emit.mjs && node scripts/reference/gen-rules.mjs --data && node scripts/typescript/ship-compilers.mjs",
     "postpack": "node scripts/typescript/emit.mjs --clean && node scripts/typescript/ship-compilers.mjs --clean",
     "gen:overlap-probe": "node scripts/gen-overlap-probe.mts",
-    "measure:shard-weights": "node scripts/shard-weights/measure.mts",
     "process-log:summary": "node scripts/process-log/summarize-cli.mts",
     "release:changelog": "node scripts/release/changelog.mts",
     "proof": "node scripts/rule-proof/proof.mts",

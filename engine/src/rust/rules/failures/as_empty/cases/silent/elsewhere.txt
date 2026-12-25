@@ -1,0 +1,70 @@
+== files, the environment and text have rules of their own
+pub async fn theme(path: &Path, theme: &str) -> anyhow::Result<()> {
+    let text = tokio::fs::read_to_string(path).await.unwrap_or_default();
+    let mut settings: Settings = toml::from_str(&text).unwrap_or_default();
+    settings.theme = theme.to_string();
+    settings.port = std::env::var("PORT").ok().and_then(|port| port.parse().ok());
+    tokio::fs::write(path, toml::to_string(&settings)?).await?;
+    Ok(())
+}
+== the text of an error answer
+pub async fn send(client: &reqwest::Client, url: &str) -> anyhow::Result<()> {
+    let response = client.post(url).send().await?;
+    if !response.status().is_success() {
+        let reason = response.text().await.unwrap_or_default();
+        anyhow::bail!("refused: {reason}");
+    }
+    Ok(())
+}
+== the body of a request
+pub async fn store(request: Request, notes: &Notes) -> Result<(), Error> {
+    let mut draft: Note = request.json().await.unwrap_or_default();
+    draft.changed = true;
+    notes.save_note(&draft).await
+}
+== a value of a map in memory
+pub async fn count(state: &State, name: &str) -> Result<(), Error> {
+    let mut counts = state.counts.lock().await;
+    let seen = counts.get(name).copied().unwrap_or_default();
+    counts.insert(name.to_string(), seen + 1);
+    Ok(())
+}
+== a changing statement whose failure is dropped
+pub async fn forget(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let removed = sqlx::query("DELETE FROM sessions WHERE id = $1").bind(id).execute(pool).await.ok();
+    if removed.is_none() {
+        tracing::warn!("still there");
+    }
+    Ok(())
+}
+== a test
+#[cfg(test)]
+mod tests {
+    async fn clear(keys: &Keys) -> Result<(), Error> {
+        for key in keys.find_active(1).await.ok().unwrap_or_default() {
+            keys.revoke(key.id).await?;
+        }
+        Ok(())
+    }
+}
+== the only failure of the read is that nothing is there
+use crate::wallets::Wallets;
+pub async fn wallet_for(wallets: &Wallets, mint: &str) -> Result<Wallet, Error> {
+    match wallets.get_wallet(mint).await {
+        Ok(wallet) => Ok(wallet),
+        Err(_) => wallets.create_wallet(mint).await,
+    }
+}
+@@ src/wallets.rs
+pub struct Wallets { open: RwLock<HashMap<String, Wallet>> }
+impl Wallets {
+    pub async fn get_wallet(&self, mint: &str) -> Result<Wallet, Error> {
+        self.open.read().await.get(mint).cloned().ok_or(Error::UnknownWallet)
+    }
+    pub async fn create_wallet(&self, mint: &str) -> Result<Wallet, Error> {
+        Ok(self.open.write().await.entry(mint.to_owned()).or_default().clone())
+    }
+}
+@@ src/lib.rs
+mod a;
+mod wallets;

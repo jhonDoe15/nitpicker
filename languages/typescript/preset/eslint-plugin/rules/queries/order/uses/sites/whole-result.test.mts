@@ -22,6 +22,12 @@ typescriptRuleTester().run('no-unordered-query: fewer rows than asked for', rule
     rows('2', 'return 1 === rows.length ? rows[0].id : null;'),
     rows('0', 'return rows;'),
     drizzle(
+      `n = Math.min(n, 9); const rows = await ${JOBS}.limit(n + 1); if (rows.length > n) throw id; return rows;`,
+    ),
+    drizzle(
+      `for (;;) { const rows = await ${JOBS}.limit(n); if (rows.length < n) return rows; n *= 2; }`,
+    ),
+    drizzle(
       'const rows = await db.selectDistinct({ on: jobs.on }).from(jobs).limit(5); return rows.length < 5 ? rows : null;',
     ),
     `export async function f(pool) { return pool.query("select * from a limit 0"); }`,

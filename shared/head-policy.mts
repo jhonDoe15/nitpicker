@@ -8,7 +8,15 @@ export const HEAD_POLICY_ENV = 'NITPICKER_POLICY';
 const POLICY_PRESETS: readonly string[] = ['javascript'];
 
 type KeptKey =
-  'react' | 'i18n' | 'preset' | 'tools' | 'duplicates' | 'testConsole' | 'protocols' | 'history';
+  | 'react'
+  | 'i18n'
+  | 'preset'
+  | 'tools'
+  | 'duplicates'
+  | 'testConsole'
+  | 'protocols'
+  | 'history'
+  | 'rules';
 
 export type HeadPolicy = Required<
   Pick<NitpickerConfig, 'exclude' | 'layout' | 'exceptions' | 'thresholds'>
@@ -28,6 +36,7 @@ const KEPT_SETTINGS = [
   'testConsole',
   'protocols',
   'history',
+  'rules',
 ] as const;
 
 function keptSettings(config: NitpickerConfig): Readonly<Record<string, unknown>> {
