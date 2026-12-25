@@ -8,6 +8,7 @@ use super::shape::{arguments, preferred, stripped};
 use super::vars::{Named, named};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, children, parent};
+use crate::java::errorprone::protosetter::upper_underscore;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
@@ -35,18 +36,6 @@ fn is_nested_class(node: Node) -> bool {
         || (node.tag() == "class_body"
             && parent(node)
                 .is_some_and(|holder| matches!(holder.tag(), "object_creation_expression" | "enum_constant")))
-}
-
-/// LOWER_CAMEL to UPPER_UNDERSCORE the way Guava's `CaseFormat` does it.
-fn upper_underscore(name: &str) -> String {
-    let mut out = String::new();
-    for (at, character) in name.chars().enumerate() {
-        if at > 0 && character.is_ascii_uppercase() {
-            out.push('_');
-        }
-        out.push(character.to_ascii_uppercase());
-    }
-    out
 }
 
 fn constant_name(variable: &str) -> String {
@@ -115,13 +104,11 @@ fn in_static_initializer(context: &Context, node: Node) -> bool {
                 if let Some(target) = at
                     .child_by_field_name("left")
                     .filter(|target| target.kind() == "identifier")
+                    && let Some(Binding::Field(_, info, field)) = context.resolver.binding(target, context.text(target))
                 {
-                    if let Some(Binding::Field(_, info, field)) = context.resolver.binding(target, context.text(target))
-                    {
-                        let enumerated = info.flags & flag::ENUM != 0;
-                        if field.flags & flag::FINAL != 0 && (field.flags & flag::STATIC != 0 || enumerated) {
-                            return true;
-                        }
+                    let enumerated = info.flags & flag::ENUM != 0;
+                    if field.flags & flag::FINAL != 0 && (field.flags & flag::STATIC != 0 || enumerated) {
+                        return true;
                     }
                 }
             }
@@ -142,11 +129,11 @@ struct Scan<'c, 'a, 't> {
 
 impl<'t> Scan<'_, '_, 't> {
     fn visit(&mut self, node: Node<'t>) {
-        if node.tag() == "method_invocation" {
-            if let Some(fix) = self.try_fix(node) {
-                self.fix = std::mem::take(&mut self.fix).merged(fix);
-                self.first.get_or_insert(node);
-            }
+        if node.tag() == "method_invocation"
+            && let Some(fix) = self.try_fix(node)
+        {
+            self.fix = std::mem::take(&mut self.fix).merged(fix);
+            self.first.get_or_insert(node);
         }
         for child in children(node) {
             if !is_nested_class(child) {
@@ -255,12 +242,10 @@ impl<'t> Scan<'_, '_, 't> {
         let can_use_static = top_level || has_modifier(method, "static");
         let kind = declaration
             .child_by_field_name("type")
-            .map(|kind| context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| context.text(kind));
         let value = declarator
             .child_by_field_name("value")
-            .map(|value| context.text(value))
-            .unwrap_or_default();
+            .map_or_default(|value| context.text(value));
         let replacement = format!(
             "private {}final {kind} {name} = {value};",
             if can_use_static { "static " } else { "" }
@@ -339,8 +324,7 @@ impl<'t> Scan<'_, '_, 't> {
         };
         let written = declaration
             .child_by_field_name("type")
-            .map(|kind| context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| context.text(kind));
         let before = &context.file.text[init.start_byte()..regex.start_byte()];
         let renamed = rename_usages(context, program, declarator, variable, context.text(name));
         Fix::replace(kind.start_byte(), kind.end_byte(), written)

@@ -91,10 +91,8 @@ fn live_job(project: &JavaProject, class: &str, method: &str, settings: &Setting
         };
         if !switches::may_skip(&file, declared, body, settings) {
             let marks = switches::annotations(&file, node);
-            let timers = marks.iter().filter(|(name, _)| name == "Scheduled");
-            every = timers
-                .filter_map(|(_, mark)| timers::fires_every(project, settings, file.text_of(*mark)))
-                .next();
+            let mut timers = marks.iter().filter(|(name, _)| name == "Scheduled");
+            every = timers.find_map(|(_, mark)| timers::fires_every(project, settings, file.text_of(*mark)));
         }
     });
     every
@@ -138,7 +136,8 @@ struct Run<'t> {
 }
 
 fn nearest_class(call: Node) -> Option<Node> {
-    std::iter::successors(call.up(), |inner| inner.up()).find(|outer| outer.kind() == "class_declaration")
+    std::iter::successors(call.up(), super::super::engine::source::Up::up)
+        .find(|outer| outer.kind() == "class_declaration")
 }
 
 /// The calls of scheduled classes in the test's own methods that a timer may disturb.

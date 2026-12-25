@@ -17,7 +17,7 @@ const EXPECTED_EXCEPTION: &str = "org.junit.rules.ExpectedException";
 const THROWABLE: &str = "java.lang.Throwable";
 const MATCHER: &str = "org.hamcrest.Matcher";
 
-fn expression_of<'t>(statement: Node<'t>) -> Option<Node<'t>> {
+fn expression_of(statement: Node<'_>) -> Option<Node<'_>> {
     (statement.kind() == "expression_statement")
         .then(|| statement.named_child(0))
         .flatten()
@@ -94,10 +94,10 @@ fn plan_expectation(context: &Context, call: Node, plan: &mut Plan) {
                 plan.exception = first.map_or(Type::class(THROWABLE), |first| upper_bound(&first));
             } else if matches!(&kind, Type::Class(name, _) if descends(context, name, MATCHER)) {
                 let shown = context.resolver.index.arguments_as(&kind, MATCHER).unwrap_or_default();
-                if let [Type::Class(matched, _)] = shown.as_slice() {
-                    if descends(context, matched, THROWABLE) {
-                        plan.exception = shown[0].clone();
-                    }
+                if let [Type::Class(matched, _)] = shown.as_slice()
+                    && descends(context, matched, THROWABLE)
+                {
+                    plan.exception = shown[0].clone();
                 }
                 plan.imports = true;
                 plan.asserts.push(format!("assertThat(thrown, {source});"));

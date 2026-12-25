@@ -88,7 +88,7 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     ]
 }
 
-const VALIDATE: &str = r#"
+const VALIDATE: &str = r"
 const Ajv = require('ajv');
 const fs = require('node:fs');
 const [schema, ...files] = process.argv.slice(1);
@@ -101,7 +101,7 @@ for (const file of files) {
   }
 }
 process.exit(failed === 0 ? 0 : 1);
-"#;
+";
 
 #[test]
 fn each_findings_report_holds_to_the_schema() {

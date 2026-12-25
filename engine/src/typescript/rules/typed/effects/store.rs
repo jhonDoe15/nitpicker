@@ -8,8 +8,7 @@ impl Types {
         self.stores
             .remove(&TypeId::of::<T>())
             .and_then(|stored| stored.downcast::<T>().ok())
-            .map(|stored| *stored)
-            .unwrap_or_default()
+            .map_or_default(|stored| *stored)
     }
 
     pub fn put_store<T: 'static>(&mut self, value: T) {

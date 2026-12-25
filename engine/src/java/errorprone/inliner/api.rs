@@ -144,8 +144,7 @@ pub fn message(context: &Context, class: &str, method: &Method) -> Result<String
         .iter()
         .any(|name| name == "java.lang.Deprecated");
     let note = unvalidated(context, class, method)?
-        .map(|reason| format!(" NOTE: this is an unvalidated inlining! Reasoning: {reason}"))
-        .unwrap_or_default();
+        .map_or_default(|reason| format!(" NOTE: this is an unvalidated inlining! Reasoning: {reason}"));
     let shown = without_package(class, &package);
     Ok(format!(
         "Migrate (via inlining) away from {}`{shown}.{}()`.{note}",

@@ -80,9 +80,7 @@ impl<'p> Project<'p> {
     pub fn followed(&self, containing: &Path, source: &str) -> Option<Vec<usize>> {
         let found = Modules::shared().followed(source, containing)?;
         let relative = found.strip_prefix(self.request.project).ok();
-        let relative = relative
-            .map(|path| path.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_default();
+        let relative = relative.map_or_default(|path| path.to_string_lossy().replace('\\', "/"));
         let listed = std::iter::once(relative.clone()).chain(implementations(&relative));
         Some(listed.filter_map(|path| self.at.get(path.as_str()).copied()).collect())
     }

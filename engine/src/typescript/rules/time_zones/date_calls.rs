@@ -9,13 +9,14 @@ use super::{Env, Problem};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use crate::typescript::strings::is_space;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const TIME_ZONE: &str = "timeZone";
 
 pub fn key_text(key: Node) -> String {
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned()).unwrap_or_default();
+        return key.name().map_or_default(Cow::into_owned);
     }
     string_literal(Some(key)).unwrap_or_else(|| "\0".to_string())
 }
@@ -126,12 +127,7 @@ fn js_trim(text: &str) -> &str {
 fn cooked_last(template: Node) -> String {
     let quasis = template.nodes("quasis");
     match quasis.last().map(|quasi| quasi.get("value")) {
-        Some(Value::Node(index)) => template
-            .view
-            .at(index)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        Some(Value::Node(index)) => template.view.at(index).text("cooked").map_or_default(Cow::into_owned),
         _ => String::new(),
     }
 }

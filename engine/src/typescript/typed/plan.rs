@@ -198,17 +198,17 @@ pub fn plan_of(path: &str, text: &str) -> FilePlan {
                             steps: Vec::new(),
                             name,
                             class,
-                        })
+                        });
                     };
                     for property in &pattern.properties {
                         if let Some(name) = assigned::written_name(&property.key) {
                             pick(name);
                         }
                     }
-                    if let Some(rest) = &pattern.rest {
-                        if let BindingPattern::BindingIdentifier(name) = &rest.argument {
-                            pick(name.name.to_string());
-                        }
+                    if let Some(rest) = &pattern.rest
+                        && let BindingPattern::BindingIdentifier(name) = &rest.argument
+                    {
+                        pick(name.name.to_string());
                     }
                 }
                 AstKind::ObjectAssignmentTarget(pattern) => {

@@ -12,6 +12,15 @@ fn same_paths(left: &Value, right: &Value) -> bool {
 }
 
 impl<'a> Value<'a> {
+    /// Whether the value has no known source: not a request, and not what the server stored.
+    pub fn is_unsourced(&self) -> bool {
+        self.origins.is_empty() && !self.stored
+    }
+
+    pub fn is_only_stored(&self) -> bool {
+        self.stored && self.reaching().is_empty()
+    }
+
     pub fn is_empty_default(&self) -> bool {
         let empty = match &self.shape {
             Shape::Plain => true,
@@ -47,15 +56,15 @@ impl<'a> Value<'a> {
                 Value::object(merged)
             }
             (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().or_element((**right).clone())),
-            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
-            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
+            (Shape::Plain, _) if self.is_unsourced() => other,
+            (_, Shape::Plain) if other.is_unsourced() => self,
             (Shape::Literal(_), Shape::Literal(_)) => self,
             _ => self.with(&other),
         }
     }
 
     pub fn either(self, other: Value<'a>) -> Value<'a> {
-        let server = |value: &Value<'a>| value.stored && value.reaching().is_empty();
+        let server = |value: &Value<'a>| value.is_only_stored();
         let constant = |value: &Value<'a>| matches!(value.shape, Shape::Literal(_)) && value.reaching().is_empty();
         match (&self.shape, &other.shape) {
             _ if constant(&self) && server(&other) => other,
@@ -81,10 +90,10 @@ impl<'a> Value<'a> {
                 Value::object(merged)
             }
             (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().either((**right).clone())),
-            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
+            (Shape::Plain, _) if self.is_unsourced() => other,
             (Shape::Literal(_), _) if !matches!(other.shape, Shape::Plain) => other,
             (_, Shape::Literal(_)) => self,
-            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
+            (_, Shape::Plain) if other.is_unsourced() => self,
             _ if self.reaching() == other.reaching() => self,
             _ => self.with(&other),
         }

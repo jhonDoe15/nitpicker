@@ -3,6 +3,7 @@
 use crate::typescript::rules::contracts::prisma::schemas_for;
 use crate::typescript::rules::io_loops::batch::orm::prisma::{PrismaField, PrismaSchema, parse_schema};
 use crate::typescript::rules::support::declared::Answers;
+use crate::wording::capitalized;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
@@ -23,21 +24,13 @@ fn schema_of<'p>(schemas: &'p [Arc<PrismaSchema>], model: &str) -> Option<&'p Pr
         .find(|schema| schema.models.contains_key(model))
 }
 
-fn model_name(delegate: &str) -> String {
-    let mut letters = delegate.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
-}
-
 /// `listedAt`: the relation field that `path` leads to, and the model that has it.
 fn listed_at<'p>(
     schemas: &'p [Arc<PrismaSchema>],
     delegate: &str,
     path: &[String],
 ) -> Option<(String, &'p PrismaField)> {
-    let mut parent = model_name(delegate);
+    let mut parent = capitalized(delegate);
     let (last, before) = path.split_last()?;
     let field = |model: &str, name: &String| schema_of(schemas, model)?.models.get(model)?.get(name);
     for name in before {

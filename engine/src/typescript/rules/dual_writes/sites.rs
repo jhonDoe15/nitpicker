@@ -15,7 +15,7 @@ pub struct Site<'v> {
     pub effects: Rc<Effects>,
 }
 
-pub fn sites_with<'s, 'v>(sites: &'s [Site<'v>], tag: &str, excluded: &[&str]) -> Vec<Site<'v>> {
+pub fn sites_with<'v>(sites: &[Site<'v>], tag: &str, excluded: &[&str]) -> Vec<Site<'v>> {
     sites
         .iter()
         .filter(|site| has(&site.effects, tag) && !excluded.iter().any(|other| has(&site.effects, other)))
@@ -97,7 +97,7 @@ fn runs_in_callback(scope: &HeldScope) -> bool {
         .any(|argument| is_function(argument) && argument.node("body") == Some(scope.root))
 }
 
-impl<'a, 'v> Check<'a, 'v> {
+impl<'v> Check<'_, 'v> {
     /// `writeInOpenTransaction`: the first write that goes through the transaction the publish runs inside.
     pub fn write_in_open_transaction<'s>(
         &mut self,

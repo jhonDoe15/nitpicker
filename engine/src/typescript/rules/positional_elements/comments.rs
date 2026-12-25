@@ -32,7 +32,7 @@ impl<'a> Comments<'a> {
         if let Some(line) = crate::typescript::hashbang(text) {
             spans.push((line.start as u32, line.end as u32, &text[line.start + 2..line.end]));
         }
-        for comment in file.program.comments.iter() {
+        for comment in &file.program.comments {
             let value = comment.content_span();
             spans.push((
                 comment.span.start,

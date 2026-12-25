@@ -81,10 +81,7 @@ impl Source {
     }
 
     pub fn parameters(&self, method: Node) -> Vec<Option<&str>> {
-        let list = method
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let list = method.child_by_field_name("parameters").map_or_default(named_children);
         let taken = list
             .into_iter()
             .filter(|part| part.kind().ends_with("parameter") && part.kind() != "receiver_parameter");

@@ -39,18 +39,15 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
             return None;
         }
         if point == OPEN && classes && !escaped {
-            match class_end(text, at) {
-                Some(end) => {
-                    out.push(OPEN);
-                    out.extend(table.compose(&text[at + 1..end]));
-                    out.push(CLOSE);
-                    at = end + 1;
-                }
-                None => {
-                    classes = false;
-                    out.push(OPEN);
-                    at += 1;
-                }
+            if let Some(end) = class_end(text, at) {
+                out.push(OPEN);
+                out.extend(table.compose(&text[at + 1..end]));
+                out.push(CLOSE);
+                at = end + 1;
+            } else {
+                classes = false;
+                out.push(OPEN);
+                at += 1;
             }
             continue;
         }

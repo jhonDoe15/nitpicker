@@ -3,6 +3,7 @@ use super::forms::{SCHEMA_LIBRARIES, SchemaLibrary};
 use crate::typescript::rules::boundaries::schema_receivers::Receivers;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::{is_from_packages, of_definition};
+use std::borrow::Cow;
 
 pub struct Binding {
     pub library: &'static SchemaLibrary,
@@ -23,7 +24,7 @@ pub fn property_name(member: Node) -> Option<String> {
         .node("property")
         .filter(|property| property.is("Identifier"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_namespace_binding(binding: &Binding) -> bool {

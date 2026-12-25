@@ -226,7 +226,7 @@ impl Scanner<'_> {
                 let found = PUNCTUATION
                     .iter()
                     .find(|written| rest.starts_with(**written))
-                    .map_or_else(|| character.to_string(), |written| written.to_string());
+                    .map_or_else(|| character.to_string(), ToString::to_string);
                 if !"=<>!+*/%&|^~?.;@#`".contains(character) {
                     self.broken = true;
                 }

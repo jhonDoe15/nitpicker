@@ -2,6 +2,7 @@
 //! negations out of `&&`/`||` chains, repeat, and list the parts that changed with their printed simpler form.
 use super::factoring::factor_negations;
 use super::statements::{STATEMENT_REWRITES, rewrite_block, same_range};
+use crate::typescript::rules::logic_terms::normalize::child_context;
 use crate::typescript::rules::logic_terms::print::print;
 use crate::typescript::rules::logic_terms::rewrites::{
     boolean_ternary, double_negation, flipped, negated_boolean_literal, negated_ternary,
@@ -54,16 +55,6 @@ fn expression_rewrite(node: &Term, boolean_context: bool) -> Option<(&'static st
     }
     let negated = negated_ternary(node).filter(|_| branches.iter().all(|branch| branch.kind != "conditional"));
     negated.map(|result| ("negated-condition", result))
-}
-
-fn child_context(node: &Term, index: usize, boolean_context: bool) -> bool {
-    match node.kind {
-        "if" => index == 0,
-        "unary" => node.value() == Some("!"),
-        "logical" => node.value() != Some("??") && boolean_context,
-        "conditional" => index == 0 || boolean_context,
-        _ => false,
-    }
 }
 
 fn rewrite_once(node: Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {

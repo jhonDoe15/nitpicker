@@ -45,7 +45,7 @@ fn of_expression<'b>(expression: &'b Expression<'b>) -> Option<Called<'b>> {
     }
 }
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     fn receive(&mut self, params: &'b FormalParameters<'b>, given: &[Val]) -> Evaluated {
         for (at, parameter) in params.items.iter().enumerate() {
             let missing = Val::of(State::Undefined);

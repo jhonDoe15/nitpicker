@@ -50,7 +50,7 @@ pub fn default_package(context: &Context, root: Node) {
     let first = top
         .iter()
         .find(|part| !part.kind().ends_with("comment"))
-        .map_or(root.end_byte(), |part| part.start_byte());
+        .map_or(root.end_byte(), Node::start_byte);
     context.report_always_fixed(
         "DefaultPackage",
         first,
@@ -205,18 +205,18 @@ fn scan_resources(context: &Context, node: Node) {
 }
 
 pub fn closing_standard_output_streams(context: &Context, node: Node) {
-    if node.tag() == "try_with_resources_statement" {
-        if let Some(resources) = node.child_by_field_name("resources") {
-            for part in children(resources) {
-                scan_resources(context, part);
-            }
+    if node.tag() == "try_with_resources_statement"
+        && let Some(resources) = node.child_by_field_name("resources")
+    {
+        for part in children(resources) {
+            scan_resources(context, part);
         }
     }
 }
 
 const ASSISTED_INJECT: &str = "com.google.inject.assistedinject.AssistedInject";
 
-fn constructors<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn constructors(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = class.child_by_field_name("body") else {
         return Vec::new();
     };

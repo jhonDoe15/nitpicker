@@ -4,9 +4,8 @@ use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{name_position, position, token};
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::nodes::sitter::code_children;
-use crate::engine::source::ancestor;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::errorprone::equals_methods::only_returned;
 use crate::java::errorprone::parts::name_text;
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::expr::Call;
@@ -56,16 +55,12 @@ fn well_known_argument(context: &Context, creation: Node) -> bool {
 }
 
 fn is_singleton(context: &Context, class: Node) -> bool {
-    modifiers(class)
-        .map(children)
-        .unwrap_or_default()
-        .into_iter()
-        .any(|part| {
-            matches!(part.kind(), "marker_annotation" | "annotation")
-                && part
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name).rsplit('.').next() == Some("Singleton"))
-        })
+    modifiers(class).map_or_default(children).into_iter().any(|part| {
+        matches!(part.kind(), "marker_annotation" | "annotation")
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name).rsplit('.').next() == Some("Singleton"))
+    })
 }
 
 pub fn thread_local_usage(context: &Context, node: Node) {
@@ -161,7 +156,11 @@ const CONDITION: &str = "java.util.concurrent.locks.Condition";
 const UNINTERRUPTIBLES: &str = "com.google.common.util.concurrent.Uninterruptibles";
 
 fn parameter_names(call: &Call) -> Vec<String> {
-    call.method.parameters.iter().map(|kind| kind.name()).collect()
+    call.method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect()
 }
 
 fn uninterruptible_await(call: &Call, owner: &str) -> bool {
@@ -232,17 +231,16 @@ pub fn wait_not_in_loop(context: &Context, node: Node) {
         call.method.name, call.method.shown
     );
     let mut fixes = Vec::new();
-    if !waits_with_timeout(context, &call, &owner) {
-        if let Some(conditional) =
+    if !waits_with_timeout(context, &call, &owner)
+        && let Some(conditional) =
             ancestor(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none())
-        {
-            let source = context.text(conditional);
-            fixes.push(Fix::replace(
-                conditional.start_byte(),
-                conditional.end_byte(),
-                source.replacen("if", "while", 1),
-            ));
-        }
+    {
+        let source = context.text(conditional);
+        fixes.push(Fix::replace(
+            conditional.start_byte(),
+            conditional.end_byte(),
+            source.replacen("if", "while", 1),
+        ));
     }
     context.report_fixed("WaitNotInLoop", node, position(node), &message, &fixes);
 }
@@ -289,16 +287,7 @@ fn is_constant(context: &Context, expression: Node) -> bool {
 }
 
 fn returns_constant(context: &Context, method: Node) -> bool {
-    let Some(body) = method.child_by_field_name("body") else {
-        return false;
-    };
-    let all = code_children(body);
-    let [only] = all.as_slice() else { return false };
-    only.kind() == "return_statement"
-        && named_children(*only)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-            .is_some_and(|value| is_constant(context, value))
+    only_returned(method).is_some_and(|value| is_constant(context, value))
 }
 
 fn is_test_class(context: &Context, class: Node) -> bool {
@@ -325,7 +314,7 @@ pub fn input_stream_slow_multibyte_read(context: &Context, node: Node) {
     } else {
         token(node, "class_body")
     };
-    let single = body.map(children).unwrap_or_default().into_iter().find(|member| {
+    let single = body.map_or_default(children).into_iter().find(|member| {
         member.kind() == "method_declaration"
             && member
                 .child_by_field_name("name")

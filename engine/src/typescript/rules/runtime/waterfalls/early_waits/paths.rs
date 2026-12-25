@@ -2,6 +2,7 @@
 //! mention a path or touch the object that owns it.
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// `memberPath`: `a.b.c` or `this.b` for a chain of non-computed named members over a name or `this`.
 pub fn member_path(node: Node) -> Option<String> {
@@ -9,18 +10,20 @@ pub fn member_path(node: Node) -> Option<String> {
     let mut current = node;
     loop {
         if current.is("ThisExpression") {
-            names.insert(0, "this".to_string());
+            names.push("this".to_string());
+            names.reverse();
             return Some(names.join("."));
         }
         if current.is("Identifier") {
-            names.insert(0, current.name()?.into_owned());
+            names.push(current.name()?.into_owned());
+            names.reverse();
             return Some(names.join("."));
         }
         let property = current.node("property").filter(|property| property.is("Identifier"));
         if !current.is("MemberExpression") || current.flag("computed") {
             return None;
         }
-        names.insert(0, property?.name()?.into_owned());
+        names.push(property?.name()?.into_owned());
         current = current.node("object")?;
     }
 }
@@ -62,8 +65,7 @@ pub fn touches_owner(statement: Node, handle: Node) -> bool {
     let property = handle
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     without_nested(statement, &[]).into_iter().any(|node| {
         matches!(node.kind(), "ThisExpression" | "Identifier" | "MemberExpression")
             && member_path(node) == owner

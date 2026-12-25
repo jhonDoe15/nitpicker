@@ -21,7 +21,7 @@ impl<'a> Finder<'_, 'a> {
         let Some(member) = call.callee.as_member_expression() else {
             return;
         };
-        let Some(method) = member.static_property_name().and_then(|name| name.as_str()) else {
+        let Some(method) = member.static_property_name().and_then(oxc_str::JSStr::as_str) else {
             return;
         };
         let mut chain = Vec::new();
@@ -107,7 +107,7 @@ fn route_path(object: &Expression) -> Option<String> {
     };
     let member = call.callee.as_member_expression()?;
     match (
-        member.static_property_name().and_then(|name| name.as_str()),
+        member.static_property_name().and_then(oxc_str::JSStr::as_str),
         call.arguments.first(),
     ) {
         (Some("route"), Some(Argument::StringLiteral(path))) => path.value.as_str().map(String::from),
@@ -122,7 +122,7 @@ pub(super) fn inputs_of<'a>(object: &'a Expression<'a>) -> Vec<&'a Expression<'a
         let Some(member) = call.callee.as_member_expression() else {
             break;
         };
-        let named = member.static_property_name().and_then(|name| name.as_str());
+        let named = member.static_property_name().and_then(oxc_str::JSStr::as_str);
         if matches!(named, Some("input" | "schema" | "inputSchema")) {
             found.extend(call.arguments.first().and_then(Argument::as_expression));
         }

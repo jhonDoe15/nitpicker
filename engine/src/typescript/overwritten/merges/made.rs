@@ -173,7 +173,7 @@ impl<'a, 'b> Sought<'a, 'b> {
                         return false;
                     };
                     let mut arguments = call.arguments.iter().filter_map(Argument::as_expression);
-                    match member.static_property_name().and_then(|name| name.as_str()) {
+                    match member.static_property_name().and_then(oxc_str::JSStr::as_str) {
                         Some("hasOwnProperty") => holds(member.object()) && arguments.next().is_some_and(named),
                         Some("hasOwn") => arguments.next().is_some_and(holds) && arguments.next().is_some_and(named),
                         _ => false,

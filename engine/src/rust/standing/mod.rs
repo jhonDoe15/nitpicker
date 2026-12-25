@@ -22,10 +22,10 @@ pub fn read(file: &SourceFile, display: &str) -> Read {
     let mut units = super::units::placed_units(file, display, Some(&reader));
     let mut converting = HashMap::new();
     crate::engine::source::walk(file.tree.root_node(), |node| {
-        if node.kind() == "function_item" {
-            if let Some(found) = conversions::conversion(&reader, node) {
-                converting.insert(node.start_position().row as u32 + 1, found);
-            }
+        if node.kind() == "function_item"
+            && let Some(found) = conversions::conversion(&reader, node)
+        {
+            converting.insert(node.start_position().row as u32 + 1, found);
         }
     });
     for unit in &mut units {

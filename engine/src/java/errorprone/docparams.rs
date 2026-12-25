@@ -39,8 +39,7 @@ fn is_type_parameter(documented: &Documented, tag: &Tree) -> bool {
 fn name_of(documented: &Documented, tag: &Tree) -> String {
     tag.children
         .first()
-        .map(|name| documented.comment.text[name.pos..name.end].iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|name| documented.comment.text[name.pos..name.end].iter().collect())
 }
 
 fn replace(documented: &Documented, from: usize, to: usize, text: &str) -> Fix {
@@ -102,15 +101,12 @@ pub(super) fn invalid_param(documented: &Documented, declaration: Node) {
             .collect();
         let identifier = &tag.children[0];
         let message = format!("Parameter name `{name}` is unknown.");
-        match best_match(&name, &undocumented) {
-            Some(found) => {
-                let fix = replace(documented, identifier.pos, identifier.end, found);
-                documented.report_fixed(CHECK, tag.pos, &format!("{message} Did you mean {found}?"), &[fix]);
-            }
-            None => {
-                let fix = replace(documented, tag.pos, tag.end, "");
-                documented.report_fixed(CHECK, tag.pos, &message, &[fix]);
-            }
+        if let Some(found) = best_match(&name, &undocumented) {
+            let fix = replace(documented, identifier.pos, identifier.end, found);
+            documented.report_fixed(CHECK, tag.pos, &format!("{message} Did you mean {found}?"), &[fix]);
+        } else {
+            let fix = replace(documented, tag.pos, tag.end, "");
+            documented.report_fixed(CHECK, tag.pos, &message, &[fix]);
         }
     }
     close_literals(documented, &parameters);

@@ -1,11 +1,13 @@
 //! The parts of `repeated-runs.mts` the costly-form rules use beyond `repeated_runs`: how a name is used as a
 //! receiver, the role of the code a node sits in, and the shape of a one-expression callback.
 use crate::typescript::rules::repeated_runs::{
-    Role as Called, callback_role, called_member, is_function, member_name, outer_of, some_node, unwrapped,
+    Role as Called, callback_role, called_member, is_function, member_name, outer_of, unwrapped,
 };
+use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 const SIGNATURES: &[&str] = &[
     "TSFunctionType",
@@ -65,7 +67,7 @@ fn repeats_child(node: Node, child: Node) -> bool {
 
 fn function_name(function: Node) -> Option<String> {
     if let Some(id) = function.node("id") {
-        return id.name().map(|name| name.into_owned());
+        return id.name().map(Cow::into_owned);
     }
     let declarator = outer_of(function)
         .parent()
@@ -74,12 +76,12 @@ fn function_name(function: Node) -> Option<String> {
         .node("id")
         .filter(|id| id.is("Identifier"))
         .and_then(|id| id.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_recursive(function: Node) -> bool {
     match (function_name(function), function.node("body")) {
-        (Some(name), Some(body)) => references_name(body, &name),
+        (Some(name), Some(body)) => reads_name(body, &name),
         _ => false,
     }
 }
@@ -132,13 +134,6 @@ pub fn repeated_role(node: Node, boundary: Node, recursion: bool) -> Option<Role
     role_of(chain[index], chain[index - 1], recursion)
 }
 
-/// `referencesName`.
-pub fn references_name(node: Node, name: &str) -> bool {
-    some_node(node, &mut |child| {
-        child.is("Identifier") && child.name().as_deref() == Some(name)
-    })
-}
-
 fn is_callback(node: Option<Node>) -> Option<Node> {
     node.filter(|node| node.is("ArrowFunctionExpression") || node.is("FunctionExpression"))
 }
@@ -166,7 +161,7 @@ pub fn single_parameter(function: Option<Node>) -> Option<String> {
         .copied()
         .flatten()
         .filter(|parameter| parameter.is("Identifier"))?;
-    first.name().map(|name| name.into_owned())
+    first.name().map(Cow::into_owned)
 }
 
 /// `equalitySides`.

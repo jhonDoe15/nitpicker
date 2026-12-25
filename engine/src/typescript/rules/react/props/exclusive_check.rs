@@ -3,6 +3,7 @@ use super::components::components;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const RULE: &str = "no-runtime-exclusive-props-check";
 
@@ -25,7 +26,7 @@ fn static_key(owner: Node) -> Option<String> {
     }
     let text = key.get("value");
     matches!(text, Value::Text(..))
-        .then(|| key.view.text(text).map(|text| text.into_owned()))
+        .then(|| key.view.text(text).map(Cow::into_owned))
         .flatten()
 }
 
@@ -128,7 +129,7 @@ fn logical_operands(test: Node) -> Vec<Node> {
             operands.push(node);
         }
     }
-    operands.sort_by_key(|node| node.start());
+    operands.sort_by_key(Node::start);
     operands
 }
 

@@ -28,9 +28,7 @@ pub fn is_callback_of(function: Node) -> bool {
     let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
         return false;
     };
-    call.list("arguments")
-        .iter()
-        .any(|argument| *argument == Some(function))
+    call.list("arguments").contains(&Some(function))
         && call.node("callee").is_some_and(|callee| {
             callee.is("MemberExpression")
                 && member_name(callee).is_some_and(|name| SYNCHRONOUS_CALLBACK_METHODS.contains(&name.as_str()))

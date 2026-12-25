@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::loaded_module;
 use crate::typescript::rules::writes::syntax::string_value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 fn statements(program: Node) -> Vec<Node> {
@@ -18,7 +19,7 @@ fn statements(program: Node) -> Vec<Node> {
 
 fn pattern_locals(pattern: Node) -> Vec<String> {
     if pattern.is("Identifier") {
-        return pattern.name().map(|name| vec![name.into_owned()]).unwrap_or_default();
+        return pattern.name().map_or_default(|name| vec![name.into_owned()]);
     }
     if !pattern.is("ObjectPattern") {
         return Vec::new();
@@ -32,7 +33,7 @@ fn pattern_locals(pattern: Node) -> Vec<String> {
                 .node("value")
                 .filter(|value| value.is("Identifier"))
                 .and_then(|value| value.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .collect()
 }
@@ -42,8 +43,7 @@ fn statement_bindings(statement: Node) -> Vec<(String, String)> {
         let source = statement
             .node("source")
             .and_then(|source| source.text("value"))
-            .map(|text| text.into_owned())
-            .unwrap_or_default();
+            .map_or_default(Cow::into_owned);
         return statement
             .nodes("specifiers")
             .into_iter()
@@ -63,8 +63,7 @@ fn statement_bindings(statement: Node) -> Vec<(String, String)> {
         let local = statement.node("id").and_then(|id| id.name());
         return source
             .zip(local)
-            .map(|(source, local)| vec![(local.into_owned(), source)])
-            .unwrap_or_default();
+            .map_or_default(|(source, local)| vec![(local.into_owned(), source)]);
     }
     if !statement.is("VariableDeclaration") {
         return Vec::new();
@@ -74,7 +73,7 @@ fn statement_bindings(statement: Node) -> Vec<(String, String)> {
         let Some(source) = loaded_module(declarator.node("init")) else {
             continue;
         };
-        let locals = declarator.node("id").map(pattern_locals).unwrap_or_default();
+        let locals = declarator.node("id").map_or_default(pattern_locals);
         found.extend(locals.into_iter().map(|local| (local, source.clone())));
     }
     found

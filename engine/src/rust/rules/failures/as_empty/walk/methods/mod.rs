@@ -5,7 +5,7 @@ use super::Walk;
 use super::values::{OTHER, Value, What};
 use crate::rust::rules::failures::as_empty::calls::fate::macro_name;
 use crate::rust::rules::support::{View, arguments, callee, receiver};
-use crate::wording::words;
+use crate::wording::{mirrored_comparison, words};
 
 pub const GROWS: &[&str] = &[
     "push",
@@ -241,7 +241,7 @@ impl Walk<'_, '_> {
         }
         let (value, other, sign) = match (one.due, two.due) {
             (true, false) => (one, view.text(right), sign),
-            (false, true) => (two, view.text(left), turned(sign)),
+            (false, true) => (two, view.text(left), mirrored_comparison(sign)),
             _ => return OTHER,
         };
         let is_one = other == "1";
@@ -269,15 +269,5 @@ impl Walk<'_, '_> {
 
     fn first_given(&self, call: u32) -> Option<u32> {
         arguments(self.view, call).first().copied()
-    }
-}
-
-fn turned(sign: &str) -> &str {
-    match sign {
-        "<" => ">",
-        ">" => "<",
-        "<=" => ">=",
-        ">=" => "<=",
-        same => same,
     }
 }

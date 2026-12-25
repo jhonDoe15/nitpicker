@@ -219,10 +219,7 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn receiver(&self, method: Node<'f>) -> Receiver {
-        let parameters = method
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let parameters = method.child_by_field_name("parameters").map_or_default(named_children);
         let written = parameters.into_iter().find_map(|parameter| match parameter.kind() {
             "self_parameter" => Some(self.file.text_of(parameter)),
             "parameter" => {

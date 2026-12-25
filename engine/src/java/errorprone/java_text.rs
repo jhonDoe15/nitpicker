@@ -113,31 +113,31 @@ fn layout(negative: bool, digits: &str, exponent: i32) -> String {
 }
 
 pub fn double_to_string(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0.0" } else { "0.0" }.to_string();
-    }
-    let (digits, exponent) = shortest(&java_scientific(value.abs()));
-    layout(value < 0.0, &digits, exponent)
+    unusual(value).unwrap_or_else(|| {
+        let (digits, exponent) = shortest(&java_scientific(value.abs()));
+        layout(value < 0.0, &digits, exponent)
+    })
+}
+
+/// How Java writes the numbers that have no digits of their own, and zero.
+fn unusual(value: f64) -> Option<String> {
+    let text = if value.is_nan() {
+        "NaN"
+    } else if value.is_infinite() {
+        if value > 0.0 { "Infinity" } else { "-Infinity" }
+    } else if value == 0.0 {
+        if value.is_sign_negative() { "-0.0" } else { "0.0" }
+    } else {
+        return None;
+    };
+    Some(text.to_string())
 }
 
 pub fn float_to_string(value: f32) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0.0" } else { "0.0" }.to_string();
-    }
-    let (digits, exponent) = shortest(&java_scientific(value.abs()));
-    layout(value < 0.0, &digits, exponent)
+    unusual(f64::from(value)).unwrap_or_else(|| {
+        let (digits, exponent) = shortest(&java_scientific(value.abs()));
+        layout(value < 0.0, &digits, exponent)
+    })
 }
 
 /// `SourceCodeEscapers.javaCharEscaper().escape(text)`.

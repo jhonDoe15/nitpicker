@@ -85,7 +85,7 @@ fn is_read(reference: &Reference) -> bool {
     reference.read || reference.as_type
 }
 
-fn checker_variables<'s>(scopes: &Scopes<'_, 's>, program: SymbolId) -> Vec<SymbolId> {
+fn checker_variables(scopes: &Scopes<'_, '_>, program: SymbolId) -> Vec<SymbolId> {
     scopes
         .references_with_types(program)
         .iter()

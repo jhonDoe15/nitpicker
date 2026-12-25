@@ -202,19 +202,19 @@ impl<'s, 'a> Summaries<'s, 'a> {
 
     fn classify(&self, method: &MethodFlow, target: &str, op: &str, reach: &mut Reach) {
         let sets_up = method.sets_up.get();
-        if let Some(held) = target.strip_prefix(HELD) {
-            if !sets_up {
-                let (owner, field) = held.split_once('#').unwrap_or((held, ""));
-                if self.analysed.is_stateful(owner) {
-                    reach.sinks.insert(Sink {
-                        owner: owner.to_string(),
-                        field: field.to_string(),
-                        op: op.to_string(),
-                        on_receiver: false,
-                    });
-                }
-                return;
+        if let Some(held) = target.strip_prefix(HELD)
+            && !sets_up
+        {
+            let (owner, field) = held.split_once('#').unwrap_or((held, ""));
+            if self.analysed.is_stateful(owner) {
+                reach.sinks.insert(Sink {
+                    owner: owner.to_string(),
+                    field: field.to_string(),
+                    op: op.to_string(),
+                    on_receiver: false,
+                });
             }
+            return;
         }
         let sink = |field: &str, on_receiver: bool| Sink {
             owner: method.owner.clone(),
@@ -290,10 +290,10 @@ impl<'s, 'a> Summaries<'s, 'a> {
         }
         if call.dispatch && start {
             for subclass in self.analysed.subclasses(&call.owner) {
-                if let Some(declared) = self.by_key.get(&format!("{subclass}{signature}")) {
-                    if !found.contains(declared) {
-                        found.push(*declared);
-                    }
+                if let Some(declared) = self.by_key.get(&format!("{subclass}{signature}"))
+                    && !found.contains(declared)
+                {
+                    found.push(*declared);
                 }
             }
         }

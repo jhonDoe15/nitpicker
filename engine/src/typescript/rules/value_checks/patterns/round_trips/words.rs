@@ -115,12 +115,11 @@ pub fn round_trip_pairs<T>(members: &[Member<T>]) -> Vec<Pair<'_, T>> {
         let Some((key, side, direction)) = direction_of(&member.name) else {
             continue;
         };
-        let position = match sides.iter().position(|(known, _, _)| *known == key) {
-            Some(position) => position,
-            None => {
-                sides.push((key, direction, [None, None]));
-                sides.len() - 1
-            }
+        let position = if let Some(position) = sides.iter().position(|(known, _, _)| *known == key) {
+            position
+        } else {
+            sides.push((key, direction, [None, None]));
+            sides.len() - 1
         };
         sides[position].2[side].get_or_insert(member);
     }

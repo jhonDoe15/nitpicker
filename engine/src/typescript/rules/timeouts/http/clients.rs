@@ -11,6 +11,7 @@ use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub const AXIOS: &str = "axios";
@@ -131,7 +132,7 @@ fn axios_owner(callee: Node) -> Option<String> {
     };
     owner
         .is("Identifier")
-        .then(|| owner.name().map(|name| name.into_owned()))
+        .then(|| owner.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -194,9 +195,7 @@ impl<'s> ClientScope<'_, '_, 's> {
             };
         }
         if method.as_deref() == Some("create") {
-            let instance = created_instance(node)
-                .and_then(|id| id.name())
-                .map(|name| name.into_owned());
+            let instance = created_instance(node).and_then(|id| id.name()).map(Cow::into_owned);
             return if lacks_timeout(self.scopes, &[argument(node, 0)], &TIMEOUT_KEYS) {
                 axios("axios.create()".into(), instance)
             } else {

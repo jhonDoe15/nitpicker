@@ -173,7 +173,7 @@ fn last_of_run<'c>(context: &Context, tokens: &Tokens, comments: &'c [Comment], 
             .filter(|next| Some(next.span.start as usize) == next_start);
         match next {
             Some(next) if tokens.line(context, next.span.start) <= tokens.line(context, comment.span.end) + 1 => {
-                index += 1
+                index += 1;
             }
             _ => return comment,
         }

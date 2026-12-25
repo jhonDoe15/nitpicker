@@ -106,7 +106,7 @@ impl<'b> Module<'b> {
         let references = self.semantic.scoping().get_resolved_references(symbol);
         references
             .filter(|reference| reference.flags().is_value())
-            .map(|reference| reference.node_id())
+            .map(oxc_semantic::Reference::node_id)
     }
 
     pub fn has_directive(&self, wanted: &str) -> bool {

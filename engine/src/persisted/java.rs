@@ -82,6 +82,13 @@ pub(super) fn child<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     children(node).into_iter().find(|part| part.kind() == kind)
 }
 
+pub(super) fn has_modifier(declaration: Node, keyword: &str) -> bool {
+    child(declaration, "modifiers").is_some_and(|modifiers| {
+        let mut cursor = modifiers.walk();
+        modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
+    })
+}
+
 struct Source<'a> {
     text: &'a str,
     path: &'a str,
@@ -116,17 +123,10 @@ impl<'a> Source<'a> {
             .collect()
     }
 
-    fn modifier(&self, declaration: Node, keyword: &str) -> bool {
-        child(declaration, "modifiers").is_some_and(|modifiers| {
-            let mut cursor = modifiers.walk();
-            modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
-        })
-    }
-
     fn field(&self, declaration: Node) -> Vec<Field> {
         let annotations = self.annotations(declaration);
-        let skipped = self.modifier(declaration, "static")
-            || self.modifier(declaration, "transient")
+        let skipped = has_modifier(declaration, "static")
+            || has_modifier(declaration, "transient")
             || annotations
                 .iter()
                 .any(|annotation| MAPPED_BY_CODE.contains(&annotation.name));
@@ -192,10 +192,7 @@ impl<'a> Source<'a> {
         if by_getter {
             return None;
         }
-        let components = declaration
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let components = declaration.child_by_field_name("parameters").map_or_default(children);
         Some(Entity {
             name: name.to_string(),
             extends: declaration.child_by_field_name("superclass").is_some(),
@@ -235,7 +232,7 @@ impl<'a> Source<'a> {
                         continue;
                     }
                     let body = declaration.child_by_field_name("body");
-                    let constants = body.map(children).unwrap_or_default();
+                    let constants = body.map_or_default(children);
                     file.enums.push(Enum {
                         constants: constants
                             .into_iter()

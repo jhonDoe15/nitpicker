@@ -75,7 +75,7 @@ pub fn shown(parsed: &Parsed, order: &[Field], resolved: Option<String>) -> Stri
         .iter()
         .map(|(field, value)| format!("{}={value}", name(*field)))
         .collect();
-    let tail = resolved.map(|text| format!(" resolved to {text}")).unwrap_or_default();
+    let tail = resolved.map_or_default(|text| format!(" resolved to {text}"));
     format!("{{{}}},ISO{tail}", listed.join(", "))
 }
 

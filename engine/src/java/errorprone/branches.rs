@@ -225,7 +225,7 @@ pub fn identity_binary_expression(context: &Context, node: Node) {
         "==" => {
             replacement = nan_replacement(context, left)
                 .map(|text| format!("!{text}"))
-                .or(replacement)
+                .or(replacement);
         }
         _ => {}
     }

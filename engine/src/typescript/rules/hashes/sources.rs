@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::{call_name, static_key};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{SPACE, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const OTP_KEYS: [&str; 7] = ["digits", "period", "step", "counter", "window", "secret", "issuer"];
@@ -79,7 +80,7 @@ pub fn package_source(node: Node) -> Option<String> {
         return node
             .node("source")
             .and_then(|source| source.text("value"))
-            .map(|value| value.into_owned());
+            .map(Cow::into_owned);
     }
     let callee = node
         .node("callee")
@@ -113,8 +114,7 @@ pub fn is_hmac_argument(identifier: Node) -> bool {
 pub fn is_hmac_options(object: Option<Node>) -> bool {
     let entries = object
         .filter(|object| object.is("ObjectExpression"))
-        .map(|object| object.nodes("properties"))
-        .unwrap_or_default();
+        .map_or_default(|object| object.nodes("properties"));
     entries.into_iter().any(|entry| {
         let key = static_key(entry);
         key.as_deref().is_some_and(|key| OTP_KEYS.contains(&key))

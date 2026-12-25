@@ -75,7 +75,7 @@ pub fn junit_method_invoked(context: &Context, call: Node) {
 }
 
 /// The alternatives of the multi-catch parameter that a use of an identifier stands for.
-fn catch_alternatives<'t>(context: &Context, usage: Node<'t>) -> Option<Vec<Type>> {
+fn catch_alternatives(context: &Context, usage: Node<'_>) -> Option<Vec<Type>> {
     let scopes = context.scopes();
     let Some(Found::Local(declared)) = declaration(context.resolver, scopes, usage, context.text(usage)) else {
         return None;
@@ -105,10 +105,10 @@ fn known_unchecked(context: &Context, usage: Node, kind: &Type) -> bool {
 
 fn argument_known_unchecked(context: &Context, argument: Node) -> bool {
     let argument = unwrap(argument);
-    if argument.kind() == "identifier" {
-        if let Some(alternatives) = catch_alternatives(context, argument) {
-            return alternatives.iter().all(|kind| known_unchecked(context, argument, kind));
-        }
+    if argument.kind() == "identifier"
+        && let Some(alternatives) = catch_alternatives(context, argument)
+    {
+        return alternatives.iter().all(|kind| known_unchecked(context, argument, kind));
     }
     context
         .resolver
@@ -135,16 +135,16 @@ pub fn throw_if_unchecked_known_unchecked(context: &Context, call: Node) {
         call.end_byte(),
         format!("throw {}", context.text(*argument)),
     );
-    if let Some(statement) = parent(call).filter(|up| up.kind() == "expression_statement") {
-        if let Some(block) = parent(statement).filter(|up| matches!(up.kind(), "block" | "constructor_body")) {
-            let rest = named_children(block)
-                .into_iter()
-                .filter(|part| !part.kind().ends_with("comment"))
-                .skip_while(|part| *part != statement)
-                .skip(1);
-            for later in rest {
-                fix = fix.delete(later.start_byte(), later.end_byte());
-            }
+    if let Some(statement) = parent(call).filter(|up| up.kind() == "expression_statement")
+        && let Some(block) = parent(statement).filter(|up| matches!(up.kind(), "block" | "constructor_body"))
+    {
+        let rest = named_children(block)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .skip_while(|part| *part != statement)
+            .skip(1);
+        for later in rest {
+            fix = fix.delete(later.start_byte(), later.end_byte());
         }
     }
     let message = "`throwIfUnchecked(knownUnchecked)` is equivalent to `throw knownUnchecked`.";
@@ -226,7 +226,7 @@ pub(super) fn variable_in_scope(context: &Context, tree: Node, of: &str) -> Opti
             "object_creation_expression",
         ],
     );
-    let mut candidates: Vec<Node> = method.map(formals).unwrap_or_default();
+    let mut candidates: Vec<Node> = method.map_or_default(formals);
     if let Some(body) = class.and_then(|class| {
         class
             .child_by_field_name("body")

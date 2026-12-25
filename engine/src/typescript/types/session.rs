@@ -339,13 +339,12 @@ impl Session {
             return self.server.answer(&self.project, method, parameters);
         }
         let key = (method.to_string(), parameters.to_string());
-        let answer = match self.answers.get(&key) {
-            Some(known) => known.clone(),
-            None => {
-                let answer: serde_json::Value = self.server.answer(&self.project, method, parameters)?;
-                self.answers.insert(key, answer.clone());
-                answer
-            }
+        let answer = if let Some(known) = self.answers.get(&key) {
+            known.clone()
+        } else {
+            let answer: serde_json::Value = self.server.answer(&self.project, method, parameters)?;
+            self.answers.insert(key, answer.clone());
+            answer
         };
         serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))
     }
@@ -448,7 +447,7 @@ impl Session {
         counts.requests = channel.requests - self.baseline.requests;
         counts.bytes_sent = channel.sent - self.baseline.sent;
         counts.bytes_received = channel.received - self.baseline.received;
-        counts.waiting_on_compiler_ms = (channel.waited - self.baseline.waited).as_millis();
+        counts.waiting_on_compiler_ms = channel.waited.saturating_sub(self.baseline.waited).as_millis();
         counts
     }
 }
@@ -470,7 +469,7 @@ mod tables_tests {
             .collect();
         retain_libraries(&mut tables, "/p/a.ts");
         let mut kept: Vec<&str> = tables.keys().map(String::as_str).collect();
-        kept.sort();
+        kept.sort_unstable();
         assert_eq!(kept, ["/p/a.ts", "/p/c.d.mts", "/p/lib.d.ts"]);
     }
 }

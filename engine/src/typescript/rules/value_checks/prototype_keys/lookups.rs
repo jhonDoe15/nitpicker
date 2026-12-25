@@ -1,6 +1,6 @@
 //! `key in table` on a plain object literal. Ported from `in-lookups.mts`.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unparenthesized_type, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -17,19 +17,9 @@ fn has_null_prototype(table: Node) -> bool {
     })
 }
 
-fn without_parens(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") {
-        match node.node("typeAnnotation") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 fn is_open_annotation(annotation: Node) -> bool {
     matches!(
-        without_parens(annotation).kind(),
+        unparenthesized_type(annotation).kind(),
         "TSStringKeyword" | "TSAnyKeyword" | "TSUnknownKeyword"
     )
 }

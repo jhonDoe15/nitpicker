@@ -20,7 +20,7 @@ fn units(text: &str) -> Vec<Unit> {
     let mut backslashes = 0usize;
     let mut at = 0;
     while at < raw.len() {
-        if raw[at] == b'\\' && backslashes % 2 == 0 && raw.get(at + 1) == Some(&b'u') {
+        if raw[at] == b'\\' && backslashes.is_multiple_of(2) && raw.get(at + 1) == Some(&b'u') {
             let mut digits = at + 1;
             while raw.get(digits) == Some(&b'u') {
                 digits += 1;
@@ -135,7 +135,7 @@ fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
             }
             State::Quoted(_) if is(Some(here), b'\\') => at += 1,
             State::Quoted(quote) if is(Some(here), quote) || is(Some(here), b'\n') || is(Some(here), b'\r') => {
-                state = State::Code
+                state = State::Code;
             }
             State::TextBlock if is(Some(here), b'\\') => at += 1,
             State::TextBlock if is(Some(here), b'"') && is(next, b'"') && is(units.get(at + 2), b'"') => {

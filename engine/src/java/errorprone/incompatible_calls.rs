@@ -120,10 +120,10 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
             let branch = last
                 .child_by_field_name(field)
                 .and_then(|part| context.resolver.type_of(part));
-            if !valid_fill(context, call, &component, &branch) {
-                if let Some(branch) = branch {
-                    return report(&branch);
-                }
+            if !valid_fill(context, call, &component, &branch)
+                && let Some(branch) = branch
+            {
+                return report(&branch);
             }
         }
         return;
@@ -152,10 +152,10 @@ fn classify<'t>(context: &Context<'t>, node: Node<'t>) -> (Operand, String, Stri
                 Some(object) => (Operand::GetClass, context.text(object).to_string(), source),
             };
         }
-    } else if node.kind() == "class_literal" {
-        if let Some(kind) = node.named_child(0) {
-            return (Operand::Literal, context.text(kind).to_string(), source);
-        }
+    } else if node.kind() == "class_literal"
+        && let Some(kind) = node.named_child(0)
+    {
+        return (Operand::Literal, context.text(kind).to_string(), source);
     }
     (Operand::Expression, source.clone(), source)
 }

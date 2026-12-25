@@ -81,7 +81,7 @@ impl Access<'_> {
                 let client = kind.strip_prefix('L').and_then(|kind| kind.strip_suffix(';'));
                 client.is_some_and(|client| self.collaborator(client))
                     && Origins::new(flow).depends_on(flow.argument(at, position), |from| {
-                        let parameter = is_load(flow, from) && flow.local(from).is_some_and(|stores| stores.is_empty());
+                        let parameter = is_load(flow, from) && flow.local(from).is_some_and(<[u32]>::is_empty);
                         parameter || self.is_own_read(flow, from)
                     })
             })

@@ -35,16 +35,16 @@ impl FileRule for Typed {
         let scope = &crate::java::types::scope::FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, scope);
         walk(file.tree.root_node(), |node| {
-            (self.check)(&resolver, node, self.id, out)
+            (self.check)(&resolver, node, self.id, out);
         });
     }
 }
 
 fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
-    call.field("name").map(|name| file.text_of(name)).unwrap_or_default()
+    call.field("name").map_or_default(|name| file.text_of(name))
 }
 
-fn receiver<'t>(call: Node<'t>) -> Option<Node<'t>> {
+fn receiver(call: Node<'_>) -> Option<Node<'_>> {
     call.field("object").map(unwrap)
 }
 
@@ -61,7 +61,7 @@ fn variable_use(node: Node) -> bool {
         })
 }
 
-fn calls_in<'t>(root: Node<'t>) -> Vec<Node<'t>> {
+fn calls_in(root: Node<'_>) -> Vec<Node<'_>> {
     let mut calls = Vec::new();
     walk(root, |node| {
         if node.kind() == "method_invocation" {
@@ -198,7 +198,7 @@ const MEMBER_HOLDERS: &[&str] = &[
     "annotation_type_body",
 ];
 
-fn array_root<'t>(access: Node<'t>, depth: usize) -> Option<Node<'t>> {
+fn array_root(access: Node<'_>, depth: usize) -> Option<Node<'_>> {
     let mut current = unwrap(access);
     for _ in 0..depth {
         if current.kind() != "array_access" {
@@ -245,7 +245,7 @@ fn mutation_targets<'t>(resolver: &Resolver, node: Node<'t>) -> Vec<Node<'t>> {
             targets.extend(
                 children(node)
                     .into_iter()
-                    .find(|part| part.is_named())
+                    .find(super::super::engine::tree::Node::is_named)
                     .and_then(|operand| array_root(operand, 2)),
             );
         }
@@ -335,7 +335,7 @@ fn parameter_mutation(resolver: &Resolver, node: Node, id: &'static str, out: &m
                     || (right.kind() == "method_invocation" && COPIES.contains(&call_name(file, right)));
                 if left.kind() == "identifier" && onto && fresh && inner.start_byte() < at.start_byte() {
                     walk(right, |used| {
-                        replaced |= variable_use(used) && file.text_of(used) == name
+                        replaced |= variable_use(used) && file.text_of(used) == name;
                     });
                 }
             }
@@ -421,11 +421,11 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
     let mut current = node.up();
     let mut found = None;
     while let Some(scope) = current {
-        if matches!(scope.kind(), "block" | "constructor_body") {
-            if let Some(declarator) = declared_in(file, scope, name) {
-                found = Some((scope, declarator));
-                break;
-            }
+        if matches!(scope.kind(), "block" | "constructor_body")
+            && let Some(declarator) = declared_in(file, scope, name)
+        {
+            found = Some((scope, declarator));
+            break;
         }
         current = scope.up();
     }
@@ -602,7 +602,7 @@ fn calls_named(file: &SourceFile, root: Node, names: &[&str]) -> bool {
         .any(|call| names.contains(&call_name(file, call)))
 }
 
-fn lambda_call<'t>(lambda: Node<'t>) -> Option<Node<'t>> {
+fn lambda_call(lambda: Node<'_>) -> Option<Node<'_>> {
     let list = lambda.up().filter(|list| list.kind() == "argument_list")?;
     list.up().filter(|call| call.kind() == "method_invocation")
 }
@@ -714,7 +714,12 @@ fn call_probe(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<F
         },
     };
     let signature = resolver.resolve_call(node).map_or("?".to_string(), |call| {
-        let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.name()).collect();
+        let parameters: Vec<String> = call
+            .method
+            .parameters
+            .iter()
+            .map(super::types::model::Type::name)
+            .collect();
         format!("{}#{}({})", call.declaring, call.method.name, parameters.join(","))
     });
     let end = node.end_position();
@@ -773,24 +778,24 @@ fn type_probe(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<F
     let qualified = crate::engine::source::children(node)
         .into_iter()
         .find(|part| part.kind() == "super");
-    if let (Some(owner), Some(keyword), "method_invocation") = (node.field("object"), qualified, node.kind()) {
-        if let Some(kind) = resolver.type_node(owner) {
-            let (from, to) = (owner.start_position(), keyword.end_position());
-            let place = format!(
-                "{}:{}-{}:{}",
-                from.row + 1,
-                units(owner.start_byte(), from.column),
-                to.row + 1,
-                units(keyword.end_byte(), to.column)
-            );
-            report(
-                out,
-                resolver.file,
-                node,
-                id,
-                format!("{place}|super|{}", kind.erased().name()),
-            );
-        }
+    if let (Some(owner), Some(keyword), "method_invocation") = (node.field("object"), qualified, node.kind())
+        && let Some(kind) = resolver.type_node(owner)
+    {
+        let (from, to) = (owner.start_position(), keyword.end_position());
+        let place = format!(
+            "{}:{}-{}:{}",
+            from.row + 1,
+            units(owner.start_byte(), from.column),
+            to.row + 1,
+            units(keyword.end_byte(), to.column)
+        );
+        report(
+            out,
+            resolver.file,
+            node,
+            id,
+            format!("{place}|super|{}", kind.erased().name()),
+        );
     }
 }
 

@@ -61,7 +61,7 @@ pub fn step_facts<'s>(env: &Env<'_, '_, 's>, roots: &[Node<'s>], owners: &[Node<
 }
 
 fn later_siblings(node: Node) -> Vec<Node> {
-    let siblings = node.parent().map(|parent| parent.children()).unwrap_or_default();
+    let siblings = node.parent().map_or_default(|parent| parent.children());
     siblings
         .into_iter()
         .filter(|sibling| sibling.start() >= node.end())
@@ -107,8 +107,7 @@ fn local_uses<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
     };
     binding
         .and_then(|binding| scopes.variable_named(binding))
-        .map(|symbol| uses(scopes, symbol))
-        .unwrap_or_default()
+        .map_or_default(|symbol| uses(scopes, symbol))
 }
 
 fn roots_from<'s>(scopes: &Scopes<'_, 's>, start: Node<'s>, test: Node<'s>) -> (Vec<Node<'s>>, Vec<Node<'s>>) {

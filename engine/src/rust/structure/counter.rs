@@ -74,9 +74,9 @@ impl<'t> Counter<'t> {
                 let inner = self.control(control);
                 for child in named_children(node) {
                     if child.kind() == "block" {
-                        self.visit(child, nesting + 1, inner, None)
+                        self.visit(child, nesting + 1, inner, None);
                     } else {
-                        self.visit(child, nesting, control, None)
+                        self.visit(child, nesting, control, None);
                     }
                 }
             }

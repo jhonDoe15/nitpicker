@@ -137,7 +137,7 @@ fn cause_report(
 ) -> Option<String> {
     let param = handler.node("param");
     let caught = cache.entry(handler.start()).or_insert_with(|| {
-        let bound = param.map(|param| declared(scopes, param, handler)).unwrap_or_default();
+        let bound = param.map_or_default(|param| declared(scopes, param, handler));
         reference_ranges(scopes, &bound)
     });
     let thrown = is_thrown(scopes, node);

@@ -120,9 +120,7 @@ fn literals_of<'v>(file: &File<'_, '_, 'v>, node: Node<'v>, nesting: usize) -> V
                 .node("callee")
                 .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Set"));
             let first = value.nodes("arguments").first().copied().filter(|_| set);
-            first
-                .map(|first| literals_of(file, first, nesting + 1))
-                .unwrap_or_default()
+            first.map_or_default(|first| literals_of(file, first, nesting + 1))
         }
         _ => Vec::new(),
     }

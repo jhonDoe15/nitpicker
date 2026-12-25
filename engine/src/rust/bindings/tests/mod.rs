@@ -46,7 +46,7 @@ fn binding<'b>(facts: &'b Bindings, name: &str, nth: usize) -> &'b Binding {
         .expect(name)
 }
 
-const SCOPES: &str = r#"
+const SCOPES: &str = r"
 fn scopes(value: Option<u8>, limit: u8, pairs: Vec<(u8, u8)>) {
     if let Some(found) = value && found > limit { use_it(found); }
     while let Some(next) = pop() { use_it(next); }
@@ -55,7 +55,7 @@ fn scopes(value: Option<u8>, limit: u8, pairs: Vec<(u8, u8)>) {
     let add = |left, right: u8| left + right;
     'label: loop { break 'label; }
 }
-"#;
+";
 
 #[test]
 fn patterns_bind_their_names_and_reads_resolve_to_them() {

@@ -70,10 +70,10 @@ fn constant_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>
         if declarator.field("dimensions").is_some() {
             continue;
         }
-        if let Some(name) = declarator.field("name") {
-            if !matches!(file.text_of(name), "serialVersionUID" | "serialPersistentFields") {
-                out.push(name);
-            }
+        if let Some(name) = declarator.field("name")
+            && !matches!(file.text_of(name), "serialVersionUID" | "serialPersistentFields")
+        {
+            out.push(name);
         }
     }
 }

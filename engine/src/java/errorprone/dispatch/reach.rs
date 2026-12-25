@@ -157,10 +157,7 @@ impl<'s> Reader<'_, 's> {
     }
 
     fn gives_up(&self, expression: Node) -> bool {
-        let arms = expression
-            .child_by_field_name("body")
-            .map(named_children)
-            .unwrap_or_default();
+        let arms = expression.child_by_field_name("body").map_or_default(named_children);
         arms.iter().any(|arm| {
             let wildcard = arm
                 .child_by_field_name("pattern")
@@ -253,6 +250,7 @@ impl<'s> Reader<'_, 's> {
                     _ => None,
                 }
             }
+            "let_chain" => self.held(condition.named_child(0)?),
             "macro_invocation" => self.matches(condition),
             "call_expression" => self.called(condition, Asked::Holds),
             _ => None,

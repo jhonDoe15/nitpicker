@@ -58,16 +58,17 @@ fn pattern_path(name: Node, declarator: Node) -> Option<Vec<String>> {
     let mut child = name;
     for parent in name.ancestors() {
         if parent == declarator {
+            path.reverse();
             return Some(path);
         }
         match parent.kind() {
-            "Property" => path.insert(0, static_key(parent).unwrap_or_default()),
+            "Property" => path.push(static_key(parent).unwrap_or_default()),
             "ArrayPattern" => {
                 let index = parent
                     .list("elements")
                     .iter()
                     .position(|element| *element == Some(child))?;
-                path.insert(0, index.to_string());
+                path.push(index.to_string());
             }
             "ObjectPattern" | "AssignmentPattern" => {}
             _ => return None,

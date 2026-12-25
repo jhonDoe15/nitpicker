@@ -8,6 +8,7 @@ use crate::typescript::rules::repeated_runs::is_function;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "no-scan-per-call-over-fixed-collection";
@@ -29,7 +30,7 @@ fn names_in(node: Node) -> Names {
     std::iter::once(node)
         .chain(node.subtree())
         .filter(|inner| inner.is("Identifier") && !is_property_name(*inner))
-        .filter_map(|inner| inner.name().map(|name| name.into_owned()))
+        .filter_map(|inner| inner.name().map(Cow::into_owned))
         .collect()
 }
 
@@ -79,15 +80,14 @@ fn scanned_by_call<'v>(call: Node<'v>, parameters: &Names) -> Option<Node<'v>> {
     let callback = call.list("arguments").first().copied().flatten();
     let element = callback
         .filter(|callback| is_function(*callback))
-        .map(parameter_names)
-        .unwrap_or_default();
+        .map_or_default(parameter_names);
     compares_parameter(callback_test(callback), &element, parameters)
         .then(|| callee.node("object"))
         .flatten()
 }
 
 fn scanned_by_loop<'v>(node: Node<'v>, parameters: &Names) -> Option<Node<'v>> {
-    let element = node.node("left").map(names_in).unwrap_or_default();
+    let element = node.node("left").map_or_default(names_in);
     let body = node.node("body")?;
     let returns = std::iter::once(body).chain(body.subtree()).any(|inner| {
         inner.is("IfStatement")

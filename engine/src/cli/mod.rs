@@ -74,3 +74,17 @@ fn unknown_command(name: &str) -> ! {
         "unknown command {name} (`nitpicker-engine --help` lists the commands)"
     ))
 }
+
+/// The values of `--in` and `--out`, both required.
+pub fn in_and_out(command: &'static str, args: &[String]) -> (String, String) {
+    let mut arguments = Args::new(command, args);
+    let (mut input, mut out) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--in" => input = Some(arguments.value("--in")),
+            "--out" => out = Some(arguments.value("--out")),
+            other => arguments.unknown(other),
+        }
+    }
+    (arguments.required(input, "--in"), arguments.required(out, "--out"))
+}

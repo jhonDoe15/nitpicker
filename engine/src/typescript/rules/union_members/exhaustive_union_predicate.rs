@@ -6,6 +6,7 @@ use super::union_forms::{
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 const RULE: &str = "exhaustive-union-predicate";
@@ -21,9 +22,7 @@ fn comparison_for(operator: &str) -> Option<&'static str> {
 }
 
 fn operator_of(node: Node) -> String {
-    node.text("operator")
-        .map(|operator| operator.into_owned())
-        .unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 fn comparison_of<'v>(node: Node<'v>, operator: &str) -> Option<Comparison<'v>> {
@@ -122,7 +121,7 @@ fn logical_operands<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
             operands.push(part);
         }
     }
-    operands.sort_by_key(|operand| operand.start());
+    operands.sort_by_key(Node::start);
     operands
 }
 

@@ -195,10 +195,10 @@ impl Channel {
                 .iter()
                 .map(|_| read_answer(output).inspect(|_| watch.heard()))
                 .collect();
-            if answers.is_err() {
-                if let Ok(mut child) = child.lock() {
-                    let _ = child.kill();
-                }
+            if answers.is_err()
+                && let Ok(mut child) = child.lock()
+            {
+                let _ = child.kill();
             }
             let written = writer
                 .join()

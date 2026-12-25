@@ -23,9 +23,9 @@ fn compiled(case: &str, library: &Path) -> PathBuf {
         for entry in std::fs::read_dir(folder).expect("library").flatten() {
             let path = entry.path();
             if path.is_dir() {
-                pending.push(path)
+                pending.push(path);
             } else {
-                sources.push(path)
+                sources.push(path);
             }
         }
     }
@@ -121,7 +121,7 @@ fn check(folder: &str, classes: Option<&Path>, handed: &[&str]) {
     let (rows, given) = run(&fixture(folder), classes);
     assert_eq!(
         given,
-        handed.iter().map(|file| file.to_string()).collect::<Vec<_>>(),
+        handed.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "{folder}: handed back"
     );
     assert_eq!(rows, expected(folder, &given), "{folder}: rows");

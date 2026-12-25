@@ -125,7 +125,7 @@ impl Gitignores {
 
     /// The globs a glob in `dir` ignores, after knip's `**/node_modules` and `.git/!(hooks)`.
     pub fn glob_ignores(&self, dir: &str) -> Vec<String> {
-        let mut out: Vec<String> = GLOBAL_IGNORES.iter().map(|pattern| pattern.to_string()).collect();
+        let mut out: Vec<String> = GLOBAL_IGNORES.iter().map(ToString::to_string).collect();
         let mut current = dir.to_string();
         loop {
             if let Some((_, ignores, _)) = self.per_dir.iter().find(|(key, _, _)| *key == current) {

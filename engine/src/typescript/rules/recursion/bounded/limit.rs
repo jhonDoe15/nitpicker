@@ -2,6 +2,7 @@
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::wording::mirrored_comparison;
 use oxc_semantic::SymbolId;
 
 /// The largest fixed depth that counts as a bound: a deeper recursion is a loop in disguise.
@@ -16,16 +17,6 @@ const LEAVING: [&str; 4] = [
 pub struct Limit<'v, 'a> {
     pub scopes: &'v Scopes<'a, 'v>,
     pub counter: SymbolId,
-}
-
-fn mirrored(operator: &str) -> &str {
-    match operator {
-        ">" => "<",
-        ">=" => "<=",
-        "<" => ">",
-        "<=" => ">=",
-        same => same,
-    }
 }
 
 fn leaves(statement: Option<Node>) -> bool {
@@ -80,13 +71,16 @@ impl<'v> Limit<'v, '_> {
             ["<", "<=", "===", "=="]
         };
         test.is("BinaryExpression")
-            && [(left, right, operator.as_ref()), (right, left, mirrored(&operator))]
-                .into_iter()
-                .any(|(value, limit, order)| {
-                    orders.contains(&order)
-                        && self.step_from(value).is_some()
-                        && self.whole_number(limit).is_some_and(|limit| limit <= MAX_DEPTH)
-                })
+            && [
+                (left, right, operator.as_ref()),
+                (right, left, mirrored_comparison(&operator)),
+            ]
+            .into_iter()
+            .any(|(value, limit, order)| {
+                orders.contains(&order)
+                    && self.step_from(value).is_some()
+                    && self.whole_number(limit).is_some_and(|limit| limit <= MAX_DEPTH)
+            })
     }
 
     /// Whether a test always gives `holds` once the counter is past its limit.

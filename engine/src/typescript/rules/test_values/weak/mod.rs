@@ -1,6 +1,6 @@
 //! `no-weak-assertion`: an expectation or `assert` call that passes for any present value, any non-empty value or a
 //! call with any arguments.
-mod forms;
+pub(crate) mod forms;
 mod text;
 
 use crate::typescript::rules::Context;

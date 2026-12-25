@@ -79,7 +79,7 @@ fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {
         let mut found = Vec::new();
         walk(node, |part| {
             if is_comment(&part) {
-                found.push(part)
+                found.push(part);
             }
         });
         found
@@ -96,7 +96,7 @@ fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {
         let closest = comments
             .iter()
             .filter(|c| c.start_byte() >= last.end_byte() && c.end_byte() <= next.start_byte())
-            .last();
+            .next_back();
         if closest.is_some_and(|comment| is_relief(comment_content(file, *comment))) {
             continue;
         }
@@ -116,7 +116,7 @@ fn last_statement(block: Node) -> Option<Node> {
     named_children(block)
         .into_iter()
         .filter(|part| !is_comment(part))
-        .last()
+        .next_back()
 }
 
 fn terminated(node: Node, breaks: bool, continues: bool) -> bool {

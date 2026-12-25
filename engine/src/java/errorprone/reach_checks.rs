@@ -8,10 +8,16 @@ use super::reach::{
     rule_body,
 };
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::parts::first_of_kind;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const MISSING_DEFAULT: &str = "The Google Java Style Guide requires that each switch statement includes a default statement group (even if it contains no code) unless the switch statement covers all values of an enum.";
+
+/// Where javac's case tree starts: its `case` or `default`, never a comment before it.
+fn case_start(case: Node) -> usize {
+    first_of_kind(case, "switch_label")
+}
 
 /// Where javac's case tree ends: its last statement, its rule body, or the `:` after its label.
 fn case_end(case: Node) -> usize {
@@ -24,16 +30,8 @@ fn case_end(case: Node) -> usize {
     children(case)
         .into_iter()
         .filter(|part| matches!(part.kind(), ":" | "switch_label"))
-        .last()
+        .next_back()
         .map_or(case.end_byte(), |part| part.end_byte())
-}
-
-/// Where javac's case tree starts: its `case` or `default`, never a comment before it.
-fn case_start(case: Node) -> usize {
-    children(case)
-        .into_iter()
-        .find(|part| part.kind() == "switch_label")
-        .map_or(case.start_byte(), |label| label.start_byte())
 }
 
 fn word(character: Option<char>) -> bool {
@@ -74,14 +72,14 @@ fn mentions_fall_through(text: &str) -> bool {
 
 fn fall_through_end(case: Node) -> usize {
     let statements = case_statements(case);
-    if let [only] = statements.as_slice() {
-        if only.kind() == "block" {
-            let inner: Vec<Node> = named_children(*only)
-                .into_iter()
-                .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
-                .collect();
-            return inner.last().map_or(only.start_byte(), |last| last.end_byte());
-        }
+    if let [only] = statements.as_slice()
+        && only.kind() == "block"
+    {
+        let inner: Vec<Node> = named_children(*only)
+            .into_iter()
+            .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
+            .collect();
+        return inner.last().map_or(only.start_byte(), Node::end_byte);
     }
     case_end(case)
 }
@@ -256,9 +254,7 @@ pub fn switch_default(context: &Context, node: Node) {
             let start = case_start(group[0]);
             let end = case_end(last_of_group);
             let mut replacement = if index != group.len() - 1 {
-                let body_start = case_statements(last_of_group)
-                    .first()
-                    .map_or(end, |first| first.start_byte());
+                let body_start = case_statements(last_of_group).first().map_or(end, Node::start_byte);
                 let (cut_start, cut_end) = (case_start(default), case_end(default));
                 format!(
                     "{}{}\n{}{}",

@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::{literal_text, name_of};
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -94,7 +95,7 @@ fn required_module(init: Option<Node>) -> Option<String> {
         .flatten()
         .filter(|first| first.is("Literal"))?;
     matches!(first.get("value"), Value::Text(..))
-        .then(|| first.text("value").map(|value| value.into_owned()))
+        .then(|| first.text("value").map(Cow::into_owned))
         .flatten()
 }
 

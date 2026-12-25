@@ -9,6 +9,7 @@ use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -47,9 +48,8 @@ struct IndexInfo {
 }
 
 pub fn compiler_path(path: &str) -> String {
-    let absolute = std::path::absolute(path)
-        .map(|absolute| absolute.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| path.to_string());
+    let absolute =
+        std::path::absolute(path).map_or_else(|_| path.to_string(), |absolute| absolute.to_string_lossy().into_owned());
     absolute.replace('\\', "/")
 }
 
@@ -329,7 +329,7 @@ impl Types {
         let found = table
             .parent(index)
             .and_then(|parent| table.child(parent, "name"))
-            .and_then(|name| table.text(name).map(|text| text.into_owned()));
+            .and_then(|name| table.text(name).map(Cow::into_owned));
         self.owners.insert(declaration.to_string(), found.clone());
         found
     }

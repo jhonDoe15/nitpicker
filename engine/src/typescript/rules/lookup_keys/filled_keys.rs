@@ -2,23 +2,13 @@
 use super::key_shapes::composite_parts;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, resolve_constant, variable_of};
 use crate::typescript::rules::support::changed_uses::is_handed_on;
+use crate::typescript::rules::support::nodes::every_node;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const FILLING_METHODS: [&str; 2] = ["set", "add"];
 
 const MAX_DEPTH: usize = 3;
-
-fn every(root: Node) -> Vec<Node> {
-    let mut nodes = vec![root];
-    let mut index = 0;
-    while index < nodes.len() {
-        let children = nodes[index].children();
-        nodes.extend(children);
-        index += 1;
-    }
-    nodes
-}
 
 /// The values written to the variable an identifier names, and the function it declares.
 fn sources_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
@@ -50,7 +40,7 @@ fn holds_joined_text<'s>(scopes: &Scopes<'_, 's>, value: Node<'s>, depth: usize)
     let Some(resolved) = resolve_constant(scopes, Some(value)) else {
         return false;
     };
-    every(resolved).into_iter().any(|node| {
+    every_node(resolved).into_iter().any(|node| {
         composite_parts(scopes, node).is_some()
             || (depth < MAX_DEPTH
                 && sources_of(scopes, node)
@@ -64,7 +54,7 @@ fn calls_elsewhere<'s>(scopes: &Scopes<'_, 's>, key: Node<'s>) -> bool {
     let Some(resolved) = resolve_constant(scopes, Some(key)) else {
         return false;
     };
-    every(resolved)
+    every_node(resolved)
         .into_iter()
         .filter(|node| node.is("CallExpression"))
         .any(|call| {

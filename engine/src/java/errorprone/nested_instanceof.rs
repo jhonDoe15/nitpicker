@@ -11,16 +11,15 @@ use tree_sitter::Node;
 
 /// The type an `instanceof` tests for, when javac gives the expression one (not for a record pattern).
 fn tested_type<'t>(context: &Context, expression: Node<'t>) -> Option<(Node<'t>, Type)> {
-    let written = match expression.child_by_field_name("right") {
-        Some(written) => written,
-        None => {
-            let pattern = expression
-                .child_by_field_name("pattern")
-                .filter(|pattern| pattern.kind() == "type_pattern")?;
-            named_children(pattern)
-                .into_iter()
-                .find(|inner| !matches!(inner.kind(), "modifiers") && !inner.kind().ends_with("comment"))?
-        }
+    let written = if let Some(written) = expression.child_by_field_name("right") {
+        written
+    } else {
+        let pattern = expression
+            .child_by_field_name("pattern")
+            .filter(|pattern| pattern.kind() == "type_pattern")?;
+        named_children(pattern)
+            .into_iter()
+            .find(|inner| !matches!(inner.kind(), "modifiers") && !inner.kind().ends_with("comment"))?
     };
     let kind = context.resolver.type_node(written)?;
     Some((written, kind))
@@ -76,7 +75,7 @@ fn castable_erased(context: &Context, from: &Type, to: &Type) -> bool {
     }
 }
 
-fn condition_instanceof<'t>(condition: Option<Node<'t>>) -> Option<Node<'t>> {
+fn condition_instanceof(condition: Option<Node<'_>>) -> Option<Node<'_>> {
     condition
         .map(stripped)
         .filter(|condition| condition.kind() == "instanceof_expression")

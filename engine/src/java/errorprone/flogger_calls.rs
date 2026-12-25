@@ -221,14 +221,14 @@ fn lone_log_invocation<'t>(context: &Context, statement: Node<'t>) -> Option<Nod
 
 /// The replacement for the last binary expression in the condition that holds a redundant `isEnabled()`.
 fn binary_fix(context: &Context, node: Node, log: Node, found: &mut Option<(usize, usize, String)>) {
-    if node.kind() == "binary_expression" {
-        if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) {
-            for (checked, kept) in [(left, right), (right, left)] {
-                let checked = unwrap(checked);
-                if is_enabled(context, checked) && same_logger_at_same_level(context, log, checked) {
-                    *found = Some((node.start_byte(), node.end_byte(), context.text(kept).to_string()));
-                    return;
-                }
+    if node.kind() == "binary_expression"
+        && let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+    {
+        for (checked, kept) in [(left, right), (right, left)] {
+            let checked = unwrap(checked);
+            if is_enabled(context, checked) && same_logger_at_same_level(context, log, checked) {
+                *found = Some((node.start_byte(), node.end_byte(), context.text(kept).to_string()));
+                return;
             }
         }
     }

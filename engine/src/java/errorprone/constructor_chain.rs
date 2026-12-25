@@ -206,8 +206,7 @@ fn declaration_of<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<
             "try_with_resources_statement" => {
                 for resource in node
                     .child_by_field_name("resources")
-                    .map(children)
-                    .unwrap_or_default()
+                    .map_or_default(children)
                     .into_iter()
                     .filter(|part| part.kind() == "resource")
                 {

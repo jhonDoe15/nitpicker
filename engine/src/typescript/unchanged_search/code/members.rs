@@ -1,5 +1,5 @@
 //! What a module does with the members of its classes, looked up by name. It is worked out once for each module.
-use super::{Id, Kind, Module, Role};
+use super::{Function, Id, Kind, Module, Role};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Default)]
@@ -127,5 +127,12 @@ impl Module {
             }
         }
         false
+    }
+}
+
+impl Function {
+    /// Whether a call hands back a promise or an iterator instead of what the body returns.
+    pub fn is_suspended(&self) -> bool {
+        self.waits || self.yields
     }
 }

@@ -19,6 +19,7 @@ use super::super::{Context, names};
 use super::in_order;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::has_modifier;
+use crate::java::spotbugs::dumb::calls::checks::name_and_signature;
 use crate::java::types::expr::Call;
 use crate::java::types::model::flag;
 use std::collections::HashSet;
@@ -48,18 +49,15 @@ fn on_this(call: Node) -> bool {
 }
 
 fn parameters(member: Node) -> Vec<Node> {
-    member
-        .child_by_field_name("parameters")
-        .map(|list| {
-            named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "formal_parameter" || part.kind() == "spread_parameter")
-                .collect()
-        })
-        .unwrap_or_default()
+    member.child_by_field_name("parameters").map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "formal_parameter" || part.kind() == "spread_parameter")
+            .collect()
+    })
 }
 
-fn named<'a>(context: &Context, member: Node<'a>, name: &str) -> bool {
+fn named(context: &Context, member: Node<'_>, name: &str) -> bool {
     member.kind() == "method_declaration"
         && member
             .child_by_field_name("name")
@@ -78,12 +76,6 @@ fn read_object(context: &Context, member: Node) -> bool {
         && only
             .child_by_field_name("type")
             .is_some_and(|kind| context.text(kind).ends_with("ObjectInputStream"))
-}
-
-/// The tail of what javac writes for a target: its erased signature without the class.
-fn signature(shown: &str) -> &str {
-    let open = shown.find('(').unwrap_or(shown.len());
-    &shown[shown[..open].rfind('.').map_or(0, |dot| dot + 1)..]
 }
 
 struct Site<'a, 'b> {
@@ -107,10 +99,13 @@ impl<'a> Site<'a, '_> {
         let message = match self.pattern {
             CLONE => format!(
                 "Overridable method {} is called from method clone() in class {}.",
-                signature(&shown),
+                name_and_signature(&shown),
                 self.binary
             ),
-            _ => format!("Overridable method {} is called from readObject.", signature(&shown)),
+            _ => format!(
+                "Overridable method {} is called from readObject.",
+                name_and_signature(&shown)
+            ),
         };
         let own_class = shown.strip_prefix(&format!("{}.", self.binary));
         let named = own_class

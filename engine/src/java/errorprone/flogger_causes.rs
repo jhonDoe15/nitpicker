@@ -5,6 +5,7 @@ use super::flogger_calls::on_descendant;
 use super::method_call_checks::erased_subtype;
 use super::positions::{arguments, preferred};
 use crate::engine::source::children;
+use crate::java::helpers::receivers;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -18,20 +19,6 @@ const FIXABLE: [&str; 7] = [
     "java.lang.RuntimeException",
     "java.lang.Throwable",
 ];
-
-/// What `ASTHelpers.streamReceivers` walks: each receiver of a call chain, through field accesses.
-fn receivers<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let mut found = Vec::new();
-    let mut current = call;
-    while matches!(current.kind(), "method_invocation" | "field_access") {
-        let Some(next) = current.child_by_field_name("object") else {
-            break;
-        };
-        found.push(next);
-        current = next;
-    }
-    found
-}
 
 pub fn flogger_without_cause(context: &Context, call: Node) {
     if !on_descendant(context, call, LOGGING_API, &["log"], false) {

@@ -164,7 +164,7 @@ fn only_followed(view: &View, name: &str) -> bool {
     followed && declared == 1
 }
 
-pub fn apps<'v>(view: &'v View) -> Vec<App<'v>> {
+pub fn apps(view: &View) -> Vec<App<'_>> {
     let bindings = imported_bindings(view.program());
     let bound_to = |module: &str| -> Vec<String> {
         let from = bindings.iter().filter(|(_, binding)| binding.module == module);

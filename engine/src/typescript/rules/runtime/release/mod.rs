@@ -186,10 +186,7 @@ fn escapes_via(identifier: Node) -> bool {
             parent.node("callee").is_some_and(|callee| {
                 callee.is("MemberExpression")
                     && ESCAPING_METHODS.contains(&name_of(callee.node("property")).unwrap_or_default().as_str())
-            }) && parent
-                .list("arguments")
-                .iter()
-                .any(|argument| *argument == Some(identifier))
+            }) && parent.list("arguments").contains(&Some(identifier))
         }
         _ => false,
     }

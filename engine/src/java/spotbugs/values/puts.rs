@@ -176,11 +176,10 @@ fn root_of<'t>(context: &Context, scope: Node<'t>, declared: Node<'t>) -> Node<'
     at
 }
 
-fn name_of<'t>(context: &Context, declared: Node<'t>) -> String {
+fn name_of(context: &Context, declared: Node<'_>) -> String {
     declared
         .child_by_field_name("name")
-        .map(|name| context.text(name).to_string())
-        .unwrap_or_default()
+        .map_or_default(|name| context.text(name).to_string())
 }
 
 /// Whether the value type has a field that holds a mutable container.
@@ -256,12 +255,11 @@ fn value_type<'t>(
     ident: Node<'t>,
     declared: Node<'t>,
 ) -> Option<Type> {
-    if argument.kind() == "cast_expression"
-        || parent(argument).is_some_and(|up| up.kind() == "parenthesized_expression") && argument.id() != ident.id()
+    if (argument.kind() == "cast_expression"
+        || parent(argument).is_some_and(|up| up.kind() == "parenthesized_expression") && argument.id() != ident.id())
+        && let Some(kind) = context.resolver.type_of(argument)
     {
-        if let Some(kind) = context.resolver.type_of(argument) {
-            return Some(kind.erased());
-        }
+        return Some(kind.erased());
     }
     let name = context.text(ident);
     let Some(Binding::Local(found)) = context.resolver.binding(ident, name) else {
@@ -290,10 +288,10 @@ fn value_type<'t>(
             let plain = node
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "=");
-            if let (Some(left), true, Some(value)) = (left, plain, node.child_by_field_name("right")) {
-                if declaration(context, scope, left, name).is_some_and(|same| same.id() == declared.id()) {
-                    note(node, value, parent(node));
-                }
+            if let (Some(left), true, Some(value)) = (left, plain, node.child_by_field_name("right"))
+                && declaration(context, scope, left, name).is_some_and(|same| same.id() == declared.id())
+            {
+                note(node, value, parent(node));
             }
         }
         _ => {}
@@ -320,11 +318,11 @@ fn apart(call: Node, read: Node) -> bool {
             ],
             _ => [None, None],
         };
-        if let [Some(first), Some(second)] = arms {
-            if (contains(first, inner) && contains(second, read)) || (contains(second, inner) && contains(first, read))
-            {
-                return true;
-            }
+        if let [Some(first), Some(second)] = arms
+            && ((contains(first, inner) && contains(second, read))
+                || (contains(second, inner) && contains(first, read)))
+        {
+            return true;
         }
         if matches!(holder.kind(), "switch_block_statement_group" | "switch_rule")
             && contains(holder, inner)

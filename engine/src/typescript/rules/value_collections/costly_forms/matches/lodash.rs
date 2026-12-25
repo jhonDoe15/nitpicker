@@ -4,6 +4,7 @@ use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const METHODS: &[&str] = &["filter", "find", "findIndex", "some"];
 const PACKAGES: &[&str] = &["lodash", "lodash-es"];
@@ -40,7 +41,7 @@ fn method_of<'v>(scopes: &Scopes<'_, 'v>, callee: Node<'v>) -> Option<String> {
             return imported
                 .name()
                 .filter(|_| PACKAGES.contains(&source.as_str()))
-                .map(|name| name.into_owned());
+                .map(Cow::into_owned);
         }
         return is_whole_import(specifier).then(|| method_module(&source)).flatten();
     }
@@ -54,7 +55,7 @@ fn method_of<'v>(scopes: &Scopes<'_, 'v>, callee: Node<'v>) -> Option<String> {
         .flatten()
 }
 
-fn single<'v>(key: String, value: Node<'v>) -> Option<Comparison<'v>> {
+fn single(key: String, value: Node<'_>) -> Option<Comparison<'_>> {
     (!is_constant_value(value)).then(|| Comparison {
         keys: vec![key],
         compared: vec![value],

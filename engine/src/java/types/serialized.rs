@@ -104,8 +104,7 @@ fn converted(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
     let object = call.child_by_field_name("object");
     let arguments = call
         .child_by_field_name("arguments")
-        .map(crate::engine::source::named_children)
-        .unwrap_or_default();
+        .map_or_default(crate::engine::source::named_children);
     let owner = object.and_then(|object| resolver.receiver(object));
     match (name, owner) {
         ("valueOf", Some(Receiver::Static(owner))) if is_enum(index, &owner) => {

@@ -7,6 +7,7 @@ use crate::typescript::rules::react::{
     catching_clause, defs_of, enclosing_function, hook_name, is_effect_callback, name_of, references_of, runs_once,
 };
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::declared_function_name;
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -70,19 +71,9 @@ fn is_state_setter_call(scopes: &Scopes, call: Node) -> bool {
     })
 }
 
-fn declared_name(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function
-        .parent()
-        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
-}
-
 /// `variableNamed` from the declared name: inside a `catch` clause that declares the name, the clause's parameter.
 fn is_called_synchronously_in(scopes: &Scopes, function: Node, effect: Node) -> bool {
-    let Some(name) = declared_name(function) else {
+    let Some(name) = declared_function_name(function) else {
         return false;
     };
     let Some(variable) = variable_of(scopes, name) else {

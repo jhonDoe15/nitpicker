@@ -129,9 +129,9 @@ pub fn ast_helpers_suggestions(context: &Context, call: Node) {
         helper(context, call, name, receiver_end(call, receiver), suffix);
         return;
     }
-    if on_descendant(context, call, SYMBOL, &["enclClass"], false) {
-        if let Some(symbol) = symbol_owner(context, receiver) {
-            helper(context, call, "enclosingClass", receiver_end(receiver, symbol), ")");
-        }
+    if on_descendant(context, call, SYMBOL, &["enclClass"], false)
+        && let Some(symbol) = symbol_owner(context, receiver)
+    {
+        helper(context, call, "enclosingClass", receiver_end(receiver, symbol), ")");
     }
 }

@@ -3,4 +3,4 @@ pub mod growing_commands;
 mod limits;
 pub mod no_buffered_growing_output;
 mod number_text;
-mod output_uses;
+pub(crate) mod output_uses;

@@ -107,7 +107,7 @@ impl Attribute {
             return false;
         }
         let ancestors = index.ancestors(kind);
-        let lineage = std::iter::once(kind.to_string()).chain(ancestors.order.iter().map(|name| name.to_string()));
+        let lineage = std::iter::once(kind.to_string()).chain(ancestors.order.iter().map(ToString::to_string));
         for name in lineage {
             let matches = |rules: &[String], patterns: &[String]| {
                 rules.contains(&name)

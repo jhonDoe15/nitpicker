@@ -75,8 +75,7 @@ fn of_branch(view: &View, branch: Option<u32>) -> Fate {
 fn of_match(view: &View, matched: u32) -> Fate {
     let arms = view
         .field(matched, "body")
-        .map(|body| view.children(body).to_vec())
-        .unwrap_or_default();
+        .map_or_default(|body| view.children(body).to_vec());
     let mut found = Fate::Passed;
     for arm in arms {
         let Some(pattern) = view.field(arm, "pattern") else {

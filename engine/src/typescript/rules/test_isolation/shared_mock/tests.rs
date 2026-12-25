@@ -6,6 +6,7 @@ use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::test_quality::test_calls::callback_owner;
 use crate::typescript::with_tokens;
 use oxc_parser::Kind;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const SHARED_SETUP_HOOKS: [&str; 2] = ["beforeEach", "beforeAll"];
@@ -87,7 +88,7 @@ fn top_level_function_name(node: Node) -> Option<String> {
         .filter(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
         .last()?;
     if outer.is("FunctionDeclaration") && outer.parent().is_some_and(|parent| parent.is("Program")) {
-        return outer.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
+        return outer.node("id").and_then(|id| id.name()).map(Cow::into_owned);
     }
     let holder = outer.parent().filter(|holder| holder.is("VariableDeclarator"))?;
     let id = holder.node("id").filter(|id| id.is("Identifier"))?;
@@ -95,7 +96,7 @@ fn top_level_function_name(node: Node) -> Option<String> {
         .parent()
         .and_then(|declaration| declaration.parent())
         .is_some_and(|parent| parent.is("Program"));
-    at_top.then(|| id.name().map(|name| name.into_owned())).flatten()
+    at_top.then(|| id.name().map(Cow::into_owned)).flatten()
 }
 
 /// The start offsets of `Identifier` tokens, as typescript-estree types them, for the names helpers are called by.

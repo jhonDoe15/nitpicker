@@ -85,7 +85,7 @@ fn imported_alone(file: &SourceFile, name: &str) -> bool {
 
 fn class_named(resolver: &Resolver, expression: Node) -> Option<String> {
     match resolver.type_of(expression)? {
-        Type::Class(name, arguments) if name == "java.lang.Class" => arguments.first().map(|of| of.name().to_string()),
+        Type::Class(name, arguments) if name == "java.lang.Class" => arguments.first().map(|of| of.name().clone()),
         _ => None,
     }
 }
@@ -116,7 +116,7 @@ fn declared_here(file: &SourceFile, simple: &str) -> bool {
 
 fn target_class(resolver: &Resolver, target: Node) -> Option<String> {
     match resolver.type_of(target)? {
-        Type::Class(name, arguments) if name == "java.lang.Class" => arguments.first().map(|of| of.name().to_string()),
+        Type::Class(name, arguments) if name == "java.lang.Class" => arguments.first().map(|of| of.name().clone()),
         Type::Class(name, _) => Some(name),
         _ => None,
     }

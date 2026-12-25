@@ -63,9 +63,7 @@ pub fn preferred(node: Node) -> usize {
 
 /// The arguments of a call or a creation, without comments.
 pub fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments")
-        .map(code_children)
-        .unwrap_or_default()
+    node.child_by_field_name("arguments").map_or_default(code_children)
 }
 
 /// The expression inside any parentheses.
@@ -94,7 +92,7 @@ pub fn qualify_type(context: &Context, at: Node, qualified: &str) -> String {
         return components[components.len() - 1].to_string();
     }
     for (index, component) in components.iter().enumerate() {
-        if !component.chars().next().is_some_and(|first| first.is_uppercase()) {
+        if !component.chars().next().is_some_and(char::is_uppercase) {
             continue;
         }
         let name = components[..=index].join(".");

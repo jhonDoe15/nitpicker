@@ -54,7 +54,7 @@ fn setters(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
 
 #[test]
 fn classic_switch_fallthrough_and_breaks() {
-    let src = r#"package p;
+    let src = r"package p;
 public enum E {
     A;
     private int f, g, h;
@@ -110,7 +110,7 @@ public enum E {
         f = a;
     }
 }
-"#;
+";
     let found = setters(&run_spotbugs("classic", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [
         (
@@ -188,7 +188,7 @@ public enum E {
 
 #[test]
 fn arrow_switch_and_switch_expressions() {
-    let src = r#"package p;
+    let src = r"package p;
 public enum E {
     A;
     private int f, g, h;
@@ -236,7 +236,7 @@ public enum E {
         g = y;
     }
 }
-"#;
+";
     let found = setters(&run_spotbugs("arrow_expr", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [
         (
@@ -450,7 +450,7 @@ public enum E {
 
 #[test]
 fn switch_jumps_and_local_merges() {
-    let src = r#"package p;
+    let src = r"package p;
 public enum E {
     A;
     private int f, g;
@@ -486,7 +486,7 @@ public enum E {
         }
     }
 }
-"#;
+";
     let found = setters(&run_spotbugs("jumps_merges", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [(
         "p/E.java",

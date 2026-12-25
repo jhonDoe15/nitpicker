@@ -1,7 +1,8 @@
 //! `node-facts.mts`: what one node of a later step does for a pending callback: waits, drains timers, advances a
 //! fake clock, flushes microtasks, writes a member or triggers an event.
-use super::nodes::{in_set, name, nodes_in, property_name, root_name};
+use super::nodes::{in_set, nodes_in, property_name, root_name};
 use crate::typescript::rules::security_values::{defs, is_function_node};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_quality::test_calls::enclosing_function;
@@ -77,15 +78,15 @@ fn destructured_method(scopes: &Scopes, callee: Node) -> Option<String> {
         .filter(|definition| definition.kind == DefKind::Variable)
         .map(|definition| definition.node)?;
     let pattern = declarator.node("id").filter(|pattern| pattern.is("ObjectPattern"))?;
-    if !in_set(CLOCK_RUNNERS, name(declarator.node("init")).as_deref()) {
+    if !in_set(CLOCK_RUNNERS, name_of(declarator.node("init")).as_deref()) {
         return None;
     }
-    let called = name(Some(callee));
+    let called = name_of(Some(callee));
     let property = pattern
         .nodes("properties")
         .into_iter()
-        .find(|candidate| candidate.is("Property") && name(candidate.node("value")) == called)?;
-    name(property.node("key"))
+        .find(|candidate| candidate.is("Property") && name_of(candidate.node("value")) == called)?;
+    name_of(property.node("key"))
 }
 
 fn clock_method(scopes: &Scopes, callee: Node) -> Option<String> {
@@ -132,7 +133,7 @@ fn is_wait(node: Node, owners: &[Node]) -> bool {
 fn called_name(callee: Option<Node>) -> Option<String> {
     let callee = callee?;
     if callee.is("Identifier") {
-        name(Some(callee))
+        name_of(Some(callee))
     } else {
         property_name(Some(callee))
     }
@@ -153,7 +154,7 @@ fn promise_timer_delays(node: Node) -> Vec<f64> {
         .first()
         .copied()
         .flatten()
-        .filter(|_| name(node.node("callee")).as_deref() == Some("Promise"));
+        .filter(|_| name_of(node.node("callee")).as_deref() == Some("Promise"));
     let Some(executor) = executor.filter(|executor| is_function_node(*executor)) else {
         return Vec::new();
     };

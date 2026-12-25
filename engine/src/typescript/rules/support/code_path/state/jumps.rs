@@ -145,9 +145,7 @@ impl State {
             self.tries.last_mut().expect("try").last_of_try_reachable = graph.is_reachable(fork);
         }
         self.tries.last_mut().expect("try").position = Position::Finally;
-        let returned_list = returned
-            .map(|returned| graph.list(returned).to_vec())
-            .unwrap_or_default();
+        let returned_list = returned.map_or_default(|returned| graph.list(returned).to_vec());
         let thrown_list = graph.list(thrown).to_vec();
         if returned_list.is_empty() && thrown_list.is_empty() {
             return;

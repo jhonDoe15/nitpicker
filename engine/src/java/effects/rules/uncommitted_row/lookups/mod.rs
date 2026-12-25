@@ -159,7 +159,7 @@ impl<'s, 'a> Search<'s, 'a> {
         let Some(repository) = self.repositories.receiver(flow, index) else {
             return false;
         };
-        let shift = usize::from(&*call.owner != repository && flow.receiver(index).is_none());
+        let shift = usize::from(*call.owner != repository && flow.receiver(index).is_none());
         let declared = program.declaration(&repository, &call.name, &call.desc);
         let method = declared.as_ref().map(|(owner, method)| owner.method(*method));
         let asked = queries::id_argument(&call.name, method, &row.ids).map(|argument| argument + shift);

@@ -1,7 +1,7 @@
 //! `result-fields.mts`: the fields a result of a child process is read through.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::calls::outer::outer_value;
-use crate::typescript::rules::runtime::processes::resolve::references_of;
+use crate::typescript::rules::runtime::processes::output::output_uses::read_uses;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
 
@@ -26,14 +26,6 @@ fn member_field(node: Node) -> Option<FieldUse> {
     })
 }
 
-fn reads_of<'v>(env: Env<'_, '_, 'v>, id: Node<'v>) -> Vec<Node<'v>> {
-    let Some(name) = id.name() else { return Vec::new() };
-    let reads = references_of(env, id, &name)
-        .into_iter()
-        .filter(|reference| reference.read || reference.as_type);
-    reads.map(|reference| outer_value(reference.identifier)).collect()
-}
-
 fn pattern_fields<'v>(env: Env<'_, '_, 'v>, pattern: Node<'v>) -> Option<Vec<FieldUse<'v>>> {
     let mut uses = Vec::new();
     for property in pattern.nodes("properties") {
@@ -50,7 +42,7 @@ fn pattern_fields<'v>(env: Env<'_, '_, 'v>, pattern: Node<'v>) -> Option<Vec<Fie
             value
         };
         let reads = if target.is("Identifier") {
-            reads_of(env, target)
+            read_uses(env, target)
         } else {
             Vec::new()
         };
@@ -82,5 +74,5 @@ pub fn result_field_uses<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Option<Vec
     if !id.is("Identifier") {
         return None;
     }
-    reads_of(env, id).into_iter().map(member_field).collect()
+    read_uses(env, id).into_iter().map(member_field).collect()
 }

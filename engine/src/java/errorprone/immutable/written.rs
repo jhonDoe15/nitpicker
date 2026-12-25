@@ -221,7 +221,7 @@ pub fn written(context: &Context, node: Node) -> Option<Written> {
 pub fn with_dimensions(context: &Context, element: Written, dimensions: Option<Node>) -> Written {
     let mut groups: Vec<Vec<String>> = Vec::new();
     let mut pending = Vec::new();
-    for part in dimensions.map(children).unwrap_or_default() {
+    for part in dimensions.map_or_default(children) {
         if matches!(part.kind(), "annotation" | "marker_annotation") {
             pending.extend(super::super::type_use::type_annotation(context, part));
         } else if part.kind() == "[" {

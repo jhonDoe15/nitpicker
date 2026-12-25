@@ -33,8 +33,7 @@ pub(super) fn generated(context: &Context, class: Node) -> bool {
                 .is_some_and(|name| context.text(name).rsplit('.').next() == Some("Generated"));
             let squeezed: String = annotation
                 .child_by_field_name("arguments")
-                .map(|arguments| context.text(arguments).split_whitespace().collect())
-                .unwrap_or_default();
+                .map_or_default(|arguments| context.text(arguments).split_whitespace().collect());
             named && squeezed != "({})" && squeezed != "(value={})"
         })
 }

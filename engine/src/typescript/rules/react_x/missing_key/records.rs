@@ -1,9 +1,10 @@
 //! The preset's filter on `no-missing-key` (`list-records.mts`, `record-types.mts`): elements in arrays that hold a
 //! record, such as a `[label, element]` pair or an array typed as a tuple, are no list items.
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::support::nodes::unparenthesized_type;
+use crate::typescript::rules::support::nodes::{type_reference_name, unparenthesized_type};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const LABEL_ITEMS: [&str; 5] = [
     "Literal",
@@ -147,18 +148,11 @@ fn declaration_named<'v>(program: Node<'v>, name: &str) -> Option<Node<'v>> {
     })
 }
 
-fn referenced_name(kind: Node) -> Option<String> {
-    let name = kind
-        .node("typeName")
-        .filter(|name| kind.is("TSTypeReference") && name.is("Identifier"))?;
-    name.name().map(|name| name.into_owned())
-}
-
 fn unwrapped<'v>(program: Node<'v>, kind: Node<'v>) -> Option<Node<'v>> {
     if kind.is("TSTypeOperator") {
         return kind.node("typeAnnotation");
     }
-    let declaration = declaration_named(program, &referenced_name(kind)?)?;
+    let declaration = declaration_named(program, &type_reference_name(kind)?)?;
     declaration
         .node("typeAnnotation")
         .filter(|_| declaration.is("TSTypeAliasDeclaration"))
@@ -188,7 +182,7 @@ fn is_tuple_list_type(program: Node, kind: Option<Node>) -> bool {
     if list.is("TSArrayType") {
         return is_tuple_type(program, list.node("elementType"));
     }
-    let arrays = referenced_name(list).is_some_and(|name| ARRAY_TYPES.contains(&name.as_str()));
+    let arrays = type_reference_name(list).is_some_and(|name| ARRAY_TYPES.contains(&name.as_str()));
     arrays
         && is_tuple_type(
             program,
@@ -202,25 +196,22 @@ fn members_of<'v>(program: Node<'v>, kind: Node<'v>) -> Vec<Node<'v>> {
     if target.is("TSTypeLiteral") {
         return target.nodes("members");
     }
-    let Some(declaration) = referenced_name(target).and_then(|name| declaration_named(program, &name)) else {
+    let Some(declaration) = type_reference_name(target).and_then(|name| declaration_named(program, &name)) else {
         return Vec::new();
     };
     if !declaration.is("TSInterfaceDeclaration") {
         return Vec::new();
     }
-    declaration
-        .node("body")
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default()
+    declaration.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 fn key_name(key: Node, computed: bool) -> Option<String> {
     if key.is("Identifier") && !computed {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     let text = key.is("Literal") && matches!(key.get("value"), Value::Text(..));
     if text {
-        key.text("value").map(|value| value.into_owned())
+        key.text("value").map(Cow::into_owned)
     } else {
         None
     }
@@ -328,7 +319,8 @@ fn binding_type<'v>(program: Node<'v>, binding: Node<'v>) -> Option<Node<'v>> {
 
 fn is_const_assertion(node: Option<Node>) -> bool {
     node.is_some_and(|node| {
-        node.is("TSAsExpression") && node.node("typeAnnotation").and_then(referenced_name).as_deref() == Some("const")
+        node.is("TSAsExpression")
+            && node.node("typeAnnotation").and_then(type_reference_name).as_deref() == Some("const")
     })
 }
 

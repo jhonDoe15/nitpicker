@@ -1,11 +1,12 @@
 //! Which client a call goes through, when the file shows how it was built and that its own retries are on.
 use super::File;
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{is_assignment_left, is_function};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::descendants;
 use crate::typescript::rules::writes::syntax::{member_name, static_key, unwrapped};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -62,12 +63,13 @@ fn only_value(values: Vec<Option<Node>>) -> Option<Node> {
     if let [only] = built.as_slice() { *only } else { None }
 }
 
-fn assigned_value<'v>(target: Node<'v>) -> Option<Node<'v>> {
+fn assigned_value(target: Node<'_>) -> Option<Node<'_>> {
     let parent = target.parent()?;
     if parent.is("VariableDeclarator") && parent.node("id") == Some(target) {
         return parent.node("init");
     }
-    let assigned = is_written(target) && ASSIGNMENTS.contains(&parent.text("operator").as_deref().unwrap_or_default());
+    let assigned =
+        is_assignment_left(target) && ASSIGNMENTS.contains(&parent.text("operator").as_deref().unwrap_or_default());
     if assigned { parent.node("right") } else { None }
 }
 
@@ -96,11 +98,6 @@ pub fn is_own_field(node: Node, name: &str) -> bool {
         && member_name(node).as_deref() == Some(name)
 }
 
-fn is_written(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
-}
-
 fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
     if node.is("TSParameterProperty") {
         let parameter = node.node("parameter").filter(|parameter| parameter.is("Identifier"));
@@ -115,10 +112,10 @@ fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
             Some(node.node("value"))
         };
     }
-    (is_own_field(node, name) && is_written(node)).then(|| assigned_value(node))
+    (is_own_field(node, name) && is_assignment_left(node)).then(|| assigned_value(node))
 }
 
-fn field_value<'v>(field: Node<'v>) -> Option<Node<'v>> {
+fn field_value(field: Node<'_>) -> Option<Node<'_>> {
     let owner = field.ancestors().find(|node| node.is("ClassBody"))?;
     let name = member_name(field)?;
     only_value(
@@ -175,8 +172,7 @@ fn possible_values<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> Vec<Option<No
                 .and_then(|callee| resolve_function(file, unwrapped(callee)));
             called
                 .filter(|called| is_function(*called))
-                .map(returned_values)
-                .unwrap_or_default()
+                .map_or_default(returned_values)
         }
         _ => Vec::new(),
     }
@@ -192,12 +188,11 @@ pub fn called_name(call: Node) -> String {
     called
         .name()
         .filter(|_| called.is("Identifier"))
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn is_rebuilt_alike(options: Option<Node>) -> bool {
-    let nodes = options.map(|options| options.descendants()).unwrap_or_default();
+    let nodes = options.map_or_default(|options| options.descendants());
     !nodes
         .into_iter()
         .any(|node| node.is("CallExpression") && PICKS_NEXT.is_match(&called_name(node)))
@@ -217,14 +212,13 @@ pub fn own_methods<'v>(owner: Node<'v>, name: &str) -> Vec<Node<'v>> {
         .collect()
 }
 
-pub fn method_of<'v>(call: Node<'v>) -> Vec<Node<'v>> {
+pub fn method_of(call: Node<'_>) -> Vec<Node<'_>> {
     let owner = call.ancestors().find(|node| node.is("ClassBody"));
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
     let own = callee.filter(|callee| callee.node("object").is_some_and(|object| object.is("ThisExpression")));
     owner
         .zip(own.and_then(member_name))
-        .map(|(owner, name)| own_methods(owner, &name))
-        .unwrap_or_default()
+        .map_or_default(|(owner, name)| own_methods(owner, &name))
 }
 
 type Known = HashMap<u32, Option<ClientKind>>;

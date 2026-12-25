@@ -46,8 +46,7 @@ pub struct CancelUnsafeSelect(Mutex<BTreeMap<String, Facts>>);
 fn cause(view: &View, call: u32) -> Option<Cause> {
     let file = Path::new(&view.file.path)
         .file_name()
-        .map(|name| name.to_string_lossy())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy());
     let method = callee(view, call)?.to_string();
     let line = Site::of(view, call).line;
     Some(Cause {
@@ -72,10 +71,7 @@ fn leaves(view: &View, value: u32) -> bool {
                 .all(|branch| branch.is_some_and(|branch| leaves(view, branch)))
         }
         "match_expression" => {
-            let arms = view
-                .field(value, "body")
-                .map(|body| view.children(body))
-                .unwrap_or_default();
+            let arms = view.field(value, "body").map_or_default(|body| view.children(body));
             arms.iter()
                 .all(|arm| view.field(*arm, "value").is_some_and(|value| leaves(view, value)))
         }
@@ -104,7 +100,7 @@ fn hands_out(view: &View, select: u32, value: u32) -> bool {
 }
 
 fn goes_on(view: &View, select: u32, branch: u32) -> bool {
-    let list = view.parent(branch).map(|list| view.children(list)).unwrap_or_default();
+    let list = view.parent(branch).map_or_default(|list| view.children(list));
     let others = list
         .iter()
         .copied()
@@ -260,11 +256,7 @@ impl FileRule for CancelUnsafeSelect {
     }
 
     fn finish(&self, _: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self
-            .0
-            .lock()
-            .map(|mut files| std::mem::take(&mut *files))
-            .unwrap_or_default();
+        let files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
         let own: HashSet<&str> = files
             .values()
             .flat_map(|facts| &facts.declared)

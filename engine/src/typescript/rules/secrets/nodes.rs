@@ -1,6 +1,6 @@
 //! `secret-nodes.mts`: the dotted names of expressions, the keys of members and properties, the string parts an
 //! expression is built from, and the environment variable a value reads.
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 
@@ -38,18 +38,14 @@ pub fn unwrapped(node: Node) -> Node {
     }
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn base_name(inner: Node) -> Option<String> {
     match inner.kind() {
-        "Identifier" => name(Some(inner)),
+        "Identifier" => name_of(Some(inner)),
         "ThisExpression" => Some("this".to_string()),
         "MetaProperty" => Some(format!(
             "{}.{}",
-            name(inner.node("meta"))?,
-            name(inner.node("property"))?
+            name_of(inner.node("meta"))?,
+            name_of(inner.node("property"))?
         )),
         _ => None,
     }
@@ -60,7 +56,7 @@ pub fn dotted_name(node: Node) -> Option<String> {
     let mut properties = Vec::new();
     let mut inner = unwrapped(node);
     while inner.is("MemberExpression") && !inner.flag("computed") {
-        properties.push(name(inner.node("property")).unwrap_or_default());
+        properties.push(name_of(inner.node("property")).unwrap_or_default());
         inner = unwrapped(inner.node("object")?);
     }
     let base = base_name(inner)?;
@@ -81,7 +77,7 @@ pub fn member_name(member: Node) -> Option<String> {
         return string_key(property);
     }
     if property.is("Identifier") {
-        name(Some(property))
+        name_of(Some(property))
     } else {
         None
     }
@@ -95,7 +91,7 @@ fn call_literal(call: Node) -> Option<Node> {
     }
     let method = callee.is("MemberExpression") && !callee.flag("computed");
     let preserving = method
-        && name(callee.node("property")).is_some_and(|method| TEXT_PRESERVING_METHODS.contains(&method.as_str()));
+        && name_of(callee.node("property")).is_some_and(|method| TEXT_PRESERVING_METHODS.contains(&method.as_str()));
     if preserving { callee.node("object") } else { None }
 }
 

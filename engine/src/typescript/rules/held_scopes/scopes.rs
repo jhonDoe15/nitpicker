@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -95,12 +96,12 @@ pub fn callee_method(call: Node) -> Option<String> {
         return if callee.flag("computed") {
             None
         } else {
-            callee.node("property")?.name().map(|name| name.into_owned())
+            callee.node("property")?.name().map(Cow::into_owned)
         };
     }
     callee
         .is("Identifier")
-        .then(|| callee.name().map(|name| name.into_owned()))
+        .then(|| callee.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -288,7 +289,7 @@ fn range_scope<'v>(
         .iter()
         .filter(|marker| marker.call.end() <= node.start())
         .filter(|marker| marker.role == Role::Begins || closes(marker, node) || ends_after(markers, marker, node))
-        .last()?;
+        .next_back()?;
     if last.role != Role::Begins {
         return None;
     }

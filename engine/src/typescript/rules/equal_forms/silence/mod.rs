@@ -6,8 +6,9 @@ mod kinds;
 mod members;
 
 use super::Facts;
-use super::conditions::{Callback, callback_of, is_plain_object, result_of};
+use super::conditions::{Callback, callback_of, is_plain_object};
 use super::origins::{hides_missing, takes_missing};
+use crate::typescript::rules::support::nodes::sole_result;
 use crate::typescript::rules::support::view::Node;
 
 /// How many functions of the file a callback is followed through.
@@ -68,7 +69,7 @@ impl<'a> Reader<'a> {
         let opens = |parameter: &Node| parameter.is("ObjectPattern");
         let opens_missing =
             !self.may_throw && function.nodes("params").iter().any(opens) && takes_missing(self.facts, function);
-        !own_this && parameters && !opens_missing && result_of(function).is_some_and(|result| self.reads(result))
+        !own_this && parameters && !opens_missing && sole_result(function).is_some_and(|result| self.reads(result))
     }
 
     /// Whether the value of an expression is worked out silently.

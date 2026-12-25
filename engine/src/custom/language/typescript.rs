@@ -88,10 +88,7 @@ fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: Sour
         },
         Place::Expression => statement.node("expression").ok_or("no expression")?,
         Place::Member => {
-            let members = statement
-                .node("body")
-                .map(|body| body.nodes("body"))
-                .unwrap_or_default();
+            let members = statement.node("body").map_or_default(|body| body.nodes("body"));
             let [member] = members.as_slice() else {
                 return Err("not one class member".into());
             };

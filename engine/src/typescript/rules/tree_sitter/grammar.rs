@@ -64,7 +64,7 @@ fn parse_node_types(file: &str) -> Option<GrammarFields> {
     };
     let mut fields = GrammarFields::default();
     for entry in &entries {
-        let names = entry.field("fields").map(Json::keys).unwrap_or_default();
+        let names = entry.field("fields").map_or_default(Json::keys);
         fields.all.extend(names.iter().cloned());
         if let Some(Json::Text(kind)) = entry.field("type") {
             fields.by_type.entry(kind.clone()).or_default().extend(names);
@@ -121,7 +121,7 @@ fn packages_of_manifest(file: &str) -> Option<Vec<String>> {
     };
     let names = DEPENDENCY_SECTIONS
         .iter()
-        .flat_map(|section| manifest.field(section).map(Json::keys).unwrap_or_default());
+        .flat_map(|section| manifest.field(section).map_or_default(Json::keys));
     let grammars: Vec<String> = names.filter(|name| GRAMMAR_PACKAGE.is_match(name)).collect();
     (!grammars.is_empty()).then_some(grammars)
 }

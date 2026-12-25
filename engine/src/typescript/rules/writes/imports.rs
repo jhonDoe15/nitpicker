@@ -3,6 +3,7 @@
 //! the export it names.
 use super::syntax::{member_name, static_key, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const DEFAULT: &str = "default";
@@ -33,7 +34,7 @@ impl ModuleBindings {
 }
 
 fn text(node: Option<Node>, key: &str) -> Option<String> {
-    node.and_then(|node| node.text(key)).map(|text| text.into_owned())
+    node.and_then(|node| node.text(key)).map(Cow::into_owned)
 }
 
 fn loaded_module_call(node: Option<Node>) -> Option<String> {

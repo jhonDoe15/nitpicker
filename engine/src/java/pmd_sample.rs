@@ -1,7 +1,7 @@
 //! A sample of nitpicker's own PMD XPath rules, to test how far syntax plus file-local type lookup goes.
 use super::helpers::{annotation_names, declarators, report};
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, children, walk};
+use super::statements::Simple;
+use crate::engine::source::{SourceFile, Up, children};
 use crate::engine::{FileRule, finding::Finding};
 use crate::java::errorprone::nodes::unparenthesized;
 use crate::java::fields::Fields;
@@ -10,21 +10,7 @@ use regex::Regex;
 use std::sync::OnceLock;
 use tree_sitter::Node;
 
-struct Simple {
-    id: &'static str,
-    check: fn(&SourceFile, Node, &mut Vec<Finding>),
-}
-
-impl FileRule for Simple {
-    fn id(&self) -> &'static str {
-        self.id
-    }
-    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        walk(file.tree.root_node(), |node| (self.check)(file, node, out));
-    }
-}
-
-fn annotations<'t>(list: Node<'t>) -> Vec<Node<'t>> {
+fn annotations(list: Node<'_>) -> Vec<Node<'_>> {
     children(list)
         .into_iter()
         .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
@@ -34,8 +20,7 @@ fn annotations<'t>(list: Node<'t>) -> Vec<Node<'t>> {
 fn annotation_name<'f>(file: &'f SourceFile, annotation: Node) -> &'f str {
     annotation
         .field("name")
-        .map(|name| simple_name(file.text_of(name)))
-        .unwrap_or_default()
+        .map_or_default(|name| simple_name(file.text_of(name)))
 }
 
 fn generated_on_hand_written(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
@@ -91,10 +76,10 @@ fn compatibility_shim(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
 }
 
 fn operator<'f>(file: &'f SourceFile, node: Node) -> &'f str {
-    node.field("operator").map(|op| file.text_of(op)).unwrap_or_default()
+    node.field("operator").map_or_default(|op| file.text_of(op))
 }
 
-fn logical_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn logical_parent(node: Node<'_>) -> Option<Node<'_>> {
     let mut parent = node.up()?;
     while parent.kind() == "parenthesized_expression" {
         parent = parent.up()?;
@@ -153,8 +138,7 @@ fn generic_package_name(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     let name = children(node)
         .into_iter()
         .find(|child| matches!(child.kind(), "scoped_identifier" | "identifier"))
-        .map(|child| file.text_of(child))
-        .unwrap_or_default();
+        .map_or_default(|child| file.text_of(child));
     if format.is_match(name) {
         report(out, file, node, "GenericPackageName", "Generic package name.".into());
     }
@@ -236,7 +220,7 @@ fn is_string(file: &SourceFile, expression: Node) -> bool {
             operator(file, expression) == "+"
                 && ["left", "right"]
                     .iter()
-                    .any(|s| expression.field(*s).is_some_and(|e| is_string(file, e)))
+                    .any(|s| expression.field(s).is_some_and(|e| is_string(file, e)))
         }
         _ => false,
     }

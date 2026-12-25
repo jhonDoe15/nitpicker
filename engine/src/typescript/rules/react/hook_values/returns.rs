@@ -109,10 +109,10 @@ pub fn of<'b, 'a>(callable: Callable<'b, 'a>) -> Option<Collected<'b, 'a>> {
             }
             names.visit_function_body(body);
             for statement in &body.statements {
-                if let Statement::VariableDeclaration(each) = statement {
-                    if each.kind == VariableDeclarationKind::Const {
-                        constants.extend(each.declarations.iter());
-                    }
+                if let Statement::VariableDeclaration(each) = statement
+                    && each.kind == VariableDeclarationKind::Const
+                {
+                    constants.extend(each.declarations.iter());
                 }
                 visit(statement, &mut returns);
             }

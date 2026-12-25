@@ -47,7 +47,7 @@ fn reports(options: &[&str]) -> Vec<(u64, u64)> {
             )
         })
         .collect();
-    rows.sort();
+    rows.sort_unstable();
     rows
 }
 

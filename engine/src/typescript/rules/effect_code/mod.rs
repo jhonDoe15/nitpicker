@@ -30,7 +30,7 @@ fn effect_program<'s>(context: &Context<'_, 's>, rule: &str) -> Option<Node<'s>>
 }
 
 /// `staticCallee`: `owner.method(...)` with both plain identifiers.
-fn static_callee<'v>(call: Node<'v>) -> Option<(Cow<'v, str>, Cow<'v, str>)> {
+fn static_callee(call: Node<'_>) -> Option<(Cow<'_, str>, Cow<'_, str>)> {
     let callee = call
         .node("callee")
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;

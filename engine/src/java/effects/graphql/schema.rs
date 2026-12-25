@@ -25,7 +25,7 @@ static BLOCK: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(?:type|interface)\
 static FIELD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?:\([^)]*\))?\s*:\s*\[?\s*([A-Za-z_]\w*)"));
 
 fn is_schema(file: &Path) -> bool {
-    let name = file.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+    let name = file.file_name().map_or_default(|name| name.to_string_lossy());
     file.is_file() && (name.ends_with(".graphqls") || name.ends_with(".graphql") || name.ends_with(".gqls"))
 }
 

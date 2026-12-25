@@ -35,7 +35,7 @@ fn name<'t>(context: &'t Context, declared: &Declared) -> &'t str {
 }
 
 /// The variables a case declares among its top-level statements, as `extractSymbolsDefinedInStatementBlock` lists them.
-pub(super) fn declared_in<'t>(case: Node<'t>) -> Vec<Declared<'t>> {
+pub(super) fn declared_in(case: Node<'_>) -> Vec<Declared<'_>> {
     let statements = statements_of(case);
     let scoped = statements
         .first()
@@ -63,7 +63,7 @@ fn uses(context: &Context, switch: Node, case: Node, wanted: &str) -> bool {
         found |= node.kind() == "identifier"
             && context.text(node) == wanted
             && is_variable_use(node)
-            && uses_original(context, node, switch, wanted)
+            && uses_original(context, node, switch, wanted);
     });
     found
 }
@@ -73,7 +73,7 @@ fn bound_by_pattern(context: &Context, switch: Node, wanted: &str) -> bool {
     walk(switch, |node| {
         found |= node.kind() == "identifier"
             && context.text(node) == wanted
-            && parent(node).is_some_and(|holder| matches!(holder.kind(), "type_pattern" | "record_pattern_component"))
+            && parent(node).is_some_and(|holder| matches!(holder.kind(), "type_pattern" | "record_pattern_component"));
     });
     found
 }
@@ -83,8 +83,10 @@ fn declared_again(context: &Context, switch: Node, declared: &Declared) -> bool 
     let wanted = name(context, declared);
     let mut found = false;
     walk(switch, |node| {
-        found |=
-            node.kind() == "identifier" && Some(node.id()) != original && context.text(node) == wanted && declares(node)
+        found |= node.kind() == "identifier"
+            && Some(node.id()) != original
+            && context.text(node) == wanted
+            && declares(node);
     });
     found
 }

@@ -28,13 +28,13 @@ fn fix_for(context: &Context, locked: Node) -> Fix {
     let lock_name = format!("{}Lock", field.name);
     let root = context.file.tree.root_node();
     let mut fix = Fix::new().with_imports();
-    if let Some((declaration, _)) = field_declarator(context, root, &declaring.name, &field.name) {
-        if let Some(kind) = declaration.child_by_field_name("type") {
-            let prefix = format!("private final Object {lock_name} = new Object();\n@GuardedBy(\"{lock_name}\")");
-            fix = fix
-                .insert(declaration.start_byte(), prefix)
-                .and(kind.start_byte(), kind.end_byte(), unboxed);
-        }
+    if let Some((declaration, _)) = field_declarator(context, root, &declaring.name, &field.name)
+        && let Some(kind) = declaration.child_by_field_name("type")
+    {
+        let prefix = format!("private final Object {lock_name} = new Object();\n@GuardedBy(\"{lock_name}\")");
+        fix = fix
+            .insert(declaration.start_byte(), prefix)
+            .and(kind.start_byte(), kind.end_byte(), unboxed);
     }
     walk(root, |node| {
         if node.kind() != "synchronized_statement" {
@@ -105,7 +105,9 @@ fn locking_method(context: &Context, call: Node, name: &str) -> bool {
     let int = Type::Primitive("int");
     let count = arguments(call).len();
     match name {
-        "wait" => count == found.len() && (found.is_empty() || found == &[long.clone()] || found == &[long, int]),
+        "wait" => {
+            count == found.len() && (found.is_empty() || found == std::slice::from_ref(&long) || found == &[long, int])
+        }
         _ => found.is_empty(),
     }
 }

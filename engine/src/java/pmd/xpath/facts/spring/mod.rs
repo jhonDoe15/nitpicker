@@ -4,7 +4,7 @@ use crate::java::pmd::xpath::eval::Machine;
 const BEAN: &str = "org.springframework.context.annotation.Bean";
 const ASYNC: &str = "org.springframework.scheduling.annotation.Async";
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     fn marked_with(&self, annotations: &[String], wanted: &str) -> bool {
         annotations
             .iter()

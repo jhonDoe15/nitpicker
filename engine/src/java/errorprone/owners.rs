@@ -16,8 +16,16 @@ pub fn receiver_name(context: &Context, call: Node, is_static: bool) -> Option<S
 }
 
 /// Whether the class is one of the classes or below one of them.
-pub fn is_descendant(context: &Context, name: &str, classes: &[&str]) -> bool {
+pub fn is_descendant(context: &Context, name: &str, classes: &[impl AsRef<str>]) -> bool {
     classes
         .iter()
-        .any(|class| context.resolver.index.is_subtype(name, class))
+        .any(|class| context.resolver.index.is_subtype(name, class.as_ref()))
+}
+
+pub fn is_annotated_class(context: &Context, class: &str, annotation: &str) -> bool {
+    context
+        .resolver
+        .index
+        .get(class)
+        .is_some_and(|info| info.class_annotations.iter().any(|name| name == annotation))
 }

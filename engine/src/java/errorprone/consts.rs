@@ -107,7 +107,7 @@ impl Const {
             Const::Float(value) => float_to_string(*value),
             Const::Double(value) => double_to_string(*value),
             Const::Bool(value) => value.to_string(),
-            Const::Char(value) => char::from_u32(u32::from(*value)).map(String::from).unwrap_or_default(),
+            Const::Char(value) => char::from_u32(u32::from(*value)).map_or_default(String::from),
             Const::Str(value) => value.clone(),
         }
     }
@@ -395,7 +395,7 @@ pub fn in_file<'a>(
         }
         for (name, value) in declared {
             if let Some(value) = value {
-                constants.entry((own.to_string(), name.to_string())).or_insert(value);
+                constants.entry((own.clone(), name.to_string())).or_insert(value);
             }
         }
     }

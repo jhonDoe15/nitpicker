@@ -125,10 +125,7 @@ pub fn in_stream_override(identifier: Node) -> bool {
 
 pub fn keeps_ownership(identifier: Node, bindings: &DescriptorBindings) -> bool {
     if let Some(call) = identifier.parent().filter(|call| call.is("CallExpression"))
-        && call
-            .list("arguments")
-            .iter()
-            .any(|argument| *argument == Some(identifier))
+        && call.list("arguments").contains(&Some(identifier))
         && callee_of(call)
             .and_then(|callee| imported_callee_name(callee, &bindings.fs))
             .is_some()

@@ -160,9 +160,10 @@ impl<'a> Follower<'a> {
                 continue;
             }
             for node in ends.throws {
-                let next = match flow.is(node, ATHROW) {
-                    true => exceptions::thrown(self.facts.program, flow, node, Some(exc)),
-                    false => Some(Exc::at_least(exceptions::RUNTIME)),
+                let next = if flow.is(node, ATHROW) {
+                    exceptions::thrown(self.facts.program, flow, node, Some(exc))
+                } else {
+                    Some(Exc::at_least(exceptions::RUNTIME))
                 };
                 if let Some(next) = next {
                     self.step(

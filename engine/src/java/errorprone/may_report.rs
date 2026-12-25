@@ -55,7 +55,7 @@ pub fn may_report(checks: &[&str], context: &Context) -> Vec<String> {
                 .find(|(name, _)| name == *check)
                 .is_none_or(|(_, gate)| holds(gate, context))
         })
-        .map(|check| check.to_string())
+        .map(ToString::to_string)
         .collect()
 }
 
@@ -68,8 +68,7 @@ mod tests {
         assert!(has_word("x = switch (y) {", "switch"));
         assert!(!has_word("int switcher = 1; mySwitch();", "switch"));
         assert!(!has_word("String$switch", "switch"));
-        let words: std::collections::HashSet<String> =
-            ["old", "caf\u{e9}"].iter().map(|word| word.to_string()).collect();
+        let words: std::collections::HashSet<String> = ["old", "caf\u{e9}"].iter().map(ToString::to_string).collect();
         assert!(has_any_word("x.old();", &words));
         assert!(!has_any_word("x.older(); bold; old$", &words));
         assert!(has_any_word("int caf\u{e9} = 1;", &words));

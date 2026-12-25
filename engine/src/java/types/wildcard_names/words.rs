@@ -68,9 +68,10 @@ impl<'w> Sought<'w> {
                 at += 1;
             }
             let run = &text[start..at];
-            let found = match run.is_ascii() {
-                true => self.holds(run),
-                false => run.split(|character| !in_word(character)).any(|word| self.holds(word)),
+            let found = if run.is_ascii() {
+                self.holds(run)
+            } else {
+                run.split(|character| !in_word(character)).any(|word| self.holds(word))
             };
             if found {
                 return true;

@@ -10,6 +10,7 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use crate::typescript::rules::whole_lists::json_text::is_named_member;
+use std::borrow::Cow;
 
 const RULE: &str = "no-raised-test-timeout";
 const TEST_FUNCTIONS: [&str; 4] = ["it", "test", "describe", "suite"];
@@ -33,8 +34,8 @@ fn registration_root(node: Node) -> Option<String> {
     links
         .last()
         .filter(|root| root.is("Identifier"))
-        .and_then(|root| root.name())
-        .map(|name| name.into_owned())
+        .and_then(Node::name)
+        .map(Cow::into_owned)
 }
 
 fn is_test_function(name: Option<&str>) -> bool {
@@ -63,7 +64,7 @@ fn timeout_properties<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Vec<(
         .collect()
 }
 
-fn value_timeouts<'v>(properties: Vec<(Node<'v>, String)>, hook: bool) -> Vec<Timeout<'v>> {
+fn value_timeouts(properties: Vec<(Node<'_>, String)>, hook: bool) -> Vec<Timeout<'_>> {
     properties
         .into_iter()
         .filter_map(|(property, key)| {
@@ -75,7 +76,7 @@ fn value_timeouts<'v>(properties: Vec<(Node<'v>, String)>, hook: bool) -> Vec<Ti
         .collect()
 }
 
-fn first_argument_timeouts<'v>(call: Node<'v>) -> Vec<Timeout<'v>> {
+fn first_argument_timeouts(call: Node<'_>) -> Vec<Timeout<'_>> {
     call.nodes("arguments")
         .into_iter()
         .take(1)
@@ -152,7 +153,7 @@ fn is_other_function<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
         .node
         .parent()
         .and_then(|declaration| declaration.node("source"))
-        .and_then(|source| source.text("value").map(|value| value.into_owned()));
+        .and_then(|source| source.text("value").map(Cow::into_owned));
     !(definition.kind == DefKind::ImportBinding && source.is_some_and(|source| RUNNERS.contains(&source.as_str())))
 }
 

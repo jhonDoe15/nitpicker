@@ -83,7 +83,7 @@ struct Pieces<'t> {
     call: Node<'t>,
 }
 
-impl<'t> Pieces<'t> {
+impl Pieces<'_> {
     fn type_of(&self, node: Node) -> Option<Type> {
         self.printing.type_of(node)
     }
@@ -308,8 +308,7 @@ impl<'t> Pieces<'t> {
             .context
             .resolver
             .resolve_call(self.call)
-            .map(|resolved| resolved.method.parameters)
-            .unwrap_or_default();
+            .map_or_default(|resolved| resolved.method.parameters);
         let iterable = matches!(parameters.as_slice(), [Type::Class(name, _)] if name == ITERABLE);
         let target = self.asserted(start).and_then(|kind| self.extract(&kind, &class, 0));
         if iterable {
@@ -408,22 +407,7 @@ impl<'t> Pieces<'t> {
     }
 
     fn map_contains_key(&self) {
-        if !instance_on(
-            self.context,
-            self.call,
-            &Self::map_owners(),
-            &["containsKey", "doesNotContainKey"],
-        ) {
-            return;
-        }
-        let Some(start) = assertion_start(self.context, self.call) else {
-            return;
-        };
-        let Some(argument) = only_argument(self.call) else {
-            return;
-        };
-        let target = self.target(start, 0);
-        self.check(argument, target, self.type_of(argument));
+        self.check_only_argument(&Self::map_owners(), &["containsKey", "doesNotContainKey"]);
     }
 
     fn map_scalar_contains(&self) {
@@ -464,7 +448,11 @@ impl<'t> Pieces<'t> {
     }
 
     fn has_count(&self) {
-        if !instance_on(self.context, self.call, &[MULTISET_SUBJECT], &["hasCount"]) {
+        self.check_only_argument(&[MULTISET_SUBJECT], &["hasCount"]);
+    }
+
+    fn check_only_argument(&self, owners: &[&str], methods: &[&str]) {
+        if !instance_on(self.context, self.call, owners, methods) {
             return;
         }
         let Some(start) = assertion_start(self.context, self.call) else {

@@ -5,13 +5,14 @@ use crate::engine::runner::parse_text;
 use crate::engine::source::{Names, SourceFile, walk};
 use crate::java::Java;
 use crate::java::errorprone::javac_print::annotation_printed;
+use crate::java::helpers::dimension_count;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// A type variable in scope: its name and the first bound, if any.
 pub type Variables<'t> = HashMap<String, Option<Node<'t>>>;
 
-pub fn named_parts<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn named_parts(node: Node<'_>) -> Vec<Node<'_>> {
     named_children(node)
         .into_iter()
         .filter(|child| !is_comment(*child))
@@ -75,15 +76,9 @@ impl<'t> Arrays<'t> {
     }
 
     pub fn erased(&self, file: &SourceFile, node: Node, variables: &Variables) -> String {
-        let extra = count(self.inner) + usize::from(self.spread.is_some());
+        let extra = dimension_count(self.inner) + usize::from(self.spread.is_some());
         format!("{}{}", erased_name(file, node, variables), "[]".repeat(extra))
     }
-}
-
-fn count(dimensions: Option<Node>) -> usize {
-    dimensions.map_or(0, |list| {
-        children(list).iter().filter(|part| part.kind() == "[").count()
-    })
 }
 
 fn dimension(annotations: &str) -> String {
@@ -95,7 +90,7 @@ fn dimension(annotations: &str) -> String {
 }
 
 fn dimensions(file: &SourceFile, node: Option<Node>) -> String {
-    let parts = node.map(children).unwrap_or_default();
+    let parts = node.map_or_default(children);
     parts
         .split_inclusive(|part| part.kind() == "]")
         .filter(|one| one.iter().any(|part| part.kind() == "["))
@@ -162,7 +157,7 @@ pub fn print_type(file: &SourceFile, node: Node) -> String {
             let parts = children(node);
             let kind = parts
                 .iter()
-                .map(|part| part.kind())
+                .map(Node::kind)
                 .find(|kind| matches!(*kind, "extends" | "super"));
             let bound = parts.iter().rfind(|part| {
                 part.is_named() && !is_comment(**part) && !is_annotation(**part) && part.kind() != "super"
@@ -186,7 +181,7 @@ pub fn erased_name(file: &SourceFile, node: Node, variables: &Variables) -> Stri
             format!(
                 "{}{}",
                 erased_name(file, element, variables),
-                "[]".repeat(count(node.child_by_field_name("dimensions")))
+                "[]".repeat(dimension_count(node.child_by_field_name("dimensions")))
             )
         }
         "annotated_type" => erased_name(file, *named_parts(node).last().expect("type"), variables),

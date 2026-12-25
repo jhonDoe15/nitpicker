@@ -26,7 +26,7 @@ pub fn normal_term(node: Node, source: &str, boolean_context: bool) -> Term {
     normalize(&to_term(node, source), boolean_context)
 }
 
-fn enclosing<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn enclosing(node: Node<'_>) -> Option<Node<'_>> {
     let parent = node.parent()?;
     if TRANSPARENT.contains(&parent.kind()) {
         return Some(parent);

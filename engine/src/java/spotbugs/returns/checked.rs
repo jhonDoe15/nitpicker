@@ -191,8 +191,7 @@ fn marked(context: &Context, call: &Call) -> Option<u8> {
     }
     let package = index
         .get(&call.declaring)
-        .map(|info| format!("{}.package-info", info.package))
-        .unwrap_or_default();
+        .map_or_default(|info| format!("{}.package-info", info.package));
     let overrides = index
         .lineage(&call.declaring)
         .iter()
@@ -252,8 +251,7 @@ pub fn checked(context: &Context, all: &[Dropped], waiting: &mut Vec<(Wait, Find
     for dropped in all {
         let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node)
             .first()
-            .map(|own| super::names::binary(context, own))
-            .unwrap_or_default();
+            .map_or_default(|own| super::names::binary(context, own));
         let Some((pattern, base, shown, place, needs)) = judged(context, dropped, &caller) else {
             continue;
         };

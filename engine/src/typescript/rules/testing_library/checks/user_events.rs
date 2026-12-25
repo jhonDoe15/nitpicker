@@ -3,6 +3,7 @@ use super::super::Tools;
 use super::super::nodes::{closest_call, identifier, identifier_name, name, string_literal};
 use super::awaits::Setups;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const PREFER: &str = "testing-library/prefer-user-event";
@@ -71,7 +72,7 @@ impl PreferUserEvent {
             created
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|found| found.into_owned())
+                .map(Cow::into_owned)
         }
     }
 
@@ -248,7 +249,7 @@ impl NamedImport {
         let method = callee
             .node("property")
             .and_then(|property| property.name())
-            .map_or("undefined".to_string(), |found| found.into_owned());
+            .map_or("undefined".to_string(), Cow::into_owned);
         if method != "setup" && callee.node("object").is_some_and(|object| self.is_receiver(object)) {
             tools.report(SETUP, callee, format!("Prefer using userEvent with setup() instead of direct {method}() call. Use: const user = userEvent.setup(); await user.{method}(...)"));
         }

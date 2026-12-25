@@ -4,6 +4,7 @@ use super::Facts;
 use super::conditions::{plain_text, siblings_after, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub struct InCheck<'k, 's> {
     pub node: Node<'s>,
@@ -14,11 +15,11 @@ pub struct InCheck<'k, 's> {
 fn member_key(node: Node) -> Option<String> {
     let property = node.node("property")?;
     if !node.flag("computed") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     property
         .is("Literal")
-        .then(|| property.text("value").map(|value| value.into_owned()))
+        .then(|| property.text("value").map(Cow::into_owned))
         .flatten()
 }
 
@@ -63,7 +64,7 @@ impl<'s> Facts<'_, '_, 's> {
         let target = self.plain_text(check.node.node("right").unwrap_or(check.node));
         regions
             .iter()
-            .flat_map(|region| region.descendants())
+            .flat_map(Node::descendants)
             .filter(|candidate| {
                 candidate.is("MemberExpression")
                     && member_key(*candidate).as_deref() == Some(check.key)

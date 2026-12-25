@@ -5,6 +5,7 @@ use crate::typescript::rules::repeated_runs::invariance::{Repeat, innermost_repe
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "no-cache-per-inner-unit";
@@ -23,7 +24,7 @@ fn identifier_names(node: Node) -> Vec<String> {
                     parent.is("MemberExpression") && parent.node("property") == Some(*inner) && !parent.flag("computed")
                 })
         })
-        .filter_map(|inner| inner.name().map(|name| name.into_owned()))
+        .filter_map(|inner| inner.name().map(Cow::into_owned))
         .collect()
 }
 

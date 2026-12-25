@@ -31,7 +31,7 @@ struct Mark {
 
 fn java_hash(text: &str) -> i32 {
     text.encode_utf16()
-        .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(unit as i32))
+        .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)))
 }
 
 fn binary_name(ctx: &Ctx, name: &str) -> String {
@@ -41,7 +41,7 @@ fn binary_name(ctx: &Ctx, name: &str) -> String {
     match top {
         Some(at) => [parts[..at].join(".")]
             .into_iter()
-            .chain(parts[at..].iter().map(|part| part.to_string()))
+            .chain(parts[at..].iter().map(ToString::to_string))
             .collect::<Vec<_>>()
             .join("$"),
         None => name.to_string(),
@@ -106,8 +106,7 @@ impl Build<'_, '_, '_, '_> {
                 let element = self.node(ctx.nth(node, 0)?)?;
                 let dims = ctx
                     .kid(node, "ArrayDimensions")
-                    .map(|dims| ctx.kids(dims).to_vec())
-                    .unwrap_or_default();
+                    .map_or_default(|dims| ctx.kids(dims).to_vec());
                 Some(self.wrap(element, &dims, true))
             }
             "WildcardType" => {
@@ -174,9 +173,9 @@ impl Build<'_, '_, '_, '_> {
             .is_some_and(|outer| matches!(outer, Shown::Class { raw: true, .. }));
         let variables = self.variables(&name);
         let (raw, declared) = match () {
-            _ if enclosed_raw => (true, false),
-            _ if arguments.is_empty() && !variables.is_empty() => (enclosing.is_none(), enclosing.is_some()),
-            _ => (false, false),
+            () if enclosed_raw => (true, false),
+            () if arguments.is_empty() && !variables.is_empty() => (enclosing.is_none(), enclosing.is_some()),
+            () => (false, false),
         };
         if declared {
             arguments = variables;
@@ -256,13 +255,12 @@ impl Build<'_, '_, '_, '_> {
 
     fn variables(&self, name: &str) -> Vec<Shown> {
         let info = self.ctx.machine.resolver.index.get(name);
-        info.map(|info| {
+        info.map_or_default(|info| {
             info.type_parameters
                 .iter()
                 .map(|(name, _)| Shown::Variable(name.clone(), Vec::new()))
                 .collect()
         })
-        .unwrap_or_default()
     }
 
     /// The generic declaration of a class: its own type variables, inside that of its outer class.
@@ -354,17 +352,14 @@ fn write(ctx: &Ctx, printer: &mut TypePrinter, shown: &Shown, out: &mut String) 
             declared,
             marks,
         } => {
-            match enclosing {
-                Some(outer) => {
-                    write(ctx, printer, outer, out);
-                    out.push('#');
-                    write_marks(marks, out);
-                    out.push_str(TypePrinter::simple(name));
-                }
-                None => {
-                    write_marks(marks, out);
-                    printer.class(name, &[], out);
-                }
+            if let Some(outer) = enclosing {
+                write(ctx, printer, outer, out);
+                out.push('#');
+                write_marks(marks, out);
+                out.push_str(TypePrinter::simple(name));
+            } else {
+                write_marks(marks, out);
+                printer.class(name, &[], out);
             }
             if *raw || arguments.is_empty() {
                 return;
@@ -436,14 +431,12 @@ fn build_declared(ctx: &Ctx, printer: &TypePrinter, holder: u32, kind: u32, vari
         leftmost = inside;
     }
     let modifiers = ctx.kid(holder, "ModifierList");
-    let given = modifiers
-        .map(|list| {
-            ctx.kids_named(list, "Annotation")
-                .filter(|annotation| on_type(ctx, *annotation))
-                .map(|annotation| mark(ctx, annotation))
-                .collect()
-        })
-        .unwrap_or_default();
+    let given = modifiers.map_or_default(|list| {
+        ctx.kids_named(list, "Annotation")
+            .filter(|annotation| on_type(ctx, *annotation))
+            .map(|annotation| mark(ctx, annotation))
+            .collect()
+    });
     let view = TypePrinter {
         index: printer.index,
         qualify: printer.qualify,
@@ -460,8 +453,7 @@ fn build_declared(ctx: &Ctx, printer: &TypePrinter, holder: u32, kind: u32, vari
     };
     let extra = variable
         .and_then(|variable| ctx.kid(variable, "ArrayDimensions"))
-        .map(|dims| ctx.kids(dims).to_vec())
-        .unwrap_or_default();
+        .map_or_default(|dims| ctx.kids(dims).to_vec());
     let marked = !ctx.is(holder, "FormalParameter");
     build.node(kind).map(|shown| build.wrap(shown, &extra, marked))
 }
@@ -629,8 +621,8 @@ pub fn class_bounds(ctx: &Ctx, printer: &mut TypePrinter, declaring: &str) -> Ve
         return typed.unwrap_or_else(|| written_parameters(ctx, owner));
     }
     let info = ctx.machine.resolver.index.get(declaring);
-    let parameters = info.map(|info| info.type_parameters.clone()).unwrap_or_default();
-    let written = info.map(|info| info.written_bounds.clone()).unwrap_or_default();
+    let parameters = info.map_or_default(|info| info.type_parameters.clone());
+    let written = info.map_or_default(|info| info.written_bounds.clone());
     parameters
         .iter()
         .enumerate()

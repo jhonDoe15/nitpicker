@@ -7,8 +7,9 @@ mod keyed_loop;
 pub mod loop_copy;
 
 use crate::typescript::rules::security_values::is_function_node;
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{is_name_slot, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const WRAPPERS: &[&str] = &[
     "ChainExpression",
@@ -74,11 +75,11 @@ pub fn member_name(node: Node) -> Option<String> {
     if !node.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.name().map(|name| name.into_owned()))
+            .then(|| property.name().map(Cow::into_owned))
             .flatten();
     }
     match property.get("value") {
-        Value::Text(..) if property.is("Literal") => property.text("value").map(|text| text.into_owned()),
+        Value::Text(..) if property.is("Literal") => property.text("value").map(Cow::into_owned),
         _ => None,
     }
 }
@@ -133,12 +134,6 @@ pub fn callback_role(function: Node) -> Option<Role> {
         return Some(Role::Callback);
     }
     LISTENER_METHODS.contains(&name.as_str()).then_some(Role::Handler)
-}
-
-fn is_name_slot(node: Node, child: Node) -> bool {
-    let plain = !node.flag("computed");
-    (plain && node.is("MemberExpression") && node.node("property") == Some(child))
-        || (plain && node.is("Property") && node.node("key") == Some(child) && node.node("value") != Some(child))
 }
 
 /// `someNode`: whether the node or any code under it, names of plain members and keys left out, matches.

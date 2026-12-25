@@ -196,10 +196,10 @@ impl<'v> Check<'_, '_, 'v> {
         let item = plain_member(Some(member))
             .and_then(|member| member.node("object"))
             .and_then(|object| self.iterated_item(object));
-        if let Some(item) = item {
-            if let Some(relation) = lazy_relation(&mut self.types.borrow_mut(), &mut self.schemas, member) {
-                return Some((item, relation));
-            }
+        if let Some(item) = item
+            && let Some(relation) = lazy_relation(&mut self.types.borrow_mut(), &mut self.schemas, member)
+        {
+            return Some((item, relation));
         }
         if member.is("Identifier") {
             self.destructured_relation(member)

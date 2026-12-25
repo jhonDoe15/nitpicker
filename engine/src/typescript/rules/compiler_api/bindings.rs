@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::{ScopeId, Semantic, SymbolId};
+use std::borrow::Cow;
 
 const MODULE: &str = "typescript";
 const MAX_ALIAS_DEPTH: usize = 3;
@@ -77,7 +78,7 @@ struct Alias<'v> {
     local: String,
 }
 
-impl<'s> Lookup<'_, '_, 's> {
+impl Lookup<'_, '_, '_> {
     /// `scope.set.get(name)` along the chain from a scope.
     fn find(&self, name: &str, scope: ScopeId) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
@@ -143,11 +144,7 @@ fn pattern_key(pattern: Node, local: &str) -> Option<String> {
             && key.is("Identifier")
             && value.is("Identifier")
             && value.name().as_deref() == Some(local);
-        if matches {
-            key.name().map(|name| name.into_owned())
-        } else {
-            None
-        }
+        if matches { key.name().map(Cow::into_owned) } else { None }
     })
 }
 
@@ -175,7 +172,7 @@ pub fn api_name(lookup: &Lookup, callee: Node, at: Node) -> Option<String> {
         && object.is("Identifier")
         && property.is("Identifier");
     if plain && lookup.binding_of(&object.name()?, at)? == Binding::Namespace {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     } else {
         None
     }

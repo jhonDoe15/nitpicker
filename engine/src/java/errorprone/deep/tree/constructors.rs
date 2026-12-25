@@ -6,7 +6,7 @@ use crate::java::types::model::Type;
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// A constructor body: javac puts `super();` first when it does not start with `this(...)` or `super(...)`.
     pub fn constructor_body(&mut self, body: Node<'t>, level: usize) {
         self.push(level, "BLOCK", Some(body.start_byte()), Some(body));
@@ -71,10 +71,7 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     pub fn components(&self, record: Node<'t>) -> Vec<Node<'t>> {
-        record
-            .child_by_field_name("parameters")
-            .map(code_children)
-            .unwrap_or_default()
+        record.child_by_field_name("parameters").map_or_default(code_children)
     }
 
     /// A record's members start with a field per component; a record without a canonical constructor gets one first.
@@ -132,10 +129,7 @@ impl<'c, 't> Build<'c, 't> {
         if item.kind() == "compact_constructor_declaration" {
             return Some(true);
         }
-        let parameters = item
-            .child_by_field_name("parameters")
-            .map(code_children)
-            .unwrap_or_default();
+        let parameters = item.child_by_field_name("parameters").map_or_default(code_children);
         if item.kind() != "constructor_declaration" || parameters.len() != components.len() {
             return Some(false);
         }
@@ -176,7 +170,7 @@ impl<'c, 't> Build<'c, 't> {
         let record = crate::engine::source::ancestor(method, &["record_declaration"]);
         self.modifiers(method, level + 1, None, &[]);
         self.null(level + 1);
-        for component in record.map(|record| self.components(record)).unwrap_or_default() {
+        for component in record.map_or_default(|record| self.components(record)) {
             self.copied_parameter(
                 component,
                 Some(component.start_byte()),

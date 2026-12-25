@@ -11,6 +11,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::dual_writes::relays::initializer_of;
 use crate::typescript::rules::effects::callees::calls::callee_origin;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::packages::package_from_path;
@@ -27,7 +28,7 @@ use crate::typescript::rules::loop_repeats::followed::reads_next_page;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
 use crate::typescript::rules::loop_repeats::polling::{is_polling_call, is_reread_in_catch};
 use crate::typescript::rules::support::fixes::Fixes;
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
@@ -134,8 +135,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
                 let declarators = lp
                     .node("left")
                     .filter(|left| left.is("VariableDeclaration"))
-                    .map(|left| left.nodes("declarations"))
-                    .unwrap_or_default();
+                    .map_or_default(|left| left.nodes("declarations"));
                 let variables =
                     self.variables_of(declarators.into_iter().filter_map(|declarator| declarator.node("id")));
                 Some(Element {
@@ -169,15 +169,6 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         })
     }
 
-    fn init_of(&self, variable: Option<SymbolId>) -> Option<Node<'v>> {
-        let definition = self.scopes.defs(variable?).into_iter().next()?;
-        if definition.kind == DefKind::Variable {
-            definition.node.node("init")
-        } else {
-            None
-        }
-    }
-
     /// `isDatabaseRead`; `None` when the compiler refused.
     fn is_database_read(&mut self, iterable: Option<Node<'v>>) -> Option<bool> {
         let value = awaited(iterable);
@@ -186,7 +177,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
                 let variable = identifier
                     .name()
                     .and_then(|name| self.scopes.variable_by_name(&name, identifier.start()));
-                awaited(self.init_of(variable))
+                awaited(variable.and_then(|variable| initializer_of(self.scopes, variable)))
             }
             other => other,
         };
@@ -312,10 +303,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             let compiler = compiler_call(&mut types, call)?;
             callee_origin(&mut types, &compiler).and_then(|origin| origin.package)
         };
-        let form = batch_form(
-            effect.path.first().map(String::as_str).unwrap_or_default(),
-            package.as_deref(),
-        );
+        let form = batch_form(effect.path.first().map_or_default(String::as_str), package.as_deref());
         let text = interpolate(
             &message(message_id(&effect, concurrent, advice)),
             &[("callee", &describe_path(&effect.path)), ("form", form)],

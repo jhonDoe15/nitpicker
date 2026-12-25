@@ -8,6 +8,7 @@ use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::view::Node;
 use flow::{are_exclusive, enclosing_scope, is_in_loop_without, is_loop_condition};
 use held::{Held, held_regex};
+use std::borrow::Cow;
 
 const RULE: &str = "no-shared-stateful-regex";
 
@@ -30,7 +31,7 @@ fn method_name(callee: Node) -> Option<String> {
         return None;
     }
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn regex_argument<'v>(call: Node<'v>, method: &str) -> Option<Node<'v>> {

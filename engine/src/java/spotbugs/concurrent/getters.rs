@@ -40,7 +40,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, members: &[N
             .iter()
             .rev()
             .find(|other| named(context, **other, "get") == Some(suffix) && eligible(other));
-        if last.map(|other| other.id()) != Some(getter.id()) {
+        if last.map(Node::id) != Some(getter.id()) {
             continue;
         }
         let setter = methods

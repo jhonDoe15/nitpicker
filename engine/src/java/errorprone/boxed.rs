@@ -217,7 +217,7 @@ impl<'t> Usages<'_, '_, 't> {
     }
 
     fn edits_of(&self, symbol: usize) -> Vec<Edit> {
-        let pending = self.edits.get(&symbol).map(Vec::as_slice).unwrap_or_default();
+        let pending = self.edits.get(&symbol).map_or_default(Vec::as_slice);
         pending
             .iter()
             .flat_map(|use_of| match *use_of {
@@ -332,8 +332,7 @@ impl<'t> Usages<'_, '_, 't> {
     fn null_check(&self, call: Node) -> bool {
         let name = call
             .child_by_field_name("name")
-            .map(|name| self.context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| self.context.text(name));
         let owner = match name {
             "checkNotNull" => "com.google.common.base.Preconditions",
             "verifyNonNull" => "com.google.common.base.Verify",
@@ -350,8 +349,7 @@ impl<'t> Usages<'_, '_, 't> {
         if self.null_check(node) {
             let first = node
                 .child_by_field_name("arguments")
-                .map(named_children)
-                .unwrap_or_default()
+                .map_or_default(named_children)
                 .into_iter()
                 .find(|part| !part.kind().ends_with("comment"));
             if let Some(symbol) = first
@@ -371,8 +369,7 @@ impl<'t> Usages<'_, '_, 't> {
         };
         let name = node
             .child_by_field_name("name")
-            .map(|name| self.context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| self.context.text(name));
         let fixable = matches!(name, "hashCode" | "toString") || CASTS.contains(&name);
         let instance = fixable
             && self
@@ -516,8 +513,7 @@ fn can_change_signature(context: &Context, method: Node) -> bool {
         let components = parent(method)
             .and_then(parent)
             .and_then(|owner| owner.child_by_field_name("parameters"))
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let types = |list: Vec<Node>| {
             list.iter()
                 .map(|part| {
@@ -572,10 +568,10 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
     }
     let mut bodies = std::collections::HashMap::new();
     walk(root, |part| {
-        if TYPES.contains(&part.tag()) {
-            if let (Some(name), Some(body)) = (part.child_by_field_name("name"), part.child_by_field_name("body")) {
-                bodies.entry(context.text(name).to_string()).or_insert(body);
-            }
+        if TYPES.contains(&part.tag())
+            && let (Some(name), Some(body)) = (part.child_by_field_name("name"), part.child_by_field_name("body"))
+        {
+            bodies.entry(context.text(name).to_string()).or_insert(body);
         }
     });
     let mut usages = Usages {

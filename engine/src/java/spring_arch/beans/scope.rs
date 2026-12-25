@@ -84,14 +84,12 @@ impl<'a> Scopes<'a> {
         let read = bytes
             .and_then(|bytes| ClassFile::read(&bytes, options).ok())
             .filter(|class| class.name.replace('/', ".") == annotation);
-        let found: Vec<(String, Value)> = read
-            .map(|class| {
-                let declared = class.methods.iter();
-                declared
-                    .filter_map(|method| Some((method.name.to_string(), value_of(method.annotation_default.as_ref()?))))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let found: Vec<(String, Value)> = read.map_or_default(|class| {
+            let declared = class.methods.iter();
+            declared
+                .filter_map(|method| Some((method.name.to_string(), value_of(method.annotation_default.as_ref()?))))
+                .collect()
+        });
         self.defaults.borrow_mut().insert(annotation.to_string(), found.clone());
         found
     }
@@ -125,8 +123,7 @@ impl<'a> Scopes<'a> {
             let carried = self
                 .classes
                 .class(&annotation.name)
-                .map(|class| class.annotation_values.clone())
-                .unwrap_or_default();
+                .map_or_default(|class| class.annotation_values.clone());
             if let Some(meta) = self.find(&carried, default_proxy, visited) {
                 let values = self.properties(annotation).into_iter().map(|(_, value)| value);
                 let composed = values

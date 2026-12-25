@@ -118,7 +118,7 @@ fn member_modifiers(node: Node) -> u32 {
     modifiers
 }
 
-fn value_kind<'n>(node: Node<'n>) -> &'n str {
+fn value_kind(node: Node<'_>) -> &str {
     node.node("value").map_or("", |value| value.kind())
 }
 
@@ -257,17 +257,17 @@ fn visit<'v>(run: &mut Run<'_, 'v>, node: Node<'v>) {
         },
         "Property" if !computed => match node.text("kind").as_deref() {
             Some("init") if FUNCTION_VALUES.contains(&value_kind(node)) => {
-                run.member("objectLiteralMethod", node, modifier("public") | async_value(node))
+                run.member("objectLiteralMethod", node, modifier("public") | async_value(node));
             }
             Some("init") if !node.parent().is_some_and(|parent| parent.is("ObjectPattern")) => {
-                run.member("objectLiteralProperty", node, modifier("public"))
+                run.member("objectLiteralProperty", node, modifier("public"));
             }
             Some("get" | "set") => run.member("classicAccessor", node, modifier("public")),
             _ => {}
         },
         "TSMethodSignature" if !computed => run.member("typeMethod", node, modifier("public")),
         "TSPropertySignature" if !computed && function_type_annotation(node) => {
-            run.member("typeMethod", node, modifier("public"))
+            run.member("typeMethod", node, modifier("public"));
         }
         "TSPropertySignature" if !computed => {
             let readonly = if node.flag("readonly") { modifier("readonly") } else { 0 };

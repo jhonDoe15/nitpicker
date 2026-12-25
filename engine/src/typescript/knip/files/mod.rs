@@ -53,7 +53,7 @@ impl Globber {
         let mut ignore: Vec<String> = if gitignore {
             self.gitignores.glob_ignores(dir)
         } else {
-            GLOBAL_IGNORES.iter().map(|pattern| pattern.to_string()).collect()
+            GLOBAL_IGNORES.iter().map(ToString::to_string).collect()
         };
         ignore.extend(negated.iter().map(|pattern| pattern[1..].to_string()));
         let mut paths = crawl::glob(&self.cwd, &positive, &ignore)?;

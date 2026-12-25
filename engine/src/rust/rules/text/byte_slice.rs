@@ -29,8 +29,7 @@ fn holds_other(view: &View, base: u32) -> bool {
         "call_expression" => {
             let function = view
                 .field(value, "function")
-                .map(|function| view.text(function))
-                .unwrap_or_default();
+                .map_or_default(|function| view.text(function));
             callee(view, value) == Some("as_bytes") || function.contains("collect::<Vec<")
         }
         _ => false,

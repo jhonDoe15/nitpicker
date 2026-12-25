@@ -228,7 +228,12 @@ pub fn joda_constructors(context: &Context, creation: Node) {
     let Some(resolved) = context.resolver.resolve_constructor(creation) else {
         return;
     };
-    let parameters: Vec<String> = resolved.method.parameters.iter().map(|kind| kind.name()).collect();
+    let parameters: Vec<String> = resolved
+        .method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect();
     let parameters: Vec<&str> = parameters.iter().map(String::as_str).collect();
     let Some(identifier) = creation
         .child_by_field_name("type")
@@ -247,7 +252,7 @@ pub fn joda_constructors(context: &Context, creation: Node) {
             format!("{identifier}.now()"),
         )),
         ("org.joda.time.Instant", ["long"]) => up_to_argument(format!("{identifier}.ofEpochMilli(")),
-        ("org.joda.time.DateTime", ["org.joda.time.Chronology"] | ["org.joda.time.DateTimeZone"]) => {
+        ("org.joda.time.DateTime", ["org.joda.time.Chronology" | "org.joda.time.DateTimeZone"]) => {
             up_to_argument(format!("{identifier}.now("))
         }
         _ => None,
@@ -309,8 +314,7 @@ pub fn joda_date_time_constants(context: &Context, node: Node) {
         "identifier" if names_variable(node) => context.text(node),
         "field_access" => node
             .child_by_field_name("field")
-            .map(|field| context.text(field))
-            .unwrap_or_default(),
+            .map_or_default(|field| context.text(field)),
         _ => return,
     };
     if !DATE_TIME_CONSTANTS.contains(&name) {

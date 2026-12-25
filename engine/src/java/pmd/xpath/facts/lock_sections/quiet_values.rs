@@ -67,7 +67,7 @@ const BASES: &[&str] = &[OBJECT, "java.lang.Record", "java.lang.Enum", "java.lan
 
 const DEEPEST: usize = 4;
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// Whether a call on a collection the class made itself runs no code of the values in it or handed to it.
     pub(super) fn quiet_lookup(&self, call: u32, collection: u32, name: &str) -> bool {
         let given = self.given(call);
@@ -123,8 +123,7 @@ impl<'a, 't> Machine<'a, 't> {
         let lists = self.kids_named(call, "ArgumentList");
         lists
             .first()
-            .map(|list| self.tree.nodes[*list as usize].children.clone())
-            .unwrap_or_default()
+            .map_or_default(|list| self.tree.nodes[*list as usize].children.clone())
     }
 
     fn quiet_value(&self, value: u32, ask: Ask) -> bool {

@@ -270,10 +270,10 @@ fn outside(context: &Context, target: Node, declaring: &str, name: &str, statics
                 Some(Receiver::Value(Type::Class(owner, _))) => owner,
                 _ => return false,
             };
-            if !resolver
+            if resolver
                 .index
                 .field(&owner, name)
-                .is_some_and(|(class, _)| class.name == declaring)
+                .is_none_or(|(class, _)| class.name != declaring)
             {
                 return false;
             }

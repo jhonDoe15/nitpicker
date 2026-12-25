@@ -186,10 +186,7 @@ fn monitor_call(context: &Context, call: Node, label: &str) {
     let (Some(receiver), Some(name)) = (call.child_by_field_name("object"), call.child_by_field_name("name")) else {
         return;
     };
-    let arguments = call
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
     let (which, priority) = match (context.text(name), arguments.len()) {
         ("wait", 0..=2) => (0, 1),
         ("notify", 0) => (1, 2),

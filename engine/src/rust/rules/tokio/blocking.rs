@@ -46,7 +46,7 @@ fn run_by_hand(file: &SourceFile) -> bool {
         .parent()
         .into_iter()
         .flat_map(|folder| folder.components())
-        .map(|part| part.as_os_str());
+        .map(std::path::Component::as_os_str);
     let named = root.and_then(|root| root.file_name()).into_iter().chain(folders);
     named
         .map(|name| name.to_string_lossy())

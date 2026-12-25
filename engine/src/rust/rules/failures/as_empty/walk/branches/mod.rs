@@ -70,10 +70,7 @@ impl Walk<'_, '_> {
                     .all(|side| side.is_some_and(|side| self.always_exits(side)))
             }
             "match_expression" => {
-                let arms = view
-                    .field(branch, "body")
-                    .map(|body| view.children(body))
-                    .unwrap_or_default();
+                let arms = view.field(branch, "body").map_or_default(|body| view.children(body));
                 let values = arms.iter().map(|arm| view.field(*arm, "value"));
                 values
                     .into_iter()
@@ -214,24 +211,21 @@ impl Walk<'_, '_> {
             What::Empty if found.due => Some((alternative, consequence)),
             _ => None,
         };
-        let value = match decided {
-            Some((taken, left)) => {
-                if let Some(left) = left {
-                    self.skips(left);
-                }
-                let value = self.side(taken, Some(node), is_answer);
-                if left.is_some_and(|left| self.always_exits(left)) {
-                    self.state.because = Some(node);
-                }
-                value
+        let value = if let Some((taken, left)) = decided {
+            if let Some(left) = left {
+                self.skips(left);
             }
-            None => {
-                let first = if found.is(What::Unsure) { Some(node) } else { because };
-                self.fork(
-                    vec![(consequence, first, Vec::new()), (alternative, because, Vec::new())],
-                    is_answer,
-                )
+            let value = self.side(taken, Some(node), is_answer);
+            if left.is_some_and(|left| self.always_exits(left)) {
+                self.state.because = Some(node);
             }
+            value
+        } else {
+            let first = if found.is(What::Unsure) { Some(node) } else { because };
+            self.fork(
+                vec![(consequence, first, Vec::new()), (alternative, because, Vec::new())],
+                is_answer,
+            )
         };
         self.state.leave(depth);
         value

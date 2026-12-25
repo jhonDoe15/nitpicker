@@ -1,7 +1,8 @@
 //! `branch-calls/`: calls that leave the branch and calls that only report.
-use super::targets::{mentions, target_key};
-use crate::typescript::rules::support::nodes::is_function;
+use super::targets::mentions;
+use crate::typescript::rules::support::nodes::{called_name, is_function};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_checks::patterns::null_branches::uses::rebinds;
 use std::collections::HashSet;
 
 const LEAVING_NAMES: [&str; 6] = ["fail", "abort", "die", "panic", "unreachable", "assertNever"];
@@ -20,21 +21,6 @@ pub fn text_of<'a>(source: &'a str, node: Node) -> &'a str {
     source
         .get(node.start() as usize..node.end() as usize)
         .unwrap_or_default()
-}
-
-pub fn callee_name(call: Node) -> Option<String> {
-    let callee = call.node("callee")?;
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") && !callee.flag("computed") {
-        return callee
-            .node("property")
-            .filter(|property| property.is("Identifier"))
-            .and_then(|property| property.name())
-            .map(|name| name.into_owned());
-    }
-    None
 }
 
 fn only_throws(node: Option<Node>) -> bool {
@@ -95,7 +81,7 @@ pub fn is_leaving_call(node: Node, source: &str, throwers: &HashSet<String>) -> 
     let exits = node
         .node("callee")
         .is_some_and(|callee| matches!(text_of(source, callee), "process.exit" | "process.abort"));
-    exits || callee_name(node).is_some_and(|name| LEAVING_NAMES.contains(&name.as_str()) || throwers.contains(&name))
+    exits || called_name(node).is_some_and(|name| LEAVING_NAMES.contains(&name.as_str()) || throwers.contains(&name))
 }
 
 fn is_plain_text(node: Node) -> bool {
@@ -103,7 +89,7 @@ fn is_plain_text(node: Node) -> bool {
 }
 
 fn is_placeholder_call(call: Node) -> bool {
-    let Some(name) = callee_name(call) else { return false };
+    let Some(name) = called_name(call) else { return false };
     if LOGGERS.contains(&name.as_str()) {
         return true;
     }
@@ -111,18 +97,6 @@ fn is_placeholder_call(call: Node) -> bool {
     WRITERS.contains(&name.as_str())
         && !arguments.is_empty()
         && arguments.iter().all(|argument| is_plain_text(*argument))
-}
-
-fn assigns_key(node: Node, key: &str) -> bool {
-    if !node.is("AssignmentExpression") {
-        return false;
-    }
-    let Some(left) = node.node("left") else { return false };
-    if left.is("ObjectPattern") || left.is("ArrayPattern") {
-        mentions(left, key)
-    } else {
-        target_key(left).as_deref() == Some(key)
-    }
 }
 
 pub struct BranchFacts {
@@ -154,9 +128,7 @@ pub fn branch_facts(branch: Node, key: &str, source: &str, throwers: &HashSet<St
     BranchFacts {
         acts: acts(branch),
         leaves: nodes.iter().any(|node| {
-            LEAVING_STATEMENTS.contains(&node.kind())
-                || is_leaving_call(*node, source, throwers)
-                || assigns_key(*node, key)
+            LEAVING_STATEMENTS.contains(&node.kind()) || is_leaving_call(*node, source, throwers) || rebinds(*node, key)
         }),
         initialises: nodes
             .iter()

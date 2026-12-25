@@ -148,7 +148,7 @@ pub fn date_time(pattern: &str) -> Result<(), String> {
     }
     let mut at = 0;
     while let Some(&first) = characters.get(at) {
-        let outside_quotes = quotes_after[at] % 2 == 0;
+        let outside_quotes = quotes_after[at].is_multiple_of(2);
         let Some((letters, most)) = field(first).filter(|_| outside_quotes) else {
             at += 1;
             continue;

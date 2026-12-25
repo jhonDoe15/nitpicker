@@ -39,7 +39,7 @@ fn whole(template: &TemplateLiteral) -> Option<String> {
     let ([only], []) = (template.quasis.as_slice(), template.expressions.as_slice()) else {
         return None;
     };
-    only.value.cooked.and_then(|cooked| cooked.as_str()).map(String::from)
+    only.value.cooked.and_then(oxc_str::JSStr::as_str).map(String::from)
 }
 
 /// `stripQuotes`.

@@ -1,5 +1,6 @@
 //! `config-values.mts`: a value read from the configuration or the environment, which someone writes by hand.
 use crate::typescript::rules::fan_out::resolve::{Env, member_name, name_of, skipped};
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -7,14 +8,11 @@ const CONFIG_NAMES: [&str; 3] = ["config", "configuration", "configService"];
 const TEXT_STEPS: [&str; 6] = ["split", "trim", "replace", "replaceAll", "toLowerCase", "toUpperCase"];
 const MAX_STEPS: usize = 12;
 
-fn is_named(node: Option<Node>, name: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
-}
-
 fn is_config_object(node: Node) -> bool {
     if node.is("MemberExpression") {
         let name = member_name(node).unwrap_or_default();
-        return CONFIG_NAMES.contains(&name.as_str()) || (name == "env" && is_named(node.node("object"), "process"));
+        return CONFIG_NAMES.contains(&name.as_str())
+            || (name == "env" && is_identifier(node.node("object"), "process"));
     }
     node.is("Identifier") && name_of(Some(node)).is_some_and(|name| CONFIG_NAMES.contains(&name.as_str()))
 }
@@ -29,7 +27,7 @@ fn is_config_call(env: &Env, call: Node, left: usize) -> bool {
         return false;
     };
     let (object, name) = (callee.node("object"), member_name(callee).unwrap_or_default());
-    if is_named(object, "JSON") && name == "parse" {
+    if is_identifier(object, "JSON") && name == "parse" {
         return call
             .nodes("arguments")
             .first()

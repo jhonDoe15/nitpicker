@@ -3,6 +3,7 @@ use super::state_writes::{COOKIE_KEY, DIRECTORY_KEY, STORAGE_KEYS, cookie_key, i
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// A member access, or the one `writingCallKey` builds for a call that writes `target[name]`.
 #[derive(Clone, Copy)]
@@ -91,7 +92,7 @@ fn callee_name(callee: Node) -> String {
 }
 
 fn name_of(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn writing_call_key(scopes: &Scopes, call: Node) -> Option<String> {

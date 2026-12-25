@@ -2,6 +2,7 @@
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const MUTATORS: &str = "add clear copyWithin delete fill pop push reverse set shift sort splice unshift";
 const COPYING: [&str; 5] = ["entries", "freeze", "fromEntries", "keys", "values"];
@@ -16,11 +17,7 @@ fn is_passed_on(node: Node) -> bool {
     let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
         return true;
     };
-    let named = |part: &str| {
-        callee
-            .node(part)
-            .and_then(|found| found.name().map(|name| name.into_owned()))
-    };
+    let named = |part: &str| callee.node(part).and_then(|found| found.name().map(Cow::into_owned));
     !(named("object").as_deref() == Some("Object")
         && named("property").is_some_and(|name| COPYING.contains(&name.as_str())))
 }
@@ -41,7 +38,7 @@ fn is_mutator_call(member: Node) -> bool {
     called
         && member
             .node("property")
-            .and_then(|property| property.name().map(|name| name.into_owned()))
+            .and_then(|property| property.name().map(Cow::into_owned))
             .is_some_and(|name| MUTATORS.split(' ').any(|known| known == name))
 }
 

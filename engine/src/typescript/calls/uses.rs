@@ -136,7 +136,7 @@ fn handler<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Catch {
 }
 
 impl Walk {
-    fn value<'a>(&mut self, site: &Site<'_, 'a>, node: NodeId) {
+    fn value(&mut self, site: &Site<'_, '_>, node: NodeId) {
         let (child, parent) = site.up(node);
         let span = site.kind(child).span();
         match site.kind(parent) {
@@ -227,7 +227,7 @@ impl Walk {
         self.uses.push(Use::Check { against });
     }
 
-    fn member<'a>(&mut self, site: &Site<'_, 'a>, member: NodeId, name: &str) {
+    fn member(&mut self, site: &Site<'_, '_>, member: NodeId, name: &str) {
         let (child, parent) = site.up(member);
         match site.kind(parent) {
             AstKind::CallExpression(call) if call.callee.span() == site.kind(child).span() => {

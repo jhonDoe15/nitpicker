@@ -23,7 +23,7 @@ impl Pass<'_, '_, '_, '_> {
             .iter()
             .copied()
             .find(|kid| ctx.name(*kid).ends_with("Body"));
-        body.map(|body| ctx.kids(body).to_vec()).unwrap_or_default()
+        body.map_or_default(|body| ctx.kids(body).to_vec())
     }
 
     /// The fields a class declares, each with whether it is static.
@@ -200,12 +200,11 @@ impl Pass<'_, '_, '_, '_> {
                 let record = ctx.enclosing(node, &["RecordDeclaration"]);
                 let components: Vec<u32> = record
                     .and_then(|record| ctx.kid(record, "RecordComponentList"))
-                    .map(|list| {
+                    .map_or_default(|list| {
                         ctx.kids_named(list, "RecordComponent")
                             .filter_map(|at| ctx.kid(at, "VariableId"))
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 for component in &components {
                     self.assign(data, super::formal(*component), *component, None);
                 }

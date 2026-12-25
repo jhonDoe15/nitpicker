@@ -156,7 +156,7 @@ impl Run<'_, '_, '_> {
     }
 }
 
-fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
+pub fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
     match serde_json::from_str(context.setting(&format!("{rule}.options"))?).ok()? {
         Json::Array(list) => Some(list),
         _ => None,

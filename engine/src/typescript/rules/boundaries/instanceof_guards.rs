@@ -1,5 +1,7 @@
 //! `isNarrowedByInstanceof`: whether a node only runs once an `x instanceof SomeError` check has passed.
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+
+use crate::typescript::rules::support::nodes::callee_name;
+use crate::typescript::rules::support::nodes::last_statement;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::constant_initializer;
@@ -24,7 +26,7 @@ fn is_instanceof_of(expression: Node, name: &str) -> bool {
     let left = expression
         .node("left")
         .filter(|left| left.is("Identifier") && left.name().as_deref() == Some(name));
-    let right = expression.node("right").and_then(callee_name_of).unwrap_or_default();
+    let right = expression.node("right").and_then(callee_name).unwrap_or_default();
     expression.is("BinaryExpression")
         && expression.text("operator").as_deref() == Some("instanceof")
         && left.is_some()
@@ -123,14 +125,7 @@ impl<'v> Guard<'_, 'v, '_> {
 }
 
 fn exits(statement: Node) -> bool {
-    let mut tail = statement;
-    while tail.is("BlockStatement") {
-        match tail.nodes("body").last() {
-            Some(last) => tail = *last,
-            None => break,
-        }
-    }
-    EXIT_STATEMENTS.contains(&tail.kind())
+    EXIT_STATEMENTS.contains(&last_statement(statement).kind())
 }
 
 /// `isNarrowedByInstanceof`.

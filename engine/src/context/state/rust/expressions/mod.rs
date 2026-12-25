@@ -16,7 +16,7 @@ impl Lower<'_> {
         };
         let written = base(self.text(name));
         let own = written == self.owner || (written == "Self" && self.implementing());
-        let listed = node.child_by_field_name("body").map(children).unwrap_or_default();
+        let listed = node.child_by_field_name("body").map_or_default(children);
         let mut given = Vec::new();
         let mut rest = false;
         for item in &listed {
@@ -81,11 +81,11 @@ impl Lower<'_> {
     pub(super) fn expression(&mut self, node: Node, out: &mut Vec<Step>) {
         match node.kind() {
             "field_expression" => {
-                if let Some((field, object)) = self.field_of(node) {
-                    if self.on_self(object) {
-                        out.push(Step::Read(field));
-                        return;
-                    }
+                if let Some((field, object)) = self.field_of(node)
+                    && self.on_self(object)
+                {
+                    out.push(Step::Read(field));
+                    return;
                 }
                 node.child_by_field_name("value")
                     .into_iter()

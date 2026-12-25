@@ -140,7 +140,7 @@ fn on_demand(context: &Context, first: &str) -> String {
 }
 
 fn annotations(node: Node) -> Vec<Node> {
-    let parts = modifiers(node).map(children).unwrap_or_default();
+    let parts = modifiers(node).map_or_default(children);
     parts
         .into_iter()
         .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
@@ -204,8 +204,7 @@ pub(super) fn asks_for_accessors(context: &Context, field: Node) -> bool {
     let written = |skips: Skips, declarator: Node| {
         let name = declarator
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         // Every class-level handler skips names starting with `$`.
         if name.starts_with('$') {
             return false;

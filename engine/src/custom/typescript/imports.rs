@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 /// How many aliases are followed from a name to the import it comes from.
 const ALIASES: usize = 4;
@@ -44,7 +45,7 @@ fn string(node: Node) -> Option<String> {
     node.is("Literal")
         .then(|| node.text("value"))
         .flatten()
-        .map(|text| text.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `require('m')` of the global `require`: the module's `module.exports`, which an ES import of it gets as its
@@ -126,7 +127,7 @@ fn aliased(scopes: &Scopes, symbol: SymbolId, declarator: Node, name: Node, dept
     let key = if property.flag("computed") {
         string(key)?
     } else {
-        key.name().map(|name| name.into_owned()).or_else(|| string(key))?
+        key.name().map(Cow::into_owned).or_else(|| string(key))?
     };
     let (module, exported) = resolve(scopes, init, depth + 1)?;
     (exported == "*" || exported == "default").then_some((module, key))

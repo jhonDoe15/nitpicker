@@ -70,7 +70,7 @@ pub fn is_comment(node: Node) -> bool {
     COMMENTS.contains(&node.kind())
 }
 
-pub fn code_children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn code_children(node: Node<'_>) -> Vec<Node<'_>> {
     named_children(node)
         .into_iter()
         .filter(|child| !is_comment(*child))

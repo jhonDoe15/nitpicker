@@ -147,7 +147,7 @@ impl<'a> State<'_, 'a, '_> {
             .iter()
             .map(|reference| scoping.get_reference(*reference))
             .filter(|reference| reference.is_read())
-            .map(|reference| reference.node_id())
+            .map(oxc_semantic::Reference::node_id)
             .collect()
     }
 

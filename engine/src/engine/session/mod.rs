@@ -64,7 +64,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
     kinds.iter().for_each(|units| {
         units
             .check()
-            .unwrap_or_else(|problem| args::fail(&format!("session: {problem}")))
+            .unwrap_or_else(|problem| args::fail(&format!("session: {problem}")));
     });
     std::fs::create_dir_all(&folder)
         .unwrap_or_else(|problem| args::fail(&format!("session: cannot make {}: {problem}", folder.display())));

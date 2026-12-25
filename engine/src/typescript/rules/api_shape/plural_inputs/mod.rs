@@ -5,6 +5,7 @@ pub mod schema_entries;
 pub mod type_members;
 
 use crate::typescript::rules::support::view::Node;
+use crate::wording::capitalized;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -47,13 +48,6 @@ const IRREGULAR_PLURALS: [(&str, &[&str]); 15] = [
 ];
 
 static LAST_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Z]?[a-z]+$").expect("pattern"));
-
-fn capitalized(word: &str) -> String {
-    let mut characters = word.chars();
-    characters.next().map_or_else(String::new, |first| {
-        format!("{}{}", first.to_uppercase(), characters.as_str())
-    })
-}
 
 fn irregular_plurals(name: &str) -> Vec<String> {
     let Some(found) = LAST_WORD.find(name) else {

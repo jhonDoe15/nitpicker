@@ -20,3 +20,37 @@ pub fn words(name: &str) -> Vec<String> {
 pub fn has_word(text: &str, known: &[&str]) -> bool {
     words(text).iter().any(|word| known.contains(&word.as_str()))
 }
+
+pub fn capitalized(name: &str) -> String {
+    let mut letters = name.chars();
+    letters
+        .next()
+        .map_or_default(|first| first.to_uppercase().chain(letters).collect())
+}
+
+pub fn decapitalized(name: &str) -> String {
+    let mut letters = name.chars();
+    letters
+        .next()
+        .map_or_default(|first| first.to_lowercase().chain(letters).collect())
+}
+
+pub fn mirrored_comparison(operator: &str) -> &str {
+    match operator {
+        "<" => ">",
+        ">" => "<",
+        "<=" => ">=",
+        ">=" => "<=",
+        other => other,
+    }
+}
+
+/// Whether the text holds one of the words as a regular expression with the flags `iu` finds it.
+pub fn contains_folded(text: &str, words: &[&str]) -> bool {
+    let folded: String = text
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|character| if character == '\u{17f}' { 's' } else { character })
+        .collect();
+    words.iter().any(|word| folded.contains(word))
+}

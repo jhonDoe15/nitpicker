@@ -27,7 +27,7 @@ pub struct Receivers<'r, 'a, 'v> {
 }
 
 /// The type written after a name: `: Type`.
-pub fn annotation_of<'v>(name: Node<'v>) -> Option<Node<'v>> {
+pub fn annotation_of(name: Node<'_>) -> Option<Node<'_>> {
     name.node("typeAnnotation")?.node("typeAnnotation")
 }
 

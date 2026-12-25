@@ -62,7 +62,7 @@ fn is_listing_call(callee: Node) -> bool {
     LISTINGS.contains(&name_of(Some(callee)).unwrap_or_default().as_str())
 }
 
-fn listing_sources<'v>(value: Node<'v>) -> Vec<Option<Node<'v>>> {
+fn listing_sources(value: Node<'_>) -> Vec<Option<Node<'_>>> {
     if value.is("ArrayExpression") {
         return value
             .list("elements")
@@ -108,7 +108,7 @@ pub fn is_listing<'v>(env: Env<'_, '_, 'v>, start: Option<Node<'v>>) -> bool {
 }
 
 /// `joinedList`: the list a `list.join(separator)` joins, and the separator.
-pub fn joined_list<'v>(node: Node<'v>) -> Option<(Node<'v>, Option<Node<'v>>)> {
+pub fn joined_list(node: Node<'_>) -> Option<(Node<'_>, Option<Node<'_>>)> {
     let callee = node
         .node("callee")
         .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;

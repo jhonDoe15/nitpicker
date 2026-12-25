@@ -159,7 +159,5 @@ pub fn connected_props<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Vec<Conne
     if !connect || keeps_state_props(&arguments) {
         return Vec::new();
     }
-    function_of(scopes, map_state)
-        .map(|picker| picked_props(scopes, picker, true))
-        .unwrap_or_default()
+    function_of(scopes, map_state).map_or_default(|picker| picked_props(scopes, picker, true))
 }

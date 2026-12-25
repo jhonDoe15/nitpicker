@@ -48,8 +48,7 @@ pub fn assignment_edits(context: &Context, expression: Node, value_of: bool) -> 
         }
         return expression
             .child_by_field_name("name")
-            .map(|name| vec![(name.start_byte(), name.end_byte(), parse)])
-            .unwrap_or_default();
+            .map_or_default(|name| vec![(name.start_byte(), name.end_byte(), parse)]);
     }
     if given == Some(Type::Primitive(unboxed)) {
         return vec![(expression.start_byte(), expression.end_byte(), text.to_string())];

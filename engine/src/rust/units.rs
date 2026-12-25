@@ -361,7 +361,7 @@ impl Hooks for RustHooks<'_> {
             }
             "match_expression" => {
                 let mut children = vec![walker.field(node, "value")];
-                let arms = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+                let arms = node.child_by_field_name("body").map_or_default(named_children);
                 for arm in arms.into_iter().filter(|arm| arm.kind() == "match_arm") {
                     let pattern = arm
                         .child_by_field_name("pattern")
@@ -423,9 +423,9 @@ impl Hooks for RustHooks<'_> {
 
     /// A function of a trait can be overridden by its impls.
     fn is_final(&self, node: Node) -> bool {
-        !crate::engine::source::parent(node)
+        crate::engine::source::parent(node)
             .and_then(crate::engine::source::parent)
-            .is_some_and(|holder| holder.kind() == "trait_item")
+            .is_none_or(|holder| holder.kind() != "trait_item")
     }
 }
 

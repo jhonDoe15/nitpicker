@@ -136,8 +136,7 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
 fn written_out(context: &Context, right: Node, name: &str) -> bool {
     fn arguments(node: Node) -> Vec<Node> {
         node.child_by_field_name("arguments")
-            .map(crate::engine::source::named_children)
-            .unwrap_or_default()
+            .map_or_default(crate::engine::source::named_children)
     }
     let call = unwrap(right);
     let named = |call: Node, wanted: &str| {

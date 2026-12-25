@@ -52,7 +52,7 @@ impl<'w> Follow<'_, 'w> {
         matches!(call.kind(), AstKind::CallExpression(_))
             && matches!(self.world.callee(call), Callee::Own(called) if called == function)
             && call.argument(0).is_some_and(|first| {
-                let declared = first.name().map(|name| name.declaration());
+                let declared = first.name().map(super::super::world::at::Name::declaration);
                 declared.is_none_or(|declared| function.parameters().first().is_some_and(|given| *given == declared))
             })
     }

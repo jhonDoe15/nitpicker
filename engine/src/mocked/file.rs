@@ -39,7 +39,7 @@ impl<'a> Source<'a> {
     }
 
     pub(super) fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
-        call.child_by_field_name("arguments").map(children).unwrap_or_default()
+        call.child_by_field_name("arguments").map_or_default(children)
     }
 
     pub(super) fn marks(&self, declaration: Node) -> Vec<(&'a str, &'a str)> {
@@ -47,8 +47,7 @@ impl<'a> Source<'a> {
             .into_iter()
             .find(|part| part.kind() == "modifiers");
         modifiers
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter_map(|mark| {
                 let name = self.of(mark.child_by_field_name("name")?);
@@ -152,8 +151,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         if let Some(body) = method.child_by_field_name("body").filter(|_| test) {
             let parameters: Vec<&str> = method
                 .child_by_field_name("parameters")
-                .map(children)
-                .unwrap_or_default()
+                .map_or_default(children)
                 .into_iter()
                 .map(|one| source.field(one, "name"))
                 .collect();

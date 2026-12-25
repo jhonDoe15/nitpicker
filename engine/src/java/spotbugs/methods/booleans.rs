@@ -48,7 +48,7 @@ fn last_case_null(context: &Context, switch: Node) -> bool {
     let Some(last) = named_children(block)
         .into_iter()
         .filter(|part| part.kind().starts_with("switch_"))
-        .last()
+        .next_back()
     else {
         return false;
     };

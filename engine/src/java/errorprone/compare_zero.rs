@@ -36,8 +36,7 @@ const STATIC_COMPARE: &[&str] = &[
 fn is_compare(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     match name {
         "compareTo" => context.resolver.matches_sig(call, "java.lang.Comparable#compareTo(_*)"),
         "compare" => {
@@ -60,19 +59,19 @@ fn digits(text: &str) -> Option<i64> {
         return i64::from_str_radix(rest, 16)
             .ok()
             .filter(|value| *value <= 0xFFFF_FFFF)
-            .map(|value| value as u32 as i32 as i64);
+            .map(|value| i64::from(value as u32 as i32));
     }
     if let Some(rest) = lower.strip_prefix("0b") {
         return i64::from_str_radix(rest, 2)
             .ok()
             .filter(|value| *value <= 0xFFFF_FFFF)
-            .map(|value| value as u32 as i32 as i64);
+            .map(|value| i64::from(value as u32 as i32));
     }
     if lower.len() > 1 && lower.starts_with('0') {
         return i64::from_str_radix(&lower[1..], 8)
             .ok()
             .filter(|value| *value <= 0xFFFF_FFFF)
-            .map(|value| value as u32 as i32 as i64);
+            .map(|value| i64::from(value as u32 as i32));
     }
     lower.parse::<i64>().ok().filter(|value| *value <= 2_147_483_648)
 }

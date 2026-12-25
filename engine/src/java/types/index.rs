@@ -281,7 +281,7 @@ fn folder_classes(path: &Path) -> Vec<(Arc<str>, Arc<Stored>)> {
     walkdir::WalkDir::new(path)
         .into_iter()
         .filter_map(Result::ok)
-        .map(|entry| entry.into_path())
+        .map(walkdir::DirEntry::into_path)
         .filter(|file| file.extension().is_some_and(|e| e == "class"))
         .filter_map(|file| {
             let inner = file.strip_prefix(path).ok()?.with_extension("");
@@ -423,14 +423,14 @@ fn anonymous(name: &str) -> bool {
 
 fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
     let listed = |entry: &PathBuf| match () {
-        _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived {
+        () if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived {
             classes: folder_classes(entry),
             ..Archived::default()
         }),
-        _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
+        () if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
             entries::listed(entry, Kind::Image, jdk, || image_classes(entry))
         }
-        _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
+        () => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
     };
     entries.par_iter().map(listed).collect()
 }
@@ -921,7 +921,7 @@ impl TypeIndex {
                 .find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
-        let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
+        let map = info.map_or_default(|info| self.bindings(info, arguments));
         if name == target {
             return Some(match info {
                 Some(info) => info
@@ -941,6 +941,21 @@ impl TypeIndex {
                 Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
                 _ => None,
             })
+    }
+
+    /// The access flags of a field the class itself declares.
+    pub fn declared_flags(&self, class: &str, field: &str) -> Option<u32> {
+        let info = self.get(class)?;
+        info.fields
+            .iter()
+            .find(|declared| declared.name == field)
+            .map(|declared| declared.flags)
+    }
+
+    /// Whether the field the name stands for in the class carries one of the access flags.
+    pub fn field_has(&self, class: &str, field: &str, wanted: u32) -> bool {
+        self.field(class, field)
+            .is_some_and(|(_, field)| field.flags & wanted != 0)
     }
 
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
@@ -991,11 +1006,7 @@ impl TypeIndex {
         for start in [receiver.name(), declaring.to_string()] {
             let mut outer = start.as_str();
             while let Some((parent, _)) = outer.rsplit_once('.') {
-                for (name, bound) in self
-                    .get(parent)
-                    .map(|info| info.type_parameters.as_slice())
-                    .unwrap_or_default()
-                {
+                for (name, bound) in self.get(parent).map_or_default(|info| info.type_parameters.as_slice()) {
                     around.entry(name.clone()).or_insert_with(|| bound.clone());
                 }
                 outer = parent;

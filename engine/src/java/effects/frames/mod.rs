@@ -89,7 +89,7 @@ pub fn analyze(owner: &str, method: &Method) -> Analysis {
             builder.frames.stack.push(id);
         }
         let slot = match nodes[index].insn().map(|insn| &insn.operand) {
-            Some(Operand::Var(slot)) | Some(Operand::Iinc { var: slot, .. }) => usize::from(*slot),
+            Some(Operand::Var(slot) | Operand::Iinc { var: slot, .. }) => usize::from(*slot),
             _ => continue,
         };
         if let Some(local) = frame.locals().get(slot) {

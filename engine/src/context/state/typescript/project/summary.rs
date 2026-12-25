@@ -1,5 +1,6 @@
 use crate::context::state::typescript::owners::members;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -19,7 +20,7 @@ pub struct Summary {
 }
 
 pub fn text(node: Node, key: &str) -> Option<String> {
-    node.node(key).and_then(|it| it.text("name")).map(|it| it.into_owned())
+    node.node(key).and_then(|it| it.text("name")).map(Cow::into_owned)
 }
 
 pub fn hidden(member: Node) -> bool {
@@ -38,8 +39,7 @@ pub fn parameter_properties(class: Node) -> Vec<Node> {
         .find(|it| it.text("kind").is_some_and(|it| it == "constructor"));
     let parameters = constructor
         .and_then(|it| it.node("value"))
-        .map(|it| it.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|it| it.nodes("params"));
     parameters
         .into_iter()
         .filter(|it| it.is("TSParameterProperty"))
@@ -62,9 +62,9 @@ fn class(file: usize, node: Node) -> Class {
     };
     found.extends = node
         .node("superClass")
-        .map(|it| it.text("name").map_or_else(String::new, |it| it.into_owned()));
+        .map(|it| it.text("name").map_or_else(String::new, Cow::into_owned));
     for member in members(node) {
-        let instance = !member.flag("static") && !member.text("kind").is_some_and(|it| it == "constructor");
+        let instance = !member.flag("static") && member.text("kind").is_none_or(|it| it != "constructor");
         let closed = hidden(member) || member.text("accessibility").is_some_and(|it| it == "protected");
         found.nominal |= instance && closed;
         if member.is("PropertyDefinition") && !hidden(member) {
@@ -77,7 +77,7 @@ fn class(file: usize, node: Node) -> Class {
         let name = binding(property)
             .and_then(|it| it.text("name"))
             .filter(|_| !hidden(property));
-        found.fields.extend(name.map(|it| it.into_owned()));
+        found.fields.extend(name.map(Cow::into_owned));
     }
     found
 }
@@ -104,7 +104,7 @@ fn import(node: Node, into: &mut Summary) {
 fn export(node: Node, into: &mut Summary) {
     let declared = node.node("declaration");
     if node.is("ExportDefaultDeclaration") {
-        let name = declared.and_then(|it| text(it, "id").or_else(|| it.text("name").map(|it| it.into_owned())));
+        let name = declared.and_then(|it| text(it, "id").or_else(|| it.text("name").map(Cow::into_owned)));
         into.exports.extend(name.map(|name| ("default".to_string(), name)));
         return;
     }

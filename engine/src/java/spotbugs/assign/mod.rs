@@ -134,7 +134,7 @@ fn initializers<'a>(context: &Context<'a>, class: Node<'a>, wanted_static: bool)
     found
 }
 
-pub(super) fn walk_method<'c, 'a>(walk: &mut Walk<'c, 'a>, class: Node<'a>, method: &Compiled<'a>) {
+pub(super) fn walk_method<'a>(walk: &mut Walk<'_, 'a>, class: Node<'a>, method: &Compiled<'a>) {
     let member = method.member;
     let state = Some(State::default());
     if method.lambda {

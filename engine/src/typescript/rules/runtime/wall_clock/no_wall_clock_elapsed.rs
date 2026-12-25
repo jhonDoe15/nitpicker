@@ -7,6 +7,7 @@ use crate::typescript::rules::runtime::processes::resolve::forget_references;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -76,13 +77,12 @@ fn difference_of(node: Node) -> Option<Node> {
 fn callee_name(node: Option<Node>) -> String {
     let Some(node) = node else { return String::new() };
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned()).unwrap_or_default();
+        return node.name().map_or_default(Cow::into_owned);
     }
     node.node("property")
         .filter(|property| node.is("MemberExpression") && property.is("Identifier"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn is_gesture_limit(binary: Node, node: Node) -> bool {
@@ -136,7 +136,7 @@ fn field_name(node: Node) -> Option<String> {
     let property = node.node("property")?;
     let this = node.node("object").is_some_and(|object| object.is("ThisExpression"));
     (node.is("MemberExpression") && this && !node.flag("computed") && property.is("Identifier"))
-        .then(|| property.name().map(|name| name.into_owned()))
+        .then(|| property.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -158,7 +158,7 @@ fn check_local<'s>(env: Env<'_, '_, 's>, declarator: Node<'s>) -> Option<(Node<'
     let inside = declarator
         .ancestors()
         .any(|ancestor| FUNCTIONS.contains(&ancestor.kind()));
-    (pure && sunk && inside).then(|| (declarator, id.name().map(|name| name.into_owned()).unwrap_or_default()))
+    (pure && sunk && inside).then(|| (declarator, id.name().map_or_default(Cow::into_owned)))
 }
 
 fn message(name: &str) -> String {
