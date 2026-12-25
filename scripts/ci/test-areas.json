@@ -118,7 +118,7 @@
     {
       "file": "languages/typescript/adapters/quality-areas/knip/report/loaded-by-name.test.mts",
       "kind": "not-a-call",
-      "calls": ["import(name)"],
+      "calls": ["import(PADS[0] ?? '')", "import(name)"],
       "reason": "Code under test held in string literals; the test runs no import."
     },
     {
