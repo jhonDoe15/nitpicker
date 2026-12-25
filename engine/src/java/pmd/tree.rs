@@ -3,6 +3,7 @@
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use crate::engine::source::{SourceFile, children};
+use crate::java::pmd::xpath::quick::names::Named;
 use crate::java::types::expr::{Receiver, literal_text};
 use crate::java::types::model::Type;
 use crate::java::types::scope::Resolver;
@@ -39,7 +40,8 @@ pub struct PmdTree<'t> {
     /// The last node below each node; the node itself when it has no children.
     pub last: Vec<u32>,
     /// The nodes of each name, in document order.
-    pub named: HashMap<&'static str, Vec<u32>>,
+    pub named: Named,
+    pub numbers: Vec<u32>,
     lines: Vec<usize>,
 }
 
@@ -198,11 +200,8 @@ impl<'t> PmdTree<'t> {
         let mut lines = vec![0];
         lines.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
         let (nodes, last) = ordered(builder.nodes);
-        let mut named: HashMap<&'static str, Vec<u32>> = HashMap::new();
-        for (id, node) in nodes.iter().enumerate() {
-            named.entry(node.name).or_default().push(id as u32);
-        }
-        (PmdTree { nodes, last, named, lines }, builder.tentative)
+        let (named, numbers) = Named::of(nodes.iter().map(|node| node.name));
+        (PmdTree { nodes, last, named, numbers, lines }, builder.tentative)
     }
 
     /// Line and column as PMD counts them: both from 1, columns in UTF-16 units.
@@ -248,6 +247,10 @@ impl<'t> PmdTree<'t> {
             Some((_, Value::Text(text))) => Some(text.clone()),
             _ => None,
         })
+    }
+
+    pub fn works_out(name: &str) -> bool {
+        name == "Image" || PLACES.contains(&name)
     }
 
     /// The name of an attribute as the tree keeps it, when the node has it.

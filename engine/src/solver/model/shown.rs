@@ -42,6 +42,14 @@ fn vector(encoding: &Encoding, unknown: usize, width: Width, value: &Rational) -
     read.wrapped(value.numerator()).to_string()
 }
 
+fn is_not_a_number(encoding: &Encoding, label: &str, read: &Read, model: &Model) -> bool {
+    let holds = |kind: &str| {
+        let flag = encoding.atoms.get(&format!("{kind}:{label}")).filter(|flag| read.flags.contains(flag));
+        flag.is_some_and(|flag| model.flags.get(*flag).copied().unwrap_or(false))
+    };
+    holds("not-a-number") && !holds("truth")
+}
+
 fn value_text(encoding: &Encoding, id: &str, index: usize, read: &Read, model: &Model) -> Option<String> {
     if id.starts_with("truth:") {
         return read.flags.contains(&index).then(|| model.flags.get(index).copied().unwrap_or(false).to_string());
@@ -57,8 +65,15 @@ pub fn text(encoding: &Encoding, read: &Read, model: &Model) -> String {
     let mut shown: Vec<String> = encoding
         .atoms
         .iter()
-        .filter_map(|(id, index)| Some(format!("{} = {}", label(id)?, value_text(encoding, id, *index, read, model)?)))
+        .filter_map(|(id, index)| {
+            let label = label(id)?;
+            if is_not_a_number(encoding, label, read, model) {
+                return Some(format!("{label} = NaN"));
+            }
+            Some(format!("{label} = {}", value_text(encoding, id, *index, read, model)?))
+        })
         .collect();
     shown.sort_by(|first, second| first.encode_utf16().cmp(second.encode_utf16()));
+    shown.dedup();
     shown.join(", ")
 }

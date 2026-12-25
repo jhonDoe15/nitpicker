@@ -187,7 +187,7 @@ nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"
     internal("unchanged-search-in-loop", "searches of a graph or tree that a loop repeats although nothing changes", "\
 nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>"),
     internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
-nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
+nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list> [--accept log,report]"),
     internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
 nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
     internal("overwritten-merge", "merged values that the options spread after them replace", "\
@@ -243,7 +243,7 @@ nitpicker-engine typescript-typed-serve < calls"),
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
-    internal("logic-decide", "answer shared/logic decide questions with the engine solver, one JSON line each", "\
+    internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("checkstyle-javadoc-trees", "Checkstyle's Javadoc trees of listed files", "\
 nitpicker-engine checkstyle-javadoc-trees --files <list> --out <file>"),

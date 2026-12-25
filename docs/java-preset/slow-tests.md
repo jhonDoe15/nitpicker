@@ -56,7 +56,7 @@ Part of the [Java preset guide](../java-preset.md).
   snapshot reports none.
 - **Module paths.** The reader works in one module's folder, so a Maven submodule's test file is
   found there and compared with the base file under the module path (`core/src/test/java/...`),
-  and the exception hint in the message names the project-relative path. `readModuleFindings`
+  and the exception hint in the message names the project-relative path. `readModuleReport`
   passes each module's path (`modulePath`, `builds/module-path.mjs`), empty for a single module at the
   project root; a Gradle build reads from the project root and passes none.
 - **Tests.** `adapters/test-times/slow-tests.test.mts`,

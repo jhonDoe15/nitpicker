@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { classSummaries, classSummary } from './class-summary.mts';
+import { classSummaries } from './class-summary.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { OTHER_LANGUAGES_REPORT, sourceLines } from './other-languages.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
@@ -12,10 +12,6 @@ function permitsLines(summary: unknown): string[] {
   return textsOf(fieldOf(summary, 'permitted'))
     .filter((subclass) => !(usedMembers instanceof Set && usedMembers.has(subclass)))
     .map((subclass) => `${name} -> ${subclass.replaceAll('/', '.')}`);
-}
-
-export function permittedSubclasses(buffer: Buffer): string[] {
-  return permitsLines(classSummary(buffer));
 }
 
 export function runPermits({ classDirectories, reportDir }: PermitsRun): void {

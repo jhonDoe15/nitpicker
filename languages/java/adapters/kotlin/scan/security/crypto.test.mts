@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Check, type Located, scanKotlinSource } from '../typed/typed-scan.mts';
-import { foundWrappedLines } from '../typed/scan-found.mts';
+import { foundWrappedLines } from '../typed/test-support/scan-found.mts';
 import {
   disabledTlsVerification as untypedDisabledTlsVerification,
   WEAK_HMAC_MESSAGE as UNTYPED_WEAK_HMAC_MESSAGE,

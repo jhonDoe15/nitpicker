@@ -457,6 +457,9 @@ fn wanted(names: &[String]) -> BTreeSet<Moment> {
 
 /// The `nitpicker:` functions, by name and argument count; `None` for a name that is not one of them.
 pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> Option<Seq> {
+    if !name.starts_with("nitpicker:") {
+        return None;
+    }
     if name == "nitpicker:callKind" && arguments.is_empty() {
         let kind = match focus.item {
             Some(Item::Node(node)) => machine.call_kind(*node),
@@ -464,7 +467,7 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         };
         return Some(Seq::text(kind));
     }
-    let Some(Item::Node(node)) = focus.item else { return name.starts_with("nitpicker:").then_some(Seq::flag(false)) };
+    let Some(Item::Node(node)) = focus.item else { return Some(Seq::flag(false)) };
     let names: Vec<String> = arguments.iter().map(|argument| machine.string(argument)).collect();
     Some(Seq::flag(match name {
         "nitpicker:runsAt" if !names.is_empty() => machine.runs_at(*node, &names),

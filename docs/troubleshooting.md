@@ -757,7 +757,7 @@ environment. The environment its detection picked does not exist yet, or its man
 `pipenv install --dev`, `hatch env create`, or `python -m venv .venv`), in CI before nitpicker runs.
 Or point nitpicker at an environment with `python.environment` in `nitpicker.config.json`: `uv`, `poetry`,
 `pipenv`, `hatch`, `conda`, `path` (the tools on the `PATH`), or a virtualenv directory. See
-[the project's own environment](python-preset.md#the-projects-own-environment).
+[the project's own environment](python-preset/the-projects-own-environment.md).
 
 ### A Python tool is missing
 
@@ -829,7 +829,7 @@ files outside the source roots fail there while they pass in a normal run.
 sources under `also_copy` in `[tool.mutmut]` of `pyproject.toml`. If mutation testing is not wanted,
 set `"disable": ["mutation"]`. On native Windows mutmut does not run; see
 [Windows and WSL](#windows-and-wsl). See also
-[mutation testing for Python](python-preset.md#slice-6-mutation-testing).
+[mutation testing for Python](python-preset/slice-6-mutation-testing.md).
 
 ## Go
 

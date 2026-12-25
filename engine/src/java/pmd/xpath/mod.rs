@@ -3,6 +3,7 @@ pub mod attributes;
 pub mod eval;
 pub mod library;
 pub mod parse;
+pub mod quick;
 pub mod value;
 pub mod vouched;
 pub mod extra;

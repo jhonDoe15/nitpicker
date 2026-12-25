@@ -65,7 +65,7 @@ fn write(root: &Path, file: &str, text: &str) {
 }
 
 /// The folder around a project is no test folder, whatever the project is called.
-fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
+fn answered(group: &str, index: usize, files: &[(String, String)], more: &[&str]) -> Value {
     let root: PathBuf = std::env::temp_dir().join(format!("np-{}-{group}-{index}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("tests").join("app");
@@ -81,6 +81,7 @@ fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
         .arg(root.join("files.txt"))
         .arg("--out")
         .arg(root.join("out.json"))
+        .args(more)
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -109,7 +110,7 @@ fn problem(group: &str, index: usize, case: &Case) -> Option<String> {
         expected.extend(places);
     }
     expected.sort();
-    let output = answered(group, index, &files);
+    let output = answered(group, index, &files, &[]);
     if output["handBacks"] != serde_json::json!([]) {
         return Some(format!("{}: not read: {}", case.name, output["handBacks"]));
     }
@@ -133,5 +134,12 @@ pub fn assert_cases(group: &str, text: &str) {
 /// The messages for some files.
 pub fn messages(group: &str, files: &[(&str, &str)]) -> Vec<String> {
     let files: Vec<_> = files.iter().map(|(file, text)| (file.to_string(), text.to_string())).collect();
-    found(&answered(group, 0, &files)).into_iter().map(|(_, _, _, message)| message).collect()
+    found(&answered(group, 0, &files, &[])).into_iter().map(|(_, _, _, message)| message).collect()
+}
+
+/// The lines that are still reported in one file where these ways to tell a failure are enough.
+pub fn lines_accepting(ways: &str, text: &str) -> Vec<usize> {
+    let files = [("src/a.ts".to_string(), text.to_string())];
+    let group = format!("accept-{}", ways.replace(',', "-"));
+    found(&answered(&group, 0, &files, &["--accept", ways])).into_iter().map(|(_, line, _, _)| line).collect()
 }
