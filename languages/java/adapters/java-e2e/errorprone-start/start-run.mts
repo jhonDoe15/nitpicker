@@ -139,9 +139,9 @@ export const DESIGN_ENGINE_NOTICES: readonly string[] = [
   engineOffNotice(
     [
       'Regexes, lists and schema types written twice, second libraries, copies of library functions,',
-      'repeated hook logic, conflicting defaults and unread settings',
+      'repeated hook logic, repeated blocks, conflicting defaults and unread settings',
     ].join(' '),
-    'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
+    'the check for restated formats, lists and schemas, libraries, hook logic, repeated blocks, defaults and unread settings',
   ),
 ];
 

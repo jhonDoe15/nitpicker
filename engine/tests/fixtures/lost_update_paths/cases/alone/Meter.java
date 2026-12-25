@@ -16,4 +16,5 @@ public class Meter {
     public int timer;
     public int xxl;
     public int worker;
+    public int behindALock;
 }
