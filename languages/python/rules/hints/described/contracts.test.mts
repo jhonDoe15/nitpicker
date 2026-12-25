@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding, withHint } from '../../typed/rule-hint-views.mts';
+import { describeRuleFinding, withHint } from '../../rule-hints.mts';
 import { allowedForm } from './test-support/allowed-form.mts';
 
 const handler = (site: string) =>
@@ -79,6 +79,7 @@ describe('contract, batch and lifecycle descriptions', () => {
       tool: 'ruff',
       rule: 'G004',
       path: 'src/a.py',
+      identity: 'x',
       message: 'Found.',
       classification: 'enforceable',
     };

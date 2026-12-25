@@ -1,5 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { type JavaSpawn, callUntyped } from '../../adapters/typed/java-values.mts';
+import { type JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { hostedSpawnFor } from '../../builds/host/client/host-client.mts';
 import { runJava as untypedRunJava } from '../maven-command.mts';
 
@@ -18,5 +18,5 @@ export type JavaRun = {
 
 export function runJava(options: JavaRun): unknown {
   const spawn = options.spawn ?? hostedSpawnFor(options);
-  return callUntyped(untypedRunJava, spawn === undefined ? options : { ...options, spawn });
+  return untypedRunJava(spawn === undefined ? options : { ...options, spawn });
 }

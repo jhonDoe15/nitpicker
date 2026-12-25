@@ -78,6 +78,16 @@ fn xpath_names_must_be_pmd_kinds() {
 }
 
 #[test]
+fn a_custom_xpath_rule_needs_the_attributes_the_engine_records() {
+    assert!(Language::Java.xpath("//StringLiteral[@Empty = true()]").is_ok());
+    let refused = Language::Java.xpath("//Block[@Empty = true()]").unwrap_err();
+    assert_eq!(refused, "the engine does not record @Empty on Block, and a custom rule has no PMD to fall back on");
+    let missing = Language::Java.xpath("//FieldDeclaration[@Final = true()]").unwrap_err();
+    assert_eq!(missing, "PMD has no attribute @Final on FieldDeclaration");
+    assert!(Language::Java.xpath("//UnnamedPattern").is_err());
+}
+
+#[test]
 fn rust_patterns_stand_for_the_node_they_are() {
     let cases = [
         ("$X.unwrap()", "call_expression"),

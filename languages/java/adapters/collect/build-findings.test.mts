@@ -191,7 +191,6 @@ describe('buildFindings report cleanup', () => {
 const SOURCE_FOLDER = 'src/main/java/demo';
 const JUST_WRITTEN = 4_000_000_000;
 const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
-const FOLDERS_ASKED_ABOUT = ['src/main/java', '.'];
 
 function statsAfterGradle(): {
   readonly folder: string;
@@ -219,13 +218,11 @@ function statsAfterGradle(): {
 }
 
 describe('buildFindings project listing', () => {
-  it('checks the folder Gradle wrote to once for each folder the report read asks about', () => {
+  it('checks the folder Gradle wrote to once, however many folders the report read asks about', () => {
     const { folder, calls } = statsAfterGradle();
     const folderStats = calls.filter(([file]) => file === folder);
 
-    expect(folderStats).toHaveLength(
-      STATS_TO_SEE_AND_RELIST_ONE_FOLDER * FOLDERS_ASKED_ABOUT.length,
-    );
+    expect(folderStats).toHaveLength(STATS_TO_SEE_AND_RELIST_ONE_FOLDER);
   });
 });
 

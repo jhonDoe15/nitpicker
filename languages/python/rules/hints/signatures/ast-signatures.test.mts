@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULES_TOOL } from '../../rule-hints.mts';
-import { describeRuleFinding, withHint } from '../../typed/rule-hint-views.mts';
+import { RULES_TOOL, describeRuleFinding, withHint } from '../../rule-hints.mts';
 
 describe('signature rule messages', () => {
   it.each([
@@ -140,6 +139,7 @@ describe('signature rule messages', () => {
       tool: RULES_TOOL,
       rule,
       path: 'src/mod.py',
+      identity: 'x',
       message: 'Subject.',
       classification: 'enforceable',
     });

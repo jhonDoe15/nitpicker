@@ -440,6 +440,7 @@ impl Parser {
         if parser.peek() != &Tok::End {
             return Err(format!("unexpected {:?} at token {}", parser.peek(), parser.at));
         }
+        super::attributes::check(&expr)?;
         Ok((expr, parser.names))
     }
 

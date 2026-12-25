@@ -1,7 +1,7 @@
 use super::shown::real;
 use crate::solver::numbers::Rational;
 use crate::solver::theory::Outcome;
-use crate::solver::{self, by_sums, question, Counterexample, Options};
+use crate::solver::{self, by_sums, question, Counterexample, Options, Work, WORK_LIMIT};
 use crate::solver::model::sampled;
 use crate::typescript::rules::logic_terms::Term;
 use num_bigint::BigInt;
@@ -145,8 +145,9 @@ fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
     let left = both("|", both("&", long("a"), number("100")), both(">>", number("100"), number("-1")));
     let right = both("&", both("|", long("b"), long("a")), number("128"));
     let claim = binary("===", left, right);
-    let (encoding, facts, asked) = question(&[], &claim, Options::default()).ok().expect("encodes");
-    let (outcome, _) = by_sums(&encoding, &facts, &asked, false).ok().expect("lowers");
+    let work = Work::new(WORK_LIMIT);
+    let (encoding, facts, asked) = question(&[], &claim, Options::default(), &work).ok().expect("encodes");
+    let (outcome, _) = by_sums(&encoding, &facts, &asked, false, &work).ok().expect("lowers");
     assert!(outcome == Outcome::Unknown, "the search now answers this itself: pick a question it gives up on");
     assert!(sampled(outcome, &encoding, &facts, &asked).is_some());
     let found = counterexample(&[], &claim, Options::default()).expect("refuted");
@@ -179,7 +180,7 @@ fn a_number_the_claim_leaves_free_is_shown_as_a_small_one() {
 fn a_name_read_signed_and_then_unsigned_is_tried_with_negative_numbers() {
     let conditions = [binary("<", octet("x", true), octet_literal("-100", true))];
     let claim = binary("<", octet("x", false), octet_literal("100", false));
-    let (encoding, facts, asked) = question(&conditions, &claim, Options::default()).ok().expect("encodes");
+    let (encoding, facts, asked) = question(&conditions, &claim, Options::default(), &Work::new(WORK_LIMIT)).ok().expect("encodes");
     assert!(sampled(Outcome::Unknown, &encoding, &facts, &asked).is_some());
     assert!(sampled(Outcome::Unsatisfiable, &encoding, &facts, &asked).is_none());
 }

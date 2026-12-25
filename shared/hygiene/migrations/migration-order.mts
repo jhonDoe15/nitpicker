@@ -103,13 +103,12 @@ function leaves(nodes: ReadonlyMap<string, RevisionNode>): RevisionNode[] {
 function forkText(
   node: RevisionNode,
   sibling: RevisionNode,
-  baseNodes: ReadonlyMap<string, RevisionNode>,
+  tips: readonly RevisionNode[],
 ): string {
   const after =
     node.parents.length === 0
       ? 'starts a new history'
       : `follows ${node.parents.slice(0, 1).join('')}`;
-  const tips = leaves(baseNodes);
   const [tip] = tips;
   const target =
     tips.length === 1 && tip !== undefined
@@ -134,7 +133,8 @@ function forkFindings(
     readonly baseNodes: ReadonlyMap<string, RevisionNode>;
   },
 ): Finding[] {
-  if (leaves(headNodes).length <= Math.max(1, leaves(baseNodes).length)) {
+  const tips = leaves(baseNodes);
+  if (leaves(headNodes).length <= Math.max(1, tips.length)) {
     return [];
   }
   const baseChildren = childrenByParent(baseNodes);
@@ -150,7 +150,7 @@ function forkFindings(
             orderFinding(tool, {
               file: node.path,
               key: `${set}|${node.id}`,
-              text: forkText(node, sibling, baseNodes),
+              text: forkText(node, sibling, tips),
             }),
           ];
     });

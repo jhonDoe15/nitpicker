@@ -324,7 +324,8 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
 - Pick the cheaper collection form: a `Set` (`add`, `has`) for items you search while you collect
   them, a `Map` built once before a loop or handler instead of `find((x) => x.key === key)` in it
   (`Map.groupBy` instead of `filter((x) => x.key === key)`, a `Set` instead of `ids.includes(x.id)`),
-  and one `reduce` pass instead of `sort(...)[0]` or `toSorted(...).at(-1)`
+  and one `reduce` pass instead of `sort(...)[0]` or `toSorted(...).at(-1)`. Build the `Map` or `Set` outside
+  the function that the loop calls and pass it in, not inside it from the same list for every item
   (`nitpicker/no-costly-collection-form`).
 - Rows read from a stream, async generator or cursor are handled as they arrive: in `for await`, flush
   a fixed-size batch inside the loop (`if (batch.length >= 500) await save(batch.splice(0))`) and the

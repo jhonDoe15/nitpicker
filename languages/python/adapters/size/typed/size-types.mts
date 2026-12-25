@@ -25,7 +25,7 @@ export type DepthOptions = {
   readonly exceptions?: readonly unknown[];
   readonly tests?: readonly Pick<OtherModule, 'file' | 'kind'>[];
   readonly sourceRoots?: readonly string[];
-  readonly rootModules?: readonly PythonModule[];
+  readonly rootModules?: readonly PythonModule[] | undefined;
 };
 export type ClassLimitOptions = {
   readonly thresholds?: Readonly<Record<string, unknown>> | undefined;

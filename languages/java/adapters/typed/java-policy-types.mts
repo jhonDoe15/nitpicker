@@ -4,7 +4,7 @@ import type {
   RunnerConfig,
 } from '../../../../core/tooling/runner-language/configure/configure-types.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import { callUntyped, javaPolicyOf, type JavaPolicy } from './java-values.mts';
+import { javaPolicyOf, type JavaPolicy } from './java-values.mts';
 
 export type JavaRunnerConfig = RunnerConfig & {
   readonly kotlin?: { readonly formatter?: string; readonly detektConfig?: string } | undefined;
@@ -39,6 +39,6 @@ export function parseArguments(
     precedenceTools: string[];
   },
 ): ParsedArguments {
-  const parsed = callUntyped(parseRunnerArguments, argumentList, spec);
+  const parsed = parseRunnerArguments(argumentList, spec);
   return { ...fieldsOf(parsed), policy: javaPolicyOf(fieldOf(parsed, 'policy')) };
 }

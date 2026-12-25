@@ -1,6 +1,7 @@
 import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll } from 'vitest';
+import { lintReport } from '../../../../../shared/engine/report/test-support/written-report.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
@@ -26,7 +27,7 @@ function listCopy(recorded: Recorded | undefined): string[] {
 
 export function writeStubEngine(
   root: string,
-  rows: readonly unknown[],
+  rows: readonly (readonly unknown[])[],
   recorded?: Recorded,
 ): string {
   const stub = path.join(root, 'stub-engine.sh');
@@ -41,7 +42,7 @@ export function writeStubEngine(
       '  shift',
       'done',
       'cat > "$out" <<\'ROWS\'',
-      JSON.stringify(rows),
+      JSON.stringify(lintReport(rows)),
       'ROWS',
     ].join('\n'),
   );

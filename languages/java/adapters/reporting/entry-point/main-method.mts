@@ -1,5 +1,4 @@
 import { mainMethodLines } from '../../review-rules/source-declarations.mts';
-import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -14,7 +13,7 @@ const ENTRY_POINT_RULES = new Set([
 const PRINT_STACK_TRACE = /\.printStackTrace\(\s*\)/u;
 
 function mainMethodsOf(text: string): MainMethods {
-  const ranges = listOf(callUntyped(mainMethodLines, text)).map((range) =>
+  const ranges = mainMethodLines(text).map((range) =>
     listOf(range).map((line) => numberOr(line, 0)),
   );
   return { ranges, lines: text.split('\n') };

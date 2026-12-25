@@ -21,6 +21,18 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const placeOrder = {
+  file: 'shop/order.go',
+  name: 'Order.Place',
+  start: 3,
+  end: 4,
+  lines: 2,
+  statements: 1,
+  maxControlNesting: 3,
+  parameters: 1,
+  complexity: 4,
+};
+
 const report = {
   files: Object.keys(FILES).map((file) => ({
     path: file,
@@ -28,19 +40,7 @@ const report = {
     test: false,
     generated: false,
   })),
-  functions: [
-    {
-      file: 'shop/order.go',
-      name: 'Order.Place',
-      start: 3,
-      end: 4,
-      lines: 2,
-      statements: 1,
-      maxControlNesting: 3,
-      parameters: 1,
-      complexity: 4,
-    },
-  ],
+  functions: [placeOrder],
   types: [
     {
       file: 'shop/order.go',
@@ -91,8 +91,8 @@ describe('goStructureFindings', () => {
 
   it('fails a function whose cyclomatic complexity is above the limit', () => {
     const functions = [
-      { ...report.functions[0], name: 'Order.Ship', maxControlNesting: 0, complexity: 16 },
-      { ...report.functions[0], name: 'Order.Cancel', maxControlNesting: 0, complexity: 15 },
+      { ...placeOrder, name: 'Order.Ship', maxControlNesting: 0, complexity: 16 },
+      { ...placeOrder, name: 'Order.Cancel', maxControlNesting: 0, complexity: 15 },
     ];
 
     const findings = goStructureFindings({ ...report, types: [], functions }, root).filter(
@@ -106,13 +106,13 @@ describe('goStructureFindings', () => {
 
   it('keeps the identity of a repeated init function when an earlier one is removed', () => {
     const init = (start: number, maxControlNesting: number) => ({
-      ...report.functions[0],
+      ...placeOrder,
       name: 'init',
       start,
       end: start + 1,
       maxControlNesting,
     });
-    const identities = (functions: readonly object[]) =>
+    const identities = (functions: readonly (typeof placeOrder)[]) =>
       goStructureFindings({ ...report, types: [], functions }, root)
         .filter(({ rule }) => rule === 'function-control-nesting-limit')
         .map(({ identity }) => identity);

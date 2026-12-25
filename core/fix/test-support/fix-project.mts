@@ -7,9 +7,9 @@ import { fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { containedPath } from '../tool-steps/paths/contained-path.mts';
 import type { ExitCode } from '../../cli-context.mts';
-import { parseJson } from '../../../shared/values/readers.mts';
+import type { Finding } from '../../../shared/values/findings.mts';
 
-type FixRun = {
+export type FixRun = {
   readonly committed: Readonly<Record<string, string>>;
   readonly changed: Readonly<Record<string, string>>;
   readonly cliArguments?: readonly string[];
@@ -18,18 +18,20 @@ type FixRun = {
   readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
-type FixResult = {
+export type FixResult = {
   readonly exitCode: ExitCode;
   readonly stdout: string;
   readonly stderr: string;
   readonly read: (name: string) => string;
   readonly baseSource: (name: string) => string;
-  readonly newFindings: () => unknown;
-  readonly toolErrors: () => unknown;
+  readonly newFindings: () => readonly Finding[];
+  readonly toolErrors: () => readonly Finding[];
 };
 
-function readReport(outputRoot: string, name: string): unknown {
-  return parseJson(readFileSync(containedPath(outputRoot, name), 'utf8'));
+const parseFindings: (text: string) => readonly Finding[] = JSON.parse;
+
+function readReport(outputRoot: string, name: string): readonly Finding[] {
+  return parseFindings(readFileSync(containedPath(outputRoot, name), 'utf8'));
 }
 
 export function useFixProject(): { readonly fix: (run: FixRun) => Promise<FixResult> } {

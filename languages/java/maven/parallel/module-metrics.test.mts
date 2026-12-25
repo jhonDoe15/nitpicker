@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { javaCommand } from '../maven-command.mts';
 import { runStructure } from './module-metrics.mts';
 
@@ -32,7 +31,7 @@ describe('runStructure', () => {
     writeFileSync(binary, '#!/bin/sh\nprintf "[]\n" > "$3"\nprintf "{}\n" > "$5"\n');
     chmodSync(binary, 0o755);
 
-    callUntyped(runStructure, {
+    runStructure({
       module,
       reportDir,
       configs: {},
@@ -52,7 +51,7 @@ describe('runStructure', () => {
   it('writes empty reports and a notice, and starts no JDK tool, with the engine off', () => {
     const { module, reportDir } = moduleProject();
 
-    callUntyped(runStructure, {
+    runStructure({
       module,
       reportDir,
       configs: {},
@@ -77,7 +76,7 @@ describe('runStructure', () => {
     writeFileSync(binary, '#!/bin/sh\necho "symbolic link a" >&2\nexit 3\n');
     chmodSync(binary, 0o755);
 
-    callUntyped(runStructure, {
+    runStructure({
       module,
       reportDir,
       configs: {},

@@ -8,6 +8,7 @@ import {
   oneProjectCommandMessage,
   rejectPathScope,
   submoduleHint,
+  uncheckedHint,
   undeclaredHint,
   unlistedHint,
   writeUndeclaredProjects,
@@ -207,6 +208,18 @@ describe('folders a run does not check', () => {
     expect(unlistedHint(['a'])).toEqual([
       'a now holds a project file but is not in "projects" of nitpicker.config.json, so no ' +
         'project gates it. Add it to "projects" to gate it.',
+    ]);
+  });
+});
+
+describe('uncheckedHint', () => {
+  it('names the folders no project builds, and says nothing without any', () => {
+    expect([uncheckedHint([]), uncheckedHint(['lib', 'svc/inner'])]).toEqual([
+      [],
+      [
+        'Java or Kotlin code in lib, svc/inner is not checked: no project of this run builds it. ' +
+          'List the folders of the Gradle builds that compile it in "projects" of nitpicker.config.json.',
+      ],
     ]);
   });
 });

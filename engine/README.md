@@ -60,6 +60,21 @@ PMD selects nothing for an element name it has no node type for, without an erro
 query of the Java rulesets and fails on a name missing from `tests/rules/pmd-node-names.txt`, the concrete
 node types of PMD 7.16.0's Java tree.
 
+PMD also selects nothing for an attribute a node does not have. `src/java/pmd/xpath/attributes/pmd-attributes.txt`
+lists the XPath attributes of each node type of PMD 7.16.0, read from PMD's own `AttributeAxisIterator`. A query
+that asks a named node for an attribute PMD does not give it, or any node for an attribute no node has, cannot be
+read: a custom rule is refused, one of nitpicker's rules stops the run, and a project's XPath rule is handed back
+to PMD. The attribute axis never gives what the engine alone records on its tree. Such a record has a name that
+starts with a lowercase letter, as `prefix` on a unary expression does; PMD's `containsComment` is the one
+exception. `nitpicker-engine tree` and custom rule plugins still show them.
+
+The engine records only some of those attributes. `attributes/unrecorded.txt` lists the ones it does not, and a
+custom rule that asks a named node for one of them is refused, since it has no PMD to fall back on. A project's
+rule that asks for one is handed back to PMD at run time, and none of nitpicker's rules may ask for one.
+A custom rule that reaches such an attribute through a wildcard, a union or a variable does not run on that
+file, and the report says why. Where PMD gives an attribute to every node of a kind, `attributes/defaults.rs`
+fills the nodes the builder left without it.
+
 Other switches: `--xpath-only <rule,rule>` (or the rule names in `--rules`) runs some rules, `--debug xpath-stats=<file>` writes time
 and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each
 type question the resolver gave up on.
@@ -142,9 +157,7 @@ is a note for the caller, not a finding. A hand-back names a file, the rules not
 or `not-answered` (the tool the engine replaces runs these rules on this file).
 
 `--format sarif` writes the same findings as SARIF 2.1.0 (notes left out, hand-backs as tool execution
-notifications, lines and columns at least 1, absolute paths as `file://` URIs). `--format legacy` writes the output
-from before `schemaVersion` 1 (the Java report object with `syntaxErrorFiles` and `_HandBack` rows, the positional
-rows of `typescript-lint` with `!parse` and `!types` markers) for one release. nitpicker reads the report through
+notifications, lines and columns at least 1, absolute paths as `file://` URIs). nitpicker reads the report through
 `shared/engine/report/engine-report.mts`.
 
 ### Fact outputs
@@ -528,7 +541,7 @@ member does, an intersection when one does; `subtypeOf` also walks base classes 
 target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
 with either runs in the typed pass (`--compiler`, `--project`), each file against one compiler
 session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
-alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
+alone. Without a compiler, each file such a rule targets gets a `no-types` hand-back. `check-rules --json` gives each rule's
 `types`. JavaScript rules refuse both.
 
 Each TypeScript rule is also given the identifier names (three letters or more) every match must contain: the
@@ -537,7 +550,7 @@ branch (`src/custom/typescript/words.rs`). One Aho-Corasick scan of the file's t
 are not all there, and a file with no rule left skips the ESTree view. A file with a `\u` escape keeps every rule.
 
 With only custom rules selected, a file no custom rule of the typed pass covers is not read by that pass, so it
-gives no `!types` row.
+gives no `no-types` hand-back.
 
 ## What runs on the engine, per tool
 
@@ -610,12 +623,12 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
   it (an unreadable query, suppress query or path pattern; a function or element name; at run time an attribute
-  pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) gets one `_HandBack` row per file in its scope (message =
-  the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
+  pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) is handed back (`not-answered`) in each file of its scope
+  and gives no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
   behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
   parity case changes; `--debug xpath-vouched-out=<file>` writes what one run's rules used. Parity compares file, rule,
   line and column only; message text is not compared.
-- A file the grammar cannot read in full (`syntaxErrorFiles` in the report) goes back to PMD with the XPath
+- A file the grammar cannot read in full (an `unparsed` hand-back) goes back to PMD with the XPath
   rules that cover it, and the engine's findings in it are dropped. Grammar gaps in valid Java are masked before
   parsing, keeping every byte in place (`src/java/grammar/`): an annotation before `...` or after the `|` of a
   multi-catch, a qualified record pattern, a decimal floating point literal that starts with `0` (`012d`), a
@@ -648,7 +661,7 @@ reasons a source set stays whole and where they are written. For each source set
 the checks of `ENGINE_CHECKS` (`languages/java/gradle/errorprone/engine-checks.json` and NullAway) in
 `--errorprone-only` (in a `--run` file), and asks `_MayReport` for the checks it leaves to Error Prone: a check with
 a precondition in `src/java/errorprone/may_report.rs` may report only in a file where it holds, any other check in
-every file. A file the engine cannot answer for exactly gets a `_HandBack` row for the check. NullAway runs on main
+every file. A file the engine cannot answer for exactly is handed back for the check. NullAway runs on main
 sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
 `AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
 its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
@@ -698,7 +711,7 @@ the way javac prints them.
   member or variable that is not a known declaration annotation (a type-use one is not on the declaration).
 - `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
   works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
-  `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a syntax error or a
+  `@NullMarked` scope). A file goes back to Error Prone for it (a hand-back) when it holds a syntax error or a
   unicode escape that changes how javac reads the file (`null_argument::has_lexical_escape`: one outside a literal or
   comment, or one inside that can end it), or when a null check depends on something the engine does not model: a
   member of another source file that holds such an escape or a syntax error, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
@@ -709,7 +722,7 @@ the way javac prints them.
   explicit type arguments, `new` expressions, and `null` (bare, parenthesised or in a `?:`) flowing to a variable,
   field, return, lambda result, cast or same-file parameter of such a type. The project index first names the members
   and classes through which an unsafe wildcard can reach other files (`src/java/types/wildcard_names.rs`). A file goes
-  back to Error Prone (a `_HandBack` row) when a wildcard type is inferred there (a diamond, a generic call, a
+  back to Error Prone (a hand-back) when a wildcard type is inferred there (a diamond, a generic call, a
   switch of nulls) from code that mentions one of those names, when a reported type carries a type-use annotation,
   for a parse error, for Lombok code that writes `super`, or when a unicode escape outside a string, character or
   comment decodes to a `? super` wildcard or to one of those names (in a declaration that other files read, the whole
@@ -719,7 +732,7 @@ the way javac prints them.
   `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or
   `ArgumentCaptor.forClass`, or to a parameter in `@NullMarked` code of `com.google.common` (the check's default
   `Nullness:Conservative` trusts no other package, so a reference parameter elsewhere is never reported, whatever its
-  annotations or type). A file goes back to Error Prone (a `_HandBack` row) when a call that passes such an argument
+  annotations or type). A file goes back to Error Prone (a hand-back) when a call that passes such an argument
   cannot be resolved or the class it calls is not known, and for a unicode escape that changes how javac reads the file
   or a syntax error. For a parameter that may be non-null, it also goes back for an anonymous class, a union in a
   `catch`, or an argument or catch type the engine cannot type. Inside `com.google.common` it goes back too for a
@@ -727,7 +740,7 @@ the way javac prints them.
   is not known or a nullable mark written inside the array's type, for a type variable with a bound, and for an
   enclosing class it does not know.
 - `RefactorSwitch` decides which arrow-case switch statements Error Prone would rewrite as a `return switch` or an
-  assignment switch (`src/java/errorprone/refactor_switch.rs`), and hands the file back (a `_HandBack` row) for each one,
+  assignment switch (`src/java/errorprone/refactor_switch.rs`), and hands the file back for each one,
   since Error Prone prints the fixes; a switch it rejects is silent, as on Error Prone. The decision follows Error Prone's
   analyses: every case returns or throws, or assigns one symbol the same way, in a switch that is exhaustive (a
   `default`, a pattern, or an enum covered in full) and has no `continue` leaving it. A target that may or may not be the
@@ -927,7 +940,7 @@ share one tree per file, kept until the call ends.
   gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
 - Measure the binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
-  x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
+x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
   `src/engine/memory/` replaces those functions there: `compare.rs` and `copy.rs` work in blocks of 16 and 32 bytes
   whose last one overlaps the one before, and mimalloc's `override` feature gives the parser library's C code the engine's allocator.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
@@ -1309,7 +1322,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
-  name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
+name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
   code uses is never one of them: a crate root (a test target aside), and a file that a listed
   file outside test code reads with `include!("..")` or declares without the attribute: by name, by any `#[path]`,
   by a path in `cfg_attr`, or through a macro of a listed file that is handed the name. Not followed:
@@ -1326,6 +1339,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
   `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
+  Terms may nest as deeply as the caller writes them, and a text may hold half a surrogate pair.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -1375,7 +1389,7 @@ nitpicker-engine typescript-typed-serve
 | Check              | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `public-contracts` | The public contract usage check of `coding-standards`. It asks the compiler only about member reads named like a contract method; `--all-reads` asks about every read. An optional `--input` names the own root (`{"ownRoot": "<folder>"}`), for a workspace package whose program holds the whole workspace: contracts then come only from classes and interfaces under it, and uses still count from every production file.                                                                       |
-| `unused-api`       | The unused option and unused prop check, with the props a component never reads. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings.                                                                                                                                                                                                                                  |
+| `unused-api`       | The unused option and unused prop check, with the props a component never reads. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings.                                                                                                                                                                                          |
 | `design`           | The facts of the design signals check: the project's types with their fields, and its callables with their parameters, calls, reads and decisions (`src/typescript/typed/design/`). nitpicker names the files that count with `--input`, marks what is published and evaluates the rules.                                                                                                                                                                                                           |
 | `report-types`     | Type questions about single lint reports whose rule cannot see types (`src/typescript/typed/report_types.rs`). `--input` lists questions of a file and UTF-16 extent: `promise-context` (whether an async function, or the method `member` of an object literal, sits where a function returning a thenable is expected) and `string-type` (whether an expression is a string, `any` or `unknown`). The answer is one `true`, `false` or `null` per question; nitpicker drops the report on `true`. |
 
@@ -1437,8 +1451,8 @@ A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-
 (`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
 cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
 the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
-was on and the rest of its 32 get a `!types` row; the other compilers lint what is left, and when there is none, those
-files get the row too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
+was on and the rest of its 32 get a `no-types` hand-back; the other compilers lint what is left, and when there is none, those
+files get it too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
 in the memory the lint step was admitted with, at 1,536 MB each, plus what is free in the run's memory ledger
 (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
@@ -1574,7 +1588,11 @@ A product of two unknowns is only known through rules the search adds when the n
 below, and, for a whole factor, that the product is that many times the other factor.
 
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
-as when Z3 runs out of its resource limit.
+as when Z3 runs out of its resource limit. Steps do not say how long a question is, so its size has a limit of its
+own (`solver/work.rs`): the parts of the formula looked at and the terms of the sums handled count against
+200,000,000 for each question, over its whole answer. That is far above what any recorded question needs (its proofs
+stay under 2,000,000), and it ends a condition of several hundred comparisons after seconds, as "open". It is a count and
+not a clock, so an answer is the same on every machine.
 
 ### Fixed-width numbers (`formula/vectors/`)
 

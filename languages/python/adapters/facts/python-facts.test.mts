@@ -7,11 +7,11 @@ import {
   FACTS_REPORT,
   FACTS_TOOL,
   readFactImports,
+  readFactFindings,
 } from './python-facts.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { scannedFile } from './test-support/scanned-file.mts';
 import { recordingRun } from '../test-support/runs/recording-run.mts';
-import { readFactFindings } from '../typed/report/report-views.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 

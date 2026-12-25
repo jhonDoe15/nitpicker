@@ -82,7 +82,7 @@ function packageCycles(
       members.map((member) => ({
         tool: COUPLING_TOOL,
         rule: PACKAGE_CYCLE_RULE,
-        path: anchor.get(member),
+        path: String(anchor.get(member)),
         identity: `cycle:${member}`,
         message: `Package ${member} is in a dependency cycle with ${listed(members.filter((other) => other !== member))}. Move the shared types down into one of them, or invert one dependency behind an interface`,
         classification: ENFORCEABLE,

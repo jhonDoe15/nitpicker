@@ -5,6 +5,7 @@ use crate::solver::formula::vectors::Width;
 use crate::solver::formula::{Arith, Bool};
 use crate::solver::numbers::Rational;
 use crate::solver::theory::Outcome;
+use crate::solver::Work;
 use num_bigint::BigInt;
 use std::rc::Rc;
 
@@ -173,12 +174,16 @@ fn with_value(encoding: &Encoding, model: &Model, unknown: usize, value: &Ration
 
 /// The same counterexample with each named number, in turn, as simple as it can be: the first of a few small values
 /// and the ends of its width that still breaks the claim, or the number the search found.
-pub fn simplified(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool, found: Model) -> Model {
+pub fn simplified(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool, found: Model, work: &Work) -> Model {
     let (numbers, _) = named(encoding);
     numbers.iter().fold(found, |model, free| {
         let simpler = simple_values(free.width)
             .into_iter()
             .map(Rational::of_integer)
+            .take_while(|_| {
+                work.charge(encoding.whole.len() + facts.len());
+                !work.is_spent()
+            })
             .take_while(|value| model.numbers.get(free.unknown) != Some(value))
             .filter_map(|value| with_value(encoding, &model, free.unknown, &value))
             .find(|simpler| refutes(simpler, facts, asked));

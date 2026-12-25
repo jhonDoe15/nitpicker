@@ -2,7 +2,7 @@ import {
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_TIMED_OUT_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
-import { RUN_NOTE_RULE } from '../../comparison/run-notes/run-notes.mts';
+import { NOT_CHECKED_PREFIX, RUN_NOTE_RULE } from '../../comparison/run-notes/run-notes.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
@@ -39,7 +39,15 @@ function outcomeOf(failed: readonly ReportEntry[]): string {
   return timedOut === failed.length ? 'did not finish' : 'fail or did not finish';
 }
 
-export function noteSummaryLines(notes: readonly ReportEntry[] = []): string[] {
+function notCheckedLines(notes: readonly ReportEntry[]): string[] {
+  const messages = notes
+    .filter(({ rule }) => rule === RUN_NOTE_RULE)
+    .map(({ message }) => textOf(message))
+    .filter((message) => message.startsWith(NOT_CHECKED_PREFIX));
+  return [...new Set(messages)];
+}
+
+function failedBaseLines(notes: readonly ReportEntry[]): string[] {
   const failed = notes.filter(({ rule }) => rule !== 'tests-removed' && rule !== RUN_NOTE_RULE);
   if (failed.length === 0) {
     return [];
@@ -50,4 +58,8 @@ export function noteSummaryLines(notes: readonly ReportEntry[] = []): string[] {
     `Note: the project's tests ${outcomeOf(failed)} on the base (${tools}).`,
     removed === undefined ? UNKNOWN_ON_BASE : textOf(removed.message),
   ];
+}
+
+export function noteSummaryLines(notes: readonly ReportEntry[] = []): string[] {
+  return [...notCheckedLines(notes), ...failedBaseLines(notes)];
 }

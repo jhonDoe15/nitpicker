@@ -4,16 +4,16 @@ import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/value
 import type { ConventionSource } from '../../../../core/conventions/typed/convention-types.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { detektConfigOf, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
-import { projectEditorconfig } from '../../adapters/kotlin/style/kotlin-style-files.mts';
 import {
   declaredKtfmtStyle,
   detectFormatter,
-  isMavenFacts,
   kotlinFilesFromSource,
   kotlinFilesOf,
   KTFMT_STYLE_INDENTATION,
 } from '../../adapters/kotlin/style/kotlin-build-text.mts';
 import { kotlinSummary } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
+
+export { isMavenFacts as isMaven } from '../../adapters/kotlin/style/kotlin-build-text.mts';
 
 export type ToolRequest = {
   readonly formatter: string | undefined;
@@ -25,20 +25,16 @@ export type ToolRequest = {
   readonly facts: unknown;
 };
 
-export function editorconfigOf(root: string): string | undefined {
-  return optionalText(callUntyped(projectEditorconfig, root));
-}
-
 export function detektConfigFile(
   root: string,
   configured: string | undefined,
   snapshot: string,
 ): string | undefined {
-  return optionalText(callUntyped(detektConfigOf, root, configured, snapshot));
+  return detektConfigOf(root, configured, snapshot);
 }
 
 export function readInsideRoot(root: string, file: string): string | undefined {
-  return optionalText(callUntyped(readInside, root, file, 'utf8'));
+  return readInside(root, file, 'utf8');
 }
 
 export function kotlinToolsOf(projectRoot: string, request: ToolRequest): unknown {
@@ -51,10 +47,6 @@ export function kotlinSummaryOf(tools: unknown, conventions: unknown): string[] 
 
 export function ktfmtIndentation(style: string | undefined): string | undefined {
   return optionalText(fieldOf(KTFMT_STYLE_INDENTATION, style ?? ''));
-}
-
-export function isMaven(facts: unknown): boolean {
-  return callUntyped(isMavenFacts, facts) === true;
 }
 
 export function mavenFormatter(facts: unknown): string | undefined {
@@ -70,9 +62,7 @@ export function filesOfProject(projectRoot: string): unknown {
 }
 
 export function filesOfSource(source: ConventionSource | undefined, projectRoot: string): unknown {
-  return source === undefined
-    ? filesOfProject(projectRoot)
-    : callUntyped(kotlinFilesFromSource, source);
+  return source === undefined ? filesOfProject(projectRoot) : kotlinFilesFromSource(source);
 }
 
 export function declaredStyleOf(facts: unknown): string | undefined {

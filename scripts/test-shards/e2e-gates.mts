@@ -106,8 +106,11 @@ export function caseId({ file, name }: ListedCase): string {
   return `${file} > ${name}`;
 }
 
-function gatingSuites(file: string, { baseline, listed }: SuiteListings): string[] {
-  const ungated = new Set(baseline.map(caseId));
+function gatingSuites(
+  file: string,
+  listed: SuiteListings['listed'],
+  ungated: ReadonlySet<string>,
+): string[] {
   return SUITES.filter((suite) =>
     (listed[suite] ?? []).some((entry) => entry.file === file && !ungated.has(caseId(entry))),
   );
@@ -132,8 +135,9 @@ export function classifyGates(
   candidates: readonly GateCandidate[],
   listings: SuiteListings,
 ): { problems: string[]; expected: Record<string, string[]> } {
+  const ungated = new Set(listings.baseline.map(caseId));
   const gated = candidates.map(
-    (candidate) => [candidate, gatingSuites(candidate.file, listings)] as const,
+    (candidate) => [candidate, gatingSuites(candidate.file, listings.listed, ungated)] as const,
   );
   const suitesOf = new Map(gated.map(([{ file }, suites]) => [file, suites]));
   const problems = gated.flatMap(([candidate, suites]) => candidateProblems(candidate, suites));

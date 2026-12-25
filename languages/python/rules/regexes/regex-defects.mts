@@ -3,7 +3,12 @@ import {
   REGEX_BACKTRACKING,
 } from '../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../catalog/rules/rules-tool.mts';
-import { regexDefects, siteOf, type RegexEntry } from './typed/regex-views.mts';
+import {
+  REGEX_DIALECTS,
+  patternDefects,
+} from '../../../../core/tooling/regex-patterns/pattern-defects.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
+import type { RulesReportEntry } from '../../ingest/typed/ingest-types.mts';
 import type { RuleHint } from '../hints/hint-types.mts';
 
 const SITE_RULE = 'regex-pattern';
@@ -12,10 +17,14 @@ const RULES: Readonly<Record<string, string>> = {
   backtracking: REGEX_BACKTRACKING,
 };
 
-function defectEntries(entry: RegexEntry): RegexEntry[] {
-  const site = siteOf(entry.data);
-  const { pattern, flags } = site;
-  return regexDefects(site, flags.includes('a') ? 'pythonAscii' : 'python').map((defect) => ({
+function defectEntries(entry: RulesReportEntry): RulesReportEntry[] {
+  const pattern = textOf(entry.data?.['pattern']);
+  const flags = textOf(entry.data?.['flags']);
+  const found = patternDefects(pattern, {
+    flags: flags.replace('a', ''),
+    dialect: REGEX_DIALECTS[flags.includes('a') ? 'pythonAscii' : 'python'],
+  });
+  return ('defects' in found ? found.defects : []).map((defect) => ({
     rule: RULES[defect.kind] ?? '',
     path: entry.path,
     subject: `${defect.rule} ${pattern}`,
@@ -24,9 +33,7 @@ function defectEntries(entry: RegexEntry): RegexEntry[] {
   }));
 }
 
-export function withRegexDefects<Entry extends RegexEntry>(
-  entries: readonly Entry[],
-): (Entry | RegexEntry)[] {
+export function withRegexDefects(entries: readonly RulesReportEntry[]): RulesReportEntry[] {
   return entries.flatMap((entry) => (entry.rule === SITE_RULE ? defectEntries(entry) : [entry]));
 }
 

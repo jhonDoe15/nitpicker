@@ -10,11 +10,11 @@ import {
   TOOLS_PROPERTY,
   fix,
   launchOf,
-  linkSentence,
   read,
   toolsProperty,
   topic,
 } from './test-support/jvm-fix-harness.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);

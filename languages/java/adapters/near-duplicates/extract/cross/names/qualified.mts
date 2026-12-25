@@ -6,6 +6,14 @@ import { IMPORT, IMPORT_NODE, NOISE, nestedTypes, unusedImports } from './import
 
 type Span = { readonly start: number; readonly end: number };
 type Use = Span & { readonly prefix: string };
+type UseReader = (text: string) => Use[];
+type QualifiedPlan = {
+  readonly last: string;
+  readonly outside: readonly Use[];
+  readonly prefix: string;
+  readonly single: boolean;
+  readonly usesIn: UseReader;
+};
 type Removed = { node: Node; found: ImportedName };
 
 function blank(match: string): string {
@@ -35,20 +43,20 @@ function qualifiedTypes(root: Node, name: string): QualifiedUse[] {
   });
 }
 
-function textUses(text: string, known: readonly QualifiedUse[]): Use[] {
+function useReader(known: readonly QualifiedUse[]): UseReader {
   if (known.length === 0) {
-    return [];
+    return () => [];
   }
   const texts = [...new Set(known.map((use) => use.text))].toSorted((a, b) => b.length - a.length);
   const alternatives = texts.map(escapeRegExp).join('|');
   const prefixes = new Map(known.map((use) => [use.text, use.prefix]));
   const word = new RegExp(`(?<![\\w$.])(?:${alternatives})(?![\\w$])`, 'gu');
-  const uses = [...masked(text, []).matchAll(word)];
-  return uses.map((match) => ({
-    start: match.index,
-    end: match.index + match[0].length,
-    prefix: present(prefixes.get(match[0])),
-  }));
+  return (text) =>
+    [...masked(text, []).matchAll(word)].map((match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      prefix: present(prefixes.get(match[0])),
+    }));
 }
 
 function simplified(text: string, uses: readonly Span[], name: string): string {
@@ -87,7 +95,7 @@ function qualifiedPlan(
   { root }: { root: Node },
   edits: readonly Edit[],
   removed: readonly Removed[],
-): { last: string; outside: Use[]; prefix: string; single: boolean }[] {
+): QualifiedPlan[] {
   const clash = nestedTypes(root);
   const topLevel = new Set(
     root.children
@@ -97,14 +105,21 @@ function qualifiedPlan(
   return removed.flatMap(({ found: { last } }) => {
     const known = qualifiedTypes(root, last);
     const outside = known.filter((use) => !overlaps(use, edits));
-    const inside = edits.flatMap((edit) => textUses(edit.text, known));
+    const usesIn = useReader(known);
+    const inside = edits.flatMap((edit) => usesIn(edit.text));
     const prefixes = new Set([...outside, ...inside].map(({ prefix }) => prefix));
     if (prefixes.size === 0) {
       return [];
     }
     const taken = clash.has(last) || topLevel.has(last);
     return [
-      { last, outside, prefix: present([...prefixes][0]), single: prefixes.size === 1 && !taken },
+      {
+        last,
+        outside,
+        prefix: present([...prefixes][0]),
+        single: prefixes.size === 1 && !taken,
+        usesIn,
+      },
     ];
   });
 }
@@ -134,9 +149,9 @@ export function importEditing(
   }
   const changed = edits.map((edit) =>
     plans.reduce(
-      (current, { last }) => ({
+      (current, { last, usesIn }) => ({
         ...current,
-        text: simplified(current.text, textUses(current.text, qualifiedTypes(root, last)), last),
+        text: simplified(current.text, usesIn(current.text), last),
       }),
       edit,
     ),
