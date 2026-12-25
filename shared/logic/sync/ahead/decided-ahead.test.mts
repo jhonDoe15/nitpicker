@@ -44,6 +44,25 @@ describe('decidedAhead', () => {
     expect(decidedAhead(run)).toEqual(COUNT_ANSWERS);
   });
 
+  it('asks the questions of a run inside another in the batch of the outer one', () => {
+    const asked = countQuestions('nested');
+    const batches: number[] = [];
+    const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
+    const never = (): never => {
+      throw new Error('the inner run asked the solver');
+    };
+
+    const answers = decidedAhead(
+      () => decidedAhead(run, never),
+      (questions) => {
+        batches.push(questions.length);
+        return ['open', 'open', 'open', 'open'];
+      },
+    );
+
+    expect([answers, batches]).toEqual([['open', 'open', 'open', 'open'], [4]]);
+  });
+
   it('still counts each answer found ahead against the budget of the run', () => {
     const asked = countQuestions('budget');
     const run = () => {
