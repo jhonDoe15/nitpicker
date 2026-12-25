@@ -66,7 +66,7 @@ const PLANTED_OUTPUT = [
   '  entry-points/public-alternative-bypass: Import src/main/billing/adapters/charge.js through src/main/billing/index.js (runtime).',
   '    src/main/orders/place.js',
   routeTo('public-alternative-bypass', 'src/main/orders/place.js'),
-  '  dead-code/files: Nothing imports it. Delete it, or import it where it is needed.',
+  '  dead-code/files: Nothing imports it. Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`.',
   ...UNUSED_FILES.map((file) => `    src/main/${file} Unused file: src/main/${file}.`),
   routeTo('files', '<path>'),
   '  duplicates/duplicate-clone: This code repeats src/main/dup/b.js:5 (12 lines). Keep one copy and call it from both places. If the repetition is intended, add src/main/dup/a.js or src/main/dup/b.js to "exclude" in nitpicker.config.json.',
