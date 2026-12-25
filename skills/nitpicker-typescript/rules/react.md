@@ -39,7 +39,8 @@ exception route in the message: write that form, don't work around the rule.
   options or show `error` from the mutation (`nitpicker/react-mutation-drops-failure`); a `MutationCache`
   `onError` in the project covers every mutation.
 - A `memo` component gets props that stay the same between renders: constants at module level, `useMemo` values and
-  `useCallback` functions, not `style={{ ... }}` or `onPick={() => ...}` (`nitpicker/react-no-unstable-memo-props`).
+  `useCallback` functions, not `style={{ ... }}`, `onPick={() => ...}`, `tags={list.filter(...)}` or `tags={list ?? []}`
+  (`nitpicker/react-no-unstable-memo-props`).
 - A custom hook whose result an effect depends on returns stable values: wrap objects and arrays in `useMemo` and
   functions in `useCallback` inside the hook (`nitpicker/react-no-unstable-hook-dependency`).
 - A list row does not fetch its own data: fetch for all entries in one request above the list, or return the data
@@ -55,8 +56,9 @@ exception route in the message: write that form, don't work around the rule.
   `<EditForm key={user.id} user={user} />`, when its parent can pick another record while it stays on screen
   (`structure/stale-prop-copy`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
-  `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })` or `s.items.filter(...)`
-  alone (`nitpicker/react-no-unstable-selector-result`).
+  `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })`, `s.items.filter(...)`
+  or `s.byId[id] ?? []` alone, and no new list or object in the props of `mapStateToProps`
+  (`nitpicker/react-no-unstable-selector-result`).
 - `useSyncExternalStore` gets a `subscribe` declared at module level (or in `useCallback`) and a `getSnapshot` that
   returns a value the store keeps, not a new object or array (`nitpicker/react-no-unstable-store-subscribe`).
 - An effect that opens a `WebSocket`, `EventSource`, `BroadcastChannel`, worker, observer, `watchPosition` or a
