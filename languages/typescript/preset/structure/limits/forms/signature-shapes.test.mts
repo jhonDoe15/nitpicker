@@ -8,16 +8,22 @@ const { projectWith } = useTemporaryProjects('nitpicker-signature-shapes-');
 const READERS: readonly Reader[] =
   findEngine(process.env) === undefined ? ['node'] : ['engine', 'node'];
 
-describe.each(READERS)('parameter lists of other shapes, read by %s', (reader) => {
-  const cases = casesOf('signature-shapes');
-  const expected = markedLines(cases);
+const GROUPS = [
+  ['parameter lists of other shapes', RULE_IDS.functionParameters, 'signature-shapes'],
+  ['nesting outside any function', RULE_IDS.functionControlNesting, 'nesting-shapes'],
+] as const;
 
-  it.each([...cases])('%s', (file, text) => {
-    const files = filesOf(new Map([[file, text]]));
-    const rule = RULE_IDS.functionParameters;
+describe.each(READERS)('other shapes, read by %s', (reader) => {
+  describe.each(GROUPS)('%s', (_title, rule, group) => {
+    const cases = casesOf(group);
+    const expected = markedLines(cases);
 
-    expect(reportedLines(projectWith(files), { rule, reader, files: [file] })[file]).toEqual(
-      expected[file],
-    );
+    it.each([...cases])('%s', (file, text) => {
+      const files = filesOf(new Map([[file, text]]));
+
+      expect(reportedLines(projectWith(files), { rule, reader, files: [file] })[file]).toEqual(
+        expected[file],
+      );
+    });
   });
 });

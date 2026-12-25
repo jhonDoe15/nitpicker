@@ -1,0 +1,10 @@
+## list-callback-outside-any-function.ts
+[1, 2].forEach((value) => { // reported 3
+  if (value) {
+    if (value) {
+      if (value) {
+        console.log(value);
+      }
+    }
+  }
+});
