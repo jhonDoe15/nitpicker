@@ -3903,7 +3903,8 @@
             "docs": { "description": "Ban state shared and changed by the tests of a file" },
             "schema": [],
             "messages": {
-              "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`."
+              "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`.",
+              "sharedConstant": "Shared mutable state makes tests depend on their order, and a constant can still be changed. Keep `{{name}}` inside the test, or create it again in `beforeEach`."
             }
           }
         },
