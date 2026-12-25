@@ -1,10 +1,12 @@
+use super::callers::{Calls, always_limited};
 use super::flow::Flow;
-use super::limits::{Limits, named, wrapped};
+use super::limits::{Limits, Under, named};
 use super::site::{Kind, Sites, built, in_a_browser, in_test_code, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::support::{View, callee, calls, in_test, outer_function, report};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use crate::rust::rules::support::{View, callee, outer_function, report};
+use std::cell::LazyCell;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
 
 pub const ID: &str = "no-http-client-without-timeout";
@@ -25,18 +27,17 @@ const CONNECTS: &[&str] = &["connect", "connect_lazy"];
 
 struct Waiting {
     finding: Finding,
-    function: Option<String>,
+    function: Option<u32>,
 }
 
 #[derive(Default)]
-struct PerFile {
-    waiting: Vec<Waiting>,
-    wrapped: Vec<String>,
-    functions: Vec<(String, Vec<String>)>,
+struct Found {
+    waiting: BTreeMap<String, Vec<Waiting>>,
+    calls: BTreeMap<String, Calls>,
 }
 
 #[derive(Default)]
-pub struct ClientWithoutTimeout(Mutex<BTreeMap<String, PerFile>>);
+pub struct ClientWithoutTimeout(Mutex<Found>);
 
 fn limits_time(view: &View) -> bool {
     view.all().any(|node| match view.kind(node) {
@@ -53,14 +54,17 @@ fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
     let Some(scope) = outer_function(view, call) else {
         return matches!(kind, Kind::Client | Kind::Builder) && built_here(view, kind, call) && !limits.somewhere(call);
     };
-    let flow = Flow::of(view, limits.bindings, scope, call);
-    if limits.around(&flow) {
+    if limits.covered.contains(&call) {
         return false;
     }
+    let flow = Flow::of(view, limits.values, scope, call);
     match kind {
         Kind::Get => true,
-        Kind::Request => flow.called_on(SENDS).is_some(),
-        Kind::Endpoint => flow.called_on(CONNECTS).is_some() && !limits.kept_alive(&flow) && !limits.somewhere(call),
+        Kind::Request => flow.called_on(SENDS).is_some() && !flow.passed_on(),
+        Kind::Endpoint => {
+            let connects = flow.called_on(CONNECTS).is_some() && !flow.passed_on();
+            connects && !limits.kept_alive(&flow) && !limits.somewhere(call)
+        }
         Kind::Client | Kind::Builder => {
             let made = match kind {
                 Kind::Builder if built(view, call) => Some(call),
@@ -96,41 +100,14 @@ fn built_here(view: &View, kind: Kind, call: u32) -> bool {
     kind == Kind::Client || built(view, call)
 }
 
-fn functions(view: &View) -> Vec<(String, Vec<String>)> {
-    let items = view.all().filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
-    items
-        .filter_map(|item| {
-            let called = calls(view, item).into_iter().filter_map(|call| callee(view, call)).map(str::to_string);
-            Some((view.text(view.field(item, "name")?).to_string(), called.collect()))
-        })
-        .collect()
-}
-
-fn limited<'p>(files: &'p BTreeMap<String, PerFile>) -> HashSet<&'p str> {
-    let mut declared: HashMap<&str, Vec<&Vec<String>>> = HashMap::new();
-    for (name, called) in files.values().flat_map(|file| &file.functions) {
-        declared.entry(name).or_default().push(called);
-    }
-    let mut found = HashSet::new();
-    let mut next: Vec<&'p str> = files.values().flat_map(|file| &file.wrapped).map(String::as_str).collect();
-    while let Some(name) = next.pop() {
-        let Some([called]) = declared.get(name).map(Vec::as_slice) else { continue };
-        if found.insert(name) {
-            next.extend(called.iter().map(String::as_str));
-        }
-    }
-    found
-}
-
 fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Waiting> {
     let mut own = Vec::new();
     report(view, call, ID, message, &mut own);
-    let name = outer_function(view, call).and_then(|item| view.field(item, "name"));
-    let function = name.map(|name| view.text(name).to_string());
-    own.into_iter().map(move |finding| Waiting { finding, function: function.clone() })
+    let function = outer_function(view, call);
+    own.into_iter().map(move |finding| Waiting { finding, function })
 }
 
-fn check(view: &View, out: &mut Vec<Finding>) -> Vec<Waiting> {
+fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut Vec<Finding>) -> Vec<Waiting> {
     let sites = Sites::of(view);
     let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
     let found = calls.filter_map(|call| Some((call, sites.site(call)?))).filter(|(call, _)| !in_test_code(view, *call));
@@ -150,8 +127,7 @@ fn check(view: &View, out: &mut Vec<Finding>) -> Vec<Waiting> {
     if found.is_empty() {
         return Vec::new();
     }
-    let bindings = view.bindings();
-    let limits = Limits::of(view, &bindings, &sites);
+    let limits = Limits::of(view, &sites, under);
     found.retain(|(call, (kind, _))| !in_a_browser(view, *call) && unlimited(view, &limits, *kind, *call));
     found.into_iter().flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path))).collect()
 }
@@ -163,24 +139,26 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
 
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
-        let mut found = PerFile::default();
-        if ["timeout", "deadline", "select"].iter().any(|word| file.text.contains(word)) {
-            found.wrapped = wrapped(&view);
-        }
-        if mentions(&file.text) {
-            found.waiting = check(&view, out);
-        }
-        found.functions = functions(&view);
-        if let Ok(mut files) = self.0.lock() {
-            files.insert(file.path.clone(), found);
+        let under = LazyCell::new(|| Under::of(&view));
+        let waiting = if mentions(&file.text) { check(&view, &under, out) } else { Vec::new() };
+        let limits = ["timeout", "deadline", "select"].iter().any(|word| file.text.contains(word));
+        let none = HashSet::new();
+        let calls = Calls::of(&view, if limits { &under.covered } else { &none });
+        if let Ok(mut found) = self.0.lock() {
+            found.waiting.insert(file.path.clone(), waiting);
+            found.calls.insert(file.path.clone(), calls);
         }
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let mut files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
-        let kept: Vec<Waiting> = files.values_mut().flat_map(|file| std::mem::take(&mut file.waiting)).collect();
-        let limited = limited(&files);
-        let free = |one: &Waiting| one.function.as_ref().is_none_or(|name| !limited.contains(name.as_str()));
-        out.extend(kept.into_iter().filter(free).map(|one| one.finding));
+        let Found { waiting, calls } = self.0.lock().map(|mut found| std::mem::take(&mut *found)).unwrap_or_default();
+        if waiting.values().all(Vec::is_empty) {
+            return;
+        }
+        let limited = always_limited(&calls);
+        for (file, waiting) in &waiting {
+            let free = |one: &&Waiting| one.function.is_none_or(|item| !limited.contains(&(file.as_str(), item)));
+            out.extend(waiting.iter().filter(free).map(|one| one.finding.clone()));
+        }
     }
 }

@@ -6,7 +6,6 @@ fn lines(folders: &[&str]) -> Vec<(String, u64)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/beans");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-beans-{}-{}.json", std::process::id(), folders.len()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .args(folders.iter().map(|folder| fixtures.join(folder)))
         .args(["--rules", "HandBuiltBean", "--out"])
         .arg(&out)

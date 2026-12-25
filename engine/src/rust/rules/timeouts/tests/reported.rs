@@ -1,8 +1,4 @@
-use super::{ALL, found};
-
-fn expect(name: &str, source: &str, lines: &[usize]) {
-    assert_eq!(found(name, ALL, &[("src/lib.rs", source)]), lines, "{source}");
-}
+use super::{ALL, expect, found};
 
 #[test]
 fn a_request_with_the_default_client() {

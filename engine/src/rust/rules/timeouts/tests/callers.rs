@@ -1,0 +1,79 @@
+use super::{ALL, expect, found, quiet};
+
+#[test]
+fn a_function_given_by_name() {
+    let source = "
+async fn load(u: &String) { reqwest::get(u).await; }
+async fn all(us: &[String]) { timeout(LIMIT, join_all(us.iter().map(load))).await }
+";
+    quiet("named", source);
+    let route = format!("{source}fn app() {{ Router::new().route(PATH, get(load)) }}\n");
+    expect("named-route", &route, &[2]);
+}
+
+#[test]
+fn a_function_that_some_callers_do_not_limit() {
+    let some = "
+struct Reporter;
+impl Reporter { async fn report(&self, u: &str) { reqwest::get(u).await; } }
+async fn quick(r: &Reporter) { timeout(LIMIT, r.report(U)).await }
+async fn slow(r: &Reporter) { r.report(U).await }
+";
+    expect("some", some, &[3]);
+    let through = "
+async fn load() { reqwest::get(U).await; }
+async fn step() { load().await }
+async fn quick() { timeout(LIMIT, load()).await; timeout(LIMIT, step()).await; }
+async fn slow() { step().await }
+";
+    expect("some-through", through, &[2]);
+    let tested = "
+async fn load() { reqwest::get(U).await; }
+async fn quick() { timeout(LIMIT, load()).await }
+#[cfg(test)]
+mod tests { async fn f() { load().await } }
+";
+    quiet("some-tested", tested);
+}
+
+#[test]
+fn methods_with_one_name_that_are_all_limited() {
+    let source = "
+impl A { async fn probe(&self) { reqwest::get(U).await; } }
+impl B { async fn probe(&self) { reqwest::get(V).await; } }
+async fn all(a: &A, b: &B) { timeout(LIMIT, a.probe()).await; timeout(LIMIT, b.probe()).await; }
+";
+    quiet("probes", source);
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod b;\nmod c;\n"),
+        ("src/a.rs", "pub async fn read() { reqwest::get(U).await; }\n"),
+        ("src/b.rs", "\npub async fn read() { reqwest::get(U).await; }\n"),
+        ("src/c.rs", "async fn all() { timeout(LIMIT, crate::a::read()).await; crate::b::read().await }\n"),
+    ];
+    assert_eq!(found("modules", ALL, &sources), vec![2]);
+}
+
+#[test]
+fn a_limited_call_of_something_else() {
+    let sent = "
+async fn send(at: u8) { reqwest::get(U).await; }
+async fn f(tx: Sender<u8>) { timeout(LIMIT, tx.send(1)).await }
+";
+    expect("else-send", sent, &[2]);
+    let made = "
+struct Api { client: reqwest::Client }
+impl Api { fn new() -> Api { let client = reqwest::Client::new(); client.get(U).send(); Api { client } } }
+async fn f() { timeout(LIMIT, async { TcpListener::new() }).await }
+";
+    expect("else-new", made, &[3]);
+}
+
+#[test]
+fn functions_that_call_each_other() {
+    let ring = "
+async fn a() { reqwest::get(U).await; b().await }
+async fn b() { a().await }
+";
+    expect("ring", ring, &[2]);
+    quiet("ring-limited", &format!("{ring}async fn all() {{ timeout(LIMIT, a()).await }}\n"));
+}

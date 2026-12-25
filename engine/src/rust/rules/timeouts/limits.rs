@@ -1,11 +1,11 @@
-use super::flow::{Flow, waiting};
+use super::flow::{BODIES, Covered, Flow, Values};
 use super::site::Sites;
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::per_item::batch::within;
-use crate::rust::rules::support::{
-    View, arguments, callee, calls, declaration, holder_value, in_test, outer_function, receiver,
-};
+use crate::rust::rules::support::{View, arguments, callee, calls, in_test, receiver};
 use std::cell::OnceCell;
+use std::collections::HashSet;
+use std::rc::Rc;
 
 const IDLE: &[&str] = &[
     "pool_idle_timeout",
@@ -57,7 +57,7 @@ const LAYERS: &[&str] = &["Timeout::new", "TimeoutLayer::new"];
 const SOCKETS: &[&str] = &["TcpStream", "UnixStream", "TcpSocket"];
 const RACES: &[&str] = &["race", "select", "or", "try_select"];
 const SLEEPS: &[&str] = &["sleep", "Sleep", "timeout", "Timer", "Delay", "deadline", "interval"];
-const ADDS: &[&str] = &["spawn", "push", "push_back"];
+const TIMERS: &[&str] = &["sleep", "Sleep", "Timer", "Delay", "delay_for", "interval"];
 const ALIVE: &[&str] = &["http2_keep_alive_interval", "keep_alive_while_idle"];
 
 pub fn named(name: &str) -> bool {
@@ -92,16 +92,31 @@ fn select(view: &View, node: u32) -> bool {
     view.kind(node) == "macro_invocation" && name.ends_with("select")
 }
 
-fn raced(view: &View, node: u32) -> bool {
-    let race = select(view, node)
-        || view.kind(node) == "call_expression" && callee(view, node).is_some_and(|name| RACES.contains(&name));
-    race && SLEEPS.iter().any(|word| view.text(node).contains(word))
+fn futures(view: &View, select: u32) -> Vec<u32> {
+    let branches = view.below(select).filter(|branch| view.kind(*branch) == "select_branch");
+    let future = |branch: u32| view.field(branch, "future").or_else(|| view.field(branch, "pattern"));
+    branches.filter_map(future).collect()
+}
+
+fn names_a_timer(text: &str) -> bool {
+    SLEEPS.iter().any(|word| text.contains(word))
+}
+
+fn starts_a_timer(view: &View, value: u32) -> bool {
+    let mut open = vec![value];
+    while let Some(node) = open.pop().filter(|node| !BODIES.contains(&view.kind(*node))) {
+        let path = view.field(node, "function").map_or("", |path| view.text(path));
+        if view.kind(node) == "call_expression" && TIMERS.iter().any(|word| path.contains(word)) {
+            return true;
+        }
+        open.extend(view.children(node));
+    }
+    false
 }
 
 fn waits_for_something_else(view: &View, select: u32) -> bool {
-    let branches: Vec<u32> = view.below(select).filter(|branch| view.kind(*branch) == "select_branch").collect();
-    let future = |branch: &u32| view.field(*branch, "future").or_else(|| view.field(*branch, "pattern"));
-    !branches.is_empty() && branches.iter().all(|branch| future(branch).is_some_and(|node| only_waits(view, node)))
+    let futures = futures(view, select);
+    !futures.is_empty() && futures.iter().all(|future| only_waits(view, *future))
 }
 
 fn root_of(view: &View, call: u32) -> u32 {
@@ -124,12 +139,15 @@ pub struct Limits<'l, 'v, 'f> {
     pub view: &'v View<'f>,
     pub bindings: &'l Bindings,
     pub sites: &'l Sites<'v, 'f>,
+    pub values: &'l Values,
+    pub covered: &'l HashSet<u32>,
     written: OnceCell<Vec<u32>>,
 }
 
 impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
-    pub fn of(view: &'v View<'f>, bindings: &'l Bindings, sites: &'l Sites<'v, 'f>) -> Self {
-        Self { view, bindings, sites, written: OnceCell::new() }
+    pub fn of(view: &'v View<'f>, sites: &'l Sites<'v, 'f>, under: &'l Under) -> Self {
+        let Under { bindings, values, covered } = under;
+        Self { view, bindings, sites, values, covered, written: OnceCell::new() }
     }
 
     fn on_another_client(&self, limit: u32, own: u32) -> bool {
@@ -184,47 +202,43 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         })
     }
 
-    pub fn around(&self, flow: &Flow) -> bool {
-        let view = self.view;
-        view.below(flow.scope).any(|node| {
-            let limit = view.kind(node) == "call_expression"
-                && callee(view, node).is_some_and(waits_with_a_limit)
-                && !off(view, node);
-            (limit || raced(view, node)) && flow.touched(node)
-        })
-    }
-
     pub fn kept_alive(&self, flow: &Flow) -> bool {
         flow.called_on(ALIVE).is_some()
     }
 }
 
-fn collected(view: &View, name: u32) -> Vec<u32> {
-    let Some(holder) = declaration(view, name, view.text(name)) else { return Vec::new() };
-    let value = holder_value(view, holder);
-    let made = value
-        .into_iter()
-        .flat_map(|value| calls(view, value).into_iter().filter(move |call| waiting(view, value, *call)));
-    let scope = outer_function(view, name).map(|item| calls(view, item)).unwrap_or_default();
-    let added = scope.into_iter().filter(|call| {
-        callee(view, *call).is_some_and(|added| ADDS.contains(&added))
-            && receiver(view, *call).is_some_and(|on| view.text(on) == view.text(name))
-    });
-    made.chain(added.flat_map(|call| calls(view, call))).collect()
+pub struct Under {
+    bindings: Rc<Bindings>,
+    values: Values,
+    pub covered: HashSet<u32>,
 }
 
-pub fn wrapped(view: &View) -> Vec<String> {
-    let mut found = Vec::new();
-    for node in view.all() {
-        let limit = view.kind(node) == "call_expression" && callee(view, node).is_some_and(waits_with_a_limit);
-        if (limit || raced(view, node)) && !in_test(view, node) {
-            let names = view.below(node).filter(|name| view.kind(*name) == "identifier");
-            let held = names.flat_map(|name| collected(view, name));
-            let limited = calls(view, node).into_iter().chain(held);
-            found.extend(limited.filter_map(|call| callee(view, call)).map(str::to_string));
-        }
+impl Under {
+    pub fn of(view: &View) -> Under {
+        let bindings = view.bindings();
+        let values = Values::of(view, &bindings);
+        let regions = view.all().flat_map(|node| limited(view, &bindings, &values, node)).collect();
+        let covered = Covered::of(view, &bindings, &values, regions);
+        Under { bindings, values, covered }
     }
-    found.sort_unstable();
-    found.dedup();
-    found
+}
+
+fn timer(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
+    names_a_timer(view.text(node))
+        || view.below(node).filter_map(|name| bindings.resolve(name)).any(|binding| {
+            let kind = view.field(binding.holder, "type").map_or("", |kind| view.text(kind));
+            TIMERS.iter().any(|word| kind.contains(word))
+                || values.taken(binding.node).iter().any(|value| starts_a_timer(view, *value))
+        })
+}
+
+fn limited(view: &View, bindings: &Bindings, values: &Values, node: u32) -> Vec<u32> {
+    let timed = |future: &u32| timer(view, bindings, values, *future);
+    if select(view, node) {
+        let futures = futures(view, node);
+        return if futures.iter().any(timed) { futures } else { Vec::new() };
+    }
+    let Some(name) = callee(view, node).filter(|_| view.kind(node) == "call_expression") else { return Vec::new() };
+    let limit = waits_with_a_limit(name) && !off(view, node) || RACES.contains(&name) && timed(&node);
+    if limit { vec![node] } else { Vec::new() }
 }

@@ -21,9 +21,9 @@ export const LIBRARY_RULES: readonly RuleText[] = [
     rule: 'no-http-client-without-timeout',
     summary:
       'A `reqwest` async client, a `ureq` agent, `reqwest::get`, a `ureq` request function or a `tonic` endpoint that connects, with no time limit.',
-    why: 'A server that stops answering keeps the request, and the task that waits for it, forever. `reqwest::blocking` and `reqwest` before 0.10 stop after 30 seconds on their own and are not reported.',
+    why: 'A server that stops answering keeps the request, and the task that waits for it, forever. `reqwest::blocking` and `reqwest` 0.8 and 0.9 stop after 30 seconds on their own and are not reported.',
     allowed:
-      '`.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)` for long downloads, on the client, the endpoint or the request, or `tokio::time::timeout(..)` around the request. When a client or a channel leaves the function, a limit on requests in the same file is accepted; a limit set only in another file is seen only when it is around the function that sends.',
+      '`.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)` for long downloads, on the client, the endpoint or the request, or `tokio::time::timeout(..)` around the request. When a client or a channel leaves the function, a limit on requests in the same file is accepted; a limit set only in another file is seen only when it is around every call of the function that sends.',
   },
   {
     rule: 'no-unchecked-response-json',

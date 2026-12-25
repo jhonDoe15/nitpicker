@@ -2,6 +2,7 @@
 //! option set. Each expected file comes from `parity/typescript-lint-expected.mts <list> <out> require-atomic-updates
 //! '{"require-atomic-updates":[{"allowProperties":<bool>}]}'` over every file of `fixtures/typescript-atomic-updates`;
 //! the node-globals set also runs with `NITPICKER_PARITY_GLOBALS=node`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -25,10 +26,10 @@ fn engine_rows(settings: &str, name: &str) -> Vec<Row> {
     let lines: Vec<String> = names.iter().map(|file| format!("{}\t{file}\t{settings}", fixtures().join(file).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-atomic-{name}-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", "require-atomic-updates", "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", "require-atomic-updates", "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    sorted(serde_json::from_slice(&output.stdout).expect("json"))
+    sorted(lint_rows::rows(&output.stdout))
 }
 
 fn expected(name: &str) -> Vec<Row> {

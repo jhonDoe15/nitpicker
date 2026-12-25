@@ -16,7 +16,7 @@ describe('the Kotlin style summary', () => {
     };
 
     expect(kotlinStyle({ config, projectRoot }).summary({})).toEqual([
-      `Could not read the Kotlin style settings: "kotlin.detektConfig" is config/detekt.yml, which does not exist: create it, or change or remove "kotlin.detektConfig". ${linkSentence('projectToolConfigMissing') ?? ''}`,
+      `Could not read the Kotlin style settings: "kotlin.detektConfig" is config/detekt.yml, which does not exist: create it, or change or remove "kotlin.detektConfig". ${linkSentence('projectToolConfigMissing')}`,
     ]);
   });
 });

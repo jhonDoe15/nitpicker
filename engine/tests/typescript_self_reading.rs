@@ -14,7 +14,7 @@ fn ends(case: &str, file: &str, source: &str) {
     std::fs::write(&list, format!("{}\t{file}", dir.join(file).display())).expect("list");
     let out = std::fs::File::create(dir.join("out.json")).expect("out");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--files"])
+        .args(["typescript-lint", "--files"])
         .arg(&list)
         .stdout(out)
         .spawn()

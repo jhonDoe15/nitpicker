@@ -14,7 +14,7 @@ fn run_self_assignment(name: &str, java: &str) -> Vec<(String, u64, String, u64)
     let source = pkg.join("X.java");
     std::fs::write(&source, java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -39,7 +39,7 @@ fn run_self_assignment(name: &str, java: &str) -> Vec<(String, u64, String, u64)
                 finding["rule"].as_str().expect("rule").to_string(),
                 finding["line"].as_u64().expect("line"),
                 finding["message"].as_str().expect("message").to_string(),
-                finding["priority"].as_u64().unwrap_or(0),
+                finding["data"]["priority"].as_u64().unwrap_or(0),
             )
         })
         .collect();

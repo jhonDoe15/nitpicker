@@ -8,7 +8,6 @@ fn a_test_that_reaches_a_private_member_by_reflection_is_reported() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/private-reflection/src");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-private-reflection-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "ReflectionOnPrivateMemberInTest", "--main-roots"])
         .arg(source.join("main/java"))
