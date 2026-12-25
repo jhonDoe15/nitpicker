@@ -192,7 +192,7 @@ function passedOn(site: TSESTree.Node, held: Held): Held | undefined {
   return call && { ...held, node: call, mode: QUERY, result: held.mode };
 }
 
-function rowsUses(context: Context, site: TSESTree.Node, held: Held): Uses {
+function rowsUses(site: TSESTree.Node, held: Held): Uses {
   const { parent } = site;
   return held.mode === ROWS &&
     parent?.type === AST_NODE_TYPES.MemberExpression &&
@@ -210,7 +210,7 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
   if (passed !== undefined) {
     return [passed];
   }
-  return held.mode === QUERY ? pendingUses(context, held) : rowsUses(context, site, held);
+  return held.mode === QUERY ? pendingUses(context, held) : rowsUses(site, held);
 }
 
 function isWhole(context: Context, site: TSESTree.Node, { mode, cap, rows }: Held): boolean {
