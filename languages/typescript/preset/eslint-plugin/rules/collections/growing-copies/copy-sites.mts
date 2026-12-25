@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { calledMember, memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
 import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
 import { assignedFrom, growsEveryPass, repeatedRegion } from './regions.mts';

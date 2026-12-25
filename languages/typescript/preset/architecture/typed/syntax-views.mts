@@ -1,23 +1,10 @@
 import type TypeScript from 'typescript';
 import { listOf } from '../../../../../shared/values/readers.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { depthFirst as untypedDepthFirst } from '../../../../../shared/traversal.mts';
-import { syntaxChildren as untypedSyntaxChildren } from '../../syntax/children.mts';
-
-const walk: <T>(root: T, children: (node: T) => readonly T[]) => Iterable<T> = untypedDepthFirst;
+import { depthFirst as walk } from '../../../../../shared/traversal.mts';
 
 export function depthFirst<T>(root: T, children: (node: T) => readonly T[]): T[] {
   return [...walk(root, children)];
 }
-
-export const syntaxChildren: (node: TypeScript.Node) => TypeScript.Node[] = untypedSyntaxChildren;
-
-export const projectFilesUnder: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => Iterable<string> = untypedProjectFilesUnder;
 
 export function parseDiagnosticsOf(file: TypeScript.SourceFile): readonly TypeScript.Diagnostic[] {
   return 'parseDiagnostics' in file && Array.isArray(file.parseDiagnostics)

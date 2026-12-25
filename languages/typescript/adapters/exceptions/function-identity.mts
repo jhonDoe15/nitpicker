@@ -1,12 +1,7 @@
 import path from 'node:path';
 import { typescriptApi } from '../typed/typescript-program.mts';
-import {
-  type BranchSite,
-  type FunctionIdentity,
-  type FunctionUnit,
-  type LineSpan,
-  functionUnits,
-} from './function-units.mts';
+import type { BranchSite, FunctionIdentity, FunctionUnit, LineSpan } from './function-units.mts';
+import { functionUnits } from '../../preset/structure/units/function-units.mts';
 
 const ts = typescriptApi();
 

@@ -1,6 +1,4 @@
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 
 export type TableFilter = { columns: Map<string, string>; helpers: Set<string> };
 type Guard = { readonly column?: string | undefined; readonly helper?: string | undefined };

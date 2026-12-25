@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { openRepeat, readsMemo, type Repeat } from '../support/loop-invariance.mts';
 import { localFunction, parserVerdict } from './pure-parsers.mts';
 

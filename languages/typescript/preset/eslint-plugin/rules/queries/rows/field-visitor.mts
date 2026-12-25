@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, unwrapped } from '../../security/security-values.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;

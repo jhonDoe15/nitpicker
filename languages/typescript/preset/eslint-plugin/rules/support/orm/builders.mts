@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import {
   firstString,
   type CallChain,
@@ -9,8 +9,6 @@ import {
   type OrmSite,
 } from './chains.mts';
 import { tableKey } from './table-names.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const INSERT = 'insert';
 const UPDATE = 'update';

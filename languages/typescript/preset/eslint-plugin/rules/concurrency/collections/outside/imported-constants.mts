@@ -6,7 +6,8 @@ import {
 } from '../../../analysis/imported/source-modules.mts';
 import { constantNumber } from '../../../analysis/constant-resolution.mts';
 import type { Context } from '../../../security/security-values.mts';
-import { depthFirst, nodeChildren } from '../../../typed/node-views.mts';
+import { nodeChildren } from '../../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { skipped } from '../../io-origin.mts';
 
 const { DefinitionType } = TSESLint.Scope;

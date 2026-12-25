@@ -1,10 +1,7 @@
-import { globMatcher as untypedGlobMatcher } from '../preset/layout.mts';
+import { globMatcher } from '../preset/layout.mts';
 import { createQualityChecks } from '../preset/quality-checks.mts';
 import type { Layout } from './typed/fix-views.mts';
 import { prettierExclusions } from '../../../core/fix/extensions.mts';
-
-const globMatcher: (pattern: string) => { readonly test: (file: string) => boolean } =
-  untypedGlobMatcher;
 
 type Check = { readonly name: string; readonly patterns?: readonly string[] };
 type Targets = {

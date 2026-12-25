@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll } from 'vitest';
-import { containedPath as untypedContainedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { runCli } from '../../../../../core/cli.mts';
 import {
   fieldOf,
@@ -21,17 +21,11 @@ import {
   parseJson,
   textOf,
 } from '../../../../../shared/values/readers.mts';
-import { withDefaultAnalyzerParallelism as untypedWithDefaultAnalyzerParallelism } from '../../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import {
-  copyGitTemplate as untypedCopyGitTemplate,
-  createGitTemplate as untypedCreateGitTemplate,
+  copyGitTemplate,
+  createGitTemplate,
 } from '../../../../../core/diff/git/test-support/git-repository.mts';
-
-const withDefaultAnalyzerParallelism: <Result>(run: () => Promise<Result>) => Promise<Result> =
-  untypedWithDefaultAnalyzerParallelism;
-export const createGitTemplate: () => string = untypedCreateGitTemplate;
-const containedPath: (root: string, name: string) => string = untypedContainedPath;
-const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const GIT_TIMEOUT_MS = 30_000;

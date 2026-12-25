@@ -1,7 +1,6 @@
 import type { JSONSchema, TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 import { replacing } from '../../../fixes/support/ranges.mts';
-import { readLayout } from '../../typed/policy-views.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 import { scanDomEvidence } from './dom-evidence.mts';
 import { closureUsesDom, setupUsesDom, type ModuleAlias } from './module-closure.mts';
@@ -10,8 +9,9 @@ import {
   projectRelative,
   runnerOf,
 } from '../../runner-apis/runner-option.mts';
-import { statementSources as untypedStatementSources } from '../../../../modules/module-sources.mts';
-import { registeredEnvironment as untypedRegisteredEnvironment } from '../../../../test-environment/global-dom/global-dom.mts';
+import { statementSources } from '../../../../modules/module-sources.mts';
+import { registeredEnvironment as registeredRegistrar } from '../../../../test-environment/global-dom/global-dom.mts';
+import { readLayout } from '../../../../head-policy.mts';
 
 type MessageId =
   | 'unusedDirectiveEnvironment'
@@ -66,8 +66,6 @@ const DEFAULT_GLOBAL_DOM_SETUP: GlobalDomSetup = {
   setupPlace: 'the test setup',
   separateRun: 'a separate test run',
 };
-const statementSources: (statement: TSESTree.Node) => string[] = untypedStatementSources;
-const registeredRegistrar: (specifier: string) => unknown = untypedRegisteredEnvironment;
 
 function registeredEnvironment(specifier: string): string | undefined {
   const name = registeredRegistrar(specifier);

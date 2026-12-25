@@ -8,10 +8,9 @@ import {
   fileDynamicImports,
   fileExports,
   fileImports,
-  packageNameOf,
-  referenceMembers,
-  resolveModuleSpecifier,
-} from './typed/module-views.mts';
+} from '../../syntax/module-facts.mts';
+import { packageNameOf, resolveModuleSpecifier } from '../../modules/module-resolution.mts';
+import { referenceMembers } from '../../syntax/references.mts';
 import { codeExtensionNames } from '../../layout.mts';
 import { workspacePaths } from '../workspace/entries.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';

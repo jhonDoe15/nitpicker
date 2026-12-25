@@ -1,8 +1,5 @@
 import type TypeScript from 'typescript';
-import {
-  REVIEW as untypedReview,
-  SAFE as untypedSafe,
-} from '../../../../core/fix/engine/safety.mts';
+import { REVIEW, SAFE } from '../../../../core/fix/engine/safety.mts';
 
 export type CodeFix = {
   readonly id: string;
@@ -14,9 +11,6 @@ export type CodeFix = {
 };
 
 export type SourceText = { readonly name: string; readonly text: string };
-
-const REVIEW: string = untypedReview;
-const SAFE: string = untypedSafe;
 const CODE_FIX_TOOL = 'typescript-typecheck';
 
 export const codeFixes: readonly CodeFix[] = Object.freeze([

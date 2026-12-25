@@ -1,5 +1,5 @@
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { codeLines, winner } from './typed/measure-views.mts';
+import { codeLines, winner } from './layout-measures.mts';
 
 const TYPE_FILES = ['**/*.{ts,tsx,mts,cts}'];
 const SEPARATE_IMPORT = /^\s*import\s+type\s+(?!from\b)[\w${*]/;

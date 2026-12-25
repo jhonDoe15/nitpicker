@@ -1,12 +1,12 @@
-import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
-import { spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
+import type { SpawnSyncReturns } from 'node:child_process';
+import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
 import path from 'node:path';
 import { isInsideRoot } from '../layout/source-root/root-paths.mts';
-import { linkPolicyFile as untypedLinkPolicyFile } from '../../../../core/tooling/policy-links.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { readLayout as untypedReadLayout } from '../head-policy.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { readLayout } from '../head-policy.mts';
 import { EXCLUDED_PATH_PATTERN } from '../layout.mts';
-import { layoutTransformFor as untypedLayoutTransformFor } from '../tool-configs.mts';
+import { layoutTransformFor } from '../tool-configs.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
@@ -26,30 +26,11 @@ import type {
 const MAX_GRAPH_BYTES = 50 * 1024 * 1024;
 
 type TsconfigTransform = (text: string, targetPath: string) => string;
-type LinkedConfig = { readonly targetPath: string; readonly remove: () => void };
 type ToolRun = {
   readonly policyRoot: string;
   readonly projectRoot: string;
   readonly name: string;
 };
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-const spawnSyncWithOutputFile: (
-  command: string,
-  args: readonly string[],
-  options: SpawnSyncOptionsWithStringEncoding,
-) => SpawnSyncReturns<string> = untypedSpawnSyncWithOutputFile;
-const linkPolicyFile: (
-  source: string,
-  target: string,
-  transform: TsconfigTransform,
-) => LinkedConfig = untypedLinkPolicyFile;
-const readLayout: () => Layout & { readonly excludePattern?: string | undefined } =
-  untypedReadLayout;
-const layoutTransformFor: (
-  policyFileName: string,
-  layout: Layout,
-) => TsconfigTransform | undefined = untypedLayoutTransformFor;
 
 const projectRoot = path.resolve(import.meta.dirname, '../../../..');
 const dependencyCruiser = path.join(

@@ -4,7 +4,8 @@ import {
   memberName,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains, isIdentifierNamed } from '../../typed/node-views.mts';
+import { isIdentifierNamed } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { calleeNameOf, unwrapped } from '../../typed/syntax-views.mts';
 import { innermostRepeat, type Repeat } from '../support/loop-invariance.mts';
 import { collectionValuedTarget } from './collection-values.mts';

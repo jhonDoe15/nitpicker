@@ -1,6 +1,7 @@
 import type { Rule } from 'eslint';
 import { replayedByEngine } from '../../../eslint-plugin/replay/engine-replay.mts';
-import { ruleNamed, withHint, withoutFixes } from '../../typed/rule-views.mts';
+import { ruleNamed } from '../../typed/rule-views.mts';
+import { withHint, withoutFixes } from '../../rule-hints.mts';
 import { policyPlugin } from '../../registry/policy-plugins.mts';
 
 const cypress = policyPlugin('eslint-plugin-cypress');

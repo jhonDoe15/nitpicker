@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
-import { chainOf } from '../../rules/typed/node-views.mts';
 import { ts } from '../../rules/typed/typescript-views.mts';
-import { isConstantName, type ConstantValue } from './copied-constants-views.mts';
+import type { ConstantValue } from './copied-constants-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { isConstantName } from '../../../../../../shared/rules/copied-constants/copied-constants.mts';
 
 export type ConstantEntry = readonly [string, ConstantValue];
 type Modified = { readonly modifiers?: TypeScript.NodeArray<TypeScript.ModifierLike> | undefined };

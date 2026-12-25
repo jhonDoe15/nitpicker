@@ -4,7 +4,7 @@ import { awaited } from '../../effects/lazy-relations.mts';
 import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
 import type { Context } from '../../security/security-values.mts';
 import { ormSite } from '../../support/orm/sites.mts';
-import { contains } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 const ORMS = ['prisma', 'typeorm', 'kysely', 'knex', 'drizzle', 'sequelize', 'mikro'];

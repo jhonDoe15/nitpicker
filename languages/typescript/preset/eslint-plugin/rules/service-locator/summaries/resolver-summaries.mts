@@ -1,6 +1,5 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { chainOf, depthFirst } from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import type { ContainerApi } from '../container-apis.mts';
 import { directLookup } from '../lookup-sites.mts';
@@ -9,9 +8,10 @@ import {
   functionsOf,
   referenceName,
   referenceOf,
-  syntaxChildren,
   type ResolvedFunction,
 } from './function-shapes.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
+import { syntaxChildren } from '../../../../syntax/children.mts';
 import { isInRegistration, type RegistrationContext } from './registrations.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 

@@ -1,26 +1,17 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
-import { reachableModules as untypedReachableModules } from '../../../modules/module-resolution.mts';
-import {
-  moduleSourcesOf as untypedModuleSourcesOf,
-  statementSources as untypedStatementSources,
-} from '../../../modules/module-sources.mts';
+import { reachableModules } from '../../../modules/module-resolution.mts';
+import { moduleSourcesOf, statementSources } from '../../../modules/module-sources.mts';
 import { isBrowserEndToEndTest } from '../analysis/test-code-analysis.mts';
 import { moduleMocks } from '../runner-apis/module-mocks.mts';
 import { type RunnerApis, runnerApisOf } from '../runner-apis/runner-apis.mts';
 import { awaited } from '../effects/lazy-relations.mts';
 import { nameOf, type SourceCode } from '../typed/node-views.mts';
-import { readLayout } from '../typed/policy-views.mts';
+import { readLayout } from '../../../head-policy.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-
-type ReachStep =
-  | { readonly file: string; readonly truncated?: undefined }
-  | { readonly truncated: boolean; readonly file?: undefined };
-
-type ReachLimits = { readonly maxDepth: number; readonly maxFiles: number };
 
 type ScopeContext = Pick<
   Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
@@ -36,14 +27,6 @@ type TransparentWrapper =
   | TSESTree.TSTypeAssertion;
 
 type IdentifierDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
-
-const reachableModules: (
-  entries: string,
-  specifiersOf: (file: string) => readonly string[],
-  limits: ReachLimits,
-) => Iterable<ReachStep> = untypedReachableModules;
-const moduleSourcesOf: (file: string) => string[] = untypedModuleSourcesOf;
-const statementSources: (statement: TSESTree.Node) => string[] = untypedStatementSources;
 const createObject: <Prototype extends object>(
   prototype: Prototype,
   properties: PropertyDescriptorMap,

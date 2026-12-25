@@ -1,5 +1,5 @@
 import { fieldOf, messageOf, objectOf, textOf } from '../../../../../shared/values/readers.mts';
-import { isCount } from '../../project-tools/typed/shared-views.mts';
+import { isCount } from '../../../../../shared/config.mts';
 
 const DELAY = 'delay';
 const CONDITION = 'condition';

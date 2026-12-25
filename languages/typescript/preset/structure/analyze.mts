@@ -2,15 +2,12 @@ import type TypeScript from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parentOf, typescriptApi } from '../../adapters/typed/typescript-program.mts';
-import { projectFilesUnder } from './typed/rule-views.mts';
-import {
-  defaultResolvedLayout,
-  depthFirst,
-  isExcludedPath,
-  normalizePath,
-  parseDiagnosticsOf,
-  syntaxChildren,
-} from './typed/analysis-views.mts';
+import { parseDiagnosticsOf } from './typed/analysis-views.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
+import { isExcludedPath, normalizePath } from '../dependency-graph/cruise.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import type { StructureLayout } from './typed/structure-types.mts';
 import {
   curriedChain,

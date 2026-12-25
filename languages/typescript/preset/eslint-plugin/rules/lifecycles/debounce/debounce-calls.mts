@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 
 const NAMES = new Set<string | undefined>(['debounce', 'throttle']);
 const LIBRARIES =

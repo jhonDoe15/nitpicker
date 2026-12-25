@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { TestFileFacts, TestFileRequest } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
 import { hasDomEnvironment } from '../../test-environment/files/environments.mts';

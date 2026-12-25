@@ -7,14 +7,8 @@ import {
   type SourceContext,
 } from '../../rules/analysis/constant-resolution.mts';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
-import {
-  chainOf,
-  depthFirst,
-  functionBinding,
-  isNode,
-  nameOf,
-  objectChildren,
-} from '../../rules/typed/node-views.mts';
+import { functionBinding, isNode, nameOf } from '../../rules/typed/node-views.mts';
+import { chainOf, depthFirst, objectChildren } from '../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { enclosingFunction, testCallback } from '../test-calls.mts';
 import {

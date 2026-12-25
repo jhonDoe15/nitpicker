@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { RULE_IDS, reuseFinding } from '../typed/reuse-views.mts';
+import { RULE_IDS } from '../../../../../../shared/policy.mts';
+import { reuseFinding } from '../../../../../../shared/rules/reuse/reuse-finding.mts';
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import type { SvgFile, SvgSize } from '../typed/reuse-types.mts';
 

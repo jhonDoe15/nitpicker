@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isWallRead } from '../../wall-clock/no-wall-clock-elapsed.mts';
 
 type Context = Readonly<TSESLint.RuleContext<string, readonly unknown[]>>;

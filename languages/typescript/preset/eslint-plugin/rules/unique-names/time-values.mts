@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { resolveConstant, type SourceContext } from '../analysis/constant-resolution.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
-import { compositeOperands, foldTree, nameOf } from '../typed/node-views.mts';
+import { compositeOperands, nameOf } from '../typed/node-views.mts';
+import { foldTree } from '../../../../../../shared/traversal.mts';
 
 const PATH_JOINS = new Set(['join', 'resolve']);
 const WRAPPERS = new Set(['String', 'Number', 'BigInt']);

@@ -16,10 +16,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import nodeModule from 'node:module';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  PACKAGE_ROOT,
-  resolveTool as untypedResolveTool,
-} from '../../../core/tooling/tool-resolution.mts';
+import { PACKAGE_ROOT, resolveTool } from '../../../core/tooling/tool-resolution.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { typescriptApi } from '../adapters/typed/typescript-program.mts';
 import {
@@ -31,14 +28,9 @@ import {
   NITPICKER_LOADER_PACKAGES,
   redirectTypeScriptApi,
   supportsRedirect,
-  withRedirectPreload as untypedWithRedirectPreload,
+  withRedirectPreload,
 } from './api-redirect.mts';
 import { redirectToBundledTypeScriptApi, selectTypeScriptApi } from './api-selection.mts';
-
-const resolveTool: (name: string) => { readonly root: string; readonly version: string } =
-  untypedResolveTool;
-const withRedirectPreload: (nodeOptions: string | undefined, apiRoot: string) => string =
-  untypedWithRedirectPreload;
 
 const probe = vi.hoisted(() => {
   const state: { override: (() => string | undefined) | undefined } = { override: undefined };

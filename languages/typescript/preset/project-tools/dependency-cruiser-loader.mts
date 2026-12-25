@@ -2,17 +2,14 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPlainObject, listOf as untypedListOf } from '../../../../shared/config.mts';
+import { isPlainObject, listOf } from '../../../../shared/config.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { isRealPathInside } from '../../../../shared/conventions/read-inside.mts';
-import { withDependencyCruiserFiles as untypedWithDependencyCruiserFiles } from './config-values.mts';
+import { withDependencyCruiserFiles } from './config-values.mts';
 import { importToolFile, toolFunction } from './typed/tool-modules.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const FILE_PROTOCOL = 'file:';
-const listOf: (value: unknown) => unknown[] = untypedListOf;
-const withDependencyCruiserFiles: (config: unknown, root: string) => unknown =
-  untypedWithDependencyCruiserFiles;
 
 const TOOL = 'dependency-cruiser';
 const CONFIG_EXTENSIONS = ['', '.js', '.json', '.cjs', '.mjs', '.ts', '.cts', '.mts'];

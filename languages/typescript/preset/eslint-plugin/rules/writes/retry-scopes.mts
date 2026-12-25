@@ -4,7 +4,8 @@ import { importedBindings, type ImportedBinding } from '../security/imported-nam
 import { typeServices, type Context } from '../security/security-values.mts';
 import { estreeCallView } from '../support/io/call-views.mts';
 import { packageFromPath } from '../support/io/packages/packages.mts';
-import { constantInitializer, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { constantInitializer } from '../analysis/ancestry/ancestry.mts';
 
 export type RetryScope = {
   readonly label: string;

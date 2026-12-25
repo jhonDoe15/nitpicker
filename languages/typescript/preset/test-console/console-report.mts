@@ -1,14 +1,10 @@
 import { existsSync, mkdirSync, realpathSync, closeSync, openSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
-import { stripAnsi as untypedStripAnsi } from '../../../../shared/rules/console/ansi.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { stripAnsi } from '../../../../shared/rules/console/ansi.mts';
 import { writeJsonList } from '../../../../shared/report-output/json-list.mts';
 import { MAX_CONTENT_LENGTH } from '../../adapters/test-runners/v8-coverage/loaded-sources.cjs';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
-
-const stripAnsi: (text: string) => string = untypedStripAnsi;
 
 export const REPORT_VARIABLE = 'NITPICKER_TEST_CONSOLE_REPORT';
 
