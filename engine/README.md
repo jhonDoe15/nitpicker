@@ -1088,7 +1088,7 @@ rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 
 `nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
 [--roles <file>]` takes the
-arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
+arguments of `engine/parity/spring-arch/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
 (`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the module's JDK as `--jdk`) and write an empty
 report with an engine notice when the engine is off, cannot read that JDK, or fails; ArchRules on ArchUnit no longer

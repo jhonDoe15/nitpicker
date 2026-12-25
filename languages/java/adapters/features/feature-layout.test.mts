@@ -175,7 +175,7 @@ describe('Spring package-by-feature roles', () => {
 describe('Spring layer packages', () => {
   it('names the same layer packages as the ArchUnit spring-layout rule', () => {
     const layoutRule = readFileSync(
-      new URL('../../gradle/archunit/Layout.java', import.meta.url),
+      new URL('../../../../engine/parity/spring-arch/archunit/Layout.java', import.meta.url),
       'utf8',
     );
     const [, listed = ''] = /LAYER_PACKAGES =\s*Set\.of\(([^)]*)\)/u.exec(layoutRule) ?? [];
