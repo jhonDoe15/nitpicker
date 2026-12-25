@@ -219,7 +219,7 @@ no-service-locator	eslint/nitpicker/no-service-locator	Disallow service lookups 
 no-shadowed-spread-key	eslint/nitpicker/no-shadowed-spread-key	Disallow an explicit key and a spread of the same key where the wrong one wins.
 no-shared-stateful-regex	eslint/nitpicker/no-shared-stateful-regex	Disallow reusing a regex with the g or y flag across calls through test(), exec() or a sticky match().
 no-shared-temp-path-in-tests	eslint/nitpicker/no-shared-temp-path-in-tests	Report a test temp path that is the same for every test, or unique only per process.
-no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban initialised let state shared by the tests of a file.
+no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban state shared and changed by the tests of a file.
 no-shell-string-command	eslint/nitpicker/no-shell-string-command	Disallow running a shell command built from a string.
 no-shrinking-worklist-join	eslint/nitpicker/no-shrinking-worklist-join	Disallow a worklist pass that joins into a stored state while the transfer can take facts back.
 no-silent-catch	eslint/nitpicker/no-silent-catch	Require a catch clause to throw, return a failure result or answer with an error, not only log or discard the failure.
