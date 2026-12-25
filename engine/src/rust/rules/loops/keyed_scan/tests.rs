@@ -46,6 +46,9 @@ fn a_method_that_searches_its_own_list_for_every_element_is_reported() {
     let held = "pub struct App { users: std::sync::Arc<Users> }
 impl App { fn mails(&self, ids: &[u64]) { for id in ids { send(self.users.by_id(*id)); } } }";
     assert_eq!(found("scan-held", held), in_users(5));
+    let handed = "pub fn mails(users: &Users, all: &[u64]) {
+let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id)); any(&[1, 2]); any(all); }";
+    assert_eq!(found("scan-handed", handed), in_users(5));
 }
 
 #[test]
@@ -61,6 +64,11 @@ fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
         ("same", "pub fn mails(users: &Users, id: u64, all: &[u64]) { for _ in all { send(users.by_id(id)); } }"),
         ("maybe", "pub fn mail(users: &Users, id: Option<u64>) { id.map(|id| send(users.by_id(id))); }"),
         ("few", "pub fn mails(users: &Users) { for id in [1, 2] { send(users.by_id(id)); } }"),
+        (
+            "named",
+            "pub fn mails(users: &Users) { let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id));
+            any(&[1, 2]); any(&[3]); }",
+        ),
         ("array", "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }"),
         ("each", "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }"),
         ("fresh", "pub fn mails(ids: &[u64]) { for id in ids { let all: Users = load(id); send(all.by_id(*id)); } }"),

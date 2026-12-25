@@ -1,5 +1,6 @@
 //! `no-repeated-keyed-scan` (#2210): inside a loop over one collection, a scan of another collection that looks for
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
+mod few;
 mod searched;
 #[cfg(test)]
 mod tests;

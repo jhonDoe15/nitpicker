@@ -1,3 +1,4 @@
+use super::few::{few, given_few};
 use super::{Pass, SCANS, WALKS, fixed, keyed};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -31,14 +32,14 @@ const CHANGES: &[&str] = &[
 ];
 
 #[derive(PartialEq)]
-enum List {
+pub(super) enum List {
     Own(String),
     Given(usize),
 }
 
-struct Search {
-    function: String,
-    list: List,
+pub(super) struct Search {
+    pub(super) function: String,
+    pub(super) list: List,
     key: usize,
     name: String,
     line: usize,
@@ -172,7 +173,7 @@ fn changed(view: &View, pass: &Pass) -> Vec<String> {
 }
 
 fn walks_many(view: &View, pass: &Pass) -> bool {
-    let Some(around) = view.parent(pass.body).filter(|_| !pass.fixed) else { return false };
+    let Some(around) = view.parent(pass.body).filter(|_| !pass.fixed && !given_few(view, pass)) else { return false };
     if view.kind(around) == "for_expression" {
         return view.field(around, "value").is_some_and(|over| !shape::fixed(view, over));
     }
@@ -229,12 +230,6 @@ fn fits(search: &Search, call: &Call) -> bool {
         List::Given(at) => call.kept.contains(at),
     };
     list && call.varying.contains(&search.key)
-}
-
-fn few(index: &methods::Index, search: &Search) -> bool {
-    let List::Own(field) = &search.list else { return false };
-    let owner = search.function.rsplit_once("::").map_or("", |(owner, _)| owner);
-    index.field(owner, field).is_some_and(|kind| kind.trim_start_matches('&').starts_with('[') && kind.contains(';'))
 }
 
 fn message(search: &Search, call: &Call, from: &str) -> String {
