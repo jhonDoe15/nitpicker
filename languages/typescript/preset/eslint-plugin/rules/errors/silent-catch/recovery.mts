@@ -119,11 +119,12 @@ function asksSource(
     : !onlyReads(local);
 }
 
+type Answer = { readonly returned: boolean; readonly waited: boolean };
+
 function counts(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
-  returned: boolean,
-  waited: boolean,
+  { returned, waited }: Answer,
 ): boolean {
   const discarded = !returned && !waited && isGetter(call);
   return !discarded && (returned || ownCall(call)) && recoversByName(sourceCode, call);
@@ -140,7 +141,7 @@ export function recovers(
     return false;
   }
   const waited = unwrap(value).type === AST_NODE_TYPES.AwaitExpression;
-  return counts(sourceCode, call, returned, waited) && asksSource(sourceCode, call, waited);
+  return counts(sourceCode, call, { returned, waited }) && asksSource(sourceCode, call, waited);
 }
 
 function closesAnother(call: TSESTree.CallExpression, name: string): boolean {
