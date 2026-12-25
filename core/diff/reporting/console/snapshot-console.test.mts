@@ -53,12 +53,7 @@ describe.each(Object.entries(PRESETS))('the --all console for a %s snapshot', (_
     const lines = consoleOf(input).split('\n');
 
     expect(lines.length).toBeLessThan(60);
-    expect(lines.filter((line) => line.startsWith('Design notes'))).toEqual([
-      `Design notes for review (not failing): ${String(NOTE_COUNT)} in the snapshot`,
-    ]);
-    expect(lines.filter((line) => line.startsWith('  … '))).toEqual([
-      `  … ${String(NOTE_COUNT - 10)} more; see reports/quality/snapshot/report.txt`,
-    ]);
+    expect(lines.filter((line) => line.startsWith('Design notes'))).toEqual([]);
     expect(lines.filter((line) => line.startsWith('✖ '))).toEqual([
       `✖ ${String(FINDING_COUNT)} enforceable findings`,
       '✖ 8 tool errors (1 distinct)',

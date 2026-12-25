@@ -1,6 +1,7 @@
-import { escapeRegExp } from '../../../typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { blanked } from '../../source-facts/java-model.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+
 export type Scopes = { initializers(name: string): string[] | undefined };
 type Blocks = {
   readonly depths: Int32Array;

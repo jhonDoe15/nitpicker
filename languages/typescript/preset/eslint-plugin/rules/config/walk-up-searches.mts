@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  chainOf,
-  depthFirst,
-  functionBinding,
-  nameOf,
-  nodeChildren,
-} from '../typed/node-views.mts';
+import { functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction, type FunctionNode } from '../typed/syntax-views.mts';
 
 const WALKING_CALLEE =

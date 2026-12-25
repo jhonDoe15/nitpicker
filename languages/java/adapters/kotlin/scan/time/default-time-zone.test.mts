@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { defaultTimeZones as untypedDefaultTimeZones } from './default-time-zone.mts';
-
-const defaultTimeZones: Check<Ruled> = untypedDefaultTimeZones;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { defaultTimeZones } from './default-time-zone.mts';
 
 function found(lines: string[]) {
   const source = `class Clocks {\n${lines.map((line: string) => `    ${line}`).join('\n')}\n}\n`;

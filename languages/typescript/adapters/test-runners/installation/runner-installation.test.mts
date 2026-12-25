@@ -28,7 +28,7 @@ describe('whether a test runner is installed for the project', () => {
 
     expect(runnerInstallation(runner, root)).toEqual({
       installed: false,
-      reason: `Required tool ${runner} is not installed from ${root}. Install ${runner} ${install} ${String(linkSentence('missingPeer'))}`,
+      reason: `Required tool ${runner} is not installed from ${root}. Install ${runner} ${install} ${linkSentence('missingPeer')}`,
     });
   });
 

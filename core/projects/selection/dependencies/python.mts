@@ -1,8 +1,6 @@
-import { readPyproject as untypedReadPyproject } from '../../../configuration/project-checks/uv-workspace.mts';
+import { readPyproject } from '../../../configuration/project-checks/uv-workspace.mts';
 import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
 import type { DependencyUnit } from '../../project-types.mts';
-
-const readPyproject: (directory: string) => unknown = untypedReadPyproject;
 
 type Pyproject = Record<string, unknown>;
 

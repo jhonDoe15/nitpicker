@@ -5,9 +5,9 @@ import {
   klass,
   parameter,
   property,
-  springViews,
   type Loose,
-} from '../../test-support/spring-test-facts.mts';
+} from '../../../test-support/loose-facts.mts';
+import { springViews } from '../../test-support/spring-test-facts.mts';
 
 const LAMBDA = 'lambda';
 const PARTITION = 'partition';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { readKotlinClassLimitFindings } from './kotlin-class-limits.mts';
 
 type TypeEntry = {
@@ -16,8 +16,6 @@ type ClassMetrics = {
   files: { file: string; package?: string; classes: never[]; imports?: string[] }[];
   types?: TypeEntry[];
 };
-
-const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
 
 const file = 'src/main/kotlin/demo/Shapes.kt';
 const type = (name: string, values: Partial<TypeEntry> = {}): TypeEntry => ({

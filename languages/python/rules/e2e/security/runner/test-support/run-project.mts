@@ -11,9 +11,8 @@ import {
   readTestFiles,
 } from '../../../../../adapters/analysis/python-ast-rules.mts';
 import { ruffFindings } from '../../../../../adapters/python-reports.mts';
-import { RUFF_REPORT, lint } from '../../../../../adapters/python-tools.mts';
+import { RUFF_REPORT, lint, createToolContext } from '../../../../../adapters/python-tools.mts';
 import type { IngestedFinding } from '../../../../../ingest/typed/ingest-types.mts';
-import { createToolContext } from '../../../../../adapters/test-support/typed/tool-context.mts';
 import { PROBE_TIMEOUT_MS } from '../../../../../../../shared/processes/deadlines.mts';
 
 const RULES_DIR = path.resolve(import.meta.dirname, '../../../..');
@@ -29,7 +28,6 @@ type Sidecar = { readonly allowed: readonly unknown[]; readonly supportFiles: re
 type Interpreter = { readonly command: string; readonly files: Record<string, string> };
 const parseRules: (text: string) => RuleRow[] = JSON.parse;
 const parseSidecar: (text: string) => Sidecar = JSON.parse;
-const testFilesOf: (root: string) => string[] = readTestFiles;
 const parseJson: (text: string) => unknown = JSON.parse;
 
 function writeFiles(root: string, files: Record<string, string>) {
@@ -78,7 +76,7 @@ function analyse(
   const found = ruffFindings(parseJson(readText(reportRoot, RUFF_REPORT)), {
     roots: [projectRoot],
     projectRoot,
-    testFiles: testFilesOf(reportRoot),
+    testFiles: readTestFiles(reportRoot),
     ...readAllowances(reportRoot),
   });
   return { rules, sidecar, ruff: found };

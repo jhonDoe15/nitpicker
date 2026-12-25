@@ -7,8 +7,8 @@ import {
   commitBranch as commitProjectBranch,
   git,
   runJavaDiff,
-  summarize,
 } from '../__tests__/kotlin-e2e-project.mts';
+import { summarize } from '../../../../../shared/test-support/findings-by-rule.mts';
 import type { DiffResult, FileMap, KotlinPolicy } from '../__tests__/kotlin-e2e-project.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import {

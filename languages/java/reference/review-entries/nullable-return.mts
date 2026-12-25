@@ -2,8 +2,8 @@ import {
   NULLABLE_RETURN_RULE,
   NULLABLE_RETURN_EXCEPTION_RULE,
 } from '../../catalog/rules/review-rule-names.mts';
-import { ruleEntry } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
+import { ruleEntry } from '../../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../../shared/reference/typed/entry-types.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
 import { NULLABLE_RETURN_ALLOWED } from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
 

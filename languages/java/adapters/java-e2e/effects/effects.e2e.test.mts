@@ -7,8 +7,9 @@ import {
   JAVA_EFFECTS,
   JAVA_EFFECTS_FIXTURE,
   JAVA_LOOP_LINES,
+  effectsSummary,
+  loopLines,
 } from '../../effects/test-support/effects-projects.mts';
-import { effectsSummary, loopLines } from '../test-support/views/effects-views.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';

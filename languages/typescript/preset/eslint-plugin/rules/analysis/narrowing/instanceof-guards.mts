@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  blockTail,
-  constantInitializer,
-  isNode,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { blockTail, isNode, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, constantInitializer } from '../ancestry/ancestry.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 
 type Guard = { readonly sourceCode: SourceCode; readonly name: string };

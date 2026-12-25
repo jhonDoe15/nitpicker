@@ -1,4 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { appendAll } from '../../../../../shared/lists/items.mjs';
 import type { DepthChanges } from '../review-types.mts';
 
@@ -8,8 +8,6 @@ type SwitchEntry = {
   readonly start: number;
   readonly end: number;
 };
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const SWITCH_LABEL = /\b(?:case\b([^:-]*)|default\s*)(?:->|:)/gu;
 const DEFAULT_LABEL = /\bdefault\b/u;

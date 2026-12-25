@@ -4,7 +4,9 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction } from '../typed/syntax-views.mts';
 import { runsResolvingTool } from './resolving-tools.mts';
 import { inTemp, nameOfCall, propertyNamed, scopeOf } from './temp-paths.mts';

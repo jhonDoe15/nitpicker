@@ -16,26 +16,13 @@ import {
   addTemporaryWorktree,
   isSparseWorktree,
   TEMPORARY_WORKTREE_PREFIX,
-  withNamedTemporaryWorktree as withNamedWorktreeJs,
+  withNamedTemporaryWorktree,
   withNamedTemporaryWorktreeAsync,
-  withTemporaryWorktree as withWorktreeJs,
+  withTemporaryWorktree,
 } from './worktree.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
-import { runGit as runGitJs } from './command.mts';
+import { runGit } from './command.mts';
 
-type Warn = (message: string) => unknown;
-
-const withTemporaryWorktree: <Result>(
-  repositoryRoot: string,
-  options: { readonly commitSha: string; readonly warn: Warn },
-  operation: (root: string) => Result,
-) => Result = withWorktreeJs;
-const withNamedTemporaryWorktree: <Result>(
-  repositoryRoot: string,
-  options: { readonly commitSha: string; readonly directoryName: string; readonly warn: Warn },
-  operation: (root: string) => Result,
-) => Result = withNamedWorktreeJs;
-const runGit: (repositoryRoot: string, args: readonly string[]) => string = runGitJs;
 type FsRemoval = { readonly rmSync: typeof rmSync; readonly writeFileSync: typeof writeFileSync };
 
 vi.mock('node:fs', async (importOriginal) => {

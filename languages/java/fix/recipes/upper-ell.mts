@@ -1,8 +1,7 @@
-import { lineAt as untypedLineAt } from '../../../../shared/conventions/lines.mts';
+import { lineAt } from '../../../../shared/conventions/lines.mts';
 import type { FixRecipe } from '../../../../core/fix/typed/fix-types.mts';
 
 const JAVA_FILE = /\.java$/u;
-const lineAt: (text: string, index: number) => number = untypedLineAt;
 const NAME_CHARACTER = String.raw`\p{L}\p{N}\p{M}\p{Pc}\p{Sc}`;
 const TOKENS = new RegExp(
   [

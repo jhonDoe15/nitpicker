@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
-import { readDependencyFindings as untypedRead, scanDependencies } from './dependency-findings.mts';
+import {
+  readDependencyFindings as readFindings,
+  scanDependencies,
+} from './dependency-findings.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
@@ -19,12 +22,6 @@ type DependencyRequest = {
   readonly projectRoot: string;
   readonly snapshot?: string;
 };
-
-const readFindings: (request: {
-  reportRoot: string;
-  projectRoot: string;
-  snapshot: string | undefined;
-}) => IngestedFinding[] = untypedRead;
 
 function readDependencyFindings({
   reportRoot,

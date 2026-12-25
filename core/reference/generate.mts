@@ -1,21 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as prettier from 'prettier';
 import { encodePage, REFERENCE_DATA_DIRECTORY } from '../../shared/reference/store.mts';
-import { containedPath as untypedContainedPath } from '../../shared/paths/contained-path.mts';
+import { containedPath } from '../../shared/paths/contained-path.mts';
 import { PAGES } from '../../shared/reference/pages.mts';
 import { buildReference } from './build.mts';
 import { renderReference } from './render.mts';
 import type { FixSources, ReferenceEntry } from './build.mts';
 import { REFERENCE_SOURCES } from '../languages/reference-sources.mts';
 
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (relative: string) => string },
-) => string = untypedContainedPath;
-const pageData: (entries: readonly ReferenceEntry[]) => unknown = encodePage;
-const dataDirectory: string = REFERENCE_DATA_DIRECTORY;
-const pageIds: readonly { readonly id: string }[] = PAGES;
 const parseJson: (text: string) => unknown = JSON.parse;
 
 const { ruff } = REFERENCE_SOURCES.python;
@@ -50,9 +42,9 @@ export async function formattedText(
 }
 
 function dataFiles(entries: readonly ReferenceEntry[]): [string, string][] {
-  return pageIds.map(({ id }) => [
-    `${dataDirectory}/${id}.json`,
-    JSON.stringify(pageData(entries.filter(({ page }) => page === id))),
+  return PAGES.map(({ id }) => [
+    `${REFERENCE_DATA_DIRECTORY}/${id}.json`,
+    JSON.stringify(encodePage(entries.filter(({ page }) => page === id))),
   ]);
 }
 

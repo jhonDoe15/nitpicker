@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../../shared/conventions/tool-precedence.mts';
 import { mavenTextsOf } from '../../../../builds/narrowing/maven-sources.mts';
 import {
   declarationText,
@@ -47,7 +47,6 @@ import {
 import { splitAtFirst } from '../../../../../../shared/values/text/cut.mts';
 
 const DROPPED = 'dropped';
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 function unescaped(text: string): string {
   return text.replaceAll(/\\(.)/gu, '$1');

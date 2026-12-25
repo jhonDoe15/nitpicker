@@ -1,7 +1,7 @@
 import { textOf } from '../../../../../../../shared/values/readers.mts';
 import { UNBOUNDED_COLLECTION_PROPERTY } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { statementBefore } from '../../collectors/null-map-values.mts';
-import { escapeRegExp } from '../../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { type ClassScope, scopesOf } from '../scopes/class-scopes.mts';
 import type { Member } from '../scopes/kotlin-scopes.mts';
 import type { Located, Ruled, Scanned } from '../../typed/scan-shapes.mts';

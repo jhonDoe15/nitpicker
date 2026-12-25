@@ -1,6 +1,7 @@
 //! Checks on method references: ones that only repeat a functional interface value, and ones that are ambiguous.
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
+use crate::java::types::model::mentions;
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children};
@@ -189,15 +190,6 @@ fn captured_variables(context: &Context, declared: Node, declaring: &str) -> Opt
     }
     let captured = info.type_parameters.iter().zip(&arguments).filter(|(_, argument)| argument.kind() == "wildcard");
     Some(captured.map(|((name, _), _)| name.clone()).collect())
-}
-
-fn mentions(kind: &Type, name: &str) -> bool {
-    match kind {
-        Type::Variable(own) => own == name,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, name)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
-        _ => false,
-    }
 }
 
 /// The declared type of the variable `object` names, when it is declared in this file with a wildcard type argument.

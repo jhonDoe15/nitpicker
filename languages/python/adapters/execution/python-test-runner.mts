@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import type { PytestProbe } from './typed/project-types.mts';
 import type { SpawnResult } from './typed/process-types.mts';
-import { environmentError } from './python-environment.mts';
+import { environmentError } from './environments/environment-error.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { probe, probeVersion, VERSION_PATTERN } from './processes/python-process.mts';

@@ -1,13 +1,11 @@
-import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
-import { sameJson as untypedSameJson } from '../../../shared/config.mts';
 import {
-  DEFAULT_CRAP_SCORE_LIMIT as UNTYPED_DEFAULT_CRAP_SCORE_LIMIT,
-  FILE_LIMIT_DEFAULTS as UNTYPED_FILE_LIMIT_DEFAULTS,
-  TEST_TIME_DEFAULTS as UNTYPED_TEST_TIME_DEFAULTS,
+  DEFAULT_CRAP_SCORE_LIMIT,
+  FILE_LIMIT_DEFAULTS,
+  TEST_TIME_DEFAULTS,
 } from '../../../shared/policy.mts';
 import {
-  CLASS_LIMIT_DEFAULTS as UNTYPED_CLASS_LIMIT_DEFAULTS,
-  FOLDER_DEPTH_DEFAULTS as UNTYPED_FOLDER_DEPTH_DEFAULTS,
+  CLASS_LIMIT_DEFAULTS,
+  FOLDER_DEPTH_DEFAULTS,
 } from '../../../shared/project-rules/size-rules.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
@@ -43,11 +41,9 @@ export const sourceRoots = defaultResolvedLayout.sourceRoots;
 export const testRoots = defaultResolvedLayout.testRoots;
 export const executedTestRoots = defaultResolvedLayout.executedTestRoots;
 export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtInExcludedGlobs;
-export const canonicalRule: (rule: string) => string = untypedCanonicalRule;
-export const sameJson: (left: unknown, right: unknown) => boolean = untypedSameJson;
 
 const DEFAULT_LANGUAGE = 'typescript';
-const DEPTH_LANGUAGES: Readonly<Record<string, keyof typeof UNTYPED_FOLDER_DEPTH_DEFAULTS>> = {
+const DEPTH_LANGUAGES: Readonly<Record<string, keyof typeof FOLDER_DEPTH_DEFAULTS>> = {
   typescript: DEFAULT_LANGUAGE,
   javascript: DEFAULT_LANGUAGE,
   java: 'java',
@@ -60,11 +56,11 @@ export function thresholdDefaults(
   preset: string = DEFAULT_LANGUAGE,
 ): Readonly<Record<string, number>> {
   return {
-    crapLimit: UNTYPED_DEFAULT_CRAP_SCORE_LIMIT,
-    ...UNTYPED_FILE_LIMIT_DEFAULTS,
-    ...UNTYPED_TEST_TIME_DEFAULTS,
-    ...UNTYPED_CLASS_LIMIT_DEFAULTS,
-    folderDepth: UNTYPED_FOLDER_DEPTH_DEFAULTS[DEPTH_LANGUAGES[preset] ?? DEFAULT_LANGUAGE],
+    crapLimit: DEFAULT_CRAP_SCORE_LIMIT,
+    ...FILE_LIMIT_DEFAULTS,
+    ...TEST_TIME_DEFAULTS,
+    ...CLASS_LIMIT_DEFAULTS,
+    folderDepth: FOLDER_DEPTH_DEFAULTS[DEPTH_LANGUAGES[preset] ?? DEFAULT_LANGUAGE],
   };
 }
 

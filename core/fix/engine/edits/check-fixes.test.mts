@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
-import { checkFix, fixOrder } from './check-fixes.mts';
-import { acceptFixes, createSnapshot } from '../../test-support/engine-views.mts';
+import { checkFix, fixOrder, acceptFixes } from './check-fixes.mts';
+import { createSnapshot } from './snapshot.mts';
 
 const { temporaryRoot } = useGitFixtures();
 

@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { type UnusedMethod, engineUnusedMethods } from './typed/contract-engine.mts';
-import { depthFirst, syntaxChildren } from './typed/syntax-views.mts';
+import { depthFirst } from './typed/syntax-views.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { accessedSymbol, type SymbolLookup } from './contract-usage/accessed-symbol.mts';
 import { withoutPackageApi } from './contract-usage/package-entries.mts';
 import { parsedConfig } from './contract-usage/parsed-config.mts';

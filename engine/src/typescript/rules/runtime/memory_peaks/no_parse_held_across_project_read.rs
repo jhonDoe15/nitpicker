@@ -3,6 +3,7 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, variable_references};
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Reference;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
@@ -11,10 +12,6 @@ const RULE: &str = "no-parse-held-across-project-read";
 const MESSAGE: &str = "This per-file parse is still reachable while the same file list is read or parsed again below, and the second read does not use it, so the two peaks add up. Move the parse and the facts taken from it into their own function and run the second read after it returns.";
 const READ_PREFIXES: [&str; 6] = ["parse", "read", "load", "scan", "exec", "spawn"];
 const MAPPERS: [&str; 2] = ["map", "flatMap"];
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
 
 fn is_read_name(name: &str) -> bool {
     READ_PREFIXES.iter().any(|prefix| {

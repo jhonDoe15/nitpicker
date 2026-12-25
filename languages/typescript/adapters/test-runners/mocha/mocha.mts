@@ -23,10 +23,10 @@ import path from 'node:path';
 import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 
 const REQUIRE_OPTION = '--require';
-
-const sourcePath: (file: string) => string = checkoutModulePath;
-export const RESTORE_SINON_PLUGIN = sourcePath(path.join(import.meta.dirname, 'restore-sinon.mjs'));
-const UNIQUE_FILES = sourcePath(path.join(import.meta.dirname, 'mocha-files.config.mjs'));
+export const RESTORE_SINON_PLUGIN = checkoutModulePath(
+  path.join(import.meta.dirname, 'restore-sinon.mjs'),
+);
+const UNIQUE_FILES = checkoutModulePath(path.join(import.meta.dirname, 'mocha-files.config.mjs'));
 
 function mochaReport({
   options,

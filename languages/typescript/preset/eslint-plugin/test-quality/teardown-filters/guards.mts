@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains } from '../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../rules/analysis/ancestry/ancestry.mts';
 import { bulkWrite } from './bulk-writes.mts';
 
 function mentions(variable: TSESLint.Scope.Variable, node: TSESTree.Node): boolean {

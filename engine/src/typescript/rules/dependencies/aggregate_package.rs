@@ -2,6 +2,7 @@
 //! ships as its own package.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::BTreeSet;
@@ -18,10 +19,6 @@ fn replacement(package: &str, member: &str) -> Option<&'static str> {
         ("typescript-eslint", "plugin") => Some("@typescript-eslint/eslint-plugin"),
         _ => None,
     }
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn is_require(scopes: &Scopes, callee: Node) -> bool {

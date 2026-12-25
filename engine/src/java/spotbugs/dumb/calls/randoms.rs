@@ -11,11 +11,12 @@
 //! - RV_01_TO_INT: `(int)`, `(short)`, `(byte)` or `(char)` of `nextDouble()` or `nextFloat()` of
 //!   `java.util.Random` or `Math.random()`, directly or through a local holding only those; priority 1.
 //! Each is on the line of the call's `(`, or the line in effect at the remainder or cast.
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;
 use super::super::found::{Found, Findings};
 use super::super::numbers::values::{folded, held, operator, primitive, stores, text_constant};
-use crate::engine::source::{ancestor, named_children, parent, walk};
+use crate::engine::source::{ancestor, parent, walk};
 use crate::java::spotbugs::taint::lines::after;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
@@ -32,10 +33,6 @@ pub const PATTERNS: &[&str] = &[ABS_HASH, ABS_RANDOM, REM_HASH, REM_RANDOM, NEXT
 
 const RANDOM: &str = "java.util.Random";
 const LISTS: &[&str] = &["java.util.List", "java.util.ArrayList", "java.util.LinkedList"];
-
-pub fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
 
 pub fn call_line(context: &Context, node: Node) -> usize {
     node.child_by_field_name("arguments").map_or_else(|| context.line(node), |arguments| context.line(arguments))

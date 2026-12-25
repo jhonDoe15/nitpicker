@@ -1,8 +1,8 @@
 import ast
 
-from checks.common import finding, last_name
+from checks.common import finding, last_name, string_value
 from messages.exceptions import is_plain_exception_call
-from messages.placeholders import brace_fields, literal_text, printf_fields
+from messages.placeholders import brace_fields, printf_fields
 
 RULE = "exception-format-arguments"
 GUARDED = True
@@ -29,7 +29,7 @@ def check(context):
     for node in ast.walk(context.tree):
         if not isinstance(node, ast.Call) or len(node.args) < 2:
             continue
-        text = literal_text(node.args[0])
+        text = string_value(node.args[0])
         if text is None or any(isinstance(arg, ast.Starred) for arg in node.args):
             continue
         if last_name(node.func) in DETAILED and isinstance(node.args[1], ast.Tuple):

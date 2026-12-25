@@ -15,7 +15,6 @@ import type {
 } from './mocha-types.mts';
 import { loadMochaClass } from '../../../adapters/test-runners/mocha/mocha-class.mts';
 
-const loadMochaClassTyped: (script: string) => Promise<MochaClass> = loadMochaClass;
 const recordConsoleTyped: (
   linesPath: string,
   locate: () => Place,
@@ -165,7 +164,7 @@ export async function captureMocha({
     return { capturing: false };
   }
   try {
-    recordConsoleTyped(linesPath, trackMocha(await loadMochaClassTyped(script)), { target });
+    recordConsoleTyped(linesPath, trackMocha(await loadMochaClass(script)), { target });
     return { capturing: true };
   } catch (error) {
     return { unavailable: error };

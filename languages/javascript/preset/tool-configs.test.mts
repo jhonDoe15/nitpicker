@@ -4,8 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldsOf, listOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
 import { rootsRemovedAfterAll } from '../../typescript/adapters/test-support/temporary-roots.mts';
-import { resolveLayout as untypedResolveLayout } from '../../typescript/preset/layout.mts';
-import { layoutTransformFor as untypedLayoutTransformFor } from '../../typescript/preset/tool-configs.mts';
+import { resolveLayout } from '../../typescript/preset/layout.mts';
+import { layoutTransformFor } from '../../typescript/preset/tool-configs.mts';
 import {
   jscpdConfigOf,
   knipConfigOf,
@@ -13,17 +13,14 @@ import {
 } from '../../typescript/preset/typed/tool-config/tool-config-guards.mts';
 import type { ToolLayout } from '../../typescript/preset/typed/tool-config/tool-config-types.mts';
 import {
-  jsonTransform as untypedJsonTransform,
+  jsonTransform,
   layoutJscpdConfig as untypedLayoutJscpdConfig,
   layoutKnipConfig as untypedLayoutKnipConfig,
   layoutTsconfig as untypedLayoutTsconfig,
 } from '../../typescript/preset/project-configs/typescript/layout-rewrites.mts';
 
-type Layout = ReturnType<typeof untypedResolveLayout>;
+type Layout = ReturnType<typeof resolveLayout>;
 type Json = Readonly<Record<string, unknown>>;
-
-const resolveLayout: (config?: object, roots?: string[], options?: { javascript: true }) => Layout =
-  untypedResolveLayout;
 function layoutTsconfig(base: unknown, layout: ToolLayout): Json {
   return untypedLayoutTsconfig(tsconfigOf(base), layout);
 }
@@ -33,8 +30,6 @@ function layoutKnipConfig(base: unknown, layout: ToolLayout): Json {
 function layoutJscpdConfig(base: unknown, layout: ToolLayout): Json {
   return untypedLayoutJscpdConfig(jscpdConfigOf(base), layout);
 }
-const jsonTransform = untypedJsonTransform;
-const layoutTransformFor = untypedLayoutTransformFor;
 
 const defaults = path.join(import.meta.dirname, '../../typescript/preset/defaults');
 const javascriptLayout = resolveLayout({}, [], { javascript: true });

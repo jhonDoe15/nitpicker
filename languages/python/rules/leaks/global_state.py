@@ -1,6 +1,13 @@
 import ast
 
-from checks.common import call_name, dotted_name, finding, last_name
+from checks.common import (
+    call_name,
+    dotted_name,
+    finding,
+    functions_of,
+    has_imported_root,
+    last_name,
+)
 
 RULE = "global-state-leak-in-test"
 ENVIRON = "os.environ"
@@ -60,13 +67,6 @@ def runtime_change(node, aliases):
     return LOCALE if name == LOCALE and sets else None
 
 
-def imported_root(node, aliases):
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    names, modules = aliases[:2]
-    return isinstance(node, ast.Name) and (node.id in names or node.id in modules)
-
-
 def project_owner(owner, project):
     return project.module_path(owner) is not None or project.locate(owner) is not None
 
@@ -76,7 +76,7 @@ def module_change(node, context):
         return None
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     for target in targets:
-        if not isinstance(target, ast.Attribute) or not imported_root(
+        if not isinstance(target, ast.Attribute) or not has_imported_root(
             target.value, context.aliases
         ):
             continue
@@ -114,14 +114,6 @@ def restores(nodes, family, context, skip):
 
 def walked(statements):
     return [node for statement in statements for node in ast.walk(statement)]
-
-
-def functions_of(tree):
-    return [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    ]
 
 
 def is_test_module(tree):

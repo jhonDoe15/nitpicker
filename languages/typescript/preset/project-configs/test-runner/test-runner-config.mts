@@ -1,6 +1,9 @@
 import path from 'node:path';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { missingProjectConfig, precedenceLayers } from '../../project-tools/typed/shared-views.mts';
+import {
+  missingProjectConfig,
+  precedenceLayers,
+} from '../../../../../shared/conventions/tool-precedence.mts';
 import type { ToolPolicy, ToolSettings } from '../../project-tools/typed/tool-types.mts';
 import type { RetryContext, RetryRead } from '../project-config-types.mts';
 import { projectConfigFile } from '../../test-environment/files/config-files.mts';

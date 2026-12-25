@@ -1,6 +1,6 @@
 //! Calls that javac calls unchecked: of a member of a raw type, whose parameter types are not their own erasure, and
 //! of a method that takes a value of a raw type where its parameter has type arguments.
-use super::super::super::shown::{class_shown, method_shown};
+use super::super::super::shown::{annotated_parameters, class_shown, method_shown};
 use super::super::varargs::arguments;
 use super::super::{UNCHECKED, Unchecked, reifiable};
 use super::{Use, raw_conversion};
@@ -27,6 +27,9 @@ pub fn raw_call(unchecked: &Unchecked, node: Node, call: &Call) -> Option<&'stat
     }
     let index = unchecked.lint.index;
     let method = Method { type_parameters: own_parameters(unchecked, node, call), ..call.method.clone() };
+    if annotated_parameters(index, &call.declaring, &call.method) {
+        return Some("a member of a raw type whose parameter types javac prints with their annotations");
+    }
     let Some(member) = method_shown(index, &call.declaring, &method, &[]) else { return Some("a member of a raw type whose signature the engine does not know") };
     let line = super::super::casts::line_at(node);
     unchecked.lint.report(line, UNCHECKED, format!("unchecked call to {member} as a member of the raw type {}", class_shown(index, &call.declaring)));

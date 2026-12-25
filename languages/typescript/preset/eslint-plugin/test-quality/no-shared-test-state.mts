@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callbackOwner, enclosingFunction, isSuiteCall } from './test-calls.mts';
-import { depthFirst, isNode, objectChildren } from '../rules/typed/node-views.mts';
+import { isNode } from '../rules/typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../shared/traversal.mts';
 import { sharedConstants } from './shared-state/collections.mts';
 
 const RESET_HOOKS = new Set(['beforeEach', 'afterEach']);

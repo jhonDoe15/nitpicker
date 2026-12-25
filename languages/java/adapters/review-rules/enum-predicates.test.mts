@@ -6,12 +6,9 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import { readEnums as untypedReadEnums, withProjectEnumPredicates } from './enum-predicates.mts';
+import { readEnums, withProjectEnumPredicates } from './enum-predicates.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
-import { byText as untypedByText } from '../../../../shared/text-order/by-text.mts';
-
-const readEnums: (projectRoot: string) => ReadonlyMap<string, unknown> = untypedReadEnums;
-const byText: (left: string, right: string) => number = untypedByText;
+import { byText } from '../../../../shared/text-order/by-text.mts';
 
 const { gitCheckout } = useGitCheckouts();
 const { temporaryRoot } = useGitFixtures();

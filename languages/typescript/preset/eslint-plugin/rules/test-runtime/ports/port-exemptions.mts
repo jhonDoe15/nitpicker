@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall } from '../../analysis/test-code-analysis.mts';
-import { ancestorsOf, contains, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import type { SourceContext } from '../../analysis/constant-resolution.mts';
 import { forEachNode } from '../../analysis/node/wrapper-calls.mts';
 

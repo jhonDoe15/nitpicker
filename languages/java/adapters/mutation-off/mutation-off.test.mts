@@ -8,14 +8,9 @@ import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
 import { readOptions } from '../options/java-read-options.mts';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
 import { comparisonMutationPlan } from '../../builds/change-scope/mutation-plan.mts';
-import { withoutPitTools as untypedWithoutPitTools } from '../../maven/quick/maven-quick.mts';
+import { withoutPitTools } from '../../maven/quick/maven-quick.mts';
 import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
 import { JAVA_CONFIGURATION } from '../java-policy.mts';
-
-const withoutPitTools: (
-  tools: Record<string, unknown[]>,
-  options: { readonly mutationOff: boolean },
-) => Record<string, unknown[]> = untypedWithoutPitTools;
 
 const HYGIENE = { name: 'hygiene' };
 const roots: string[] = [];

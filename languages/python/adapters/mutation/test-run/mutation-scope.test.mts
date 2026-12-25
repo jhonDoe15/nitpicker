@@ -2,18 +2,15 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubCallsLog } from '../../test-support/runs/calls-log.mts';
 import { installFakeToolchain } from '../../test-support/fake-toolchain.mts';
-import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import { parseCall } from '../../test-support/typed/json-views.mts';
-import { createToolContext, type ToolContext } from '../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../python-tools.mts';
 import { listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { failedOnProjectTests, pythonVersionSkip } from './mutation-scope.mts';
-import { mutationFindings as untypedFindings } from '../python-mutation.mts';
+import { mutationFindings } from '../python-mutation.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot: scratchRoot } = useGitFixtures();
-
-const mutationFindings: (context: ToolContext) => IngestedFinding[] = untypedFindings;
 
 afterEach(() => {
   vi.unstubAllEnvs();

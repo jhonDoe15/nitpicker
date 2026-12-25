@@ -12,8 +12,6 @@ type Profile = {
   readonly analyzerNames?: readonly string[];
 };
 
-const summaryOf: (skipped: readonly string[]) => unknown = quickSummary;
-
 const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'test-console'];
 
 const JVM_SKIPPED_TOOLS = ['tests', 'jacoco', 'crap', 'pit', 'test-runtime'];
@@ -150,6 +148,6 @@ export function applyRunProfile(
   const skipped = skippedChecks(selectedAnalyzers(analyzers, analyzerNames));
   return {
     analyzers: analyzers.filter((analyzer) => !isSkipped(analyzer)).map(quickAnalyzer),
-    quick: summaryOf([...new Set(skipped)]),
+    quick: quickSummary([...new Set(skipped)]),
   };
 }

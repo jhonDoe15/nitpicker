@@ -6,10 +6,11 @@
 //! - DMI_CALLING_NEXT_FROM_HASNEXT: an instance `hasNext()` returning `boolean` that calls `next()` on `this`, where
 //!   that `next()` returns `Object` after erasure (not a covariant `String next()`); priority 2, once per method,
 //!   placed on the class's `next()`.
+use crate::java::helpers::arguments;
 use super::super::super::idioms::Compiled;
 use super::super::super::{Context, names, place};
 use super::super::found::{Found, Findings};
-use super::randoms::{arguments, call_line};
+use super::randoms::call_line;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 

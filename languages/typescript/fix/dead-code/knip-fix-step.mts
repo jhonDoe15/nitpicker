@@ -8,7 +8,7 @@ import {
   PACKAGE_ROOT,
   resolveTool as untypedResolveTool,
 } from '../../../../core/tooling/tool-resolution.mts';
-import { realTemporaryDirectory as untypedRealTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
+import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
 import type {
   FixEdit,
   FixFile,
@@ -21,25 +21,24 @@ import { loadedPackages } from '../../adapters/quality-areas/knip/entries/loaded
 import type { LoadingLayout } from '../../adapters/quality-areas/knip/entries/loaded/project-code.mts';
 import { spawnedEntryFiles } from '../../adapters/dependency-graph/spawned-entries.mts';
 import { KNIP_TOOL } from '../../preset/project-tools/project-config-files.mts';
-import { projectToolLayer as untypedProjectToolLayer } from '../../preset/project-tools/project-tool-policy.mts';
+import { projectToolLayer } from '../../preset/project-tools/project-tool-policy.mts';
 import { layoutKnipConfig } from '../../preset/project-configs/typescript/layout-rewrites.mts';
-import { guardDeletions as untypedGuardDeletions } from '../project/dead-files/dead-file-guard.mts';
+import { guardDeletions } from '../project/dead-files/dead-file-guard.mts';
 import { PACKAGE_MANIFEST_PATH } from '../../../../shared/patterns/file-patterns.mts';
+import type { Bytes } from '../../../../core/fix/typed/command-types.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import {
-  containedPath,
   fixerError,
-  formatNotes,
-  readBytes,
   runFixCommand,
-  type Bytes,
-} from '../../../../core/fix/typed/views/fix-views.mts';
-import { copyProject as untypedCopyProject } from './project-copy.mts';
+} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../../core/fix/tool-steps/fix-files.mts';
+import { copyProject } from './project-copy.mts';
 import { exceptedDependencies } from './kept-dependencies.mts';
-import { knipFixTypes as untypedKnipFixTypes } from './knip-fix-types.mts';
+import { knipFixTypes } from './knip-fix-types.mts';
 
 type Planned = { readonly name: string; readonly edit: FixEdit; readonly deleted: boolean };
 type FixPlan = { readonly fixTypes: readonly string[]; readonly kept: readonly string[] };
-type KnipLayer = Parameters<typeof layeredKnipConfig>[1];
 
 export type KnipFixSettings = FixSettings & {
   readonly layout: ToolLayout & LoadingLayout;
@@ -51,18 +50,6 @@ const resolveKnip: (
   name: string,
   options: { readonly bin: string; readonly packageRoot?: string },
 ) => { readonly binPath: string | undefined } = untypedResolveTool;
-const realTemporaryDirectory: () => string = untypedRealTemporaryDirectory;
-const projectToolLayer: (
-  tool: string,
-  settings: ToolSettings | undefined,
-) => KnipLayer | undefined = untypedProjectToolLayer;
-const guardDeletions: (
-  projectRoot: string,
-  planned: readonly Planned[],
-) => { readonly planned: readonly Planned[]; readonly notes: readonly string[] } =
-  untypedGuardDeletions;
-const copyProject: (projectRoot: string, target: string) => void = untypedCopyProject;
-const knipFixTypes: (selectedRules: readonly string[]) => readonly string[] = untypedKnipFixTypes;
 
 const TOOL = 'knip --fix';
 const DEPENDENCIES = 'dependencies';

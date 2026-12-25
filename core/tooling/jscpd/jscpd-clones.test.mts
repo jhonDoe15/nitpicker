@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jscpdClones as untypedJscpdClones } from './jscpd-clones.mts';
-
-type Duplicate = { firstFile?: { name?: string }; secondFile?: { name?: string } };
-
-const jscpdClones: (
-  report: { duplicates: Duplicate[] },
-  configuredPaths: string[] | undefined,
-) => Clone[] = untypedJscpdClones;
+import { jscpdClones } from './jscpd-clones.mts';
 
 type Clone = { first: { file: string }; second: { file: string } };
 

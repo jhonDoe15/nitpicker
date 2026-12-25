@@ -1,4 +1,3 @@
-import { referencedNames, usesArchive } from '../../builds/classes/class-references.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 export type Build = 'gradle' | 'maven';
@@ -26,10 +25,6 @@ export type DependencyFinding = {
   readonly message: string;
   readonly classification: string;
 };
-
-export const referenced: (classDirectories: readonly string[]) => ReadonlySet<string> =
-  referencedNames;
-export const archiveUsed: (archive: string, names: ReadonlySet<string>) => boolean = usesArchive;
 
 type ParsedEntry = Entry & { readonly archivePaths: readonly string[] };
 export type ParsedReport = Omit<DependencyReport, 'declared'> & {

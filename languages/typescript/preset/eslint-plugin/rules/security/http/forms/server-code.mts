@@ -3,12 +3,12 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../../analysis/constant-resolution.mts';
 import { loadedModules } from '../../imported-names.mts';
 import {
-  depthFirst,
   isIdentifierNamed,
   nameOf,
   nodeChildren,
   type SourceCode,
 } from '../../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { memberName, type Context } from '../../security-values.mts';
 
 export const SERVER_FRAMEWORKS = [

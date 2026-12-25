@@ -1,7 +1,7 @@
 //! The function a name stands for, followed through imports and re-exports of project files, and whether what it
 //! returns is new on every call.
+use crate::typescript::rules::support::nodes::is_hook_name;
 use super::freshness::{Kind, Want, returned};
-use super::is_hook_name;
 use super::returns::{self, Callable};
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};

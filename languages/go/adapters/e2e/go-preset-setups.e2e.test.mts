@@ -26,13 +26,11 @@ import {
 } from './test-support/go-fixtures.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
-  troubleshootingUrl as untypedTroubleshootingUrl,
+  troubleshootingUrl,
 } from '../../../../shared/messages/troubleshooting.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['go']);
-
-const troubleshootingUrl: (anchor: string) => string | undefined = untypedTroubleshootingUrl;
 const goE2eEnabled = process.env['NITPICKER_GO_E2E'] === '1';
 const GO_NOT_FOUND =
   'go was not found on the PATH: install Go (https://go.dev/dl/) or put its bin folder on the PATH. ' +

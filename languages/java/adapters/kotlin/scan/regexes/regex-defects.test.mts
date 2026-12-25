@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { regexDefects as untypedRegexDefects } from './regex-defects.mts';
-
-const regexDefects: Check<Subjected> = untypedRegexDefects;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { regexDefects } from './regex-defects.mts';
 
 function found(line: string) {
   const scanned = scanKotlinSource(`class Routes {\n    ${line}\n}\n`);

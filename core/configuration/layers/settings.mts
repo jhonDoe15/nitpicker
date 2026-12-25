@@ -1,11 +1,9 @@
 import {
-  configError as untypedConfigError,
+  configError,
   isNonEmptyString,
   validateProjectRelativePath,
 } from '../../../shared/config.mts';
 import { isPlainObject, isText, textOf } from '../../../shared/values/readers.mts';
-
-const configError: (message: string) => Error = untypedConfigError;
 
 type Expansion = { readonly expand: boolean } | { readonly expand?: undefined };
 

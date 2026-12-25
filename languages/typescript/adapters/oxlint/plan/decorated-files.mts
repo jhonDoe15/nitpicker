@@ -10,8 +10,6 @@ import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
-
-const readTsconfig: (configFile: string) => { readonly options: Settings } = parsedTsconfig;
 const DECORATOR_METADATA_RULES = ['@typescript-eslint/consistent-type-imports'];
 
 const DECORATOR = /@[A-Za-z_$]/u;
@@ -51,7 +49,7 @@ export function metadataProjects(): MetadataProjects {
       if (remembered !== undefined) {
         return remembered;
       }
-      const { options } = readTsconfig(configFile);
+      const { options } = parsedTsconfig(configFile);
       const emits =
         options['experimentalDecorators'] === true && options['emitDecoratorMetadata'] === true;
       known.set(configFile, emits);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { contextOnlyFiles, contextOnlyOf, contextRoots } from './context-only-files.mts';
-import { readLayout } from '../../typed/head-policy.mts';
+import { readLayout } from '../../../preset/head-policy.mts';
 
 const roots: string[] = [];
 

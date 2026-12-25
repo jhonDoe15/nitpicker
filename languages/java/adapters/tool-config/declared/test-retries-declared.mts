@@ -1,6 +1,6 @@
 import { childAt, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import { numberOr } from '../../../../../shared/values/readers.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import {
   configurations,
   pluginsNamed,
@@ -17,8 +17,6 @@ import type {
   ToolChoice,
   ToolSpec,
 } from './declared-types.mts';
-
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 const MAX_RETRIES = 10;
 const GRADLE_SETTING = 'maxRetries';

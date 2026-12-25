@@ -2,19 +2,17 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import { defaultExportSelectors, frameworkConventions } from '../typed/policy-views.mts';
+import { defaultExportSelectors } from '../../../preset/eslint-config/strict/strict-declarations.mts';
+import { frameworkConventions } from '../../../preset/eslint-config/scope-support.mts';
 import type { Planned, Project, ReplaceEdit } from '../typed/project-types.mts';
-import {
-  declined,
-  inCasing,
-  productionScope,
-  replaceEdit,
-  symbolReferenceProblem,
-  verifyEdits,
-} from '../typed/project-views.mts';
-import { importerEdits as untypedImporterEdits } from './importer-edits.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { inCasing } from '../model/names.mts';
+import { productionScope } from '../model/project-model.mts';
+import { symbolReferenceProblem } from '../edits/declines.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
+import { importerEdits } from './importer-edits.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 type DefaultExport =
   | { readonly kind: 'assignment'; readonly node: TypeScript.ExportAssignment }
@@ -40,17 +38,6 @@ type InternalApi = typeof TypeScript & {
 type Definition = { readonly exportName: string; readonly edits: readonly ReplaceEdit[] };
 
 const ts = internalApi(typescriptApi());
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
-
-const importerEdits: (
-  project: Project,
-  request: {
-    readonly target: string;
-    readonly exportName: string;
-    readonly accepts: (name: string) => boolean;
-  },
-) => Planned = untypedImporterEdits;
 
 function isInternalApi(api: typeof TypeScript): api is InternalApi {
   return (

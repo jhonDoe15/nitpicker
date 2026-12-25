@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { file, klass, parameter, property } from '../../test-support/spring-test-facts.mts';
+import { file, klass, parameter, property } from '../../../test-support/loose-facts.mts';
 import { relations } from '../entity-relations.mts';
 import { javaSupers } from '../java-source.mts';
 import type { ProjectContext, SourceFile } from '../spring-shapes.mts';

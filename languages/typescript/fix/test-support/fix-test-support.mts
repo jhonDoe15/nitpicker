@@ -3,12 +3,10 @@ import {
   useGitFixtures,
 } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { directWriter as untypedDirectWriter } from '../../../../core/fix/engine/writer.mts';
 import { resolveHeadPolicy } from '../../preset/head-policy.mts';
 import { resolveLayoutFor } from '../../preset/layout.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
-import type { FixInvocation, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
+import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
 type Files = Readonly<Record<string, string>>;
@@ -17,17 +15,7 @@ type GitRepository = ReturnType<ReturnType<typeof useGitFixtures>['createGitRepo
 
 export { fixtureGit, useGitFixtures, writeFiles };
 
-export const directWriter: (projectRoot: string) => FixWriter = untypedDirectWriter;
-
 export { resolveHeadPolicy, resolveLayoutFor };
-
-export function linkSentence(key: string): string {
-  const sentence = untypedLinkSentence(key);
-  if (sentence === undefined) {
-    throw new Error(`No troubleshooting sentence for ${key}`);
-  }
-  return sentence;
-}
 
 export function operationOf(invocation: FixInvocation): string {
   return textOf(fieldOf(invocation, 'operation'));

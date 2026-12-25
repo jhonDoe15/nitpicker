@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf } from '../rules/typed/node-views.mts';
+import { ancestorsOf } from '../rules/analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import { fixable } from '../fixes/support/descriptors.mts';
 import { retryFix } from '../fixes/tests/test-retry-fix.mts';
 import {

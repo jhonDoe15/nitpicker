@@ -1,4 +1,4 @@
-import { readJavaExtractions as untypedReadJavaExtractions } from '../../../adapters/near-duplicates/jvm-trees.mts';
+import { readJavaExtractions } from '../../../adapters/near-duplicates/jvm-trees.mts';
 import type { FixFile, FixRecipe, RecipePlan } from '../../../../../core/fix/typed/fix-types.mts';
 import { exceptedOf, GENERATED, type Excepted } from '../logic/tree-fix-recipe.mts';
 
@@ -9,8 +9,6 @@ export type ReadExtractions = (
   texts: Readonly<Record<string, string>>,
   mode: string,
 ) => RecipePlan;
-
-const readJavaExtractions: ReadExtractions = untypedReadJavaExtractions;
 
 const JVM_FILE = /\.(?:java|kt)$/u;
 const NOT_MAIN_SOURCE_SET = /(?:^|\/)src\/(?!main\/)[^/]+\//u;

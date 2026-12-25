@@ -1,15 +1,11 @@
 import ast
-from typing import NamedTuple
 
 from checks.common import dotted_name, has_decorator, last_name
-from concurrency.lock_keys import LockKeys, attribute_root
-from concurrency.locks import (
-    FACTORY,
-    FIELD,
-    is_exclusive_construction,
-    is_one,
-    keyword_value,
-)
+from concurrency.lock_keys import LockKeys
+from concurrency.locks import FACTORY, FIELD, is_exclusive_construction, is_one
+from nodes.names import attribute_root
+from nodes.values import keyword_value
+from typing import NamedTuple
 
 THREAD_LOCKS = {"threading.Lock", "threading.RLock", "threading.Condition"}
 THREAD_SEMAPHORES = {"threading.Semaphore", "threading.BoundedSemaphore"}

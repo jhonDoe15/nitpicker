@@ -1,6 +1,8 @@
 import ast
 
 from checks.common import directories, dotted_name, finding, last_name
+from nodes.enclosing import enclosing
+from nodes.values import keyword_value
 from persistence.memory.fields import field_reads, key_fields
 from persistence.memory.models import model_columns
 from persistence.memory.results import MAPPING, listed, query_result
@@ -30,10 +32,6 @@ def called(node):
     return last_name(node.func) if isinstance(node, ast.Call) else None
 
 
-def keyword(call, name):
-    return next((item.value for item in call.keywords if item.arg == name), None)
-
-
 def in_test(node, parent, context):
     while isinstance(parent, ast.BoolOp):
         node, parent = parent, context.parents.get(id(parent))
@@ -52,13 +50,13 @@ def count_shape(node, parent, context):
 def key_shape(node, parent, context):
     if isinstance(parent, ast.Attribute) and parent.attr == SORT_METHOD:
         call = context.parents.get(id(parent))
-        key = keyword(call, KEY) if isinstance(call, ast.Call) else None
+        key = keyword_value(call, KEY) if isinstance(call, ast.Call) else None
         return (call, SORT, key_fields(key)) if key is not None else None
     if not isinstance(parent, ast.Call):
         return None
     name = called(parent)
-    if name in KEY_CALLS and parent.args == [node] and keyword(parent, KEY) is not None:
-        return parent, SORT, key_fields(keyword(parent, KEY))
+    if name in KEY_CALLS and parent.args == [node] and keyword_value(parent, KEY) is not None:
+        return parent, SORT, key_fields(keyword_value(parent, KEY))
     if name == FILTER_CALL and len(parent.args) == 2 and parent.args[1] is node:
         return parent, FILTER, key_fields(parent.args[0])
     return None
@@ -97,13 +95,6 @@ def shape_of(node, context, kind):
         if found is not None:
             return found
     return None
-
-
-def enclosing(node, context, kinds):
-    current = context.parents.get(id(node))
-    while current is not None and not isinstance(current, kinds):
-        current = context.parents.get(id(current))
-    return current
 
 
 def crosses(read, function, context):

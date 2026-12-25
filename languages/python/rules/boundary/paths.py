@@ -1,12 +1,13 @@
 import ast
 
-from checks.common import dotted_name, finding, own_nodes
 from boundary.path_taint import (
     Taint,
     assignments_of,
     path_factories,
     tainted_parameters,
 )
+from checks.common import dotted_name, finding, own_nodes
+from nodes.names import mentions
 from smells.leaving import always_leaves
 
 SINK_METHODS = {
@@ -84,10 +85,6 @@ def sink_paths(call, aliases):
         if call.func.attr in PATTERN_METHODS and call.args:
             return call.args[:1]
     return []
-
-
-def mentions(node, name):
-    return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(node))
 
 
 def contains_check(test, name):

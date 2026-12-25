@@ -3,7 +3,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
-import { linkPolicyFile as untypedLinkPolicyFile } from '../../../../core/tooling/policy-links.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
 import { readDefaultTsconfig } from './test-support/layout-readers.mts';
 import { customLayout, defaults, temporaryProject } from './test-support/layout-config-loading.mts';
 import {
@@ -12,12 +12,6 @@ import {
   sortedUnique,
   tsconfigTransform as layoutTransformFor,
 } from './test-support/layout-views.mts';
-
-const linkPolicyFile: (
-  source: string,
-  target: string,
-  transform: (text: string, targetPath: string) => string,
-) => { readonly targetPath: string; remove(): void } = untypedLinkPolicyFile;
 
 describe('layout-aware tsconfig', () => {
   const defaultLayout = resolveLayout();

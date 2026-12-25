@@ -1,6 +1,7 @@
 //! PMD's `UnnecessaryImport`: imports nothing uses, duplicates, and imports of `java.lang` or the file's own
 //! package.
-use super::chain::{self, Imports, Tag, last_segment};
+use crate::java::helpers::simple_name;
+use super::chain::{self, Imports, Tag};
 use super::javadoc;
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::hit_saying;
@@ -21,7 +22,7 @@ impl Entry {
     }
 
     pub fn simple(&self) -> &str {
-        if self.wide { "" } else { last_segment(&self.name) }
+        if self.wide { "" } else { simple_name(&self.name) }
     }
 
     /// PMD's `getPackageName`: the imported name for an on-demand import, else the name before the last dot.
@@ -160,7 +161,7 @@ fn class_type(ctx: &Ctx, imports: &Imports, state: &mut State, node: u32) {
     let groups = chain::types(ctx, imports, node, &name);
     let Some(first) = groups.first() else { return };
     match first.tag {
-        Tag::Single => state.used_single(last_segment(&first.found[0]), false),
+        Tag::Single => state.used_single(simple_name(&first.found[0]), false),
         Tag::OnDemand => state.used_wide(ctx, &class_symbol(ctx, &first.found[0]), false),
         _ => {}
     }
@@ -199,7 +200,7 @@ fn member_in_scope(ctx: &Ctx, at: u32, declaring: &str) -> bool {
 fn single_imports(ctx: &Ctx, imports: &Imports, name: &str, declaring: &str) -> bool {
     let index = ctx.machine.resolver.index;
     imports.single_static.iter().any(|(_, imported)| {
-        last_segment(imported) == name && index.lineage(chain::owner_of(imported)).iter().any(|known| known == declaring)
+        simple_name(imported) == name && index.lineage(chain::owner_of(imported)).iter().any(|known| known == declaring)
     })
 }
 
@@ -262,7 +263,7 @@ fn loose_place(ctx: &Ctx, imports: &Imports, call: u32, name: &str) -> Option<Pl
     let statics = |owner: &str| -> Vec<String> {
         index.methods(owner, name).into_iter().filter(|(_, method)| method.is_static && fits(method)).map(|(class, _)| class.name.clone()).collect()
     };
-    let single = imports.single_static.iter().filter(|(_, imported)| last_segment(imported) == name);
+    let single = imports.single_static.iter().filter(|(_, imported)| simple_name(imported) == name);
     if single.clone().any(|(_, imported)| !statics(chain::owner_of(imported)).is_empty()) {
         return Some(Place::Single);
     }

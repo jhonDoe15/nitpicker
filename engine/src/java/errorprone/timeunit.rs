@@ -1,9 +1,10 @@
 //! TimeUnitMismatch.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::arguments;
 use super::fixes::Fix;
 use super::nodes::position;
 use super::Context;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, parent};
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -358,10 +359,6 @@ fn ternary(context: &Context, node: Node) {
         let message = format!("The branches of this ternary expression have different time units: {} and {}.", lhs.outermost.upper(), rhs.outermost.upper());
         context.report_fixed("TimeUnitMismatch", node, position(node), &message, &[]);
     }
-}
-
-fn arguments(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn check_all(context: &Context, names: &[String], actuals: &[Node]) {

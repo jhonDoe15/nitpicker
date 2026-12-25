@@ -2,14 +2,12 @@ import path from 'node:path';
 import { moduleReferences } from '../model/module-references.mts';
 import { withProject } from '../model/project-model.mts';
 import type { FixContext, Planned, Project, ProjectRecipe } from '../typed/project-types.mts';
-import { planFileMove } from '../typed/project-views.mts';
+import { planFileMove } from '../edits/file-move.mts';
 import { recordPlan } from '../plan/record-plan.mts';
-import {
-  fullLayoutOf,
-  productionFilter,
-  projectGraph,
-  sharedUsedByOneFeature,
-} from '../typed/reuse-views.mts';
+import { fullLayoutOf } from '../typed/reuse-views.mts';
+import { productionFilter } from '../../../preset/coupling/analyze.mts';
+import { projectGraph } from '../model/project-graph.mts';
+import { sharedUsedByOneFeature } from '../../../preset/coupling/shared-usage.mts';
 import type { FullLayout, PlanResult } from '../typed/reuse-views.mts';
 
 const RULE = { tool: 'coupling', rule: 'shared-used-by-one-feature' };

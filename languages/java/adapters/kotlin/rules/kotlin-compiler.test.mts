@@ -2,31 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { describe, expect, it } from 'vitest';
-import { exceptionHint } from './test-support/kotlin-finding-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { useTempProjects } from './test-support/temp-projects.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import { compareFindings as untypedCompare } from '../../../../../core/diff/comparison/compare.mts';
-import {
-  lintNotRun,
-  parseCompilerWarnings as untypedParseCompilerWarnings,
-  readCompilerFindings as untypedReadCompilerFindings,
-} from './kotlin-compiler.mts';
-
-const parseCompilerWarnings: (output: string) => { rule: string; line: number }[] =
-  untypedParseCompilerWarnings;
-const readCompilerFindings: (
-  reports: string,
-  mainRoots: string[],
-  testRoots?: string[],
-) => Finding[] = untypedReadCompilerFindings;
-
-const compareFindings: (request: {
-  baseFindings: Finding[];
-  headFindings: Finding[];
-  baseToHeadRenames: Map<string, string>;
-  touchedCode: undefined;
-  unknownOnBase: undefined;
-}) => Record<string, unknown[]> = untypedCompare;
+import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
+import { lintNotRun, parseCompilerWarnings, readCompilerFindings } from './kotlin-compiler.mts';
 
 const { projectWith: sourcesIn } = useTempProjects('nitpicker-kotlinc-');
 
@@ -245,7 +225,7 @@ describe('readCompilerFindings', () => {
           ['src/main/kotlin/shop/service/Request.kt', 'src/main/kotlin/shop/audit/Request.kt'],
         ]),
       });
-      return [result['newFindings']?.length, result['unchangedFindings']?.length];
+      return [result.newFindings.length, result.unchangedFindings.length];
     };
 
     expect(compared(at('shop.service.Request'), at('shop.audit.Request'))).toEqual([0, 1]);

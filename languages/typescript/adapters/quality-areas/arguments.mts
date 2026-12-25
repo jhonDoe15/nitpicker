@@ -1,9 +1,11 @@
 import { QUALITY_AREA_RUNNERS } from './registry.mts';
 import type { QualityAreaOptions } from './typed/area-types.mts';
 import { realpathSync, lstatSync } from 'node:fs';
-import { TRUSTED_TOOL_ROOT } from './runners/tool-process/tooling.mts';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import {
+  PACKAGE_ROOT,
+  PACKAGE_ROOT as TRUSTED_TOOL_ROOT,
+} from '../../../../core/tooling/tool-resolution.mts';
 import { DEFAULT_LEGACY_INVENTORY } from '../../preset/coding-standards/inventory-path.mts';
 import { DEFAULT_CRAP_SCORE_LIMIT } from '../../../../shared/policy.mts';
 import { parsePositiveNumber } from '../../preset/checks/numbers.mts';
@@ -14,15 +16,13 @@ import {
 } from '../static-checks/arguments.mts';
 import {
   MUTATION_SCOPE_OPTION,
-  parseMutationScope as parseUntypedMutationScope,
+  parseMutationScope,
 } from '../../../../core/tooling/runner-arguments.mts';
 
 const BASELINE_ROOT_OPTION = '--baseline-root';
 const CRAP_SCORE_LIMIT_OPTION = '--crap-score-limit';
 
 const LIVE_PROJECT_ROOT_OPTION = '--live-project-root';
-
-const parseMutationScope: (text: string) => readonly string[] = parseUntypedMutationScope;
 
 const VALUE_ARGUMENTS = new Set([
   '--analyzer-name',

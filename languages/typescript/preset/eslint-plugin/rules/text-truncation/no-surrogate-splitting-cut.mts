@@ -6,7 +6,7 @@ import {
 } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { typeServices } from '../security/security-values.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { guardBound } from './length-guards.mts';
 

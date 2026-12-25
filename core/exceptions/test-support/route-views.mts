@@ -5,8 +5,6 @@ import { isExceptionEntry } from '../../../shared/hygiene/rules.mts';
 import type { OpenFinding } from '../../../shared/values/findings.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
-export { routeFields } from '../../../shared/messages/exception-sentence.mts';
-
 export type Route = { entry: unknown; key: string | undefined };
 
 const PYTHON_KEY = 'python.exceptions';

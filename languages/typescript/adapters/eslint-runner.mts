@@ -28,11 +28,11 @@ import { withoutTypedFalsePositives } from './eslint/false-positives/typed/typed
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
+import type { EslintFinding } from './eslint/typed/engine.mts';
 import {
-  type EslintFinding,
   testEnvironmentNotices,
   testEnvironmentsFor,
-} from './eslint/typed/engine.mts';
+} from '../preset/test-environment/resolve-environment.mts';
 
 type EslintState = {
   linkedDependencies: DependencyLink[];
@@ -40,11 +40,9 @@ type EslintState = {
   preparedDependencies: unknown;
 };
 
-const checkoutFile: (file: string) => string = checkoutModulePath;
-
 function checkoutConfigPath(policyRoot: string, relativePath: string): string {
   const packaged = path.resolve(policyRoot, relativePath);
-  const source = checkoutFile(packaged);
+  const source = checkoutModulePath(packaged);
   return source === packaged ? relativePath : path.relative(policyRoot, source);
 }
 

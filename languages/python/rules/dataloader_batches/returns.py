@@ -4,12 +4,11 @@ from checks.common import walk_statements
 from dataloader_batches.lookups import (
     first_lookup,
     has_membership_test,
-    is_keys,
-    names_in,
     safe_names,
     targets_of,
 )
 from kinds.names import chain_names
+from nodes.names import is_name, names_in
 
 COMPREHENSIONS = (ast.ListComp, ast.GeneratorExp)
 MAX_SOURCE_DEPTH = 3
@@ -67,7 +66,7 @@ def is_query_source(node, function, depth=0):
 
 def comprehension_problem(value, batch, safe, function):
     keys = batch.keys
-    if any(is_keys(g.iter, keys) for g in value.generators):
+    if any(is_name(g.iter, keys) for g in value.generators):
         loop = targets_of(value.generators)
         lookup = first_lookup(value.elt, loop, safe)
         return (LOOKUP, ast.unparse(lookup), lookup) if lookup else None
@@ -80,7 +79,7 @@ def comprehension_problem(value, batch, safe, function):
 def map_problem(value, batch, safe):
     if not (isinstance(value.func, ast.Name) and value.func.id == "map"):
         return None
-    if len(value.args) != 2 or not is_keys(value.args[1], batch.keys):
+    if len(value.args) != 2 or not is_name(value.args[1], batch.keys):
         return None
     function = value.args[0]
     if not isinstance(function, ast.Lambda) or has_membership_test(function.body):
@@ -136,7 +135,7 @@ def guard_returns(function, keys):
 
 def loop_problems(batch, safe):
     for node in walk_statements(batch.function.body):
-        is_loop = isinstance(node, ast.For) and is_keys(node.iter, batch.keys)
+        is_loop = isinstance(node, ast.For) and is_name(node.iter, batch.keys)
         if is_loop and not has_membership_test(node) and not has_try(node):
             loop = targets_of([ast.comprehension(node.target, node.iter, [], 0)])
             for call in ast.walk(node):

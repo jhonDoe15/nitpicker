@@ -2,15 +2,12 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { type PlanRequest, lintRecipe } from '../plan/lint-recipe.mts';
 import type { FixContext, Planned, Project, ReplaceEdit } from '../typed/project-types.mts';
-import {
-  type ImporterReference,
-  declined,
-  productionScope,
-  referencesTo,
-  renameEdits,
-  replaceEdit,
-  verifyEdits,
-} from '../typed/project-views.mts';
+import type { ImporterReference } from '../model/reference-types.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { productionScope } from '../model/project-model.mts';
+import { referencesTo } from '../model/module-references.mts';
+import { renameEdits } from '../edits/symbol-rename.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 import {
   type TargetOrigin,
   type WrapperDeclaration,

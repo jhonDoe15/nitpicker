@@ -7,7 +7,11 @@ import {
 } from '../../analysis/constant-resolution.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { hasTypeInformation } from '../time-views.mts';
-import { argumentUnitOfCallName, unitOfName, type Unit } from './unit-views.mts';
+import type { Unit } from './unit-views.mts';
+import {
+  argumentUnitOfCallName,
+  unitOfName,
+} from '../../../../../../../shared/naming/time-units/unit-names.mts';
 import { calleeText, unwrap } from './unit-nodes.mts';
 
 export type ParameterUnit = { readonly index: number; readonly unit: Unit; readonly name: string };

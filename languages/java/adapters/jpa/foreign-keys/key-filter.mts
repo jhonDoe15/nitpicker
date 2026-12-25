@@ -1,4 +1,4 @@
-import { pathInside as insideProject } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import type { JpaFilterOptions, SourceIndex } from '../jpa-types.mts';
 import { blankLiterals } from '../../review-rules/java-sources.mts';
@@ -7,7 +7,6 @@ import { classIndex, readSource, superclassOf } from '../jpa-source-filters.mts'
 import { FOREIGN_KEY_RULE, foreignKeyGate } from '../../schema/key-gate.mts';
 import { CLASS_DECLARATION_NAME } from '../../../../../shared/patterns/text-patterns.mts';
 
-const pathInside: (root: string, file: string) => string | undefined = insideProject;
 const MAX_ANCESTORS = 12;
 const ENTITY = /@\s*(?:[\w.]*\.)?Entity\b/u;
 const OWN_TABLES = /@\s*(?:[\w.]*\.)?Inheritance\s*\([^)]*\b(?:JOINED|TABLE_PER_CLASS)\b/u;

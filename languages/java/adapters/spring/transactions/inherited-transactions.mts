@@ -8,7 +8,7 @@ import {
   withoutNested,
 } from '../../review-rules/java-sources.mts';
 import { matchingClose } from '../../../../../shared/source-text/brackets/matching-close.mts';
-import { appendAll } from '../typed/shared-views.mts';
+import { appendAll } from '../../../../../shared/lists/items.mjs';
 import { pmdFindingsKept } from '../typed/pmd-filter.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import type { ClassHeader, TransactionOptions } from './transaction-types.mts';

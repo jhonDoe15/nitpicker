@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../../../../../../shared/traversal.mts';
-import { ancestorsOf, isIdentifierNamed, nameOf } from '../../typed/node-views.mts';
+import { isIdentifierNamed, nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import type { Answer } from './answers/answers.mts';
 import { isAnsweredFlag, isOpenCheck, neededParts } from './answers/flags.mts';

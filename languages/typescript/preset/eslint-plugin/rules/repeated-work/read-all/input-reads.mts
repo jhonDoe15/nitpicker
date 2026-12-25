@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../collections/costly-forms/repeated-runs.mts';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { soleReturnedValue, unwrapped, isFunction } from '../../typed/syntax-views.mts';
 import { isFsRead } from '../early-exits/pure-work.mts';
 import { chainEnd } from '../../../../../../../shared/traversal.mts';

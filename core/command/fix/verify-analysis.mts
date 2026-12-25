@@ -32,24 +32,15 @@ export type VerifyCli = {
   readonly headPolicy: unknown;
 };
 
-const selectAll: (
-  analyzers: readonly ProfiledAnalyzer[],
-  names: readonly string[],
-) => readonly ProfiledAnalyzer[] = selectAnalyzers;
-const namesFor: (
-  analyzers: readonly ProfiledAnalyzer[],
-  tools: readonly string[],
-) => { readonly names: string[]; readonly unmatched: string[] } = analyzersToVerify;
-
 const copyTo: (projectRoot: string, target: string) => void = typescriptRuntime.copyProject;
-const temporaryPrefix: string = TEMPORARY_WORKTREE_PREFIX;
-const temporaryDirectory: () => string = realTemporaryDirectory;
 
 async function withProjectCopy<Result>(
   liveProjectRoot: string,
   run: (copyRoot: string) => Promise<Result>,
 ): Promise<Result> {
-  const temporaryRoot = await mkdtemp(path.join(temporaryDirectory(), `${temporaryPrefix}fix-`));
+  const temporaryRoot = await mkdtemp(
+    path.join(realTemporaryDirectory(), `${TEMPORARY_WORKTREE_PREFIX}fix-`),
+  );
   try {
     const copyRoot = path.join(temporaryRoot, 'head');
     copyTo(liveProjectRoot, copyRoot);
@@ -72,16 +63,16 @@ function isProfiled(value: unknown): value is ProfiledAnalyzer {
 function selectionFor(cli: VerifyCli, request: VerifyRequest) {
   const configured = Array.isArray(cli.analyzers) ? cli.analyzers.filter(isProfiled) : [];
   if (request.mode === 'full') {
-    return { analyzers: selectAll(configured, cli.options.analyzerNames), unmatched: [] };
+    return { analyzers: selectAnalyzers(configured, cli.options.analyzerNames), unmatched: [] };
   }
   const quick = cli.options.quick
     ? configured
     : applyRunProfile(configured, { quick: true }).analyzers;
-  const { names, unmatched } = namesFor(quick, request.tools);
+  const { names, unmatched } = analyzersToVerify(quick, request.tools);
   if (names.length === 0) {
     throw new Error('no analyzer reports the fixed rules');
   }
-  return { analyzers: selectAll(quick, names), unmatched };
+  return { analyzers: selectAnalyzers(quick, names), unmatched };
 }
 
 export function fixAnalysis(cli: VerifyCli): (request: VerifyRequest) => Promise<VerifyAnalysis> {

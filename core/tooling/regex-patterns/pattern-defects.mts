@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { ESLint, Linter } from 'eslint';
-import { lazy as untypedLazy } from '../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../shared/rules/finding-parts.mts';
 import { patternRuleHints } from '../../../shared/rules/regex/pattern-rules.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
@@ -27,9 +27,6 @@ type PatternContext = {
   readonly dotAll: boolean;
 };
 type PieceState = PatternContext & { readonly inClass: boolean; readonly last: boolean };
-
-const lazy: <Value>(read: () => Value) => () => Value = untypedLazy;
-const ruleHints: () => [string, string][] = patternRuleHints;
 
 const BACKTRACKING_RULE = 'regexp/no-super-linear-backtracking';
 const LINE_ASSERTION_RULES = new Set([
@@ -66,7 +63,7 @@ export const REGEX_DIALECTS: Record<'java' | 'python' | 'pythonAscii', Dialect> 
   pythonAscii: { dot: '[^\\n]', unicodeClasses: false },
 };
 
-const hints = new Map(ruleHints());
+const hints = new Map(patternRuleHints());
 const requireModule = createRequire(import.meta.url);
 const loadEslint: (name: 'eslint') => { readonly Linter: new () => Linter } = requireModule;
 const loadPlugin: (name: 'eslint-plugin-regexp') => ESLint.Plugin = requireModule;

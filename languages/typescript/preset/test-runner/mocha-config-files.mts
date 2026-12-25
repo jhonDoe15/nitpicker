@@ -1,5 +1,6 @@
 import { messageOf, parseJson, fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { firstProjectFile, readInside } from './typed/shared-views.mts';
+import { readInside } from './typed/shared-views.mts';
+import { firstProjectFile } from '../../../../shared/conventions/read-inside.mts';
 
 type SourceOption = { readonly option: string; readonly defaults: readonly string[] };
 type ConfigFile = { readonly file: string; readonly label: string };

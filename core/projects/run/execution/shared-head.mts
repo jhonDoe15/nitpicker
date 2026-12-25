@@ -23,10 +23,6 @@ type Checkout = {
   readonly cone?: readonly string[] | undefined;
 };
 
-const captured: (repositoryRoot: string, headSha: string) => string = captureWorkingTree;
-const addWorktree: (repositoryRoot: string, request: Omit<Checkout, 'repositoryRoot'>) => Added =
-  addTemporaryWorktree;
-
 async function releasedWhenSettled(
   pending: Promise<readonly ProjectRow[]>,
   release: () => void,
@@ -48,10 +44,13 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 
 export function sharedCheckout(
   { repositoryRoot, ...request }: Checkout,
-  context: { readonly cli: Pick<MonorepoCli, 'stderr'>; readonly add?: typeof addWorktree },
+  context: {
+    readonly cli: Pick<MonorepoCli, 'stderr'>;
+    readonly add?: typeof addTemporaryWorktree;
+  },
   run: (added: Added) => Rows,
 ): Rows {
-  const added = (context.add ?? addWorktree)(repositoryRoot, request);
+  const added = (context.add ?? addTemporaryWorktree)(repositoryRoot, request);
   function release(): void {
     const warning = added.remove();
     if (warning !== undefined) {
@@ -94,7 +93,7 @@ export function withSharedHead(
   if (context.cli.options.staged || sharers.length < 2 || headSha === undefined) {
     return run(context);
   }
-  const commitSha = captured(repositoryRoot, headSha);
+  const commitSha = captureWorkingTree(repositoryRoot, headSha);
   const cone = sharedCone({ repositoryRoot, commitSha }, sharers, context.cli);
   return sharedCheckout(
     { repositoryRoot, commitSha, directoryName: 'head', cone },

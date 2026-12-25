@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { ModuleBindings } from '../analysis/subprocess-calls.mts';
 import { resolveFunction, type SourceContext } from '../analysis/constant-resolution.mts';
 import { calleeMethod } from '../processes/process-callees.mts';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 
 const STARTS = new Set([

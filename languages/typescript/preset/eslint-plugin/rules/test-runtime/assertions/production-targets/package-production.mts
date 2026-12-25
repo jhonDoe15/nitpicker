@@ -1,15 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../../shared/filesystem.mts';
-import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
-import { readLayout } from '../../../typed/policy-views.mts';
-
-const resolveModuleSpecifier: (
-  written: string,
-  containingFile: string,
-) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
+import { ancestorDirectories } from '../../../../../../../../shared/filesystem.mts';
+import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
+import { readLayout } from '../../../../../head-policy.mts';
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
@@ -51,6 +44,11 @@ function isTestPart(relative: string): boolean {
   );
 }
 
+function isTestSupportPackage(root: string): boolean {
+  const folder = path.basename(root);
+  return TEST_SUPPORT_PATH.test(`${folder}/`) || readLayout().testRoots.includes(folder);
+}
+
 function isPackageProductionFile(file: string): boolean {
   const normalized = file.replaceAll('\\', '/');
   if (
@@ -61,14 +59,18 @@ function isPackageProductionFile(file: string): boolean {
     return false;
   }
   const root = packageRootOf(path.dirname(file));
-  if (root === undefined) {
+  if (root === undefined || isTestSupportPackage(root)) {
     return false;
   }
   const relative = path.relative(root, file).replaceAll('\\', '/');
   return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
 }
 
+export function packageProductionFile(importer: string, source: string): string | undefined {
+  const target = resolveModuleSpecifier(source, importer).path;
+  return target !== undefined && isPackageProductionFile(target) ? target : undefined;
+}
+
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {
-  const target = resolveModuleSpecifier(source, testFile).path;
-  return target !== undefined && isPackageProductionFile(target);
+  return packageProductionFile(testFile, source) !== undefined;
 }

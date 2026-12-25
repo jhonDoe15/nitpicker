@@ -9,8 +9,6 @@ type Annotations = {
   readonly projectPrefix: string;
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-
 export const MAX_ANNOTATIONS = 10;
 
 export const MAX_TOOL_ERROR_ANNOTATIONS = 2;
@@ -62,7 +60,7 @@ function toolErrorAnnotation(error: ReportEntry): string {
   return workflowCommand(
     'error',
     { title: `nitpicker tool error: ${label}` },
-    limited(oneLine(error.message)),
+    limited(singleLine(error.message)),
   );
 }
 

@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { importEntries } from '../syntax/import-entries.mts';
-import { depthFirst, syntaxChildren } from '../../typed/analysis-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
+import { syntaxChildren } from '../../../syntax/children.mts';
 import type { TreeNode } from './typed/tree-types.mts';
 
 const ts = typescriptApi();

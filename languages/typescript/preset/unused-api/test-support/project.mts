@@ -2,10 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import {
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
-} from '../../head-policy.mts';
+import { withHeadPolicyFile, headPolicyEnvironment } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
 import { unusedApiPlan } from '../analyze.mts';
@@ -13,11 +10,6 @@ import { runTypedPlan } from '../engine/typed-plans.mts';
 
 type Files = Readonly<Record<string, unknown>>;
 type Policy = Readonly<Record<string, unknown>>;
-
-const withHeadPolicyFile: <T>(policy: Policy, operation: (policyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const TYPESCRIPT_CONFIG = 'languages/typescript/preset/defaults/tsconfig.quality.json';

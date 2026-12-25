@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
-import { exceptionHint as hintFor } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { isIntegrationTest } from '../test-times/integration-tests.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import {
@@ -21,9 +21,6 @@ import type {
 } from './spring-arch-types.mts';
 import { SPRING_ARCH_MESSAGES } from './spring-arch-messages.mts';
 import { readJsonFile } from '../../../../shared/filesystem.mts';
-
-const exceptionHint: (rule: string, path: string) => string = hintFor;
-const newCounter: () => (identity: string) => string = createIdentityCounter;
 
 export const SPRING_ARCH_REPORT = 'spring-arch.json';
 const TOOL = 'archunit';
@@ -202,7 +199,7 @@ export function readSpringArchFindings(reportRoot: string, options: ArchOptions)
     }
     const entry =
       layer === undefined ? describeEntry(violation, root) : layerPackageEntry(layer, root);
-    const unique = counters.get(filePath) ?? newCounter();
+    const unique = counters.get(filePath) ?? createIdentityCounter();
     counters.set(filePath, unique);
     return [
       {

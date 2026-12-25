@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { bindingsOf, importedFunction } from '../imported-names.mts';
-import { type Context } from '../security-values.mts';
+import type { Context } from '../security-values.mts';
 import { compositionKind, hasRuntimeValue, looksLikeSql, piecesOf } from './sql-composition.mts';
 import { classify, type Piece } from './sql-inert.mts';
 import { sinkFor, variableSink, type Sink } from './sql-sinks.mts';
@@ -31,7 +31,7 @@ const ANY_TAGGED_TEMPLATE = `a tagged template where the driver has one (\`sql\`
 
 export const SQL_LIBRARIES = [...TAGGED_TEMPLATES.keys()];
 
-export function taggedForm(library: string | undefined): string {
+export function taggedForm(library?: string): string {
   const form = library === undefined ? undefined : TAGGED_TEMPLATES.get(library);
   return form === undefined ? ANY_TAGGED_TEMPLATE : `${form}, or `;
 }

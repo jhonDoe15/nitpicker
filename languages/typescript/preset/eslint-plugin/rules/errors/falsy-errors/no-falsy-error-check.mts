@@ -6,7 +6,7 @@ import {
 } from '@typescript-eslint/utils';
 import { typedServices } from '../../decided/facts.mts';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { hasNullGuard } from './null-guards.mts';
 import { isCaughtValue, isUntypedErrorProperty } from './error-sources.mts';
 

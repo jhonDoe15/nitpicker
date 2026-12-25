@@ -9,7 +9,7 @@ import {
   type Both,
   type SharedEnv,
 } from './typed/extract-types.mts';
-import { bindPair } from './typed/typed-views.mts';
+import { bindPair } from '../../../../../shared/fix/recipes/extract/bijection.mts';
 import { addHole } from './holes.mts';
 import { isInRegion, isLocalSymbol } from './scope.mts';
 import { roleOf, symbolAt } from './syntax.mts';

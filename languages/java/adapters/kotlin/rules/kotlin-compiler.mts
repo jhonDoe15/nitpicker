@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
-import { hash as untypedHash } from '../../../../../shared/rules/finding-parts.mts';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compilerWarningRule } from './kotlin-rules.mts';
@@ -11,10 +11,6 @@ import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 
 type Warning = { file: string; line: number; rule: string; text: string };
 type Kind = 'main' | 'test';
-
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const hash: (value: string) => string = untypedHash;
-const createIdentityCounter: () => (identity: string) => string = untypedCreateIdentityCounter;
 
 const TOOL = 'kotlinc';
 const REPORTS = { main: 'kotlinc.json', test: 'kotlinc-test.json' };

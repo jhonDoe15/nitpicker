@@ -2,8 +2,8 @@ import path from 'node:path';
 import type * as Prettier from 'prettier';
 import { fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
-  followedPrettierOptions as untypedFollowedPrettierOptions,
-  prettierConventionOptions as untypedPrettierConventionOptions,
+  followedPrettierOptions,
+  prettierConventionOptions,
 } from '../../conventions/prettier-conventions.mts';
 import {
   dataConventionOptions,
@@ -12,7 +12,6 @@ import {
 import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { SCRIPT_FILE } from '../../../../shared/patterns/file-patterns.mts';
 
-type Conventions = Readonly<Record<string, unknown>>;
 type OptionsReader = Pick<typeof Prettier, 'resolveConfig' | 'getSupportInfo'>;
 type LayerSettings = {
   readonly precedence: unknown;
@@ -29,11 +28,6 @@ type IgnoreSettings = {
   readonly relativePath: string;
   readonly onConfigError?: (error: unknown) => void;
 };
-
-const followedPrettierOptions: (conventions: Conventions) => Prettier.Options =
-  untypedFollowedPrettierOptions;
-const prettierConventionOptions: (conventions: Conventions) => Prettier.Options =
-  untypedPrettierConventionOptions;
 
 export async function layeredPrettierOptions(
   prettier: OptionsReader,

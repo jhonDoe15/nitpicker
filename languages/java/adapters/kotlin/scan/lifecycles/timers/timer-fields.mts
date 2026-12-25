@@ -1,5 +1,5 @@
 import { TIMER_NOT_STOPPED_ON_CLOSE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { type ClassScope, closeHandles, scopesOf } from '../scopes/class-scopes.mts';
 import type { Member, Property } from '../scopes/kotlin-scopes.mts';
 import type { Ruled, Scanned } from '../../typed/scan-shapes.mts';

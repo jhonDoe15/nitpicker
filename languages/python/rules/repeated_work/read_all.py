@@ -1,9 +1,9 @@
 import ast
 import re
 
-from checks.common import dotted_name, finding, functions_of, last_name
-from checks.loop_scope import FUNCTIONS, ancestors
-from containers.scope import contains, name_stores, parameter_names
+from checks.common import dotted_name, finding, functions_of, last_name, parameter_names
+from checks.loop_scope import FUNCTIONS, chain_from
+from containers.scope import contains, name_stores
 from repeated_work.scope_helpers import (
     LOOPS,
     binding_of,
@@ -234,7 +234,7 @@ def writes_files(statements, aliases):
 
 
 def repeated_again(use, assignment, parents):
-    for ancestor in ancestors(use, parents)[1:]:
+    for ancestor in chain_from(use, parents)[1:]:
         if not isinstance(ancestor, (*LOOPS, *FUNCTIONS)):
             continue
         if contains(ancestor, assignment):

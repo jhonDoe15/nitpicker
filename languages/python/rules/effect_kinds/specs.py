@@ -1,13 +1,14 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name
+from collections import namedtuple
 from effect_kinds.tables import (
     DATABASE,
     MESSAGE,
     REMOTE,
 )
 from index.clients import BOTO_FACTORIES, BOTO_SERVICES
+from nodes.values import unwrap_await
 from security.sql.sinks import DOTTED_SINKS
 
 Spec = namedtuple("Spec", "default methods named")
@@ -143,12 +144,8 @@ def is_value_path(path):
     return parts[-1][:1].isupper() or any(part in VALUE_MODULES for part in parts[1:])
 
 
-def bound_value(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
 def call_name_of(value, aliases):
-    value = bound_value(value)
+    value = unwrap_await(value)
     return dotted_name(value.func, aliases) if isinstance(value, ast.Call) else None
 
 
@@ -183,7 +180,7 @@ def client_key(node):
 
 
 def receiver_spec(node, aliases, imports_boto, known):
-    node = bound_value(node)
+    node = unwrap_await(node)
     if isinstance(node, ast.Call):
         return spec_of_value(node, aliases, imports_boto, known)
     if isinstance(node, (ast.Subscript, ast.Attribute)):
@@ -193,7 +190,7 @@ def receiver_spec(node, aliases, imports_boto, known):
 
 
 def spec_of_value(value, aliases, imports_boto, known):
-    value = bound_value(value)
+    value = unwrap_await(value)
     if isinstance(value, (ast.Subscript, ast.Attribute)):
         return receiver_spec(value, aliases, imports_boto, known)
     if not isinstance(value, ast.Call):

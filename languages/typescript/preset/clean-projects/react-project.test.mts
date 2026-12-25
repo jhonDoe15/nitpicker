@@ -4,11 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type FindingView,
   createCleanProject,
-  createGitTemplate,
   readReport,
   runNitpicker,
   viewFindings,
 } from './test-support/clean-project.mts';
+import { createGitTemplate } from '../../../../core/diff/git/test-support/git-repository.mts';
 
 const fixtureRoot = path.join(import.meta.dirname, '../fixtures/react-project');
 const FIXTURE_TIMEOUT_MS = 300_000;

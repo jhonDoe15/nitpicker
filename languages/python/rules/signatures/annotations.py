@@ -89,13 +89,6 @@ def defaults_of(function):
     )
 
 
-def decorator_names(node):
-    return {
-        last_name(item.func if isinstance(item, ast.Call) else item)
-        for item in node.decorator_list
-    }
-
-
 def qualified_name(node, context):
     names = [node.name]
     parent = context.parents.get(id(node))

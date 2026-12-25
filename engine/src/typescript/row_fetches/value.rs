@@ -1,4 +1,5 @@
 //! What an expression holds of the list item a row was rendered for, and what else it depends on.
+use crate::typescript::rules::support::nodes::is_hook_name;
 use oxc_ast::ast::{Argument, ArrayExpressionElement, Expression, ObjectPropertyKind};
 use oxc_ast::ast::{ChainElement, LogicalOperator, PropertyKey};
 use std::collections::{BTreeMap, HashMap};
@@ -104,10 +105,6 @@ fn argument<'b, 'a>(argument: &'b Argument<'a>) -> Option<&'b Expression<'a>> {
 
 fn arguments(env: &Env, list: &[Argument]) -> Value {
     all(env, list.iter().filter_map(argument))
-}
-
-pub fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase())
 }
 
 fn call(env: &Env, callee: &Expression, list: &[Argument]) -> Value {

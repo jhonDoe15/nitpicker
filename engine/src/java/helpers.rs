@@ -1,7 +1,7 @@
 use crate::engine::nodes::java_kinds::Tag;
 use crate::java::fields::Fields;
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, children};
+use crate::engine::source::{SourceFile, children, named_children};
 use tree_sitter::Node;
 
 /// The declarations that own a method body: methods, constructors and compact record constructors.
@@ -155,4 +155,35 @@ pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
 /// Whether the node is a method call of one of these names.
 pub fn is_call_named(file: &SourceFile, call: Node, names: &[&str]) -> bool {
     call.tag() == "method_invocation" && names.contains(&call_name(file, call))
+}
+
+/// The last part of a dotted name.
+pub fn simple_name(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
+/// The body of a class declaration or of an anonymous class.
+pub fn class_body(class: Node) -> Option<Node> {
+    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+}
+
+/// The arguments of a call, class creation or annotation, without comments. An annotation gives its
+/// `element_value_pair`s, or its one bare value.
+pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+}
+
+/// The Levenshtein distance between two names.
+pub fn edit_distance(from: &str, to: &str) -> usize {
+    let (from, to): (Vec<char>, Vec<char>) = (from.chars().collect(), to.chars().collect());
+    let mut row: Vec<usize> = (0..=to.len()).collect();
+    for (at, letter) in from.iter().enumerate() {
+        let mut next = vec![at + 1];
+        for (place, other) in to.iter().enumerate() {
+            next.push((usize::from(letter != other) + row[place]).min(row[place + 1] + 1).min(next[place] + 1));
+        }
+        row = next;
+    }
+    row[to.len()]
 }

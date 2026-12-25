@@ -1,7 +1,7 @@
 import { Parser, type Node, type Tree } from 'web-tree-sitter';
 import { loadGrammar } from '../../../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { kotlinExtractions } from '../../../extract/kotlin/extractions.mts';
-import { withReplacements } from '../../../jvm-views.mts';
+import { withReplacements } from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import { present } from '../../../tree/nodes.mts';
 
 type KotlinOutcome = {

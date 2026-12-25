@@ -1,4 +1,4 @@
-import type { CallView } from '../call-views.mts';
+import type { CallView } from '../views/call-shapes.mts';
 import { isExpressionHelper } from '../names/query-fragments.mts';
 import { isClientSetup } from '../names/client-setup.mts';
 

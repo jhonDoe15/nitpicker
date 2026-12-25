@@ -1,5 +1,8 @@
 import type { ToolPolicy } from './typed/tool-types.mts';
-import { ignoredConfigNotice, precedenceLayers } from './typed/shared-views.mts';
+import {
+  ignoredConfigNotice,
+  precedenceLayers,
+} from '../../../../shared/conventions/tool-precedence.mts';
 import { projectConfigSources, projectConfigTools } from './project-config-files.mts';
 
 export function scriptProjectToolNotices({

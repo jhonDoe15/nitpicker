@@ -25,9 +25,9 @@ export {
   onlyTools,
   removeProject,
   rulesOf,
-  summarize,
   writeAll,
 } from '../../__tests__/kotlin-e2e-project.mts';
+export { summarize } from '../../../../../../shared/test-support/findings-by-rule.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../maven/fixtures');
 

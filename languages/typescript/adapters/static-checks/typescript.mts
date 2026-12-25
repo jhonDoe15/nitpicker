@@ -3,13 +3,7 @@ import type TypeScript from 'typescript';
 import path from 'node:path';
 import { prepareSnapshotDependencies, removeSnapshotDependencies } from './dependencies.mts';
 import { hash } from '../../../../shared/rules/finding-parts.mts';
-import {
-  type Layout,
-  layoutTransformFor,
-  readHeadPolicy,
-  readLayout,
-  typecheckEngine,
-} from '../typed/head-policy.mts';
+import { type Layout, layoutTransformFor } from '../typed/head-policy.mts';
 import type { TypecheckOptions } from './arguments.mts';
 import { type Finding, projectFile, policyFile } from './shared.mts';
 import {
@@ -21,12 +15,13 @@ import {
   isUntypedRunnerGlobal,
   missingRunnerTypes,
 } from '../../preset/test-runner/vocabulary/runner-types.mts';
+import type { LinkedPolicyFile } from '../typed/tooling.mts';
+import { readHeadPolicy, readLayout, typecheckEngine } from '../../preset/head-policy.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
 import {
-  type LinkedPolicyFile,
-  linkPolicyFile,
   trackTemporaryPath,
   untrackTemporaryPath,
-} from '../typed/tooling.mts';
+} from '../../../../core/tooling/temporary-files.mts';
 import { diagnosticMessages } from '../typecheck/compiler-hints.mts';
 import {
   enclosingSymbol,

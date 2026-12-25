@@ -2,20 +2,10 @@ import { basePlanOf, planInputsChanged } from '../policy/base-plan.mts';
 import { changedFiles } from '../selection/changed-files.mts';
 import { dependencyGraph } from '../selection/dependencies/graph.mts';
 import { requestedProjects } from '../selection/requested-projects.mts';
-import {
-  selectProjects,
-  type Selected,
-  type ToolchainImpact,
-} from '../selection/select-projects.mts';
+import { selectProjects, type Selected } from '../selection/select-projects.mts';
 import { lockfileImpact } from '../selection/lockfile-impact.mts';
 import { comparisonBase, rootConfigFiles } from './context.mts';
-import type {
-  Comparison,
-  MonorepoPlan,
-  PlanProject,
-  ProjectRow,
-  SelectionCli,
-} from '../project-types.mts';
+import type { Comparison, MonorepoPlan, ProjectRow, SelectionCli } from '../project-types.mts';
 import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Analyzers = ReadonlyMap<string, readonly string[]>;
@@ -57,12 +47,6 @@ export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison 
   return { base, mergeBaseSha, changed, basePlan, basePlanProblem };
 }
 
-const impactOfLockfiles: (request: {
-  readonly repositoryRoot: string;
-  readonly mergeBaseSha: string;
-  readonly projects: readonly PlanProject[];
-}) => ToolchainImpact = lockfileImpact;
-
 function foldersOf(plan: MonorepoPlan): ReadonlyMap<string, string> {
   return new Map(plan.projects.map((project) => [project.path, project.folder]));
 }
@@ -86,7 +70,7 @@ function choose(plan: MonorepoPlan, cli: SelectionCli, comparison: Comparison): 
     rootConfigFiles: rootConfigFiles(plan),
     impactOf:
       byChanges && comparison.mergeBaseSha !== undefined
-        ? impactOfLockfiles({
+        ? lockfileImpact({
             repositoryRoot: plan.repositoryRoot,
             mergeBaseSha: comparison.mergeBaseSha,
             projects: plan.projects,

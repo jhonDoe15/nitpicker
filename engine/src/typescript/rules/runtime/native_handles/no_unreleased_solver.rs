@@ -3,6 +3,7 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, variable_references};
 use crate::typescript::rules::runtime::child_heaps::repeated_starts::starts_repeatedly;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Reference;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
@@ -12,10 +13,6 @@ const MESSAGE: &str = "This solver is created for one check in code that runs ma
 const HANDLE_CLASSES: [&str; 3] = ["Solver", "Optimize", "Fixedpoint"];
 const RELEASERS: [&str; 2] = ["release", "delete"];
 const LISTENER_METHODS: [&str; 5] = ["on", "once", "addListener", "prependListener", "addEventListener"];
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
 
 /// `propertyName`.
 fn property_name(member: Node) -> Option<String> {

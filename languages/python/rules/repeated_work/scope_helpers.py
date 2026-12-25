@@ -1,14 +1,14 @@
 import ast
 
-from checks.common import dotted_name, last_name, own_nodes
+from checks.common import dotted_name, last_name, own_nodes, parameter_names
 from checks.loop_scope import (
     COMPREHENSIONS,
     FUNCTIONS,
-    ancestors,
+    chain_from,
     in_loop_body,
     is_evaluated_once,
 )
-from containers.scope import contains, is_iterating_lambda, name_stores, parameter_names
+from containers.scope import contains, is_iterating_lambda, name_stores
 
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
 UNSETTLED = (
@@ -120,7 +120,7 @@ NESTED_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def innermost_repeat(node, parents):
-    chain = ancestors(node, parents)
+    chain = chain_from(node, parents)
     for index in range(1, len(chain)):
         child, parent = chain[index - 1], chain[index]
         if is_iterating_lambda(parent, parents):
@@ -161,10 +161,6 @@ def reads_name(node, name, except_node=None):
         ):
             return True
     return False
-
-
-def names_in(node):
-    return {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
 
 
 def reads_memo(root, keyed):

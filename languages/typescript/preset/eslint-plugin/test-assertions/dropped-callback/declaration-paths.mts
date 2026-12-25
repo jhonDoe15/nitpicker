@@ -1,4 +1,4 @@
-import { readLayout } from '../../rules/typed/policy-views.mts';
+import { readLayout } from '../../../head-policy.mts';
 
 const TEST_HELPER_PATH =
   /(?:^|\/)(?:test-support|testing|__tests__|tests?|specs?|fixtures|test-?utils)(?:\/|$)|\.(?:test|spec)\.[^/]+$/iu;

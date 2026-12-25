@@ -5,7 +5,8 @@ import { fixtureGit, useGitFixtures } from '../diff/git/test-support/git-reposit
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 import { fixWorkingTree, spawnInvocation } from './run-fix.mts';
-import { fakeGoFormat, fakeJvmTools, fakePythonTools } from './test-support/tool-views.mts';
+import { fakeGoFormat, fakePythonTools } from './test-support/tool-views.mts';
+import { fakeJvmTools } from '../../languages/java/fix/test-support/fake-jvm-tools.mts';
 import { fieldAt } from '../../scripts/json/fields.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { FixInvocation } from './typed/fix-types.mts';

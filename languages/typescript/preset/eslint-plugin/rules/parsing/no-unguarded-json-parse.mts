@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { isJsonCall } from '../json-values/no-lossy-json-stringify.mts';
 import { isInsideTry } from './handled-contexts.mts';
 import { isGuardedByCallers } from './guards/guarded-callers.mts';

@@ -1,5 +1,6 @@
 //! ProtoBuilderReturnValueIgnored: a proto builder's `build()` whose result nobody uses.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::preferred;
@@ -13,12 +14,8 @@ use tree_sitter::Node;
 const MESSAGE: &str = "Unnecessary call to proto's #build() method.  If you don't consume the return value of #build(), the result is discarded and the only effect is to verify that all required fields are set, which can be expressed more directly with #isInitialized().";
 const BUILDER: &str = "com.google.protobuf.MessageLite.Builder";
 
-fn name_of<'f>(context: &'f Context, node: Node) -> &'f str {
-    node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 fn is_root_invocation(context: &Context, call: Node) -> bool {
-    match name_of(context, call) {
+    match name_text(context, call) {
         "newBuilder" => receiver_name(context, call, true).is_some_and(|owner| is_descendant(context, &owner, &["com.google.protobuf.MessageLite"])),
         "toBuilder" => receiver_name(context, call, false).is_some_and(|owner| is_descendant(context, &owner, &["com.google.protobuf.MessageLite"])),
         _ => false,
@@ -42,7 +39,7 @@ fn terminates_in_new_builder(context: &Context, start: Option<Node>) -> bool {
 }
 
 fn call(context: &Context, node: Node) {
-    if !matches!(name_of(context, node), "build" | "buildPartial") || !receiver_name(context, node, false).is_some_and(|owner| is_descendant(context, &owner, &[BUILDER])) {
+    if !matches!(name_text(context, node), "build" | "buildPartial") || !receiver_name(context, node, false).is_some_and(|owner| is_descendant(context, &owner, &[BUILDER])) {
         return;
     }
     if terminates_in_new_builder(context, node.child_by_field_name("object")) {

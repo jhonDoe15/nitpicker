@@ -369,6 +369,16 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   `this::method` references.
   `SpringNoSwallowedTransactionException` also covers a private or package-private helper of a
   `@Transactional` class, and a helper that a `@Transactional` method of the same class calls.
+  It reads one file and leaves a catch alone in these cases (#5969): the `catch` calls
+  `setRollbackOnly()` on a Spring, JTA, JPA or EJB transaction, or a `private`, `final` or `static`
+  helper of the class that always throws, directly, with no `return`, `break` or `continue` before
+  it (for the helper, none in an enclosing `finally` either); or the `try` calls only JDK file,
+  number, text and time types, Jackson, Gson or SLF4J, with no lambda, method reference, project
+  constructor or for-each loop, and every resource is created by such a call. A `catch` of only
+  `NoResultException` or `NonUniqueResultException` also allows `EntityManager` and query calls.
+  Every other call keeps the finding, also a read, or a `REQUIRES_NEW` method of another class.
+  Not looked at: code those allowed calls run on an argument, such as a getter Jackson reads or a
+  `toString` that a log message calls. `effects/SwallowedRollback` follows those across files.
 - `SpringAnnotationBeforeProxy` reports `@Transactional` (Spring, jakarta or javax), `@Async`,
   `@Cacheable`, `@CachePut`, `@CacheEvict`, `@Retryable` or `@PreAuthorize` on a `@PostConstruct`
   method, on `afterPropertiesSet()` of an `InitializingBean`, or on a no-argument method that a

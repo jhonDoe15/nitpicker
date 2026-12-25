@@ -1,7 +1,7 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, Edit, Pair } from '../../extract-types.mts';
 import type { KotlinRequest } from './request.mts';
-import { indentOf, withLineEndingOf } from '../../jvm-views.mts';
+import { indentOf, withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { codeParts, nameCollisions, pairOf, present, squashed } from '../syntax.mts';
 import { alignKotlin, type KotlinAligned } from './align/align.mts';
 import {

@@ -1,21 +1,10 @@
-import {
-  designFacts as untypedDesignFacts,
-  fn as untypedFn,
-  owner as untypedOwner,
-} from '../../../../../../shared/rules/design/test-support/design-facts.mts';
+import { designFacts as untypedDesignFacts } from '../../../../../../shared/rules/design/test-support/design-facts.mts';
 import { goFactFindings } from '../../go-fact-findings.mts';
 import { goFacts } from '../../go-facts.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
 import type { DesignCallable, DesignType, InspectReport } from '../../../go-types.mts';
 
 export const MODULE = 'example.com/shop';
-
-type Fields = { readonly [field: string]: unknown };
-
-const owner: (file: string, name?: string, extra?: Fields) => DesignType = untypedOwner;
-const fn: (owned: DesignType, name: string, extra?: Fields) => DesignCallable = untypedFn;
-
-export { fn, owner };
 
 function designFacts(input: {
   types: readonly DesignType[];

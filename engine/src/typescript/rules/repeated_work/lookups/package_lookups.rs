@@ -1,10 +1,7 @@
 //! `package-lookups.mts`: calls that look up an installed package or module file, and their inputs.
 use crate::typescript::rules::repeated_work::plain;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node?.name().map(|name| name.into_owned())
-}
 
 const LOOKUP_FUNCTIONS: &[&str] = &["createRequire", "findPackageJSON"];
 

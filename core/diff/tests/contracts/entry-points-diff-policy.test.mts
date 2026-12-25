@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeEntryPoints as analyzeEntryPointsJs } from '../../../../languages/typescript/preset/entry-points/analyze.mts';
+import { analyzeEntryPoints } from '../../../../languages/typescript/preset/entry-points/analyze.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
-import { toEntryPointDiffFindings as toEntryPointDiffFindingsJs } from '../../../../languages/typescript/adapters/entry-points.mts';
-import { configuredAnalyzers as configuredAnalyzersJs } from '../../../../languages/typescript/preset/diff/configured-analyzers.mts';
+import { toEntryPointDiffFindings } from '../../../../languages/typescript/adapters/entry-points.mts';
+import { configuredAnalyzers } from '../../../../languages/typescript/preset/diff/configured-analyzers.mts';
 
 type Dependency = { readonly resolved: string; readonly dependencyTypes: readonly string[] };
 type Module = { readonly source: string; readonly dependencies: readonly Dependency[] };
@@ -14,14 +13,6 @@ type Bypass = {
   readonly dependencyKind: string;
 };
 type BypassReport = { readonly publicAlternativeBypasses: readonly Bypass[] };
-
-const configuredAnalyzers: (environment: Record<string, string>) => { readonly name: string }[] =
-  configuredAnalyzersJs;
-const analyzeEntryPoints: (
-  graph: { readonly modules: readonly Module[] },
-  sourceRoot: string,
-) => BypassReport = analyzeEntryPointsJs;
-const toEntryPointDiffFindings: (report: BypassReport) => Finding[] = toEntryPointDiffFindingsJs;
 const packageAnalyzers = configuredAnalyzers({});
 
 describe('entry-point differential adapter', () => {

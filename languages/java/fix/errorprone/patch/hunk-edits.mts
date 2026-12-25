@@ -1,4 +1,4 @@
-import { linesOf as untypedLinesOf } from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
+import { linesOf } from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
 import type { Hunk, HunkLine } from './unified-diff.mts';
 
 export type HunkEdit = {
@@ -15,8 +15,6 @@ type Replacement = {
   readonly to: number;
   readonly eol: string;
 };
-
-const linesOf: (text: string) => string[] = untypedLinesOf;
 
 const CARRIAGE_RETURN = /\r$/u;
 const LINE_END = /\r?\n$/u;

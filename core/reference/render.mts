@@ -37,8 +37,6 @@ type PageNotes = {
   readonly exceptions: Readonly<Record<string, string>>;
 };
 
-const pages: readonly Page[] = PAGES;
-
 const REFERENCE_DIRECTORY = 'docs/rules';
 const INDEX_FILE = 'README.md';
 const CODE_OR_LINK = /(`[^`]*`|\[[^\]]+\]\([^)\s]+\))/u;
@@ -195,7 +193,7 @@ function indexMarkdown(entries: readonly RuleEntry[]): string {
     '',
     ...markdownTableLines(
       ['Page', 'Rules', 'What it covers'],
-      pages.map((page) => [
+      PAGES.map((page) => [
         `[${page.title}](${page.id}.md)`,
         String(entriesOn(entries, page.id).length),
         page.summary,
@@ -219,7 +217,7 @@ export function renderReference(
   const entries = referenceEntries.map(completeEntry);
   return new Map([
     [`${REFERENCE_DIRECTORY}/${INDEX_FILE}`, indexMarkdown(entries)],
-    ...pages.map((page): [string, string] => [
+    ...PAGES.map((page): [string, string] => [
       `${REFERENCE_DIRECTORY}/${page.id}.md`,
       pageMarkdown(
         page,

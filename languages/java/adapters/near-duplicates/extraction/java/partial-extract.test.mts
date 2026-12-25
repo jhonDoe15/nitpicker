@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withReplacements } from '../../jvm-views.mts';
+import { withReplacements } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { forcedPartial } from '../../test-support/forced-partial.mts';
 
 type Copy = { readonly type?: string; readonly body: readonly string[] };
