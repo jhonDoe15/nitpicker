@@ -117,6 +117,53 @@ let $clientTypes := function($r) {
                  [parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'map')]]
                  [$partitioned(parent::ArgumentList/parent::MethodCall/*[1])]))
     },
+    $views := ('stream', 'parallelStream', 'entrySet', 'keySet', 'values', 'filter', 'map', 'sorted', 'distinct', 'toList'),
+    $listedIn := function($s) {
+      let $root := ($chain($s)[not(self::MethodCall[@MethodName = $views][not(*[1][self::TypeExpression])])])[1],
+          $given := $root/self::MethodCall[@MethodName = 'stream'][*[1][self::TypeExpression]]/ArgumentList[@Size = 1]/*[1],
+          $counted := $root/self::MethodCall[@MethodName = 'range'][*[1][self::TypeExpression]]/ArgumentList/*[2]
+                        /(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])/*[1]
+      return ($root/self::VariableAccess, $root/self::FieldAccess[*[1][self::ThisExpression]], $given, $counted)
+    },
+    $numbers := function($n) {
+      ($n/self::NumericLiteral/@ValueAsInt,
+       for $a in $n/self::InfixExpression[@Operator = '*']/*[1]/self::NumericLiteral/@ValueAsInt,
+           $b in $n/self::InfixExpression[@Operator = '*']/*[2]/self::NumericLiteral/@ValueAsInt
+       return $a * $b,
+       for $name in $n[self::VariableAccess or self::FieldAccess]/@Name
+       return $n/ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $name]/*[2]
+                /self::NumericLiteral/@ValueAsInt)
+    },
+    $allows := function($limit, $most) {
+      not($mentionsSize($limit)) and (every $number in $numbers($limit) satisfies $number > 1 and $number <= $most)
+    },
+    $measures := function($n, $name) {
+      exists($n/(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])
+               /*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
+    },
+    $limits := function($condition, $name) {
+      some $c in $condition/descendant-or-self::InfixExpression
+        [every $a in ancestor::*[ancestor-or-self::* intersect $condition]
+           satisfies exists($a/self::InfixExpression[@Operator = '||'])]
+      satisfies
+        $c/@Operator = '>' and $measures($c/*[1], $name) and $allows($c/*[2], 100)
+        or $c/@Operator = '>=' and $measures($c/*[1], $name) and $allows($c/*[2], 101)
+        or $c/@Operator = '<' and $measures($c/*[2], $name) and $allows($c/*[1], 100)
+        or $c/@Operator = '<=' and $measures($c/*[2], $name) and $allows($c/*[1], 101)
+    },
+    $exits := function($then) {
+      exists($then/(self::ThrowStatement | self::ReturnStatement
+                    | self::Block/*[last()][self::ThrowStatement or self::ReturnStatement]))
+    },
+    $checked := function($anchor, $source) {
+      some $name in $listedIn($source)/@Name satisfies
+        (some $if in $anchor/ancestor-or-self::*[parent::Block]/preceding-sibling::IfStatement
+         satisfies $exits($if/*[2]) and $limits($if/*[1], $name)
+           and empty($if/following-sibling::*/descendant-or-self::AssignmentExpression[*[1]/@Name = $name])
+           and empty($if/following-sibling::*/descendant-or-self::MethodCall
+                       [@MethodName = ('add', 'addAll', 'addFirst', 'addLast', 'offer', 'push', 'put', 'putAll')]
+                       [*[1][self::VariableAccess or self::FieldAccess]/@Name = $name]))
+    },
     $mappers := ('map', 'flatMap', 'forEach', 'forEachOrdered', 'mapToObj', 'mapToInt', 'mapToLong', 'peek'),
     $isScope := function($n) {
       exists($n[self::ForeachStatement or self::ForStatement
@@ -177,21 +224,23 @@ let $clientTypes := function($r) {
     }
 return (
   //MethodCall[@MethodName = $mappers][$collection(*[1])]
-    [not($fixedChain(*[1])) and not($chunkVariable(*[1]))]
+    [not($fixedChain(*[1])) and not($chunkVariable(*[1])) and not($checked(., *[1]))]
     [ArgumentList/*[1][self::LambdaExpression][$startsIn(.)][not($waits(.))]
      or ArgumentList/*[1][self::MethodReference][*[1][self::ThisExpression or self::TypeExpression]]
           [let $ref := . return some $m in ancestor::ClassBody[1]/MethodDeclaration[@Name = $ref/@MethodName]
              satisfies $starts2($m/Block)]]
     [not($drained(.))]
-  | //ForeachStatement[not($fixedChain(*[2])) and not($chunkVariable(*[2]))][$startsIn(.)][not($waits(.))]
-  | //ForStatement[$growing(.)][$startsIn(.)][not($waits(.))]
+  | //ForeachStatement[not($fixedChain(*[2])) and not($chunkVariable(*[2])) and not($checked(., *[2]))][$startsIn(.)][not($waits(.))]
+  | //ForStatement[$growing(.)]
+      [not($checked(., InfixExpression/*[2]/(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])/*[1]))]
+     [$startsIn(.)][not($waits(.))]
   | //MethodCall[@MethodName = ('invokeAll', 'invokeAny')][$unboundedExecutor(*[1])]
       [let $tasks := ArgumentList/*[1],
            $built := ($tasks, $tasks/self::VariableAccess/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                         //VariableDeclarator[VariableId/@Name = $tasks/@Name]/*[2])
        return some $e in $built satisfies
          exists($chain($e)/self::MethodCall[@MethodName = $mappers][$collection(*[1])])
-         and $remote($e) and not($fixedChain($e)) and not($chunkVariable($e))]
+         and $remote($e) and not($fixedChain($e)) and not($chunkVariable($e)) and not($checked($e, $e))]
 )[not($bounded(.))]
 ]]></value>
       </property>
