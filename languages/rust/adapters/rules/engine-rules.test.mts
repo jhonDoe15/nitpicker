@@ -2,7 +2,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../catalog/rules/rule-ids.mts';
+import {
+  CERTAIN_RESULT,
+  RUST_PRESET_RULE_IDS,
+  RUST_TEST_RULE_IDS,
+} from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -77,7 +81,7 @@ describe('rustRuleFindings', () => {
       '--rules',
       [
         ...RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)),
-        '_CertainResult',
+        CERTAIN_RESULT,
       ].join(','),
       '--depth',
       '--imports',
