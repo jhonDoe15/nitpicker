@@ -3,7 +3,9 @@ import { useTempProjects } from '../../../../../../shared/test-support/temp-proj
 import { module, type Pair } from '../../test-support/test-only-modules.mts';
 import { readCompleteProjects } from '../../test-only/test-only-classes.mts';
 import { wholeBuild } from '../../whole-build/whole-build.mts';
+import { unnamedGroups } from '../named-anywhere.mts';
 import { readUnusedClassFindings } from '../unused-classes.mts';
+import { nestedCandidates, unnamedNested } from './nested-types.mts';
 
 const projectWith = useTempProjects('nitpicker-nested-types-');
 const MAIN = 'src/main/java/shop';
@@ -40,6 +42,12 @@ describe('a type inside another', () => {
     expect(
       symbolsOf('  static class Page {\n    record Line(int at) {}\n  }\n  Page first;'),
     ).toEqual(['shop.Report.Page.Line']);
+  });
+
+  it('is found in a file with braces that do not match', () => {
+    expect(symbolsOf('  record Page(int at) {}\n}\n}\n}\nclass Extra {')).toEqual([
+      'shop.Report.Page',
+    ]);
   });
 
   it('is reported when only its own body names it', () => {
@@ -128,6 +136,24 @@ describe('the text of a group of classes', () => {
     expect(first?.message).toContain('Delete these classes together.');
   });
 
+  it('names every class that uses one of them', () => {
+    const files = {
+      One: 'class One { Two next; Six last; }\n',
+      Two: 'class Two { Six next; }\n',
+      Six: 'class Six { One next; }\n',
+    };
+    const found = findingsOf(files, [
+      ['shop.One', 'shop.Two'],
+      ['shop.One', 'shop.Six'],
+      ['shop.Two', 'shop.Six'],
+      ['shop.Six', 'shop.One'],
+    ]);
+
+    expect(found.map(({ message }) => message).join('\n')).toContain(
+      'only shop.One and shop.Two use it, and nothing outside this group uses shop.One and shop.Two',
+    );
+  });
+
   it('shortens a long list', () => {
     const [first] = ring(['A1', 'A2', 'A3', 'A4', 'A5', 'A6']);
 
@@ -155,4 +181,16 @@ describe('classes of a group in one file', () => {
 
     expect(findingsOf({ Leaf: third }, used)).toEqual([]);
   });
+});
+
+it('judges a class whose file is not among the project texts', () => {
+  const root = projectWith({
+    [`${MAIN}/Report.java`]: 'package shop;\nclass Report {\n  record Page(int at) {}\n}\n',
+  });
+  const projects = [module(root, '', { classes: ['shop.Report'], main: [], tests: [] })];
+  const build = { ...wholeBuild(root, readCompleteProjects(projects)), texts: () => [] };
+  const declarations = build.declarations();
+
+  expect(unnamedGroups([declarations], build)).toEqual([declarations]);
+  expect(unnamedNested(nestedCandidates(build, declarations), build)).toHaveLength(1);
 });

@@ -59,10 +59,10 @@ function listed(names: readonly string[]): string {
 function usedOnlyBy(member: Declaration, group: readonly Declaration[], users: Users): Reason {
   const others = group.filter((other) => other !== member).map(({ className }) => className);
   const [only] = others;
+  const using = users.get(keyOf(member)) ?? new Set();
   if (only === undefined) {
     return UNNAMED;
   }
-  const using = users.get(keyOf(member)) ?? new Set();
   const direct = group.filter((other) => using.has(keyOf(other))).map(({ className }) => className);
   return {
     why:
