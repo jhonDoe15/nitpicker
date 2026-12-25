@@ -16,7 +16,6 @@ import type {
   TypeSources,
 } from '../../extract-types.mts';
 import type { WriteEdit } from '../../../../../../shared/fix/recipes/hygiene/typed/hygiene-types.mts';
-import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 import { outcomeOf } from '../../../../../../shared/fix/recipes/extract/outcomes.mts';
 import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { indentUnit } from '../java-extract.mts';
@@ -138,12 +137,8 @@ function sourceEdits(
   { sources }: CrossGroup,
   bodies: readonly OwnedEdit[],
 ): { declined: string | undefined; bodies: OwnedEdit[]; extras: ReplaceEdit[] } {
-  const byFile = new Map<string, OwnedEdit[]>(sources.map(({ file }) => [file, []]));
-  for (const body of bodies) {
-    addToGroup(byFile, body.path, body);
-  }
   const results = sources.map(({ file, rootNode, text }) => {
-    const own = present(byFile.get(file));
+    const own = bodies.filter(({ path: edited }) => edited === file);
     const done = importEditing(rootNode, text, own);
     function withFile(edit: Edit): ReplaceEdit {
       return { type: 'replace', path: file, ...edit };
