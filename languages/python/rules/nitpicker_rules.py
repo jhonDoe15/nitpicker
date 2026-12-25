@@ -170,19 +170,28 @@ def build_project(paths, options, findings=None):
     return project
 
 
+def check_files(project, modules):
+    from walking.kept import forget
+    from workers.forked import forked_map
+
+    def check_file(path):
+        results = file_results(project.contexts[path], modules)
+        forget()
+        return results
+
+    return forked_map(check_file, list(project.contexts))
+
+
 def check_all(paths, options, modules):
     from checks.comments import stub_findings
     from security.support import support_files
-    from walking.kept import forget
 
     findings = [item for path in paths for item in stub_findings(path)]
     project = build_project(paths, options, findings)
     allowances = []
-    for context in project.contexts.values():
-        found, allowed = file_results(context, modules)
+    for found, allowed in check_files(project, modules):
         findings.extend(found)
         allowances.extend(allowed)
-        forget()
     support = project.memo("security-support-files", support_files)
     results = Results(findings + review_findings(project), allowances, sorted(support))
     results.project = project
