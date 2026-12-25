@@ -201,8 +201,11 @@ the result. A `mutateAsync` call with `try`/`catch` or `.catch`, and a project w
 React memo props: `nitpicker/react-no-unstable-memo-props` (production source in a React project, in `eslint-lint`)
 reports a JSX element of a component made with `memo(...)` and no comparison function (same file, or a project file it
 is imported from) that is rendered in a component body with a prop that is new on every render: an object or array
-literal, a function, a `.bind(...)` call, a JSX element, or a `const` or function declared in that body to one of
-those. `key`, `ref`, `children`, elements with JSX or expression children, elements built outside render, `async`
+literal, a function, a `.bind(...)` call, a JSX element, a list worked out there (`filter`, `map`, `flatMap`,
+`toSorted`, `toReversed`, a sorted or reversed spread copy, `Object.keys`, `values`, `entries`, `fromEntries`), a
+branch of `??`, `||` or `? :` that is one of those (not a fallback on a value from a `use*` call, unless it follows a
+lookup by a changing key), or a `const` or function declared in that body to one of them.
+`key`, `ref`, `children`, elements with JSX or expression children, elements built outside render, `async`
 components, components with no parameters and no hook call, components from packages and projects with the React
 Compiler are left alone.
 
@@ -213,11 +216,16 @@ has no condition that reads a value it writes. Package hooks, memoized values an
 left alone.
 
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in
-`eslint-lint`) reports an inline selector that returns an object or array literal, `Object.keys`, `values`, `entries`
-or `fromEntries`, or the result of `filter`, `map`, `flatMap`, `toSorted` or `toReversed`, passed without an equality
-argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand `create`, or to
-Zustand `useStore(store, selector)`. Hooks are resolved to the project file that creates them; `createWithEqualityFn`
-stores, wrapped hooks and hooks from packages are left alone.
+`eslint-lint`) reports a selector, inline or declared in the same file, that returns an object or array literal,
+`Object.keys`, `values`, `entries` or `fromEntries`, the result of `filter`, `map`, `flatMap`, `toSorted` or
+`toReversed`, a sorted or reversed spread copy, a branch of `? :` that is one of those, or the fallback of `??` or
+`||` after a lookup by a key that changes (`byId[id]`, `byId.get(id)`; not a written or constant key), passed
+without an equality argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand
+`create`, or to Zustand `useStore(store, selector)`. It also reports such a property of the object returned by the
+`mapStateToProps` of react-redux `connect` without `mergeProps`, `areStatePropsEqual` or `pure: false`. An empty list
+or object literal in a branch or early return is not read. Hooks are resolved to the
+project file that creates them; `createWithEqualityFn` stores, wrapped hooks, hooks from packages and selectors from
+other files are left alone.
 
 React external stores: `nitpicker/react-no-unstable-store-subscribe` (production source in a React project, in
 `eslint-lint`) reports a `useSyncExternalStore` call whose `subscribe` argument is written inline or declared in the
@@ -369,7 +377,11 @@ Objects built on every call: `pmd/ReusableObjectPerCall` in the Java and Kotlin 
 `reusable-object-per-call` in the Python preset report an object that is safe to share once built
 and costly to build (Jackson mappers, Gson, `JAXBContext`, validator factories, constant-pattern
 formatters, `Intl` formatters, Ajv, pydantic `TypeAdapter`, jinja2 `Environment`) made in a
-function that runs on every call, in production code. The Go preset has no rule engine of its own
+function that runs on every call, in production code. In the TypeScript and JavaScript presets it
+also reports zod object schemas built from fixed parts in a request handler, loop, list callback,
+component or hook, Handlebars, EJS, lodash and markdown-it templates or parsers built from fixed
+parts on every call, and a locale method with fixed options that builds a
+formatter for every element of a list. The Go preset has no rule engine of its own
 yet.
 
 Abort signal forwarding: `nitpicker/require-abort-signal-forwarding` (production source, in `eslint-lint`) reports an awaited
