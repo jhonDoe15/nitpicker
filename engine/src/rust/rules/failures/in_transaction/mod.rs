@@ -12,7 +12,7 @@ use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::declared;
-use crate::rust::rules::per_item::shape::deferred::skipped_file;
+use crate::rust::rules::per_item::shape::deferred::{in_package, skipped_file};
 use crate::rust::rules::support::{View, callee, outer_function};
 use database::{Form, has_models, is_postgres, uses_a_library};
 use facts::{Facts, Helper, Place, Transaction};
@@ -86,10 +86,11 @@ fn helper(file: &File, lendable: Lendable, models: bool) -> Option<Helper> {
     let is_async = file.bindings.body(scope.end).is_some_and(|body| body.kind.is_async());
     let gives_result = gives_result(view, function);
     let found = collect(file, &mut scope, models);
+    let controls = found.controls.iter().map(|(_, control)| *control).collect();
     let statements = Reading { file, scope: &scope, is_async, gives_result }.statements(found);
     let name = view.field(function, "name").map(|name| view.text(name).to_string())?;
     let (place, path) = (place(view, function), declared(view, function));
-    Some(Helper { place, path, name, parameter, position, count, gives_result, statements })
+    Some(Helper { place, path, name, parameter, position, count, gives_result, controls, statements })
 }
 
 fn nested_in(file: &File, begun: &[Begun]) -> HashSet<u32> {
@@ -101,6 +102,27 @@ fn nested_in(file: &File, begun: &[Begun]) -> HashSet<u32> {
     own.chain(lent.map(|binding| binding.node)).collect()
 }
 
+fn endless(view: &View) -> Vec<String> {
+    if !view.file.text.contains("-> !") {
+        return Vec::new();
+    }
+    let never = |function: &u32| view.field(*function, "return_type").is_some_and(|ty| view.kind(ty) == "never_type");
+    let functions = view.all().filter(|node| view.kind(*node) == "function_item").filter(never);
+    functions.filter_map(|function| view.field(function, "name")).map(|name| view.text(name).to_string()).collect()
+}
+
+fn is_a_test_file(file: &SourceFile) -> bool {
+    in_package(file).1.with_extension("").components().any(|part| part.as_os_str() == "tests")
+}
+
+impl IgnoredFailureInTransaction {
+    fn keep(&self, path: &str, facts: Facts) {
+        if let Ok(mut known) = self.0.lock() {
+            known.insert(path.to_string(), facts);
+        }
+    }
+}
+
 impl FileRule for IgnoredFailureInTransaction {
     fn id(&self) -> &'static str {
         ID
@@ -108,7 +130,9 @@ impl FileRule for IgnoredFailureInTransaction {
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let view = View::of(file);
-        if skipped_file(file) || !uses_a_library(&view) {
+        let endless = endless(&view);
+        if skipped_file(file) || is_a_test_file(file) || !uses_a_library(&view) {
+            self.keep(&file.path, Facts { endless, ..Facts::default() });
             return;
         }
         let models = has_models(&view);
@@ -119,9 +143,7 @@ impl FileRule for IgnoredFailureInTransaction {
             parameters(&file).into_iter().filter_map(|lendable| helper(&file, lendable, models)).collect();
         let transactions =
             begun.into_iter().filter_map(|one| transaction(&file, one, models, &helpers, &nested)).collect();
-        if let Ok(mut known) = self.0.lock() {
-            known.insert(file.view.file.path.clone(), Facts { transactions, helpers });
-        }
+        self.keep(&file.view.file.path, Facts { transactions, helpers, endless });
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {

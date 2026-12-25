@@ -25,6 +25,9 @@ pub const RUNS: &[&str] = &[
 
 const CHANGES: &[&str] = &["execute", "execute_batch", "execute_many", "batch_execute", "insert", "copy_in"];
 
+const WRAPS: &[&str] = &["AssertSqlSafe", "from", "new"];
+const FORMATS: &[&str] = &["format", "concat", "formatcp", "concatcp", "formatdoc", "indoc"];
+
 const VERBS: &[&str] =
     &["insert", "update", "delete", "merge", "create", "alter", "drop", "truncate", "replace", "upsert"];
 
@@ -85,22 +88,37 @@ fn text_in(view: &View, link: u32) -> Option<u32> {
     }
 }
 
+fn formatted(view: &View, given: u32) -> Option<String> {
+    let base = *chain(view, given).last()?;
+    if view.kind(base) == "call_expression" {
+        let is_wrapper = callee(view, base).is_some_and(|name| WRAPS.contains(&name));
+        return arguments(view, base).first().filter(|_| is_wrapper).and_then(|inner| formatted(view, *inner));
+    }
+    if is_text(view, base) {
+        return literal(view, base);
+    }
+    let name = view.field(base, "macro").map_or("", |name| view.text(name));
+    let text = literal(view, base).filter(|_| FORMATS.contains(&name.rsplit("::").next().unwrap_or(name)))?;
+    let start = without_comments(&text);
+    let is_open = start.is_empty() || start.starts_with('{') && !start.starts_with("{{");
+    (!is_open).then_some(text)
+}
+
 fn literal(view: &View, link: u32) -> Option<String> {
     let found = if view.kind(link) == "call_expression" {
         let given = arguments(view, link);
-        let borrowed = |node: &u32| match view.kind(*node) {
-            "reference_expression" => view.children(*node).last().copied(),
-            _ => Some(*node),
-        };
         let written = given.iter().copied().find(|node| is_text(view, *node));
-        written.or_else(|| given.iter().filter_map(borrowed).find_map(|node| text_in(view, node)))
+        if written.is_none() {
+            return given.iter().find_map(|node| formatted(view, *node));
+        }
+        written
     } else {
         text_in(view, link)
     };
     found.map(|node| view.text(node).trim_start_matches(['r', '#']).trim_start_matches('"').to_string())
 }
 
-fn changes(sql: &str) -> bool {
+fn without_comments(sql: &str) -> &str {
     let mut text = sql;
     loop {
         text = text.trim_start_matches(|letter: char| letter.is_whitespace() || letter == '(' || letter == '\\');
@@ -109,10 +127,13 @@ fn changes(sql: &str) -> bool {
         } else if let Some(rest) = text.strip_prefix("/*") {
             text = rest.split_once("*/").map_or("", |(_, after)| after);
         } else {
-            break;
+            return text;
         }
     }
-    let lower = text.to_ascii_lowercase();
+}
+
+fn changes(sql: &str) -> bool {
+    let lower = without_comments(sql).to_ascii_lowercase();
     let mut words = lower.split(|letter: char| !letter.is_ascii_alphabetic()).filter(|word| !word.is_empty());
     match words.next() {
         Some("with") => {

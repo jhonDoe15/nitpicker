@@ -1,6 +1,7 @@
 use super::super::scope::File;
-use super::{Followed, Follower, Value};
-use crate::rust::rules::support::{callee, receiver};
+use super::arms::asks_about_the_database;
+use super::{Choice, Followed, Follower, Value};
+use crate::rust::rules::support::{arguments, callee, receiver};
 
 const COLLECTS: &[&str] =
     &["push", "insert", "extend", "push_str", "push_back", "append", "add", "replace", "store", "fetch_add"];
@@ -19,8 +20,55 @@ fn tail_values(file: &File, branch: u32) -> Vec<u32> {
             let sides = ["consequence", "alternative"].into_iter().filter_map(|side| view.field(branch, side));
             sides.flat_map(|side| tail_values(file, side)).collect()
         }
+        "match_expression" => {
+            let arms = view.field(branch, "body").map(|body| view.children(body)).unwrap_or_default();
+            let tails: Vec<u32> = arms
+                .iter()
+                .filter_map(|arm| view.field(*arm, "value"))
+                .flat_map(|arm| tail_values(file, arm))
+                .collect();
+            let forgives = tails.iter().any(|tail| view.text(*tail).starts_with("Ok("));
+            if forgives && asks_about_the_database(view.text(branch)) { vec![branch] } else { tails }
+        }
         _ => vec![branch],
     }
+}
+
+fn is_handed_over(file: &File, value: u32) -> bool {
+    let view = &file.view;
+    let bare = match view.kind(value) {
+        "try_expression" | "await_expression" => {
+            return view.children(value).first().is_some_and(|inner| is_handed_over(file, *inner));
+        }
+        "call_expression" => value,
+        _ => return false,
+    };
+    let is_plain = callee(view, bare).is_some_and(|name| name.starts_with(|first: char| first.is_ascii_lowercase()));
+    let given = arguments(view, bare);
+    is_plain
+        && given.iter().any(|one| {
+            let inner = if view.kind(*one) == "reference_expression" { view.children(*one).last() } else { Some(one) };
+            inner.is_some_and(|inner| is_the_failure(file, *inner))
+        })
+}
+
+pub fn answers(file: &File, node: u32, choice: &Choice) -> bool {
+    let view = &file.view;
+    let leaves = |branch: u32| {
+        view.below(branch).any(|inner| {
+            let text = view.text(inner);
+            matches!(view.kind(inner), "return_expression" | "try_expression")
+                || view.kind(inner) == "macro_invocation"
+                    && ["panic", "bail", "unreachable", "anyhow::bail"].iter().any(|name| text.starts_with(name))
+        })
+    };
+    let is_statement = view.parent(node).is_some_and(|outer| view.kind(outer) == "expression_statement");
+    let is_used = !is_statement || view.parent(node).is_some_and(|outer| file.is_tail(outer));
+    let gives = |branch: u32| {
+        let is_call = |tail: u32| view.kind(tail) == "call_expression";
+        is_used && tail_values(file, branch).into_iter().any(|tail| !is_call(tail) && value_of(file, tail).is_some())
+    };
+    choice.failed.iter().flatten().any(|branch| leaves(*branch) || gives(*branch))
 }
 
 fn is_the_failure(file: &File, value: u32) -> bool {
@@ -56,6 +104,7 @@ fn value_of(file: &File, tail: u32) -> Option<Value> {
     let head = text.split(|letter: char| !letter.is_alphanumeric() && letter != '_').next().unwrap_or_default();
     let is_typed = head.starts_with(|first: char| first.is_ascii_uppercase()) && !PLAIN_TYPES.contains(&head);
     match text {
+        _ if is_handed_over(file, tail) => Some(Value::Handed),
         "false" => Some(Value::Truth { good: true }),
         "true" => Some(Value::Truth { good: false }),
         "None" => Some(Value::Option { failed_is_none: true }),

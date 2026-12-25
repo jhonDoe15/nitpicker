@@ -66,7 +66,8 @@ fn the_message_names_the_commit_and_a_write_that_is_lost() {
 
 #[test]
 fn the_message_for_a_loop_names_the_other_passes() {
-    let text = "async fn import(client: &mut tokio_postgres::Client, ids: &[i64]) -> Result<(), tokio_postgres::Error> {
+    let text =
+        "async fn import(client: &mut tokio_postgres::Client, ids: &[i64]) -> Result<(), tokio_postgres::Error> {
     let tx = client.transaction().await?;
     for id in ids {
         if let Err(error) = tx.execute(\"INSERT INTO items VALUES ($1)\", &[id]).await {
@@ -128,4 +129,62 @@ fn further_ways_to_open_a_transaction_and_to_drop_a_failure_are_read() {
 #[test]
 fn further_ways_to_keep_a_failure_are_silent() {
     check_silent(rule, "tx-more-silent", include_str!("cases/silent/more.txt"));
+}
+
+#[test]
+fn what_the_transaction_kept_or_told_later_is_silent() {
+    check_silent(rule, "tx-review-silent", include_str!("cases/silent/review.txt"));
+}
+
+#[test]
+fn what_looks_kept_or_told_but_is_not_is_reported() {
+    check(rule, "tx-review", include_str!("cases/reported/review.txt"));
+}
+
+#[test]
+fn the_message_names_the_file_of_the_lost_write_when_it_is_another_one() {
+    let caller = "async fn close(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(\"DELETE FROM teams WHERE id = $1\").bind(id).execute(&mut *tx).await?;
+    crate::audit::record(&mut tx, id).await;
+    tx.commit().await
+}
+";
+    let helper = "pub async fn record(tx: &mut PgConnection, id: i64) {
+    let _ = sqlx::query(\"INSERT INTO audit VALUES ($1)\").bind(id).execute(&mut *tx).await;
+}
+";
+    let files = [("src/a.rs", caller), ("src/audit.rs", helper)];
+    let findings = found(rule().as_ref(), "tx-message-file", &case("message", "", &files));
+    let messages: Vec<String> = findings.into_iter().map(|finding| finding.message).collect();
+    let expected = format!(
+        "{STARTS} `tx.commit()` in `close` (line 5 of `src/a.rs`) still answers `Ok`: the writes in `tx` are lost, the \
+         one on line 3 of `src/a.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`)."
+    );
+    assert_eq!(messages, [expected]);
+}
+
+fn many_paths(calls: usize) -> String {
+    let mut text = "async fn load(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(\"INSERT INTO items VALUES (1)\").execute(&mut *tx).await?;
+    step(&mut tx).await?;
+    tx.commit().await
+}
+async fn step(tx: &mut PgConnection) -> sqlx::Result<()> {
+"
+    .to_string();
+    text.push_str(&"    step(tx).await.ok();\n    other(tx).await.ok();\n".repeat(calls));
+    text.push_str("    Ok(())\n}\nasync fn other(tx: &mut PgConnection) -> sqlx::Result<()> {\n");
+    text.push_str(&"    step(tx).await.ok();\n".repeat(calls));
+    text.push_str("    sqlx::query(\"SELECT 1\").execute(&mut *tx).await.ok();\n    Ok(())\n}\n");
+    text
+}
+
+#[test]
+fn helpers_that_call_each_other_many_times_are_read_once() {
+    let text = many_paths(150);
+    let findings = found(rule().as_ref(), "tx-many-paths", &case("many paths", "", &[("src/a.rs", &text)]));
+    let last = text.lines().position(|line| line.contains("SELECT 1")).map(|at| at + 1);
+    assert_eq!(findings.iter().map(|finding| Some(finding.line)).collect::<Vec<_>>(), [last]);
 }

@@ -1,6 +1,6 @@
-use super::{File, Kind, Scope, closure_home, lent};
+use super::{File, Kind, Scope, closure_home, is_test_code, lent};
 use crate::rust::bindings::Binding;
-use crate::rust::rules::support::{View, arguments, callee, in_test, outer_function, receiver};
+use crate::rust::rules::support::{View, arguments, callee, outer_function, receiver};
 use std::collections::HashSet;
 
 const PASSES: &[&str] = &["unwrap", "expect", "map_err", "context", "with_context", "wrap_err", "wrap_err_with", "ok"];
@@ -79,7 +79,7 @@ fn end_of(view: &View, holder: u32) -> Option<u32> {
 pub fn named(file: &File) -> Vec<Begun> {
     let view = &file.view;
     let found = file.bindings.all().iter().filter_map(|binding| {
-        let call = begin_of(view, binding).filter(|call| !in_test(view, *call))?;
+        let call = begin_of(view, binding).filter(|call| !is_test_code(view, *call))?;
         let home = file.bindings.body(binding.holder)?;
         let scope = Scope {
             kind: Kind::Named,
@@ -96,7 +96,7 @@ pub fn closures(file: &File) -> Vec<Begun> {
     let view = &file.view;
     let calls =
         view.all().filter(|node| view.kind(*node) == "call_expression" && callee(view, *node) == Some("transaction"));
-    let found = calls.filter(|call| !in_test(view, *call)).filter_map(|call| {
+    let found = calls.filter(|call| !is_test_code(view, *call)).filter_map(|call| {
         receiver(view, call)?;
         let closure = *arguments(view, call).iter().find(|given| view.kind(**given) == "closure_expression")?;
         let list = view.field(closure, "parameters")?;
@@ -144,7 +144,7 @@ pub fn parameters(file: &File) -> Vec<Lendable> {
             let ty = view.field(*parameter, "type").map_or("", |ty| view.text(ty));
             let bound = file.bindings.all().iter().find(|binding| binding.holder == *parameter);
             let Some(binding) = bound.filter(|_| may_hold_a_connection(view, function, ty)) else { continue };
-            if in_test(view, function) {
+            if is_test_code(view, function) {
                 break;
             }
             let scope = Scope { kind: Kind::Parameter, end, home: function, names: HashSet::from([binding.node]) };

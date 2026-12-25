@@ -1,9 +1,9 @@
-use super::facts::{Act, Fate, Place, Reach, Statement};
-use super::flow::{Effect, Flow, Walker};
-use super::follow::{Followed, Follower, Value, flags};
-use super::scope::statements::{Control, Found, is_in_a_savepoint};
+use super::facts::{Act, Control, Doubt, Fate, Place, Reach, Statement};
+use super::flow::{Effect, Flow, Known, Onward, Walker};
+use super::follow::{Followed, Follower, Value, answers, flags};
+use super::scope::statements::{Found, is_in_a_savepoint};
 use super::scope::{File, Scope};
-use crate::rust::rules::support::{LOOPS, View};
+use crate::rust::rules::support::{LOOPS, View, callee};
 use std::collections::HashMap;
 
 pub struct Reading<'a, 'f> {
@@ -20,6 +20,7 @@ struct Followings {
     fate: Fate,
     failed: Flow,
     worked: Flow,
+    is_saved: bool,
 }
 
 pub fn place(view: &View, node: u32) -> Place {
@@ -34,19 +35,28 @@ impl Reading<'_, '_> {
         let undone = found.controls.iter().filter(|(_, control)| *control == Control::Undo);
         effects.extend(undone.map(|(call, _)| (*call, Effect::Stops)));
         let mut read = Vec::new();
+        let mut kept: Vec<u32> = found.controls.iter().filter(|one| one.1 != Control::Undo).map(|one| one.0).collect();
         for (at, (call, act)) in found.statements.into_iter().enumerate().rev() {
+            while let Some(control) = kept.pop_if(|control| self.file.start(*control) > self.file.start(call)) {
+                if self.is_at_home(control) && self.one(control, Act::Opaque, false, &effects).fate == Fate::Passed {
+                    effects.insert(control, Effect::Stops);
+                }
+            }
             let is_saved = is_in_a_savepoint(&self.file.view, &found.controls, call);
             let one = self.one(call, act, is_saved, &effects);
-            if matches!(one.fate, Fate::Dropped) || !self.is_at_home(call) {
+            let is_lent = matches!(one.act, Act::Lent(_));
+            if matches!(one.fate, Fate::Dropped) && !is_lent || !self.is_at_home(call) {
                 read.push(one);
                 continue;
             }
-            let effect = if matches!(one.act, Act::Lent(_)) { Effect::StopsWith(at) } else { Effect::Stops };
+            let effect = if is_lent { Effect::StopsWith(at) } else { Effect::Stops };
             effects.insert(call, effect);
             read.push(one);
         }
         read.reverse();
-        (0..read.len()).map(|at| self.finished(&read, at)).collect()
+        let commits: Vec<u32> = found.commits;
+        let onward = Onward { file: self.file, scope: self.scope, commits: &commits };
+        (0..read.len()).map(|at| self.finished(&read, at, &onward)).collect()
     }
 
     fn is_at_home(&self, call: u32) -> bool {
@@ -57,15 +67,21 @@ impl Reading<'_, '_> {
         let mut follower = Follower::new(self.file, self.scope.home, call);
         follower.follow(call, Value::Result);
         let found = follower.found;
-        let walker = |has_failed: bool| Walker {
+        let walker = |has_failed: bool, goes_on: bool| Walker {
             file: self.file,
             scope: self.scope,
             effects,
             choices: &found.choices,
             has_failed,
             gives_result: self.gives_result,
+            known: Known::on_the_way(self.file, self.scope, call, goes_on),
         };
-        let failed = walker(true).from(call);
+        let failures = found.choices.values().flat_map(|choice| choice.failed.iter().flatten());
+        let first = walker(true, false);
+        let goes_on = failures.into_iter().all(|branch| !first.run(*branch, true).stops);
+        let walker = |has_failed: bool| walker(has_failed, goes_on);
+        let mut failed = walker(true).from(call);
+        failed.unless.extend(found.handlers.iter().map(|handler| Doubt::Call(*handler)));
         let worked = walker(false).from(call);
         let is_known = self.is_at_home(call) && !is_saved && (found.is_awaited || !self.is_async);
         let fate = if !is_known {
@@ -80,12 +96,18 @@ impl Reading<'_, '_> {
             Fate::Told
         } else if failed.commit.is_none() && !failed.returns {
             if failed.gives_error { Fate::Passed } else { Fate::Stopped }
-        } else if self.is_asked(call, &found, &walker(true)) {
+        } else if self.is_asked(call, &found, &walker(true)) || self.is_answered(&found, failed.commit) {
             Fate::Told
         } else {
             Fate::Dropped
         };
-        Followings { call, act, found, fate, failed, worked }
+        Followings { call, act, found, fate, failed, worked, is_saved }
+    }
+
+    fn is_answered(&self, found: &Followed, commit: Option<u32>) -> bool {
+        let Some(commit) = commit else { return false };
+        let is_after = |choice: &u32| self.file.start(*choice) > self.file.view.nodes[commit as usize].end;
+        found.choices.iter().any(|(node, choice)| is_after(node) && answers(self.file, *node, choice))
     }
 
     fn is_asked(&self, call: u32, found: &Followed, walker: &Walker) -> bool {
@@ -115,7 +137,8 @@ impl Reading<'_, '_> {
             });
             place(view, method.unwrap_or(node))
         });
-        Reach { commit, returns: flow.returns, unless: flow.unless.clone() }
+        let name = |call: &u32| callee(view, *call).unwrap_or_default().to_string();
+        Reach { commit, returns: flow.returns, unless: flow.unless.iter().map(|one| one.named(&name)).collect() }
     }
 
     fn loops_around(&self, call: u32) -> Vec<u32> {
@@ -125,40 +148,45 @@ impl Reading<'_, '_> {
         inside.filter(|node| LOOPS.contains(&view.kind(*node))).collect()
     }
 
-    fn are_apart(&self, one: u32, other: u32) -> bool {
-        let view = &self.file.view;
-        let mut at = one;
-        while let Some(outer) = view.parent(at) {
-            if self.file.covers(outer, other) {
-                let is_head =
-                    |node: u32| view.field(outer, "condition").is_some_and(|head| self.file.covers(head, node));
-                let is_choice = matches!(view.kind(outer), "if_expression" | "match_block");
-                return is_choice && !is_head(one) && !is_head(other);
-            }
-            at = outer;
-        }
-        false
-    }
-
-    fn finished(&self, read: &[Followings], at: usize) -> Statement {
+    fn finished(&self, read: &[Followings], at: usize, onward: &Onward) -> Statement {
         let view = &self.file.view;
         let one = &read[at];
         let end = |node: u32| view.nodes[node as usize].end;
-        let worked: Vec<u32> =
-            one.found.choices.values().flat_map(|choice| choice.worked.iter().flatten().copied()).collect();
+        let is_ruled_out = |sides: Vec<Option<u32>>, against: Vec<Option<u32>>, node: u32| {
+            let holds = |sides: Vec<Option<u32>>| sides.iter().flatten().any(|side| self.file.covers(*side, node));
+            holds(sides) && !holds(against)
+        };
+        let worked_first = |other: &Followings| {
+            let choices = &other.found.choices;
+            let is_after_its_failure =
+                choices.values().any(|choice| is_ruled_out(choice.failed.clone(), choice.worked.clone(), one.call));
+            let taken = |node: u32| choices.get(&node).map(|choice| choice.worked.clone()).unwrap_or_default();
+            !is_after_its_failure && onward.comes_to(other.call, one.call, taken)
+        };
+        let failed_first = |other: &Followings| {
+            let choices = &one.found.choices;
+            let is_after_success =
+                choices.values().any(|choice| is_ruled_out(choice.worked.clone(), choice.failed.clone(), other.call));
+            let taken = |node: u32| choices.get(&node).map(|choice| choice.failed.clone()).unwrap_or_default();
+            other.fate == Fate::Dropped && !is_after_success && onward.comes_to(one.call, other.call, taken)
+        };
         let is_lost = |other: &Followings| {
             let is_before = end(other.call) < self.file.start(one.call);
-            let only_when_worked = worked.iter().any(|branch| self.file.covers(*branch, other.call));
-            !self.are_apart(one.call, other.call) && (is_before || other.fate == Fate::Dropped && !only_when_worked)
+            let is_after = end(one.call) < self.file.start(other.call);
+            is_before && worked_first(other) || is_after && failed_first(other)
         };
         let indices = (0..read.len()).filter(|other| *other != at);
         let others = indices.filter(|other| is_lost(&read[*other])).collect();
         let loops = self.loops_around(one.call);
-        let in_a_loop = |other: &usize| loops.iter().any(|around| self.file.covers(*around, read[*other].call));
+        let in_a_loop = |other: &usize| {
+            let is_around = loops.iter().any(|around| self.file.covers(*around, read[*other].call));
+            is_around && worked_first(&read[*other])
+        };
         Statement {
             place: place(view, one.call),
             act: one.act.clone(),
             fate: one.fate,
+            is_saved: one.is_saved,
             ignored: !one.found.is_used && !one.found.is_passed && !one.found.is_unclear,
             failed: self.reach(&one.failed),
             worked: self.reach(&one.worked),

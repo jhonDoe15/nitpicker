@@ -1,4 +1,5 @@
 use super::super::scope::Kind;
+use super::walk::target;
 use super::{Flow, Walker};
 use crate::rust::rules::support::LOOPS;
 
@@ -55,7 +56,7 @@ impl Walker<'_, '_> {
                 }
             }
             "return_expression" => self.leaving(Some(at)),
-            "break_expression" => Flow { stops: true, jump: self.target(outer), ..Flow::default() },
+            "break_expression" => Flow { stops: true, jump: target(view, outer), ..Flow::default() },
             _ => {
                 let siblings = view.children(outer);
                 let next = siblings.iter().position(|sibling| *sibling == at).map_or(siblings.len(), |place| place + 1);
@@ -68,7 +69,7 @@ impl Walker<'_, '_> {
         let view = &self.file.view;
         let worked: Vec<u32> =
             self.choices.values().flat_map(|choice| choice.worked.iter().flatten().copied()).collect();
-        let is_a_way_out = |node: &u32| view.kind(*node) == "break_expression" && self.target(*node) == Some(around);
+        let is_a_way_out = |node: &u32| view.kind(*node) == "break_expression" && target(view, *node) == Some(around);
         let mut ways_out = view.below(around).filter(is_a_way_out);
         self.has_failed && ways_out.all(|node| worked.iter().any(|branch| self.file.covers(*branch, node)))
     }

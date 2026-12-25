@@ -166,7 +166,19 @@ fn statements_that_lock_or_are_not_in_sight_are_not_writes() {
 
 #[test]
 fn a_statement_built_from_no_text_in_sight_counts_as_a_write() {
-    let body = "async fn f(pool: &PgPool) -> Result<()> {\n    let mut tx = pool.begin().await?;\n    \
-                sqlx::query(&statement!(orders)).execute(&mut *tx).await?;\n    Ok(())\n}\n";
-    assert_eq!(found(body), [2]);
+    for statement in [
+        "&statement!(orders)",
+        "&insert_sql!(\"orders\", \"id\")",
+        "&format!(\"{} VALUES ($1)\", INSERT)",
+        "&format!(\"{verb} orders WHERE id = $1\")",
+        "&format!(\"{cte} DELETE FROM orders\")",
+        "&format!(\"/* {id} */ UPDATE {table} SET a = 1\")",
+        "sqlx::AssertSqlSafe(format!(\"UPDATE {table} SET a = 1\"))",
+    ] {
+        let body = format!(
+            "async fn f(pool: &PgPool) -> Result<()> {{\n    let mut tx = pool.begin().await?;\n    \
+             sqlx::query({statement}).execute(&mut *tx).await?;\n    Ok(())\n}}\n"
+        );
+        assert_eq!(found(&body), [2], "{statement}");
+    }
 }

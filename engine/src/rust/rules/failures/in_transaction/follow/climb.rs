@@ -90,6 +90,7 @@ impl<'a, 'f> Follower<'a, 'f> {
                 _ => Step::On(outer, value),
             },
             "try_expression" if value == Value::Default => Step::End,
+            "try_expression" if value == Value::Handed => self.lose(Value::Result),
             "try_expression" => self.pass(),
             "binary_expression" => self.compared(outer, value),
             "let_chain" => self.condition(outer, value, true),
@@ -154,6 +155,7 @@ impl<'a, 'f> Follower<'a, 'f> {
                 Step::On(call, Value::Option { failed_is_none: good })
             }
             Value::Truth { .. } | Value::Default => Step::On(call, Value::Default),
+            Value::Handed => Step::On(call, value),
             Value::Flag => Step::On(call, value),
         }
     }
@@ -172,6 +174,8 @@ impl<'a, 'f> Follower<'a, 'f> {
         if ends {
             return self.stop();
         }
+        let handled = given.first().into_iter().flat_map(|handler| view.below(*handler));
+        self.found.handlers.extend(handled.filter(|inner| view.kind(*inner) == "call_expression"));
         let first = given.first().map_or("", |first| view.text(*first));
         match first {
             "false" if name == "map_or" => Step::On(call, Value::Truth { good: true }),
@@ -186,7 +190,7 @@ impl<'a, 'f> Follower<'a, 'f> {
         if let Some(alternative) = view.field(holder, "alternative") {
             self.found.is_used = true;
             let is_good = matches!(view.text(pattern).split('(').next(), Some("Ok" | "Some" | "true"));
-            if is_good && !matches!(value, Value::Default | Value::Flag) {
+            if is_good && !matches!(value, Value::Default | Value::Flag | Value::Handed) {
                 let choice =
                     super::Choice { failed: vec![Some(alternative)], worked: vec![None], is_one_enough: false };
                 self.found.choices.insert(holder, choice);
@@ -272,6 +276,11 @@ impl<'a, 'f> Follower<'a, 'f> {
         self.found.is_used = true;
         match value {
             _ if !is_home => return self.lose(value),
+            Value::Handed => {
+                let view = &self.file.view;
+                self.found.is_passed =
+                    view.kind(self.home) != "function_item" || view.field(self.home, "return_type").is_some();
+            }
             Value::Result => self.found.is_passed = true,
             Value::Option { .. } | Value::Truth { .. } | Value::Flag => self.found.is_told = true,
             Value::Default => {}

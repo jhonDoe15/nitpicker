@@ -1,10 +1,11 @@
+use super::super::facts::Doubt;
 use super::super::follow::{asks_about_the_database, tells};
 use super::super::scope::Kind;
 use super::{Effect, Flow, Walker};
-use crate::rust::rules::support::{LOOPS, callee};
+use crate::rust::rules::support::{LOOPS, View, callee};
 
-const STOPS: &[&str] = &["panic", "bail", "unreachable", "todo", "unimplemented"];
-const EXITS: &[&str] = &["exit", "abort", "resume_unwind"];
+pub const STOPS: &[&str] = &["panic", "bail", "unreachable", "todo", "unimplemented"];
+pub const EXITS: &[&str] = &["exit", "abort", "resume_unwind"];
 
 impl Walker<'_, '_> {
     pub fn run(&self, node: u32, in_handler: bool) -> Flow {
@@ -13,7 +14,7 @@ impl Walker<'_, '_> {
             "closure_expression" | "async_block" | "function_item" | "const_block" => Flow::default(),
             "return_expression" => self.returned(node, in_handler),
             "break_expression" | "continue_expression" => {
-                Flow { stops: true, jump: self.target(node), ..Flow::default() }
+                Flow { stops: true, jump: target(view, node), ..Flow::default() }
             }
             "if_expression" => {
                 let condition =
@@ -61,11 +62,12 @@ impl Walker<'_, '_> {
         }
         let effect = match self.effects.get(&node) {
             Some(Effect::Stops) => Flow { stops: true, ..Flow::default() },
-            Some(Effect::StopsWith(at)) => Flow { unless: vec![*at], ..Flow::default() },
+            Some(Effect::StopsWith(at)) => Flow { unless: vec![Doubt::Statement(*at)], ..Flow::default() },
             Some(Effect::Commits) => Flow { commit: Some(node), stops: true, ..Flow::default() },
             None => {
                 let ends = callee(view, node).is_some_and(|name| EXITS.contains(&name));
-                Flow { stops: ends, ..Flow::default() }
+                let unless = if in_handler && !ends { vec![Doubt::Call(node)] } else { Vec::new() };
+                Flow { stops: ends, unless, ..Flow::default() }
             }
         };
         inner.then(effect)
@@ -90,23 +92,6 @@ impl Walker<'_, '_> {
         let value = self.file.view.children(node).first().copied();
         let inner = value.map(|value| self.run(value, in_handler)).unwrap_or_default();
         if inner.is_final() { inner } else { inner.then(self.leaving(value)) }
-    }
-
-    pub fn target(&self, node: u32) -> Option<u32> {
-        let view = &self.file.view;
-        let label = |holder: u32| {
-            let label = view.children(holder).iter().find(|child| view.kind(**child) == "label");
-            label.map(|label| view.text(*label).trim_end_matches(':').trim())
-        };
-        let wanted = label(node);
-        let mut at = view.parent(node);
-        while let Some(outer) = at {
-            if LOOPS.contains(&view.kind(outer)) && (wanted.is_none() || label(outer) == wanted) {
-                return Some(outer);
-            }
-            at = view.parent(outer);
-        }
-        None
     }
 
     pub fn body_of(&self, node: u32, in_handler: bool) -> Flow {
@@ -146,9 +131,14 @@ impl Walker<'_, '_> {
         let view = &self.file.view;
         if let Some(choice) = self.choices.get(&node) {
             let branches = if self.has_failed { &choice.failed } else { &choice.worked };
-            return self.joined(node, branches, self.has_failed, choice.is_one_enough);
+            let flow = self.joined(node, branches, self.has_failed, choice.is_one_enough);
+            let must_leave = self.has_failed && view.kind(node) == "let_declaration" && !flow.is_final();
+            return Flow { stops: flow.stops || must_leave, ..flow };
         }
         match view.kind(node) {
+            "if_expression" if view.field(node, "condition").is_some_and(|head| self.known.holds(head)) => {
+                view.field(node, "consequence").map(|taken| self.run(taken, in_handler)).unwrap_or_default()
+            }
             "if_expression" => {
                 let sides = [view.field(node, "consequence"), view.field(node, "alternative")];
                 self.joined(node, &sides, in_handler, false)
@@ -184,15 +174,44 @@ impl Walker<'_, '_> {
         if flows.is_empty() || leaves_sometimes && (is_one_enough || is_let_go) {
             return Flow { stops: leaves_sometimes, gives_error, ..Flow::default() };
         }
-        let reached = |flow: &&Flow| flow.commit.is_some() || flow.returns;
-        let mut found: Vec<&Flow> = flows.iter().filter(reached).collect();
-        found.sort_by_key(|flow| !flow.unless.is_empty());
-        let stops = flows.iter().all(|flow| flow.stops);
-        if let Some(first) = found.first() {
-            return Flow { stops, ..(*first).clone() };
+        if is_one_enough || is_let_go {
+            let unless = flows.iter().flat_map(|flow| flow.unless.clone()).collect();
+            return self.closed(&flows, unless);
         }
-        let is_sure = flows.iter().all(|flow| flow.leaves() || !flow.unless.is_empty());
-        let unless = if is_sure { flows.iter().flat_map(|flow| flow.unless.clone()).collect() } else { Vec::new() };
+        let open: Vec<&Flow> = flows.iter().filter(|flow| !flow.leaves()).collect();
+        let is_sure = !open.is_empty() && open.iter().all(|flow| !flow.unless.is_empty());
+        let unless = match open.as_slice() {
+            [only] => only.unless.clone(),
+            _ if is_sure => vec![Doubt::Each(open.iter().map(|flow| flow.unless.clone()).collect())],
+            _ => Vec::new(),
+        };
+        self.closed(&flows, unless)
+    }
+
+    fn closed(&self, flows: &[Flow], unless: Vec<Doubt<u32>>) -> Flow {
+        let stops = flows.iter().all(|flow| flow.stops);
+        let reached = |flow: &&Flow| flow.commit.is_some() || flow.returns;
+        let first = flows.iter().filter(reached).min_by_key(|flow| flow.waits_for_a_statement());
+        if let Some(first) = first {
+            return Flow { stops, ..first.clone() };
+        }
+        let gives_error = flows.iter().any(|flow| flow.gives_error);
         Flow { stops, gives_error, jump: flows.iter().find_map(|flow| flow.jump), unless, ..Flow::default() }
     }
+}
+
+pub fn target(view: &View, node: u32) -> Option<u32> {
+    let label = |holder: u32| {
+        let label = view.children(holder).iter().find(|child| view.kind(**child) == "label");
+        label.map(|label| view.text(*label).trim_end_matches(':').trim())
+    };
+    let wanted = label(node);
+    let mut at = view.parent(node);
+    while let Some(outer) = at {
+        if LOOPS.contains(&view.kind(outer)) && (wanted.is_none() || label(outer) == wanted) {
+            return Some(outer);
+        }
+        at = view.parent(outer);
+    }
+    None
 }

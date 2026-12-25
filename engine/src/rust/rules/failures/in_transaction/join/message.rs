@@ -14,7 +14,7 @@ fn shown(file: &str) -> String {
     short.to_string_lossy().replace('\\', "/")
 }
 
-pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, is_in_a_helper: bool) -> String {
+pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, at: &Place, is_in_a_helper: bool) -> String {
     let line = commit.line;
     let place = if is_in_a_helper {
         format!("in `{}` (line {line} of `{}`)", transaction.function, shown(&commit.file))
@@ -27,7 +27,7 @@ pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, is_in_a_h
     };
     let included = match lost {
         Lost::OtherPasses => "those of the other passes".to_string(),
-        Lost::At(write) if write.file == commit.file => format!("the one on line {}", write.line),
+        Lost::At(write) if write.file == at.file && write.file == commit.file => format!("the one on line {}", write.line),
         Lost::At(write) => format!("the one on line {} of `{}`", write.line, shown(&write.file)),
     };
     format!(

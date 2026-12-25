@@ -37,10 +37,7 @@ impl Join<'_> {
     }
 
     fn is_sure(&self, statements: &[Statement], reach: &Reach) -> bool {
-        !reach.unless.iter().any(|at| match &statements[*at].act {
-            Act::Lent(lent) => self.helpers.surfaces(lent, DEPTH),
-            _ => true,
-        })
+        !self.helpers.ends(statements, &reach.unless, DEPTH)
     }
 
     fn lost(&self, statements: &[Statement], at: usize) -> Option<Lost> {
@@ -54,7 +51,8 @@ impl Join<'_> {
 
     fn check(&mut self, rule: &str, transaction: &Transaction) {
         let statements = &transaction.statements;
-        for (at, one) in statements.iter().enumerate() {
+        let saved = self.helpers.saved(statements, DEPTH);
+        for (at, one) in statements.iter().enumerate().filter(|(at, _)| !saved[*at]) {
             let lost = self.lost(statements, at);
             let drops_it = match &one.act {
                 Act::Run { .. } => true,
@@ -63,16 +61,16 @@ impl Join<'_> {
             };
             if one.fate == Fate::Dropped && drops_it && self.is_sure(statements, &one.failed) {
                 if let (Some(commit), Some(lost)) = (is_inside(&one.failed), &lost) {
-                    self.report(rule, &one.place, message(transaction, commit, lost, false));
+                    self.report(rule, &one.place, message(transaction, commit, lost, &one.place, false));
                 }
             }
             let (Act::Lent(lent), Some(commit)) = (&one.act, is_inside(&one.worked)) else { continue };
             if !self.is_sure(statements, &one.worked) {
                 continue;
             }
-            for Inner { place, lost: own } in self.helpers.dropped_in(lent, one.ignored, DEPTH) {
+            for Inner { place, lost: own } in self.helpers.dropped_in(lent, one.ignored, DEPTH).iter().cloned() {
                 if let Some(lost) = lost.clone().or(own) {
-                    self.report(rule, &place, message(transaction, commit, &lost, true));
+                    self.report(rule, &place, message(transaction, commit, &lost, &place, true));
                 }
             }
         }

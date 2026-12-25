@@ -13,6 +13,13 @@ pub struct Lent {
     pub count: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Save,
+    Release,
+    Undo,
+}
+
 #[derive(Clone, Debug)]
 pub enum Act {
     Run { writes: bool },
@@ -29,11 +36,39 @@ pub enum Fate {
     Unclear,
 }
 
+#[derive(Clone, Debug)]
+pub enum Doubt<C> {
+    Statement(usize),
+    Call(C),
+    Each(Vec<Vec<Doubt<C>>>),
+}
+
+impl<C> Doubt<C> {
+    pub fn is_about_a_statement(&self) -> bool {
+        match self {
+            Doubt::Statement(_) => true,
+            Doubt::Call(_) => false,
+            Doubt::Each(branches) => branches.iter().flatten().any(Doubt::is_about_a_statement),
+        }
+    }
+
+    pub fn named<D>(&self, name: &impl Fn(&C) -> D) -> Doubt<D> {
+        match self {
+            Doubt::Statement(at) => Doubt::Statement(*at),
+            Doubt::Call(call) => Doubt::Call(name(call)),
+            Doubt::Each(branches) => {
+                let branches = branches.iter().map(|branch| branch.iter().map(|one| one.named(name)).collect());
+                Doubt::Each(branches.collect())
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Reach {
     pub commit: Option<Place>,
     pub returns: bool,
-    pub unless: Vec<usize>,
+    pub unless: Vec<Doubt<String>>,
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +77,7 @@ pub struct Statement {
     pub act: Act,
     pub fate: Fate,
     pub ignored: bool,
+    pub is_saved: bool,
     pub failed: Reach,
     pub worked: Reach,
     pub others: Vec<usize>,
@@ -66,6 +102,7 @@ pub struct Helper {
     pub position: usize,
     pub count: usize,
     pub gives_result: bool,
+    pub controls: Vec<Control>,
     pub statements: Vec<Statement>,
 }
 
@@ -73,4 +110,5 @@ pub struct Helper {
 pub struct Facts {
     pub transactions: Vec<Transaction>,
     pub helpers: Vec<Helper>,
+    pub endless: Vec<String>,
 }

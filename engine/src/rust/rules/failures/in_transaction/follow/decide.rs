@@ -28,6 +28,7 @@ impl Follower<'_, '_> {
         let is_plain = top == outer;
         match choice {
             Some(choice) => self.decide(choice, value, !(is_sure && is_plain)),
+            None if is_sure => Step::On(outer, value),
             None => Step::On(outer, Value::Default),
         }
     }
@@ -59,7 +60,7 @@ impl Follower<'_, '_> {
         if is_chain {
             return self.decide(choice, value, true);
         }
-        if matches!(value, Value::Default | Value::Flag) {
+        if matches!(value, Value::Default | Value::Flag | Value::Handed) {
             self.found.asked.push(choice);
             return Step::End;
         }
@@ -73,7 +74,7 @@ impl Follower<'_, '_> {
     }
 
     pub(super) fn choose(&mut self, matched: u32, value: Value) -> Step {
-        if matches!(value, Value::Default | Value::Flag) {
+        if matches!(value, Value::Default | Value::Flag | Value::Handed) {
             self.found.asked.push(matched);
             return Step::End;
         }
@@ -88,7 +89,7 @@ impl Follower<'_, '_> {
     fn handed_on(&mut self, choice: u32) -> Step {
         let failed = self.found.choices[&choice].failed.clone();
         for value in super::told::values_of(self.file, &failed) {
-            if self.seen.insert((choice, value == Value::Result)) {
+            if self.seen.insert((choice, matches!(value, Value::Result | Value::Handed))) {
                 self.follow(choice, value);
             }
         }

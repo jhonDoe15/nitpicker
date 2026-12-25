@@ -2,7 +2,7 @@ pub mod begun;
 pub mod statements;
 
 use crate::rust::bindings::Bindings;
-use crate::rust::rules::support::{View, callee, receiver};
+use crate::rust::rules::support::{View, callee, in_test, receiver};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -64,6 +64,12 @@ impl<'f> File<'f> {
         let ends = self.view.kind(node) != "let_declaration" && !self.view.text(node).ends_with(';');
         ends && self.view.children(block).last() == Some(&node)
     }
+}
+
+pub fn is_test_code(view: &View, node: u32) -> bool {
+    let mut outer = std::iter::successors(Some(node), |at| view.parent(*at));
+    let is_named_tests = |item: u32| view.field(item, "name").is_some_and(|name| view.text(name) == "tests");
+    in_test(view, node) || outer.any(|item| view.kind(item) == "mod_item" && is_named_tests(item))
 }
 
 pub fn method_on(view: &View, value: u32) -> Option<u32> {

@@ -6,7 +6,7 @@ mod told;
 
 pub use arms::asks_about_the_database;
 pub use climb::Follower;
-pub use told::{flags, tells};
+pub use told::{answers, flags, tells};
 
 use std::collections::HashMap;
 
@@ -17,6 +17,7 @@ pub enum Value {
     Truth { good: bool },
     Default,
     Flag,
+    Handed,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -36,4 +37,5 @@ pub struct Followed {
     pub is_awaited: bool,
     pub choices: HashMap<u32, Choice>,
     pub asked: Vec<u32>,
+    pub handlers: Vec<u32>,
 }

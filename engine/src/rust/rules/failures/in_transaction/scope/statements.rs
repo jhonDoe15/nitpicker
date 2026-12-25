@@ -1,4 +1,4 @@
-use super::super::facts::{Act, Lent};
+use super::super::facts::{Act, Control, Lent};
 use super::{File, Scope, given_to, lent, method_on};
 use crate::rust::rules::per_item::graph::called;
 use crate::rust::rules::per_item::shape::chain;
@@ -34,13 +34,6 @@ const MODEL_WRITES: &[&str] =
 const MODEL_READS: &[&str] = &["one", "all", "count", "first", "load", "get_result", "get_results", "load_iter"];
 const BUILDS_A_WRITE: &[&str] = &["insert_into", "replace_into", "insert_or_ignore_into", "update", "delete"];
 const SAVES: &[&str] = &["begin", "transaction", "savepoint", "begin_with_config", "transaction_with_config"];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Control {
-    Save,
-    Release,
-    Undo,
-}
 
 #[derive(Default)]
 pub struct Found {
