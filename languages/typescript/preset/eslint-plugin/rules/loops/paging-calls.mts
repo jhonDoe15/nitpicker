@@ -201,23 +201,25 @@ function loopAssignments(
   return varying;
 }
 
+function argumentNames(call: PagedCall, visitorKeys: VisitorKeys): ReadonlySet<string> {
+  return new Set(argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]));
+}
+
 function followsCursor(
   call: PagedCall,
-  loop: TestedLoop,
   nodes: readonly TSESTree.Node[],
   visitorKeys: VisitorKeys,
 ): boolean {
-  const inputs = argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]);
+  const inputs = argumentNames(call, visitorKeys);
   const results = resultNames(call, nodes, visitorKeys);
   return (
     !takesPicked(argumentsOf(call), declaredBindings(nodes), { picks: picksItem, visitorKeys }) &&
-    exitsLoop(loop.body, visitorKeys) &&
     nodes.filter(isIdentifierAssignment).some(({ operator, left, right }) => {
       const names = new Set([...results].filter((name) => name !== left.name));
       const read = descendants(right, visitorKeys, isFunction).map(nameOf);
       return (
         operator === '=' &&
-        inputs.includes(left.name) &&
+        inputs.has(left.name) &&
         derivesFrom(right, { call, names }, visitorKeys) &&
         [left.name, ...read].some((name) => name !== undefined && CURSOR.test(name))
       );
@@ -229,6 +231,17 @@ function isPolling(call: TSESTree.Node, loop: TestedLoop): boolean {
   return loop.test !== null && contains(loop.test, call);
 }
 
+function isStepped(call: PagedCall, loop: TestedLoop, visitorKeys: VisitorKeys): boolean {
+  if (isPolling(call, loop)) {
+    return true;
+  }
+  const stepped = steppedNames(loop, visitorKeys);
+  const offsets = pageOffsets(call, visitorKeys).flatMap((offset) => [
+    ...namesIn(offset, visitorKeys),
+  ]);
+  return [...argumentNames(call, visitorKeys), ...offsets].some((name) => stepped.has(name));
+}
+
 export function isPagingCall(
   call: PagedCall,
   loop: LoopNode | undefined,
@@ -237,23 +250,18 @@ export function isPagingCall(
   if (isCountingLoop(loop)) {
     return false;
   }
-  const inputs = argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]);
-  const stepped = steppedNames(loop, visitorKeys);
-  const offsets = pageOffsets(call, visitorKeys).flatMap((offset) => [
-    ...namesIn(offset, visitorKeys),
-  ]);
-  if (isPolling(call, loop) || [...inputs, ...offsets].some((name) => stepped.has(name))) {
+  if (isStepped(call, loop, visitorKeys)) {
     return true;
   }
   const nodes = nodesPerPass(call, loop, visitorKeys);
-  if (followsCursor(call, loop, nodes, visitorKeys)) {
+  if (exitsLoop(loop.body, visitorKeys) && followsCursor(call, nodes, visitorKeys)) {
     return true;
   }
   if (!isPagingLoop(loop, nodes, visitorKeys)) {
     return false;
   }
   const varying = loopAssignments(nodes, visitorKeys);
-  const changing = inputs.filter((name) => varying.has(name));
+  const changing = [...argumentNames(call, visitorKeys)].filter((name) => varying.has(name));
   const carried = changing.some((name) => varying.get(name));
   return isOpenLoop(loop) ? carried : changing.length === 0 || carried;
 }

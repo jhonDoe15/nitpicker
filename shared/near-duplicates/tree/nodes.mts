@@ -41,7 +41,7 @@ const LOOP_KINDS = new Set(['for', 'while', 'do', 'foreach']);
 
 export { appendAll };
 
-const COMPARED = ['kind', 'value', 'binding', 'literal', 'commutes'] as const;
+const COMPARED = ['kind', 'value', 'item', 'binding', 'literal', 'commutes'] as const;
 
 const TYPE_SLOTS: Readonly<Record<string, number>> = {
   function: 0,

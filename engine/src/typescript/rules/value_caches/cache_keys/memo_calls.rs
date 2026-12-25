@@ -19,30 +19,6 @@ pub fn member_root(start: Node) -> Node {
     current
 }
 
-/// `cacheCalls`: the calls of the named methods with the variable as first argument.
-pub fn cache_calls<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId, methods: &[&str]) -> Vec<Node<'v>> {
-    scopes
-        .references(symbol)
-        .into_iter()
-        .filter_map(|reference| {
-            let argument = reference.identifier;
-            let call = argument.parent().filter(|call| call.is("CallExpression"))?;
-            if call.list("arguments").first().copied().flatten() != Some(argument) {
-                return None;
-            }
-            let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-            let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-            methods.contains(&property.name()?.as_ref()).then_some(call)
-        })
-        .collect()
-}
-
-/// The source text of the object a method is called on.
-pub fn receiver_text<'t>(text: &'t str, call: Node) -> Option<&'t str> {
-    let object = call.node("callee").filter(|callee| callee.is("MemberExpression"))?.node("object")?;
-    text.get(object.start() as usize..object.end() as usize)
-}
-
 fn reads_outer_cache(scopes: &Scopes, function: Node, symbol: SymbolId) -> bool {
     write_exprs(scopes, symbol).into_iter().any(|written| {
         std::iter::once(written).chain(written.subtree()).any(|node| {
