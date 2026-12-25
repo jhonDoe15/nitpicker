@@ -24,23 +24,38 @@ function unified(selection: readonly string[]): Features {
 }
 
 describe('featuresIn', () => {
-  it('unites the features of each member over its lines and leaves other packages out', () => {
+  it('unites the features of each member and of what the selected crates depend on directly', () => {
     const output = [
-      'base v0.1.0 (/work/base)\tz,a',
-      'serde v1.0.0\tstd',
-      'base v0.1.0 (/work/base)\tb (*)',
-      'derive v0.1.0 (proc-macro) (/work/derive)\t',
+      '0base v0.1.0 (/work/base)\tz,a',
+      '1serde v1.0.0\tstd',
+      '2deeper v1.0.0\tdeep',
+      '1base v0.1.0 (/work/base)\tb (*)',
+      '0derive v0.1.0 (proc-macro) (/work/derive)\t',
       '',
     ].join('\n');
 
-    expect([...featuresIn(output, new Set(['base', 'derive']))]).toEqual([
+    const members = new Set(['base', 'derive']);
+
+    expect([...featuresIn(output, members, new Set(['base']))]).toEqual([
       ['base', 'a,b,z'],
+      ['serde', 'std'],
       ['derive', ''],
     ]);
   });
 });
 
 describe('groupOf', () => {
+  it('keeps apart crates that give a shared dependency other features', () => {
+    const own: Readonly<Record<string, string>> = { a: '', b: 'derive' };
+    const featuresOf = (selection: readonly string[]): Features =>
+      new Map([
+        ...selection.map((name) => [name, ''] as const),
+        ['serde', selection.map((name) => own[name]).join('')],
+      ]);
+
+    expect(groupOf('a', ['a', 'b'], featuresOf)).toEqual(['a']);
+  });
+
   it('keeps apart crates that would change the features of one another', () => {
     const names = ['app', 'base', 'cli'];
 

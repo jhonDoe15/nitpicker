@@ -39,7 +39,7 @@ type Replies = {
 };
 
 function listed(selected: readonly string[]): ProcessResult {
-  const stdout = selected.map((member) => `${member} v0.1.0\t`).join('\n');
+  const stdout = selected.map((member) => `0${member} v0.1.0\t`).join('\n');
   return { status: 0, stdout, stderr: '' };
 }
 
@@ -77,6 +77,7 @@ const warning = [
       code: 'clippy::todo',
       text: 'todo',
       spans: [{ file: `${String(member)}/src/lib.rs`, line: Number(line) }],
+      manifestPath: path.join(folder(String(member)), 'Cargo.toml'),
     }),
   )
   .join('\n');
@@ -124,6 +125,46 @@ describe('a run over several crates of a workspace', () => {
   });
 });
 
+describe('what a shared run leaves out', () => {
+  it('drops what another crate of the run says about a file of this one', () => {
+    const fromBase = compilerMessage({
+      level: 'warning',
+      code: 'dead_code',
+      text: 'never used',
+      spans: [{ file: 'app/src/shared.rs', line: 3 }],
+      manifestPath: path.join(folder('base'), 'Cargo.toml'),
+    });
+    const environment = runProjectsEnvironment(names.map(folder));
+    const replies = { clippy: { status: 0, stdout: fromBase, stderr: '' } };
+
+    expect(clippy(contextOf('app', { environment, replies }).context, workspace)).toEqual([]);
+  });
+
+  it('checks a crate on its own when a package from a registry did not compile', () => {
+    const environment = runProjectsEnvironment(names.map(folder));
+    const broken = { status: 101, stdout: '', stderr: '' };
+    const app = contextOf('app', {
+      environment,
+      replies: { clippy: failed('`serde` (lib)'), alone: broken },
+    });
+
+    expect(() => clippy(app.context, workspace)).toThrow('cargo clippy exited 101');
+  });
+
+  it('shares the run of the other crates beside a member outside the workspace folder', () => {
+    const outside = { name: 'far', manifestPath: path.join(root, '..', 'far', 'Cargo.toml') };
+    const wider = {
+      ...workspace,
+      packages: [...workspace.packages, { ...outside, edition: '2021', targets: [] }],
+    };
+    const folders = [...names.map(folder), path.dirname(outside.manifestPath)];
+    const environment = runProjectsEnvironment(folders);
+    const { context } = contextOf('app', { environment, replies: { clippy: passed } });
+
+    expect(sharedInvocation(context, wider)?.selection).toEqual(['-p', 'app', '-p', 'base']);
+  });
+});
+
 describe('the features of the crates', () => {
   it.each([
     ['cargo cannot list them', () => ({ status: 101, stdout: '', stderr: 'no lock file' })],
@@ -131,7 +172,7 @@ describe('the features of the crates', () => {
       'no other crate builds them alike',
       (selected: readonly string[]) => ({
         status: 0,
-        stdout: selected.map((member) => `${member} v0.1.0\t${selected.join(',')}`).join('\n'),
+        stdout: selected.map((member) => `0${member} v0.1.0\t${selected.join(',')}`).join('\n'),
         stderr: '',
       }),
     ],
@@ -160,22 +201,26 @@ describe('the features of the crates', () => {
   });
 });
 
+const members = new Set(['app', 'base', 'other']);
+
 describe('a failed shared run', () => {
   it.each([
     ['`other` (lib)', false],
+    ['`serde` (lib)', true],
     ['`base` (bench "b")', false],
     ['`base` (lib test)', false],
     ['`base` (lib)', true],
     ['`base` (build script)', true],
     ['`app` (test "t")', true],
   ])('with %s failing keeps app from using it: %s', (unit, blocked) => {
-    const blocks = blocksOf('app', new Set(['app', 'base']));
+    const crate = { name: 'app', members, builtOn: new Set(['app', 'base']) };
+    const blocks = blocksOf(crate);
 
     expect(blocks(failed(unit).stderr)).toBe(blocked);
   });
 
   it('is not used when cargo does not say which crate failed', () => {
-    const blocks = blocksOf('app', new Set(['app']));
+    const blocks = blocksOf({ name: 'app', members, builtOn: new Set(['app']) });
 
     expect(['', 'error: failed to run custom build command'].map(blocks)).toEqual([true, true]);
   });

@@ -51,7 +51,11 @@ function build(
   return {
     command,
     result,
-    diagnostics: cargoDiagnostics(result.stdout, { workspaceRoot, projectRoot }),
+    diagnostics: cargoDiagnostics(
+      result.stdout,
+      { workspaceRoot, projectRoot },
+      invocation.compiles,
+    ),
     brokenElsewhere: everywhere.find(
       ({ tool, file }) =>
         tool === COMPILE_ERROR_TOOL &&

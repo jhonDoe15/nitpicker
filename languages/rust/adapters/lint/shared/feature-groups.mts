@@ -1,13 +1,14 @@
 export type Features = ReadonlyMap<string, string>;
 
 const REPEATED = / \(\*\)| \(proc-macro\)/gu;
+const DEPTH_AND_NAME = /^(\d+)(\S*)/u;
 
 export function featureArguments(names: readonly string[]): string[] {
   return [
     'cargo',
     'tree',
     '--prefix',
-    'none',
+    'depth',
     '--format',
     '{p}\t{f}',
     '--edges',
@@ -16,21 +17,33 @@ export function featureArguments(names: readonly string[]): string[] {
   ];
 }
 
-function featureLines(output: string): readonly (readonly [string, readonly string[]])[] {
+type Line = { readonly depth: number; readonly name: string; readonly features: readonly string[] };
+
+function featureLines(output: string): readonly Line[] {
   return output
     .replaceAll(REPEATED, '')
     .split(/\r?\n/u)
     .flatMap((line) => {
       const [described = '', features] = line.split('\t');
-      const [name = ''] = described.split(' ');
-      return features === undefined ? [] : [[name, features.split(',')] as const];
+      const [, depth, name = ''] = DEPTH_AND_NAME.exec(described) ?? [];
+      return features === undefined
+        ? []
+        : [{ depth: Number(depth), name, features: features.split(',') }];
     });
 }
 
-export function featuresIn(output: string, members: ReadonlySet<string>): Features {
+export function featuresIn(
+  output: string,
+  members: ReadonlySet<string>,
+  selected: ReadonlySet<string>,
+): Features {
   const found = new Map<string, Set<string>>();
-  for (const [name, features] of featureLines(output).filter(([name]) => members.has(name))) {
-    found.set(name, new Set([...(found.get(name) ?? []), ...features]));
+  const above: string[] = [];
+  for (const { depth, name, features } of featureLines(output)) {
+    above[depth] = name;
+    if (members.has(name) || selected.has(above[depth - 1] ?? '')) {
+      found.set(name, new Set([...(found.get(name) ?? []), ...features]));
+    }
   }
   return new Map([...found].map(([name, own]) => [name, [...own].toSorted().join(',')]));
 }

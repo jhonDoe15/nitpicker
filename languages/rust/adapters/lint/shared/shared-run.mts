@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
+import { insideFolder, isInsideDirectory } from '../../../../../shared/paths/contained-path.mts';
 import { runProjectsOf } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { featureArguments, featuresIn, groupOf, type Features } from './feature-groups.mts';
@@ -17,24 +17,48 @@ const OWN_SETUP = ['.cargo/config.toml', '.cargo/config', 'rust-toolchain.toml',
 export type Invocation = {
   readonly selection: readonly string[];
   readonly execute: (command: readonly string[]) => ProcessResult;
+  readonly compiles?: Compiles | undefined;
 };
 
-export type SharedInvocation = Invocation & { readonly blocks: Blocks };
+export type SharedInvocation = Invocation & {
+  readonly blocks: Blocks;
+  readonly compiles: Compiles;
+};
 
 const FAILED_UNIT = /^error: could not compile `([^`]+)` \(([^)]*)\)/u;
 const LINKED_TARGETS = new Set(['lib', 'build script']);
+const LINKED_KINDS = new Set(['lib', 'rlib', 'proc-macro', 'custom-build', 'cdylib', 'dylib']);
 
 type Blocks = (stderr: string) => boolean;
+type Compiles = (manifestPath: string, targetKinds: readonly string[]) => boolean;
 
-export function blocksOf(mine: string, builtOn: ReadonlySet<string>): Blocks {
+type Crate = {
+  readonly name: string;
+  readonly members: ReadonlySet<string>;
+  readonly builtOn: ReadonlySet<string>;
+};
+
+export function blocksOf({ name: mine, members, builtOn }: Crate): Blocks {
   return (stderr) => {
     const errors = stderr.split(/\r?\n/u).filter((line) => line.startsWith('error:'));
     return (
       errors.length === 0 ||
       errors.some((line) => {
         const [, name = '', target = ''] = FAILED_UNIT.exec(line) ?? [];
-        return name === '' || name === mine || (builtOn.has(name) && LINKED_TARGETS.has(target));
+        return (
+          !members.has(name) || name === mine || (builtOn.has(name) && LINKED_TARGETS.has(target))
+        );
       })
+    );
+  };
+}
+
+function compiledFor(workspace: CargoWorkspace, { name: mine, builtOn }: Crate): Compiles {
+  const names = new Map(workspace.packages.map((member) => [member.manifestPath, member.name]));
+  return (manifestPath, targetKinds) => {
+    const name = names.get(manifestPath) ?? '';
+    return (
+      name === mine || (builtOn.has(name) && targetKinds.some((kind) => LINKED_KINDS.has(kind)))
     );
   };
 }
@@ -68,6 +92,7 @@ function selectedMembers(
     const folder = folderOf(member);
     return (
       folder !== root &&
+      isInsideDirectory(root, folder) &&
       selected.has(path.resolve(live, path.relative(project, folder))) &&
       !hasOwnSetup(folder, root)
     );
@@ -90,27 +115,22 @@ function groupFor(
     if (tree.status !== 0) {
       throw new Error(tree.stderr);
     }
-    return featuresIn(tree.stdout, members);
+    return featuresIn(tree.stdout, members, new Set(selection));
   }
-  const grouped = attempt(() => ({
-    group: groupOf(name, names, featuresOf),
-    builtOn: new Set(featuresOf([name]).keys()),
-  }));
-  if (!grouped.ok || grouped.value.group.length < 2) {
+  const group = groupOf(name, names, featuresOf);
+  if (group.length < 2) {
     return undefined;
   }
-  const { group, builtOn } = grouped.value;
+  const crate = { name, members, builtOn: new Set(featuresOf([name]).keys()) };
   return {
     selection: group.flatMap((member) => ['-p', member]),
     execute: once,
-    blocks: blocksOf(name, builtOn),
+    blocks: blocksOf(crate),
+    compiles: compiledFor(workspace, crate),
   };
 }
 
-export function sharedInvocation(
-  context: RustContext,
-  workspace: CargoWorkspace,
-): SharedInvocation | undefined {
+function decided(context: RustContext, workspace: CargoWorkspace): SharedInvocation | undefined {
   const run = runProjectsOf(context.environment);
   if (run === undefined) {
     return undefined;
@@ -127,4 +147,12 @@ export function sharedInvocation(
   }
   const names = members.map(({ name }) => name).toSorted();
   return groupFor(workspace, { name: mine.name, names }, once);
+}
+
+export function sharedInvocation(
+  context: RustContext,
+  workspace: CargoWorkspace,
+): SharedInvocation | undefined {
+  const invocation = attempt(() => decided(context, workspace));
+  return invocation.ok ? invocation.value : undefined;
 }
