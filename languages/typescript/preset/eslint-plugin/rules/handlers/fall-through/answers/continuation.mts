@@ -143,10 +143,8 @@ function isCalledOften(file: File, fn: FunctionNode, name: string): boolean {
   });
 }
 
-function isPlainAnswer(file: File, name: string, fn: FunctionNode, first?: TSESTree.Node): boolean {
-  return (
-    STEPS.has(name) || ((first === undefined || isPlain(first)) && !isCalledOften(file, fn, name))
-  );
+function hasPlainArgument({ arguments: [first] }: TSESTree.CallExpression): boolean {
+  return first === undefined || isPlain(first);
 }
 
 export function continuationWeight(
@@ -163,5 +161,6 @@ export function continuationWeight(
     return 'refusal';
   }
   const { name } = callee;
-  return isPlainAnswer(file, name, fn, first) && !goesOnLater(call, name, fn) ? 'plain' : undefined;
+  const isAnswer = STEPS.has(name) || (hasPlainArgument(call) && !isCalledOften(file, fn, name));
+  return isAnswer && !goesOnLater(call, name, fn) ? 'plain' : undefined;
 }
