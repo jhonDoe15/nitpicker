@@ -1,0 +1,192 @@
+== a unique key refuses the second row, and the table is made by a query
+pub async fn sign_up(pool: &PgPool, body: SignUp) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM users WHERE email = $1").bind(&body.email).fetch_one(pool).await;
+    if let Ok(_) = known {
+        return Err(Error::Conflict);
+    }
+    sqlx::query("INSERT INTO users (email, name) VALUES ($1, $2)").bind(&body.email).execute(pool).await?;
+    Ok(())
+}
+@@ migrations/1_users.sql
+CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE, name TEXT);
+== a unique index refuses the second row, and both statements are in helpers
+pub async fn get_or_insert_genre(pool: &PgPool, tmdb_id: i32) -> sqlx::Result<Genre> {
+    if let Ok(genre) = get_genre_by_tmdb_id(pool, tmdb_id).await {
+        return Ok(genre);
+    }
+    insert_genre(pool, tmdb_id).await
+}
+async fn get_genre_by_tmdb_id(pool: &PgPool, tmdb_id: i32) -> sqlx::Result<Genre> {
+    sqlx::query_as("SELECT * FROM genres WHERE tmdb_id = $1").bind(tmdb_id).fetch_one(pool).await
+}
+async fn insert_genre(pool: &PgPool, tmdb_id: i32) -> sqlx::Result<Genre> {
+    sqlx::query_as("INSERT INTO genres (tmdb_id) VALUES ($1) RETURNING *").bind(tmdb_id).fetch_one(pool).await
+}
+@@ migrations/1_genres.up.sql
+CREATE TABLE genres (id UUID, tmdb_id INTEGER NOT NULL, CONSTRAINT pkey_genres PRIMARY KEY (id));
+CREATE UNIQUE INDEX index_genres_on_tmdb_id ON genres USING btree (tmdb_id);
+== the failure of the removal is dropped as well, in a let chain
+pub async fn follow(store: &Store, items: &[Item]) -> Result<(), Error> {
+    for item in items {
+        if item.is_gone && let Ok(person) = store.get_person(item.id).await {
+            let _ = store.delete_person(&person).await;
+        }
+    }
+    Ok(())
+}
+== the failure becomes the value of the match, and later code asks for it
+pub async fn unpublish(proxy: &Proxy, id: &str) -> Result<(), Error> {
+    let removed = match proxy.list_routes(id).await {
+        Ok(routes) => {
+            let mut result = Ok(());
+            for route in routes.iter() {
+                if let Err(error) = proxy.remove_route(route).await {
+                    result = Err(error);
+                    break;
+                }
+            }
+            result
+        }
+        Err(error) => Err(error),
+    };
+    let removed = match removed {
+        Ok(()) => proxy.remove_route(id).await,
+        Err(error) => Err(error),
+    };
+    removed
+}
+== old copies are removed on the next pass
+pub async fn keep_few(jobs: &Jobs, id: i64) -> Result<(), Error> {
+    let Ok(database) = jobs.find_database(id).await else {
+        return Ok(());
+    };
+    jobs.remove_old_backups(&database).await
+}
+== the helper gives an option, so there is no failure at its call
+pub async fn customer_for(customers: &Customers, email: &str) -> Result<Customer, Error> {
+    if let Some(customer) = customers.find_customer(email).await {
+        return Ok(customer);
+    }
+    customers.create_customer(email).await
+}
+impl Customers {
+    async fn find_customer(&self, email: &str) -> Option<Customer> {
+        self.known.read().await.get(email).cloned()
+    }
+}
+== the error is taken apart with a match of its own
+pub async fn key_for(store: &Store, name: &str) -> Result<Key, Error> {
+    match store.get_key(name).await {
+        Ok(key) => Ok(key),
+        Err(error) => {
+            if let Error::Missing = error {
+                return store.create_key(name).await;
+            }
+            Err(error)
+        }
+    }
+}
+== a setting that is read for something else is given on
+pub async fn rename(state: &State, id: i64, name: &str) -> Result<(), Error> {
+    let owner = state.backend.get_owner(id).await.ok().flatten().unwrap_or_default();
+    state.backend.update_title(id, name, owner).await?;
+    Ok(())
+}
+== an entry of a map in memory is taken out
+pub async fn streams_of(orgs: &Orgs, mut grouped: HashMap<String, Types>) -> Result<Vec<String>, Error> {
+    let mut found = Vec::new();
+    if let Ok(all) = orgs.list_all_orgs().await {
+        for org in all {
+            let Some(names) = grouped.get_mut(&org.id).and_then(|types| types.remove(&Kind::Traces)) else {
+                continue;
+            };
+            found.extend(names);
+        }
+    }
+    orgs.delete_marker().await?;
+    Ok(found)
+}
+== the short name is taken, so another one is made from the time
+pub async fn shorten(org: &str, url: &str) -> Result<String, Error> {
+    let short = generate_short_id(url, None);
+    if let Ok(known) = db::short_url::get(&short, org).await && known == url {
+        return Ok(short);
+    }
+    let short = generate_short_id(url, Some(now()));
+    store_short_url(org, &short, url).await?;
+    Ok(short)
+}
+== the other branch removes less, and it removes something in any case
+pub async fn leave(members: &Members, user: i64) -> Result<(), Error> {
+    if is_sole_membership(members, user).await {
+        members.remove_user_with_last_membership(user).await?;
+    } else {
+        members.remove_one_membership(user).await?;
+    }
+    Ok(())
+}
+async fn is_sole_membership(members: &Members, user: i64) -> bool {
+    match members.list_memberships(user).await {
+        Ok(all) => all.len() == 1,
+        Err(error) => {
+            log::error!("{error}");
+            false
+        }
+    }
+}
+== a bucket of keys exists once by its name
+pub async fn bucket(jetstream: &Context, config: Config) -> Result<Store, Error> {
+    let store = match jetstream.get_key_value(&config.bucket).await {
+        Ok(store) => store,
+        Err(_) => jetstream.create_key_value(config).await.map_err(Error::Bucket)?,
+    };
+    Ok(store)
+}
+== the insert merges with the stored row
+pub async fn join(db: &Database, member: Member) -> Result<(), Error> {
+    if db.fetch_member(&member.id).await.is_ok() {
+        return Err(Error::AlreadyIn);
+    }
+    db.insert_or_merge_member(&member).await?;
+    Ok(())
+}
+== a limit lets the call through when it cannot count
+pub async fn send_campaign(pool: &PgPool, user: i64, body: Campaign) -> Result<HttpResponse, Error> {
+    let sent: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM campaigns WHERE sent_by = $1 AND at > $2)")
+        .bind(user)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(false);
+    if sent {
+        return Ok(HttpResponse::TooManyRequests().finish());
+    }
+    sqlx::query("INSERT INTO campaigns (sent_by) VALUES ($1)").bind(user).execute(pool).await?;
+    Ok(HttpResponse::Ok().finish())
+}
+== two helpers have one name, and the caller uses the one that gives its failure
+use crate::admin;
+pub async fn show(db: &Database, chat: i64) -> Result<(), Error> {
+    let subscribers = match admin::list_subscribers(db).await {
+        Ok(subscribers) => subscribers,
+        Err(error) => return Err(error),
+    };
+    if subscribers.is_empty() {
+        db.create_subscriber(chat).await?;
+    }
+    Ok(())
+}
+@@ src/admin.rs
+pub async fn list_subscribers(db: &Database) -> Result<Vec<Subscriber>, Error> {
+    db.get_subscribers().await
+}
+@@ src/search.rs
+pub async fn list_subscribers(db: &Database) -> Vec<Subscriber> {
+    match db.get_subscribers().await {
+        Ok(subscribers) => subscribers,
+        Err(_) => Vec::new(),
+    }
+}
+@@ src/lib.rs
+mod a;
+mod admin;
+mod search;

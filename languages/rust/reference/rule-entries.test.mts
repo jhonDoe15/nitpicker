@@ -22,6 +22,7 @@ describe('the entries of the Rust rules', () => {
     expect(RUST_REPORT_ONLY_RULE_IDS).toEqual([
       'no-unused-public-item',
       'no-ignored-failure-in-transaction',
+      'failed-read-as-empty',
     ]);
     expect(RUST_REPORT_ONLY_RULE_IDS.filter((id) => !RUST_PRESET_RULE_IDS.includes(id))).toEqual(
       [],

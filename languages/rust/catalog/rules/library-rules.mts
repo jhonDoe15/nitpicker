@@ -67,6 +67,15 @@ export const LIBRARY_RULES: readonly RuleText[] = [
     reportOnly: true,
   },
   {
+    rule: 'failed-read-as-empty',
+    summary:
+      'A read whose failure is turned into an empty answer (`unwrap_or_default`, `.ok()`, `if let Ok`, an `Err` arm that gives `None`), after which a removal is skipped although the function reports success, something is made a second time, or the stored value is overwritten.',
+    why: 'A database that does not answer then looks the same as "nothing found": the clean-up is reported as done, a second account is made, or settings are replaced with an empty list.',
+    allowed:
+      'Pass the failure on with `?`, tell the caller, stop the work, or return a result that tells "none" from "could not load". A log line alone is not enough. An insert that a unique key or `ON CONFLICT` refuses is fine.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-formatted-sql-query',
     summary:
       'Text put between the quotes of an SQL string with `format!`, `+` or `push_str` (sqlx, tokio-postgres, postgres, deadpool-postgres, rusqlite, diesel).',

@@ -56,6 +56,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
         Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
+        Box::new(failures::as_empty::FailedReadAsEmpty::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),

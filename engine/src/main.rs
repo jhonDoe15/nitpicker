@@ -18,6 +18,7 @@ mod rust;
 mod solver;
 mod stated;
 mod typescript;
+mod wording;
 
 /// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at
 /// once; this one is not.

@@ -1,0 +1,72 @@
+== a unique key on another column does not refuse the second row
+pub async fn sign_up(pool: &PgPool, body: SignUp) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM users WHERE email = $1").bind(&body.email).fetch_one(pool).await;
+    if let Ok(_) = known { //~
+        return Err(Error::Conflict);
+    }
+    sqlx::query("INSERT INTO users (email, phone) VALUES ($1, $2)").bind(&body.email).execute(pool).await?;
+    Ok(())
+}
+@@ migrations/1_users.sql
+CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL, phone TEXT UNIQUE);
+== a unique index that holds for some rows only
+pub async fn open(pool: &PgPool, user: i64) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM tickets WHERE user_id = $1").bind(user).fetch_one(pool).await;
+    if known.is_ok() { //~
+        return Err(Error::Conflict);
+    }
+    sqlx::query("INSERT INTO tickets (user_id) VALUES ($1)").bind(user).execute(pool).await?;
+    Ok(())
+}
+@@ migrations/1_tickets.sql
+CREATE TABLE tickets (id BIGSERIAL PRIMARY KEY, user_id BIGINT, closed_at TIMESTAMPTZ);
+CREATE UNIQUE INDEX open_tickets ON tickets (user_id) WHERE closed_at IS NULL;
+== the consent is gone but its tokens stay
+pub async fn revoke_app(state: &State, user: i64, id: i64) -> Result<bool, Error> {
+    consents::revoke(state, user, id).await?;
+    if let Ok(client) = clients::get(state, id).await { //~
+        refresh_tokens::revoke_for_user(state, user, &client.name).await?;
+    }
+    Ok(true)
+}
+== the old key stays on the server and the job says that it is done
+pub async fn remove_rotated_key(jobs: &Jobs, server: i64) -> Result<(), Error> {
+    let Ok(server) = Server::load(jobs, server).await else { //~
+        return Ok(());
+    };
+    authorized_keys::remove_public_key(&server).await?;
+    Ok(())
+}
+== the empty settings are saved over the stored ones
+pub async fn toggle(state: &State, name: &str, enabled: bool) -> Result<(), Error> {
+    let settings = state.backend.get_feature_settings(name).await.ok().flatten().unwrap_or(json!({})); //~
+    state.backend.update_feature_settings(name, enabled, settings).await.map_err(Error::Internal)?;
+    Ok(())
+}
+== the insert that follows answers its own failure with a status
+pub async fn sign_up(pool: &PgPool, body: SignUp) -> Response {
+    if sqlx::query("SELECT id FROM users WHERE email = $1").bind(&body.email).fetch_one(pool).await.is_ok() { //~
+        return (StatusCode::UNAUTHORIZED, "taken").into_response();
+    }
+    match sqlx::query("INSERT INTO users (email) VALUES ($1)").bind(&body.email).execute(pool).await {
+        Ok(_) => StatusCode::CREATED.into_response(),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "failed").into(),
+    }
+}
+== the list of trusted themes is saved with one entry after a failed read
+async fn load_trusted(db: &Database) -> HashSet<String> {
+    match db.fetch_optional("SELECT value FROM settings WHERE key = $1", &[&"trusted"]).await {
+        Ok(Some(row)) => row.names(),
+        Ok(_) => HashSet::new(),
+        Err(error) => { //~
+            tracing::error!("cannot read the trusted themes: {error}");
+            HashSet::new()
+        }
+    }
+}
+pub async fn trust(state: &State, id: String) -> Result<(), Error> {
+    let mut trusted = load_trusted(&state.db).await;
+    trusted.insert(id);
+    save_trusted(&state.db, &trusted).await?;
+    Ok(())
+}

@@ -19,6 +19,7 @@ use facts::{Facts, Helper, Place, Transaction};
 use read::{Reading, place};
 use scope::begun::{Begun, Lendable, begun_on, closures, function_name, named, parameters};
 use scope::statements::collect;
+pub use scope::is_test_code;
 use scope::{File, Kind};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
@@ -111,7 +112,7 @@ fn endless(view: &View) -> Vec<String> {
     functions.filter_map(|function| view.field(function, "name")).map(|name| view.text(name).to_string()).collect()
 }
 
-fn is_a_test_file(file: &SourceFile) -> bool {
+pub fn is_a_test_file(file: &SourceFile) -> bool {
     in_package(file).1.with_extension("").components().any(|part| part.as_os_str() == "tests")
 }
 
