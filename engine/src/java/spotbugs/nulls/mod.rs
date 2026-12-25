@@ -26,7 +26,7 @@ mod chain;
 mod checked;
 mod copies;
 mod effects;
-mod elsewhere;
+pub(super) mod elsewhere;
 mod ends;
 mod forget;
 mod forward;
