@@ -1,0 +1,54 @@
+{
+  "b6098b5a4303": {
+    "verdict": "true",
+    "reason": "The IPC channel joins every chunk to the whole frame; the fix keeps the parts in a list and joins them once."
+  },
+  "1acb8bb8a722": {
+    "verdict": "unrelated",
+    "reason": "A missing type of Node, because the case has no packages."
+  },
+  "a277484a2623": {
+    "verdict": "true",
+    "reason": "Each chunk of the child process is added to the text and the whole text is searched again; the fix searches the new chunk only, after the program froze."
+  },
+  "9267c0fab3f8": {
+    "verdict": "unrelated",
+    "reason": "A style rule about `this`."
+  },
+  "19893bad8d5a": {
+    "verdict": "true",
+    "reason": "Each chunk copies everything kept so far, and the frame length is read from the data, so a large message is copied once per chunk."
+  },
+  "5c5ff384980d": {
+    "verdict": "true",
+    "reason": "Each chunk copies everything kept so far, and the frame length is read from the data, so a large message is copied once per chunk."
+  },
+  "832af075996d": {
+    "verdict": "true",
+    "reason": "The header is searched in all of the text for every chunk until the body is complete, because the length is not remembered."
+  },
+  "db33b28fae02": {
+    "verdict": "debatable",
+    "reason": "The sign-in helper prints short events, so in practice a line does not grow, though nothing limits it."
+  },
+  "61c842053945": {
+    "verdict": "true",
+    "reason": "Every chunk searches all of the kept text again, and nothing limits the length of a line."
+  },
+  "144d42c3327e": {
+    "verdict": "true",
+    "reason": "Every chunk searches all of the kept text again, and nothing limits the length of a line."
+  },
+  "e318254d6e2b": {
+    "verdict": "debatable",
+    "reason": "The client sends one short request, which the code does not say."
+  },
+  "ff923c78bfd2": {
+    "verdict": "true",
+    "reason": "Each chunk copies everything kept so far, and the frame length is read from the data, so a large message is copied once per chunk."
+  },
+  "47c153f159d3": {
+    "verdict": "true",
+    "reason": "Each chunk copies everything kept so far, and the frame length is read from the data, so a large message is copied once per chunk."
+  }
+}
