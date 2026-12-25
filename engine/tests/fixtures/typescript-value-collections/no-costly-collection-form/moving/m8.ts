@@ -1,0 +1,1 @@
+export function f(xs: X[]) { const all: G[] = []; for (const x of xs) { const g = all.find((q) => q.kind === x.kind); if (!g) { const made = { kind: x.kind, xs: [] }; all.push(made); } } return all; }

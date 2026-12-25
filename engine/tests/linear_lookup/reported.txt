@@ -1,0 +1,263 @@
+## a stream searched for one key in a loop
+    void names(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+        }
+    }
+## a test for any match in a stream step
+    List<Order> known(List<Order> orders, List<User> users) {
+        return orders.stream()
+            .filter(order -> users.stream().anyMatch(user -> Objects.equals(user.id(), order.userId()))) // reported
+            .toList();
+    }
+## contains on collected ids, in a loop
+    void added(List<User> before, List<User> after) {
+        List<String> known = before.stream().map(User::id).toList();
+        for (User user : after) {
+            if (!known.contains(user.id())) { // reported
+                use(user);
+            }
+        }
+    }
+## contains on ids collected with a collector and declared with var
+    List<User> added(List<User> before, List<User> after) {
+        var known = before.stream().map(User::id).collect(Collectors.toList());
+        return after.stream().filter(user -> !known.contains(user.id())).toList(); // reported
+    }
+## contains on a copy of another list
+    long shared(Set<String> ids, List<User> users) {
+        List<String> wanted = new ArrayList<>(ids);
+        return users.stream().filter(user -> wanted.contains(user.id())).count(); // reported
+    }
+## contains passed as a method reference
+    long shared(List<User> users, List<String> ids) {
+        List<String> known = users.stream().map(User::id).toList();
+        return ids.stream().filter(known::contains).count(); // reported
+    }
+## the children of every parent
+    void menu(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            show(user, orders.stream().filter(order -> order.userId().equals(user.id())).toList()); // reported
+        }
+    }
+## the children of every parent as one stream
+    List<Order> all(List<User> users, List<Order> orders) {
+        return users.stream()
+            .flatMap(user -> orders.stream().filter(order -> order.userId().equals(user.id()))) // reported
+            .toList();
+    }
+## the number of children of every parent
+    void counts(List<User> users, List<Order> orders) {
+        users.forEach(user -> use(orders.stream().filter(o -> o.userId().equals(user.id())).count())); // reported
+    }
+## two keys that must both match
+    void stock(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream() // reported
+                .filter(user -> user.id().equals(order.userId()) && user.team().equals(order.team()))
+                .findFirst());
+        }
+    }
+## a list that a record hands out
+    record Input(List<Order> orders, List<User> users) {}
+
+    void names(Input input) {
+        for (Order order : input.orders()) {
+            use(input.users().stream().filter(user -> user.id().equals(order.userId())).findAny()); // reported
+        }
+    }
+## a list that a getter hands out
+    interface Bundle {
+        List<User> getUsers();
+    }
+
+    void names(List<Order> orders, Bundle bundle) {
+        orders.forEach(order ->
+            use(bundle.getUsers().stream().anyMatch(user -> user.id().equals(order.userId())))); // reported
+    }
+## the values of a map searched by another key
+    void names(List<Order> orders, Map<String, User> byEmail) {
+        for (Order order : orders) {
+            use(byEmail.values().stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+        }
+    }
+## a loop in a loop that only looks for a match
+    void names(List<Order> orders, List<User> users, Map<String, String> names) {
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.id().equals(order.userId())) {
+                    names.put(order.id(), user.name());
+                    break;
+                }
+            }
+        }
+    }
+## an inner loop that skips every item without a match
+    void pairs(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) { // reported
+                if (!order.userId().equals(user.id())) {
+                    continue;
+                }
+                show(user, order);
+            }
+        }
+    }
+## loops that count positions
+    void names(List<Order> orders, List<User> users) {
+        for (int i = 0; i < orders.size(); i++) {
+            for (int j = 0; j < users.size(); j++) { // reported
+                if (orders.get(i).userId().equals(users.get(j).id())) {
+                    show(users.get(j), orders.get(i));
+                }
+            }
+        }
+    }
+## a set of ids collected to a list by its type
+    void taken(List<User> users, List<Order> orders) {
+        List<String> ids = users.stream().map(User::id).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (ids.contains(order.userId())) { use(order); } // reported
+        }
+    }
+## the list search is in an inner loop before a return
+    List<Object> attempt(List<Order> orders, List<User> users) {
+        while (true) {
+            List<Object> out = new ArrayList<>();
+            for (Order order : orders) {
+                out.add(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+            }
+            return out;
+        }
+    }
+## an inner loop before a throw
+    void attempt(List<List<Order>> all, List<User> users) {
+        for (List<Order> orders : all) {
+            if (orders.size() > 3) {
+                List<Object> out = new ArrayList<>();
+                for (Order order : orders) {
+                    out.add(users.stream().filter(user -> user.id().equals(order.userId())).findFirst()); // reported
+                }
+                throw new IllegalStateException(out.toString());
+            }
+        }
+    }
+## a lambda that returns the search, submitted per element
+    void attempt(List<Order> orders, List<User> users, List<java.util.concurrent.Callable<Object>> jobs) {
+        for (Order order : orders) {
+            jobs.add(() -> {
+                return users.stream().filter(user -> user.id().equals(order.userId())).findFirst(); // reported
+            });
+        }
+    }
+## result object gets the id (only what reaches the list)
+    void rows(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            User user = users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().orElse(null); // reported
+            Row row = new Row();
+            row.setId(order.getId());
+            row.setUser(user);
+        }
+    }
+## order takes the name of the user (only what reaches the list)
+    void names(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.getName().equals(order.getUserName())) { order.setName(user.getTitle()); }
+            }
+        }
+    }
+## iterator only read (only what reaches the list)
+    void show(List<Order> orders, List<User> users) {
+        Iterator<User> all = users.iterator();
+        while (all.hasNext()) { print(all.next()); }
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.getName().equals(order.getUserName())) { print(user); }
+            }
+        }
+    }
+## return in the inner loop leaves one search per order (only what reaches the list)
+    String first(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (String id : order.ids()) {
+                if (users.stream().anyMatch(u -> u.getId().equals(id))) { return id; } // reported
+            }
+        }
+        return null;
+    }
+## lambda returns the search (only what reaches the list)
+    List<User> all(List<Order> orders, List<User> users) {
+        return orders.stream().map(order -> {
+            return users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().orElse(null); // reported
+        }).toList();
+    }
+## while loop over a queue (only what reaches the list)
+    void drain(Deque<String> ids, List<User> users) {
+        while (!ids.isEmpty()) {
+            String id = ids.pop();
+            for (User user : users) { // reported
+                if (user.getId().equals(id)) { print(user); }
+            }
+        }
+    }
+## toCollection list searched (only what reaches the list)
+    void known(List<Order> orders, List<User> users) {
+        List<String> names = users.stream().map(User::getName).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (names.contains(order.getName())) { print(order); } // reported
+        }
+    }
+## setter on another object in the callback (only what reaches the list)
+    void names(List<Order> orders, List<User> users) {
+        orders.forEach(order -> {
+            var user = users.stream().filter(u -> u.getName().equals(order.getUserName())).findFirst(); // reported
+            Label label = new Label();
+            label.setName(order.getCode());
+        });
+    }
+## immutable list handed on (only what reaches the list)
+    void known(List<Order> orders, List<User> users) {
+        List<String> names = users.stream().map(User::getName).toList();
+        for (Order order : orders) {
+            if (names.contains(order.getName())) { print(order); } // reported
+        }
+        publish(names);
+    }
+## first element read through an iterator (only what reaches the list)
+    User pick(List<Order> orders, Base base) {
+        List<User> users = loadUsers(base);
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.getName().equals(order.getUserName())) { show(user); }
+            }
+        }
+        return users.iterator().next();
+    }
+## owner read through an accessor (only what reaches the list)
+    void parts(Batch batch) {
+        for (Order order : batch.orders()) {
+            for (User user : batch.getUsers()) { // reported
+                if (user.getName().equals(order.getUserName())) { show(user); }
+            }
+        }
+    }
+## id and flag together (only what reaches the list)
+    void f(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.getId().equals(order.getUserId()) && user.isActive() == order.isActive()) { show(user); }
+            }
+        }
+    }
+## inner search jumps to the outer loop (only what reaches the list)
+    boolean all(List<Order> orders, List<User> users) {
+        OUTER:
+        for (Order order : orders) {
+            for (User user : users) { // reported
+                if (user.getId().equals(order.getUserId())) { continue OUTER; }
+            }
+            return false;
+        }
+        return true;
+    }

@@ -38,6 +38,9 @@ fn takes_end(call: Node) -> bool {
     if matches!(name, Some("pop" | "shift")) {
         return arguments.is_empty();
     }
+    if name.is_none() && called_member(called).is_some_and(is_first_element_read) {
+        return true;
+    }
     let position = number_value(arguments.first().copied().flatten());
     name == Some("at") && arguments.len() == 1 && matches!(position, Some(value) if value == 0.0 || value == -1.0)
 }
