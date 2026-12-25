@@ -414,4 +414,8 @@ fn a_walk_over_counted_pages_and_a_stop_check_in_a_worker_are_not_per_item() {
         check("IoCallInLoop", &format!("CountedLoops.{worker}"), &[], &["run"]);
     }
     check("IoCallInLoop", "CountedLoops.NotAWorker", &[], &["drain"]);
+    let changed = ["filterChangedInPlace", "fieldWrittenByAHelper", "anotherRepositoryEachPass"];
+    let changed = changed.into_iter().chain(["anotherRepositoryThroughALocal", "ownerMovedByTheHeader"]);
+    let changed: Vec<&str> = changed.chain(["samePagePerOwner", "samePageWhileOwnersLast"]).collect();
+    check("IoCallInLoop", "CountedLoops.ChangedPages", &[], &changed);
 }

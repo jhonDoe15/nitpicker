@@ -74,8 +74,9 @@ as a whole word (`orderRepository`, `client`, `gateway`, `api`). Paging and poll
 condition reads a variable the body assigns; an index stepped with `i += 1`, `i++` or `i = i + 1`
 does not make one), a walk over counted pages (a `for` that raises the page number by one up to a count
 it does not change, whose query takes `PageRequest.of(page, 500)` or `PageRequest.ofSize(500).withPage(page)`
-with a constant size above one, uses the number nowhere else, passes nothing else that changes between passes
-and is not itself inside a loop), retry loops (a `try` that returns or breaks on success and a `catch` that lets
+with a constant size above one and is the nearest loop around the query; the number is used nowhere else; the
+repository is a field or local the loop does not set; every other argument is a literal, or a string, number,
+boolean or `UUID` that neither the loop nor any method of the class sets; and no other loop repeats the walk), retry loops (a `try` that returns or breaks on success and a `catch` that lets
 the loop go on), file system calls (one read or write per file has no batch form), the batch forms
 (`saveAll`, `deleteAll`, `deleteAllById`, `findAllById` and similar, called once per chunk), a call
 that passes the loop's own element when that element is a collection (also through a query chain

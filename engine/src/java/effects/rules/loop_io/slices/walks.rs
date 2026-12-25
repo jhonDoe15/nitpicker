@@ -1,14 +1,32 @@
 //! A walk over counted pages: `for (page = 0; page < pages; page++)` whose counter only numbers the page it asks for,
 //! `findAll(PageRequest.of(page, 500))`, with everything else the same on every pass.
 use super::Repeat;
-use crate::java::bytecode::code::Operand;
+use crate::java::bytecode::code::{Node, Operand};
 use crate::java::bytecode::code::opcodes::{ACONST_NULL, ALOAD, ASTORE, GETFIELD, GETSTATIC, ILOAD, ISTORE, LDC};
-use crate::java::bytecode::code::opcodes::PUTFIELD;
+use crate::java::bytecode::code::opcodes::{PUTFIELD, PUTSTATIC};
+use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::fixed::int_constant;
-use crate::java::effects::flow::method::Sources;
+use crate::java::effects::flow::method::{MethodFlow, Sources};
 
 const PAGE_REQUEST: &str = "org/springframework/data/domain/PageRequest";
 const PAGEABLE: &str = "org/springframework/data/domain/Pageable";
+/// The parameter types a call may take besides its page: values that cannot change under the loop.
+const IMMUTABLE: &[&str] = &[
+    "Z", "B", "C", "S", "I", "J", "F", "D", "Ljava/lang/String;", "Ljava/lang/Long;", "Ljava/lang/Integer;",
+    "Ljava/lang/Boolean;", "Ljava/util/UUID;",
+];
+
+/// Whether a method of the class other than a constructor or initializer stores into the field.
+fn reassigned(flow: &MethodFlow, name: &str) -> bool {
+    let stores = |node: &Node| {
+        node.insn().is_some_and(|insn| match &insn.operand {
+            Operand::Field(field) => [PUTFIELD, PUTSTATIC].contains(&insn.opcode) && &*field.name == name,
+            _ => false,
+        })
+    };
+    let mut methods = flow.owner.class.methods.iter().filter(|method| !method.name.starts_with('<'));
+    methods.any(|method| method.code.as_ref().is_some_and(|code| code.nodes.iter().any(stores)))
+}
 
 impl Repeat<'_> {
     /// Whether the call asks for the page the loop counts, and nothing else it takes changes between passes.
@@ -16,12 +34,15 @@ impl Repeat<'_> {
         let Some(call) = self.flow.call(index) else {
             return false;
         };
+        if self.flow.receiver(index).is_some_and(|receiver| !self.unchanged(Some(receiver), 0)) {
+            return false;
+        }
         let mut paged = None;
-        for position in 0..crate::java::bytecode::descriptor::argument_count(&call.desc) {
+        for (position, kind) in descriptor::arguments(&call.desc).iter().enumerate() {
             let value = self.flow.argument(index, position);
             match self.one(value).and_then(|made| self.requested(made)) {
                 Some(counter) => paged = Some(counter),
-                None if !self.unchanged(value, 0) => return false,
+                None if !IMMUTABLE.contains(kind) || !self.unchanged(value, 0) => return false,
                 None => {}
             }
         }
@@ -41,7 +62,7 @@ impl Repeat<'_> {
             _ => None,
         };
         match &*call.name {
-            "of" if &*call.owner == PAGE_REQUEST && size(self.flow.argument(at, 1)) => {
+            "of" if &*call.owner == PAGE_REQUEST && size(self.flow.argument(at, 1)) && self.same_order(at) => {
                 counter(self.flow.argument(at, 0))
             }
             "withPage" if owned(&call.owner) => {
@@ -51,6 +72,16 @@ impl Repeat<'_> {
             }
             _ => None,
         }
+    }
+
+    /// Whether what the request takes after its page and size, a sort order, depends on no local the loop writes.
+    fn same_order(&self, request: usize) -> bool {
+        let flow = self.flow;
+        let written = |at: usize| flow.var(at).is_some_and(|slot| self.written(slot));
+        let loads = |at: usize| (ILOAD..=ALOAD).any(|opcode| flow.is(at, opcode));
+        let changed = |value| self.origins.depends_on(value, |at| loads(at) && written(at));
+        let takes = flow.call(request).map_or(0, |call| descriptor::argument_count(&call.desc));
+        (2..takes).all(|position| !changed(flow.argument(request, position)))
     }
 
     /// The slot of the local the node loads, when the loop raises it by one each pass.
@@ -107,8 +138,9 @@ impl Repeat<'_> {
             }
             let read = flow.is(at, GETFIELD) || flow.is(at, GETSTATIC);
             let stored = |name: &str| {
-                (self.found.start..=self.found.end)
-                    .any(|put| flow.is(put, PUTFIELD) && flow.field(put).is_some_and(|field| &*field.name == name))
+                (self.found.start..=self.found.end).any(|put| {
+                    flow.is(put, PUTFIELD) && flow.field(put).is_some_and(|field| &*field.name == name)
+                }) || reassigned(flow, name)
             };
             read && depth < 3
                 && flow.field(at).is_some_and(|field| !stored(&field.name))

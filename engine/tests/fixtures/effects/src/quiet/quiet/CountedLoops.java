@@ -22,6 +22,17 @@ public class CountedLoops {
         void complete(Long id);
 
         boolean isDone(Long id);
+
+        List<String> search(Filter filter, Pageable page);
+    }
+
+    public static class Filter {
+        void setOwner(String owner) {
+        }
+    }
+
+    public interface Tenant {
+        OwnerRepository repository();
     }
 
     public static class CountedPages {
@@ -177,6 +188,66 @@ public class CountedLoops {
             while (true) {
                 if (stopped) return;
                 repository.claimNext();
+            }
+        }
+    }
+
+    public static class ChangedPages {
+        private OwnerRepository repository;
+        private String current;
+        private Iterator<String> names;
+
+        void advance() {
+            current = names.next();
+        }
+
+        void filterChangedInPlace(Filter filter, Iterator<String> owners, int pages) {
+            for (int page = 0; page < pages; page++) {
+                filter.setOwner(owners.next());
+                repository.search(filter, PageRequest.of(page, 500));
+            }
+        }
+
+        void fieldWrittenByAHelper(int pages) {
+            for (int page = 0; page < pages; page++) {
+                advance();
+                repository.findByOwner(current, PageRequest.of(page, 500));
+            }
+        }
+
+        void anotherRepositoryEachPass(Iterator<Tenant> tenants, int pages) {
+            for (int page = 0; page < pages; page++) {
+                tenants.next().repository().findAll(PageRequest.of(page, 500));
+            }
+        }
+
+        void anotherRepositoryThroughALocal(Iterator<Tenant> tenants, int pages) {
+            for (int page = 0; page < pages; page++) {
+                OwnerRepository other = tenants.next().repository();
+                other.findAll(PageRequest.of(page, 500));
+            }
+        }
+
+        void ownerMovedByTheHeader(Iterator<String> owners, String owner, int pages) {
+            for (int page = 0; page < pages; page++, owner = owners.next()) {
+                repository.findByOwner(owner, PageRequest.of(page, 500));
+            }
+        }
+
+        void samePagePerOwner(List<String> owners, int pages) {
+            for (int page = 0; page < pages; page++) {
+                for (String owner : owners) {
+                    repository.findAll(PageRequest.of(page, 500));
+                }
+            }
+        }
+
+        void samePageWhileOwnersLast(Iterator<String> owners, int pages) {
+            for (int page = 0; page < pages; page++) {
+                while (owners.hasNext()) {
+                    owners.next();
+                    repository.findAll(PageRequest.of(page, 500));
+                }
             }
         }
     }

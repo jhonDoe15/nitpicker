@@ -228,11 +228,14 @@ A worker's polling loop is the worker's life, not a loop over items: a loop in `
 exit tests a stop signal (a boolean field, `AtomicBoolean.get()`, `isShutdown()`,
 `isInterrupted()`, `isCancelled()` and similar) or that has no exit, as in
 `while (!executor.isShutdown()) { handle(queue.take()); }`. A loop inside it over the batch the
-worker took is still per item. The stop check may also be an `if (stopped) return;` or `break;` without
-`else` in the loop body itself. A walk over counted pages is not per item either: `for (int page = 0; page < pages;
+worker took is still per item. For PMD's rule the stop check may also be an `if (stopped) return;` or `break;`
+without `else` in the loop body itself, when every way out of the body is such a check, no `throw` sits under a
+branch, no method the body calls on its own class sets the flag, and a private flag is set somewhere. An
+`AtomicBoolean` the body sets is no stop signal. The bytecode rule does not make the last three checks yet. A walk over counted pages is not per item either: `for (int page = 0; page < pages;
 page++)` whose query takes `PageRequest.of(page, 500)` or `PageRequest.ofSize(500).withPage(page)`, with a constant
-size above one, when the loop does not change the count, reads the number for nothing else and passes nothing else
-that changes, and no outer loop repeats the walk. PMD's rule leaves the same loops alone through
+size above one, when the loop does not change the count, reads the number for nothing else, calls a repository it
+does not set, passes besides the page only strings, numbers, booleans and `UUID`s that neither the loop nor a
+method of the class sets, is the nearest loop around the query and is not repeated by an outer one. PMD's rule leaves the same loops alone through
 `nitpicker:polling()`, in `run()` and in a lambda handed to an executor or thread (#4113).
 
 `LazyRelationInLoop` reports only what it can prove, and only per element: reading the first

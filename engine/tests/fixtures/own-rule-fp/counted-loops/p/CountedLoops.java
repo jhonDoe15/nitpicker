@@ -2,6 +2,7 @@ package p;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
@@ -19,6 +20,17 @@ interface OwnerRepository {
     void complete(Long id);
 
     boolean isDone(Long id);
+
+    List<String> search(Filter filter, Pageable page);
+}
+
+class Filter {
+    void setOwner(String owner) {
+    }
+}
+
+interface Tenant {
+    OwnerRepository repository();
 }
 
 class CountedPages {
@@ -101,6 +113,10 @@ class WorkerStops implements Runnable {
     private volatile boolean stopped;
     private OwnerRepository repository;
 
+    void stop() {
+        stopped = true;
+    }
+
     @Override
     public void run() {
         while (true) {
@@ -115,6 +131,10 @@ class WorkerStops implements Runnable {
 class WorkerBreaks implements Runnable {
     private volatile boolean running;
     private OwnerRepository repository;
+
+    void stop() {
+        running = false;
+    }
 
     @Override
     public void run() {
@@ -174,6 +194,133 @@ class NotAWorker {
         while (true) {
             if (stopped) return;
             repository.claimNext(); // loud
+        }
+    }
+}
+
+class ChangedPages {
+    private OwnerRepository repository;
+    private String current;
+    private Iterator<String> names;
+
+    void advance() {
+        current = names.next();
+    }
+
+    void filterChangedInPlace(Filter filter, Iterator<String> owners, int pages) {
+        for (int page = 0; page < pages; page++) {
+            filter.setOwner(owners.next());
+            repository.search(filter, PageRequest.of(page, 500)); // loud
+        }
+    }
+
+    void fieldWrittenByAHelper(int pages) {
+        for (int page = 0; page < pages; page++) {
+            advance();
+            repository.findByOwner(current, PageRequest.of(page, 500)); // loud
+        }
+    }
+
+    void anotherRepositoryEachPass(Iterator<Tenant> tenants, int pages) {
+        for (int page = 0; page < pages; page++) {
+            tenants.next().repository().findAll(PageRequest.of(page, 500));
+        }
+    }
+
+    void anotherRepositoryThroughALocal(Iterator<Tenant> tenants, int pages) {
+        for (int page = 0; page < pages; page++) {
+            OwnerRepository other = tenants.next().repository();
+            other.findAll(PageRequest.of(page, 500)); // loud
+        }
+    }
+
+    void ownerMovedByTheHeader(Iterator<String> owners, String owner, int pages) {
+        for (int page = 0; page < pages; page++, owner = owners.next()) {
+            repository.findByOwner(owner, PageRequest.of(page, 500)); // loud
+        }
+    }
+
+    void samePagePerOwner(List<String> owners, int pages) {
+        for (int page = 0; page < pages; page++) {
+            for (String owner : owners) {
+                repository.findAll(PageRequest.of(page, 500)); // loud
+            }
+        }
+    }
+
+    void samePageWhileOwnersLast(Iterator<String> owners, int pages) {
+        for (int page = 0; page < pages; page++) {
+            while (owners.hasNext()) {
+                owners.next();
+                repository.findAll(PageRequest.of(page, 500)); // loud
+            }
+        }
+    }
+}
+
+class WorkerSettingItsAtomicFlag implements Runnable {
+    private final AtomicBoolean done = new AtomicBoolean();
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    @Override
+    public void run() {
+        while (true) {
+            if (done.get()) return;
+            repository.complete(ids.next()); // loud
+            done.set(!ids.hasNext());
+        }
+    }
+}
+
+class WorkerSettingItsFlagInAHelper implements Runnable {
+    private volatile boolean done;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    void step() {
+        done = !ids.hasNext();
+    }
+
+    @Override
+    public void run() {
+        while (true) {
+            if (done) return;
+            repository.complete(ids.next()); // loud
+            step();
+        }
+    }
+}
+
+class WorkerWithAFlagNobodySets implements Runnable {
+    private boolean never;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    @Override
+    public void run() {
+        while (true) {
+            if (never) return;
+            repository.complete(ids.next()); // loud
+        }
+    }
+}
+
+class WorkerThrowingWhenDone implements Runnable {
+    private volatile boolean done;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    void stop() {
+        done = true;
+    }
+
+    @Override
+    public void run() {
+        while (true) {
+            if (done) return;
+            if (!ids.hasNext()) throw new IllegalStateException();
+            repository.complete(ids.next()); // loud
         }
     }
 }
