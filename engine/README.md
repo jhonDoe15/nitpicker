@@ -4894,10 +4894,13 @@ for such a `var`, where older ones name no file (#6617). Such a declaration is h
 holds a deprecated class, when it also holds a wildcard or a type variable, when the declaration spans lines or when
 the message would print type annotations. The annotations of a package are checked in its `package-info.java`: it is
 handed back unless each is an annotation without arguments whose type, with the classes around it, is known and not
-deprecated (#6591). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
-`tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
-major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
-`tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
+deprecated (#6591). A file is also handed back for both when the bound of a type variable in it names a deprecated
+class as a type argument (`T extends List<Gone>`), since the engine drops these arguments. Known difference: where
+such a bound stands in another file, the row for a type inferred from it is missed (#6748). `tests/javac_lint.rs`
+compares it with the warnings each of those javacs gives for `tests/fixtures/javac-lint`, with the JDK of
+`NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a major with no JDK is skipped, and fails the test
+under `CI`); `parity/javac/lint.sh` writes `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json`
+again with the javac of `JAVA_HOME`.
 
 Known differences from javac:
 

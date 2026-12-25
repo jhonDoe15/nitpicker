@@ -35,6 +35,7 @@ pub fn check(lint: &Lint) {
             "record_pattern" => record_pattern(lint, node),
             "lambda_expression" => inferred::lambda(lint, node),
             "enhanced_for_statement" => inferred::enhanced_for(lint, node),
+            "type_parameter" => inferred::bounded_variable(lint, node),
             _ => {}
         }
         stack.extend(children(node).into_iter().rev());
