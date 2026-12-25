@@ -21,7 +21,7 @@ class Registry {
     private Set<Kind> flags = EnumSet.noneOf(Kind.class);
     private Map<Kind, List<String>> history = new EnumMap<>(Kind.class); // reported
     private Map<Kind, Object> buckets = new EnumMap<>(Kind.class);
-    private Map<String, String> byName = new HashMap<>(); // reported
+    private Map<String, String> byName = new HashMap<>();
     private List<Kind> log = new ArrayList<>(); // reported
 
     @PostMapping("/record")

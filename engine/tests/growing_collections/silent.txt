@@ -56,15 +56,17 @@
     }
 ## a warning that is written once per setting
     private final Set<String> WARNED = ConcurrentHashMap.newKeySet();
-    void warnOnce(@RequestParam String message) {
+    void warnOnce() {
+        String message = UUID.randomUUID().toString();
         WARNED.add(message);
     }
 ## dropped by a helper that returns null
     private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
-    void opened(@RequestParam String userId) {
+    void opened() {
+        String userId = UUID.randomUUID().toString();
         OPEN.merge(userId, 1, Integer::sum);
     }
-    void closed(@RequestParam String userId) {
+    void closed(String userId) {
         OPEN.computeIfPresent(userId, (key, count) -> less(count));
     }
     private Integer less(int count) {
@@ -72,7 +74,8 @@
     }
 ## dropped through a local variable that can be null
     private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
-    void change(@RequestParam String userId, int by) {
+    void change(int by) {
+        String userId = UUID.randomUUID().toString();
         OPEN.compute(userId, (key, count) -> {
             Integer next = null;
             if (count == null || count + by > 0) {
@@ -85,7 +88,8 @@
     private final Map<String, String> A = new ConcurrentHashMap<>();
     private final Map<String, String> B = new ConcurrentHashMap<>();
     private final Map<String, String> C = new ConcurrentHashMap<>();
-    void put(@RequestParam String userId, String value) {
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
         A.put(userId, value);
         B.put(userId, value);
         C.put(userId, value);
@@ -107,7 +111,8 @@
             return size() > 100;
         }
     };
-    void put(@RequestParam String userId, String value) {
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
         if (SMALL.size() >= 100) {
             return;
         }
@@ -121,7 +126,8 @@
     }
 ## emptied by a new map
     private Map<String, String> current = new HashMap<>();
-    void put(@RequestParam String userId, String value) {
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
         current.put(userId, value);
     }
     void reset() {
@@ -132,14 +138,16 @@
     @org.springframework.web.context.annotation.RequestScope
     static class Bundles {
         private final Map<String, String> bundles = new ConcurrentHashMap<>();
-        void save(@RequestParam String url, String text) {
+        void save(String text) {
+            String url = UUID.randomUUID().toString();
             bundles.put(url, text);
         }
     }
 ## a field of an object that comes and goes
     static class Visit {
         private final Map<String, String> pages = new HashMap<>();
-        void save(@RequestParam String url, String text) {
+        void save(String text) {
+            String url = UUID.randomUUID().toString();
             pages.put(url, text);
         }
     }
@@ -155,7 +163,8 @@
     private static final Cache<String, String> SOFT = CacheBuilder.newBuilder().softValues().build();
     private static final Cache<String, String> CLEANED = CacheBuilder.newBuilder().build();
     private static final Cache<String, String> GIVEN = CacheBuilder.from("maximumSize=10").build();
-    static void put(@RequestParam String userId, String value) {
+    static void put(String value) {
+        String userId = UUID.randomUUID().toString();
         SIZED.put(userId, value);
         SOFT.put(userId, value);
         CLEANED.put(userId, value);
@@ -166,7 +175,8 @@
     }
 ## handed out as it is
     private final Map<String, String> PARTS = new ConcurrentHashMap<>();
-    void part(@RequestParam String uploadId, String text) {
+    void part(String text) {
+        String uploadId = UUID.randomUUID().toString();
         PARTS.put(uploadId, text);
     }
     Map<String, String> parts() {
@@ -191,7 +201,8 @@
 ## a static field, whatever fills it
     private static final Map<String, String> BY_USER = new ConcurrentHashMap<>();
     private static final List<String> MESSAGES = new ArrayList<>();
-    static void put(@RequestParam String userId, String message) {
+    static void put(String message) {
+        String userId = UUID.randomUUID().toString();
         BY_USER.put(userId, message);
         MESSAGES.add(message);
     }
@@ -202,40 +213,45 @@
     }
 ## a cache that drops entries through its map
     private final Cache<String, Integer> open = CacheBuilder.newBuilder().build();
-    void opened(@RequestParam String userId) {
+    void opened() {
+        String userId = UUID.randomUUID().toString();
         open.put(userId, 1);
     }
-    void closed(@RequestParam String userId) {
+    void closed(String userId) {
         open.asMap().computeIfPresent(userId, (key, count) -> count == 1 ? null : count - 1);
     }
 ## filled by a start method that a framework interface names
     private final Map<String, String> libraries = new ConcurrentHashMap<>();
     public void postConstruct() {
-        for (@RequestParam String url : List.of("a", "b")) {
-            libraries.put(url, url);
+        for (String url : List.of("a", "b")) {
+            libraries.put(url + UUID.randomUUID(), url);
         }
     }
-## an answer of the request that only takes a few values
-    private final Map<String, String> byMethod = new ConcurrentHashMap<>();
+## an answer that only takes a few values
+    interface Order {
+        String getStatus();
+        String getTenantId();
+    }
+    interface Orders {
+        Order create(String user);
+    }
+    private Orders orders;
+    private final Map<String, String> byStatus = new ConcurrentHashMap<>();
     private final Map<String, String> byTenant = new ConcurrentHashMap<>();
     private final Map<Integer, String> byHour = new ConcurrentHashMap<>();
-    private final Map<Object, String> byState = new ConcurrentHashMap<>();
-    void state(@RequestParam Thread.State state) {
-        byState.put(state, "");
-    }
-    void count(HttpServletRequest request, LocalDateTime now) {
-        byMethod.put(request.getMethod(), "");
-        byTenant.put(request.getTenantId(), "");
+    void count(String user, LocalDateTime now) {
+        byStatus.put(orders.create(user).getStatus(), "");
+        byTenant.put(orders.create(user).getTenantId(), "");
         byHour.put(now.getHour(), "");
     }
 ## the time is only the value, or is only asked
     private final Map<String, Long> times = new ConcurrentHashMap<>();
     private final Map<String, String> answers = new ConcurrentHashMap<>();
-    void seen(String room, HttpServletRequest request) {
+    void seen(String room) {
         times.put(room, System.nanoTime());
-        answers.put(roomOf(request), room);
+        answers.put(roomOf(UUID.randomUUID()), room);
     }
-    String roomOf(HttpServletRequest request) {
+    String roomOf(UUID visit) {
         return "all";
     }
 ## filled when the application starts, by the framework's methods
@@ -350,9 +366,43 @@
     }
 ## dropped when an optional is empty
     private final Map<String, Integer> open = new ConcurrentHashMap<>();
-    void opened(@RequestParam String userId) {
+    void opened() {
+        String userId = UUID.randomUUID().toString();
         open.put(userId, 1);
     }
-    void closed(@RequestParam String userId) {
+    void closed(String userId) {
         open.computeIfPresent(userId, (key, count) -> Optional.of(count).filter(left -> left > 1).orElse(null));
+    }
+## a key read from a request or a message object
+    interface ReqData {
+        Long getOrderId();
+    }
+    interface PayMessage {
+        String id();
+    }
+    private final Map<Long, String> orders = new ConcurrentHashMap<>();
+    private final Set<String> paid = ConcurrentHashMap.newKeySet();
+    void pay(ReqData data) {
+        orders.put(data.getOrderId(), "");
+    }
+    void paid(PayMessage message) {
+        paid.add(message.id());
+    }
+## a key read from a request, also through a private method
+    private final Map<String, Long> byAddress = new ConcurrentHashMap<>();
+    private final Map<String, String> byPath = new ConcurrentHashMap<>();
+    void allowed(HttpServletRequest request, long now) {
+        String ip = request.getRemoteAddr();
+        note(ip, now);
+    }
+    private void note(String ip, long now) {
+        byAddress.put(ip, now);
+    }
+    @GetMapping("/{file}")
+    void get(@PathVariable String file) {
+        byPath.computeIfAbsent(file, String::trim);
+    }
+    private static final Cache<String, String> BY_SESSION = CacheBuilder.newBuilder().build();
+    static void remember(HttpSession session, String name) {
+        BY_SESSION.put(session.getId(), name);
     }

@@ -38,35 +38,6 @@
         byToken.put(token, user);
         byOrder.put(tokenService.newOrderId(user), user);
     }
-## an id from a request or a message object
-    interface ReqData {
-        Long getOrderId();
-    }
-    interface PayMessage {
-        String id();
-    }
-    private final Map<Long, String> orders = new ConcurrentHashMap<>(); // reported
-    private final Set<String> paid = ConcurrentHashMap.newKeySet(); // reported
-    void pay(ReqData data) {
-        orders.put(data.getOrderId(), "");
-    }
-    void paid(PayMessage message) {
-        paid.add(message.id());
-    }
-## a value of the request, also through a private method
-    private final Map<String, Long> byAddress = new ConcurrentHashMap<>(); // reported
-    private final Map<String, String> byPath = new ConcurrentHashMap<>(); // reported
-    void allowed(HttpServletRequest request, long now) {
-        String ip = request.getRemoteAddr();
-        note(ip, now);
-    }
-    private void note(String ip, long now) {
-        byAddress.put(ip, now);
-    }
-    @GetMapping("/{file}")
-    void get(@PathVariable String file) {
-        byPath.computeIfAbsent(file, String::trim);
-    }
 ## the id of an object made here
     static class Visit {
         private final String user;
@@ -104,11 +75,19 @@
     void happened(String topic) {
         history.computeIfAbsent(topic, key -> new ArrayList<>()).add(UUID.randomUUID());
     }
+## a list in a map that every request adds to
+    private final Map<String, List<String>> entries = new ConcurrentHashMap<>(); // reported
+    private final Map<String, Set<String>> names = new ConcurrentHashMap<>();
+    @PostMapping("/entries")
+    void record(String topic, String entry) {
+        entries.computeIfAbsent(topic, key -> new ArrayList<>()).add(entry);
+        names.computeIfAbsent(topic, key -> new HashSet<>()).add(entry);
+    }
 ## a static cache and a cache of a bean without a limit
     private static final Cache<String, String> USERS = CacheBuilder.newBuilder().recordStats().build(); // reported
     private final Cache<UUID, String> texts = CacheBuilder.newBuilder().build(); // reported
-    static void remember(HttpSession session, String name) {
-        USERS.put(session.getId(), name);
+    static void remember(String name) {
+        USERS.put(UUID.randomUUID().toString(), name);
     }
     void keep(String text) {
         texts.put(UUID.randomUUID(), text);

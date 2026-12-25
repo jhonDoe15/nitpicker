@@ -51,7 +51,7 @@ fn a_collection_that_code_fills_or_that_shrinks_is_not_reported() {
 fn many_fields() -> String {
     (0..150).fold(String::from("## many fields\n"), |mut text, at| {
         let _ = writeln!(text, "    private final Map<String, String> M{at} = new HashMap<>(); // reported");
-        let _ = writeln!(text, "    void put{at}(@RequestParam String userId, String value) {{ M{at}.put(userId, value); }}");
+        let _ = writeln!(text, "    void put{at}(String value) {{ M{at}.put(UUID.randomUUID().toString(), value); }}");
         text
     })
 }
@@ -69,14 +69,14 @@ fn many_additions() -> String {
     let mut text = format!("## many additions\n{FIELD}");
     for at in 0..200 {
         let _ = writeln!(text, "    private void g{at}(String url) {{ M.put(url, url); }}");
-        let _ = writeln!(text, "    void h{at}(@RequestParam String url) {{ g{at}(url); }}");
+        let _ = writeln!(text, "    void h{at}() {{ g{at}(UUID.randomUUID().toString()); }}");
     }
     text
 }
 
 fn doubled_values() -> String {
     let mut text = format!(
-        "## a value that doubles\n{FIELD}    void put(@RequestParam String url, boolean more) {{\n        String key = url;\n"
+        "## a value that doubles\n{FIELD}    void put(String url, boolean more) {{\n        String key = UUID.randomUUID().toString();\n"
     );
     for _ in 0..40 {
         text.push_str("        if (more) { key = key + key; }\n");
