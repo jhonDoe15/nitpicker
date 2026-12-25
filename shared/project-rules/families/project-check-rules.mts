@@ -8,6 +8,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   failedReadAsEmpty: 'failed-read-as-empty',
   skippedRequestValidation: 'skipped-request-validation',
+  overwrittenOptionalSpread: 'overwritten-optional-spread',
+  overwrittenMerge: 'overwritten-merge',
   importedStateChange: 'no-imported-state-change',
 };
 
@@ -37,7 +39,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.undefinedClientEnv,
       ...IN_SCRIPTS,
       limit:
-        "report-only: code that runs in the browser (a client module, a page of the pages router or a module that one of them imports, or any module of a Vite app) and reads an environment variable that is undefined there: in Next.js a name without the `NEXT_PUBLIC_` prefix, or a public name read any other way than spelled out as `process.env.NEXT_PUBLIC_NAME`; in a Vite app an `import.meta.env` name without the `VITE_` prefix; code that only the server runs, names the bundler's configuration sets, and shared code with another value for a missing one are left alone",
+        "report-only: code that runs in the browser of a Next.js, Vite or Create React App and reads an environment variable that the bundler leaves undefined there: a name without the public prefix, or in Next.js a public name not spelled out as `process.env.NEXT_PUBLIC_NAME`; also a module that throws without it as it loads; server-only code, names the bundler's configuration provides, and shared code with another value for a missing one are left alone",
     },
     {
       id: ids.serverActionWithoutAuth,
@@ -62,6 +64,18 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_SCRIPTS,
       limit:
         'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
+    },
+    {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
+    },
+    {
+      id: ids.overwrittenMerge,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
     },
     {
       id: ids.importedStateChange,

@@ -150,5 +150,9 @@
   "d9b5826fbfb3": {
     "verdict": "unrelated",
     "reason": "Reports the use of this."
+  },
+  "c59e423c8771": {
+    "verdict": "true",
+    "reason": "The client component imports the settings object, so the module loads in the browser, where the computed lookup of this public name is undefined and throws."
   }
 }

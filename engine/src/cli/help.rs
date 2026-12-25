@@ -186,6 +186,10 @@ nitpicker-engine no-imported-state-change --out <file> --project <folder> --file
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
 nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
+    internal("overwritten-merge", "merged values that the options spread after them replace", "\
+nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
+    internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
+nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
@@ -211,6 +215,8 @@ nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <fil
 nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
+    internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
+nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

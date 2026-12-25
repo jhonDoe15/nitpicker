@@ -81,6 +81,10 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
 - After a `@Modifying` query changes the row of an entity the transaction already loaded, loading it again gives the
   old values. Put `clearAutomatically = true, flushAutomatically = true` on the query or call
   `entityManager.refresh(entity)` (`effects/EntityReloadedAfterBulkUpdate`).
+- A stored balance, stock or counter: change it in one statement (`set a.balance = a.balance + :amount`), or read the
+  row with `@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or give the entity a `@Version`. Reading it,
+  adding in the code and saving loses one of two changes made at once, also inside `@Transactional`
+  (`effects/LostUpdate`, report-only).
 - Inject what does I/O into a component through its constructor, rather than reaching it through a top-level function,
   a `getInstance()` singleton or an `object` (`effects/StaticIoAccess`).
 - Build shareable objects once: an `ObjectMapper`, `jacksonObjectMapper()`, `Json { }`, `Gson`, a
