@@ -1,24 +1,22 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
-import { isFunctionNode } from '../../../../analysis/constant-resolution.mts';
 import { matches } from '../../../../lifecycles/shared/scopes.mts';
-import { callName, namespaceMember } from '../../../../security/security-values.mts';
-import { enclosingFunction } from '../../../../typed/syntax-views.mts';
+import { callName, namespaceMember, type Context } from '../../../../security/security-values.mts';
 import { isBooleanUse } from '../../../columns/boolean-uses.mts';
 import { nextStep } from '../../../query-chains.mts';
 import { outerOf } from '../../../result-uses.mts';
+import { carrierCall, isWait } from './carried-rows.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
 const RUNNER =
   /^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)/u;
 
-function isAwaitedAll(call: MaybeNode): call is TSESTree.CallExpression {
-  return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    namespaceMember(call, 'Promise') === 'all' &&
-    call.parent.type === AST_NODE_TYPES.AwaitExpression
-  );
+function allCall(call: MaybeNode): MaybeNode {
+  return call?.type === AST_NODE_TYPES.CallExpression &&
+    ['Promise', 'Effect'].some((owner) => namespaceMember(call, owner) === 'all')
+    ? call
+    : undefined;
 }
 
 function declaredPattern(value: TSESTree.Node, index: number): MaybeNode {
@@ -29,13 +27,15 @@ function declaredPattern(value: TSESTree.Node, index: number): MaybeNode {
     : undefined;
 }
 
-export function parallelPattern(site: TSESTree.Node): MaybeNode {
+export function parallelPattern(context: Context, site: TSESTree.Node): MaybeNode {
   const list = site.parent;
-  if (list?.type !== AST_NODE_TYPES.ArrayExpression || !isAwaitedAll(list.parent)) {
+  const all = allCall(list?.parent);
+  if (list?.type !== AST_NODE_TYPES.ArrayExpression || all === undefined) {
     return undefined;
   }
+  const waited = (carrierCall(context, all) ?? all).parent;
   const index = list.elements.findIndex((element) => element === site);
-  return declaredPattern(list.parent.parent, index);
+  return isWait(waited) ? declaredPattern(waited, index) : undefined;
 }
 
 export function runnerCall(site: TSESTree.Node): TSESTree.CallExpression | undefined {
@@ -77,21 +77,4 @@ export function choiceOf(site: TSESTree.Node): TSESTree.Node | undefined {
     (parent?.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== site) ||
     (parent?.type === AST_NODE_TYPES.LogicalExpression && parent.operator !== '&&');
   return isChoice ? parent : undefined;
-}
-
-function returningCallback(site: TSESTree.Node): MaybeNode {
-  const { parent } = site;
-  return parent?.type === AST_NODE_TYPES.ReturnStatement ? enclosingFunction(parent) : parent;
-}
-
-export function thenCall(site: TSESTree.Node): TSESTree.CallExpression | undefined {
-  const callback = returningCallback(site);
-  const call = callback?.parent;
-  return isFunctionNode(callback) &&
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.arguments[0] === callback &&
-    callName(call) === 'then' &&
-    nextStep(call) === undefined
-    ? call
-    : undefined;
 }
