@@ -25,13 +25,15 @@ type Passed = {
 
 const MAX_CALLERS = 20;
 
+function runsLater(node: TSESTree.Node): boolean {
+  return isFunction(node) && callbackRole(node) !== 'callback' && !runsOnOneValue(node);
+}
+
 function holderOf(node: TSESTree.Node): TSESTree.Node {
-  const ancestors = ancestorsOf(node);
-  const holder = ancestors.find(
-    (ancestor) =>
-      isFunction(ancestor) && callbackRole(ancestor) !== 'callback' && !runsOnOneValue(ancestor),
+  return ancestorsOf(node).reduce(
+    (holder, ancestor) => (runsLater(holder) ? holder : ancestor),
+    node,
   );
-  return holder ?? ancestors.at(-1) ?? node;
 }
 
 function openRepeats(module: FileContext, node: TSESTree.Node): TSESTree.Node[] {

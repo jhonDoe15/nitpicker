@@ -27,6 +27,11 @@ const ITEM_STEPS: ReadonlySet<string | undefined> = new Set([
 ]);
 const SEARCHES: ReadonlySet<string | undefined> = new Set(['get', 'has']);
 
+function isDeclared(sourceCode: FileContext['sourceCode'], name: TSESTree.Identifier): boolean {
+  const variable = variableNamed(sourceCode, name);
+  return variable !== undefined && variable.defs.length > 0;
+}
+
 function builtTable({ sourceCode }: FileContext, node: Build): string | undefined {
   const callee = unwrapped(node.callee);
   const name = sourceCode.getText(callee);
@@ -35,9 +40,7 @@ function builtTable({ sourceCode }: FileContext, node: Build): string | undefine
     return undefined;
   }
   const named = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
-  const isGlobal =
-    named.type === AST_NODE_TYPES.Identifier &&
-    (variableNamed(sourceCode, named)?.defs.length ?? 0) === 0;
+  const isGlobal = named.type === AST_NODE_TYPES.Identifier && !isDeclared(sourceCode, named);
   return isGlobal ? `${isNew ? 'new ' : ''}${name}` : undefined;
 }
 
@@ -90,6 +93,11 @@ function isSearch(node: TSESTree.Node): boolean {
   return (method?.call !== undefined && SEARCHES.has(method.name)) || isKeyedRead(node);
 }
 
+function hasOnlySearches({ references }: TSESLint.Scope.Variable): boolean {
+  const reads = references.filter(({ init }) => init !== true);
+  return reads.length > 0 && reads.every(({ identifier }) => isSearch(identifier));
+}
+
 function isOnlySearched({ sourceCode }: FileContext, node: TSESTree.Node): boolean {
   const holder = outerOf(node).parent;
   if (holder?.type !== AST_NODE_TYPES.VariableDeclarator) {
@@ -99,10 +107,8 @@ function isOnlySearched({ sourceCode }: FileContext, node: TSESTree.Node): boole
   if (id.type !== AST_NODE_TYPES.Identifier || parent.kind !== 'const') {
     return false;
   }
-  const reads = (variableNamed(sourceCode, id)?.references ?? []).filter(
-    ({ init }) => init !== true,
-  );
-  return reads.length > 0 && reads.every(({ identifier }) => isSearch(identifier));
+  const variable = variableNamed(sourceCode, id);
+  return variable !== undefined && hasOnlySearches(variable);
 }
 
 export function rebuiltTable(
@@ -111,17 +117,13 @@ export function rebuiltTable(
 ): TSESLint.ReportDescriptor<'rebuiltTable'> | undefined {
   const table = builtTable(module, node);
   const [given] = node.arguments;
-  const list = table === undefined || given === undefined ? undefined : walkedList(given);
-  if (table === undefined || given === undefined || list === undefined) {
+  if (table === undefined || given === undefined || !isOnlySearched(module, node)) {
     return undefined;
   }
-  return isOnlySearched(module, node) &&
-    !isShortList(module, list) &&
-    isBuiltPerItem(module, node, given)
-    ? {
-        node,
-        messageId: 'rebuiltTable',
-        data: { table, list: module.sourceCode.getText(list) },
-      }
+  const list = walkedList(given);
+  const isRebuilt =
+    list !== undefined && !isShortList(module, list) && isBuiltPerItem(module, node, given);
+  return isRebuilt
+    ? { node, messageId: 'rebuiltTable', data: { table, list: module.sourceCode.getText(list) } }
     : undefined;
 }

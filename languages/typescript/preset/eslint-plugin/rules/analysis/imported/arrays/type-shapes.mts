@@ -59,26 +59,38 @@ function chosenShape(
     : shapeOf(candidate, of);
 }
 
+function builtInShape(
+  candidate: Candidate,
+  {
+    name,
+    of,
+    value,
+  }: { name: string | undefined; of: TSESTree.TypeNode; value: TSESTree.TypeNode },
+): Shape | undefined {
+  if (name === 'Record') {
+    const [step, ...steps] = candidate.steps;
+    return step === undefined ? OTHER : shapeOf(candidate, value, steps);
+  }
+  return name === 'Omit' || name === 'Pick'
+    ? chosenShape(candidate, { isKept: name === 'Pick', of, keys: value })
+    : undefined;
+}
+
 function referenceShape(
   candidate: Candidate,
   { typeName, typeArguments }: TSESTree.TSTypeReference,
 ): Shape {
   const name = nameOf(typeName);
   const given = typeArguments?.params ?? [];
-  const [first, value] = given;
+  const [of, value] = given;
   if (LIST_TYPE_NAMES.has(name)) {
     return listShape(candidate, given);
   }
-  if (name === 'Record' && value !== undefined) {
-    const [step, ...steps] = candidate.steps;
-    return step === undefined ? OTHER : shapeOf(candidate, value, steps);
+  if (of !== undefined && isSameValue(candidate, name, given.length)) {
+    return shapeOf(candidate, of);
   }
-  if ((name === 'Omit' || name === 'Pick') && first !== undefined && value !== undefined) {
-    return chosenShape(candidate, { isKept: name === 'Pick', of: first, keys: value });
-  }
-  return first !== undefined && isSameValue(candidate, name, given.length)
-    ? shapeOf(candidate, first)
-    : namedType(candidate, typeName);
+  const builtIn = value && of && builtInShape(candidate, { name, of, value });
+  return builtIn ?? namedType(candidate, typeName);
 }
 
 function statedMembers(node: ObjectType): readonly TSESTree.TypeElement[] {

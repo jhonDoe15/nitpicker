@@ -1,5 +1,5 @@
 import type { Either, Extended, Hiding, Indexed, Joined, Kept, Lists, Loop, Row, Tables, Texts } from './held';
-import type { Both, Chosen, Replaced, Rest, Text, Unknown, Without } from './held';
+import type { Both, Chosen, Keyed, Paired, Replaced, Rest, Text, Unknown, Without } from './held';
 import { cutElsewhere, cutHere, cutLater, cutOf, cutThrough, cutTwice, cutUnset, loaded, reportOf, row, rows, table, written } from './held';
 
 export function typed(extended: Extended, joined: Joined, kept: Kept, tables: Tables) {
@@ -38,8 +38,9 @@ export async function results(values: unknown, given?: Row) {
   }
 }
 
-export function chosen(rest: Rest, unknown: Unknown<'title'>, pair: [string, string]) {
-  expect(pair).toContain('a');
+export function chosen(rest: Rest, unknown: Unknown<'title'>, paired: Paired, keyed: Keyed<string, Row>) {
+  expect(keyed.ids).toContain('a');
+  expect(paired.ids).toContain('a');
   expect(rest.ids).toContain('a');
   expect(unknown.ids).toContain('a');
   expect(cutElsewhere('a').ids).toContain('a');

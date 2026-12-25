@@ -18,7 +18,10 @@ export type Inputs = {
   readonly around: readonly TSESTree.Node[];
 };
 
+type Read = { readonly code: TSESTree.Node; readonly name: TSESTree.Identifier };
+
 const { DefinitionType } = TSESLint.Scope;
+const HOLDING: ReadonlySet<string> = new Set([DefinitionType.Parameter, DefinitionType.Variable]);
 const VARYING = new Set<string>(['AwaitExpression', 'ThisExpression', 'YieldExpression']);
 const VARYING_CALLS: ReadonlySet<string> = new Set([
   'Date.now',
@@ -45,7 +48,7 @@ function constantInput(definition: Definition): Input[] | undefined {
 
 function heldInput(
   module: FileContext,
-  { code, name }: { readonly code: TSESTree.Node; readonly name: TSESTree.Identifier },
+  { code, name }: Read,
   definition: Definition,
 ): Input[] | undefined {
   if (changesWithin(module, name) || (isPolling(code) && isMemberRead(name))) {
@@ -70,8 +73,13 @@ function isVaryingCall({ name, parent }: TSESTree.Identifier): boolean {
   );
 }
 
-function sharedInput(module: FileContext, name: TSESTree.Identifier): Input[] | undefined {
-  return !isMethodOwner(name) && changesWithin(module, name) ? undefined : [];
+function sharedInput(
+  module: FileContext,
+  { code, name }: Read,
+  definition: Definition,
+): Input[] | undefined {
+  const isSteady = isMethodOwner(name) || !changesWithin(module, name);
+  return isSteady && !contains(code, definition.name) ? [] : undefined;
 }
 
 function nameInput(
@@ -90,10 +98,9 @@ function nameInput(
   if (made !== undefined) {
     return [{ value: made }];
   }
-  if (definition.type === DefinitionType.Parameter || definition.type === DefinitionType.Variable) {
-    return heldInput(module, { code, name }, definition);
-  }
-  return contains(code, definition.name) ? undefined : sharedInput(module, name);
+  return HOLDING.has(definition.type)
+    ? heldInput(module, { code, name }, definition)
+    : sharedInput(module, { code, name }, definition);
 }
 
 function inputsIn(

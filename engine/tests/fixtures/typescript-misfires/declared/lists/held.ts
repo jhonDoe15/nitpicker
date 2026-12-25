@@ -47,6 +47,8 @@ export type Without = { ids: string } & Omit<Row, 'ids'>;
 export type Rest = Omit<Row, 'title'>;
 export type Unknown<Keys extends string> = Omit<Row, Keys>;
 export type Text = string;
+export type Keyed<Key, Value> = { key: Key; ids: Value[] };
+export type Paired = { ids: [string, string] };
 interface Common {
   ids?: string;
 }

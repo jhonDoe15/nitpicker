@@ -59,11 +59,12 @@ function trialsAfter(shape: Shape, trial: Trial): Trial[] {
     : shape.first.map((candidate) => ({ ...trial, pending: [candidate, ...trial.pending] }));
 }
 
-function nextTrials(trial: Trial, stepFrom: (candidate: Candidate) => Shape): Trial[] {
-  const [candidate, ...pending] = trial.pending;
-  if (candidate === undefined) {
-    return [];
-  }
+function nextTrials(
+  trial: Trial,
+  candidate: Candidate,
+  stepFrom: (candidate: Candidate) => Shape,
+): Trial[] {
+  const pending = trial.pending.slice(1);
   const { node } = candidate;
   const way = wayOf(candidate);
   const ways = trial.seen.get(node) ?? new Set();
@@ -82,11 +83,12 @@ export function isEveryWayArray(
     trials: [{ pending: [start], seen: new Map(), found: false }],
     left: MAX_CANDIDATES,
   };
-  const last = chainOf(first, ({ trials: [trial, ...others], left }) =>
-    trial === undefined || trial.pending.length === 0 || left === 0
+  const last = chainOf(first, ({ trials: [trial, ...others], left }) => {
+    const candidate = trial?.pending[0];
+    return trial === undefined || candidate === undefined || left === 0
       ? undefined
-      : { trials: [...nextTrials(trial, stepFrom), ...others], left: left - 1 },
-  ).at(-1);
+      : { trials: [...nextTrials(trial, candidate, stepFrom), ...others], left: left - 1 };
+  }).at(-1);
   const trial = last?.trials[0];
   return trial?.found === true && trial.pending.length === 0;
 }
