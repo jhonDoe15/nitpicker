@@ -42,6 +42,7 @@ cases! {
     work_that_the_route_starts_and_never_waits_for
     a_ping_that_also_asks_for_the_time
     a_lock_that_only_a_shutdown_waits_for
+    a_client_that_the_end_of_the_function_closes
 }
 
 cases! {

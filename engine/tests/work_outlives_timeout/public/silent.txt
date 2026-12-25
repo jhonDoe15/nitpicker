@@ -244,3 +244,35 @@ class Store {
   }
 }
 export const store = new Store();
+=== a_client_that_the_end_of_the_function_closes
+--- src/app.ts
+import { Client as Database, Pool } from 'pg';
+const late = { ok: false as const };
+async function limited<T>(work: Promise<T>, ms: number) {
+  const limit = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late')), ms));
+  try {
+    return { ok: true as const, value: await Promise.race([work, limit]) };
+  } catch {
+    return late;
+  }
+}
+export async function version() {
+  const client = new Database();
+  try {
+    const connected = await limited(client.connect(), 2_000);
+    if (!connected.ok) return null;
+    return await client.query('select version()');
+  } finally {
+    await client.end();
+  }
+}
+const pool = new Pool({ connectionTimeoutMillis: 1_000 });
+export async function count() {
+  const client = await pool.connect();
+  try {
+    const counted = await limited(client.query('select count(*) from orders'), 2_000); //~ taken-away client.query
+    return counted.ok ? counted.value.rows[0] : null;
+  } finally {
+    client.release();
+  }
+}

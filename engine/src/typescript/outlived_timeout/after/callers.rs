@@ -115,6 +115,11 @@ impl<'w> Follow<'_, 'w> {
 
     /// The await gives a value after the timeout: the test on it decides what runs.
     pub fn given(&mut self, at: At<'w>, value: Option<At<'w>>) {
+        let last = at.ancestors().take_while(|above| !above.is_function()).filter_map(|above| match above.kind() {
+            AstKind::TryStatement(it) if above.to(&*it.block).holds(at) => Some(above.to(&**it.finalizer.as_ref()?)),
+            _ => None,
+        });
+        self.after.regions.extend(last);
         let above = at.up();
         match above.kind() {
             AstKind::ReturnStatement(_) => return self.returned(above, State::Gives(value)),
