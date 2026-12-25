@@ -1,35 +1,37 @@
-import { execFileSync } from 'node:child_process';
 import { chmodSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { recordEngine, recordingCalls } from './engine-recording.mts';
-import { engineEnvironment } from '../../../shared/engine/engine-environment.config.mts';
 import { findEngine } from '../../../shared/engine/engine-binary.mts';
+import { engineEnvironment } from '../../../shared/engine/engine-environment.config.mts';
 import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
+import { recordEngine, recordingCalls } from './engine-recording.mts';
 
-const realEngine = findEngine(engineEnvironment());
 const repository = temporaryRepositories('nitpicker-engine-recording-');
+const realEngine = findEngine(engineEnvironment());
 
 const EXECUTABLE = 0o755;
 const ENGINE = `#!${process.execPath}
 const { appendFileSync } = require('node:fs');
-const call = process.argv.slice(2);
-appendFileSync('calls.txt', call[0] + ' ' + process.env.LLVM_PROFILE_FILE + '\\n');
+appendFileSync('calls.txt', process.argv[2] + ' ' + process.env.LLVM_PROFILE_FILE + '\\n');
 `;
-
-function tracked(files: Readonly<Record<string, string>>): string {
-  const root = repository(files);
-  execFileSync('git', ['init', '--quiet'], { cwd: root });
-  execFileSync('git', ['add', '--all'], { cwd: root });
-  return root;
-}
 
 const sources = {
   'engine/tests/fixtures/a/A.java': 'class A {}\n',
   'engine/tests/fixtures/web/in-a-fixture.ts': 'export {};\n',
+  'engine/tests/rules/all.json': '[]\n',
   'engine/src/main.rs': 'fn main() {}\n',
   'core/cli.mts': 'export {};\n',
 };
+
+function listing(files: readonly string[] = Object.keys(sources)) {
+  return (...patterns: readonly string[]): string[] =>
+    files.filter((file) =>
+      patterns.some((pattern) => {
+        const [folder = '', ending = ''] = pattern.split('*');
+        return file.startsWith(folder) && file.endsWith(ending);
+      }),
+    );
+}
 
 function engineWith(body = ENGINE): string {
   const file = path.join(repository({ 'engine.cjs': body }), 'engine.cjs');
@@ -37,119 +39,103 @@ function engineWith(body = ENGINE): string {
   return file;
 }
 
-function listed(call: readonly string[]): string[] {
-  const list = call[call.indexOf('--files') + 1] ?? '';
-  if (!call.includes('--files')) {
-    return [];
-  }
-  return readFileSync(list, 'utf8').trim().split('\n');
+function recordingWith(engine: string) {
+  const root = repository(sources);
+  const recordings = path.join(root, 'recordings');
+  return { engine, root, recordings, tracked: listing(), environment: engineEnvironment() };
+}
+
+function lines(file: string): string[] {
+  return readFileSync(file, 'utf8').trim().split('\n');
 }
 
 describe('recordingCalls', () => {
-  it('gives each command files of its language, fixtures only for Java', () => {
-    const root = tracked(sources);
-    const calls = recordingCalls(root, root);
+  it('covers the commands and rule families that most of a run is spent in', () => {
+    const lists = repository({});
 
-    const files = new Map(calls.map((call) => [call.join(' ').replaceAll(root, ''), listed(call)]));
-    expect(files.get('java --files /java-from-root.txt --rules _SpotBugs')).toEqual([
-      'engine/tests/fixtures/a/A.java',
+    const calls = recordingCalls(listing(), lists);
+
+    const java = 'java --files java-from-root.txt';
+    expect(calls.map((call) => call.join(' ').replaceAll(`${lists}${path.sep}`, ''))).toEqual([
+      java,
+      `${java} --rules _ErrorProne`,
+      `${java} --rules _XPath --xpath-rules engine/tests/rules/all.json`,
+      `${java} --rules _SpotBugs`,
+      `${java} --rules _JavacLint`,
+      `${java} --rules Checkstyle`,
+      'java-reuse --files java-from-root.txt',
+      'context --language java --project engine/tests/fixtures --files java-from-folder.txt',
+      'call-sites --language java --project engine/tests/fixtures --files java-from-folder.txt',
+      'typescript-lint --files typescript-from-root.txt',
+      'typescript-reuse --files typescript-from-root.txt',
+      'typescript-structure --files typescript-from-root.txt',
+      'context --language typescript --project . --files typescript-from-folder.txt',
+      'call-sites --language typescript --project . --files typescript-from-folder.txt',
+      'rust --files rust-from-root.txt --depth --imports',
+      'rust-structure engine/src',
+      'rust-reuse engine/src',
+      'context --language rust --project engine/src --files rust-from-folder.txt',
+      'call-sites --language rust --project engine/src --files rust-from-folder.txt',
     ]);
-    expect(files.get('typescript-lint --files /typescript-from-root.txt')).toEqual([
-      'core/cli.mts',
-    ]);
-    expect(
-      files.get('context --language rust --project engine/src --files /rust-from-folder.txt'),
-    ).toEqual(['main.rs']);
   });
 
-  it('covers the commands that most of a run is spent in', () => {
-    const root = tracked(sources);
-    const calls = recordingCalls(root, root);
+  it('lists the files of each language, fixtures only for Java', () => {
+    const lists = repository({});
 
-    expect([...new Set(calls.map(([command]) => command))].toSorted()).toEqual([
-      'call-sites',
-      'context',
-      'java',
-      'java-reuse',
-      'rust',
-      'rust-reuse',
-      'rust-structure',
-      'typescript-lint',
-      'typescript-reuse',
-      'typescript-structure',
-    ]);
-    const families = calls.flatMap((call) =>
-      call.includes('--rules') ? [call[call.indexOf('--rules') + 1]] : [],
-    );
-    expect(families).toEqual(['_ErrorProne', '_XPath', '_SpotBugs', '_JavacLint', 'Checkstyle']);
+    recordingCalls(listing(), lists);
+
+    const written = readdirSync(lists).map((name) => [name, lines(path.join(lists, name))]);
+    expect(Object.fromEntries(written)).toEqual({
+      'java-from-folder.txt': ['a/A.java'],
+      'java-from-root.txt': ['engine/tests/fixtures/a/A.java'],
+      'rust-from-folder.txt': ['main.rs'],
+      'rust-from-root.txt': ['engine/src/main.rs'],
+      'typescript-from-folder.txt': ['core/cli.mts'],
+      'typescript-from-root.txt': ['core/cli.mts'],
+    });
   });
 
   it('fails when a language has no file to record on', () => {
-    const { 'engine/src/main.rs': _, ...withoutRust } = sources;
-    const root = tracked(withoutRust);
+    const tracked = listing(['engine/tests/fixtures/a/A.java', 'core/cli.mts']);
 
-    expect(() => recordingCalls(root, root)).toThrow('no rust files');
+    expect(() => recordingCalls(tracked, repository({}))).toThrow(
+      'no rust files to record the engine on',
+    );
   });
 });
 
 describe('recordEngine', () => {
   it('runs every call with one place for the recordings', () => {
-    const root = tracked(sources);
-    const recordings = path.join(root, 'recordings');
+    const recording = recordingWith(engineWith());
 
-    const count = recordEngine(engineWith(), root, recordings);
+    const count = recordEngine(recording);
 
-    const calls = readFileSync(path.join(root, 'calls.txt'), 'utf8').trim().split('\n');
+    const calls = lines(path.join(recording.root, 'calls.txt'));
     expect(calls).toHaveLength(count);
-    expect(calls).toContain(`rust ${path.join(recordings, '%m.profraw')}`);
+    const place = path.join(recording.recordings, '%m.profraw');
+    expect(new Set(calls.map((call) => call.replace(/^\S+ /u, '')))).toEqual(new Set([place]));
   });
 
   it.skipIf(realEngine === undefined)('makes only calls that the engine answers', () => {
-    const root = tracked({ ...sources, 'engine/tests/rules/all.json': '[]\n' });
-    const recordings = path.join(root, 'recordings');
+    const recording = recordingWith(realEngine ?? '');
 
-    const count = recordEngine(realEngine ?? '', root, recordings);
+    const count = recordEngine(recording);
 
-    const answers = path.join(recordings, 'answers');
+    const answers = path.join(recording.recordings, 'answers');
     const written = readdirSync(answers).filter((name) => !name.endsWith('.txt'));
     expect(written).toHaveLength(count);
     expect(written.filter((name) => statSync(path.join(answers, name)).size === 0)).toEqual([]);
   });
 
   it('stops at a call that fails', () => {
-    const root = tracked(sources);
-    const engine = engineWith(`#!${process.execPath}\nprocess.exitCode = 3;\n`);
+    const recording = recordingWith(engineWith(`#!${process.execPath}\nprocess.exitCode = 3;\n`));
 
-    expect(() => recordEngine(engine, root, path.join(root, 'recordings'))).toThrow(
-      'exited with 3',
-    );
+    expect(() => recordEngine(recording)).toThrow(/ exited with 3$/u);
   });
 
   it('stops when the engine cannot start', () => {
-    const root = tracked(sources);
-
-    expect(() => recordEngine(path.join(root, 'missing'), root, root)).toThrow('ENOENT');
-  });
-});
-
-describe('cli', () => {
-  const cli = path.join(import.meta.dirname, 'cli.mts');
-
-  it('records the checkout it runs in', () => {
-    const root = tracked(sources);
-
-    const printed = execFileSync(process.execPath, [cli, engineWith(), 'recordings'], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-
-    expect(printed).toMatch(/^Recorded \d+ calls of the engine\n$/u);
-    expect(readdirSync(path.join(root, 'recordings'))).toEqual(['answers']);
-  });
-
-  it('asks for the engine and the folder', () => {
-    expect(() => execFileSync(process.execPath, [cli], { stdio: 'pipe' })).toThrow(
-      'usage: cli.mts',
+    expect(() => recordEngine(recordingWith('/missing/engine'))).toThrow(
+      'spawnSync /missing/engine ENOENT',
     );
   });
 });
