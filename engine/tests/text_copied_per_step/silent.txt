@@ -239,3 +239,42 @@
             use(cells);
         }
     }
+## free name, test inside
+    String f(Set<String> taken, String name) {
+        while (true) {
+            if (!taken.contains(name)) {
+                return name;
+            }
+            name = name.concat("_");
+        }
+    }
+## constant list in an instance field, Set.of
+    static final Set<String> P = Set.of("a", "b");
+    String f() {
+        String text = "";
+        for (String p : P) {
+            text = p.concat(text);
+        }
+        return text;
+    }
+## state loop, append in a branch before the state ends
+    static final int END = 9;
+    String f(List<String> xs) {
+        String text = "";
+        int state = 0;
+        while (state != END) {
+            switch (state) {
+                case 0:
+                    if (xs.isEmpty()) {
+                        text = text.concat("none");
+                    } else {
+                        text = text.concat("some");
+                    }
+                    state = END;
+                    break;
+                default:
+                    state = 0;
+            }
+        }
+        return text;
+    }

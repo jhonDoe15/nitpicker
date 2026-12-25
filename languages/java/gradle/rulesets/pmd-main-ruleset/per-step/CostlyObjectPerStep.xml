@@ -22,8 +22,8 @@ let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatemen
       $literalList($e)
       or (some $name in $e/self::VariableAccess/@Name
           satisfies (some $value in $e/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
-                       /FieldDeclaration[@Static = true()][@Final = true()]
-                       /VariableDeclarator[VariableId/@Name = $name]/*[2]
+                       /FieldDeclaration[@Static = true()]
+                       /VariableDeclarator[VariableId[@Final = true()]/@Name = $name]/*[2]
                      satisfies $literalList($value)))
     },
     $fixedSource := function($chain) {
