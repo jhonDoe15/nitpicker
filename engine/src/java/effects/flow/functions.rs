@@ -42,7 +42,7 @@ pub(super) fn of(program: &Program) -> Functions {
 }
 
 /// The interface, the descriptor of its method and the method that runs, of an object `LambdaMetafactory` makes.
-fn made(call: &InvokeDynamic) -> Option<(String, Arc<str>, Arc<Member>)> {
+pub fn made(call: &InvokeDynamic) -> Option<(String, Arc<str>, Arc<Member>)> {
     let interface = descriptor::object_name(descriptor::returns(&call.desc))?.to_string();
     let (Some(Const::MethodType(desc)), Some(Const::Handle(handle))) = (call.arguments.first(), call.arguments.get(1))
     else {

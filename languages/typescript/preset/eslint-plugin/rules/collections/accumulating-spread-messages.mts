@@ -2,7 +2,8 @@ import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patte
 
 export type SpreadKind = 'reduce' | 'reduceObject' | 'reduceArray' | 'loopObject' | 'loopArray';
 export type SpreadMessageId = keyof typeof accumulatingSpreadMessages;
-export type RuleMessageId = SpreadMessageId | keyof typeof spreadSuggestionMessages;
+export type RuleMessageId =
+  SpreadMessageId | keyof typeof spreadSuggestionMessages | keyof typeof propertyMessages;
 
 const LEAD = 'Spreading the accumulator copies it on every step, which is quadratic';
 const NO_LOOPS = `${LEAD}, and domain/ has no loops`;
@@ -56,4 +57,9 @@ export function accumulatingSpreadMessageId(kind: SpreadKind, filePath: string):
 export const spreadSuggestionMessages = {
   pushOntoArray:
     'Declare the array const and push onto it in the loop instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.',
+};
+
+export const propertyMessages = {
+  loopProperty:
+    'Spreading `{{name}}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `{{name}}` once after the loop. An exception fits only when the input stays small.',
 };

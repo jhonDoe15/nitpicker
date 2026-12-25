@@ -7,28 +7,13 @@ import {
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { callbackRole, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
+import { LOOPS, repeats, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
+import { isShortList } from '../receivers/written/short-lists.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
-const LOOPS = new Set<string>([
-  AST_NODE_TYPES.ForOfStatement,
-  AST_NODE_TYPES.ForInStatement,
-  AST_NODE_TYPES.ForStatement,
-  AST_NODE_TYPES.WhileStatement,
-  AST_NODE_TYPES.DoWhileStatement,
-]);
 const BOUNDS = new Set(['<', '<=']);
-
-function isLiteralList(node: TSESTree.Node): boolean {
-  const value = unwrapped(node);
-  return (
-    value.type === AST_NODE_TYPES.ArrayExpression &&
-    value.elements.every(
-      (element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement,
-    )
-  );
-}
+const FEW_TURNS = 100;
 
 function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
   const { test } = loop;
@@ -36,13 +21,14 @@ function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
     test?.type === AST_NODE_TYPES.BinaryExpression &&
     BOUNDS.has(test.operator) &&
     test.right.type === AST_NODE_TYPES.Literal &&
-    typeof test.right.value === 'number'
+    typeof test.right.value === 'number' &&
+    test.right.value <= FEW_TURNS
   );
 }
 
-function iteratesFixedList(node: TSESTree.Node): boolean {
+export function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ForOfStatement) {
-    return isLiteralList(node.right);
+    return isShortList(sourceCode, node.right);
   }
   if (node.type === AST_NODE_TYPES.ForStatement) {
     return hasLiteralBound(node);
@@ -51,29 +37,46 @@ function iteratesFixedList(node: TSESTree.Node): boolean {
     return false;
   }
   const call = outerOf(node).parent;
-  return call?.type === AST_NODE_TYPES.CallExpression && calledOnLiteralList(call);
+  const callee = call?.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
+  return callee?.type === AST_NODE_TYPES.MemberExpression && isShortList(sourceCode, callee.object);
 }
 
-function calledOnLiteralList(call: TSESTree.CallExpression): boolean {
-  const callee = unwrapped(call.callee);
-  return callee.type === AST_NODE_TYPES.MemberExpression && isLiteralList(callee.object);
-}
-
-function repeats(node: TSESTree.Node): boolean {
-  return LOOPS.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback');
-}
-
-export function onlyFixedRepeats(node: TSESTree.Node, boundary: Ranged): boolean {
+export function onlyFixedRepeats(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+  boundary: Ranged,
+): boolean {
   const repeating = ancestorsOf(node).filter(
     (ancestor) => !contains(ancestor, boundary) && repeats(ancestor),
   );
-  return repeating.length > 0 && repeating.every(iteratesFixedList);
+  return (
+    repeating.length > 0 && repeating.every((ancestor) => iteratesFixedList(sourceCode, ancestor))
+  );
+}
+
+function countsUpIn(variable: TSESLint.Scope.Variable, owner: TSESTree.Node): boolean {
+  return (
+    LOOPS.has(owner.type) &&
+    variable.references.some(({ identifier }) => {
+      const { parent } = identifier;
+      const counts =
+        (parent.type === AST_NODE_TYPES.UpdateExpression && parent.operator === '++') ||
+        (parent.type === AST_NODE_TYPES.AssignmentExpression &&
+          parent.operator === '+=' &&
+          parent.left === identifier);
+      return counts && contains(owner, identifier);
+    })
+  );
 }
 
 function perPass(sourceCode: SourceCode, identifier: TSESTree.Identifier, owner: TSESTree.Node) {
-  const definition = variableNamed(sourceCode, identifier)?.defs[0];
-  if (definition === undefined || !contains(owner, definition.name)) {
+  const variable = variableNamed(sourceCode, identifier);
+  const definition = variable?.defs[0];
+  if (variable === undefined || definition === undefined) {
     return false;
+  }
+  if (!contains(owner, definition.name)) {
+    return countsUpIn(variable, owner);
   }
   return (
     definition.type !== DefinitionType.Parameter ||

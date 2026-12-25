@@ -1,8 +1,9 @@
 //! Rules about collection and promise steps that copy for nothing, collection forms with a cheaper equivalent and
 //! spreads that copy an accumulator on every step. They all read the ESTree-shaped view.
 mod accumulating_spreads;
-mod costly_forms;
+pub(crate) mod costly_forms;
 pub(crate) mod fixes;
+pub(crate) mod growing_copies;
 mod wasted_steps;
 
 use super::Rule;
