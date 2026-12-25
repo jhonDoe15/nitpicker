@@ -60,7 +60,7 @@ fn permits(permitted: &[Json], value: &V) -> bool {
 
 fn valid(value: &V, kind: &str, permitted: &[Json]) -> bool {
     match (kind, value) {
-        ("boolean", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) | ("tristate", V::Bool(_)) => true,
+        ("boolean" | "tristate", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) => true,
         ("tristate", V::Str(text)) => text == "mixed",
         ("integer" | "number", value) => !matches!(value, V::Bool(_)) && !value.number().is_nan(),
         ("token", V::Str(text)) => permits(permitted, &V::text(text.to_lowercase())),

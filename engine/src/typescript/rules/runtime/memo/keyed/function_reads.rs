@@ -79,7 +79,7 @@ fn handled_apart(node: Node) -> Option<String> {
 impl FunctionReads {
     pub fn of(source: &str, function: Node) -> Self {
         let mut reads = FunctionReads::default();
-        let nodes = function.node("body").map(own_nodes).unwrap_or_default();
+        let nodes = function.node("body").map_or_default(own_nodes);
         let mut served = Vec::new();
         for value in returned_from(function) {
             served_parts(value, &mut served);

@@ -53,10 +53,7 @@ fn entry(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
 /// The types `name` extends or implements, however far up, those outside the run included.
 fn above<'c>(classes: &'c HashMap<String, Class>, name: &str) -> HashSet<&'c String> {
     let mut found = HashSet::new();
-    let mut open: Vec<&String> = classes
-        .get(name)
-        .map(|class| class.supers.iter().collect())
-        .unwrap_or_default();
+    let mut open: Vec<&String> = classes.get(name).map_or_default(|class| class.supers.iter().collect());
     while let Some(next) = open.pop() {
         if found.insert(next) {
             open.extend(classes.get(next).into_iter().flat_map(|class| &class.supers));
@@ -124,7 +121,7 @@ impl FileRule for NestedConstraintsNotCascaded {
             }
             "formal_parameter" if entry(file, &scope, node) => {
                 let kind = node.child_by_field_name("type");
-                entries.extend(kind.map(|kind| held(file, &resolver, kind)).unwrap_or_default());
+                entries.extend(kind.map_or_default(|kind| held(file, &resolver, kind)));
             }
             "type_identifier" if by_hand => mentioned.push(file.text_of(node).to_string()),
             "method_invocation" if by_hand => {

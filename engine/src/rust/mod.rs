@@ -103,8 +103,7 @@ impl Language for Rust {
     fn rules(&self, options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
         let tests = options
             .language::<Settings>()
-            .map(|settings| settings.tests.clone())
-            .unwrap_or_default();
+            .map_or_default(|settings| settings.tests.clone());
         let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
         rules.extend(rules::all().into_iter().map(|rule| {
             Box::new(OutsideTests {

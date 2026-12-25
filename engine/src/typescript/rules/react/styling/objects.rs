@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// How many lookups one `style` value gets, so that an initializer that reads itself ends (`const w = { a: w.a.a }`).
@@ -18,12 +19,10 @@ struct Lookup<'v> {
 /// `String(value)` of a literal.
 pub fn literal_text(literal: Node) -> String {
     match literal.get("value") {
-        Value::Text(..) => literal.text("value").map(|text| text.into_owned()).unwrap_or_default(),
+        Value::Text(..) => literal.text("value").map_or_default(Cow::into_owned),
         Value::Number(number) => js_number(number),
         Value::Bool(flag) => flag.to_string(),
-        _ if literal.get("bigint") != Value::Null => {
-            literal.text("bigint").map(|text| text.into_owned()).unwrap_or_default()
-        }
+        _ if literal.get("bigint") != Value::Null => literal.text("bigint").map_or_default(Cow::into_owned),
         _ if literal.get("regex") != Value::Null => regex_text(literal),
         _ => "null".to_string(),
     }
@@ -51,7 +50,7 @@ fn static_key(node: Node, computed: bool) -> Option<String> {
         return Some(literal_text(node));
     }
     (node.is("Identifier") && !computed)
-        .then(|| node.name().map(|name| name.into_owned()))
+        .then(|| node.name().map(Cow::into_owned))
         .flatten()
 }
 

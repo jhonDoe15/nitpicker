@@ -178,8 +178,7 @@ impl Classes<'_> {
                 .find(|part| part.kind() == "type_parameters")
         });
         for parameter in list
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| part.kind() == "type_parameter")
         {
@@ -195,8 +194,7 @@ impl Classes<'_> {
             let written = children(parameter)
                 .into_iter()
                 .find(|part| part.kind() == "type_bound")
-                .map(named_children)
-                .unwrap_or_default();
+                .map_or_default(named_children);
             let mut bounds = Vec::new();
             for bound in written {
                 if annotated(bound) {
@@ -251,10 +249,7 @@ impl Classes<'_> {
             None => (self.context.file, self.context.resolver.scope),
         };
         let declaration = declaration_of(file, scope, class)?;
-        let body = declaration
-            .child_by_field_name("body")
-            .map(children)
-            .unwrap_or_default();
+        let body = declaration.child_by_field_name("body").map_or_default(children);
         let count = |member: Node| {
             member.child_by_field_name("parameters").map_or(0, |list| {
                 named_children(list)
@@ -288,7 +283,7 @@ fn declaration_of<'t>(file: &'t SourceFile, scope: &FileScope, class: &str) -> O
 pub fn annotated(node: Node) -> bool {
     let mut found = false;
     walk(node, |part| {
-        found |= matches!(part.kind(), "marker_annotation" | "annotation")
+        found |= matches!(part.kind(), "marker_annotation" | "annotation");
     });
     found
 }
@@ -304,8 +299,7 @@ impl World for At<'_, '_> {
         let written = children(parameter)
             .into_iter()
             .find(|part| part.kind() == "type_bound")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         Some(match written.as_slice() {
             [] => true,
             [only] => context

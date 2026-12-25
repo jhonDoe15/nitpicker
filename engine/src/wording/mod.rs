@@ -25,16 +25,14 @@ pub fn capitalized(name: &str) -> String {
     let mut letters = name.chars();
     letters
         .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_uppercase().chain(letters).collect())
 }
 
 pub fn decapitalized(name: &str) -> String {
     let mut letters = name.chars();
     letters
         .next()
-        .map(|first| first.to_lowercase().chain(letters).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_lowercase().chain(letters).collect())
 }
 
 pub fn mirrored_comparison(operator: &str) -> &str {

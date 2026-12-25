@@ -136,12 +136,11 @@ pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
                 .split(',')
                 .map(|part| part.trim_matches(char::is_whitespace).to_string()),
         );
-        if let Some((_, source)) = pairs.iter().find(|(key, _)| key == "source") {
-            if let Some(Type::Class(_, given)) = context.resolver.type_of(*source) {
-                if let Some(Type::Class(owner, _)) = given.first() {
-                    in_source = method_names(context, owner);
-                }
-            }
+        if let Some((_, source)) = pairs.iter().find(|(key, _)| key == "source")
+            && let Some(Type::Class(_, given)) = context.resolver.type_of(*source)
+            && let Some(Type::Class(owner, _)) = given.first()
+        {
+            in_source = method_names(context, owner);
         }
     }
     if in_source.is_empty() {
@@ -267,8 +266,7 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
     }
     let name = parameter
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let mut fixes = Vec::new();
     if kind == Caught::Throwable {
         fixes.push(Fix::replace(

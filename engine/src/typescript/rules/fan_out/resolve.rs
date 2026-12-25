@@ -93,7 +93,7 @@ pub fn static_key(property: Node) -> Option<String> {
     }
 }
 
-impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
+impl<'s, 'v> Env<'s, '_, 'v> {
     /// `findVariable(context, node, name)?.defs`; `None` when no variable has the name.
     pub fn defs(&self, node: Node<'v>, name: &str) -> Option<Vec<Def<'v>>> {
         let symbol = self.scopes.variable_by_name(name, node.start())?;

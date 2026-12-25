@@ -2,6 +2,7 @@
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -29,12 +30,12 @@ pub fn unwrapped(node: Node) -> Node {
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         let quasi = node.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
@@ -136,7 +137,7 @@ impl<'v, T: Clone> PickedOperands<'v, T> {
                 }
                 (Some((left, right)), false) => pending.extend([(node, true), (right, false), (left, false)]),
                 (None, _) => {
-                    let parts = (self.pick)(node).map(|kept| vec![(0, node, kept)]).unwrap_or_default();
+                    let parts = (self.pick)(node).map_or_default(|kept| vec![(0, node, kept)]);
                     self.known.insert(
                         node.index,
                         Picked {

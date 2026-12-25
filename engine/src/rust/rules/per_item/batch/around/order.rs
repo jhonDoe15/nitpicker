@@ -43,9 +43,12 @@ pub fn changes_twice(view: &View, around: u32, call: u32) -> bool {
         return false;
     };
     let inserts = own.starts_with("insert into ");
-    let changes = |sql: &String| match inserts {
-        true => sql.starts_with("insert into "),
-        false => sql.starts_with("update ") || sql.starts_with("delete from "),
+    let changes = |sql: &String| {
+        if inserts {
+            sql.starts_with("insert into ")
+        } else {
+            sql.starts_with("update ") || sql.starts_with("delete from ")
+        }
     };
     let others = statements(view, around).into_iter().filter(changes);
     others.filter(|other| sql::table(other) == sql::table(&own)).count() > 1

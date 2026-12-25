@@ -41,8 +41,7 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 fn parameters(list: Option<Node>) -> Vec<Node> {
-    list.map(named_children)
-        .unwrap_or_default()
+    list.map_or_default(named_children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect()
@@ -90,14 +89,13 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     };
     let named = |fixed: bool| -> HashSet<String> {
         let info = context.resolver.index.get(own);
-        info.map(|info| {
+        info.map_or_default(|info| {
             info.fields
                 .iter()
                 .filter(|field| (field.flags & flag::STATIC != 0) == fixed)
                 .map(|field| field.name.clone())
                 .collect()
         })
-        .unwrap_or_default()
     };
     let (fields, statics) = (named(false), named(true));
     let outer = || {
@@ -129,7 +127,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
                 let hidden = if class.kind() == "enum_declaration" {
                     2
                 } else {
-                    inner(class) as u16
+                    u16::from(inner(class))
                 };
                 let runs_init = body.is_some_and(|body| !delegates(body));
                 Unit {
@@ -185,7 +183,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
                     .iter()
                     .map(|ty| if slots::wide(ty) { 2 } else { 1 })
                     .sum(),
-                _ => inner(class) as u16,
+                _ => u16::from(inner(class)),
             };
             let label = if class.kind() == "object_creation_expression" {
                 names::anonymous(context, own, class)

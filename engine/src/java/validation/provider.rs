@@ -89,9 +89,10 @@ impl Held {
         if !self.boot {
             return None;
         }
-        let (read, other, found, unread) = match self.spring_6 {
-            true => ("jakarta", "javax", &self.jakarta, &self.javax),
-            false => ("javax", "jakarta", &self.javax, &self.jakarta),
+        let (read, other, found, unread) = if self.spring_6 {
+            ("jakarta", "javax", &self.jakarta, &self.javax)
+        } else {
+            ("javax", "jakarta", &self.javax, &self.jakarta)
         };
         match (found, unread) {
             (Some(_), _) => None,

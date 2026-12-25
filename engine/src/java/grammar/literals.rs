@@ -49,7 +49,7 @@ pub(crate) fn translated(written: &str) -> Vec<char> {
     let mut at = 0;
     let mut backslashes = 0usize;
     while at < chars.len() {
-        if chars[at] == '\\' && backslashes % 2 == 0 && chars.get(at + 1) == Some(&'u') {
+        if chars[at] == '\\' && backslashes.is_multiple_of(2) && chars.get(at + 1) == Some(&'u') {
             let mut next = at + 1;
             while chars.get(next) == Some(&'u') {
                 next += 1;

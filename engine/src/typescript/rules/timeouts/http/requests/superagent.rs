@@ -59,9 +59,7 @@ fn step_of<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>, name: Option<&str>) -> O
 }
 
 fn uses_of<'s>(scopes: &Scopes<'_, 's>, id: Node<'s>) -> Vec<Node<'s>> {
-    let references = variable_of(scopes, id)
-        .map(|variable| scopes.references(variable))
-        .unwrap_or_default();
+    let references = variable_of(scopes, id).map_or_default(|variable| scopes.references(variable));
     references
         .into_iter()
         .map(|reference| reference.identifier)

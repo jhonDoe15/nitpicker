@@ -79,8 +79,7 @@ impl Request {
     pub fn paths(&self, flag: &str) -> Vec<PathBuf> {
         self.given
             .get(flag_of(flag))
-            .map(|values| super::settings::split_paths(values))
-            .unwrap_or_default()
+            .map_or_default(|values| super::settings::split_paths(values))
     }
 }
 

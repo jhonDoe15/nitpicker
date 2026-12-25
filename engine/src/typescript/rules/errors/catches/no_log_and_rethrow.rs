@@ -80,7 +80,7 @@ pub fn check(context: &mut Context) {
     let mut found: Vec<(u32, u32)> = Vec::new();
     for handler in view.nodes().filter(|node| node.is("CatchClause")) {
         let references = caught_references(scopes, handler);
-        let statements = handler.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+        let statements = handler.node("body").map_or_default(|body| body.nodes("body"));
         let call = statements.iter().enumerate().find_map(|(index, statement)| {
             let call = logged_call(*statement)?;
             (mentions_caught(call, &references)

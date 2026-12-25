@@ -49,7 +49,7 @@ struct Dcl<'t> {
     kind: char,
 }
 
-fn condition<'t>(statement: Node<'t>) -> Option<Node<'t>> {
+fn condition(statement: Node<'_>) -> Option<Node<'_>> {
     statement.child_by_field_name("condition")
 }
 
@@ -97,35 +97,33 @@ fn field_declaration<'t>(context: &Context, from: Node<'t>, class: &str, name: &
                 | "record_declaration"
                 | "annotation_type_declaration"
                 | "object_creation_expression"
-        ) {
-            if let Some(body) = children(above)
+        ) && let Some(body) = children(above)
+            .into_iter()
+            .find(|part| part.kind().ends_with("_body"))
+            .filter(|_| context.resolver.scope.names.contains_key(&above.id()))
+        {
+            for member in children(body)
                 .into_iter()
-                .find(|part| part.kind().ends_with("_body"))
-                .filter(|_| context.resolver.scope.names.contains_key(&above.id()))
+                .chain(children(body).into_iter().flat_map(|part| {
+                    if part.kind() == "enum_body_declarations" {
+                        children(part)
+                    } else {
+                        Vec::new()
+                    }
+                }))
             {
-                for member in children(body)
-                    .into_iter()
-                    .chain(children(body).into_iter().flat_map(|part| {
-                        if part.kind() == "enum_body_declarations" {
-                            children(part)
-                        } else {
-                            Vec::new()
-                        }
-                    }))
-                {
-                    if member.kind() != "field_declaration" {
-                        continue;
-                    }
-                    let owner = context.resolver.scope.names.get(&above.id());
-                    let named = children(member).into_iter().any(|part| {
-                        part.kind() == "variable_declarator"
-                            && part
-                                .child_by_field_name("name")
-                                .is_some_and(|written| context.text(written) == name)
-                    });
-                    if named && owner.is_some_and(|owner| owner == class) {
-                        return Some(member);
-                    }
+                if member.kind() != "field_declaration" {
+                    continue;
+                }
+                let owner = context.resolver.scope.names.get(&above.id());
+                let named = children(member).into_iter().any(|part| {
+                    part.kind() == "variable_declarator"
+                        && part
+                            .child_by_field_name("name")
+                            .is_some_and(|written| context.text(written) == name)
+                });
+                if named && owner.is_some_and(|owner| owner == class) {
+                    return Some(member);
                 }
             }
         }

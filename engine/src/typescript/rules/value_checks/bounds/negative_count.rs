@@ -7,6 +7,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::wording::contains_folded;
+use std::borrow::Cow;
 
 const RULE: &str = "no-negative-count";
 const MESSAGE: &str = "`{{sink}}` throws a `RangeError` for a negative count, and `{{text}}` is negative when the right side is larger; use `Math.max(0, {{text}})`, or guard it with a comparison first.";
@@ -46,7 +47,7 @@ fn resolve<'v>(scopes: &Scopes<'_, 'v>, argument: Node<'v>) -> Option<Subtractio
     let node = find_subtraction(initial)?;
     Some(Subtraction {
         node,
-        name: value.name().map(|name| name.into_owned()),
+        name: value.name().map(Cow::into_owned),
     })
 }
 

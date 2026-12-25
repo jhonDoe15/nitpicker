@@ -335,7 +335,7 @@ fn run(context: &mut Context, runner: Runner) {
         JEST_RULES[5..]
             .iter()
             .copied()
-            .filter(|rule| given(*rule).is_some())
+            .filter(|rule| given(rule).is_some())
             .collect()
     } else {
         Vec::new()

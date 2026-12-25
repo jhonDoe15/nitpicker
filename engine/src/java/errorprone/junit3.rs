@@ -122,9 +122,7 @@ fn misspelled_prefix(name: &str) -> Option<usize> {
         .or_else(|| take("t_st", &[1]))
         .or_else(|| take("te_t", &[2]));
     let lowered: String = chars.iter().take(4).collect::<String>().to_lowercase();
-    found.or_else(|| {
-        (chars.len() >= 4 && lowered == "test" && chars.iter().take(4).all(|part| part.is_ascii())).then_some(4)
-    })
+    found.or_else(|| (chars.len() >= 4 && lowered == "test" && chars.iter().take(4).all(char::is_ascii)).then_some(4))
 }
 
 fn called(context: &Context, class: &str, method: Node) -> bool {
@@ -244,13 +242,12 @@ pub fn dead_exception(context: &Context, creation: Node) {
     {
         return;
     }
-    if let Some(class) = enclosing_class(creation) {
-        if is_junit3_test_class(context, class)
+    if let Some(class) = enclosing_class(creation)
+        && (is_junit3_test_class(context, class)
             || is_ambiguous_junit_version(context, class)
-            || junit4_class(context, class)
-        {
-            return;
-        }
+            || junit4_class(context, class))
+    {
+        return;
     }
     let bare_if = parent(statement).is_some_and(|up| up.kind() == "if_statement");
     let last = last_statement(creation, statement) || bare_if;

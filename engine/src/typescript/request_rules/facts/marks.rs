@@ -38,9 +38,10 @@ fn pipe(parsed: &ParsedFile, links: &Links, argument: &Argument) -> Pipe {
         ) => Pipe::None,
         Some(Expression::NewExpression(made)) if nest(&made.callee) => {
             let span = made.span();
-            match parsed.slice(span.start, span.end).contains("expectedType") {
-                true => Pipe::Other,
-                false => Pipe::Nest,
+            if parsed.slice(span.start, span.end).contains("expectedType") {
+                Pipe::Other
+            } else {
+                Pipe::Nest
             }
         }
         Some(given) if nest(given) => Pipe::Nest,

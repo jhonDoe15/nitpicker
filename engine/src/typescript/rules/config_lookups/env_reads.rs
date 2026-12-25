@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const WRAPPERS: [&str; 4] = [
     "TSNonNullExpression",
@@ -21,7 +22,7 @@ pub fn bare(node: Node) -> Node {
 pub fn key_name(computed: bool, key: Option<Node>) -> Option<String> {
     let key = key?;
     if !computed && key.is("Identifier") {
-        key.name().map(|name| name.into_owned())
+        key.name().map(Cow::into_owned)
     } else {
         string_value(Some(key))
     }

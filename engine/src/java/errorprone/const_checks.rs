@@ -12,8 +12,7 @@ use tree_sitter::Node;
 fn operator<'f>(context: &'f Context, binary: Node) -> &'f str {
     binary
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 fn is_int_literal(node: Node, context: &Context) -> bool {
@@ -361,10 +360,8 @@ fn visit(context: &Context, node: Node) -> Outcome {
             };
             let kind = operator(context, node);
             match (kind, lhs) {
-                ("-", Boxed::Long(i64::MIN))
-                | ("-", Boxed::Int(i32::MIN))
-                | ("+", Boxed::Long(i64::MAX))
-                | ("+", Boxed::Int(i32::MAX)) => return Ok(None),
+                ("-", Boxed::Long(i64::MIN) | Boxed::Int(i32::MIN))
+                | ("+", Boxed::Long(i64::MAX) | Boxed::Int(i32::MAX)) => return Ok(None),
                 _ => {}
             }
             if lhs.is_long() || rhs.is_long() {

@@ -121,7 +121,7 @@ fn verdict(context: &Context, written: Node, bound: &Type) -> Verdict {
 fn mentions_annotation(node: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(node, |part| {
-        found |= matches!(part.kind(), "annotation" | "marker_annotation")
+        found |= matches!(part.kind(), "annotation" | "marker_annotation");
     });
     found
 }

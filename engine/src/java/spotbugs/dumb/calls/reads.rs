@@ -20,8 +20,7 @@ pub const PATTERNS: &[&str] = &[READLINE, HASNEXT];
 
 fn named<'a>(context: &'a Context, node: Node) -> &'a str {
     node.child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default()
+        .map_or_default(|name| context.text(name))
 }
 
 fn read_line(context: &Context, node: Node) -> bool {

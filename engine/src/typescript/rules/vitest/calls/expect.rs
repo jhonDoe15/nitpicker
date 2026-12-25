@@ -63,7 +63,7 @@ fn call_of(member: Node) -> Option<Node> {
         .filter(|call| call.is("CallExpression") && call.node("callee") == Some(parent))
 }
 
-fn classify<'v>(member: Node<'v>, first_of_static: bool) -> Chained<'v> {
+fn classify(member: Node<'_>, first_of_static: bool) -> Chained<'_> {
     let name = value(member);
     let call = call_of(member);
     let link = if call.is_some() {

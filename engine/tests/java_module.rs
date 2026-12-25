@@ -61,7 +61,7 @@ fn families(out: &Path) -> Vec<(&'static str, &'static str, Vec<String>, Vec<Pat
     std::fs::create_dir_all(classes.join("main")).expect("folder");
     std::fs::create_dir_all(classes.join("unit")).expect("folder");
     let at = |name: &str| out.join(name);
-    let strings = |items: &[&str]| items.iter().map(|item| item.to_string()).collect::<Vec<String>>();
+    let strings = |items: &[&str]| items.iter().map(ToString::to_string).collect::<Vec<String>>();
     let xpath = text(&tests().join("rules/all.json"));
     vec![
         (

@@ -74,7 +74,7 @@ fn clock_unit(text: &str) -> Option<Unit> {
         .map(|(_, unit)| *unit)
 }
 
-fn call_operands<'s>(node: Node<'s>) -> Vec<Node<'s>> {
+fn call_operands(node: Node<'_>) -> Vec<Node<'_>> {
     let text = node.node("callee").and_then(callee_text).unwrap_or_default();
     let arguments = node.nodes("arguments");
     if passes_unit(&text, last_segment(&text)) {
@@ -114,7 +114,7 @@ fn call_unit(node: Node, values: &[Found]) -> Found {
     named(last, unit_of_call_name(last))
 }
 
-fn scaled<'a, 's>(env: Env<'a, 's>, node: Node<'s>, operator: &str, (left, right): (Found, Found)) -> Found {
+fn scaled<'s>(env: Env<'_, 's>, node: Node<'s>, operator: &str, (left, right): (Found, Found)) -> Found {
     let left_factor = constant_number(env, node.node("left"));
     let right_factor = constant_number(env, node.node("right"));
     if let (Some(left), None, Some(factor)) = (left, right, right_factor) {
@@ -141,7 +141,7 @@ fn is_text(node: Node) -> bool {
     target.is("TemplateLiteral") || string_literal(target).is_some()
 }
 
-fn additive<'a, 's>(env: Env<'a, 's>, node: Node<'s>, operator: &str, (left, right): (Found, Found)) -> Found {
+fn additive<'s>(env: Env<'_, 's>, node: Node<'s>, operator: &str, (left, right): (Found, Found)) -> Found {
     let texty = node.node("left").is_some_and(is_text) || node.node("right").is_some_and(is_text);
     if texty || mismatch(left, right) {
         return None;
@@ -155,7 +155,7 @@ fn additive<'a, 's>(env: Env<'a, 's>, node: Node<'s>, operator: &str, (left, rig
     Some(UnitValue { unit, epoch })
 }
 
-pub fn is_narrowing<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> bool {
+pub fn is_narrowing<'s>(env: Env<'_, 's>, node: Node<'s>) -> bool {
     node.is("BinaryExpression")
         && node
             .text("operator")
@@ -163,7 +163,7 @@ pub fn is_narrowing<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> bool {
         && constant_number(env, node.node("right")) == Some(0.0)
 }
 
-fn binary_operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Vec<Node<'s>> {
+fn binary_operands<'s>(env: Env<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
     if node
         .text("operator")
         .is_some_and(|operator| ARITHMETIC.contains(&&*operator))
@@ -177,7 +177,7 @@ fn binary_operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Vec<Node<'s>> {
     }
 }
 
-fn binary_unit<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Found {
+fn binary_unit<'s>(env: Env<'_, 's>, node: Node<'s>, values: &[Found]) -> Found {
     let pair = (values.first().copied().flatten(), values.get(1).copied().flatten());
     match node.text("operator").as_deref() {
         Some(operator @ ("*" | "/")) => scaled(env, node, operator, pair),
@@ -186,7 +186,7 @@ fn binary_unit<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Fo
     }
 }
 
-fn operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Vec<Node<'s>> {
+fn operands<'s>(env: Env<'_, 's>, node: Node<'s>, depth: usize) -> Vec<Node<'s>> {
     let target = unwrap(node);
     if depth > MAX_DEPTH {
         return Vec::new();
@@ -211,7 +211,7 @@ fn operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Vec<Node<
     }
 }
 
-fn combined<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Found {
+fn combined<'s>(env: Env<'_, 's>, node: Node<'s>, values: &[Found]) -> Found {
     let target = unwrap(node);
     match target.kind() {
         "Identifier" => {
@@ -226,7 +226,7 @@ fn combined<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Found
     }
 }
 
-fn fold<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Found {
+fn fold<'s>(env: Env<'_, 's>, node: Node<'s>, depth: usize) -> Found {
     let children = operands(env, node, depth);
     let values: Vec<Found> = children
         .into_iter()
@@ -235,6 +235,6 @@ fn fold<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Found {
     combined(env, node, &values)
 }
 
-pub fn value_unit<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Found {
+pub fn value_unit<'s>(env: Env<'_, 's>, node: Node<'s>) -> Found {
     fold(env, node, 0)
 }

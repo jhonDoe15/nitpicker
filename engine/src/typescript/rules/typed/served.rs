@@ -225,7 +225,7 @@ fn parse(args: &[String]) -> Result<Call, String> {
                         .filter(|name| !name.is_empty())
                         .map(String::from)
                         .collect::<Vec<_>>(),
-                )
+                );
             }
             other => return Err(format!("unknown argument {other}")),
         }

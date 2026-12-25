@@ -375,7 +375,7 @@ fn count_reads(expr: &Expr, name: u32, looped: bool, reads: &mut (usize, bool)) 
         | Expr::Root
         | Expr::Reference(..) => {}
         Expr::Sequence(parts) | Expr::Array(parts) | Expr::Call(_, parts) => {
-            parts.iter().for_each(|part| see(part, looped))
+            parts.iter().for_each(|part| see(part, looped));
         }
         Expr::Path(base, step) | Expr::Filter(base, step) | Expr::Each(base, step) => {
             see(base, looped);

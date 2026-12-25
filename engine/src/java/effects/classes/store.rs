@@ -4,6 +4,7 @@ use super::lines::Lines;
 use crate::java::bytecode::class::{ClassFile, Method, Options};
 use crate::java::effects::frames::{self, Analysis};
 use crate::java::types::jimage;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::io::Read;
@@ -68,8 +69,7 @@ impl Jar {
             archive
                 .name_for_index(at)
                 .and_then(Result::ok)
-                .map(|name| name.into_owned())
-                .unwrap_or_default()
+                .map_or_default(Cow::into_owned)
         };
         let names: Vec<String> = (0..archive.len()).map(name).collect();
         let by_name = names.iter().enumerate().map(|(at, name)| (name.clone(), at)).collect();

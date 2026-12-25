@@ -6,6 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-undefined-only-env-check";
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
@@ -13,9 +14,7 @@ const OWN_CHECKS: [&str; 2] = ["hasOwn", "hasOwnProperty"];
 const TRIMS: [&str; 3] = ["trim", "trimStart", "trimEnd"];
 
 fn operator(node: Node) -> String {
-    node.text("operator")
-        .map(|operator| operator.into_owned())
-        .unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 fn is_absent(node: Node) -> bool {
@@ -222,7 +221,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         match node.kind() {
             "BinaryExpression" if EQUALITY.contains(&operator(node).as_str()) => {
-                report(node, check.compared_subject(node), "undefinedOnly")
+                report(node, check.compared_subject(node), "undefinedOnly");
             }
             "BinaryExpression"
                 if operator(node) == "in" && node.node("right").is_some_and(|right| env.is_env_object(right)) =>

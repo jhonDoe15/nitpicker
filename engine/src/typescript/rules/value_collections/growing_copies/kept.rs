@@ -6,6 +6,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
 use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
 use crate::typescript::rules::value_collections::costly_forms::scans::fixed::reads_element;
+use std::borrow::Cow;
 
 const CUTTING: &[&str] = &["clear", "delete", "pop", "shift", "splice"];
 const KEEPING: &[&str] = &["add", "push", "set", "unshift"];
@@ -30,7 +31,7 @@ pub fn rewrites<'v>(text: &str, region: Node<'v>, site: Node<'v>, holds: &dyn Fn
     })
 }
 
-fn called<'v>(node: Node<'v>) -> Option<(Node<'v>, String)> {
+fn called(node: Node<'_>) -> Option<(Node<'_>, String)> {
     let callee = node
         .is("CallExpression")
         .then(|| node.node("callee"))
@@ -130,12 +131,16 @@ pub fn is_foreign_buffer<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>) -> bool {
     let import = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"));
     let source = import
         .and_then(|import| import.node("source"))
-        .and_then(|source| source.text("value").map(|value| value.into_owned()));
+        .and_then(|source| source.text("value").map(Cow::into_owned));
     !matches!(source.as_deref(), Some("buffer" | "node:buffer"))
 }
 
 fn loop_names(region: Node) -> Vec<String> {
-    let mut bound = region.has("params").then(|| region.nodes("params")).unwrap_or_default();
+    let mut bound = if region.has("params") {
+        region.nodes("params")
+    } else {
+        Default::default()
+    };
     if region.is("ForOfStatement") || region.is("ForInStatement") {
         bound.extend(region.node("left"));
     }
@@ -226,8 +231,7 @@ pub fn adds_entry<'v>(scopes: &Scopes<'_, 'v>, text: &str, container: Node<'v>) 
     let spread = properties.iter().find(|property| property.is("SpreadElement"));
     let base = spread
         .and_then(|spread| spread.node("argument"))
-        .map(|argument| text_of(text, argument))
-        .unwrap_or_default();
+        .map_or_default(|argument| text_of(text, argument));
     properties.into_iter().any(|property| {
         if !property.is("Property") || !property.flag("computed") {
             return false;

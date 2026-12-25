@@ -131,8 +131,7 @@ pub fn reached(site: &Site, scope: Node, written: &str) -> Reached {
     let resolved = resolve(site, scope, written);
     let found = resolved
         .as_deref()
-        .map(|path| site.table.at(path, root(site, scope, written)))
-        .unwrap_or_default();
+        .map_or_default(|path| site.table.at(path, root(site, scope, written)));
     if !found.is_empty() {
         return Reached::Functions(found);
     }

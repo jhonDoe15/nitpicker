@@ -9,6 +9,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
+use std::borrow::Cow;
 
 const FINDERS: [&str; 2] = ["find", "findAndCount"];
 const WHERE_FINDERS: [&str; 2] = ["findBy", "findAndCountBy"];
@@ -117,7 +118,7 @@ pub fn origin_query<'v>(
 
 fn literal_text(node: Node) -> Option<String> {
     match node.get("value") {
-        Value::Text(..) => node.text("value").map(|text| text.into_owned()),
+        Value::Text(..) => node.text("value").map(Cow::into_owned),
         _ => None,
     }
 }

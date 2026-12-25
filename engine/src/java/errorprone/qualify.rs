@@ -5,18 +5,16 @@ use tree_sitter::Node;
 
 /// The class as it can be written at `at`: the simple name when it already means that class or nothing, else qualified.
 pub fn qualify(context: &Context, at: Node, full: &str) -> String {
-    let package = context
-        .resolver
-        .index
-        .get(full)
-        .map(|info| info.package.clone())
-        .unwrap_or_else(|| {
+    let package = context.resolver.index.get(full).map_or_else(
+        || {
             let lower: Vec<&str> = full
                 .split('.')
                 .take_while(|part| part.starts_with(|c: char| c.is_lowercase()))
                 .collect();
             lower.join(".")
-        });
+        },
+        |info| info.package.clone(),
+    );
     let rest = if package.is_empty() {
         full
     } else {

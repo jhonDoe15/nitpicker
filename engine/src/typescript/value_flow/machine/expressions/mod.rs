@@ -211,7 +211,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let mut text = String::new();
         let mut found = Value::plain();
         for (at, part) in template.quasis.iter().enumerate() {
-            text.push_str(part.value.cooked.and_then(|cooked| cooked.as_str()).unwrap_or_default());
+            text.push_str(part.value.cooked.and_then(oxc_str::JSStr::as_str).unwrap_or_default());
             if let Some(expression) = template.expressions.get(at) {
                 let value = self.evaluate(expression);
                 match &value.shape {

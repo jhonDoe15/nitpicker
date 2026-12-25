@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use names::{head_word, normalized, words_of};
 use operands::{asserted_operand, checked_operand, message_of, operand_names, thrown_message, unwrapped};
+use std::borrow::Cow;
 
 const RULE: &str = "no-mismatched-precondition-message";
 
@@ -35,7 +36,7 @@ fn is_derived_from(scopes: &Scopes, at: Node, checked: &str, named: &str) -> boo
 }
 
 fn mismatch(scopes: &Scopes, precondition: &Precondition) -> Option<(String, String)> {
-    let names = precondition.checked.map(operand_names).unwrap_or_default();
+    let names = precondition.checked.map_or_default(operand_names);
     let message = precondition.message.as_deref()?;
     let named = scope::named_in_scope(scopes, precondition.at, message)?;
     let checked: Vec<&str> = names
@@ -59,7 +60,7 @@ fn mismatch(scopes: &Scopes, precondition: &Precondition) -> Option<(String, Str
 
 fn assertion_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let object = callee.node("object")?;
     let property = callee.node("property")?;

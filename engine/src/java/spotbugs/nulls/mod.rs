@@ -580,8 +580,7 @@ pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> boo
     }
     let name = declaration
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let parameters = resolver.parameters(declaration.child_by_field_name("parameters")).0;
     let index = resolver.index;
     let found = index.get(own).and_then(|info| {

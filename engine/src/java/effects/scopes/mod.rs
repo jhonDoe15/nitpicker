@@ -166,7 +166,7 @@ impl<'a> Scopes<'a> {
         }
     }
 
-    fn consumer_call<'f>(flow: &'f MethodFlow, consumer: Option<usize>) -> Option<&'f std::sync::Arc<Member>> {
+    fn consumer_call(flow: &MethodFlow, consumer: Option<usize>) -> Option<&std::sync::Arc<Member>> {
         consumer.and_then(|at| flow.call(at))
     }
 

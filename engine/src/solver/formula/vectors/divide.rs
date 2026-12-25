@@ -71,18 +71,18 @@ fn truncated(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &B
     if divisor.known().is_some_and(Zero::is_zero) {
         return (by_zero, value.clone());
     }
-    if let Some(known) = divisor.known().filter(|known| !known.is_zero()) {
-        if !value.least.is_negative() || !value.most.is_positive() {
-            let flipped = value.most.is_positive();
-            let magnitude = if flipped { value.clone() } else { negated(value) };
-            let (quotient, remainder) = floored(encoding, &magnitude, &known.abs());
-            let quotient = if flipped == known.is_positive() {
-                quotient
-            } else {
-                negated(&quotient)
-            };
-            return (quotient, if flipped { remainder } else { negated(&remainder) });
-        }
+    if let Some(known) = divisor.known().filter(|known| !known.is_zero())
+        && (!value.least.is_negative() || !value.most.is_positive())
+    {
+        let flipped = value.most.is_positive();
+        let magnitude = if flipped { value.clone() } else { negated(value) };
+        let (quotient, remainder) = floored(encoding, &magnitude, &known.abs());
+        let quotient = if flipped == known.is_positive() {
+            quotient
+        } else {
+            negated(&quotient)
+        };
+        return (quotient, if flipped { remainder } else { negated(&remainder) });
     }
     let (most_quotient, most_remainder) = (bound(value), (bound(divisor) - BigInt::one()).max(BigInt::zero()));
     let quotient = fresh(encoding, -&most_quotient, most_quotient);

@@ -27,16 +27,14 @@ fn keyword<'t>(node: Node<'t>, word: &str) -> Option<Node<'t>> {
 fn need_braces(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
     let mut flag = |word: &str, body: Option<Node>, else_if: bool| {
         let braced = body.is_some_and(|b| b.kind() == "block" || (else_if && b.kind() == "if_statement"));
-        if !braced {
-            if let Some(at) = keyword(node, word) {
-                report(
-                    out,
-                    file,
-                    at,
-                    "NeedBraces",
-                    format!("'{word}' construct must use '{{}}'s."),
-                );
-            }
+        if !braced && let Some(at) = keyword(node, word) {
+            report(
+                out,
+                file,
+                at,
+                "NeedBraces",
+                format!("'{word}' construct must use '{{}}'s."),
+            );
         }
     };
     match node.kind() {
@@ -154,11 +152,13 @@ fn multiple_variable_declarations(file: &SourceFile, node: Node, out: &mut Vec<F
         let message = "Each variable declaration must be in its own statement.".to_string();
         report(out, file, node, "MultipleVariableDeclarations", message);
     }
-    if let Some(next) = node.next_sibling() {
-        if next.kind() == node.kind() && !in_for && next.start_position().row == node.end_position().row {
-            let message = "Only one variable definition per line allowed.".to_string();
-            report(out, file, node, "MultipleVariableDeclarations", message);
-        }
+    if let Some(next) = node.next_sibling()
+        && next.kind() == node.kind()
+        && !in_for
+        && next.start_position().row == node.end_position().row
+    {
+        let message = "Only one variable definition per line allowed.".to_string();
+        report(out, file, node, "MultipleVariableDeclarations", message);
     }
 }
 
@@ -167,8 +167,7 @@ fn avoid_star_import(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         let name = children(node)
             .into_iter()
             .find(|child| matches!(child.kind(), "scoped_identifier" | "identifier"))
-            .map(|child| file.text_of(child))
-            .unwrap_or_default();
+            .map_or_default(|child| file.text_of(child));
         let message = format!("Using the '.*' form of import should be avoided - {name}.*.");
         let dot = children(node)
             .into_iter()
@@ -202,7 +201,7 @@ fn one_top_level_class(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         rest.remove(0);
     }
     for declaration in rest {
-        let name = declaration.field("name").map(|n| file.text_of(n)).unwrap_or_default();
+        let name = declaration.field("name").map_or_default(|n| file.text_of(n));
         let message = format!("Top-level class {name} has to reside in its own source file.");
         report(out, file, *declaration, "OneTopLevelClass", message);
     }
@@ -268,9 +267,9 @@ fn modifier_order(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
-    let mut rest = parts.iter().skip_while(|part| annotation(part)).peekable();
+    let rest = parts.iter().skip_while(|part| annotation(part));
     let mut index = 0;
-    while let Some(part) = rest.next() {
+    for part in rest {
         if annotation(part) {
             if !annotation_on_type(node) {
                 let name = file.text_of(*part);

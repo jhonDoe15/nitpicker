@@ -155,10 +155,7 @@ impl Reading<'_, '_> {
         if view.kind(node) != "let_declaration" && view.below(node).any(commits) {
             return true;
         }
-        let arms = view
-            .field(node, "body")
-            .map(|body| view.children(body))
-            .unwrap_or_default();
+        let arms = view.field(node, "body").map_or_default(|body| view.children(body));
         let sides = ["consequence", "alternative"]
             .into_iter()
             .filter_map(|side| view.field(node, side));
@@ -204,12 +201,7 @@ impl Reading<'_, '_> {
         };
         let worked_first = |other: &Followings| {
             let choices = &other.found.choices;
-            let taken = |node: u32| {
-                choices
-                    .get(&node)
-                    .map(|choice| choice.worked.clone())
-                    .unwrap_or_default()
-            };
+            let taken = |node: u32| choices.get(&node).map_or_default(|choice| choice.worked.clone());
             !is_after_failure_of(other) && onward.comes_to(other.call, one.call, taken)
         };
         let failed_first = |other: &Followings| {
@@ -217,12 +209,7 @@ impl Reading<'_, '_> {
             let is_after_success = choices
                 .values()
                 .any(|choice| is_ruled_out(choice.worked.clone(), choice.failed.clone(), other.call));
-            let taken = |node: u32| {
-                choices
-                    .get(&node)
-                    .map(|choice| choice.failed.clone())
-                    .unwrap_or_default()
-            };
+            let taken = |node: u32| choices.get(&node).map_or_default(|choice| choice.failed.clone());
             other.fate == Fate::Dropped && !is_after_success && onward.comes_to(one.call, other.call, taken)
         };
         let is_lost = |other: &Followings| {

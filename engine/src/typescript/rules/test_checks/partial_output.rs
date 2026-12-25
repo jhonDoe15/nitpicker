@@ -22,11 +22,11 @@ fn is_positive_expectation(callee: Node) -> bool {
     is_expect_call(chain.last().copied()) && !negated
 }
 
-fn first_argument<'s>(call: Node<'s>) -> Option<Node<'s>> {
+fn first_argument(call: Node<'_>) -> Option<Node<'_>> {
     call.list("arguments").first().copied().flatten()
 }
 
-fn expected_subject<'s>(callee: Node<'s>) -> Option<Node<'s>> {
+fn expected_subject(callee: Node<'_>) -> Option<Node<'_>> {
     member_links(callee).last().and_then(|root| first_argument(*root))
 }
 

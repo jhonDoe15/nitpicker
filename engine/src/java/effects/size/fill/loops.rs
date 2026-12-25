@@ -81,7 +81,7 @@ impl Sizes<'_> {
             if flow.jump(from).is_some_and(|target| skips_round(from, target)) {
                 return false;
             }
-            if !flow.jump(from).is_some_and(|target| target > at) {
+            if flow.jump(from).is_none_or(|target| target <= at) {
                 return true;
             }
             loops.iter().any(|found| {

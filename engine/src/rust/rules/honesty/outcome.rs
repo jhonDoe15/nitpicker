@@ -252,15 +252,12 @@ impl Wait<'_, '_> {
     /// Whether an assertion says that something has not happened.
     fn asserts_absence(&self, assertion: u32) -> bool {
         let view = self.view;
-        let name = view
-            .field(assertion, "macro")
-            .map(|name| view.text(name))
-            .unwrap_or_default();
+        let name = view.field(assertion, "macro").map_or_default(|name| view.text(name));
         let list = view
             .children(assertion)
             .iter()
             .find(|part| view.kind(**part) == "token_tree");
-        let given = list.map(|list| view.children(*list)).unwrap_or_default();
+        let given = list.map_or_default(|list| view.children(*list));
         match (name.rsplit("::").next().unwrap_or(name), given) {
             ("assert", [condition, ..]) => self.absent(*condition),
             ("assert_eq", [one, other, ..]) => {
@@ -298,8 +295,7 @@ impl Wait<'_, '_> {
             if view.kind(node) == "let_declaration" && !waited_again {
                 taken.extend(
                     view.field(node, "pattern")
-                        .map(|pattern| bound(view, pattern))
-                        .unwrap_or_default(),
+                        .map_or_default(|pattern| bound(view, pattern)),
                 );
             }
             let reads_taken = || {
@@ -320,8 +316,7 @@ impl Wait<'_, '_> {
         let starts = |call: u32| {
             let name = view
                 .field(call, "function")
-                .map(|function| view.text(function))
-                .unwrap_or_default();
+                .map_or_default(|function| view.text(function));
             names_one_of(name, STARTS)
         };
         let made = calls(view, self.test);

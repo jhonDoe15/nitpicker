@@ -16,6 +16,7 @@ use fixed_values::locale_per_item::locale_per_item;
 use kinds::{INTL_PREFIX, shared_type};
 use per_call::{member_of, per_call, variable_of};
 use repeats::schema_places::{built_repeatedly, handler_facts};
+use std::borrow::Cow;
 
 const RULE: &str = "reusable-object-per-call";
 const SCHEMA_USES: [&str; 4] = ["compile", "validate", "compileAsync", "validateSchema"];
@@ -51,7 +52,7 @@ fn property_name(member: Node) -> Option<String> {
     member
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn only_reads_options(scopes: &Scopes, node: Node) -> bool {

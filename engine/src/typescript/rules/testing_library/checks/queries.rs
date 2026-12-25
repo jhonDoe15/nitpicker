@@ -212,7 +212,7 @@ impl GlobalFlag {
             Some(parent) if parent.is("MemberExpression") => parent.parent().filter(|grand| grand.is("CallExpression")),
             _ => None,
         };
-        let arguments = call.map(|call| call.nodes("arguments")).unwrap_or_default();
+        let arguments = call.map_or_default(|call| call.nodes("arguments"));
         let first = arguments.first().copied();
         if has_global_flag(first) {
             tools.report(GLOBAL_FLAG, first.unwrap_or(node), GLOBAL_FLAG_MESSAGE.to_string());

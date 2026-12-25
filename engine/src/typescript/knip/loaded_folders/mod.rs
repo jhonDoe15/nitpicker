@@ -141,7 +141,7 @@ impl Project<'_> {
         let first = self.each(has_open_load, |module| loads(module, self.root));
         let placed = |helper: &Path, text| loads::placed(text, helper, self.root);
         self.followed(first, MAX_ROUNDS, placed, |file, text| {
-            self.keep(file, text, &mut loaded)
+            self.keep(file, text, &mut loaded);
         });
         for (start, tail) in sequelize::loaded(self.root) {
             let files = completed(self.names, self.root, &start, tail);

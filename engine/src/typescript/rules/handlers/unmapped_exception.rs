@@ -135,9 +135,7 @@ fn declared_class(types: &mut Types, expression: &At) -> (Option<At>, Option<At>
     } else {
         expression.clone()
     };
-    let handles = value_symbol(types, &target)
-        .map(|symbol| symbol.declarations.clone())
-        .unwrap_or_default();
+    let handles = value_symbol(types, &target).map_or_default(|symbol| symbol.declarations.clone());
     let declarations: Vec<At> = handles.iter().filter_map(|handle| At::of(types, handle)).collect();
     if let Some(class) = declarations.iter().find(|declaration| is_class_like(declaration)) {
         return (Some(class.clone()), None);
@@ -330,15 +328,14 @@ fn global_filters(types: &mut Types) -> Vec<At> {
 
 fn cached_global_filters(types: &mut Types) -> Vec<At> {
     let mut stored: Registered = types.take_store();
-    let filters = match stored.0.clone() {
-        Some(known) => known,
-        None => {
-            let computed = global_filters(types);
-            if types.refused.is_none() {
-                stored.0 = Some(computed.clone());
-            }
-            computed
+    let filters = if let Some(known) = stored.0.clone() {
+        known
+    } else {
+        let computed = global_filters(types);
+        if types.refused.is_none() {
+            stored.0 = Some(computed.clone());
         }
+        computed
     };
     types.put_store(stored);
     filters
@@ -351,8 +348,7 @@ fn is_bodied(node: &At) -> bool {
 fn function_label(declaration: &At) -> String {
     let name = declaration
         .child("name")
-        .map(|name| text_of(&name))
-        .unwrap_or_else(|| "anonymous function".to_string());
+        .map_or_else(|| "anonymous function".to_string(), |name| text_of(&name));
     let owner = declaration
         .parent()
         .filter(is_class_like)
@@ -464,17 +460,18 @@ fn thrown_classes(types: &mut Types, handler: &At) -> Thrown {
             {
                 thrown.push((class, path.clone()));
             }
-            if (node.is(k::CALL_EXPRESSION) || node.is(k::NEW_EXPRESSION)) && depth < MAX_DEPTH {
-                if let Some(callee) = called_function(types, &node).filter(|callee| !seen.contains(&key(callee))) {
-                    seen.insert(key(&callee));
-                    let mut through = path.clone();
-                    through.push(function_label(&callee));
-                    pending.push(Item {
-                        declaration: callee,
-                        path: through,
-                        depth: depth + 1,
-                    });
-                }
+            if (node.is(k::CALL_EXPRESSION) || node.is(k::NEW_EXPRESSION))
+                && depth < MAX_DEPTH
+                && let Some(callee) = called_function(types, &node).filter(|callee| !seen.contains(&key(callee)))
+            {
+                seen.insert(key(&callee));
+                let mut through = path.clone();
+                through.push(function_label(&callee));
+                pending.push(Item {
+                    declaration: callee,
+                    path: through,
+                    depth: depth + 1,
+                });
             }
             nodes.extend(children_of(&node));
         }
@@ -542,7 +539,7 @@ fn unmapped_in(types: &mut Types, method: &At, owner: &At) -> Vec<String> {
     let name = format!(
         "{}.{}",
         class_label(owner),
-        method.child("name").map(|name| text_of(&name)).unwrap_or_default()
+        method.child("name").map_or_default(|name| text_of(&name))
     );
     let mut messages = Vec::new();
     for (class, path) in thrown {

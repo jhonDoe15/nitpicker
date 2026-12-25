@@ -181,9 +181,9 @@ fn knip_sources_are_the_ones_this_port_follows() {
     let mut sources: Vec<(&str, &str)> = listed
         .map(|(file, digest)| (file.as_str(), digest.as_str().expect("digest")))
         .collect();
-    sources.sort();
+    sources.sort_unstable();
     let mut reviewed = REVIEWED.to_vec();
-    reviewed.sort();
+    reviewed.sort_unstable();
     assert_eq!(sources, reviewed);
 }
 

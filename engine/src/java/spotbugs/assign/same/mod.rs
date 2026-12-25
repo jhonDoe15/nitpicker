@@ -94,12 +94,11 @@ pub fn check<'a>(
             continue;
         };
         if let Some((key, finding)) = from_stack(context, own, method, &stack, site, op) {
-            match first.get(&key) {
-                Some(&at) => found[at].2 |= found[at].1.line != finding.line,
-                None => {
-                    first.insert(key, found.len());
-                    found.push((site.node, finding, false, None));
-                }
+            if let Some(&at) = first.get(&key) {
+                found[at].2 |= found[at].1.line != finding.line
+            } else {
+                first.insert(key, found.len());
+                found.push((site.node, finding, false, None));
             }
         }
     }

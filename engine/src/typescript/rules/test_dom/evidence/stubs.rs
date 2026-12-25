@@ -4,6 +4,7 @@ use super::modules::{bare, string_like};
 use super::names::is_stubbable;
 use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -24,7 +25,7 @@ pub fn unwrapped(node: Node) -> Node {
 
 fn identifier_name(node: Node) -> Option<String> {
     node.is("Identifier")
-        .then(|| node.name().map(|name| name.into_owned()))
+        .then(|| node.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -64,7 +65,7 @@ fn declared_depth(node: Node) -> i32 {
 fn imported_alias(node: Node) -> Option<String> {
     let imported = node.node("imported")?;
     let name = if imported.is("Identifier") {
-        imported.name().map(|name| name.into_owned())
+        imported.name().map(Cow::into_owned)
     } else {
         string_like(Some(imported))
     }?;
@@ -86,7 +87,7 @@ fn variable_alias(node: Node, names: &HashSet<String>) -> Option<String> {
 
 /// `testApiNames`: `vi`, `vitest` and `jest`, and what the file imports or assigns them as, found level by level.
 pub fn test_api_names(view: &View) -> HashSet<String> {
-    let mut names: HashSet<String> = TEST_API_OBJECTS.iter().map(|name| name.to_string()).collect();
+    let mut names: HashSet<String> = TEST_API_OBJECTS.iter().map(ToString::to_string).collect();
     let mut candidates: Vec<(i32, u32, Node)> = view
         .nodes()
         .filter(|node| node.is("ImportSpecifier") || node.is("VariableDeclarator"))
@@ -118,7 +119,7 @@ fn member_name(callee: Node, call: Node) -> Option<String> {
     if callee.flag("computed") {
         string_like(Some(property))
     } else {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     }
 }
 
@@ -136,7 +137,7 @@ fn owner_name(callee: Node, call: Node) -> Option<String> {
             owner
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .flatten()
 }

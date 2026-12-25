@@ -143,11 +143,7 @@ impl Judge<'_, '_> {
         for holder in outer.iter().rev().filter(|at| view.kind(**at) == "for_expression") {
             let walked = view.field(*holder, "value");
             if walked.is_some_and(|walked| known.iter().any(|name| reads(view, walked, name))) {
-                known.extend(
-                    view.field(*holder, "pattern")
-                        .map(|one| bound(view, one))
-                        .unwrap_or_default(),
-                );
+                known.extend(view.field(*holder, "pattern").map_or_default(|one| bound(view, one)));
             }
         }
         known.iter().any(|name| reads(view, node, name))

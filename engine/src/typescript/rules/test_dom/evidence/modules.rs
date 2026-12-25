@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::nodes::{is_identifier, only_quasi};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const STORYBOOK_RENDERERS: [&str; 2] = ["composeStories", "composeStory"];
@@ -48,7 +49,7 @@ fn cooked(node: Node) -> Option<String> {
 pub fn string_like(node: Option<Node>) -> Option<String> {
     let node = node?;
     match node.kind() {
-        "Literal" => node.text("value").map(|text| text.into_owned()),
+        "Literal" => node.text("value").map(Cow::into_owned),
         "TemplateLiteral" if node.nodes("expressions").is_empty() => cooked(node),
         _ => None,
     }
@@ -198,7 +199,7 @@ fn is_type_only_import(node: Node) -> bool {
 fn imported_name(specifier: Node) -> Option<String> {
     let imported = specifier.node("imported")?;
     if imported.is("Identifier") {
-        imported.name().map(|name| name.into_owned())
+        imported.name().map(Cow::into_owned)
     } else {
         string_like(Some(imported))
     }

@@ -18,8 +18,7 @@ pub fn of(file: &SourceFile, relative: &str) -> FileUnits {
             units.package = named_children(child)
                 .into_iter()
                 .find(|part| matches!(part.kind(), "scoped_identifier" | "identifier"))
-                .map(|name| file.text_of(name).split_whitespace().collect())
-                .unwrap_or_default();
+                .map_or_default(|name| file.text_of(name).split_whitespace().collect());
         } else if let Some(kind) = type_kind(child) {
             let visibility = if has_modifier(child, "public") {
                 Visibility::Exported
@@ -122,7 +121,7 @@ fn add_type(file: &SourceFile, declaration: Node, kind: TypeKind, visibility: Vi
         } else {
             Vec::new()
         };
-        fields.extend(components.iter().map(|name| name.to_string()));
+        fields.extend(components.iter().map(ToString::to_string));
         let in_interface = matches!(kind, TypeKind::Interface | TypeKind::Annotation);
         let owner = Owner {
             visibility,
@@ -152,7 +151,7 @@ fn body_items(body: Node) -> Vec<Node> {
 fn spread(item: Node) -> Vec<Node> {
     match item.kind() {
         "enum_body_declarations" => named_children(item),
-        "enum_constant" => item.child_by_field_name("body").map(named_children).unwrap_or_default(),
+        "enum_constant" => item.child_by_field_name("body").map_or_default(named_children),
         _ => vec![item],
     }
 }

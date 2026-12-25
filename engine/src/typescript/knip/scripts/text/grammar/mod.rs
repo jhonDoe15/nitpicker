@@ -82,10 +82,12 @@ impl Parser<'_> {
             }
             let start = self.at;
             self.and_or()?;
-            if let Some((from, to, name)) = self.defined.take() {
-                if terminators.is_empty() && from == start && to == self.at {
-                    self.functions.push(name);
-                }
+            if let Some((from, to, name)) = self.defined.take()
+                && terminators.is_empty()
+                && from == start
+                && to == self.at
+            {
+                self.functions.push(name);
             }
             count += 1;
             match self.peek_operator() {

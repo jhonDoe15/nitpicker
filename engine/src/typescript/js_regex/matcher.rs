@@ -152,7 +152,7 @@ impl Matcher<'_> {
         let clear = |state: &mut State| {
             state.captures[range.clone()]
                 .iter_mut()
-                .for_each(|capture| *capture = None)
+                .for_each(|capture| *capture = None);
         };
         let restore = |state: &mut State| state.captures[range.clone()].clone_from_slice(&saved);
         clear(state);
@@ -179,7 +179,7 @@ impl Matcher<'_> {
     fn group(&self, (index, body): (usize, &Re), at: usize, backward: bool, state: &mut State, next: Next) -> bool {
         self.run(body, at, backward, state, &mut |end, state: &mut State| {
             let span = if backward { (end, at) } else { (at, end) };
-            let saved = std::mem::replace(&mut state.captures[index], Some(span));
+            let saved = state.captures[index].replace(span);
             next(end, state) || {
                 state.captures[index] = saved;
                 false

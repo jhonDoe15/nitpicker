@@ -37,8 +37,7 @@ pub fn annotations<'t>(context: &Context, declaration: Node<'t>) -> Vec<(Node<'t
         .map(|annotation| {
             let written = annotation
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             (
                 annotation,
                 context
@@ -69,14 +68,14 @@ fn scope_annotations<'t>(context: &Context, class: Node<'t>) -> Vec<Node<'t>> {
         .collect()
 }
 
-fn constructors<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn constructors(class: Node<'_>) -> Vec<Node<'_>> {
     class_members(class)
         .into_iter()
         .filter(|member| member.kind() == "constructor_declaration")
         .collect()
 }
 
-fn parameters<'t>(method: Node<'t>) -> Vec<Node<'t>> {
+fn parameters(method: Node<'_>) -> Vec<Node<'_>> {
     super::hierarchy::formals(method)
 }
 
@@ -268,19 +267,18 @@ fn assigned_field(context: &Context, target: Node) -> Option<(String, String)> {
         "field_access" => context.text(target.child_by_field_name("field")?).to_string(),
         _ => return None,
     };
-    let owner = match target.kind() {
-        "identifier" => match context.resolver.binding(target, &name)? {
+    let owner = if target.kind() == "identifier" {
+        match context.resolver.binding(target, &name)? {
             crate::java::types::expr::Binding::Field(_, info, field) => {
                 (info.name.clone(), field.flags & flag::STATIC != 0)
             }
             _ => return None,
-        },
-        _ => {
-            let object = target.child_by_field_name("object")?;
-            let kind = context.resolver.type_of(object)?;
-            let (info, field) = context.resolver.index.field(&kind.erased().name(), &name)?;
-            (info.name.clone(), field.flags & flag::STATIC != 0)
         }
+    } else {
+        let object = target.child_by_field_name("object")?;
+        let kind = context.resolver.type_of(object)?;
+        let (info, field) = context.resolver.index.field(&kind.erased().name(), &name)?;
+        (info.name.clone(), field.flags & flag::STATIC != 0)
     };
     (!owner.1).then_some((owner.0, name))
 }
@@ -348,8 +346,7 @@ pub fn incompatible_modifiers(context: &Context, annotation: Node) {
     let Some(declaration) = parent(holder) else { return };
     let written = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let Some(full) = context.resolver.class_name(declaration, written) else {
         return;
     };
@@ -416,8 +413,7 @@ pub fn required_modifiers(context: &Context, annotation: Node) {
     let Some(declaration) = parent(holder) else { return };
     let written = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let Some(full) = context.resolver.class_name(declaration, written) else {
         return;
     };

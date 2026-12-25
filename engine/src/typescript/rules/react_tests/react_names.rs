@@ -2,6 +2,7 @@
 use super::static_name;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const REACT: &str = "react";
@@ -64,11 +65,7 @@ pub fn is_react_expression(node: Option<Node>, names: &HashSet<String>) -> bool 
 }
 
 fn imported_names(statement: Node) -> Vec<String> {
-    let local = |node: Node| {
-        node.node("local")
-            .and_then(|local| local.name())
-            .map(|name| name.into_owned())
-    };
+    let local = |node: Node| node.node("local").and_then(|local| local.name()).map(Cow::into_owned);
     if statement.is("TSImportEqualsDeclaration") {
         let reference = statement
             .node("moduleReference")
@@ -78,7 +75,7 @@ fn imported_names(statement: Node) -> Vec<String> {
             .node("id")
             .and_then(|id| id.name())
             .filter(|_| react)
-            .map(|name| name.into_owned())
+            .map(Cow::into_owned)
             .into_iter()
             .collect();
     }
@@ -103,21 +100,16 @@ fn imported_names(statement: Node) -> Vec<String> {
 
 /// `reactBindingNames`: the seed, what the file imports as React, and every variable set to one of those.
 pub fn binding_names(view: &View, seed: &[&str]) -> HashSet<String> {
-    let mut names: HashSet<String> = seed.iter().map(|name| name.to_string()).collect();
+    let mut names: HashSet<String> = seed.iter().map(ToString::to_string).collect();
     names.extend(view.nodes().flat_map(imported_names));
     let mut declarators: Vec<Node> = view
         .nodes()
         .filter(|node| node.is("VariableDeclarator") && node.node("id").is_some_and(|id| id.is("Identifier")))
         .collect();
-    declarators.sort_by_key(|declarator| declarator.start());
+    declarators.sort_by_key(Node::start);
     for declarator in declarators {
         if is_react_expression(declarator.node("init"), &names) {
-            names.extend(
-                declarator
-                    .node("id")
-                    .and_then(|id| id.name())
-                    .map(|name| name.into_owned()),
-            );
+            names.extend(declarator.node("id").and_then(|id| id.name()).map(Cow::into_owned));
         }
     }
     names

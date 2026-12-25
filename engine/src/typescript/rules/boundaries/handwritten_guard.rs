@@ -4,6 +4,7 @@ use super::instanceof_guards::is_narrowed_by_instanceof;
 use super::schema_receivers::{Library, Receivers};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
+use std::borrow::Cow;
 
 use crate::typescript::rules::comments::jsdoc;
 use crate::typescript::rules::security_values::defs;
@@ -122,8 +123,7 @@ fn narrowed_identifier(node: Node) -> Option<Node> {
 
 fn statements_of(node: Option<Node>) -> Vec<Node> {
     node.filter(|node| matches!(node.kind(), "Program" | "BlockStatement" | "TSModuleBlock"))
-        .map(|node| node.nodes("body"))
-        .unwrap_or_default()
+        .map_or_default(|node| node.nodes("body"))
 }
 
 fn is_overload_cast(node: Node) -> bool {
@@ -172,12 +172,7 @@ fn is_json_copy(node: Node) -> bool {
     else {
         return false;
     };
-    let name = |key: &str| {
-        callee
-            .node(key)
-            .and_then(|part| part.name())
-            .map(|name| name.into_owned())
-    };
+    let name = |key: &str| callee.node(key).and_then(|part| part.name()).map(Cow::into_owned);
     callee.is("MemberExpression")
         && name("object").as_deref() == Some("JSON")
         && name("property").as_deref() == Some("stringify")

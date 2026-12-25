@@ -9,7 +9,7 @@ use oxc_span::{GetSpan, Span};
 
 const DEPTH: usize = 40;
 
-impl<'b> Flow<'_, 'b> {
+impl Flow<'_, '_> {
     pub fn property(&self, walk: &mut Walk, id: NodeId, name: &str, object: Option<SymbolId>) {
         let parent = self.parent_field(id);
         if parent.as_deref() == Some("metadata") {

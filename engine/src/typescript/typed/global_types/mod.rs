@@ -41,7 +41,9 @@ pub(super) fn holds_source(file: &str) -> bool {
 pub(super) fn decoded(bytes: &[u8]) -> String {
     let units = |order: fn([u8; 2]) -> u16| {
         let units: Vec<u16> = bytes[2..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| order([pair[0], pair[1]]))
             .collect();
         String::from_utf16_lossy(&units)

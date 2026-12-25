@@ -219,8 +219,7 @@ pub(super) fn add_throws(context: &Context, method: Node, body: Node, exception:
     let listed: Vec<Node> = children(method)
         .into_iter()
         .find(|part| part.kind() == "throws")
-        .map(named_children)
-        .unwrap_or_default();
+        .map_or_default(named_children);
     let full = format!("java.lang.{exception}");
     if listed.iter().any(|kind| {
         context

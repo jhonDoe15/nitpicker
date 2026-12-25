@@ -95,7 +95,7 @@ fn split_top_level(input: &str) -> Vec<String> {
             continue;
         }
         if ch == '"' {
-            quote = if quote == 1 { 0 } else { 1 };
+            quote = i32::from(quote != 1);
             value.push(ch);
             continue;
         }
@@ -198,7 +198,7 @@ fn repeated(pattern: &[char], require_end: bool) -> Option<(char, String, usize)
         }
         match ch {
             '\\' => escaped = true,
-            '"' => quote = if quote == 1 { 0 } else { 1 },
+            '"' => quote = i32::from(quote != 1),
             _ if quote == 1 => {}
             '[' => bracket += 1,
             ']' if bracket > 0 => bracket -= 1,

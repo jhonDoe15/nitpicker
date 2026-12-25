@@ -34,11 +34,10 @@ fn imports(specifiers: &[Value]) -> String {
 /// Writes the project under `root` and gives the probe files that could be written.
 fn materialized(root: &Path, project: &Value) -> Vec<String> {
     for (file, text) in project["files"].as_object().expect("files") {
-        match file.ends_with('/') {
-            true => std::fs::create_dir_all(root.join(file)).expect("folder"),
-            false => {
-                written(&root.join(file), text.as_str().expect("text"));
-            }
+        if file.ends_with('/') {
+            std::fs::create_dir_all(root.join(file)).expect("folder")
+        } else {
+            written(&root.join(file), text.as_str().expect("text"));
         }
     }
     let probes = project["probes"].as_object().expect("probes");

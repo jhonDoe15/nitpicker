@@ -221,8 +221,7 @@ fn element_names_of(access: &At) -> Vec<String> {
     let assigned = access
         .parent()
         .filter(|parent| parent.is(k::VARIABLE_DECLARATION))
-        .map(|parent| identifier_name(&parent))
-        .unwrap_or_default();
+        .map_or_default(|parent| identifier_name(&parent));
     std::iter::once(text_of(access).to_string()).chain(assigned).collect()
 }
 

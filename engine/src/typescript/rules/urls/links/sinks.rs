@@ -11,8 +11,7 @@ const ASSERTION_FORMS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "
 
 fn jsx_name(node: Option<Node>) -> String {
     node.filter(|node| node.is("JSXIdentifier"))
-        .map(|node| name_or_empty(Some(node)))
-        .unwrap_or_default()
+        .map_or_default(|node| name_or_empty(Some(node)))
 }
 
 fn is_link_component(tag: &str) -> bool {

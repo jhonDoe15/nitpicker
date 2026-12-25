@@ -4,6 +4,7 @@ pub use crate::typescript::rules::support::nodes::chain_of;
 pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// Whether `root` or a node below it passes `test`, without going below the nodes `stop` holds back.
 pub fn any_below<'v>(root: Node<'v>, stop: impl Fn(Node<'v>) -> bool, test: impl Fn(Node<'v>) -> bool) -> bool {
@@ -28,7 +29,7 @@ pub fn any_inside<'v>(root: Node<'v>, test: impl Fn(Node<'v>) -> bool) -> bool {
 pub fn named_member(node: Node) -> Option<String> {
     let property = node.node("property").filter(|property| property.is("Identifier"))?;
     (node.is("MemberExpression") && !node.flag("computed"))
-        .then(|| property.name().map(|name| name.into_owned()))
+        .then(|| property.name().map(Cow::into_owned))
         .flatten()
 }
 

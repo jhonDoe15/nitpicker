@@ -180,7 +180,7 @@ impl<'s> Entities<'_, '_, 's> {
             .into_iter()
             .next()
             .or_else(|| self.decorators_of(member, RELATION).into_iter().next());
-        column.map(|column| self.options_of(column.call)).unwrap_or_default()
+        column.map_or_default(|column| self.options_of(column.call))
     }
 
     fn relation_of(&self, member: Node<'s>) -> Option<Relation<'s>> {
@@ -269,7 +269,7 @@ pub fn unindexed_relations<'s>(scopes: &Scopes<'_, 's>, class: Node<'s>) -> Vec<
     if !entities.decorators_of(class, VIEWS).is_empty() {
         return Vec::new();
     }
-    let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = class.node("body").map_or_default(|body| body.nodes("body"));
     members
         .iter()
         .filter_map(|member| {

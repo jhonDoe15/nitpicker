@@ -29,7 +29,7 @@ fn both(context: &Context, name: &str) -> bool {
 }
 
 /// The types written after `extends` and `implements` of a class, or after `extends` of an interface.
-pub(super) fn written_supertypes<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn written_supertypes(class: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     for clause in children(class) {
         if matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces") {
@@ -56,10 +56,10 @@ pub fn comparable_and_comparator(context: &Context, class: Node) {
         return;
     }
     for written in written_supertypes(class) {
-        if let Some(Type::Class(parent, _)) = context.resolver.type_node(written) {
-            if both(context, &parent) {
-                return;
-            }
+        if let Some(Type::Class(parent, _)) = context.resolver.type_node(written)
+            && both(context, &parent)
+        {
+            return;
         }
     }
     context.report_fixed(
@@ -144,8 +144,7 @@ pub fn bad_comparable(context: &Context, cast: Node) {
         .is_some_and(|info| info.is_interface);
     let name = method
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let shape = public_method(method, interface) && return_type_is_int(context, method);
     let matched = shape
         && ((name == "compareTo" && formals(method).len() == 1) || (name == "compare" && formals(method).len() == 2));

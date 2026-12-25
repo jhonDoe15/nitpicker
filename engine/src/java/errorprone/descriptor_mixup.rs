@@ -44,8 +44,7 @@ fn considered(context: &Context, class: &str) -> bool {
         .resolver
         .index
         .get(class)
-        .map(|info| info.package.clone())
-        .unwrap_or_default();
+        .map_or_default(|info| info.package.clone());
     !(package.contains(".proto1api") || package.contains(".proto2api"))
 }
 
@@ -96,8 +95,7 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
             &context
                 .resolver
                 .resolve_call(receiver)
-                .map(|inner| inner.declaring)
-                .unwrap_or_default(),
+                .map_or_default(|inner| inner.declaring),
             &["getDescriptor"],
         ),
     };
@@ -111,8 +109,7 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
         "identifier" => context.text(argument).to_string(),
         "field_access" => argument
             .child_by_field_name("field")
-            .map(|name| context.text(name).to_string())
-            .unwrap_or_default(),
+            .map_or_default(|name| context.text(name).to_string()),
         _ => return,
     };
     if !simple.ends_with("_FIELD_NUMBER") {
@@ -121,15 +118,15 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
     let from_argument = proto_type(context, field_owner(context, argument)).filter(|class| considered(context, class));
     let inner = context.resolver.resolve_call(receiver).map(|inner| inner.declaring);
     let from_receiver = proto_type(context, inner).filter(|class| considered(context, class));
-    if let (Some(a), Some(b)) = (from_argument, from_receiver) {
-        if a != b {
-            context.report_fixed(
-                "MixedDescriptors",
-                call,
-                preferred(context, call),
-                "The field number passed into #findFieldByNumber belongs to a different proto to the Descriptor.",
-                &[],
-            );
-        }
+    if let (Some(a), Some(b)) = (from_argument, from_receiver)
+        && a != b
+    {
+        context.report_fixed(
+            "MixedDescriptors",
+            call,
+            preferred(context, call),
+            "The field number passed into #findFieldByNumber belongs to a different proto to the Descriptor.",
+            &[],
+        );
     }
 }

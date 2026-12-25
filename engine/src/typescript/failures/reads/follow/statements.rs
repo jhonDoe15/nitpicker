@@ -198,7 +198,7 @@ impl<'b> Run<'_, 'b> {
                 .reference_id
                 .get()
                 .is_some_and(|id| scoping.get_reference(id).is_write());
-            let mut above = nodes.semantic.nodes().ancestors(id).map(|above| above.kind());
+            let mut above = nodes.semantic.nodes().ancestors(id).map(oxc_semantic::AstNode::kind);
             let line = above.find(|kind| matches!(kind, AstKind::ExpressionStatement(_)))?;
             nodes
                 .symbol(name)

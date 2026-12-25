@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const POLYMORPHIC_PROP: &str = "as";
 
@@ -11,7 +12,7 @@ const POLYMORPHIC_PROP: &str = "as";
 fn attribute_name(attribute: Node) -> Option<String> {
     let name = attribute.node("name")?;
     if name.is("JSXIdentifier") {
-        return name.name().map(|name| name.into_owned());
+        return name.name().map(Cow::into_owned);
     }
     let namespace = name.node("namespace")?.name()?;
     Some(format!("{namespace}:{}", name.node("name")?.name()?))
@@ -130,7 +131,7 @@ fn literal_value(literal: Node) -> Option<Js> {
 pub fn element_full_type(element: Node) -> Option<String> {
     fn qualified(name: Node) -> Option<String> {
         match name.kind() {
-            "JSXIdentifier" => name.name().map(|name| name.into_owned()),
+            "JSXIdentifier" => name.name().map(Cow::into_owned),
             "JSXNamespacedName" => Some(format!(
                 "{}:{}",
                 name.node("namespace")?.name()?,

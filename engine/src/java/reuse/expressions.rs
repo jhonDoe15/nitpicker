@@ -36,7 +36,7 @@ impl Context<'_> {
     }
 
     fn arguments(&self, node: Node) -> Vec<TreeNode> {
-        field(node, "arguments").map(|list| self.each(list)).unwrap_or_default()
+        field(node, "arguments").map_or_default(|list| self.each(list))
     }
 
     fn invocation(&self, node: Node) -> TreeNode {
@@ -52,23 +52,20 @@ impl Context<'_> {
 
     fn creation(&self, node: Node) -> TreeNode {
         let mut parts = self.arguments(node);
-        match code_children(node)
+        if let Some(body) = code_children(node)
             .into_iter()
             .find(|child| child.kind() == "class_body")
         {
-            Some(body) => {
-                parts.push(self.opaque("expression", body));
-                valued(
-                    "expression",
-                    format!("anonymous:{}", self.text(required(node, "type"))),
-                    node,
-                    parts,
-                )
-            }
-            None => {
-                parts.insert(0, self.type_node(field(node, "type")));
-                at("new", node, parts)
-            }
+            parts.push(self.opaque("expression", body));
+            valued(
+                "expression",
+                format!("anonymous:{}", self.text(required(node, "type"))),
+                node,
+                parts,
+            )
+        } else {
+            parts.insert(0, self.type_node(field(node, "type")));
+            at("new", node, parts)
         }
     }
 

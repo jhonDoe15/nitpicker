@@ -2,6 +2,7 @@
 //! Ported from `type-lookups/walk-contexts.mts`.
 use crate::typescript::rules::support::nodes::{called_name, function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub struct Walk<'v> {
     pub word: &'static str,
@@ -29,16 +30,16 @@ const CHILD_WALKERS: [&str; 2] = ["forEachChild", "visitEachChild"];
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if key.is("Literal") {
-        key.text("value").map(|text| text.into_owned())
+        key.text("value").map(Cow::into_owned)
     } else {
         None
     }
 }
 
-fn returned_object_owner<'v>(object: Node<'v>) -> Option<Node<'v>> {
+fn returned_object_owner(object: Node<'_>) -> Option<Node<'_>> {
     let parent = object.parent()?;
     if parent.is("ReturnStatement") {
         return parent.ancestors().find(|ancestor| is_function(*ancestor));
@@ -91,7 +92,7 @@ fn is_visitor(function: Node) -> bool {
         .is_some_and(|name| walks_itself(function, &name))
 }
 
-fn function_walk<'v>(function: Node<'v>) -> Option<Walk<'v>> {
+fn function_walk(function: Node<'_>) -> Option<Walk<'_>> {
     let first = function
         .list("params")
         .into_iter()
@@ -116,7 +117,7 @@ fn function_walk<'v>(function: Node<'v>) -> Option<Walk<'v>> {
     })
 }
 
-fn loop_walk<'v>(statement: Node<'v>) -> Option<Walk<'v>> {
+fn loop_walk(statement: Node<'_>) -> Option<Walk<'_>> {
     let left = statement.node("left").filter(|left| left.is("VariableDeclaration"))?;
     let id = left
         .nodes("declarations")
@@ -132,7 +133,7 @@ fn loop_walk<'v>(statement: Node<'v>) -> Option<Walk<'v>> {
     })
 }
 
-pub fn enclosing_walk<'v>(node: Node<'v>) -> Option<Walk<'v>> {
+pub fn enclosing_walk(node: Node<'_>) -> Option<Walk<'_>> {
     let owner = node.ancestors().find(|ancestor| {
         (ancestor.is("ForOfStatement") && ancestor.node("body").is_some_and(|body| body.contains(node)))
             || is_function(*ancestor)

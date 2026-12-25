@@ -19,7 +19,7 @@ pub fn unwrap(node: Node) -> Node {
 }
 
 /// `typeof node.value === 'string'` on a `Literal`.
-pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
+pub fn string_literal(node: Node<'_>) -> Option<Cow<'_, str>> {
     if node.is("Literal") && !node.has("bigint") && !node.has("regex") {
         node.text("value")
     } else {
@@ -27,7 +27,7 @@ pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
     }
 }
 
-pub fn property_name<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
+pub fn property_name(node: Node<'_>) -> Option<Cow<'_, str>> {
     if !node.is("MemberExpression") {
         return None;
     }

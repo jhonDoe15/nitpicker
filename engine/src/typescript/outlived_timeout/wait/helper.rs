@@ -105,7 +105,10 @@ impl<'w> World<'w> {
 
     /// A default import has any name: the file it comes from is one of a helper.
     fn is_default_import(&self, call: At<'w>) -> bool {
-        let declared = call.callee().and_then(At::name).map(|name| name.declaration());
+        let declared = call
+            .callee()
+            .and_then(At::name)
+            .map(super::super::world::at::Name::declaration);
         declared.is_some_and(|declared| match (declared.kind(), declared.parent().kind()) {
             (AstKind::ImportDefaultSpecifier(_), AstKind::ImportDeclaration(it)) => {
                 let source = it.source.value.as_str().unwrap_or_default();

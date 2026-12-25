@@ -54,7 +54,7 @@ pub fn static_key(property: Node) -> Option<String> {
 }
 
 /// `resolveConstant`: follows `const` identifiers to their initializers, looking through type assertions.
-pub fn resolve_constant<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
+pub fn resolve_constant<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     let mut chain = vec![unwrap_types(node?)];
     let mut index = 0;
     while index < chain.len() {
@@ -67,7 +67,7 @@ pub fn resolve_constant<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Op
 }
 
 /// `resolveFunction`: the function an identifier names, declared once as a function or a `const` function.
-pub fn resolve_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
+pub fn resolve_function<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     let node = node.filter(|node| node.is("Identifier"))?;
     let definitions = env.scopes.defs(env.scopes.variable_named(node)?);
     let [definition] = definitions.as_slice() else {

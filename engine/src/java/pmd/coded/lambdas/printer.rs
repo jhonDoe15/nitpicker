@@ -102,17 +102,15 @@ fn lambda_parameters(ctx: &Ctx, list: u32, out: &mut String) {
         .kids_named(list, "LambdaParameter")
         .map(|parameter| {
             ctx.kid(parameter, "VariableId")
-                .map(|id| ctx.text(id, "Name"))
-                .unwrap_or_default()
+                .map_or_default(|id| ctx.text(id, "Name"))
         })
         .collect();
-    match names.as_slice() {
-        [one] => out.push_str(one),
-        _ => {
-            out.push('(');
-            out.push_str(&names.join(", "));
-            out.push(')');
-        }
+    if let [one] = names.as_slice() {
+        out.push_str(one)
+    } else {
+        out.push('(');
+        out.push_str(&names.join(", "));
+        out.push(')');
     }
 }
 
@@ -185,7 +183,7 @@ fn print(ctx: &Ctx, node: u32, out: &mut String) {
             out.push_str(" -> ");
             match ctx.kids(node).last() {
                 Some(body) if !ctx.is(*body, "Block") && !ctx.is(*body, "LambdaParameterList") => {
-                    print(ctx, *body, out)
+                    print(ctx, *body, out);
                 }
                 _ => out.push_str("{ ... }"),
             }

@@ -2,6 +2,7 @@
 //! module of a build has a file of its own. A file is read every time, so a rewrite is never missed. Only the last few
 //! texts are kept, so a process that serves a whole build does not hold the rules of every module.
 use super::rules::Written;
+use std::sync::PoisonError;
 use std::sync::{Arc, Mutex};
 
 const KEPT_FILES: usize = 8;
@@ -13,7 +14,7 @@ static READ: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 /// The rules of the file at `path`, or what is wrong with it.
 pub fn read(path: &str) -> Result<Arc<Vec<Written>>, String> {
     let text = std::fs::read_to_string(path).map_err(|problem| format!("cannot read {path}: {problem}"))?;
-    let mut kept = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut kept = READ.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(at) = kept.iter().position(|(parsed, _)| *parsed == text) {
         let entry = kept.remove(at);
         let rules = entry.1.clone();

@@ -49,10 +49,7 @@ impl Lower<'_> {
             }
             "method_invocation" => {
                 let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
-                let arguments = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
                 match (node.child_by_field_name("object"), arguments.as_slice()) {
                     (Some(object), [] | [_]) => {
                         let operator = format!("{}call:{name}", if holds { "" } else { "not-" });

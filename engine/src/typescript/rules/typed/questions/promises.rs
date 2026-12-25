@@ -64,7 +64,7 @@ impl Types {
         let symbol = self.answered(found.map(Some)).flatten();
         let resolved = self.session.resolved(symbol);
         let symbol = self.answered(resolved.map(Some)).flatten();
-        symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default()
+        symbol.map_or_default(|symbol| symbol.declarations.clone())
     }
 
     pub fn property_declarations_at(&mut self, object: &str, name: &str) -> Vec<String> {
@@ -74,6 +74,6 @@ impl Types {
         let found = self.property(&kind, name);
         let resolved = self.session.resolved(found);
         let symbol = self.answered(resolved.map(Some)).flatten();
-        symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default()
+        symbol.map_or_default(|symbol| symbol.declarations.clone())
     }
 }

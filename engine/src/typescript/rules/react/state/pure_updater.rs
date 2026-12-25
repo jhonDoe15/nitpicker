@@ -75,7 +75,7 @@ fn effect_of<'s>(context: &Context, scopes: &Scopes<'_, 's>, node: Node<'s>) -> 
     })
 }
 
-fn changes_in_place<'s>(identifier: Node<'s>, mutators: Mutators) -> Option<Node<'s>> {
+fn changes_in_place(identifier: Node<'_>, mutators: Mutators) -> Option<Node<'_>> {
     let direct = identifier.parent()?;
     let top = outermost_member(identifier);
     let holder = top.parent().filter(|_| top != identifier)?;
@@ -111,7 +111,7 @@ fn mutations_of<'s>(scopes: &Scopes<'_, 's>, pure: &Pure<'s>) -> Vec<Report<'s>>
         Some(id) => scopes.variable_named(id),
         None => scopes.variable_named(parameter),
     };
-    let references = symbol.map(|symbol| references_of(scopes, symbol)).unwrap_or_default();
+    let references = symbol.map_or_default(|symbol| references_of(scopes, symbol));
     if references.iter().any(is_write) {
         return Vec::new();
     }

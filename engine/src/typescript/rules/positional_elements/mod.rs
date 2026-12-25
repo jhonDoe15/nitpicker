@@ -177,8 +177,7 @@ fn extension(path: &str) -> String {
     let base = path.rsplit('/').next().unwrap_or(path);
     base.rfind('.')
         .filter(|dot| *dot > 0)
-        .map(|dot| base[dot..].to_lowercase())
-        .unwrap_or_default()
+        .map_or_default(|dot| base[dot..].to_lowercase())
 }
 
 pub fn check(context: &mut Context) {

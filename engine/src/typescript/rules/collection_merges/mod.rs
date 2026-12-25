@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const COLLECTIONS: &[&str] = &[
     "Array",
@@ -40,7 +41,7 @@ fn type_name(node: Option<Node>) -> Option<String> {
         .filter(|node| node.is("TSTypeReference"))?
         .node("typeName")
         .filter(|name| name.is("Identifier"))?;
-    name.name().map(|name| name.into_owned())
+    name.name().map(Cow::into_owned)
 }
 
 fn is_collection_type(node: Option<Node>) -> bool {
@@ -52,7 +53,7 @@ fn is_collection_type(node: Option<Node>) -> bool {
         || type_name(inner).is_some_and(|name| COLLECTIONS.contains(&name.as_str()))
 }
 
-fn value_type<'v>(name: Option<String>, arguments: Option<Node<'v>>) -> Option<Node<'v>> {
+fn value_type(name: Option<String>, arguments: Option<Node<'_>>) -> Option<Node<'_>> {
     let params = arguments?.nodes("params");
     let keyed = name.is_some_and(|name| KEYED.contains(&name.as_str()));
     if keyed && params.len() == 2 {
@@ -75,7 +76,7 @@ fn declared_value_type(declarator: Node) -> Option<Node> {
     let callee = init
         .node("callee")
         .filter(|callee| init.is("NewExpression") && callee.is("Identifier"))?;
-    value_type(callee.name().map(|name| name.into_owned()), init.node("typeArguments"))
+    value_type(callee.name().map(Cow::into_owned), init.node("typeArguments"))
 }
 
 /// `collectionValuedTarget`: the declarator of a variable declared as a map or record whose values are collections.

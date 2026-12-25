@@ -118,12 +118,12 @@ impl<'c, 't> Scanner<'c, 't> {
         }
         locks = self.lombok_held(node, locks);
         let guards = self.context.resolver.guard_values(node);
-        if !guards.is_empty() {
-            if let Some(env) = method_env(self.context, node) {
-                for guard in guards {
-                    if let Some(lock) = parse(&guard).and_then(|ast| bind(&env, &ast)) {
-                        locks = locks.plus(lock);
-                    }
+        if !guards.is_empty()
+            && let Some(env) = method_env(self.context, node)
+        {
+            for guard in guards {
+                if let Some(lock) = parse(&guard).and_then(|ast| bind(&env, &ast)) {
+                    locks = locks.plus(lock);
                 }
             }
         }
@@ -150,8 +150,7 @@ impl<'c, 't> Scanner<'c, 't> {
         let finally = children(node).into_iter().find(|part| part.kind() == "finally_clause");
         let freed = finally
             .and_then(|clause| named_children(clause).into_iter().find(|part| part.kind() == "block"))
-            .map(|block| released(self.context, &self.env, block))
-            .unwrap_or_default();
+            .map_or_default(|block| released(self.context, &self.env, block));
         let inside = locks.plus_all(freed);
         for child in children(node) {
             match child.kind() {
@@ -197,8 +196,7 @@ impl<'c, 't> Scanner<'c, 't> {
         }
         let name = node
             .child_by_field_name("name")
-            .map(|name| self.context.text(name).to_string())
-            .unwrap_or_default();
+            .map_or_default(|name| self.context.text(name).to_string());
         match node.child_by_field_name("object") {
             Some(object) => Ast::Select(Box::new(from_node(self.context, object)), name, Some(node)),
             None => Ast::Ident(name, Some(node)),
@@ -217,10 +215,7 @@ impl<'c, 't> Scanner<'c, 't> {
                 })
                 .map(|found| {
                     let arguments = (node.kind() == "method_invocation").then(|| {
-                        let list = node
-                            .child_by_field_name("arguments")
-                            .map(named_children)
-                            .unwrap_or_default();
+                        let list = node.child_by_field_name("arguments").map_or_default(named_children);
                         list.into_iter()
                             .filter(|part| !part.kind().ends_with("comment"))
                             .map(|part| self.env.var_of_argument(part))
@@ -311,9 +306,7 @@ fn guards_of(context: &Context, sym: &Sym) -> Vec<String> {
             let field = index
                 .get(&var.owner)
                 .and_then(|info| info.fields.iter().find(|field| field.name == var.name));
-            field
-                .map(|field| index.guard_texts(&var.owner, &field.guards))
-                .unwrap_or_default()
+            field.map_or_default(|field| index.guard_texts(&var.owner, &field.guards))
         }
         Sym::Method(method) => index
             .get(&method.owner)
@@ -322,8 +315,7 @@ fn guards_of(context: &Context, sym: &Sym) -> Vec<String> {
                     .iter()
                     .find(|other| other.name == method.name && other.parameters == method.parameters)
             })
-            .map(|found| index.guard_texts(&method.owner, &found.detail.guards))
-            .unwrap_or_default(),
+            .map_or_default(|found| index.guard_texts(&method.owner, &found.detail.guards)),
         _ => Vec::new(),
     }
 }

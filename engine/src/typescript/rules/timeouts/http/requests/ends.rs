@@ -69,9 +69,7 @@ impl<'c, 'a, 's> SentRequest<'c, 'a, 's> {
         let Some(name) = function_binding(node) else {
             return Vec::new();
         };
-        let references = variable_of(self.scopes, name)
-            .map(|variable| self.scopes.references(variable))
-            .unwrap_or_default();
+        let references = variable_of(self.scopes, name).map_or_default(|variable| self.scopes.references(variable));
         references
             .into_iter()
             .map(|reference| reference.identifier)

@@ -22,7 +22,7 @@ const REFERENCE_ATTRIBUTES: [&str; 7] = [
 const LOOKUP_METHODS: [&str; 2] = ["getElementById", "querySelector"];
 
 static SPACES: LazyLock<Regex> = LazyLock::new(|| {
-    let spaces = r"[\t\n\x0B\x0C\r    -     　﻿]+";
+    let spaces = r"[\t\n\x0B\x0C\r    -     　﻿]+";
     Regex::new(spaces).expect("pattern")
 });
 
@@ -98,10 +98,10 @@ pub fn check(context: &mut Context) {
                     .node("name")
                     .filter(|name| name.is("JSXIdentifier"))
                     .and_then(|name| name_of(Some(name)));
-                if let Some(name) = name.filter(|name| name.starts_with(|first: char| first.is_ascii_uppercase())) {
-                    if is_rendered_per_item(node) {
-                        listed.insert(name);
-                    }
+                if let Some(name) = name.filter(|name| name.starts_with(|first: char| first.is_ascii_uppercase()))
+                    && is_rendered_per_item(node)
+                {
+                    listed.insert(name);
                 }
             }
             _ => {}

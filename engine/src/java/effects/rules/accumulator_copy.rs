@@ -121,10 +121,10 @@ fn reduce_lambda(program: &Program, report: &mut Report, flow: &MethodFlow, lamb
     }
     let slot = body.parameter_slot(lambda.captured);
     for index in 0..body.len() {
-        if body.is(index, ARETURN) {
-            if let Some(copy) = copied(body, body.top(index), |identity| identity.parameters.contains(slot)) {
-                record(report, body, copy.index, copy.slots.items(), "reduce");
-            }
+        if body.is(index, ARETURN)
+            && let Some(copy) = copied(body, body.top(index), |identity| identity.parameters.contains(slot))
+        {
+            record(report, body, copy.index, copy.slots.items(), "reduce");
         }
     }
 }

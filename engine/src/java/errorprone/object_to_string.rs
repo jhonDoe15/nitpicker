@@ -267,10 +267,12 @@ fn call(context: &Context, node: Node, mode: Mode) {
     {
         args.iter().for_each(|arg| handle(context, node, *arg, mode));
     }
-    if !method.is_static && method.parameters.is_empty() && name == "toString" {
-        if let Some(object) = object {
-            handle_kind(context, node, object, mode, true);
-        }
+    if !method.is_static
+        && method.parameters.is_empty()
+        && name == "toString"
+        && let Some(object) = object
+    {
+        handle_kind(context, node, object, mode, true);
     }
     if formatted {
         implicit = true;
@@ -302,7 +304,7 @@ fn joined(context: &Context, node: Node, args: &[Node], method: &crate::java::ty
             let kind = context.resolver.type_of(*arg);
             match kind {
                 Some(Type::Array(element)) if args.len() == count && at + 1 == count => {
-                    handle_typed(context, node, *arg, &element, mode)
+                    handle_typed(context, node, *arg, &element, mode);
                 }
                 Some(kind) => handle_typed(context, node, *arg, &kind, mode),
                 None => {}

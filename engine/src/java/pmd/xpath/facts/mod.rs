@@ -159,7 +159,7 @@ const READERS: &[&str] = &[
     "lower",
 ];
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     fn text_of(&self, id: u32, key: &str) -> Option<Arc<str>> {
         match self.tree.attribute(self.file, id, key) {
             Some(Value::Text(text)) => Some(text),
@@ -306,7 +306,7 @@ impl<'a, 't> Machine<'a, 't> {
                         .into_iter()
                         .collect();
                 let class = self.chain(owner);
-                if parameters == 0 && bound.contains(&(class.to_string(), name.to_string())) {
+                if parameters == 0 && bound.contains(&(class.clone(), name.to_string())) {
                     moments.extend([Moment::Init, Moment::PostConstruct]);
                 }
                 if self.binds(owner, &name, parameters, is_static) {
@@ -422,7 +422,7 @@ impl<'a, 't> Machine<'a, 't> {
                         || &*name == "limit"
                         || &*name == "skip" =>
                 {
-                    at = up
+                    at = up;
                 }
                 _ => return false,
             }
@@ -461,10 +461,9 @@ impl<'a, 't> Machine<'a, 't> {
             if node.name == "MethodDeclaration"
                 && unit.moments.is_empty()
                 && self.text_of(id, "Visibility").as_deref() == Some("private")
+                && let Some(name) = self.text_of(id, "Name")
             {
-                if let Some(name) = self.text_of(id, "Name") {
-                    helpers.push((id, self.parent(id), name));
-                }
+                helpers.push((id, self.parent(id), name));
             }
             units.insert(id, unit);
         }

@@ -267,21 +267,21 @@ impl Filter {
         lines: &Lines,
         out: &mut FileTokens,
     ) {
-        if is_operator(text, token, "(") {
-            if let Some((_, name)) = self.detector.types.last() {
-                let Some(name) = name else {
+        if is_operator(text, token, "(")
+            && let Some((_, name)) = self.detector.types.last()
+        {
+            let Some(name) = name else {
+                self.failed = true;
+                return;
+            };
+            if self.detector.last_identifier.as_ref() == Some(name) {
+                if out.entries.is_empty() {
                     self.failed = true;
                     return;
-                };
-                if self.detector.last_identifier.as_ref() == Some(name) {
-                    if out.entries.is_empty() {
-                        self.failed = true;
-                        return;
-                    }
-                    let asked = out.ask(name.clone());
-                    if let Some(last) = out.entries.last_mut() {
-                        last.image = asked;
-                    }
+                }
+                let asked = out.ask(name.clone());
+                if let Some(last) = out.entries.last_mut() {
+                    last.image = asked;
                 }
             }
         }

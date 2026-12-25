@@ -5,6 +5,7 @@ use crate::typescript::rules::runtime::processes::callees::callee_method;
 use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::{Node, Value, View};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const CHILD_STARTS: [&str; 6] = ["spawn", "spawnSync", "execFile", "execFileSync", "execa", "execaSync"];
@@ -69,19 +70,14 @@ pub fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<S
     let value = env.resolve_constant(node)?;
     if value.is("Literal") {
         return matches!(value.get("value"), Value::Text(..))
-            .then(|| value.text("value").map(|text| text.into_owned()))
+            .then(|| value.text("value").map(Cow::into_owned))
             .flatten();
     }
     if !value.is("TemplateLiteral") {
         return None;
     }
     let cooked = |quasi: Node| match quasi.get("value") {
-        Value::Node(index) => value
-            .view
-            .at(index)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        Value::Node(index) => value.view.at(index).text("cooked").map_or_default(Cow::into_owned),
         _ => String::new(),
     };
     Some(value.nodes("quasis").into_iter().map(cooked).collect())

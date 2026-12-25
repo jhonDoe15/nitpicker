@@ -107,7 +107,7 @@ pub fn should_have_even_args(context: &Context, node: Node) {
         return;
     }
     let args = arguments(node);
-    if args.len() % 2 == 0
+    if args.len().is_multiple_of(2)
         || !EVEN_OWNERS.iter().any(|owner| {
             context
                 .resolver

@@ -6,6 +6,7 @@ use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const ASSERTION_ROOTS: &[&str] = &["expect", "assert", "should"];
@@ -157,7 +158,7 @@ pub fn property_name(node: Option<Node>) -> Option<String> {
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
     if text {
-        property.text("value").map(|value| value.into_owned())
+        property.text("value").map(Cow::into_owned)
     } else {
         None
     }
@@ -281,6 +282,5 @@ pub fn uses_of<'s>(scopes: &Scopes<'_, 's>, identifier: Option<Node<'s>>) -> Vec
     };
     scopes
         .variable_by_name(&name, identifier.start())
-        .map(|symbol| uses(scopes, symbol))
-        .unwrap_or_default()
+        .map_or_default(|symbol| uses(scopes, symbol))
 }

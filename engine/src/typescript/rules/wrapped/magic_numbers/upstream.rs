@@ -3,6 +3,7 @@
 use super::numbers::Number;
 use super::options::Options;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 /// The parent as typescript-estree has it: it drops the parentheses around a type, which oxc keeps as a node.
 trait Up<'v> {
@@ -30,11 +31,11 @@ fn sign_of<'v>(node: Node<'v>, operators: &[&str]) -> Option<Node<'v>> {
     })
 }
 
-fn kind_of<'v>(node: Option<Node<'v>>) -> &'v str {
+fn kind_of(node: Option<Node<'_>>) -> &str {
     node.map_or("", |node| node.kind())
 }
 
-fn literal_parent<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn literal_parent(node: Node<'_>) -> Option<Node<'_>> {
     sign_of(node, &["-", "+"]).map_or_else(|| node.up(), |sign| sign.up())
 }
 
@@ -88,7 +89,7 @@ fn typescript_answer(node: Node, value: &Number, options: &Options) -> Option<bo
 }
 
 fn raw(node: Node) -> String {
-    node.text("raw").map(|raw| raw.into_owned()).unwrap_or_default()
+    node.text("raw").map_or_default(Cow::into_owned)
 }
 
 pub fn report_of<'v>(node: Node<'v>, value: &Number, options: &Options) -> Option<Report<'v>> {
@@ -121,7 +122,7 @@ fn static_text(node: Node) -> Option<String> {
                 return Some(digits.into_owned());
             }
             match node.get("value") {
-                Value::Text(..) => node.text("value").map(|text| text.into_owned()),
+                Value::Text(..) => node.text("value").map(Cow::into_owned),
                 Value::Null => Some("null".into()),
                 Value::Bool(value) => Some(value.to_string()),
                 _ => None,
@@ -133,7 +134,7 @@ fn static_text(node: Node) -> Option<String> {
                 return None;
             }
             match quasis[0].get("value") {
-                Value::Node(index) => quasis[0].view.at(index).text("cooked").map(|text| text.into_owned()),
+                Value::Node(index) => quasis[0].view.at(index).text("cooked").map(Cow::into_owned),
                 _ => None,
             }
         }
@@ -161,7 +162,7 @@ fn is_parse_int(callee: Node) -> bool {
         return false;
     };
     let name = if property.is("Identifier") && !member.flag("computed") {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     } else {
         static_text(property)
     };
@@ -215,5 +216,5 @@ fn core_report<'v>(node: Node<'v>, value: &Number, options: &Options) -> Option<
         !options.detect_objects && matches!(parent.kind(), "ObjectExpression" | "Property" | "AssignmentExpression");
     let identifier_target =
         parent.is("AssignmentExpression") && parent.node("left").is_some_and(|left| left.is("Identifier"));
-    (!ok_type || identifier_target).then(|| Report::NoMagic(full, raw))
+    (!ok_type || identifier_target).then_some(Report::NoMagic(full, raw))
 }

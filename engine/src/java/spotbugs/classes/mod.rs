@@ -58,7 +58,8 @@ pub fn class_shape(context: &Context, class: Node) {
             }
         }
     }
-    let written = super::lombok::compiled(context, &own).and_then(|compiled| compiled.first_line());
+    let written =
+        super::lombok::compiled(context, &own).and_then(super::super::types::compiled::CompiledClass::first_line);
     let first_line = written.or_else(|| lines::class_first(context, &own, class, &members));
     let shape = Shape {
         class,

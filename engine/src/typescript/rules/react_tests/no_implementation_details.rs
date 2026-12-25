@@ -65,7 +65,7 @@ fn mocked_hooks(factory: Option<Node>) -> Vec<String> {
             .iter()
             .flat_map(|node| {
                 let mut children = node.children();
-                children.sort_by_key(|child| child.start());
+                children.sort_by_key(Node::start);
                 children
             })
             .collect();
@@ -111,15 +111,14 @@ pub fn check(context: &mut Context) {
         } else {
             None
         };
-        if let Some(method) = method.filter(|method| INSTANCE_METHODS.contains(&method.as_str())) {
-            if !STATE_METHODS.contains(&method.as_str())
-                || callee.node("object").is_some_and(|receiver| wrappers.holds(receiver))
-            {
-                found.push((
-                    node,
-                    format!("Do not use component state or instances ({method}()). {ADVICE}."),
-                ));
-            }
+        if let Some(method) = method.filter(|method| INSTANCE_METHODS.contains(&method.as_str()))
+            && (!STATE_METHODS.contains(&method.as_str())
+                || callee.node("object").is_some_and(|receiver| wrappers.holds(receiver)))
+        {
+            found.push((
+                node,
+                format!("Do not use component state or instances ({method}()). {ADVICE}."),
+            ));
         }
         if let Some(name) = react_mock(&apis, node) {
             found.push((

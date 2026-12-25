@@ -62,7 +62,7 @@ fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
         measures(value, names) || sizes.iter().any(|size| read.contains(size))
     };
     let test = lp.node("test");
-    let flags = test.map(referenced_names).unwrap_or_default();
+    let flags = test.map_or_default(referenced_names);
     let ends_loop = |branch: Node| {
         exits_loop(branch)
             || descendants(branch, is_function)

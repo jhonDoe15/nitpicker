@@ -41,8 +41,7 @@ impl Walk<'_, '_> {
         }
         let arms = view
             .field(node, "body")
-            .map(|body| view.children(body).to_vec())
-            .unwrap_or_default();
+            .map_or_default(|body| view.children(body).to_vec());
         let (left, open): (Vec<u32>, Vec<u32>) = arms.into_iter().partition(|arm| {
             view.field(*arm, "pattern")
                 .is_some_and(|pattern| excludes(view, pattern, &parts))
@@ -58,8 +57,7 @@ impl Walk<'_, '_> {
         let of = |arm: u32| {
             let names = view
                 .field(arm, "pattern")
-                .map(|pattern| given(view, pattern, OTHER))
-                .unwrap_or_default();
+                .map_or_default(|pattern| given(view, pattern, OTHER));
             (view.field(arm, "value"), because, names)
         };
         self.fork(open.into_iter().map(of).collect(), is_answer)
@@ -81,8 +79,7 @@ impl Walk<'_, '_> {
         }
         let arms = view
             .field(node, "body")
-            .map(|body| view.children(body).to_vec())
-            .unwrap_or_default();
+            .map_or_default(|body| view.children(body).to_vec());
         if value.is(What::Failed) && self.tells_failures_apart(&arms) {
             self.keeps();
             return OTHER;

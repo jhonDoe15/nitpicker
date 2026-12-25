@@ -118,13 +118,13 @@ fn output_assignments(env: Env<'_, '_, '_>, node: Node, child: &str) -> Vec<Stri
             && OUTPUT_STREAMS.contains(&text.replacen(&prefix, "", 1).as_str())
             && text.starts_with(&prefix)
         {
-            return heard.handler.map(assigned_names).unwrap_or_default();
+            return heard.handler.map_or_default(assigned_names);
         }
     }
     if node.is("ForOfStatement") {
-        let right = node.node("right").map(|right| env.text(right)).unwrap_or_default();
+        let right = node.node("right").map_or_default(|right| env.text(right));
         if OUTPUT_STREAMS.contains(&right.replacen(&prefix, "", 1).as_str()) {
-            return node.node("body").map(assigned_names).unwrap_or_default();
+            return node.node("body").map_or_default(assigned_names);
         }
     }
     Vec::new()

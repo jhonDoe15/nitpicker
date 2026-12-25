@@ -36,7 +36,7 @@ fn bound_name(kind: &Type) -> Option<String> {
 fn reads(context: &Context, body: Node, name: &str) -> bool {
     let mut found = false;
     walk(body, |part| {
-        found |= part.kind() == "identifier" && context.text(part) == name
+        found |= part.kind() == "identifier" && context.text(part) == name;
     });
     found
 }
@@ -60,8 +60,7 @@ fn lambda_names<'c>(context: &'c Context, lambda: Node) -> Vec<&'c str> {
 
 fn anonymous_methods(creation: Node) -> Vec<Node> {
     let body = children(creation).into_iter().find(|part| part.kind() == "class_body");
-    body.map(named_children)
-        .unwrap_or_default()
+    body.map_or_default(named_children)
         .into_iter()
         .filter(|member| member.kind() == "method_declaration")
         .collect()
@@ -95,8 +94,7 @@ fn takes_failure(context: &Context, argument: Node) -> bool {
                 return false;
             };
             let list = declared.child_by_field_name("parameters");
-            list.map(named_children)
-                .unwrap_or_default()
+            list.map_or_default(named_children)
                 .into_iter()
                 .filter(|part| part.kind() == "formal_parameter")
                 .any(|parameter| {
@@ -246,8 +244,7 @@ pub fn handles_own_outcome(context: &Context, call: Node) -> bool {
     let list = call
         .child_by_field_name("arguments")
         .filter(|list| parent(*list).is_some_and(|holder| holder.id() == call.id()));
-    list.map(code_children)
-        .unwrap_or_default()
+    list.map_or_default(code_children)
         .into_iter()
         .any(|argument| (submits(context, call) && guarded_task(context, argument)) || takes_failure(context, argument))
 }

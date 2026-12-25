@@ -53,15 +53,13 @@ static DEFAULT_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^default|De
 type Outcome<'v> = Option<Option<Node<'v>>>;
 
 fn last_name(node: Option<Node>) -> String {
-    let target = node
-        .map(|node| {
-            if node.is("MemberExpression") {
-                node.node("property")
-            } else {
-                Some(node)
-            }
-        })
-        .flatten();
+    let target = node.and_then(|node| {
+        if node.is("MemberExpression") {
+            node.node("property")
+        } else {
+            Some(node)
+        }
+    });
     name_or_empty(target)
 }
 
@@ -178,8 +176,7 @@ fn following_return(statement: Node) -> Outcome {
     let siblings = statement
         .parent()
         .filter(|parent| parent.is("BlockStatement"))
-        .map(|parent| parent.nodes("body"))
-        .unwrap_or_default();
+        .map_or_default(|parent| parent.nodes("body"));
     let next = siblings
         .iter()
         .position(|sibling| *sibling == statement)

@@ -336,14 +336,12 @@ fn constant_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec
                 .child_by_field_name("name")
                 .is_some_and(|found| file.text_of(found) == name)
     });
-    constant
-        .map(|node| {
-            crate::java::helpers::annotation_names(file, node)
-                .into_iter()
-                .map(String::from)
-                .collect()
-        })
-        .unwrap_or_default()
+    constant.map_or_default(|node| {
+        crate::java::helpers::annotation_names(file, node)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    })
 }
 
 /// The superclass, the interfaces and the class's own `final`, `abstract`, `static` and visibility, against the source.
@@ -370,7 +368,7 @@ fn class_difference(
         .clone()
         .filter(|_| kind == "class_declaration")
         .unwrap_or_else(|| implied_super.to_string());
-    let superclass = class.superclass.as_ref().map(dotted).unwrap_or_default();
+    let superclass = class.superclass.as_ref().map_or_default(dotted);
     if !same_name(&wanted, &superclass) {
         return Some(format!("superclass {superclass}"));
     }

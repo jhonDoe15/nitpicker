@@ -2,7 +2,7 @@ use super::merge::ReplacingCollectionMerge;
 use super::worklist::ShrinkingWorklistJoin;
 use crate::rust::rules::{lines, messages, places};
 
-const MERGES: &str = r#"
+const MERGES: &str = r"
 use std::collections::{BTreeMap, HashMap, HashSet};
 struct Index { callers: HashMap<String, Vec<String>> }
 fn merge(mut into: HashMap<String, Vec<u32>>, from: HashMap<String, Vec<u32>>, flat: HashMap<String, u32>, mut more: HashMap<String, u32>) {
@@ -26,7 +26,7 @@ impl Index {
         self.callers.extend(other.callers);
     }
 }
-"#;
+";
 
 #[test]
 fn merges_that_replace_collections_are_reported() {
@@ -34,7 +34,7 @@ fn merges_that_replace_collections_are_reported() {
     assert!(messages(&ReplacingCollectionMerge, MERGES)[1].contains("into.entry(key).or_default().extend(values)"));
 }
 
-const LOOPED_FILLS: &str = r#"
+const LOOPED_FILLS: &str = r"
 use std::collections::HashMap;
 fn every_pass_adds(units: &[Unit]) {
     let mut inner: HashMap<usize, Vec<String>> = HashMap::new();
@@ -69,14 +69,14 @@ fn at_most_once_or_emptied_each_pass(units: &[Unit], out: &mut Vec<HashMap<usize
         renewed.extend(unit.by_id());
     }
 }
-"#;
+";
 
 #[test]
 fn an_extend_that_a_loop_repeats_on_one_map_is_reported() {
     assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", LOOPED_FILLS), [6, 9]);
 }
 
-const WORKLISTS: &str = r#"
+const WORKLISTS: &str = r"
 fn flow(graph: &Graph, start: usize) {
     let mut work = vec![start];
     let mut state: Vec<Facts> = vec![Facts::default(); graph.len()];
@@ -124,7 +124,7 @@ fn flow(graph: &Graph, start: usize) {
         }
     }
 }
-"#;
+";
 
 #[test]
 fn worklist_joins_that_can_shrink_are_reported() {
@@ -138,7 +138,7 @@ fn worklist_joins_that_can_shrink_are_reported() {
     assert!(found[1].contains("removes facts from a copy"), "{}", found[1]);
 }
 
-const VISITS: &str = r#"
+const VISITS: &str = r"
 fn visits(g: &Graph) {
     while let Some(n) = stack.pop() {
         for &s in &g.succ[n] {
@@ -159,7 +159,7 @@ fn fresh(other: HashMap<String, Vec<u32>>) -> HashMap<String, Vec<u32>> {
     map.extend(other);
     map
 }
-"#;
+";
 
 #[test]
 fn first_visits_and_first_fills_are_left_alone() {
@@ -190,7 +190,7 @@ fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&ShrinkingWorklistJoin, IN_MACROS), [(10, 32)]);
 }
 
-const FRESH: &str = r#"
+const FRESH: &str = r"
 use std::collections::HashMap;
 struct Texts { words: HashMap<String, Vec<String>> }
 impl Texts {
@@ -241,7 +241,7 @@ impl Texts {
         self.words.extend(more.into_iter().filter(|(id, _)| !self.words.contains_key(id)).map(|(id, texts)| (normal(&id), texts)));
     }
 }
-"#;
+";
 
 #[test]
 fn entries_made_only_for_keys_the_map_does_not_hold_replace_nothing() {

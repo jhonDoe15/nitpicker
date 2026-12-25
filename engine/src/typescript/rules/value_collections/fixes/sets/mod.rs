@@ -67,8 +67,7 @@ fn element_type_text<'a>(context: &Context<'a, '_>, id: Node) -> Option<&'a str>
             .is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("Array"));
     let parameters = annotation
         .node("typeArguments")
-        .map(|arguments| arguments.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|arguments| arguments.nodes("params"));
     match parameters.as_slice() {
         [only] if array => Some(text_of(context, unparenthesized_type(*only))),
         _ => None,

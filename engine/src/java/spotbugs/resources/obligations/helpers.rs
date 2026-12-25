@@ -9,10 +9,7 @@ use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
 
 fn parameters(method: Node) -> Vec<Node> {
-    let list = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = method.child_by_field_name("parameters").map_or_default(named_children);
     list.into_iter()
         .filter(|part| part.kind() == "formal_parameter")
         .collect()

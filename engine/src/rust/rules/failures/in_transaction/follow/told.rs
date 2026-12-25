@@ -26,12 +26,11 @@ fn tail_values(file: &File, branch: u32) -> Vec<u32> {
         "else_clause" => view
             .children(branch)
             .last()
-            .map(|inner| tail_values(file, *inner))
-            .unwrap_or_default(),
+            .map_or_default(|inner| tail_values(file, *inner)),
         "block" | "expression_statement" => {
             let last = view.children(branch).last().copied();
             let last = last.filter(|last| view.kind(branch) != "block" || file.is_tail(*last));
-            last.map(|last| tail_values(file, last)).unwrap_or_default()
+            last.map_or_default(|last| tail_values(file, last))
         }
         "if_expression" => {
             let sides = ["consequence", "alternative"]
@@ -40,10 +39,7 @@ fn tail_values(file: &File, branch: u32) -> Vec<u32> {
             sides.flat_map(|side| tail_values(file, side)).collect()
         }
         "match_expression" => {
-            let arms = view
-                .field(branch, "body")
-                .map(|body| view.children(body))
-                .unwrap_or_default();
+            let arms = view.field(branch, "body").map_or_default(|body| view.children(body));
             let tails: Vec<u32> = arms
                 .iter()
                 .filter_map(|arm| view.field(*arm, "value"))
@@ -111,8 +107,7 @@ fn is_empty(file: &File, value: u32) -> bool {
     let view = &file.view;
     let given = || {
         view.field(value, "arguments")
-            .map(|list| view.children(list))
-            .unwrap_or_default()
+            .map_or_default(|list| view.children(list))
     };
     match view.kind(value) {
         "unit_expression" => true,

@@ -7,12 +7,11 @@ const QUADRATIC: &str = "so one long message takes quadratic time";
 
 fn split_note(looks: &Looks) -> &'static str {
     let long_separator = looks.separators.iter().any(|separator| separator.chars().count() > 1);
-    match long_separator {
-        true => {
-            " The separator has several characters, so it can be split between two chunks: look at the end of \
-             the part before too."
-        }
-        false => "",
+    if long_separator {
+        " The separator has several characters, so it can be split between two chunks: look at the end of \
+         the part before too."
+    } else {
+        ""
     }
 }
 

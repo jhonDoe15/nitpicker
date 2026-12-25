@@ -1,6 +1,7 @@
 //! `project-reads/exported-functions.mts`: the function a file exports under a name, or the import it forwards to.
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub enum Found<'v> {
     Function(Node<'v>),
@@ -10,7 +11,7 @@ pub enum Found<'v> {
 fn name_text(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Identifier") {
-        node.name().map(|name| name.into_owned())
+        node.name().map(Cow::into_owned)
     } else {
         crate::typescript::rules::react::string_of(node)
     }
@@ -71,7 +72,7 @@ fn local_function<'v>(program: Node<'v>, name: &str) -> Option<Found<'v>> {
     None
 }
 
-fn default_export<'v>(program: Node<'v>) -> Option<Found<'v>> {
+fn default_export(program: Node<'_>) -> Option<Found<'_>> {
     let statement = program
         .nodes("body")
         .into_iter()

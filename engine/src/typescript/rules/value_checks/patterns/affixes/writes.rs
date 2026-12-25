@@ -26,9 +26,10 @@ fn pattern_writes<'v>(name: Node<'v>, found: &mut Vec<Node<'v>>) {
     }
     let Some(holder) = current.parent() else { return };
     match holder.kind() {
-        "VariableDeclarator" if holder.node("id") == Some(current) => match holder.node("init") {
-            Some(init) => found.push(init),
-            None => {
+        "VariableDeclarator" if holder.node("id") == Some(current) => {
+            if let Some(init) = holder.node("init") {
+                found.push(init)
+            } else {
                 let declaration = holder.parent();
                 let statement = declaration.and_then(|declaration| declaration.parent());
                 if let Some(statement) = statement.filter(|statement| {
@@ -38,9 +39,9 @@ fn pattern_writes<'v>(name: Node<'v>, found: &mut Vec<Node<'v>>) {
                     found.extend(statement.node("right"));
                 }
             }
-        },
+        }
         "AssignmentExpression" | "ForInStatement" | "ForOfStatement" if holder.node("left") == Some(current) => {
-            found.extend(holder.node("right"))
+            found.extend(holder.node("right"));
         }
         _ => {}
     }

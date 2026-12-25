@@ -135,8 +135,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
                 let declarators = lp
                     .node("left")
                     .filter(|left| left.is("VariableDeclaration"))
-                    .map(|left| left.nodes("declarations"))
-                    .unwrap_or_default();
+                    .map_or_default(|left| left.nodes("declarations"));
                 let variables =
                     self.variables_of(declarators.into_iter().filter_map(|declarator| declarator.node("id")));
                 Some(Element {
@@ -304,10 +303,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             let compiler = compiler_call(&mut types, call)?;
             callee_origin(&mut types, &compiler).and_then(|origin| origin.package)
         };
-        let form = batch_form(
-            effect.path.first().map(String::as_str).unwrap_or_default(),
-            package.as_deref(),
-        );
+        let form = batch_form(effect.path.first().map_or_default(String::as_str), package.as_deref());
         let text = interpolate(
             &message(message_id(&effect, concurrent, advice)),
             &[("callee", &describe_path(&effect.path)), ("form", form)],

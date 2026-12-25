@@ -40,8 +40,7 @@ impl<'a> Source<'a> {
                 arguments
                     .first()
                     .zip(actual)
-                    .map(|(expected, actual)| vec![(*expected, actual)])
-                    .unwrap_or_default()
+                    .map_or_default(|(expected, actual)| vec![(*expected, actual)])
             }
             _ => Vec::new(),
         }

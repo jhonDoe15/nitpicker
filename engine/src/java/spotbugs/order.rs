@@ -141,7 +141,7 @@ mod tests {
             java_hash("p/Outer$Inner"),
             "p/Outer$Inner"
                 .bytes()
-                .fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as u32))
+                .fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(u32::from(byte)))
         );
     }
 

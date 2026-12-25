@@ -6,6 +6,7 @@ use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::support::nodes::sole_result;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -25,7 +26,7 @@ fn parameter_names(function: Node) -> Option<Vec<String>> {
         .iter()
         .flatten()
         .filter(|param| param.is("Identifier"))
-        .filter_map(|param| param.name().map(|name| name.into_owned()))
+        .filter_map(|param| param.name().map(Cow::into_owned))
         .collect();
     let mut unique = names.clone();
     unique.sort();

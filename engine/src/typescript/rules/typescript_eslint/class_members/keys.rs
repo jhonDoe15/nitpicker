@@ -1,6 +1,7 @@
 //! `extractNameForMember`: the name a class member is declared or reached by, when it can be read from the source.
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Key {
@@ -21,9 +22,9 @@ fn literal_text(literal: Node) -> Option<String> {
     match literal.get("value") {
         Value::Number(number) => Some(js_number(number)),
         Value::Bool(flag) => Some(flag.to_string()),
-        Value::Text(..) => literal.text("value").map(|text| text.into_owned()),
-        _ if literal.get("bigint") != Value::Null => literal.text("bigint").map(|text| text.into_owned()),
-        _ if literal.get("regex") != Value::Null => literal.text("raw").map(|raw| raw.into_owned()),
+        Value::Text(..) => literal.text("value").map(Cow::into_owned),
+        _ if literal.get("bigint") != Value::Null => literal.text("bigint").map(Cow::into_owned),
+        _ if literal.get("regex") != Value::Null => literal.text("raw").map(Cow::into_owned),
         _ => Some("null".to_string()),
     }
 }

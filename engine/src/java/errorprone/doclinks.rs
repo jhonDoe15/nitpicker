@@ -159,7 +159,7 @@ impl Links<'_, '_, '_, '_> {
                 return true;
             }
             if info.flags & crate::java::types::model::flag::RECORD != 0
-                && wanted.as_ref().is_none_or(|types| types.is_empty())
+                && wanted.as_ref().is_none_or(Vec::is_empty)
                 && info.fields.iter().any(|field| field.name == name)
             {
                 return true;
@@ -241,18 +241,18 @@ impl Links<'_, '_, '_, '_> {
         if signature.is_empty() || self.element(signature) || (signature.contains('.') && !signature.contains('#')) {
             return;
         }
-        if let Some((class, _)) = signature.split_once('#') {
-            if class.is_empty() || self.class_exists(class) {
-                let note = if signature.contains('<') {
-                    " Note, in particular, that the _erasure_ of generic types should be used (for example, List rather than List<Foo>)."
-                } else {
-                    ""
-                };
-                let message = format!(
-                    "The reference `{signature}` to a method doesn't resolve to anything. Is it misspelt, or is the parameter list not correct? See https://docs.oracle.com/javase/8/docs/technotes/tools/unix/javadoc.html#JSSOR654 for documentation on how to form method links.{note}"
-                );
-                return documented.report_fixed(CHECK, tree.pos, &message, &[]);
-            }
+        if let Some((class, _)) = signature.split_once('#')
+            && (class.is_empty() || self.class_exists(class))
+        {
+            let note = if signature.contains('<') {
+                " Note, in particular, that the _erasure_ of generic types should be used (for example, List rather than List<Foo>)."
+            } else {
+                ""
+            };
+            let message = format!(
+                "The reference `{signature}` to a method doesn't resolve to anything. Is it misspelt, or is the parameter list not correct? See https://docs.oracle.com/javase/8/docs/technotes/tools/unix/javadoc.html#JSSOR654 for documentation on how to form method links.{note}"
+            );
+            return documented.report_fixed(CHECK, tree.pos, &message, &[]);
         }
         if self.parameters.iter().any(|parameter| parameter == signature) {
             let message =

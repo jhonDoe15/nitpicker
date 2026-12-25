@@ -2,6 +2,7 @@
 //! mention a path or touch the object that owns it.
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// `memberPath`: `a.b.c` or `this.b` for a chain of non-computed named members over a name or `this`.
 pub fn member_path(node: Node) -> Option<String> {
@@ -64,8 +65,7 @@ pub fn touches_owner(statement: Node, handle: Node) -> bool {
     let property = handle
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     without_nested(statement, &[]).into_iter().any(|node| {
         matches!(node.kind(), "ThisExpression" | "Identifier" | "MemberExpression")
             && member_path(node) == owner

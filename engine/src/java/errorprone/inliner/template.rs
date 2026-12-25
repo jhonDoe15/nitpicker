@@ -79,7 +79,7 @@ impl Template {
         }
         let mut refused = template.tree.root_node().has_error();
         walk(root, |node| {
-            refused |= node.is_missing() || REFUSED.contains(&node.kind())
+            refused |= node.is_missing() || REFUSED.contains(&node.kind());
         });
         if refused {
             return Err(Unknown);
@@ -185,7 +185,7 @@ pub struct Site<'s> {
 /// `AppliedFix.applyReplacements`: the edits in order; two different edits of one range, overlapping edits, or an
 /// edit past the end make Error Prone fail.
 fn applied(text: &str, mut edits: Vec<(usize, usize, String)>) -> Result<String, Unknown> {
-    edits.sort_by(|first, second| (first.0, first.1).cmp(&(second.0, second.1)));
+    edits.sort_by_key(|first| (first.0, first.1));
     edits.dedup();
     let mut out = String::new();
     let mut at = 0;
@@ -284,8 +284,5 @@ fn argument_text(site: &Site, count: usize, at: usize) -> String {
         let rest: Vec<&str> = site.arguments.iter().skip(at).map(|(text, _)| *text).collect();
         return rest.join(", ");
     }
-    site.arguments
-        .get(at)
-        .map(|(text, _)| (*text).to_string())
-        .unwrap_or_default()
+    site.arguments.get(at).map_or_default(|(text, _)| (*text).to_string())
 }

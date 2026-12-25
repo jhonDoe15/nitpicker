@@ -101,7 +101,7 @@ pub fn is_read_after_sort<'v>(scopes: &Scopes<'_, 'v>, receiver: Node<'v>, call:
         })
 }
 
-fn global_reference<'v>(identifier: Node<'v>) -> Reference<'v> {
+fn global_reference(identifier: Node<'_>) -> Reference<'_> {
     let parent = identifier.parent();
     let assigned = parent.filter(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(identifier));
     let updated = parent.is_some_and(|parent| parent.is("UpdateExpression"));

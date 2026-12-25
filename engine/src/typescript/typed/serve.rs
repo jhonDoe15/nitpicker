@@ -117,7 +117,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     .split(',')
                     .filter(|check| !check.is_empty())
                     .map(String::from)
-                    .collect()
+                    .collect();
             }
             "--out" => request.out = Some(value()?),
             "--server" => request.server = Some(value()?),
@@ -227,17 +227,16 @@ pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>
         .take()
         .filter(|kept| kept.compiler == compiler)
         .and_then(|mut kept| kept.server.channel.is_usable().then_some(kept));
-    match reused {
-        Some(Kept { server, version, .. }) => Ok((server, version)),
-        None => {
-            let version = compiler::supported_version(compiler)?;
-            let folder = Path::new(&absolute(project))
-                .parent()
-                .map(Path::to_path_buf)
-                .ok_or("the tsconfig has no folder")?;
-            let server = Server::start(compiler, &folder)?;
-            Ok((server, version))
-        }
+    if let Some(Kept { server, version, .. }) = reused {
+        Ok((server, version))
+    } else {
+        let version = compiler::supported_version(compiler)?;
+        let folder = Path::new(&absolute(project))
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or("the tsconfig has no folder")?;
+        let server = Server::start(compiler, &folder)?;
+        Ok((server, version))
     }
 }
 
@@ -301,7 +300,7 @@ fn answered_job(job: Job, kept: &mut Option<Kept>) -> Answer {
         let reason = panic
             .downcast_ref::<String>()
             .cloned()
-            .or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()));
+            .or_else(|| panic.downcast_ref::<&str>().map(ToString::to_string));
         Answer::failed(STOPPED, format!("the engine stopped: {}", reason.unwrap_or_default()))
     })
 }

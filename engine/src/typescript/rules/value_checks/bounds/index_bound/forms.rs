@@ -34,7 +34,7 @@ fn owner_of_length(source: &str, node: Node) -> Option<String> {
         .then(|| text_of(source, object).to_string())
 }
 
-fn sides_of<'v>(node: Node<'v>, kind: Kind) -> Option<(Node<'v>, Node<'v>)> {
+fn sides_of(node: Node<'_>, kind: Kind) -> Option<(Node<'_>, Node<'_>)> {
     let (direct, flipped) = if kind == Kind::Rejecting {
         (">", "<")
     } else {

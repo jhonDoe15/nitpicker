@@ -103,7 +103,7 @@ fn split_terms(name: &str) -> Vec<String> {
         return vec![name.to_string()];
     }
     let chars: Vec<char> = name.chars().collect();
-    let digits_to_end = |from: usize| from < chars.len() && chars[from..].iter().all(|part| part.is_ascii_digit());
+    let digits_to_end = |from: usize| from < chars.len() && chars[from..].iter().all(char::is_ascii_digit);
     let mut terms = Vec::new();
     let mut current = String::new();
     for (at, &part) in chars.iter().enumerate() {
@@ -112,10 +112,8 @@ fn split_terms(name: &str) -> Vec<String> {
             (previous.is_ascii_lowercase() || previous.is_ascii_digit()) && part.is_ascii_uppercase()
         }) || (digits_to_end(at)
             && !before.is_some_and(|previous| previous.is_ascii_digit() || previous == '_'));
-        if part == '_' || boundary {
-            if !current.is_empty() {
-                terms.push(std::mem::take(&mut current).to_lowercase());
-            }
+        if (part == '_' || boundary) && !current.is_empty() {
+            terms.push(std::mem::take(&mut current).to_lowercase());
         }
         if part != '_' {
             current.push(part);
@@ -205,10 +203,7 @@ pub(super) fn integer_value(context: &Context, node: Node) -> Option<i64> {
             }
         }
         "identifier" => match context.resolver.binding(node, context.text(node))? {
-            Binding::Field(_, _, field) => field
-                .number
-                .map(i64::from)
-                .or_else(|| field.constant.as_deref()?.parse().ok()),
+            Binding::Field(_, _, field) => field.number.or_else(|| field.constant.as_deref()?.parse().ok()),
             Binding::Local(_) => None,
         },
         "field_access" => {
@@ -216,10 +211,7 @@ pub(super) fn integer_value(context: &Context, node: Node) -> Option<i64> {
             match context.resolver.receiver(node.child_by_field_name("object")?)? {
                 Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => {
                     let field = context.resolver.index.field(&owner, name)?.1;
-                    field
-                        .number
-                        .map(i64::from)
-                        .or_else(|| field.constant.as_deref()?.parse().ok())
+                    field.number.or_else(|| field.constant.as_deref()?.parse().ok())
                 }
                 _ => None,
             }
@@ -337,7 +329,7 @@ fn convert_tree(context: &Context, actual: Node, inner: Node, to: Unit, from: Un
     Fix::replace(
         actual.start_byte(),
         actual.end_byte(),
-        &format!("{}.{}({})", from.upper(), to.to_method(), context.text(inner)),
+        format!("{}.{}({})", from.upper(), to.to_method(), context.text(inner)),
     )
     .with_imports()
 }
@@ -530,13 +522,10 @@ pub fn time_unit_mismatch(context: &Context, node: Node) {
             if node
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "=")
+                && let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+                && let Some(name) = argument_name(context, left)
             {
-                if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
-                {
-                    if let Some(name) = argument_name(context, left) {
-                        check(context, &name, right);
-                    }
-                }
+                check(context, &name, right);
             }
         }
         "binary_expression" => binary(context, node),

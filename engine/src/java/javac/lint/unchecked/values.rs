@@ -68,7 +68,8 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
         }
         "explicit_constructor_invocation" => {
             let call = resolver.resolve_delegation(node);
-            (!call.is_some_and(|call| !call.raw)).then_some("a constructor call the engine does not resolve cleanly")
+            call.is_none_or(|call| call.raw)
+                .then_some("a constructor call the engine does not resolve cleanly")
         }
         "enum_constant" if node.child_by_field_name("arguments").is_some() => resolver
             .resolve_enum_constant(node)
@@ -78,10 +79,10 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             if let Some(object) = node
                 .child_by_field_name("object")
                 .filter(|object| !matches!(object.kind(), "this" | "super"))
+                && receiver(unchecked, object)?
+                && assigned_through_raw(unchecked, node)
             {
-                if receiver(unchecked, object)? && assigned_through_raw(unchecked, node) {
-                    return Some("an assignment to a field through a raw type");
-                }
+                return Some("an assignment to a field through a raw type");
             }
             if node
                 .child_by_field_name("field")
@@ -203,8 +204,7 @@ fn reference(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     };
     let name = node
         .child_by_field_name("name")
-        .map(|name| lint.file.text_of(name))
-        .unwrap_or("new");
+        .map_or("new", |name| lint.file.text_of(name));
     let name = if name == "new" { "<init>" } else { name };
     match &owner {
         Type::Array(_) => None,

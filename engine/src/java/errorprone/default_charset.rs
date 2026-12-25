@@ -42,7 +42,7 @@ fn append_charsets(tree: Node, select_end: usize) -> Vec<Fix> {
             None => Fix::replace(select_end, tree.end_byte(), format!("({charset})")),
             Some(last) => Fix::new().insert(last.end_byte(), format!(", {charset}")),
         })
-        .map(|fix| fix.with_imports())
+        .map(super::fixes::Fix::with_imports)
         .collect()
 }
 
@@ -148,10 +148,10 @@ fn variable_type_fix(
             return;
         };
         if context.text(written) == "var"
-            || !context
+            || context
                 .resolver
                 .type_node(written)
-                .is_some_and(|kind| kind.name() == class)
+                .is_none_or(|kind| kind.name() != class)
         {
             return;
         }

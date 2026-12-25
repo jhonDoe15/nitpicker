@@ -185,12 +185,11 @@ impl<'c> Parser<'c> {
                 }
             }
         }
-        if until == Until::BlockTag {
-            if let (Some(start), Some(last)) = (from, solid) {
-                if last >= start {
-                    out.push(Tree::text(start, last + 1));
-                }
-            }
+        if until == Until::BlockTag
+            && let (Some(start), Some(last)) = (from, solid)
+            && last >= start
+        {
+            out.push(Tree::text(start, last + 1));
         }
         (out, closed)
     }
@@ -307,39 +306,36 @@ impl<'c> Parser<'c> {
             }
             self.at += 1;
             self.skip_space();
-            match self.peek() {
-                Some(quote @ ('"' | '\'')) => {
-                    self.at += 1;
-                    let value = self.at;
-                    if snippet {
-                        while self.peek().is_some_and(|character| character != quote) {
-                            self.at += 1;
-                        }
-                        if self.at > value {
-                            attribute.children.push(Tree::text(value, self.at));
-                        }
-                    } else {
-                        attribute.children = self.content(Until::Quote(quote)).0;
-                    }
-                    if self.peek() != Some(quote) {
-                        return Err("dc.no.content");
-                    }
-                    self.at += 1;
-                }
-                _ => {
-                    let value = self.at;
-                    while let Some(character) = self.peek() {
-                        if is_space(character) || character == '>' || (snippet && matches!(character, '}' | ':')) {
-                            break;
-                        }
-                        if !snippet && matches!(character, '"' | '\'' | '<' | '=' | '`') {
-                            return Err("dc.malformed.html");
-                        }
+            if let Some(quote @ ('"' | '\'')) = self.peek() {
+                self.at += 1;
+                let value = self.at;
+                if snippet {
+                    while self.peek().is_some_and(|character| character != quote) {
                         self.at += 1;
                     }
                     if self.at > value {
                         attribute.children.push(Tree::text(value, self.at));
                     }
+                } else {
+                    attribute.children = self.content(Until::Quote(quote)).0;
+                }
+                if self.peek() != Some(quote) {
+                    return Err("dc.no.content");
+                }
+                self.at += 1;
+            } else {
+                let value = self.at;
+                while let Some(character) = self.peek() {
+                    if is_space(character) || character == '>' || (snippet && matches!(character, '}' | ':')) {
+                        break;
+                    }
+                    if !snippet && matches!(character, '"' | '\'' | '<' | '=' | '`') {
+                        return Err("dc.malformed.html");
+                    }
+                    self.at += 1;
+                }
+                if self.at > value {
+                    attribute.children.push(Tree::text(value, self.at));
                 }
             }
             attribute.end = self.at;

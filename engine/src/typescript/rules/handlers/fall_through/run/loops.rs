@@ -11,12 +11,13 @@ use crate::typescript::rules::handlers::walk::named_member;
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const WITH_TEXT_ON_FAILURE: [&str; 2] = ["exec", "execFile"];
 
 fn label_of(node: Node) -> Option<String> {
     let labeled = node.parent().filter(|parent| parent.is("LabeledStatement"))?;
-    labeled.node("label")?.name().map(|name| name.into_owned())
+    labeled.node("label")?.name().map(Cow::into_owned)
 }
 
 fn pattern_names(pattern: Node) -> Vec<Node> {
@@ -79,7 +80,7 @@ impl<'s> Run<'_, '_, 's> {
 
     /// The results that stand beside an error: `(err, rows)`, `{ data, error }`, `[error, data]`.
     fn beside(&self, error: Node<'s>) -> Vec<String> {
-        let shown = |node: &Node<'s>| node.name().map(|name| name.into_owned());
+        let shown = |node: &Node<'s>| node.name().map(Cow::into_owned);
         if let Some(function) = self.file.parameter_of(error) {
             let params = function.nodes("params");
             let is_first = params
@@ -104,7 +105,7 @@ impl<'s> Run<'_, '_, 's> {
         let pattern = declared
             .and_then(|definition| definition.node.node("id"))
             .filter(|id| id.is("ObjectPattern") || id.is("ArrayPattern"));
-        let others = pattern.map(pattern_names).unwrap_or_default();
+        let others = pattern.map_or_default(pattern_names);
         others
             .iter()
             .filter(|name| name.name() != error.name())
@@ -125,7 +126,7 @@ impl<'s> Run<'_, '_, 's> {
         let label = statement
             .node("label")
             .and_then(|label| label.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
         let (caught, left): (Vec<Jump>, Vec<Jump>) = std::mem::take(&mut flow.jumps)
             .into_iter()
             .partition(|jump| jump.label == label);
@@ -264,8 +265,6 @@ impl<'s> Run<'_, '_, 's> {
     pub fn into_case(&self, statement: Node<'s>, case: Node<'s>, states: &[State]) -> Vec<State> {
         let (mut entries, _) = self.case_entries(statement, states);
         let place = statement.nodes("cases").iter().position(|other| *other == case);
-        place
-            .map(|place| std::mem::take(&mut entries[place]))
-            .unwrap_or_default()
+        place.map_or_default(|place| std::mem::take(&mut entries[place]))
     }
 }

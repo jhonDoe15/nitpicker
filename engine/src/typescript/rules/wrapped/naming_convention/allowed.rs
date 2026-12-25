@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::is_pascal_case;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 const COMPONENT_TYPES: [&str; 6] = [
     "ComponentType",
@@ -97,7 +98,7 @@ fn first_method(root: Node) -> Option<String> {
         .parent()
         .filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))?;
     let _ = call;
-    member.node("property")?.name().map(|name| name.into_owned())
+    member.node("property")?.name().map(Cow::into_owned)
 }
 
 fn imported_schema_derivation(scopes: &Scopes, root: Node) -> bool {
@@ -166,7 +167,7 @@ fn type_name(identifier: Node) -> Option<String> {
     } else {
         name
     };
-    name.name().map(|name| name.into_owned())
+    name.name().map(Cow::into_owned)
 }
 
 fn is_component_parameter(identifier: Node) -> bool {

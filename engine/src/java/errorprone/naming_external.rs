@@ -24,7 +24,7 @@ fn mapper_annotation(context: &Context, holder: Node) -> bool {
 
 /// The class carries a Jackson or Gson annotation, or one of its fields does.
 fn annotated_for_mapper(context: &Context, class: Node) -> bool {
-    let fields = class.child_by_field_name("body").map(children).unwrap_or_default();
+    let fields = class.child_by_field_name("body").map_or_default(children);
     mapper_annotation(context, class)
         || fields
             .into_iter()

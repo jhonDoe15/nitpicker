@@ -9,7 +9,7 @@ pub(super) struct Reader<'a> {
     pub(super) at: usize,
 }
 
-impl<'a> Reader<'a> {
+impl Reader<'_> {
     pub(super) fn u1(&mut self) -> Option<u8> {
         let value = *self.data.get(self.at)?;
         self.at += 1;
@@ -478,8 +478,8 @@ fn type_annotation<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u
     let target = reader.u1()?;
     let index = match target {
         0x00 | 0x01 | 0x16 => reader.u1()?,
-        0x10 | 0x17 => reader.skip(2).map(|_| 0)?,
-        0x11 | 0x12 => reader.skip(2).map(|_| 0)?,
+        0x10 | 0x17 => reader.skip(2).map(|()| 0)?,
+        0x11 | 0x12 => reader.skip(2).map(|()| 0)?,
         0x13..=0x15 => 0,
         _ => return None,
     };
@@ -1020,22 +1020,19 @@ fn drop_enclosing_instance(method: &mut Method, signature: Option<&[u8]>) {
             .method()
         })
         .filter(|(_, listed, _)| listed.len() + 1 == count);
-    match generic {
-        Some((type_parameters, listed, _)) => {
-            method.generic_parameters = listed;
-            method.type_bounds = type_parameters.iter().map(|(_, bound)| bound.clone()).collect();
-            method.type_parameters = type_parameters.into_iter().map(|(name, _)| name).collect();
-            method.shown = signature
-                .and_then(|text| show_parameters(text, method.varargs))
-                .unwrap_or_default();
-        }
-        None => {
-            method.generic_parameters.remove(0);
-            method.shown = method
-                .shown
-                .split_once(',')
-                .map_or_else(String::new, |(_, rest)| rest.to_string());
-        }
+    if let Some((type_parameters, listed, _)) = generic {
+        method.generic_parameters = listed;
+        method.type_bounds = type_parameters.iter().map(|(_, bound)| bound.clone()).collect();
+        method.type_parameters = type_parameters.into_iter().map(|(name, _)| name).collect();
+        method.shown = signature
+            .and_then(|text| show_parameters(text, method.varargs))
+            .unwrap_or_default();
+    } else {
+        method.generic_parameters.remove(0);
+        method.shown = method
+            .shown
+            .split_once(',')
+            .map_or_else(String::new, |(_, rest)| rest.to_string());
     }
     if method.names.len() == count {
         method.names.remove(0);
@@ -1197,8 +1194,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     };
     let package_name = internal
         .rsplit_once('/')
-        .map(|(package, _)| package.replace('/', "."))
-        .unwrap_or_default();
+        .map_or_default(|(package, _)| package.replace('/', "."));
     let name = dotted(internal);
     let superclass = class_name(reader.u2()?);
     let interfaces = (0..reader.u2()?)
@@ -1492,8 +1488,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 contract: found
                     .contract
                     .and_then(&utf8)
-                    .map(|text| String::from_utf8_lossy(text).into_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|text| String::from_utf8_lossy(text).into_owned()),
                 starts: found.starts,
             });
         }

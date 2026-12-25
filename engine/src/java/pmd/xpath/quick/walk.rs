@@ -7,7 +7,7 @@ use std::ops::ControlFlow;
 
 type Visit = ControlFlow<()>;
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     fn passes(&self, id: u32, test: &Test) -> bool {
         match test {
             Test::Any | Test::Wild => true,

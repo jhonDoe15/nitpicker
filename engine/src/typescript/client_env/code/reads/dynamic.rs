@@ -13,7 +13,7 @@ fn bound(module: &Module, pattern: &BindingPattern) -> Vec<String> {
         }
         other => {
             let symbol = other.get_binding_identifier().and_then(|id| id.symbol_id.get());
-            symbol.map(|symbol| names_read(module, symbol)).unwrap_or_default()
+            symbol.map_or_default(|symbol| names_read(module, symbol))
         }
     }
 }
@@ -33,14 +33,12 @@ fn taken_by_then(module: &Module, call: NodeId) -> Vec<String> {
             .params
             .items
             .first()
-            .map(|first| bound(module, &first.pattern))
-            .unwrap_or_default(),
+            .map_or_default(|first| bound(module, &first.pattern)),
         Some(Expression::FunctionExpression(function)) => function
             .params
             .items
             .first()
-            .map(|first| bound(module, &first.pattern))
-            .unwrap_or_default(),
+            .map_or_default(|first| bound(module, &first.pattern)),
         _ => Vec::new(),
     }
 }

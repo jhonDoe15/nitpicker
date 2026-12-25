@@ -150,7 +150,7 @@ pub fn instanceof(context: &Context, fact: &Fact, target: &Type) -> Option<Verdi
             priority: 2,
         });
     }
-    impossible(context, fact, target).then(|| Verdict {
+    impossible(context, fact, target).then_some(Verdict {
         pattern: NEVER,
         priority: if matches!(fact.kind, Type::Array(_)) { 1 } else { 2 },
     })
@@ -222,7 +222,7 @@ pub fn cast(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &
             priority: base + u8::from(!plain) + later,
         });
     }
-    let mut priority: i32 = 2 + i32::from(!plain) + later as i32;
+    let mut priority: i32 = 2 + i32::from(!plain) + i32::from(later);
     if interface(context, wanted) || abstract_or_interface(context, &fact.kind) {
         priority += 1;
     }
@@ -233,13 +233,12 @@ pub fn cast(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &
     {
         priority -= if !interface(context, source) && !abstract_or_interface(context, &fact.kind) {
             2
-        } else if !interface(context, source)
-            || !interface(context, wanted)
-            || known_subtypes(context, source).next().is_some()
-        {
-            1
         } else {
-            0
+            i32::from(
+                !interface(context, source)
+                    || !interface(context, wanted)
+                    || known_subtypes(context, source).next().is_some(),
+            )
         };
     }
     Some(Verdict {

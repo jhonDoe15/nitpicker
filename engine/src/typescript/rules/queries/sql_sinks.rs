@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::assignment_target;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -73,7 +74,7 @@ pub fn callee_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<Stri
         .find(|leaf| leaf.is("MemberExpression"))
     {
         Some(alias) => member_name(alias),
-        None => target.name().map(|name| name.into_owned()),
+        None => target.name().map(Cow::into_owned),
     }
 }
 

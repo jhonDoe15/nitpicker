@@ -7,12 +7,13 @@ mod wrappers;
 use super::support::view::Node;
 use super::testing_library::nodes::string_literal;
 use crate::typescript::rules::support::nodes::is_hook_name;
+use std::borrow::Cow;
 
 /// An identifier's name or a string literal's value; through `as`, the literal type when there is one.
 fn static_name(node: Node) -> Option<String> {
     let plain = |node: Node| {
         if node.is("Identifier") {
-            node.name().map(|name| name.into_owned())
+            node.name().map(Cow::into_owned)
         } else {
             string_literal(Some(node))
         }
@@ -35,6 +36,6 @@ fn member_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         static_name(property)
     } else {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     }
 }

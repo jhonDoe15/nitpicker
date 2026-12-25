@@ -9,7 +9,7 @@ const STATUS_METHODS: [&str; 3] = ["status", "sendStatus", "code"];
 const FIRST_ERROR_STATUS: f64 = 400.0;
 
 fn only_logs(logs: &Logs, handler: Node) -> bool {
-    let statements = handler.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let statements = handler.node("body").map_or_default(|body| body.nodes("body"));
     statements.into_iter().all(|statement| {
         statement
             .node("expression")

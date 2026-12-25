@@ -50,13 +50,12 @@ fn constant_of(cx: &mut Cx, file: u32, value: u32) -> Found<Option<String>> {
     if is_string_literal_like(kind) || kind == K::NUMERIC_LITERAL {
         return Ok(Some(own_text(t, node)));
     }
-    if kind == K::PREFIX_UNARY_EXPRESSION {
-        if let Some(operand) = t
+    if kind == K::PREFIX_UNARY_EXPRESSION
+        && let Some(operand) = t
             .child(node, "operand")
             .filter(|operand| t.kind(*operand) == K::NUMERIC_LITERAL)
-        {
-            return Ok((unary_operator(t, node) == K::MINUS_TOKEN).then(|| format!("-{}", own_text(t, operand))));
-        }
+    {
+        return Ok((unary_operator(t, node) == K::MINUS_TOKEN).then(|| format!("-{}", own_text(t, operand))));
     }
     Ok(match kind {
         K::TRUE_KEYWORD => Some("true".to_string()),
@@ -256,10 +255,10 @@ fn subject_of(cx: &mut Cx, scope: &Scope, subject: u32, constants: &[String]) ->
     if !(matches!(kind, K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION) || is_element) {
         return Ok(None);
     }
-    if kind != K::IDENTIFIER {
-        if let Some(found) = field_subject(cx, scope, value)? {
-            return Ok(Some(found));
-        }
+    if kind != K::IDENTIFIER
+        && let Some(found) = field_subject(cx, scope, value)?
+    {
+        return Ok(Some(found));
     }
     if !constants
         .iter()
@@ -344,8 +343,7 @@ fn switch_decision(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<Value>
     let t = &*table;
     let clauses = t
         .child(node, "caseBlock")
-        .map(|block| t.listed(block, "clauses"))
-        .unwrap_or_default();
+        .map_or_default(|block| t.listed(block, "clauses"));
     let mut groups: Vec<Vec<String>> = Vec::new();
     let mut pending: Vec<String> = Vec::new();
     let mut values = Vec::new();

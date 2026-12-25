@@ -51,9 +51,12 @@ impl<'b> Reader<'_, 'b> {
         if !is_resolve {
             return found;
         }
-        let whole = |text: Text| match text.is_absolute() || (text.fixed.is_empty() && text.tail != Tail::None) {
-            true => text,
-            false => Text::process_folder(self.root).joined(text, false),
+        let whole = |text: Text| {
+            if text.is_absolute() || (text.fixed.is_empty() && text.tail != Tail::None) {
+                text
+            } else {
+                Text::process_folder(self.root).joined(text, false)
+            }
         };
         found.into_iter().map(whole).collect()
     }

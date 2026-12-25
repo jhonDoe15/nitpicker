@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::leaves::{assigned_writes, declare
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 /// `variable.references.filter((reference) => reference.isWrite()).length`.
 pub fn write_count(scopes: &Scopes, variable: SymbolId) -> usize {
@@ -51,11 +52,11 @@ pub fn references_of<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<(Re
 fn member_key(member: Node) -> Option<String> {
     let property = member.node("property")?;
     if !member.flag("computed") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
     if text {
-        property.text("value").map(|value| value.into_owned())
+        property.text("value").map(Cow::into_owned)
     } else {
         None
     }

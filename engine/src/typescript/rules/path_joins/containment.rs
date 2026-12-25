@@ -11,6 +11,7 @@ use crate::typescript::rules::support::nodes::{cooked, joined_parts};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub const CONTAINMENT_WRAPPERS: [&str; 4] = [
     "TSAsExpression",
@@ -58,8 +59,7 @@ pub fn removes_every_dot(node: Node) -> bool {
     let method = callee
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     let arguments = node.nodes("arguments");
     let (Some(search), Some(replacement)) = (arguments.first(), arguments.get(1)) else {
         return false;

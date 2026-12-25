@@ -108,7 +108,7 @@ impl<'a> Raised<'a> {
                 false => self.call(flow, at, bound, manager),
             };
             for exc in raised {
-                for left in self.follower.follow(flow, at, &exc).escapes.iter() {
+                for left in &self.follower.follow(flow, at, &exc).escapes {
                     add(
                         &mut found,
                         Exc {
@@ -197,8 +197,8 @@ impl<'a> Raised<'a> {
         };
         let joins = template
             .as_ref()
-            .filter(|one| one.propagation.joins() && one.manager.same(manager))
-            .is_some();
+            .as_ref()
+            .is_some_and(|one| one.propagation.joins() && one.manager.same(manager));
         let label = summaries::label(&site.call.owner, &site.call.name, &site.call.desc);
         let mut inner = Vec::new();
         for (_, work) in targets::handed_over(self.facts.program, flow, at) {
@@ -310,9 +310,9 @@ fn translate(exc: &mut Exc) {
     if exc.kind.ends_with("/persistence/PersistenceException") {
         let (marked, at, direct) = (exc.marked.take(), exc.at.take(), exc.direct);
         *exc = Exc {
+            direct,
             marked,
             at,
-            direct,
             ..Exc::from_library(DATA, DATA)
         };
     } else if &*exc.kind == RUNTIME {

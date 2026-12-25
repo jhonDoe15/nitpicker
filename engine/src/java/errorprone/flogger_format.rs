@@ -71,7 +71,11 @@ pub fn flogger_message_format(context: &Context, call: Node) {
 }
 
 fn format_specifier(context: &Context, piece: Node) -> char {
-    match context.resolver.type_of(piece).map(|kind| kind.unboxed_or_same()) {
+    match context
+        .resolver
+        .type_of(piece)
+        .map(super::super::types::model::Type::unboxed_or_same)
+    {
         Some(Type::Primitive("int" | "long")) => 'd',
         Some(Type::Primitive("float" | "double")) => 'g',
         _ => 's',

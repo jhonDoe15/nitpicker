@@ -3,6 +3,7 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::{kind as k, node_flags};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -62,7 +63,7 @@ impl At {
         std::iter::successors(Some(self.clone()), At::parent)
     }
     pub fn text(&self) -> Option<String> {
-        self.table.text(self.index).map(|text| text.into_owned())
+        self.table.text(self.index).map(Cow::into_owned)
     }
     pub fn handle(&self) -> String {
         self.table.handle(self.index, &self.path)
@@ -97,9 +98,7 @@ pub enum Argument {
 impl Argument {
     pub fn text(&self) -> Option<&str> {
         match self {
-            Argument::Literal(Literal::Text(text)) | Argument::Literal(Literal::Object { text: Some(text), .. }) => {
-                Some(text)
-            }
+            Argument::Literal(Literal::Text(text) | Literal::Object { text: Some(text), .. }) => Some(text),
             _ => None,
         }
     }
@@ -340,11 +339,11 @@ fn ts_argument(types: &mut Types, argument: &At) -> Argument {
             node = initializer;
         }
     }
-    if node.is(k::NEW_EXPRESSION) {
-        if let Some(name) = node.child("expression").and_then(|callee| callee.identifier()) {
-            let input = node.listed("arguments").first().map(ts_literal);
-            return Argument::New { name, input };
-        }
+    if node.is(k::NEW_EXPRESSION)
+        && let Some(name) = node.child("expression").and_then(|callee| callee.identifier())
+    {
+        let input = node.listed("arguments").first().map(ts_literal);
+        return Argument::New { name, input };
     }
     Argument::Literal(ts_literal(&node))
 }
@@ -363,8 +362,7 @@ pub fn call_view(types: &mut Types, call: &At) -> Option<CallView<At>> {
     let args = if call.is(k::TAGGED_TEMPLATE_EXPRESSION) {
         vec![Argument::Literal(Literal::Text(
             call.child("template")
-                .map(|template| template_text(&template))
-                .unwrap_or_default(),
+                .map_or_default(|template| template_text(&template)),
         ))]
     } else {
         call.listed("arguments")

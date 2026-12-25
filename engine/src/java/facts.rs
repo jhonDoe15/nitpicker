@@ -74,10 +74,7 @@ fn metric(file: &SourceFile, method: Node) -> FunctionMetric {
     }
     FunctionMetric {
         file: file.path.clone(),
-        name: method
-            .field("name")
-            .map(|n| file.text_of(n).to_string())
-            .unwrap_or_default(),
+        name: method.field("name").map_or_default(|n| file.text_of(n).to_string()),
         line: file.line(method),
         lines: method.end_position().row - method.start_position().row + 1,
         cyclomatic,

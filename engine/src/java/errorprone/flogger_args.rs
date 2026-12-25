@@ -207,7 +207,7 @@ fn term_at(format: &[char], from: usize) -> Option<(usize, usize)> {
     }
     format
         .get(end)
-        .is_some_and(|letter| letter.is_ascii_alphabetic())
+        .is_some_and(char::is_ascii_alphabetic)
         .then_some((at, end + 1))
 }
 

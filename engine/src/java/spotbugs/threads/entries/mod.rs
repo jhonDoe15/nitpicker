@@ -140,8 +140,7 @@ pub fn of<'a>(
             let name = method
                 .declaration
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let called = calls.iter().any(|(_, callee, _)| *callee == method.declaration.id());
             let inner = has_modifier(method.declaration, "private") && called && !escaping(name);
             if inner { BTreeSet::new() } else { BTreeSet::from([at]) }
@@ -284,7 +283,7 @@ impl Scan {
             let text = |part: Node| context.text(part).to_string();
             match node.kind() {
                 "method_invocation" => {
-                    let name = node.child_by_field_name("name").map(text).unwrap_or_default();
+                    let name = node.child_by_field_name("name").map_or_default(text);
                     let on_super = node
                         .child_by_field_name("object")
                         .is_some_and(|object| object.kind() == "super");
@@ -300,7 +299,7 @@ impl Scan {
                     named_children(node)
                         .into_iter()
                         .filter(|part| part.kind() == "identifier")
-                        .last()
+                        .next_back()
                         .map(text),
                 ),
                 "field_access" => {

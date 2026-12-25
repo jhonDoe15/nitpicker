@@ -59,7 +59,7 @@ fn hook_callback(function: Node) -> bool {
         return false;
     };
     let arguments = call.list("arguments");
-    if !arguments.iter().any(|argument| *argument == Some(function)) {
+    if !arguments.contains(&Some(function)) {
         return false;
     }
     let name = call.node("callee").and_then(callee_name).unwrap_or_default();

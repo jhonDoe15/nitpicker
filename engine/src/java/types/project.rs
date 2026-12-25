@@ -91,8 +91,7 @@ fn read_jdk_major() -> u32 {
 pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     let home = jdk_home();
     let mut modules: Vec<PathBuf> = std::fs::read_dir(home.join("jmods"))
-        .map(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+        .map_or_default(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect());
     modules.sort();
     let image = home.join("lib").join("modules");
     if modules.is_empty() && image.is_file() {
@@ -173,15 +172,13 @@ pub(crate) fn module_entries(path: &[PathBuf]) -> Vec<PathBuf> {
             if !entry.is_dir() || entry.join("module-info.class").exists() {
                 return vec![entry.clone()];
             }
-            let mut held: Vec<PathBuf> = std::fs::read_dir(entry)
-                .map(|listed| {
-                    listed
-                        .flatten()
-                        .map(|child| child.path())
-                        .filter(|child| child.is_dir() || child.extension().is_some_and(|extension| extension == "jar"))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let mut held: Vec<PathBuf> = std::fs::read_dir(entry).map_or_default(|listed| {
+                listed
+                    .flatten()
+                    .map(|child| child.path())
+                    .filter(|child| child.is_dir() || child.extension().is_some_and(|extension| extension == "jar"))
+                    .collect()
+            });
             held.sort();
             held
         })
@@ -473,7 +470,7 @@ fn keep_class_objects(file: &SourceFile, body: Node, bytes: &mut [u8]) {
         match node.kind() {
             "assert_statement" if !inside => kept.push((node.start_byte(), node.end_byte(), false)),
             "class_literal" | "method_invocation" if !inside && loads_class(file, node) => {
-                kept.push((node.start_byte(), node.end_byte(), true))
+                kept.push((node.start_byte(), node.end_byte(), true));
             }
             _ => {}
         }
@@ -689,7 +686,7 @@ pub fn outline(file: &SourceFile) -> String {
         if body && node.end_byte() - node.start_byte() >= 2 {
             let mut keep = file.text[node.start_byte()..node.end_byte()].contains("\\u");
             walk(node, |inner| {
-                keep |= CLASS_BODIES.contains(&inner.kind()) || super_wildcard(inner)
+                keep |= CLASS_BODIES.contains(&inner.kind()) || super_wildcard(inner);
             });
             if !keep {
                 for byte in &mut bytes[node.start_byte() + 1..node.end_byte() - 1] {

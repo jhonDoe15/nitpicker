@@ -83,7 +83,7 @@ pub fn misleading_escaped_space(context: &Context, node: Node) {
             if folded_tops(node, &mut tops) {
                 tops.push(node);
             }
-            tops.sort_by_key(|top| top.start_byte());
+            tops.sort_by_key(Node::start_byte);
             for top in tops {
                 let mut pieces = Vec::new();
                 string_pieces(top, &mut pieces);
@@ -115,7 +115,7 @@ fn escaped(unit: u16) -> String {
         0x22 => "\\\"".to_string(),
         0x5c => "\\\\".to_string(),
         0x27 => "\\'".to_string(),
-        0x20..=0x7e => char::from_u32(u32::from(unit)).map(String::from).unwrap_or_default(),
+        0x20..=0x7e => char::from_u32(u32::from(unit)).map_or_default(String::from),
         other => format!("\\u{other:04x}"),
     }
 }
@@ -151,12 +151,12 @@ pub fn unicode_in_code(context: &Context, root: Node) {
         match node.kind() {
             "string_literal" | "character_literal" | "line_comment" | "block_comment" => regions.push(range(node)),
             kind if super::DECLARATIONS.contains(&kind) && context.suppressed("UnicodeInCode", node) => {
-                regions.push(range(node))
+                regions.push(range(node));
             }
             _ => {}
         }
     });
-    regions.sort();
+    regions.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
     for (start, end) in regions {
         match merged.last_mut() {

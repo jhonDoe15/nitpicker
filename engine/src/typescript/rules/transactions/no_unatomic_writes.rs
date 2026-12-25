@@ -27,7 +27,7 @@ const OPTIONS_INDEX: [(&str, usize); 9] = [
 
 /// `estreeCallView(call, undefined).label`.
 pub fn label(call: Node) -> String {
-    call_view(call).map(|view| view.label).unwrap_or_default()
+    call_view(call).map_or_default(|view| view.label)
 }
 
 fn sequelize_escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
@@ -111,7 +111,7 @@ pub fn check(context: &mut Context) {
             };
             let write = OrmCall { call: node, site };
             if escapes(scopes, &write, function) {
-                let opener = function.parent().map(label).unwrap_or_default();
+                let opener = function.parent().map_or_default(label);
                 found.push((node.start(), node.end(), escaped_message(&label(node), &opener)));
             }
             continue;

@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{defs, unwrapped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const MAX_NODES: usize = 400;
@@ -26,18 +27,18 @@ struct Walk {
 /// `calleeName`: an identifier's name, or a plain member's property name.
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let property = callee
         .node("property")
         .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if !property.flag("computed") && key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_value(Some(key))
 }

@@ -260,16 +260,12 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
                 ));
             }
             (Kind::Inline, Some(reference)) if matches!(part.name.as_str(), "link" | "linkplain") => {
-                let label = part
-                    .children
-                    .get(1)
-                    .map(|label| {
-                        format!(
-                            " {}",
-                            documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end))
-                        )
-                    })
-                    .unwrap_or_default();
+                let label = part.children.get(1).map_or_default(|label| {
+                    format!(
+                        " {}",
+                        documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end))
+                    )
+                });
                 out.push_str(&format!(
                     "{{@{} {}{label}}}",
                     part.name,
@@ -368,8 +364,7 @@ pub(super) fn parameter_names<'f>(context: &'f Context, method: Node) -> Vec<&'f
     };
     let list = header
         .and_then(|header| header.child_by_field_name("parameters"))
-        .map(children)
-        .unwrap_or_default();
+        .map_or_default(children);
     list.into_iter()
         .filter_map(|parameter| match parameter.kind() {
             "formal_parameter" => parameter.child_by_field_name("name"),
@@ -506,15 +501,13 @@ fn unescaped_entity(documented: &Documented) {
                 another = false;
             }
             Kind::EndElement if matches!(name, "pre" | "code") => {
-                if !another {
-                    if let (Some(from), Some(to)) = (starts.pop(), source(tree.pos)) {
-                        let inside = documented.context.file.text.get(from..to).unwrap_or_default();
-                        let range = Range { from, to, closed: true };
-                        if SHOULD_NOT_WRAP.is_match(inside) {
-                            no_fix.push(range)
-                        } else {
-                            pre.push(range)
-                        }
+                if !another && let (Some(from), Some(to)) = (starts.pop(), source(tree.pos)) {
+                    let inside = documented.context.file.text.get(from..to).unwrap_or_default();
+                    let range = Range { from, to, closed: true };
+                    if SHOULD_NOT_WRAP.is_match(inside) {
+                        no_fix.push(range);
+                    } else {
+                        pre.push(range);
                     }
                 }
                 another = true;

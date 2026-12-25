@@ -215,7 +215,6 @@ impl<'f> Offered<'f> {
         self.captures
             .iter()
             .find(|(seen, _)| seen == name)
-            .map(|(_, nodes)| nodes.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, nodes)| nodes.clone())
     }
 }

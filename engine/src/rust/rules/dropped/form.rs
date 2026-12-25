@@ -178,7 +178,7 @@ pub fn dropped(view: &View, call: u32) -> Option<Dropped> {
                             .first()
                             .is_some_and(|value| view.text(*value) == "()") =>
                     {
-                        discarded = true
+                        discarded = true;
                     }
                     "unwrap_or_default" => discarded = true,
                     "unwrap_or_else" if body.is_some_and(|body| empty(view, body)) => discarded = true,

@@ -1,6 +1,6 @@
 use std::process::Command;
 
-const SOURCE: &str = r##"package e;
+const SOURCE: &str = r#"package e;
 
 class T {
   String tab = "\u0009";
@@ -15,7 +15,7 @@ class T {
       \\u0009
       """;
 }
-"##;
+"#;
 
 #[test]
 fn an_escaped_backslash_starts_no_escape_sequence() {

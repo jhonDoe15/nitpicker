@@ -36,7 +36,7 @@ fn overridden<'c>(context: &'c Context, origin: &'c ClassInfo, method: &'c Metho
 
 /// The top-level class that holds a class, by binary name.
 pub(super) fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
-    let package = index.get(class).map(|info| info.package.clone()).unwrap_or_default();
+    let package = index.get(class).map_or_default(|info| info.package.clone());
     let rest = if package.is_empty() {
         class
     } else {
@@ -386,10 +386,10 @@ pub fn functional_interface_method_changed(context: &Context, method: Node) {
     }
     let mut sams: Vec<(String, String, Vec<Type>)> = Vec::new();
     for parent in &info.interfaces {
-        if functional_interface(context, parent) {
-            if let Some((owner, sam)) = index.functional_method(parent) {
-                sams.push((owner.name.clone(), sam.name.clone(), sam.parameters.clone()));
-            }
+        if functional_interface(context, parent)
+            && let Some((owner, sam)) = index.functional_method(parent)
+        {
+            sams.push((owner.name.clone(), sam.name.clone(), sam.parameters.clone()));
         }
     }
     let intersects = supers.iter().any(|(owner, above)| {

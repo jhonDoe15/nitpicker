@@ -213,8 +213,7 @@ fn overridden<'i>(index: &'i TypeIndex, declaring: &str, method: &Method) -> Vec
             seen.push(above.clone());
             let parameters = index
                 .get_seen(above)
-                .map(|class| class.type_parameters.clone())
-                .unwrap_or_default();
+                .map_or_default(|class| class.type_parameters.clone());
             let filled = parameters
                 .iter()
                 .zip(arguments)
@@ -246,8 +245,7 @@ pub fn nonnull_parameters(index: &TypeIndex, declaring: &str, method: &Method) -
             .detail
             .parameter_annotations
             .get(position)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+            .map_or_default(Vec::as_slice);
         if says_maybe_null(written) {
             continue;
         }

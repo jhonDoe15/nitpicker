@@ -202,8 +202,7 @@ pub fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
 
 pub(super) fn brackets<'t>(context: &Context, dimensions: Option<Node<'t>>) -> Vec<Vec<Mark<'t>>> {
     dimensions
-        .map(bracket_groups)
-        .unwrap_or_default()
+        .map_or_default(bracket_groups)
         .into_iter()
         .map(|(group, _)| group.into_iter().map(|part| Mark::of(context, part)).collect())
         .collect()
@@ -399,7 +398,7 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
         let bound = named_children(wildcard)
             .into_iter()
             .filter(|part| !is_annotation(*part))
-            .last();
+            .next_back();
         if parts.iter().any(|part| part.kind() == "extends") {
             if let Some(bound) = bound {
                 let annotated_bound =
@@ -412,7 +411,7 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
             let question = parts
                 .iter()
                 .find(|part| part.kind() == "?")
-                .map_or(wildcard.end_byte(), |mark| mark.end_byte());
+                .map_or(wildcard.end_byte(), Node::end_byte);
             fixes.push(deleted.insert(question, format!(" extends {shown} Object")));
         }
     }
@@ -440,8 +439,7 @@ pub fn nullable_type_parameter(context: &Context, node: Node) {
         let bounds: Vec<Node> = children(node)
             .into_iter()
             .find(|part| part.kind() == "type_bound")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let annotated_bound = bounds.iter().any(|bound| {
             bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, *bound)).is_empty()
         });

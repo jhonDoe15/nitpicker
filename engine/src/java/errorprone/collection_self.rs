@@ -47,7 +47,7 @@ fn parameter_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {
         .collect()
 }
 
-fn class_members<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+fn class_members(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = crate::engine::source::ancestor(
         call,
         &["class_body", "interface_body", "enum_body", "annotation_type_body"],
@@ -66,22 +66,19 @@ fn class_members<'t>(call: Node<'t>) -> Vec<Node<'t>> {
 }
 
 /// A record's components are its fields, but the tree declares them as parameters of the record, not as field declarations.
-fn record_components<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+fn record_components(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(record) = crate::engine::source::ancestor(call, &["class_body"])
         .and_then(parent)
         .filter(|up| up.kind() == "record_declaration")
     else {
         return Vec::new();
     };
-    record
-        .child_by_field_name("parameters")
-        .map(|list| {
-            named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "formal_parameter")
-                .collect()
-        })
-        .unwrap_or_default()
+    record.child_by_field_name("parameters").map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "formal_parameter")
+            .collect()
+    })
 }
 
 fn field_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {

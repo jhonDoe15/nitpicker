@@ -253,9 +253,10 @@ impl<'a> Rows<'a> {
         depth: usize,
     ) -> bool {
         let value = flow.argument(at, position);
-        match kind.is_some_and(|kind| self.program.index.is_project(kind)) {
-            true => self.fresh(flow, value, given, depth).is_some(),
-            false => self.collection(flow, value, given, depth).is_some(),
+        if kind.is_some_and(|kind| self.program.index.is_project(kind)) {
+            self.fresh(flow, value, given, depth).is_some()
+        } else {
+            self.collection(flow, value, given, depth).is_some()
         }
     }
 

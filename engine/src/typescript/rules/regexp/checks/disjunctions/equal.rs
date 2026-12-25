@@ -3,7 +3,7 @@
 use super::super::super::analysis::cache::Analysis;
 use super::super::super::ast::{Id, Kind, Look, Pattern};
 
-fn units<'p>(pattern: &'p Pattern, id: Id) -> &'p [u16] {
+fn units(pattern: &Pattern, id: Id) -> &[u16] {
     let node = pattern.node(id);
     &pattern.units[node.start as usize..node.end as usize]
 }
@@ -35,17 +35,16 @@ fn equal_char(analysis: &Analysis, a: Id, b: Id) -> bool {
 /// The `ref` of a backreference: its name, or the number it is written with.
 fn reference(pattern: &Pattern, id: Id) -> (Option<String>, Vec<u16>) {
     let node = pattern.node(id);
-    match &node.name {
-        Some(name) => (Some(name.clone()), Vec::new()),
-        None => {
-            let digits: Vec<u16> = units(pattern, id)
-                .iter()
-                .copied()
-                .skip(1)
-                .skip_while(|unit| *unit == u16::from(b'0'))
-                .collect();
-            (None, digits)
-        }
+    if let Some(name) = &node.name {
+        (Some(name.clone()), Vec::new())
+    } else {
+        let digits: Vec<u16> = units(pattern, id)
+            .iter()
+            .copied()
+            .skip(1)
+            .skip_while(|unit| *unit == u16::from(b'0'))
+            .collect();
+        (None, digits)
     }
 }
 
@@ -71,7 +70,7 @@ pub fn equal_nodes(analysis: &Analysis, a: Id, b: Id) -> bool {
         one.len() == other.len() && one.iter().zip(other).all(|(x, y)| equal_nodes(analysis, *x, *y))
     };
     match (one.kind, other.kind) {
-        (Kind::Alternative, _) | (Kind::StringAlternative, _) | (Kind::ClassSubtraction, _) => {
+        (Kind::Alternative | Kind::StringAlternative | Kind::ClassSubtraction, _) => {
             all(&one.children, &other.children)
         }
         (Kind::Assertion(look), Kind::Assertion(other_look)) => match look {

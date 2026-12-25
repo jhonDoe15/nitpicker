@@ -7,6 +7,7 @@ use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::node_flags;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -89,9 +90,7 @@ pub fn scoped_statements(t: T) -> Vec<Scoped> {
             flat.push(entry);
             continue;
         };
-        let name = name_of(t, entry.statement)
-            .map(|name| own_text(t, name))
-            .unwrap_or_default();
+        let name = name_of(t, entry.statement).map_or_default(|name| own_text(t, name));
         let prefix = format!("{}{name}.", entry.prefix);
         let anchor = entry.anchor.or(Some(entry.statement));
         if t.kind(body) == K::MODULE_DECLARATION {
@@ -276,8 +275,7 @@ fn add_file_types(cx: &mut Cx, file: u32) -> Found<()> {
         .files
         .iter()
         .find(|(name, _)| name == cx.path(file))
-        .map(|(_, info)| info.path.clone())
-        .unwrap_or_default();
+        .map_or_default(|(_, info)| info.path.clone());
     let stem = path.rsplit('/').next().unwrap_or(&path);
     let name = match stem.rfind('.') {
         Some(dot) if dot > 0 => &stem[..dot],
@@ -307,7 +305,7 @@ fn add_file_types(cx: &mut Cx, file: u32) -> Found<()> {
             continue;
         };
         let name = name_of(t, statement)
-            .and_then(|name| t.text(name).map(|text| text.into_owned()))
+            .and_then(|name| t.text(name).map(Cow::into_owned))
             .unwrap_or_else(|| "default".to_string());
         let is_exported = scope.is_exported(t, &exported, file, statement);
         let node = At { file, node: statement };
@@ -518,18 +516,18 @@ fn assigned_values(t: T, class: u32) -> HashMap<String, Vec<u32>> {
 fn assigned_names(t: T) -> HashSet<String> {
     let mut names = HashSet::new();
     for node in descendants(t, ROOT) {
-        if t.kind(node) == K::BINARY_EXPRESSION && is_assignment_operator(operator_token(t, node)) {
-            if let Some(left) = t.child(node, "left").filter(|left| t.kind(*left) == K::IDENTIFIER) {
-                names.insert(own_text(t, left));
-            }
+        if t.kind(node) == K::BINARY_EXPRESSION
+            && is_assignment_operator(operator_token(t, node))
+            && let Some(left) = t.child(node, "left").filter(|left| t.kind(*left) == K::IDENTIFIER)
+        {
+            names.insert(own_text(t, left));
         }
-        if is_step(t, node) {
-            if let Some(operand) = t
+        if is_step(t, node)
+            && let Some(operand) = t
                 .child(node, "operand")
                 .filter(|operand| t.kind(*operand) == K::IDENTIFIER)
-            {
-                names.insert(own_text(t, operand));
-            }
+        {
+            names.insert(own_text(t, operand));
         }
     }
     names
@@ -584,10 +582,7 @@ fn module_fields(t: T, file: u32, exported: &HashSet<At>) -> Vec<Value> {
             if is_function_value(t, initializer) {
                 continue;
             }
-            for name in name_of(t, declaration)
-                .map(|name| binding_names(t, name))
-                .unwrap_or_default()
-            {
+            for name in name_of(t, declaration).map_or_default(|name| binding_names(t, name)) {
                 let name = own_text(t, name);
                 let mutable = is_mutable_value(t, initializer) && (constant || !assigned.contains(&name));
                 fields.push(field(

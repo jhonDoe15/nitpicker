@@ -57,8 +57,7 @@ impl<'a> Source<'a> {
             "cast_expression" => Expr::Node(
                 format!("cast {}", self.field(node, "type")),
                 node.child_by_field_name("value")
-                    .map(|value| vec![next(value)])
-                    .unwrap_or_default(),
+                    .map_or_default(|value| vec![next(value)]),
             ),
             "method_invocation" => {
                 let mut found = vec![self.receiver(node, depth + 1)];
@@ -110,8 +109,7 @@ impl<'a> Source<'a> {
         }
         let parameters = node
             .child_by_field_name("parameters")
-            .map(code_children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .map(|parameter| self.field(parameter, "name").to_string())
             .collect();
@@ -123,9 +121,7 @@ impl<'a> Source<'a> {
     }
 
     fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
-        call.child_by_field_name("arguments")
-            .map(code_children)
-            .unwrap_or_default()
+        call.child_by_field_name("arguments").map_or_default(code_children)
     }
 }
 

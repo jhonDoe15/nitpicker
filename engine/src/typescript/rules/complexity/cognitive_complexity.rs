@@ -87,7 +87,7 @@ fn arrow_at(text: &str, from: usize) -> Option<usize> {
             (b'/', b'/') => {
                 at = text[at..]
                     .find(['\n', '\r', '\u{2028}', '\u{2029}'])
-                    .map_or(bytes.len(), |end| at + end)
+                    .map_or(bytes.len(), |end| at + end);
             }
             (b'/', b'*') => at = text[at + 2..].find("*/").map_or(bytes.len(), |end| at + end + 4),
             _ => at += 1,

@@ -50,13 +50,12 @@ pub fn exit_of(node: Option<Node>) -> Option<&'static str> {
 
 fn declared_names(node: Node) -> Vec<String> {
     match node.kind() {
-        "VariableDeclarator" => node.node("id").map(pattern_names).unwrap_or_default(),
+        "VariableDeclarator" => node.node("id").map_or_default(pattern_names),
         "FunctionDeclaration" | "ClassDeclaration" => node
             .node("id")
             .and_then(|id| id.name())
-            .map(|name| vec![name.into_owned()])
-            .unwrap_or_default(),
-        "CatchClause" => node.node("param").map(pattern_names).unwrap_or_default(),
+            .map_or_default(|name| vec![name.into_owned()]),
+        "CatchClause" => node.node("param").map_or_default(pattern_names),
         _ => Vec::new(),
     }
 }

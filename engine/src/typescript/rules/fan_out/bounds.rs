@@ -125,7 +125,7 @@ impl<'s, 'a, 'v> Bounds<'s, 'a, 'v> {
 
     /// `wrapsInFunction`: a call inside a callback of a limiter call between it and `root`.
     pub fn wraps_in_function(&self, call: &Invocation<'v>, root: Node<'v>) -> bool {
-        let path: Vec<Node<'v>> = call.parent().map(path_up).unwrap_or_default();
+        let path: Vec<Node<'v>> = call.parent().map_or_default(path_up);
         let inside = match path.iter().position(|node| *node == root) {
             Some(index) => &path[..index],
             None => &path[..],

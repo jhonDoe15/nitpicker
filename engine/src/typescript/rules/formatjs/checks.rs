@@ -9,6 +9,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::strings::is_space;
 use crate::typescript::unicode::Property;
 use serde_json::Value as Json;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const INVALID_ICU: &str = "formatjs/no-invalid-icu";
@@ -161,7 +162,7 @@ fn trees(run: &mut Run, rule: &'static str, options: &[Json], site: &Site, messa
         match rule.trim_start_matches("formatjs/") {
             "no-complex-selectors" => complex(run, rule, options, node, elements),
             "no-multiple-plurals" if plurals(elements) > 1 => {
-                run.report(rule, site.node, "Multiple plural rules in the same message")
+                run.report(rule, site.node, "Multiple plural rules in the same message");
             }
             "no-offset" if has_offset(elements) => run.report(rule, node, "offset is not allowed"),
             "no-useless-message" => useless(run, rule, node, elements),
@@ -171,7 +172,7 @@ fn trees(run: &mut Run, rule: &'static str, options: &[Json], site: &Site, messa
                 "Use `one {# item}` instead of `one {1 item}` in ICU messages.",
             ),
             "no-multiple-whitespaces" if !spaced_singly(elements) => {
-                run.report(rule, node, "Multiple consecutive whitespaces are not allowed")
+                run.report(rule, node, "Multiple consecutive whitespaces are not allowed");
             }
             "prefer-full-sentence" => full_sentence(run, rule, node, elements),
             "prefer-pound-in-plural" if repeats_count(elements) => run.report(
@@ -428,22 +429,13 @@ pub fn text_of(run: &Run, node: Node) -> String {
             .nodes("quasis")
             .into_iter()
             .map(|quasi| match quasi.get("value") {
-                Value::Node(at) => quasi
-                    .view
-                    .at(at)
-                    .text("cooked")
-                    .map(|text| text.into_owned())
-                    .unwrap_or_default(),
+                Value::Node(at) => quasi.view.at(at).text("cooked").map_or_default(Cow::into_owned),
                 _ => String::new(),
             });
         return cooked.collect();
     }
     match target.get("value") {
-        value @ Value::Text(..) => target
-            .view
-            .text(value)
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        value @ Value::Text(..) => target.view.text(value).map_or_default(Cow::into_owned),
         _ => run.source(target).to_string(),
     }
 }

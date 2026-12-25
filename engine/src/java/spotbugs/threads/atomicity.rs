@@ -99,15 +99,14 @@ fn apply_slot_zero(context: &Context, is_static: bool, step: Node, held: &mut BT
             }
         }
         "update_expression" => {
-            if let Some(operand) = step.named_child(0).map(unwrap) {
-                if operand.kind() == "identifier"
-                    && matches!(
-                        context.resolver.binding(operand, context.text(operand)),
-                        Some(Binding::Local(_))
-                    )
-                {
-                    held.remove(context.text(operand));
-                }
+            if let Some(operand) = step.named_child(0).map(unwrap)
+                && operand.kind() == "identifier"
+                && matches!(
+                    context.resolver.binding(operand, context.text(operand)),
+                    Some(Binding::Local(_))
+                )
+            {
+                held.remove(context.text(operand));
             }
         }
         "catch_formal_parameter" => {
@@ -136,10 +135,10 @@ fn holds_slot_zero(context: &Context, method: Node, local: Node) -> bool {
     if is_static {
         let first = method.child_by_field_name("parameters").and_then(|parameters| {
             let mut cursor = parameters.walk();
-            let found = parameters
+
+            parameters
                 .named_children(&mut cursor)
-                .find(|part| part.kind().ends_with("parameter"));
-            found
+                .find(|part| part.kind().ends_with("parameter"))
         });
         if let Some(name) = first.and_then(|first| first.child_by_field_name("name")) {
             start.insert(context.text(name).to_string());
@@ -329,8 +328,7 @@ pub fn report<'a>(
             method
                 .declaration
                 .child_by_field_name("body")
-                .map(|body| order::operations(context, body))
-                .unwrap_or_default()
+                .map_or_default(|body| order::operations(context, body))
         });
         let Some(kind) = shared(context, &write.key) else {
             continue;

@@ -78,10 +78,7 @@ fn alias_of(used: Node) -> Option<String> {
 fn loop_settles(node: Node, iterated: impl Fn(Option<Node>) -> bool) -> bool {
     if node.is("ForOfStatement") {
         return iterated(node.node("right"))
-            && calls_any(
-                node.node("body"),
-                &node.node("left").map(pattern_names).unwrap_or_default(),
-            );
+            && calls_any(node.node("body"), &node.node("left").map_or_default(pattern_names));
     }
     let callee = node.is("CallExpression").then(|| node.node("callee")).flatten();
     property_named(callee, &ITERATING)

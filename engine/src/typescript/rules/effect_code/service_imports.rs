@@ -24,7 +24,7 @@ fn message(name: &str, capability: &str, source: &str) -> String {
 
 /// `path.resolve(path.dirname(importer), specifier)`, made lexically normal as Node does.
 fn resolved(importer: &str, specifier: &str) -> String {
-    let directory = Path::new(importer).parent().map(Path::to_path_buf).unwrap_or_default();
+    let directory = Path::new(importer).parent().map_or_default(Path::to_path_buf);
     let joined = std::path::absolute(directory.join(specifier)).unwrap_or_else(|_| directory.join(specifier));
     let mut normal = PathBuf::new();
     for part in joined.components() {

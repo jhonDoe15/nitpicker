@@ -87,8 +87,7 @@ impl Files {
             };
             let name = path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|name| name.to_string_lossy().into_owned());
             let near = path
                 .parent()
                 .is_some_and(|folder| folder == resources || folder == resources.join("config"));

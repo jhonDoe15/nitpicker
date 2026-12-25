@@ -45,7 +45,7 @@ pub fn unchained(node: Node) -> Node {
 }
 
 /// `nameOf(member.property)` for a member that is not computed.
-pub fn plain_member<'v>(node: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn plain_member(node: Node<'_>) -> Option<(Node<'_>, String)> {
     let property = node
         .node("property")
         .filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
@@ -64,7 +64,7 @@ pub fn split_call_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Spli
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten();
     let separator = string_value(first.and_then(|first| resolve_constant(scopes, Some(first))))?;
-    (arguments.len() <= 2).then(|| SplitCall {
+    (arguments.len() <= 2).then_some(SplitCall {
         call,
         receiver,
         separator,

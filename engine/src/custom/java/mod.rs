@@ -216,10 +216,10 @@ fn roots_of(root: Option<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
         std::env::current_dir().map_or(root.clone(), |here| here.join(&root))
     };
     let mut roots = vec![absolute.clone()];
-    if let Ok(real) = std::fs::canonicalize(&absolute) {
-        if real != absolute {
-            roots.push(real);
-        }
+    if let Ok(real) = std::fs::canonicalize(&absolute)
+        && real != absolute
+    {
+        roots.push(real);
     }
     roots
 }

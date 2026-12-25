@@ -1,6 +1,7 @@
 //! Questions about one tree that need no types.
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
+use std::borrow::Cow;
 
 pub type T<'a> = &'a NodeTable;
 
@@ -219,7 +220,7 @@ pub fn member_name(t: T, node: u32) -> Option<String> {
     if t.kind(name) == K::COMPUTED_PROPERTY_NAME {
         return Some(format!(
             "[{}]",
-            expression(t, name).map(|inner| text(t, inner)).unwrap_or_default()
+            expression(t, name).map_or_default(|inner| text(t, inner))
         ));
     }
     Some(text(t, name))
@@ -230,7 +231,7 @@ pub fn is_string_literal_like(kind: u32) -> bool {
 }
 
 pub fn own_text(t: T, node: u32) -> String {
-    t.text(node).map(|text| text.into_owned()).unwrap_or_default()
+    t.text(node).map_or_default(Cow::into_owned)
 }
 
 pub fn static_name(t: T, node: u32) -> Option<String> {

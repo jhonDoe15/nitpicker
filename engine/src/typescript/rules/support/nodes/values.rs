@@ -1,5 +1,6 @@
 //! The values that literals and templates hold.
 use super::super::view::{Node, Value};
+use std::borrow::Cow;
 
 /// Whether the literal has the number as its value, a `bigint` one included.
 pub fn is_number(node: Option<Node>, expected: f64) -> bool {
@@ -34,7 +35,7 @@ pub fn raw_text(quasi: Node) -> Option<String> {
 /// A text of the object that a field of the node holds.
 pub fn held_text(node: Node, field: &str, key: &str) -> Option<String> {
     match node.get(field) {
-        Value::Node(index) => node.view.at(index).text(key).map(|text| text.into_owned()),
+        Value::Node(index) => node.view.at(index).text(key).map(Cow::into_owned),
         _ => None,
     }
 }

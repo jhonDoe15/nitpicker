@@ -6,6 +6,7 @@ use crate::typescript::rules::persistence::orm_bindings::{
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::{definitions, library_binding};
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const DRIZZLE: &[&str] = &["drizzle-orm"];
@@ -44,8 +45,7 @@ impl Namer {
         }
         let properties = parameter
             .filter(|parameter| parameter.is("ObjectPattern"))
-            .map(|pattern| pattern.nodes("properties"))
-            .unwrap_or_default();
+            .map_or_default(|pattern| pattern.nodes("properties"));
         let mut locals = HashMap::new();
         for property in properties.into_iter().filter(|property| property.is("Property")) {
             if let Some(local) = property
@@ -164,7 +164,7 @@ impl<'s> Tables<'_, '_, 's> {
         }
         let binding = library_binding(self.scopes, base, DRIZZLE)?;
         match member {
-            None => binding.name.or_else(|| base.name().map(|name| name.into_owned())),
+            None => binding.name.or_else(|| base.name().map(Cow::into_owned)),
             Some(member) => {
                 if binding.name.is_none() {
                     static_key_name(member)
@@ -268,8 +268,7 @@ impl<'s> Tables<'_, '_, 's> {
         let body = returned(callback);
         let mut entries: Vec<Option<Node>> = body
             .filter(|body| body.is("ArrayExpression"))
-            .map(|body| body.list("elements"))
-            .unwrap_or_default();
+            .map_or_default(|body| body.list("elements"));
         if let Some(object) = body.filter(|body| body.is("ObjectExpression")) {
             entries.extend(
                 properties_of(self.scopes, Some(object))

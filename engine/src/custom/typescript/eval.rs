@@ -48,8 +48,7 @@ impl<'r> Eval<'r, '_> {
             let taken = env
                 .iter()
                 .find(|(seen, _)| seen == name)
-                .map(|(_, nodes)| nodes.clone())
-                .unwrap_or_default();
+                .map_or_default(|(_, nodes)| nodes.clone());
             if !taken
                 .iter()
                 .all(|index| self.matches(constraint, node.view.at(*index), &mut env.clone()))
@@ -81,14 +80,13 @@ impl<'r> Eval<'r, '_> {
         let named = crate::custom::matcher::metavariables::pattern();
         named
             .replace_all(&self.rule.message, |found: &regex::Captures| {
-                let text = match given.iter().find(|(name, _)| *name == found[1]) {
-                    Some((_, text)) => text.clone(),
-                    None => {
-                        let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else {
-                            return found[0].to_string();
-                        };
-                        self.taken(view, nodes)
-                    }
+                let text = if let Some((_, text)) = given.iter().find(|(name, _)| *name == found[1]) {
+                    text.clone()
+                } else {
+                    let Some((_, nodes)) = env.iter().find(|(name, _)| *name == &found[1]) else {
+                        return found[0].to_string();
+                    };
+                    self.taken(view, nodes)
                 };
                 let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if line.chars().count() > LONGEST {

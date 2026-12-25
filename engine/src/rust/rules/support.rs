@@ -162,8 +162,7 @@ pub fn receiver(view: &View, call: u32) -> Option<u32> {
 /// The argument expressions of a call.
 pub fn arguments(view: &View, call: u32) -> Vec<u32> {
     view.field(call, "arguments")
-        .map(|list| view.children(list).to_vec())
-        .unwrap_or_default()
+        .map_or_default(|list| view.children(list).to_vec())
 }
 
 /// Whether a node reads a name: an identifier with that text anywhere in it, macro arguments included.

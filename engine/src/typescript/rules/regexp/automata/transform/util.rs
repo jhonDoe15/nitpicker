@@ -105,7 +105,7 @@ fn try_inline_concat(elements: &mut Vec<Element>, behind: bool) -> bool {
     };
     try_inline_assertions(&mut alternatives, behind);
     let inlined = if alternatives.len() == 1 {
-        alternatives.pop().map(|concat| concat.elements).unwrap_or_default()
+        alternatives.pop().map_or_default(|concat| concat.elements)
     } else {
         vec![Element::Alternation { alternatives, source }]
     };

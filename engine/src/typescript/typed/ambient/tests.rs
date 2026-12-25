@@ -14,7 +14,7 @@ fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn graph(root: &Path, files: &[&str], mapped: &[&str]) -> Graph {
     let named = files.iter().map(|file| slashed(&root.join(file))).collect();
-    Graph::of(named, &mapped.iter().map(|name| name.to_string()).collect::<Vec<_>>())
+    Graph::of(named, &mapped.iter().map(ToString::to_string).collect::<Vec<_>>())
 }
 
 fn needs<'g>(graph: &'g Graph, file: &str) -> Option<&'g Vec<Need>> {
@@ -26,12 +26,12 @@ fn needs<'g>(graph: &'g Graph, file: &str) -> Option<&'g Vec<Need>> {
 }
 
 fn package(names: &[&str]) -> Vec<Need> {
-    vec![Need::Package(names.iter().map(|name| name.to_string()).collect())]
+    vec![Need::Package(names.iter().map(ToString::to_string).collect())]
 }
 
 fn loaded(files: &[&str]) -> Loaded {
     Loaded::of(
-        &files.iter().map(|file| file.to_string()).collect::<Vec<_>>(),
+        &files.iter().map(ToString::to_string).collect::<Vec<_>>(),
         &mut Homes::default(),
     )
 }
@@ -448,7 +448,7 @@ fn a_file_that_an_earlier_one_loads_again_is_named_before_it() {
 fn an_order_is_kept_with_files_left_out_and_others_behind() {
     let files: Vec<String> = ["/a", "/b", "/c"].map(String::from).to_vec();
     let order = graph::order::Order::of(&files, &[&[], &[], &[]]);
-    let kept = |program: &[&str]| order.is_kept(program.iter().map(|file| file.to_string()).collect::<Vec<_>>().iter());
+    let kept = |program: &[&str]| order.is_kept(program.iter().map(ToString::to_string).collect::<Vec<_>>().iter());
     assert!(kept(&["/a", "/c", "/own"]) && kept(&["/own"]) && kept(&[]));
     assert!(!kept(&["/c", "/a"]) && !kept(&["/own", "/a"]) && !kept(&["/a", "/own", "/b"]));
 }
@@ -456,7 +456,7 @@ fn an_order_is_kept_with_files_left_out_and_others_behind() {
 #[test]
 fn only_a_config_that_names_the_ambient_files_and_no_other_is_narrowed() {
     let ambient = |files: &[&str]| Ambient {
-        files: files.iter().map(|file| file.to_string()).collect(),
+        files: files.iter().map(ToString::to_string).collect(),
         ..Ambient::default()
     };
     let names = |listed: Value, files: &[&str]| match json!({ "files": listed }) {

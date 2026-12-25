@@ -86,9 +86,9 @@ fn body_code<'a>(
     let mut code = Code::new(context, is_static);
     if let Some(body) = body {
         if locked {
-            code.guarded(None, Some(body))
+            code.guarded(None, Some(body));
         } else {
-            code.statement(body)
+            code.statement(body);
         }
         if returns && ends::completes(context, body) {
             code.push(Op::Return);
@@ -102,7 +102,7 @@ fn body_code<'a>(
 fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor: Option<Node<'a>>) -> Vec<Op<'a>> {
     let mut code = Code::new(context, false);
     let body = constructor.and_then(|constructor| constructor.child_by_field_name("body"));
-    let statements: Vec<Node> = body.map(named_children).unwrap_or_default();
+    let statements: Vec<Node> = body.map_or_default(named_children);
     let explicit = statements
         .first()
         .copied()

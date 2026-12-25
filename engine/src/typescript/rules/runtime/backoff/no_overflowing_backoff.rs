@@ -6,6 +6,7 @@ use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::value_checks::bounds::guard::math_method_of;
 use crate::wording::contains_folded;
+use std::borrow::Cow;
 
 const RULE: &str = "no-overflowing-backoff";
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
@@ -89,12 +90,12 @@ fn core_of(node: Node) -> Node {
 
 fn name_of(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     let property = node
         .node("property")
         .filter(|property| node.is("MemberExpression") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 /// `enclosingUnit`: the function a node is in, or the top level statement.

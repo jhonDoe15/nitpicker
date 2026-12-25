@@ -184,10 +184,9 @@ pub fn collect(view: &View) -> Facts<'_> {
                 if node
                     .node("property")
                     .is_some_and(|property| is_identifier(property, Some("current")))
+                    && let Some(function) = enclosing_function(node)
                 {
-                    if let Some(function) = enclosing_function(node) {
-                        facts.accesses.push(access(node, function));
-                    }
+                    facts.accesses.push(access(node, function));
                 }
             }
             "VariableDeclarator" => {

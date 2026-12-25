@@ -125,10 +125,11 @@ pub fn junit4_test_not_run(context: &Context, class: Node) {
     };
     let mut suspicious: Vec<(Node, (String, Vec<String>))> = Vec::new();
     for member in class_members(class) {
-        if possible_test_method(context, member) && !context.suppressed("JUnit4TestNotRun", member) {
-            if let Some(key) = signature(context, member) {
-                suspicious.push((member, key));
-            }
+        if possible_test_method(context, member)
+            && !context.suppressed("JUnit4TestNotRun", member)
+            && let Some(key) = signature(context, member)
+        {
+            suspicious.push((member, key));
         }
     }
     if suspicious.is_empty() {

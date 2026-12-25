@@ -27,7 +27,7 @@ struct ShapeStep<'v> {
 }
 
 /// An object literal's entries, as the compiler sees them: a destructuring target is an object literal too.
-pub fn object_entries<'v>(literal: Node<'v>) -> Option<Vec<Node<'v>>> {
+pub fn object_entries(literal: Node<'_>) -> Option<Vec<Node<'_>>> {
     let object = literal.is("ObjectExpression")
         || (literal.is("ObjectPattern") && super::super::order::is_assignment_pattern(literal));
     object.then(|| literal.nodes("properties"))
@@ -91,12 +91,7 @@ fn key_names(tree: &Tree, expression: Option<T>) -> Option<Vec<Option<String>>> 
         return Some(fields.into_iter().map(|field| Some(field.name)).collect());
     }
     let array = argument?.bare().filter(|array| array.is("ArrayExpression"))?;
-    Some(
-        tree.fields(array, "elements")
-            .into_iter()
-            .map(|element| name_of(element))
-            .collect(),
-    )
+    Some(tree.fields(array, "elements").into_iter().map(name_of).collect())
 }
 
 fn applied<'v>(tree: &Tree<'v>, fields: Vec<Field<'v>>, operation: &Operation<'v>) -> Option<Vec<Field<'v>>> {
@@ -173,12 +168,11 @@ fn shape_root<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<(Option<
         if let Some(operation) = step.operation {
             operations.push(operation);
         }
-        match step.next {
-            Some(next) => pending.push(Some(next)),
-            None => {
-                operations.reverse();
-                return step.shape.map(|shape| (Some(shape), operations));
-            }
+        if let Some(next) = step.next {
+            pending.push(Some(next))
+        } else {
+            operations.reverse();
+            return step.shape.map(|shape| (Some(shape), operations));
         }
     }
     None
@@ -211,7 +205,7 @@ pub fn shape_fields<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<Ve
         Some((shape, _)) => literal_fields(tree, resolved_expression(tree, *shape)),
         None => None,
     };
-    for operation in root.map(|(_, operations)| operations).unwrap_or_default() {
+    for operation in root.map_or_default(|(_, operations)| operations) {
         fields = applied(tree, fields?, &operation);
     }
     fields

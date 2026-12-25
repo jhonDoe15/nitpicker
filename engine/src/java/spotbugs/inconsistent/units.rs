@@ -50,7 +50,7 @@ pub fn unit_of(node: Node) -> (Unit, Vec<Node>) {
                     .child_by_field_name("body")
                     .is_some_and(|body| body.id() == inside.id()) =>
             {
-                monitors.push(holder)
+                monitors.push(holder);
             }
             "lambda_expression" => {
                 return (
@@ -202,7 +202,7 @@ fn table(context: &Context, class: &str, declaration: Node) -> Table {
             .into_iter()
             .find(|part| part.kind().ends_with("body"))
     });
-    let members = body.map(super::super::place::members).unwrap_or_default();
+    let members = body.map_or_default(super::super::place::members);
     let interface = declaration.kind() == "interface_declaration";
     let constructors = members
         .iter()
@@ -218,12 +218,12 @@ fn table(context: &Context, class: &str, declaration: Node) -> Table {
     for member in &members {
         match member.kind() {
             "method_declaration" => {
-                methods.push(signature(context, *member).map(|(name, described)| (member.id(), name, described)))
+                methods.push(signature(context, *member).map(|(name, described)| (member.id(), name, described)));
             }
             "constructor_declaration" | "compact_constructor_declaration" => methods.push(None),
             "static_initializer" => initializer = true,
             "field_declaration" if has_modifier(*member, "static") => {
-                initializer |= static_value(context, class, *member)
+                initializer |= static_value(context, class, *member);
             }
             _ => {}
         }
@@ -263,8 +263,7 @@ fn static_value(context: &Context, class: &str, declaration: Node) -> bool {
         .any(|declarator| {
             let name = declarator
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             !index
                 .field(class, name)
                 .is_some_and(|(_, field)| field.flags & flag::FINAL != 0 && field.strict && field.folded.is_some())
@@ -274,11 +273,7 @@ fn static_value(context: &Context, class: &str, declaration: Node) -> bool {
 fn signature(context: &Context, method: Node) -> Option<(String, String)> {
     let name = context.text(method.child_by_field_name("name")?).to_string();
     let mut described = String::from("(");
-    for parameter in method
-        .child_by_field_name("parameters")
-        .map(children)
-        .unwrap_or_default()
-    {
+    for parameter in method.child_by_field_name("parameters").map_or_default(children) {
         if !parameter.kind().ends_with("parameter") || parameter.kind() == "receiver_parameter" {
             continue;
         }

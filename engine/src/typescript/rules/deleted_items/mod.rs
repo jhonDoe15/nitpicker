@@ -68,14 +68,13 @@ fn findings(types: &mut Types, path: &str) -> Vec<(Iteration, String)> {
         types.put_store(Store(stored));
         found
     };
-    let iterations = match known {
-        Some(iterations) => iterations,
-        None => {
-            let Some(root) = root_of(types, path) else {
-                return Vec::new();
-            };
-            iterations_in(types, &root)
-        }
+    let iterations = if let Some(iterations) = known {
+        iterations
+    } else {
+        let Some(root) = root_of(types, path) else {
+            return Vec::new();
+        };
+        iterations_in(types, &root)
     };
     let mut found = Vec::new();
     for iteration in iterations.into_iter().filter(|iteration| !iteration.guarded) {

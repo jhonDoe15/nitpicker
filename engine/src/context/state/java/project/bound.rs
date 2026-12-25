@@ -69,10 +69,7 @@ fn mapper(file: &SourceFile, method: Node) -> bool {
 }
 
 fn entry_types<'t>(file: &SourceFile, method: Node<'t>) -> Vec<Node<'t>> {
-    let parameters = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let parameters = method.child_by_field_name("parameters").map_or_default(named_children);
     let whole = marked(file, method) || mapper(file, method);
     let taken = parameters
         .into_iter()

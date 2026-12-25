@@ -30,7 +30,7 @@ impl<'b> Values<'_, 'b> {
         };
         let inner = match (object, name) {
             (None | Some("Math" | "Number"), _) if WHOLE.contains(&name) => {
-                value = first.map(|first| self.of(first, depth + 1)).unwrap_or_default();
+                value = first.map_or_default(|first| self.of(first, depth + 1));
                 value.whole = true;
                 return value;
             }
@@ -49,7 +49,7 @@ impl<'b> Values<'_, 'b> {
         }
         if let Expression::NewExpression(made) = call.callee.without_parentheses() {
             let first = made.arguments.first().and_then(Argument::as_expression);
-            return first.map(|first| self.of(first, depth + 1)).unwrap_or_default();
+            return first.map_or_default(|first| self.of(first, depth + 1));
         }
         match names::kind(name) {
             Kind::Money => value.money = true,

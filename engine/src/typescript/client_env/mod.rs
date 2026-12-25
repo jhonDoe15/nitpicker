@@ -106,7 +106,7 @@ pub fn run(args: &[String]) {
     let mut folders: HashMap<PathBuf, Option<Arc<App>>> = HashMap::new();
     let mut apps: BTreeMap<PathBuf, (Arc<App>, Vec<PathBuf>)> = BTreeMap::new();
     for file in names.iter().map(|name| project.join(name)) {
-        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        let folder = file.parent().map_or_default(Path::to_path_buf);
         let app = folders
             .entry(folder)
             .or_insert_with(|| App::of(&file, &project).map(Arc::new))

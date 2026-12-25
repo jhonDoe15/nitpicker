@@ -3,6 +3,7 @@
 use crate::typescript::rules::react::styling::objects::literal_text;
 use crate::typescript::rules::support::nodes::element_name;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const CSS_TAG_ROOTS: [&str; 4] = ["styled", "css", "keyframes", "createGlobalStyle"];
 const STYLE_CALL_ROOTS: [&str; 7] = [
@@ -84,7 +85,7 @@ fn chain_root_name(node: Node) -> Option<String> {
         current = match current.kind() {
             "MemberExpression" => current.node("object")?,
             "CallExpression" => current.node("callee")?,
-            "Identifier" => return current.name().map(|name| name.into_owned()),
+            "Identifier" => return current.name().map(Cow::into_owned),
             _ => return None,
         };
     }
@@ -114,7 +115,7 @@ fn camel_case(name: &str) -> String {
 fn property_key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     key.is("Literal").then(|| literal_text(key))
 }
@@ -184,10 +185,7 @@ fn is_style_object(source: &str, object: Node) -> bool {
 
 /// `nameOf` of an attribute's name: a plain JSX name.
 fn jsx_name(attribute: Node) -> Option<String> {
-    attribute
-        .node("name")
-        .and_then(|name| name.name())
-        .map(|name| name.into_owned())
+    attribute.node("name").and_then(|name| name.name()).map(Cow::into_owned)
 }
 
 /// `valueOwner`: the first ancestor that is not a pass-through wrapper, and the node just below it.

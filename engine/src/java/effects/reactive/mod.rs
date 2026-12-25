@@ -160,7 +160,7 @@ fn check(
         let Some(kind) = kind.filter(|kind| !(limited && *kind == REMOTE)) else {
             continue;
         };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
         let detail = format!("{}|{}", flow.name, path.join(">"));
         let extra = vec![
             ("kind", kind.into()),

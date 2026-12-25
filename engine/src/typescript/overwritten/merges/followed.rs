@@ -56,7 +56,7 @@ impl Followed {
     }
 }
 
-impl<'b> Sought<'_, 'b> {
+impl Sought<'_, '_> {
     /// An answer that a cycle cut short depends on where the reading started, so it is not remembered.
     pub fn variable(&self, symbol: SymbolId) -> Made {
         let followed = &self.followed;

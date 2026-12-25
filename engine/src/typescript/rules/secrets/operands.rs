@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::support::numbers::js_number;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static STATE_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:has|is)[A-Z_]").expect("pattern"));
@@ -43,7 +44,7 @@ fn literal_text(key: Node) -> Option<String> {
         });
     }
     if key.get("bigint") != Value::Null {
-        return key.text("bigint").map(|text| text.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
     match key.get("value") {
         Value::Text(..) => string_value(Some(key)),

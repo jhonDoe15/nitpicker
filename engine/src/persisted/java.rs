@@ -192,10 +192,7 @@ impl<'a> Source<'a> {
         if by_getter {
             return None;
         }
-        let components = declaration
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let components = declaration.child_by_field_name("parameters").map_or_default(children);
         Some(Entity {
             name: name.to_string(),
             extends: declaration.child_by_field_name("superclass").is_some(),
@@ -235,7 +232,7 @@ impl<'a> Source<'a> {
                         continue;
                     }
                     let body = declaration.child_by_field_name("body");
-                    let constants = body.map(children).unwrap_or_default();
+                    let constants = body.map_or_default(children);
                     file.enums.push(Enum {
                         constants: constants
                             .into_iter()

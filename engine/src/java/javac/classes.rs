@@ -179,8 +179,7 @@ impl ClassNamer<'_, '_> {
         if TYPE_DECLARATIONS.contains(&kind) {
             let simple = child
                 .child_by_field_name("name")
-                .map(|name| self.file.text_of(name))
-                .unwrap_or_default();
+                .map_or_default(|name| self.file.text_of(name));
             let name = if !MEMBER_HOLDERS.contains(&holder.kind()) {
                 self.local(enclosing, simple)
             } else if top && enclosing.is_empty() {

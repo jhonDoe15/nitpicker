@@ -50,10 +50,7 @@ fn all_filled(file: &File, statement: u32) -> Vec<u32> {
     if !LOOPS.contains(&view.kind(around)) {
         return filled(file, statement).into_iter().collect();
     }
-    let body = view
-        .field(around, "body")
-        .map(|body| view.children(body))
-        .unwrap_or_default();
+    let body = view.field(around, "body").map_or_default(|body| view.children(body));
     body.iter().flat_map(|one| all_filled(file, *one)).collect()
 }
 

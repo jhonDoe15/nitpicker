@@ -21,7 +21,7 @@ fn is_class(node: Node) -> bool {
             && parent(node).is_some_and(|up| matches!(up.tag(), "object_creation_expression" | "enum_constant"))
 }
 
-fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members(class: Node<'_>) -> Vec<Node<'_>> {
     let body = if class.kind() == "class_body" {
         Some(class)
     } else {
@@ -49,11 +49,7 @@ fn field_names(context: &Context, class: Node) -> Vec<String> {
         }
     };
     if class.kind() == "record_declaration" {
-        for parameter in class
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default()
-        {
+        for parameter in class.child_by_field_name("parameters").map_or_default(named_children) {
             if let Some(name) = parameter.child_by_field_name("name") {
                 add(context.text(name), false);
             }
@@ -73,7 +69,7 @@ fn field_names(context: &Context, class: Node) -> Vec<String> {
     names
 }
 
-fn parameter_names<'t>(list: Node<'t>) -> Vec<Node<'t>> {
+fn parameter_names(list: Node<'_>) -> Vec<Node<'_>> {
     named_children(list)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
@@ -89,7 +85,7 @@ fn parameter_names<'t>(list: Node<'t>) -> Vec<Node<'t>> {
 }
 
 /// Each parameter of a method, constructor or lambda in the class, with the node that holds it.
-fn parameters<'t>(class: Node<'t>) -> Vec<(Node<'t>, Node<'t>)> {
+fn parameters(class: Node<'_>) -> Vec<(Node<'_>, Node<'_>)> {
     let mut found = Vec::new();
     walk(class, |node| {
         if !matches!(
@@ -197,8 +193,7 @@ pub fn inconsistent_capitalization(context: &Context, node: Node) {
     };
     let simple = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     for (name, holder) in parameters(node) {
         let written = context.text(name);
         let lower = written.to_ascii_lowercase();

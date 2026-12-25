@@ -117,7 +117,7 @@ impl<F: Facts> Reach<'_, F> {
             "labeled_statement" => named_children(statement)
                 .into_iter()
                 .filter(|part| part.kind() != "identifier" && !is_comment(*part))
-                .last()
+                .next_back()
                 .is_none_or(|body| self.scan(body) || (self.facts.leaves_label() && self.breaks.contains(&body.id()))),
             "expression_statement" => !statement.named_child(0).is_some_and(|call| self.facts.exits(call)),
             "if_statement" => {
@@ -132,10 +132,10 @@ impl<F: Facts> Reach<'_, F> {
             "switch_expression" => self.switch(statement),
             "while_statement" => {
                 let value = self.condition(statement.child_by_field_name("condition"));
-                if value != Some(false) {
-                    if let Some(body) = statement.child_by_field_name("body") {
-                        self.scan(body);
-                    }
+                if value != Some(false)
+                    && let Some(body) = statement.child_by_field_name("body")
+                {
+                    self.scan(body);
                 }
                 value != Some(true) || self.breaks.contains(&statement.id())
             }
@@ -149,10 +149,10 @@ impl<F: Facts> Reach<'_, F> {
             "for_statement" => {
                 let condition = statement.child_by_field_name("condition");
                 let value = self.condition(condition);
-                if value != Some(false) {
-                    if let Some(body) = statement.child_by_field_name("body") {
-                        self.scan(body);
-                    }
+                if value != Some(false)
+                    && let Some(body) = statement.child_by_field_name("body")
+                {
+                    self.scan(body);
                 }
                 (condition.is_some() && value != Some(true)) || self.breaks.contains(&statement.id())
             }
@@ -174,14 +174,12 @@ impl<F: Facts> Reach<'_, F> {
                 if let Some(finally) = named_children(statement)
                     .into_iter()
                     .find(|part| part.kind() == "finally_clause")
-                {
-                    if named_children(finally)
+                    && named_children(finally)
                         .into_iter()
                         .find(|part| part.kind() == "block")
                         .is_some_and(|block| !self.scan(block))
-                    {
-                        completes = false;
-                    }
+                {
+                    completes = false;
                 }
                 completes
             }
@@ -196,10 +194,10 @@ impl<F: Facts> Reach<'_, F> {
         }
         if cases.iter().any(|case| is_rule(*case)) {
             for case in &cases {
-                if let Some(body) = rule_body(*case) {
-                    if self.rule(body) {
-                        return true;
-                    }
+                if let Some(body) = rule_body(*case)
+                    && self.rule(body)
+                {
+                    return true;
                 }
             }
             return self.breaks.contains(&switch.id());
@@ -231,7 +229,7 @@ pub fn rule_body(case: Node) -> Option<Node> {
     named_children(case)
         .into_iter()
         .filter(|part| part.kind() != "switch_label" && !is_comment(*part))
-        .last()
+        .next_back()
 }
 
 /// The statement a `break` or `continue` leaves, as javac resolves it: the body of a label, or the innermost loop
@@ -260,7 +258,7 @@ pub fn target<F: Facts>(facts: &F, jump: Node, is_continue: bool) -> Option<usiz
                     return named_children(node)
                         .into_iter()
                         .filter(|part| part.kind() != "identifier" && !is_comment(*part))
-                        .last()
+                        .next_back()
                         .map(|body| body.id());
                 }
             }

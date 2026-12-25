@@ -113,8 +113,7 @@ pub fn comparison_contract_violated(context: &Context, method: Node) {
     };
     let name = method
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "compare" | "compareTo") {
         return;
     }
@@ -158,7 +157,7 @@ pub fn comparison_contract_violated(context: &Context, method: Node) {
 
 fn single_conditional(context: &Context, method: Node, body: Node, at: usize) {
     let report = |node: Node, position: usize, fixes: &[Fix]| {
-        context.report_fixed("ComparisonContractViolated", node, position, COMPARISON, fixes)
+        context.report_fixed("ComparisonContractViolated", node, position, COMPARISON, fixes);
     };
     let statements: Vec<Node> = named_children(body)
         .into_iter()
@@ -202,8 +201,7 @@ fn single_conditional(context: &Context, method: Node, body: Node, at: usize) {
     };
     let operator = condition
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match operator {
         "<" | "<=" => {}
         ">" | ">=" => first_true = !first_true,
@@ -394,12 +392,12 @@ pub fn unnecessary_optional_get(context: &Context, call: Node) {
     }
     let mut fix = Fix::new();
     walk(*lambda, |part| {
-        if part.kind() == "method_invocation" && on_exact(context, part, &GETTERS) {
-            if let Some(inner) = part.child_by_field_name("object") {
-                if same_variable(context, receiver, inner) {
-                    fix = std::mem::take(&mut fix).and(part.start_byte(), part.end_byte(), name.clone());
-                }
-            }
+        if part.kind() == "method_invocation"
+            && on_exact(context, part, &GETTERS)
+            && let Some(inner) = part.child_by_field_name("object")
+            && same_variable(context, receiver, inner)
+        {
+            fix = std::mem::take(&mut fix).and(part.start_byte(), part.end_byte(), name.clone());
         }
     });
     if fix == Fix::new() {

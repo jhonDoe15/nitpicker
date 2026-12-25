@@ -5,6 +5,7 @@ use crate::typescript::rules::runtime::unique_names::time_values::is_tmpdir_call
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const MAX_DEPTH: usize = 8;
 const FUNCTIONS: [&str; 5] = [
@@ -95,7 +96,7 @@ fn call_parts(node: Node) -> Expansion {
 
 fn identifier_parts<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Expansion<'s> {
     let symbol = super::super::find_variable(scopes, node);
-    let defs = symbol.map(|symbol| scopes.defs(symbol)).unwrap_or_default();
+    let defs = symbol.map_or_default(|symbol| scopes.defs(symbol));
     let [definition] = defs.as_slice() else {
         return Expansion::Leaf(None);
     };
@@ -144,7 +145,7 @@ fn expansion_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Expansion<'s> {
         "Literal" => Expansion::Leaf(literal_parts(node)),
         "TemplateElement" => {
             let cooked = match node.get("value") {
-                Value::Node(at) => node.view.at(at).text("cooked").map(|cooked| cooked.into_owned()),
+                Value::Node(at) => node.view.at(at).text("cooked").map(Cow::into_owned),
                 _ => None,
             };
             Expansion::Leaf(Some(text_parts(&cooked.unwrap_or_default())))

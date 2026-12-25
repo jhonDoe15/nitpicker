@@ -2,6 +2,7 @@ use super::entries::Stored;
 use super::{Archived, Slot, anonymous};
 use crate::java::types::model::ClassInfo;
 use rustc_hash::FxHashMap;
+use std::sync::PoisonError;
 use std::sync::{Arc, Mutex};
 
 pub(super) type ByName = FxHashMap<Arc<str>, usize>;
@@ -55,7 +56,7 @@ pub(super) fn merged(listings: Vec<Arc<Archived>>) -> Arc<Archived> {
     if let [only] = listings.as_slice() {
         return only.clone();
     }
-    let mut kept = MERGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut kept = MERGED.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((parts, whole)) = kept.as_ref()
         && parts.len() == listings.len()
         && parts

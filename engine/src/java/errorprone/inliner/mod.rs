@@ -30,7 +30,7 @@ const CHECK: &str = "InlineMeInliner";
 fn commented(node: Node, start: usize, end: usize) -> bool {
     let mut found = false;
     walk(node, |part| {
-        found |= part.kind().ends_with("comment") && start <= part.start_byte() && part.end_byte() <= end
+        found |= part.kind().ends_with("comment") && start <= part.start_byte() && part.end_byte() <= end;
     });
     found
 }
@@ -158,7 +158,7 @@ fn use_of<'t>(context: &Context, node: Node<'t>) -> Result<Use<'t>, Unknown> {
                 None => {
                     found.receiver_text = context
                         .text(node.child_by_field_name("constructor").ok_or(Unknown)?)
-                        .to_string()
+                        .to_string();
                 }
             }
         }
@@ -194,14 +194,15 @@ fn inline_use(context: &Context, node: Node, method: &Method, inline: &Inline, m
         imports.set(imports.get() || imported);
         Ok(written)
     };
-    if inline.replacement == "this" && !found.receiver_text.is_empty() {
-        if let Parent::Statement(statement) = around {
-            let statement = statement.ok_or(Unknown)?;
-            if found.receiver.is_none_or(|receiver| !has_side_effect(source, receiver)) {
-                let fix = Fix::new().delete(statement.start_byte(), statement.end_byte());
-                context.report_fixed(CHECK, node, statement.start_byte(), message, &[fix]);
-                return Ok(());
-            }
+    if inline.replacement == "this"
+        && !found.receiver_text.is_empty()
+        && let Parent::Statement(statement) = around
+    {
+        let statement = statement.ok_or(Unknown)?;
+        if found.receiver.is_none_or(|receiver| !has_side_effect(source, receiver)) {
+            let fix = Fix::new().delete(statement.start_byte(), statement.end_byte());
+            context.report_fixed(CHECK, node, statement.start_byte(), message, &[fix]);
+            return Ok(());
         }
     }
     let names: Vec<String> = if method.names.len() == method.parameters.len() {

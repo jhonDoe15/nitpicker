@@ -11,6 +11,7 @@ pub(crate) mod unknown_field;
 use crate::typescript::rules::support::nodes::literal_text;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub use error_check::check as require_tree_sitter_error_check;
@@ -46,7 +47,7 @@ pub fn string_text(node: Node) -> Option<String> {
         return literal_text(Some(node));
     }
     match node.get("value") {
-        Value::Node(index) => node.view.at(index).text("cooked").map(|cooked| cooked.into_owned()),
+        Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
         _ => None,
     }
 }
@@ -59,8 +60,7 @@ pub fn grammar_packages_in_source(text: &str) -> Vec<String> {
     GRAMMAR_PACKAGE
         .captures(text)
         .and_then(|found| found.get(1))
-        .map(|found| vec![found.as_str().to_string()])
-        .unwrap_or_default()
+        .map_or_default(|found| vec![found.as_str().to_string()])
 }
 
 pub fn grammar_packages_in_wasm(text: &str) -> Vec<String> {

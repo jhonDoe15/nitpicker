@@ -5,6 +5,7 @@ use crate::typescript::rules::held_scopes::estree_calls::calls_within;
 use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use std::borrow::Cow;
 
 const ITEM_IO: [&str; 2] = ["database", "remote"];
 const WRAPPERS: [&str; 4] = [
@@ -31,7 +32,7 @@ fn member_name(node: Option<Node>) -> Option<String> {
     member
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_collected(node: Node) -> bool {

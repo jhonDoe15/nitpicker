@@ -99,10 +99,7 @@ pub fn named<'t>(context: &Context<'t>, usage: Node<'t>) -> Option<Named<'t>> {
                 }
             }
             "try_with_resources_statement" => {
-                let resources = scope
-                    .child_by_field_name("resources")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let resources = scope.child_by_field_name("resources").map_or_default(named_children);
                 if let Some(found) = resources.into_iter().find(|part| {
                     part.kind() == "resource"
                         && part.start_byte() <= usage.start_byte()

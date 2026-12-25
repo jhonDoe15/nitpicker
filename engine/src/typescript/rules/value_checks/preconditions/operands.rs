@@ -1,5 +1,6 @@
 //! The checked value of a condition, and the message of the error a precondition raises.
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 pub fn unwrapped(node: Node) -> Node {
     let mut node = node;
@@ -26,12 +27,12 @@ pub fn operand_names(node: Node) -> Vec<String> {
             names.push(inner.name().unwrap_or_default().into_owned());
         } else if inner.is("ThisExpression") {
             names.push("this".to_string());
-        } else if inner.is("MemberExpression") {
-            if let Some(property) = inner.node("property").filter(|property| property.is("Identifier")) {
-                names.push(property.name().unwrap_or_default().into_owned());
-                if let Some(object) = inner.node("object") {
-                    pending.push(unwrapped(object));
-                }
+        } else if inner.is("MemberExpression")
+            && let Some(property) = inner.node("property").filter(|property| property.is("Identifier"))
+        {
+            names.push(property.name().unwrap_or_default().into_owned());
+            if let Some(object) = inner.node("object") {
+                pending.push(unwrapped(object));
             }
         }
     }
@@ -73,7 +74,7 @@ pub fn message_of(node: Option<Node>) -> Option<String> {
     if node.is("Literal") {
         return node
             .text("value")
-            .map(|text| text.into_owned())
+            .map(Cow::into_owned)
             .filter(|_| matches!(node.get("value"), Value::Text(..)));
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
@@ -81,7 +82,7 @@ pub fn message_of(node: Option<Node>) -> Option<String> {
         let Value::Node(value) = quasi.get("value") else {
             return None;
         };
-        return node.view.at(value).text("cooked").map(|text| text.into_owned());
+        return node.view.at(value).text("cooked").map(Cow::into_owned);
     }
     None
 }

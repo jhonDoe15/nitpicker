@@ -210,8 +210,7 @@ impl Resolver<'_> {
                 let own = children(node)
                     .into_iter()
                     .find(|child| child.kind() == "type_parameters")
-                    .map(named_children)
-                    .unwrap_or_default();
+                    .map_or_default(named_children);
                 let names = own.iter().filter_map(|parameter| {
                     named_children(*parameter)
                         .into_iter()

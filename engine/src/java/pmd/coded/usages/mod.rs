@@ -48,7 +48,7 @@ impl Usages {
 
     /// The accesses of a variable in its file, in document order.
     pub fn of_variable(&self, variable: u32) -> &[u32] {
-        self.of.get(&variable).map(Vec::as_slice).unwrap_or_default()
+        self.of.get(&variable).map_or_default(Vec::as_slice)
     }
 
     /// The `VariableId` an access stands for, when it is declared in this file.
@@ -136,10 +136,10 @@ impl Walk<'_, '_, '_, '_> {
             "TryStatement" => {
                 let resources = ctx.kid(id, "ResourceList");
                 self.scoped(|walk| {
-                    for resource in resources.map(|list| ctx.kids(list).to_vec()).unwrap_or_default() {
+                    for resource in resources.map_or_default(|list| ctx.kids(list).to_vec()) {
                         match ctx.nth(resource, 0) {
                             Some(declaration) if ctx.is(declaration, "LocalVariableDeclaration") => {
-                                walk.declaration_statement(declaration)
+                                walk.declaration_statement(declaration);
                             }
                             Some(concise) => walk.node(concise),
                             None => {}
@@ -155,7 +155,7 @@ impl Walk<'_, '_, '_, '_> {
             "InfixExpression" => {
                 let operator = ctx.text(id, "Operator");
                 kids.first().into_iter().for_each(|left| self.node(*left));
-                let left = kids.first().map(|left| self.binders(*left)).unwrap_or_default();
+                let left = kids.first().map_or_default(|left| self.binders(*left));
                 let bound = match operator.as_str() {
                     "&&" => left.when_true,
                     "||" => left.when_false,
@@ -168,10 +168,7 @@ impl Walk<'_, '_, '_, '_> {
             }
             "ConditionalExpression" => {
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
-                let bindings = kids
-                    .first()
-                    .map(|condition| self.binders(*condition))
-                    .unwrap_or_default();
+                let bindings = kids.first().map_or_default(|condition| self.binders(*condition));
                 for (branch, bound) in kids.iter().skip(1).zip([bindings.when_true, bindings.when_false]) {
                     self.scoped(|walk| {
                         walk.declare_all(&bound);
@@ -193,7 +190,7 @@ impl Walk<'_, '_, '_, '_> {
             }
             "AnonymousClassDeclaration" if self.again.is_some() => {}
             "VariableAccess" if self.again.is_some_and(|declaration| !self.restamped(id, declaration)) => {
-                self.kids_of(id)
+                self.kids_of(id);
             }
             "VariableAccess" => {
                 let name = ctx.text(id, "Name");

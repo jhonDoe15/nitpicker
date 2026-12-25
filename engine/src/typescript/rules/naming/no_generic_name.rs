@@ -4,6 +4,7 @@ use super::generic_words::{is_generic_name, last_word};
 use super::project_parts;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-generic-name";
 const ROUTE: &str = "Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.";
@@ -71,7 +72,7 @@ fn superclass_names(node: Node) -> Vec<String> {
             }
         })
         .filter(|item| item.is("Identifier"))
-        .filter_map(|item| item.name().map(|name| name.into_owned()))
+        .filter_map(|item| item.name().map(Cow::into_owned))
         .collect()
 }
 

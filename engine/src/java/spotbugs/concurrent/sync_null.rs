@@ -38,7 +38,7 @@ fn static_field(context: &Context, expression: Node) -> Option<(String, String)>
 }
 
 /// The `F == null` or `F != null` an expression evaluates before anything else.
-fn leading<'a>(expression: Node<'a>) -> Option<Node<'a>> {
+fn leading(expression: Node<'_>) -> Option<Node<'_>> {
     let expression = unwrap(expression);
     match expression.kind() {
         "binary_expression" => {
@@ -59,7 +59,7 @@ fn leading<'a>(expression: Node<'a>) -> Option<Node<'a>> {
 }
 
 /// The statement that runs first in a block, and the expression it evaluates first.
-fn first<'a>(block: Node<'a>) -> Option<(Node<'a>, Node<'a>)> {
+fn first(block: Node<'_>) -> Option<(Node<'_>, Node<'_>)> {
     let statement = named_children(block)
         .into_iter()
         .find(|part| !part.kind().ends_with("comment"))?;

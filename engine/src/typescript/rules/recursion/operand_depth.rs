@@ -3,6 +3,7 @@
 use super::file_calls::{FileFunction, called_key, functions_of, is_callable};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-operand-depth-recursion";
 const OPERAND_PAIRS: [(&str, &str); 2] = [("left", "right"), ("lhs", "rhs")];
@@ -39,7 +40,7 @@ fn shadowed(call: Node, function: &FileFunction) -> Vec<String> {
             ancestor
                 .nodes("params")
                 .into_iter()
-                .filter_map(|param| param.name().map(|name| name.into_owned()))
+                .filter_map(|param| param.name().map(Cow::into_owned))
         })
         .collect()
 }

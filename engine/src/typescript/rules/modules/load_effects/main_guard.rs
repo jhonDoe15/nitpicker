@@ -27,8 +27,7 @@ fn is_global(scopes: &Scopes, node: Option<Node>, name: &str) -> bool {
     };
     let defs = scopes
         .variable_by_name(name, node.start())
-        .map(|symbol| scopes.defs(symbol))
-        .unwrap_or_default();
+        .map_or_default(|symbol| scopes.defs(symbol));
     if name == "process" {
         defs.iter().all(|def| imports_module(def, &["process", "node:process"]))
     } else {
@@ -81,8 +80,7 @@ fn is_imported_helper(scopes: &Scopes, node: Option<Node>, name: &str, sources: 
     let Some(root_name) = root.name() else { return false };
     let defs = scopes
         .variable_by_name(&root_name, root.start())
-        .map(|symbol| scopes.defs(symbol))
-        .unwrap_or_default();
+        .map_or_default(|symbol| scopes.defs(symbol));
     let [definition] = defs.as_slice() else { return false };
     if member {
         return imports_module(definition, sources);

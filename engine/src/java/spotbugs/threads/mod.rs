@@ -96,8 +96,7 @@ fn private_calls<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -
             let parameters = method
                 .declaration
                 .child_by_field_name("parameters")
-                .map(children)
-                .unwrap_or_default();
+                .map_or_default(children);
             let types = parameters
                 .into_iter()
                 .filter(|part| part.kind().ends_with("parameter"))

@@ -76,16 +76,12 @@ fn same_signature(lint: &Lint, origin: &str, class: &str, method: &Method, name:
     if method.parameters == parameters {
         return true;
     }
-    let own = lint
-        .index
-        .get(origin)
-        .map(|info| {
-            info.type_parameters
-                .iter()
-                .map(|(name, _)| Type::Variable(name.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let own = lint.index.get(origin).map_or_default(|info| {
+        info.type_parameters
+            .iter()
+            .map(|(name, _)| Type::Variable(name.clone()))
+            .collect()
+    });
     let map = lint.index.member_map(&Type::Class(origin.to_string(), own), class);
     method
         .generic_parameters
@@ -192,10 +188,10 @@ fn hiding(lint: &Lint, origin: &str, declaration: Node) {
             method.is_static && !method.is_private && method.name == name_text && method.parameters == parameters
         });
         if let Some(method) = hidden {
-            if let Some(removal) = status(method.flags, &method.detail.annotations) {
-                if lint.outermost(&class) != lint.outermost(origin) {
-                    report(lint, Lint::line(name), declaration, removal, &class, method);
-                }
+            if let Some(removal) = status(method.flags, &method.detail.annotations)
+                && lint.outermost(&class) != lint.outermost(origin)
+            {
+                report(lint, Lint::line(name), declaration, removal, &class, method);
             }
             return;
         }

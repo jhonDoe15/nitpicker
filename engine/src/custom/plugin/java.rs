@@ -26,7 +26,7 @@ fn shown(value: Value) -> String {
 }
 
 impl Tree for Pmd<'_, '_, '_> {
-    fn language(&self) -> &str {
+    fn language(&self) -> &'static str {
         "java"
     }
 

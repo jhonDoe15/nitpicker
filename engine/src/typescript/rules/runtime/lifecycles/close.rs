@@ -4,6 +4,7 @@ use super::scopes::{all_nodes, is_function};
 use crate::typescript::rules::lifecycles::close_scopes::container_of;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const CLOSE_NAMES: &[&str] = &[
     "close",
@@ -21,7 +22,7 @@ const CLOSE_NAMES: &[&str] = &[
 
 fn string_value(node: Node) -> Option<String> {
     match node.get("value") {
-        value @ Value::Text(..) if node.is("Literal") => node.view.text(value).map(|text| text.into_owned()),
+        value @ Value::Text(..) if node.is("Literal") => node.view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }

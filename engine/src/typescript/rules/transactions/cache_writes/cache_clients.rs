@@ -8,6 +8,7 @@ use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::ImportedBinding;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -98,12 +99,12 @@ fn is_local_owner(scopes: &Scopes, owner: Node) -> bool {
 fn origin_root(init: Node) -> Node {
     let inner = unwrapped(init);
     let value = if inner.is("AwaitExpression") {
-        inner.node("argument").map(unwrapped).unwrap_or(inner)
+        inner.node("argument").map_or(inner, unwrapped)
     } else {
         inner
     };
     if value.is("NewExpression") {
-        value.node("callee").map(unwrapped).unwrap_or(value)
+        value.node("callee").map_or(value, unwrapped)
     } else {
         root_node(value)
     }
@@ -150,10 +151,7 @@ fn owner_name(owner: Node) -> String {
     } else {
         Some(owner)
     };
-    named
-        .and_then(|named| named.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+    named.and_then(|named| named.name()).map_or_default(Cow::into_owned)
 }
 
 fn split_camel(name: &str) -> String {
@@ -202,8 +200,7 @@ pub fn cache_kind_of(clients: &Clients, call: Node) -> Option<CacheKind> {
     let method = callee
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     let owner = unwrapped(callee.node("object")?);
     if is_local_owner(clients.scopes, owner) {
         return (method == "set").then_some(CacheKind::Local);

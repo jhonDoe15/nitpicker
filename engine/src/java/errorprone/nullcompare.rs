@@ -33,7 +33,7 @@ enum Fixer<'t> {
     Extension(Node<'t>),
 }
 
-fn resolved<'t>(context: &Context, node: Node<'t>) -> Option<(Call, String)> {
+fn resolved(context: &Context, node: Node<'_>) -> Option<(Call, String)> {
     if node.kind() != "method_invocation" {
         return None;
     }
@@ -43,7 +43,11 @@ fn resolved<'t>(context: &Context, node: Node<'t>) -> Option<(Call, String)> {
 }
 
 fn parameters(call: &Call) -> Vec<String> {
-    call.method.parameters.iter().map(|kind| kind.name()).collect()
+    call.method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect()
 }
 
 fn is_proto_call(context: &Context, node: Node) -> bool {

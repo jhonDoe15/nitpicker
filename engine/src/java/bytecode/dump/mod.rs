@@ -11,6 +11,7 @@ use super::analysis::{self, Frame, Interpreter};
 use super::class::{ClassFile, Method, Options};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::fmt::Write;
 use std::io::Read;
 use std::path::Path;
@@ -29,12 +30,11 @@ fn frames<I: Interpreter>(
     mut interpreter: I,
     show: impl Fn(&I::Value) -> String,
 ) {
-    let found: Vec<Option<Frame<I::Value>>> = match analysis::analyze(owner, method, &mut interpreter) {
-        Ok(found) => found,
-        Err(_) => {
-            out.push_str(" unanalyzable\n");
-            return;
-        }
+    let found: Vec<Option<Frame<I::Value>>> = if let Ok(found) = analysis::analyze(owner, method, &mut interpreter) {
+        found
+    } else {
+        out.push_str(" unanalyzable\n");
+        return;
     };
     for (index, frame) in found.iter().enumerate() {
         let Some(frame) = frame else {
@@ -109,8 +109,7 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
     } else if input.ends_with(".class") {
         let name = path
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         found.push((
             name,
             std::fs::read(path).unwrap_or_else(|_| fail(&format!("cannot read {input}"))),
@@ -125,7 +124,7 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
             let Some(name) = entry
                 .name()
                 .ok()
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
                 .filter(|name| name.ends_with(".class"))
             else {
                 continue;

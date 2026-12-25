@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{defs, is_function_node};
 pub use crate::typescript::rules::support::nodes::chain_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const SUITE_NAMES: &[&str] = &["describe", "suite", "context"];
 const CASE_NAMES: &[&str] = &["it", "test", "specify", "xit", "fit", "xtest"];
@@ -70,7 +71,7 @@ fn root_identifier(callee: Node) -> Option<Node> {
 }
 
 fn name(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn member_names(callee: Node) -> Vec<Option<String>> {
@@ -83,7 +84,7 @@ fn member_names(callee: Node) -> Vec<Option<String>> {
             } else {
                 link.node("property")
                     .and_then(|property| property.name())
-                    .map(|name| name.into_owned())
+                    .map(Cow::into_owned)
             }
         })
         .collect();
@@ -96,7 +97,7 @@ fn shape(node: Node) -> Option<Shape> {
         return None;
     }
     let callee = node.node("callee")?;
-    let root = root_identifier(callee).map(name).unwrap_or_default();
+    let root = root_identifier(callee).map_or_default(name);
     let names = member_names(callee);
     let playwright_suite =
         CASE_NAMES.contains(&root.as_str()) && names.first().cloned().flatten().as_deref() == Some("describe");

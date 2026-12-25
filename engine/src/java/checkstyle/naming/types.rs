@@ -27,8 +27,7 @@ pub fn outer_type(file: &SourceFile, report: &mut Report) {
     };
     let name = checked
         .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default();
+        .map_or_default(|name| file.text_of(name));
     let stem = std::path::Path::new(&file.path)
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -60,8 +59,7 @@ pub fn record_accessors(file: &SourceFile, node: Node, report: &mut Report) {
     {
         let name = method
             .child_by_field_name("name")
-            .map(|name| file.text_of(name))
-            .unwrap_or_default();
+            .map_or_default(|name| file.text_of(name));
         let empty = method
             .child_by_field_name("parameters")
             .is_some_and(|list| list.named_child_count() == 0);

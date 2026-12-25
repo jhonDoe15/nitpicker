@@ -60,10 +60,7 @@ pub fn callee_declaration(types: &mut Types, node: &At) -> Option<At> {
     let mut symbol = types.unaliased(symbol);
     let declarations = nodes(
         types,
-        symbol
-            .as_ref()
-            .map(|symbol| symbol.declarations.as_slice())
-            .unwrap_or_default(),
+        symbol.as_ref().map_or_default(|symbol| symbol.declarations.as_slice()),
     );
     if let Some(shorthand) = declarations
         .iter()
@@ -74,10 +71,7 @@ pub fn callee_declaration(types: &mut Types, node: &At) -> Option<At> {
     }
     let declarations = nodes(
         types,
-        symbol
-            .as_ref()
-            .map(|symbol| symbol.declarations.as_slice())
-            .unwrap_or_default(),
+        symbol.as_ref().map_or_default(|symbol| symbol.declarations.as_slice()),
     );
     declarations
         .iter()

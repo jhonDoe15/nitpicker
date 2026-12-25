@@ -7,6 +7,7 @@ use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 const SIGNATURES: &[&str] = &[
     "TSFunctionType",
@@ -66,7 +67,7 @@ fn repeats_child(node: Node, child: Node) -> bool {
 
 fn function_name(function: Node) -> Option<String> {
     if let Some(id) = function.node("id") {
-        return id.name().map(|name| name.into_owned());
+        return id.name().map(Cow::into_owned);
     }
     let declarator = outer_of(function)
         .parent()
@@ -75,7 +76,7 @@ fn function_name(function: Node) -> Option<String> {
         .node("id")
         .filter(|id| id.is("Identifier"))
         .and_then(|id| id.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_recursive(function: Node) -> bool {
@@ -160,7 +161,7 @@ pub fn single_parameter(function: Option<Node>) -> Option<String> {
         .copied()
         .flatten()
         .filter(|parameter| parameter.is("Identifier"))?;
-    first.name().map(|name| name.into_owned())
+    first.name().map(Cow::into_owned)
 }
 
 /// `equalitySides`.

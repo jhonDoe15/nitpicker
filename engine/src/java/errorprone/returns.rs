@@ -159,8 +159,7 @@ fn call(context: &Context, node: Node) {
             .map_or(node.start_byte(), |word| word.start_byte());
         let created = node
             .child_by_field_name("type")
-            .map(|kind| context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| context.text(kind));
         let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
         let fixes = if anonymous {
             vec![Fix::new()]

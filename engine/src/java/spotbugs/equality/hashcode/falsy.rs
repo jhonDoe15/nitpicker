@@ -68,10 +68,13 @@ impl<'t> Walk<'_, '_, 't> {
                 .first()
                 .is_some_and(|value| self.falsy(*value))
                 .then_some(End::Returns),
-            "if_statement" => match self.fixed(field("condition"))? {
-                true => self.statement(field("consequence")?),
-                false => field("alternative").map_or(Some(End::Falls), |other| self.statement(other)),
-            },
+            "if_statement" => {
+                if self.fixed(field("condition"))? {
+                    self.statement(field("consequence")?)
+                } else {
+                    field("alternative").map_or(Some(End::Falls), |other| self.statement(other))
+                }
+            }
             "while_statement" => self
                 .fixed(field("condition"))
                 .filter(|value| *value)
@@ -104,7 +107,7 @@ impl<'t> Walk<'_, '_, 't> {
     }
 
     fn arms(node: Node<'t>) -> Vec<Node<'t>> {
-        node.child_by_field_name("body").map(listed).unwrap_or_default()
+        node.child_by_field_name("body").map_or_default(listed)
     }
 
     fn plain_labels(arm: Node) -> bool {

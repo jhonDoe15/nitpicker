@@ -196,7 +196,7 @@ fn placeholder(program: &Program, field: &Member) -> Option<String> {
     let mut text = written(declared.annotation(VALUE));
     let annotated = text.is_some();
     for at in 0..node.class.methods.len() {
-        let method = program.flow(&node, at);
+        let method = program.flow(node, at);
         if !method.analyzed() {
             continue;
         }
@@ -325,9 +325,7 @@ impl Messages {
         for listener in receiving {
             let owner = &listener.owner.class.name;
             let method = listener.method.map(|at| listener.owner.method(at));
-            let task = method
-                .map(|method| program::key(owner, &method.name, &method.desc))
-                .unwrap_or_default();
+            let task = method.map_or_default(|method| program::key(owner, &method.name, &method.desc));
             let start = Start {
                 waited,
                 ..Start::new("message", destination.clone(), task)

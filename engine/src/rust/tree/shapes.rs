@@ -108,7 +108,7 @@ impl<'s> Builder<'s> {
                 marks,
                 parts,
             } => {
-                let id = self.push(*kind, None, *span, parent);
+                let id = self.push(kind, None, *span, parent);
                 for part in parts {
                     self.emit(part, id);
                 }

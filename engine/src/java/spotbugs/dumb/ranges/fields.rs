@@ -34,8 +34,7 @@ pub fn lombok_sets(context: &Context, class: Node, member: Node) -> bool {
             named_children(modifiers).into_iter().any(|annotation| {
                 let name = annotation
                     .child_by_field_name("name")
-                    .map(|name| context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| context.text(name));
                 matches!(annotation.kind(), "marker_annotation" | "annotation")
                     && LOMBOK_WRITERS.contains(&name.rsplit('.').next().unwrap_or(name))
             })

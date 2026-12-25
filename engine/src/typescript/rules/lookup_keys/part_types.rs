@@ -96,9 +96,7 @@ pub fn part_kind(types: &mut Types, part: Node) -> Option<PartKind> {
 /// `receiverTypeName`: the name of the symbol of a node's non-nullable type.
 pub fn receiver_type_name(types: &mut Types, node: Node) -> Option<String> {
     let kind = non_nullable_at(types, node)?;
-    if kind.symbol.is_none() {
-        return None;
-    }
+    kind.symbol?;
     types.symbol(&kind).map(|symbol| symbol.name.clone())
 }
 

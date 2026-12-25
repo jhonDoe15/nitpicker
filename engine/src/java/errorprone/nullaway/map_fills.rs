@@ -63,7 +63,7 @@ fn map_field<'a>(context: &'a Context, node: Node) -> Option<(String, &'a Field)
 }
 
 fn declaration<'t>(context: &Context, root: Node<'t>, class: &str) -> Option<Node<'t>> {
-    declaration_named(root, &context.resolver.scope, &TYPES, class)
+    declaration_named(root, context.resolver.scope, &TYPES, class)
 }
 
 /// Every use of the field in the file asks the map for an entry, puts one in, or tests for one.
@@ -135,10 +135,7 @@ fn fills(context: &Context, statement: Node, key: &str, field: &Field) -> bool {
         .and_then(|step| named_children(*step).into_iter().next())
         .filter(|call| call.kind() == "method_invocation");
     let puts = put.is_some_and(|call| {
-        let arguments = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
         let on_field = call
             .child_by_field_name("object")
             .and_then(|object| map_field(context, object))
@@ -195,7 +192,7 @@ pub(super) fn filled_for_every_key(context: &Context, call: Node) -> bool {
         return false;
     };
     let index = context.resolver.index;
-    if !index.get(key).is_some_and(|info| info.flags & flag::ENUM != 0) {
+    if index.get(key).is_none_or(|info| info.flags & flag::ENUM == 0) {
         return false;
     }
     let given = named_children(arguments);
@@ -211,7 +208,7 @@ pub(super) fn filled_for_every_key(context: &Context, call: Node) -> bool {
     let Some(owner) = declaration(context, root, &class) else {
         return false;
     };
-    let body = owner.child_by_field_name("body").map(children).unwrap_or_default();
+    let body = owner.child_by_field_name("body").map_or_default(children);
     let constructors: Vec<Node> = body
         .into_iter()
         .filter(|member| member.kind() == "constructor_declaration")
@@ -233,7 +230,7 @@ fn exposed_by_lombok(context: &Context, class: Node, field: &Field) -> bool {
             .iter()
             .any(|name| name.starts_with("lombok."))
     };
-    let members = class.child_by_field_name("body").map(children).unwrap_or_default();
+    let members = class.child_by_field_name("body").map_or_default(children);
     let declares = |member: &Node| {
         let declarators = crate::java::helpers::declarators(*member);
         member.kind() == "field_declaration"
@@ -266,20 +263,20 @@ pub(super) fn helper_fills<'a>(context: &'a Context, call: Node, found: &Call) -
         return None;
     }
     let owner = declaration(context, context.file.tree.root_node(), &own)?;
-    let parameter_type = found.method.parameters.first().map(|kind| kind.name());
+    let parameter_type = found
+        .method
+        .parameters
+        .first()
+        .map(crate::java::types::model::Type::name);
     let helper = owner
         .child_by_field_name("body")
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .find(|member| {
             let named = member
                 .child_by_field_name("name")
                 .is_some_and(|name| context.text(name) == found.method.name);
-            let list = member
-                .child_by_field_name("parameters")
-                .map(named_children)
-                .unwrap_or_default();
+            let list = member.child_by_field_name("parameters").map_or_default(named_children);
             let typed = list
                 .first()
                 .and_then(|first| context.resolver.declared_type(*first, None))
@@ -287,10 +284,7 @@ pub(super) fn helper_fills<'a>(context: &'a Context, call: Node, found: &Call) -
             member.kind() == "method_declaration" && named && list.len() == 1 && typed == parameter_type
         });
     let helper = helper?;
-    let parameters = helper
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let parameters = helper.child_by_field_name("parameters").map_or_default(named_children);
     let parameter = parameters
         .first()
         .and_then(|parameter| parameter.child_by_field_name("name"))
@@ -310,10 +304,7 @@ pub(super) fn helper_fills<'a>(context: &'a Context, call: Node, found: &Call) -
         .into_iter()
         .next()
         .filter(|put| put.kind() == "method_invocation")?;
-    let arguments = put
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let arguments = put.child_by_field_name("arguments").map_or_default(named_children);
     let name = context.text(put.child_by_field_name("name")?);
     let key = arguments
         .first()

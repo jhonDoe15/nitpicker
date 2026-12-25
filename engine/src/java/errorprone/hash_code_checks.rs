@@ -43,10 +43,11 @@ impl Scan<'_, '_> {
     }
 
     fn handle_field(&mut self, node: Node) {
-        if let Some((declaring, field)) = field_of(self.context, node) {
-            if declaring.name == self.class && field.flags & flag::STATIC == 0 {
-                self.add(&field.name);
-            }
+        if let Some((declaring, field)) = field_of(self.context, node)
+            && declaring.name == self.class
+            && field.flags & flag::STATIC == 0
+        {
+            self.add(&field.name);
         }
     }
 
@@ -88,7 +89,7 @@ impl Scan<'_, '_> {
                     .child_by_field_name("object")
                     .is_some_and(|object| object.kind() == "this") =>
             {
-                self.handle_field(node)
+                self.handle_field(node);
             }
             "identifier" if names_variable(node) => self.handle_field(node),
             _ => {}

@@ -87,8 +87,7 @@ fn setting_value(rest: &str) -> String {
     };
     SETTING
         .find(&decoded[first..])
-        .map(|found| found.as_str().to_string())
-        .unwrap_or_default()
+        .map_or_default(|found| found.as_str().to_string())
 }
 
 /// `carriesTimeout`: the text sets `statement_timeout` or `query_timeout` to something other than zero.
@@ -210,6 +209,5 @@ pub fn references_of_declared<'s>(scopes: &Scopes<'_, 's>, declarator: Option<No
         .and_then(|declarator| declarator.node("id"))
         .filter(|id| id.is("Identifier"));
     id.and_then(|id| variable_of(scopes, id))
-        .map(|variable| scopes.references(variable))
-        .unwrap_or_default()
+        .map_or_default(|variable| scopes.references(variable))
 }

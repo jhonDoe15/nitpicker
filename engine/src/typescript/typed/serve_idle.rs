@@ -80,7 +80,7 @@ impl Quiet {
                     state = again;
                     continue;
                 }
-                Some(quiet) => grace - quiet,
+                Some(quiet) => grace.saturating_sub(quiet),
                 None => NO_DEADLINE,
             };
             let Ok((again, _)) = self.changed.wait_timeout(state, wait) else {
@@ -155,11 +155,11 @@ mod tests {
     fn does_not_release_before_a_call_or_while_one_runs() {
         let quiet = Quiet::default();
         with_watch(&quiet, SOON, |released| {
-            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err())
+            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err());
         });
         let running = quiet.begin();
         with_watch(&quiet, SOON, |released| {
-            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err())
+            assert!(released.recv_timeout(LONG_ENOUGH_TO_SEE_NONE).is_err());
         });
         drop(running);
     }

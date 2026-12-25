@@ -18,7 +18,7 @@ pub fn is_tested_loop(lp: Option<Node>) -> bool {
 
 /// `descendants(root, keys, isBoundary)`: the root and every node under it, breadth first, without entering the
 /// nodes the boundary picks (other than the root).
-pub fn descendants<'v>(root: Node<'v>, boundary: fn(Node) -> bool) -> Vec<Node<'v>> {
+pub fn descendants(root: Node<'_>, boundary: fn(Node) -> bool) -> Vec<Node<'_>> {
     let mut found = vec![root];
     let mut at = 0;
     while at < found.len() {

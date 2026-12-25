@@ -47,9 +47,10 @@ fn zero_length(ctx: &Ctx, expression: u32) -> bool {
     let initializer_length = |initializer: u32| ctx.kids(initializer).is_empty();
     match ctx.name(expression) {
         "ArrayInitializer" => initializer_length(expression),
-        "ArrayAllocation" => match ctx.kid(expression, "ArrayInitializer") {
-            Some(initializer) => initializer_length(initializer),
-            None => {
+        "ArrayAllocation" => {
+            if let Some(initializer) = ctx.kid(expression, "ArrayInitializer") {
+                initializer_length(initializer)
+            } else {
                 let dimensions = ctx
                     .kid(expression, "ArrayType")
                     .and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
@@ -58,7 +59,7 @@ fn zero_length(ctx: &Ctx, expression: u32) -> bool {
                     .and_then(|last| ctx.kids(last).last().copied())
                     .is_some_and(|length| literal_int(ctx, length, 0))
             }
-        },
+        }
         _ => false,
     }
 }

@@ -146,9 +146,7 @@ pub fn function_name(function: Node) -> String {
     } else {
         None
     };
-    found
-        .map(|found| quoted_word(&format!("'{found}'")))
-        .unwrap_or_default()
+    found.map_or_default(|found| quoted_word(&format!("'{found}'")))
 }
 
 fn declares_block_scope(statement: Node, field: &str) -> bool {
@@ -231,14 +229,11 @@ pub fn variable_references<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Vec<N
 
 /// `variable.references` of an identifier that declares a variable.
 pub fn references_of<'v>(scopes: &Scopes<'_, 'v>, declared: Node<'v>) -> Vec<Node<'v>> {
-    scopes
-        .variable_named(declared)
-        .map(|symbol| {
-            scopes
-                .references(symbol)
-                .into_iter()
-                .map(|reference| reference.identifier)
-                .collect()
-        })
-        .unwrap_or_default()
+    scopes.variable_named(declared).map_or_default(|symbol| {
+        scopes
+            .references(symbol)
+            .into_iter()
+            .map(|reference| reference.identifier)
+            .collect()
+    })
 }

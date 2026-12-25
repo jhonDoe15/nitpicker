@@ -140,10 +140,9 @@ const FLAG_ORDER: [&str; 17] = [
 /// `ASTHelpers.asFlagSet` of the modifiers javac keeps for a declaration, in the order of javac's flag names.
 fn flag_names(declaration: Node) -> Vec<&'static str> {
     let written: Vec<&str> = modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .iter()
-        .map(|part| part.kind())
+        .map(Node::kind)
         .collect();
     let implicit = match declaration.kind() {
         "interface_declaration" => "interface",
@@ -165,7 +164,7 @@ fn joined_modifiers(
     drop_annotations: bool,
     flags: Vec<&str>,
 ) -> String {
-    let mut parts: Vec<String> = leading.iter().map(|text| text.to_string()).collect();
+    let mut parts: Vec<String> = leading.iter().map(ToString::to_string).collect();
     for annotation in annotations_of(declaration) {
         let class = annotation_class(context, annotation);
         let dropped = drop_annotations
@@ -247,7 +246,7 @@ pub fn empty_set_multibinding_contributions(context: &Context, method: Node) {
         _ => (Some(class), Some(class)),
     };
     let mut class_flags = if class.kind() == "class_body" {
-        holder.map(flag_names).unwrap_or_default()
+        holder.map_or_default(flag_names)
     } else {
         flag_names(class)
     };
@@ -260,20 +259,19 @@ pub fn empty_set_multibinding_contributions(context: &Context, method: Node) {
         None => class_flags.join(" "),
     };
     let existing = modifiers_of.and_then(modifiers);
-    fix = match existing {
-        Some(existing) => fix.and(existing.start_byte(), existing.end_byte(), class_text),
-        None => {
-            let at = match (modifiers_of, holder) {
-                (Some(declared), _) => token(declared, "class")
-                    .or_else(|| token(declared, "enum"))
-                    .or_else(|| token(declared, "record"))
-                    .or_else(|| token(declared, "interface"))
-                    .map_or(declared.start_byte(), |keyword| keyword.start_byte()),
-                (None, Some(constant)) => constant.start_byte(),
-                (None, None) => class.start_byte(),
-            };
-            fix.insert(at, class_text)
-        }
+    fix = if let Some(existing) = existing {
+        fix.and(existing.start_byte(), existing.end_byte(), class_text)
+    } else {
+        let at = match (modifiers_of, holder) {
+            (Some(declared), _) => token(declared, "class")
+                .or_else(|| token(declared, "enum"))
+                .or_else(|| token(declared, "record"))
+                .or_else(|| token(declared, "interface"))
+                .map_or(declared.start_byte(), |keyword| keyword.start_byte()),
+            (None, Some(constant)) => constant.start_byte(),
+            (None, None) => class.start_byte(),
+        };
+        fix.insert(at, class_text)
     };
     let message = "@Multibinds is a more efficient and declarative mechanism for ensuring that a set multibinding is present in the graph.";
     context.report_fixed(

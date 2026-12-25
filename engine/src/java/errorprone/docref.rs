@@ -196,10 +196,10 @@ fn parameters(list: &[char]) -> Result<(), &'static str> {
             reader.at += 3;
             reader.skip_space();
         }
-        if let Some(name) = reader.word() {
-            if !identifier(&name) {
-                return Err(UNEXPECTED);
-            }
+        if let Some(name) = reader.word()
+            && !identifier(&name)
+        {
+            return Err(UNEXPECTED);
         }
         reader.skip_space();
         if reader.peek().is_some() {

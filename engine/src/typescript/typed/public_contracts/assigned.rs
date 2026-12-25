@@ -102,7 +102,7 @@ const MAPS: [&str; 2] = ["Map", "ReadonlyMap"];
 /// an entry of a map, which has no type of its own to ask for.
 fn iterated(session: &mut Session, holder: &Type, index: Option<usize>) -> Result<Option<Type>, String> {
     let symbol = session.symbol_of_type(holder)?;
-    let name = symbol.map(|symbol| symbol.name.clone()).unwrap_or_default();
+    let name = symbol.map_or_default(|symbol| symbol.name.clone());
     let taken = if MAPS.contains(&name.as_str()) {
         index
     } else {

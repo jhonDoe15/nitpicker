@@ -81,7 +81,7 @@ pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
         if ctx.has_modifier(owner, "final") {
             continue;
         }
-        let Some(own) = ctx.type_of(owner).map(|kind| kind.erased().name().to_string()) else {
+        let Some(own) = ctx.type_of(owner).map(|kind| kind.erased().name().clone()) else {
             continue;
         };
         let allocates = ctx

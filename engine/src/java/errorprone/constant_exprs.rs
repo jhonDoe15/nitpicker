@@ -12,12 +12,11 @@ use tree_sitter::Node;
 
 fn operator_of<'c>(context: &'c Context, node: Node) -> &'c str {
     node.child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 fn is_zero(value: &Option<Const>) -> bool {
-    matches!(value, Some(Const::Int(0)) | Some(Const::Long(0)))
+    matches!(value, Some(Const::Int(0) | Const::Long(0)))
 }
 
 pub fn attempted_negative_zero(context: &Context, node: Node) {

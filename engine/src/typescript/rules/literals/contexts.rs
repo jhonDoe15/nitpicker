@@ -10,15 +10,13 @@ pub fn is_equality(node: Node) -> bool {
 }
 
 fn is_discriminant_access(node: Option<Node>) -> bool {
-    let access = node
-        .map(|node| {
-            if node.is("ChainExpression") {
-                node.node("expression")
-            } else {
-                Some(node)
-            }
-        })
-        .flatten();
+    let access = node.and_then(|node| {
+        if node.is("ChainExpression") {
+            node.node("expression")
+        } else {
+            Some(node)
+        }
+    });
     access.is_some_and(|access| {
         access.is("MemberExpression")
             && !access.flag("computed")

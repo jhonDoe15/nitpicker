@@ -110,7 +110,7 @@ fn creates(context: &Context, creation: Node, owners: &[String]) -> bool {
 }
 
 fn fluent_constructor(context: &Context, node: Node) -> bool {
-    let guava: Vec<String> = GUAVA.iter().map(|name| name.to_string()).collect();
+    let guava: Vec<String> = GUAVA.iter().map(ToString::to_string).collect();
     let message = vec![MESSAGE_LITE.to_string()];
     creates(context, node, &builders())
         || static_on(context, node, &guava, &|name| {
@@ -139,7 +139,7 @@ fn new_collection(context: &Context, node: Node) -> bool {
 }
 
 /// The chain `a.b().c()` as javac's `streamReceivers` walks it: the expression, then each receiver.
-fn chain<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+fn chain(node: Node<'_>) -> Vec<Node<'_>> {
     let mut found = vec![node];
     let mut current = node;
     while matches!(
@@ -175,7 +175,7 @@ fn has_side_effect(context: &Context, expression: Node) -> bool {
         "assignment_expression" => {
             found |= part
                 .child_by_field_name("operator")
-                .is_some_and(|operator| context.text(operator) != "=")
+                .is_some_and(|operator| context.text(operator) != "=");
         }
         "update_expression" => found = true,
         _ => {}

@@ -40,7 +40,7 @@ fn run_spotbugs(name: &str, java_source: &str) -> Vec<(String, u64, String)> {
 fn self_assignment_only_fields_are_not_reported_as_unread() {
     let findings = run_spotbugs(
         "self_only",
-        r#"package p;
+        r"package p;
 public class V {
     int f; int count; double d; long l;
     void a(int x) { this.f = this.f; }
@@ -48,7 +48,7 @@ public class V {
     void c() { d = d; }
     void e() { l = l; }
 }
-"#,
+",
     );
     let unread: Vec<_> = findings
         .iter()
@@ -70,7 +70,7 @@ public class V {
 fn chained_assignments_write_fields_without_reading_them() {
     let findings = run_spotbugs(
         "double_assign",
-        r#"package p;
+        r"package p;
 public class V {
     int f;
     int g;
@@ -80,7 +80,7 @@ public class V {
     void c() { this.g = this.g = 4; }
     void d() { h = (h = 5); }
 }
-"#,
+",
     );
     let mut unread: Vec<_> = findings
         .iter()
@@ -102,7 +102,7 @@ public class V {
 fn truly_unread_fields_and_mixed_store_plus_self_assign_still_report() {
     let findings = run_spotbugs(
         "truly_unread",
-        r#"package p;
+        r"package p;
 public class V {
     private int a;
     public int b;
@@ -119,7 +119,7 @@ public class V {
         this.e = this.e;
     }
 }
-"#,
+",
     );
     let mut unread: Vec<_> = findings
         .into_iter()

@@ -12,6 +12,7 @@ use crate::typescript::rules::test_quality::test_calls::{
     enclosing_function, is_test_function_chain, resolve_function,
 };
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static LIBRARY_SLEEP: LazyLock<Regex> = LazyLock::new(|| {
@@ -42,7 +43,7 @@ pub fn is_library_sleep(scopes: &Scopes, call: Node) -> bool {
     let name = if method {
         property_name(Some(callee))
     } else {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     };
     name.is_some_and(|name| LIBRARY_SLEEP.is_match(&name) && !(method && name.starts_with("pause")))
         && (!method || of_library(scopes, callee))
@@ -123,7 +124,7 @@ fn done_parameter(node: Node) -> Option<String> {
         .copied()
         .flatten()?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn in_test(node: Node) -> bool {
@@ -153,7 +154,7 @@ fn checks_in_a_timer(call: Node) -> bool {
     callback.descendants().into_iter().any(|node| {
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
         let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
-        let name = root.and_then(|root| root.name()).map(|name| name.into_owned());
+        let name = root.and_then(|root| root.name()).map(Cow::into_owned);
         let failed = || !node.list("arguments").is_empty();
         if callee.is_some_and(|callee| property_name(Some(callee)).as_deref() == Some("fail")) {
             return false;

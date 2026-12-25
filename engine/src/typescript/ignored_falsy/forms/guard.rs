@@ -34,7 +34,7 @@ fn untwice<'b>(expression: &'b Expression<'b>) -> &'b Expression<'b> {
     expression.without_parentheses()
 }
 
-fn narrows<'b>(context: &Context<'_, 'b>, other: &Expression, value: &str) -> bool {
+fn narrows(context: &Context<'_, '_>, other: &Expression, value: &str) -> bool {
     let Expression::BinaryExpression(binary) = other.without_parentheses() else {
         return false;
     };

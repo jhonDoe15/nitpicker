@@ -2,6 +2,7 @@
 //! validator checks.
 use super::library_nodes::chain_base;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
+use std::borrow::Cow;
 
 use crate::typescript::rules::boundaries::schema_receivers::Receivers;
 use crate::typescript::rules::support::nodes::type_reference_name;
@@ -45,7 +46,7 @@ impl<'v> Receivers<'_, 'v, '_> {
             .node("property")
             .filter(|_| expression.is("MemberExpression"))
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
         if let Some(validator) = self.binding_from(base, &CLASS_VALIDATOR) {
             return Some((true, name.or(validator.name)));
         }
@@ -93,7 +94,7 @@ impl<'v> Receivers<'_, 'v, '_> {
             callee
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         } else {
             binding.name
         };
@@ -133,8 +134,7 @@ fn declarations_by_name(program: Node) -> HashMap<String, Node> {
 fn type_arguments(kind: Node) -> Vec<Node> {
     let arguments = kind.node("typeArguments").filter(|_| kind.is("TSTypeReference"));
     arguments
-        .map(|arguments| arguments.nodes("params"))
-        .unwrap_or_default()
+        .map_or_default(|arguments| arguments.nodes("params"))
         .into_iter()
         .map(unparenthesized_type)
         .collect()

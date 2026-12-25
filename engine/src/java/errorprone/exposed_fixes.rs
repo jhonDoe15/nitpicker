@@ -64,7 +64,7 @@ fn should_reduce(context: &Context, node: Node) -> bool {
 }
 
 fn declaration_of<'t>(context: &Context, root: Node<'t>, class: &str) -> Option<Node<'t>> {
-    declaration_named(root, &context.resolver.scope, TYPE_DECLARATIONS, class)
+    declaration_named(root, context.resolver.scope, TYPE_DECLARATIONS, class)
 }
 
 /// The first declaration of one of the kinds that has the class name.

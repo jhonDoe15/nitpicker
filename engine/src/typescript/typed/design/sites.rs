@@ -95,8 +95,7 @@ fn statement_sites(t: T, statement: u32) -> Vec<Found3> {
         }
         K::VARIABLE_STATEMENT => t
             .child(statement, "declarationList")
-            .map(|list| t.listed(list, "declarations"))
-            .unwrap_or_default()
+            .map_or_default(|list| t.listed(list, "declarations"))
             .into_iter()
             .filter_map(|declaration| {
                 let name = name_of(t, declaration).filter(|name| t.kind(*name) == K::IDENTIFIER)?;
@@ -127,8 +126,7 @@ fn is_single(t: T, member: u32) -> bool {
         .filter(|parent| {
             is_class_like(t.kind(*parent)) || matches!(t.kind(*parent), K::INTERFACE_DECLARATION | K::TYPE_LITERAL)
         })
-        .map(|parent| t.listed(parent, "members"))
-        .unwrap_or_default();
+        .map_or_default(|parent| t.listed(parent, "members"));
     !siblings
         .into_iter()
         .any(|other| other != member && t.kind(other) == t.kind(member) && member_name(t, other) == name)
@@ -245,12 +243,11 @@ fn statement_entry_sites(cx: &mut Cx, file: u32, path: &str, scope: &Scoped) -> 
         file,
         node: scope.statement,
     };
-    if let Some(entry) = cx.registry.type_by_node.get(&statement).copied() {
-        if matches!(t.kind(scope.statement), K::CLASS_DECLARATION | K::INTERFACE_DECLARATION)
-            && cx.registry.entries[entry].node == statement
-        {
-            class_sites(cx, file, entry, scope.statement)?;
-        }
+    if let Some(entry) = cx.registry.type_by_node.get(&statement).copied()
+        && matches!(t.kind(scope.statement), K::CLASS_DECLARATION | K::INTERFACE_DECLARATION)
+        && cx.registry.entries[entry].node == statement
+    {
+        class_sites(cx, file, entry, scope.statement)?;
     }
     Ok(())
 }
@@ -260,8 +257,7 @@ fn path_of(cx: &Cx, file: u32) -> String {
         .files
         .iter()
         .find(|(name, _)| name == cx.path(file))
-        .map(|(_, info)| info.path.clone())
-        .unwrap_or_default()
+        .map_or_default(|(_, info)| info.path.clone())
 }
 
 pub fn collect_named(cx: &mut Cx, files: &[u32]) -> Found<()> {
@@ -280,7 +276,7 @@ fn callee_name(t: T, call: u32) -> String {
         return "callback".to_string();
     };
     match t.kind(callee) {
-        K::PROPERTY_ACCESS_EXPRESSION => name_of(t, callee).map(|name| own_text(t, name)).unwrap_or_default(),
+        K::PROPERTY_ACCESS_EXPRESSION => name_of(t, callee).map_or_default(|name| own_text(t, name)),
         K::IDENTIFIER => own_text(t, callee),
         _ => "callback".to_string(),
     }

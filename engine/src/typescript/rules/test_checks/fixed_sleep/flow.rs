@@ -8,6 +8,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::property_na
 use crate::typescript::rules::test_quality::test_calls::{
     chain_has_property, enclosing_function, is_test_function_chain,
 };
+use std::borrow::Cow;
 
 const HOOKS: [&str; 6] = ["beforeEach", "afterEach", "beforeAll", "afterAll", "before", "after"];
 const FLOW_METHODS: [&str; 15] = [
@@ -42,7 +43,7 @@ enum Given {
 fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     property_name(Some(callee))
 }

@@ -9,6 +9,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, module_bindings,
 };
 use crate::typescript::rules::writes::syntax::constant_initializer;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "no-pipe-dropping-errors";
@@ -62,7 +63,7 @@ struct Facts {
 }
 
 fn name_of(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn args(call: Node) -> Vec<Option<Node>> {
@@ -78,10 +79,7 @@ fn member_call(call: Node) -> Option<(Node, String)> {
     let callee = call
         .node("callee")
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    Some((
-        callee.node("object")?,
-        callee.node("property").map(name_of).unwrap_or_default(),
-    ))
+    Some((callee.node("object")?, callee.node("property").map_or_default(name_of)))
 }
 
 fn listens_for_error(call: Node) -> bool {
@@ -92,11 +90,11 @@ fn listens_for_error(call: Node) -> bool {
 /// `listenedEvent`: the event of an `on` or `once` call, also through a computed member.
 fn listened_event(call: Node) -> Option<String> {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    let property = callee.node("property").map(name_of).unwrap_or_default();
+    let property = callee.node("property").map_or_default(name_of);
     let event = first_arg(call).filter(|event| event.is("Literal"))?;
     ["on", "once"]
         .contains(&property.as_str())
-        .then(|| event.text("value").map(|text| text.into_owned()).unwrap_or_default())
+        .then(|| event.text("value").map_or_default(Cow::into_owned))
 }
 
 fn is_pipe(node: Node) -> bool {
@@ -146,7 +144,7 @@ fn result_used(call: Node) -> bool {
     if parent.is("MemberExpression") && parent.node("object") == Some(call) {
         let listener = parent.parent().filter(|listener| listener.is("CallExpression"));
         let event = listener.and_then(first_arg);
-        let property = parent.node("property").map(name_of).unwrap_or_default();
+        let property = parent.node("property").map_or_default(name_of);
         return LISTENERS.contains(&property.as_str())
             && event.is_some_and(|event| event.is("Literal"))
             && event
@@ -209,7 +207,7 @@ impl<'s> Env<'_, '_, 's> {
     fn origin_step(&self, node: Node<'s>, depth: usize) -> Result<bool, (Node<'s>, usize)> {
         let current = unwrapped(node);
         if current.is("NewExpression") {
-            let callee = current.node("callee").map(name_of).unwrap_or_default();
+            let callee = current.node("callee").map_or_default(name_of);
             return Ok(self
                 .bindings
                 .named

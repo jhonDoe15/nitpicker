@@ -119,6 +119,6 @@ pub fn jump_after(view: &View, at: u32) -> Option<&'static str> {
     if view.kind(parent) != "block" {
         return None;
     }
-    let later = view.children(parent).iter().skip_while(|statement| **statement != at);
-    later.filter_map(|statement| jumps(view, *statement)).next()
+    let mut later = view.children(parent).iter().skip_while(|statement| **statement != at);
+    later.find_map(|statement| jumps(view, *statement))
 }

@@ -51,11 +51,11 @@ fn sites(parsed: &ParsedFile) -> Option<BTreeMap<u32, String>> {
     let mut walk = Walk::of(module.path);
     for name in declared_names(parsed) {
         resolve(module, &name, &mut |found, callable| {
-            component(&mut walk, module, found, &name, callable)
+            component(&mut walk, module, found, &name, callable);
         });
     }
     default_function(module, &mut |found, callable| {
-        component(&mut walk, module, found, "default", callable)
+        component(&mut walk, module, found, "default", callable);
     });
     if walk.exhausted {
         return None;

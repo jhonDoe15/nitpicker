@@ -408,15 +408,12 @@ fn class_signature(bytes: &[u8], mut at: usize, out: &mut BTreeSet<String>) -> u
             }
             at += 1;
         }
-        match bytes.get(at) {
-            Some(b'.') => {
-                name.push('$');
-                at += 1;
-            }
-            _ => {
-                at += 1;
-                break;
-            }
+        if let Some(b'.') = bytes.get(at) {
+            name.push('$');
+            at += 1;
+        } else {
+            at += 1;
+            break;
         }
     }
     out.insert(name);

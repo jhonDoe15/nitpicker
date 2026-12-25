@@ -56,7 +56,7 @@ fn controller_handlers<'v>(class: Node<'v>, bindings: &HashMap<String, ImportedB
     {
         return Vec::new();
     }
-    let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = class.node("body").map_or_default(|body| body.nodes("body"));
     members
         .into_iter()
         .filter(|member| member.is("MethodDefinition"))

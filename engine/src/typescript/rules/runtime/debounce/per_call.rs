@@ -85,8 +85,8 @@ fn declared_identifiers(pattern: Node) -> Vec<Node> {
             .into_iter()
             .flat_map(declared_identifiers)
             .collect(),
-        "AssignmentPattern" => pattern.node("left").map(declared_identifiers).unwrap_or_default(),
-        "RestElement" => pattern.node("argument").map(declared_identifiers).unwrap_or_default(),
+        "AssignmentPattern" => pattern.node("left").map_or_default(declared_identifiers),
+        "RestElement" => pattern.node("argument").map_or_default(declared_identifiers),
         _ => Vec::new(),
     }
 }

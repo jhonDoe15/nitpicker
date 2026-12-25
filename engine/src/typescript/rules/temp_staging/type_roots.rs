@@ -6,6 +6,7 @@ use crate::typescript::rules::support::nodes::outermost_member;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "require-moved-tsconfig-type-roots";
@@ -54,7 +55,7 @@ fn own_strings(value: Node) -> Vec<String> {
     if value.is("Literal") {
         let text = matches!(value.get("value"), Value::Text(..));
         return if text {
-            value.text("value").map(|text| text.into_owned()).into_iter().collect()
+            value.text("value").map(Cow::into_owned).into_iter().collect()
         } else {
             Vec::new()
         };
@@ -70,7 +71,7 @@ fn own_strings(value: Node) -> Vec<String> {
                 .view
                 .at(index)
                 .text("cooked")
-                .map_or_else(|| "null".to_string(), |cooked| cooked.into_owned()),
+                .map_or_else(|| "null".to_string(), Cow::into_owned),
             _ => "undefined".to_string(),
         })
         .collect()

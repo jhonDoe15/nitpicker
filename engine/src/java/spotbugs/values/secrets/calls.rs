@@ -69,8 +69,7 @@ fn placed(context: &Context, node: Node, given: &[Held], at: usize, sink: &str) 
     if let Some((class, name)) = field {
         let reader = crate::java::types::scope::enclosing_types(context.resolver.scope, node)
             .first()
-            .map(|own| names::binary(context, own))
-            .unwrap_or_default();
+            .map_or_default(|own| names::binary(context, own));
         let owner = names::binary(context, class);
         let package = names::package_of(&reader);
         let shown = owner
@@ -85,7 +84,7 @@ fn placed(context: &Context, node: Node, given: &[Held], at: usize, sink: &str) 
     }
 }
 
-impl<'c, 'a> Visit<'c, 'a> {
+impl<'a> Visit<'_, 'a> {
     fn check(&mut self, node: Node<'a>, call: &Call, owner: &str, name: &str, given: &[Held]) {
         let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
         let Some(sink) = sinks().get(&(owner.to_string(), name.to_string(), listed.join(","))) else {

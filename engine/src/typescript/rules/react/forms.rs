@@ -7,6 +7,7 @@ use super::jsx::{
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -24,8 +25,7 @@ static LABEL_COMPONENT: LazyLock<Regex> =
 fn openings<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
     context
         .estree
-        .map(|(view, _)| view.nodes().filter(|node| node.is("JSXOpeningElement")).collect())
-        .unwrap_or_default()
+        .map_or_default(|(view, _)| view.nodes().filter(|node| node.is("JSXOpeningElement")).collect())
 }
 
 fn has(opening: Node, name: &str) -> bool {
@@ -62,7 +62,7 @@ fn is_label_element(opening: Node) -> bool {
         Some(member) => member
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned()),
+            .map(Cow::into_owned),
         None => element_name(opening),
     };
     last.is_some_and(|last| last == "label" || LABEL_COMPONENT.is_match(&last))

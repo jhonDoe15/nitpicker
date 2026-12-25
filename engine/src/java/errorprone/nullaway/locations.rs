@@ -122,9 +122,7 @@ fn classify<'t>(context: &Context, annotation: Node<'t>, holder: Node<'t>) -> Op
             Some((nullness_in(context, &all), declared(context, declaration, brackets)))
         }
         "method_declaration" | "receiver_parameter" => {
-            let mut all = crate::java::helpers::modifiers(holder)
-                .map(children)
-                .unwrap_or_default();
+            let mut all = crate::java::helpers::modifiers(holder).map_or_default(children);
             all.extend(children(holder));
             Some((nullness_in(context, &all), declared(context, holder, false)))
         }
@@ -344,7 +342,7 @@ fn walk<'t>(
             "array_type" => {
                 below |= holder
                     .child_by_field_name("element")
-                    .is_some_and(|element| element.id() == child.id())
+                    .is_some_and(|element| element.id() == child.id());
             }
             "scoped_type_identifier" => {
                 let qualifier = parts(holder).into_iter().find(|part| !is_annotation(*part));
@@ -439,7 +437,7 @@ fn report_one(
     );
     let fix = locations_fix::fix(context, moving, location, anchor, group.len());
     for _ in 0..times {
-        context.report_fixed(CHECK, matched, moving.start, &message, &[fix.clone()]);
+        context.report_fixed(CHECK, matched, moving.start, &message, std::slice::from_ref(&fix));
     }
 }
 
