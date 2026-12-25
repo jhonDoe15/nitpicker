@@ -324,3 +324,82 @@ class WorkerThrowingWhenDone implements Runnable {
         }
     }
 }
+
+class OuterWithAnAnonymousWorker {
+    private volatile boolean outerDone;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    void outerStep() {
+        outerDone = !ids.hasNext();
+    }
+
+    Runnable worker() {
+        return new Runnable() {
+            @Override
+            public void run() {
+                while (true) {
+                    if (outerDone) return;
+                    repository.complete(ids.next()); // loud
+                    outerStep();
+                }
+            }
+        };
+    }
+}
+
+class OuterWithAnInnerWorker {
+    private volatile boolean outerDone;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    void outerStep() {
+        outerDone = !ids.hasNext();
+    }
+
+    class Worker implements Runnable {
+        @Override
+        public void run() {
+            while (true) {
+                if (outerDone) return;
+                repository.complete(ids.next()); // loud
+                OuterWithAnInnerWorker.this.outerStep();
+            }
+        }
+    }
+}
+
+class OuterWithAFlagNobodySets {
+    private boolean never;
+    private OwnerRepository repository;
+    private Iterator<Long> ids;
+
+    class Worker implements Runnable {
+        @Override
+        public void run() {
+            while (true) {
+                if (never) return;
+                repository.complete(ids.next()); // loud
+            }
+        }
+    }
+}
+
+class OuterThatStopsItsWorker {
+    private volatile boolean outerDone;
+    private OwnerRepository repository;
+
+    void stop() {
+        outerDone = true;
+    }
+
+    class Worker implements Runnable {
+        @Override
+        public void run() {
+            while (true) {
+                if (outerDone) return;
+                repository.claimNext();
+            }
+        }
+    }
+}

@@ -57,21 +57,29 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
-    /// Whether no flag the test reads is set by a method the body calls, and each private one is set somewhere.
+    /// Whether no flag the test reads is set by a method the body calls, and each private one is set somewhere. The
+    /// flag and the methods may belong to the class of the loop or to one around it.
     fn sound(&self, test: u32, body: u32) -> bool {
-        let Some(class) = self.enclosing(body, &["ClassBody"]) else { return false };
+        let classes = self.classes_around(body);
         let reads = std::iter::once(test).chain(self.below(test));
         let flags = reads.filter(|node| matches!(self.name(*node), "VariableAccess" | "FieldAccess"));
-        let called = self.called_from(body, class);
+        let called = self.called_from(body, &classes);
         flags.filter_map(|flag| self.text_of(flag, "Name")).all(|flag| {
             !called.iter().any(|method| self.writes(*method, &flag))
-                && (!self.private_field(class, &flag) || self.writes(class, &flag))
+                && classes.iter().all(|class| !self.private_field(*class, &flag) || self.writes(*class, &flag))
         })
     }
 
-    /// The methods of the class the node calls on itself, and those they call.
-    fn called_from(&self, node: u32, class: u32) -> Vec<u32> {
-        let methods = self.kids_named(class, "MethodDeclaration");
+    fn classes_around(&self, node: u32) -> Vec<u32> {
+        let kinds = ["ClassBody", "EnumBody", "RecordBody"];
+        let around = std::iter::successors(self.enclosing(node, &kinds), |class| self.enclosing(*class, &kinds));
+        around.collect()
+    }
+
+    /// The methods of those classes the node calls on itself or on an enclosing instance, and those they call.
+    fn called_from(&self, node: u32, classes: &[u32]) -> Vec<u32> {
+        let methods: Vec<u32> =
+            classes.iter().flat_map(|class| self.kids_named(*class, "MethodDeclaration")).collect();
         let mut seen: HashSet<u32> = HashSet::new();
         let mut pending = vec![node];
         while let Some(scope) = pending.pop() {
