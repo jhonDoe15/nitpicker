@@ -8,7 +8,7 @@ import {
   splitArguments as untypedSplitArguments,
   unwrapped,
 } from './expressions.mts';
-import { fixtureFacts, springViews } from '../spring-test-facts.mts';
+import { fixtureFacts, springViews } from '../test-support/spring-test-facts.mts';
 
 const splitArguments: (text: string) => { text: string }[] = untypedSplitArguments;
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');

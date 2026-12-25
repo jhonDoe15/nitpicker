@@ -23,6 +23,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod made;
+mod parcels;
 mod plain;
 mod pure;
 pub mod runs;
@@ -102,7 +103,7 @@ impl Visitor for LoopIo<'_> {
             return true;
         }
         let per_item = |found: &&Loop| !found.paging && !found.fixed && !found.polling;
-        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.contains(at));
+        let looped = self.program.loops(flow).iter().filter(per_item).any(|found| found.repeats(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
         for body in &lambda.bodies {
             self.outer.insert(body.id, outer);
@@ -169,7 +170,7 @@ impl LoopIo<'_> {
         self.report.add(RULE, flow, index, detail, extra);
     }
 
-    /// Whether the call gets a collection that is the element of the loop that repeats it (or a slice it strides
+    /// Whether the call gets a part of a list in a map or parameter object, or a collection that is the element of the loop that repeats it (or a slice it strides
     /// through, or the element of the lambda run per element), or that the loop fills.
     fn chunked(&self, flow: &MethodFlow, index: usize, call: &Member) -> bool {
         if !flow.analyzed() {
@@ -186,15 +187,18 @@ impl LoopIo<'_> {
             self.collection(kind) && (element(argument) || self.batching.accumulated(flow, index, argument))
         };
         descriptor::arguments(&call.desc).iter().enumerate().any(passes_chunk)
+            || self.parcelled(flow, &origins, index, repeat.as_ref())
     }
 
-    /// Whether the call ends a query chain that pages with an offset that moves and a page size above one, or runs a
+    /// Whether the call ends a query chain that pages with an offset that moves and a page size above one, that is
+    /// given a part of a list in one of its steps, or that runs a
     /// query that a `setParameter` in the chain or a statement of its own gives a slice of the loop (`Repeat::slices`).
     fn stepped(&self, flow: &MethodFlow, index: usize) -> bool {
         if !flow.analyzed() {
             return false;
         }
         let origins = Origins::new(flow);
+        let repeat = self.repeat(flow, &origins, index);
         let (mut first, mut max, mut current) = (false, false, index);
         let terminals = |at: usize| origins.identity(flow.receiver(at)).terminals.items().to_vec();
         let mut query: Vec<usize> = terminals(index).into_iter().map(|at| at as usize).collect();
@@ -212,13 +216,16 @@ impl LoopIo<'_> {
             let Some(step) = flow.call(previous) else {
                 break;
             };
+            if self.parcelled(flow, &origins, previous, repeat.as_ref()) {
+                return true;
+            }
             query.push(previous);
             query.extend(terminals(previous).into_iter().map(|at| at as usize));
             first |= &*step.name == "setFirstResult" && self.advancing_argument(flow, &origins, previous, step);
             max |= &*step.name == "setMaxResults" && !self.single(flow, &origins, previous);
             current = previous;
         }
-        (first && max) || self.repeat(flow, &origins, index).is_some_and(|repeat| repeat.slices(index, &query))
+        (first && max) || repeat.is_some_and(|repeat| repeat.slices(index, &query))
     }
 
     fn advancing_argument(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize, step: &Member) -> bool {

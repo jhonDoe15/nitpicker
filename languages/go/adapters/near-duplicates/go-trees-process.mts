@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Parser } from 'web-tree-sitter';
-import { pathInside } from '../../../../shared/filesystem.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fileRequest as untypedFileRequest } from '../../../../shared/near-duplicates/trees-request.mts';
 import { loadGrammar } from '../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { goProjectUnits } from './project-units.mts';
@@ -8,11 +8,7 @@ import { goProjectUnits } from './project-units.mts';
 const fileRequest: (value: unknown) => { root: string; files: string[] } = untypedFileRequest;
 
 function sourceOf(root: string, file: string): { file: string; text: string } {
-  const full = pathInside(root, file);
-  if (full === undefined) {
-    throw new Error(`${file} is outside ${root}`);
-  }
-  return { file, text: readFileSync(full, 'utf8') };
+  return { file, text: readFileSync(insideFolder(root, file, 'The Go file'), 'utf8') };
 }
 
 async function main(): Promise<unknown> {

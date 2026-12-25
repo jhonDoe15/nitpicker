@@ -69,7 +69,7 @@ mod program_index;
 mod lossy_decoding;
 mod module_state;
 mod module_values;
-mod modules;
+pub(crate) mod modules;
 mod naming;
 mod wrapped;
 mod orm_sites;

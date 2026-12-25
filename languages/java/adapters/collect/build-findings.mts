@@ -39,6 +39,7 @@ import { buildIndexFindings } from '../../builds/build-index/rows/index-rows.mts
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
+import { engineSettingOf } from '../../../../shared/engine/setting/engine-setting.mts';
 import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
@@ -218,11 +219,17 @@ function reportsAfterMavenExited(
   };
 }
 
+function withRunEngine(options: JavaRunOptions): JavaRunOptions {
+  const engineSetting = engineSettingOf(options.environment ?? runnerEnvironment());
+  return { ...options, policy: { ...options.policy, engineSetting } };
+}
+
 export function buildFindings(
   projectRoot: string,
-  options: JavaRunOptions,
+  given: JavaRunOptions,
   steps: MavenSteps = MAVEN_STEPS,
 ): JavaReport {
+  const options = withRunEngine(given);
   try {
     const { value, runNotes, failures } = withEngineNoticesSync(() =>
       detectJavaBuild(projectRoot, optionalText(options.policy?.['buildTool'])) === 'maven'

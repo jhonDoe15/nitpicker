@@ -150,7 +150,7 @@ nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]
-  typescript: [--packages <file>]
+  typescript: [--packages <file>] [--callers <list>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
         [--release <n>] [--source <n>] [--lombok]
   rust: [--published <list>] [--other <list>]"),
@@ -180,10 +180,16 @@ nitpicker-engine new-members --root <folder> --files <list> --base <folder> --ba
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
     internal("stale-prop-copy", "children that keep a prop their parent has replaced", "\
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
+    internal("no-imported-state-change", "objects of another module that a module changes (not built yet)", "\
+nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("unchanged-search-in-loop", "searches of a graph or tree that a loop repeats although nothing changes", "\
 nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>"),
+    internal("overwritten-merge", "merged values that the options spread after them replace", "\
+nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
+    internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
+nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\

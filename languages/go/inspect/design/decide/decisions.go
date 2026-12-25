@@ -13,6 +13,7 @@ type Decision struct {
 	Groups    [][]string `json:"groups"`
 	Line      int        `json:"line"`
 	Otherwise bool       `json:"otherwise,omitempty"`
+	Selects   bool       `json:"selects,omitempty"`
 }
 
 type finder struct {
@@ -82,11 +83,12 @@ func isEnum(info *index.TypeInfo) bool {
 	return len(info.Cases) > 0
 }
 
-func (f *finder) record(kind subject, groups [][]string, line int, otherwise bool) {
-	if len(groups) == 0 {
+func (f *finder) record(kind subject, found Decision) {
+	if len(found.Groups) == 0 {
 		return
 	}
-	f.decisions = append(f.decisions, Decision{Subject: kind.id, Groups: groups, Line: line, Otherwise: otherwise})
+	found.Subject = kind.id
+	f.decisions = append(f.decisions, found)
 }
 
 func (f *finder) switched(statement *ast.SwitchStmt) {
@@ -112,7 +114,9 @@ func (f *finder) switched(statement *ast.SwitchStmt) {
 		}
 		groups = append(groups, group)
 	}
-	f.record(kind, groups, f.env.File.Line(statement.Pos()), otherwise)
+	f.record(kind, Decision{
+		Groups: groups, Line: f.env.File.Line(statement.Pos()), Otherwise: otherwise, Selects: selectsAmongCases(statement),
+	})
 }
 
 func (f *finder) taglessSwitch(statement *ast.SwitchStmt) {
@@ -136,7 +140,7 @@ func (f *finder) taglessSwitch(statement *ast.SwitchStmt) {
 		groups = append(groups, group)
 	}
 	if found {
-		f.record(kind, groups, f.env.File.Line(statement.Pos()), otherwise)
+		f.record(kind, Decision{Groups: groups, Line: f.env.File.Line(statement.Pos()), Otherwise: otherwise})
 	}
 }
 
@@ -162,7 +166,7 @@ func (f *finder) chained(statement *ast.IfStmt) {
 		}
 		break
 	}
-	f.record(kind, groups, f.env.File.Line(statement.Pos()), otherwise)
+	f.record(kind, Decision{Groups: groups, Line: f.env.File.Line(statement.Pos()), Otherwise: otherwise})
 }
 
 func (f *finder) tests(condition ast.Expr) (subject, []string, bool) {

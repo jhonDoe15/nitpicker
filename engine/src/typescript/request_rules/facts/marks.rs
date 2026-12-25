@@ -1,6 +1,6 @@
 //! Decorators, and the pipes they are given.
-use super::links::Links;
 use crate::typescript::ParsedFile;
+use crate::typescript::nest::names::Links;
 use oxc_ast::ast::{Argument, Expression};
 use oxc_span::GetSpan;
 

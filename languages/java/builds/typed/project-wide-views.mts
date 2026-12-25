@@ -65,6 +65,7 @@ export type CouplingOptions = {
   readonly sourceRoots: readonly string[];
   readonly kotlin: KotlinNodes | undefined;
   readonly files: ReadonlyMap<string, string | undefined> | undefined;
+  readonly otherLanguages: ReadonlyMap<string, string | undefined>;
   readonly layout: unknown;
   readonly features: CouplingFeatures | undefined;
 };

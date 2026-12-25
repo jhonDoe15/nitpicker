@@ -680,8 +680,12 @@ import`: `done, pending = await asyncio.wait(tasks, timeout=...)` (or a `return_
   `yaml.full_load` and their `_all` forms, `yaml.load_all` without a safe loader (`SafeLoader`, `CSafeLoader`,
   `BaseLoader` or a project class deriving from one at any depth; `S506` covers `yaml.load` only, and its
   finding is dropped when the loader is such a class), ruamel `YAML(typ="unsafe")` (also `y.typ = "unsafe"`
-  set afterwards), `torch.load` without `weights_only` bound to `True` (a literal or a constant; torch 2.6
-  made it the default, and the explicit form holds on every version), `numpy.load(..., allow_pickle=True)`,
+  set afterwards), `torch.load` with a `weights_only` that is not bound to `True` (a literal or a constant)
+  or with an imported `pickle_module`, and without either only when the project uses torch below 2.6, where the
+  default still unpickles (`weights_only=None` counts as leaving it out, and options that cannot be read say
+  nothing; the installed version decides, then the lock file, then the declared range, where a pin in
+  `requirements.txt` counts as a lock; when they
+  leave it open the call is not reported), `numpy.load(..., allow_pickle=True)`,
   the pickle-based `joblib.load`, `cloudpickle.load` and `cloudpickle.loads`, keras and `tf.keras`
   `load_model(..., safe_mode=False)` and lxml `XMLParser(resolve_entities=True)` or `no_network=False`,
   also through an options dict or `functools.partial`. `jsonpickle.decode`,
@@ -995,8 +999,8 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   queryset slice (`Order.objects.filter(...)[:20]`, also through a local) on a model the project
   declares whose `Meta` and bases set no `ordering`; `func.array_agg`/`json_agg`/`jsonb_agg` without
   `aggregate_order_by` or `within_group`, and Django `ArrayAgg`/`JSONBAgg` without `order_by` (or
-  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant or a
-  count pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
+  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant, a
+  count or one `id` of a single table pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
   `nitpicker/no-unordered-query` and reads SQL text with a port of
   `shared/rules/queries/sql-order.mts` that the e2e tests check against it.
 - `unbounded-query-array` reports, in main sources of a file that imports SQLAlchemy or SQLModel, a
@@ -1010,7 +1014,8 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   and `session.execute(insert(User), rows)` (which SQLAlchemy batches) pass. The counterpart of
   `nitpicker/no-unbounded-query-array`; Django `__in` lookups are not read.
 - `io-in-loop` reports a call with the kind `database` or `remote` once per item of a `for`, `while` or
-  comprehension, or in the callable of `map(...)`, `filter(...)`, a `sorted`, `min` or `max` key and an
+  comprehension, except where the branch always leaves the loop after it (`return`, `raise` or `break`,
+  so it runs once), or in the callable of `map(...)`, `filter(...)`, a `sorted`, `min` or `max` key and an
   executor's `map` or `submit`. The kind comes from the imports and client factories of the file
   (`requests`, `httpx`, `aiohttp`, `sqlite3`, `psycopg`, `asyncpg`, `pymongo`, `redis`, `boto3` clients by
   service, `Session` of SQLAlchemy), from the project's own functions (a function has the kinds of the

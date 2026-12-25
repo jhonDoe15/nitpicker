@@ -91,6 +91,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
       path: ['<service>.process()', FIND_BY_ID],
     },
   ],
+  ['LostUpdate', { method: METHOD, value: '<Entity>.<number>', library: 'jpa', reason: 'none' }],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {

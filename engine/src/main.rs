@@ -1,3 +1,4 @@
+mod behaviours;
 mod cli;
 mod container_images;
 mod context;
@@ -73,8 +74,11 @@ fn run(command: &str, rest: &[String]) {
         "undefined-client-env" => typescript::client_env::run(rest),
         "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
+        "no-imported-state-change" => typescript::imported_state::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "unchanged-search-in-loop" => typescript::unchanged_search::run(rest),
+        "overwritten-merge" => typescript::overwritten::merges::run(rest),
+        "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),

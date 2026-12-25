@@ -1,0 +1,89 @@
+=== two_values_of_an_enum
+--- src/jobs.ts
+import { Mode } from './mode';
+export const jobs = (mode: Mode, a?: number, b?: number) => ({
+  ...(mode === Mode.First && a && { at: { gte: a } }),
+  ...(mode === Mode.Second && b && { at: { lte: b } }),
+});
+=== two_ranges_of_one_number
+--- src/jobs.ts
+export const jobs = (size: number, small?: number, large?: number) => ({
+  ...(size > 10 && large && { at: { gte: large } }),
+  ...(size <= 10 && small && { at: { lte: small } }),
+});
+=== one_is_refused_in_an_earlier_branch
+--- src/jobs.ts
+export function jobs(from?: Date, to?: Date) {
+  if (to) return { at: { lte: to } };
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== the_key_is_assigned_later
+--- src/jobs.ts
+export function jobs(from?: Date, to?: Date) {
+  const where: Record<string, unknown> = { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+  if (from && to) where.at = { gte: from, lte: to };
+  return where;
+}
+=== one_is_set_when_the_other_is_missing
+--- src/jobs.ts
+export function jobs(from?: Date, days?: number) {
+  let to: Date | undefined;
+  if (!from && days) to = new Date(days);
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== the_other_input_is_read_by_a_second_condition
+--- src/jobs.ts
+import { allowed } from './allowed';
+export const jobs = (from?: Date, to?: Date) => ({
+  ...(from && { at: { gte: from } }),
+  ...(to && allowed(from) && { at: { lte: to } }),
+});
+=== one_input_given_by_two_names
+--- src/jobs.ts
+export function jobs(query: { from?: number }) {
+  const { from } = query;
+  return { ...(from && { at: { gte: from } }), ...(query.from && { at: { lte: query.from } }) };
+}
+=== exactly_one_is_demanded_by_comparing_both
+--- src/jobs.ts
+export function jobs(from?: Date, to?: Date) {
+  if (!!from === !!to) throw new Error('one');
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== both_are_refused_by_an_assertion
+--- src/jobs.ts
+import assert from 'node:assert';
+import invariant from 'tiny-invariant';
+export function first(from?: Date, to?: Date) {
+  invariant(!(from && to), 'one');
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+export function second(from?: Date, to?: Date) {
+  assert(!from || !to);
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== a_written_type_allows_only_one
+--- src/jobs.ts
+type Range = { from: Date; to?: never } | { to: Date; from?: never };
+export const jobs = (range: Range) => ({
+  ...(range.from && { at: { gte: range.from } }),
+  ...(range.to && { at: { lte: range.to } }),
+});
+=== exactly_one_is_demanded_with_single_negations
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (!a === !b) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}
+=== exactly_one_is_demanded_with_boolean_calls
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (Boolean(a) === Boolean(b)) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}
+=== exactly_one_is_demanded_by_comparing_with_undefined
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if ((a === undefined) === (b === undefined)) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}

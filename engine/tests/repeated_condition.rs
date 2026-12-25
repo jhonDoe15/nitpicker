@@ -2,10 +2,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn reported(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
-    run(name, files).into_iter().map(|(file, line, _)| (file, line)).collect()
+    run(name, files).into_iter().map(|(file, line, ..)| (file, line)).collect()
 }
 
-fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String)> {
+fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String, String)> {
     let root: PathBuf = std::env::temp_dir().join(format!("np-conditions-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (file, text) in files {
@@ -35,7 +35,7 @@ fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String)> {
         .iter()
         .map(|finding| {
             let text = |key: &str| finding[key].as_str().expect("text").to_string();
-            (text("file"), finding["line"].as_u64().expect("line"), text("message"))
+            (text("file"), finding["line"].as_u64().expect("line"), text("message"), finding["data"]["subject"].as_str().expect("subject").to_string())
         })
         .collect();
     let _ = std::fs::remove_dir_all(&root);
@@ -73,6 +73,20 @@ fn the_same_decision_in_two_files_is_reported_reordered_and_negated() {
     );
     let status = "loan.getStatus() == Status.ACTIVE && !loan.isPaid()";
     assert_eq!(pair("enum", status, "!other.isPaid() && other.getStatus() == Status.ACTIVE"), both());
+}
+
+#[test]
+fn the_subject_is_the_same_however_and_wherever_the_condition_is_written() {
+    let status = "loan.getStatus() == Status.ACTIVE && !loan.isPaid()";
+    let turned = "!(other.isPaid() || other.getStatus() != Status.ACTIVE)";
+    let (a, b) = (user("A", status), user("B", turned));
+    let here = run("subject", &[LOAN, STATUS, (&a.0, &a.1), (&b.0, &b.1)]);
+    let moved = |file: (&str, &str)| (file.0.replace("p/", "q/r/"), file.1.replace("package p;", "package q.r;"));
+    let files = [moved(LOAN), moved(STATUS), moved((&a.0, &a.1)), moved((&b.0, &b.1))];
+    let files: Vec<(&str, &str)> = files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
+    let subjects: Vec<String> = here.into_iter().chain(run("moved", &files)).map(|found| found.3).collect();
+    assert_eq!(subjects, vec![subjects[0].clone(); 4]);
+    assert!(subjects[0].starts_with("Loan "), "{}", subjects[0]);
 }
 
 #[test]
@@ -151,7 +165,7 @@ fn the_advice_keeps_the_direction_and_names_only_a_method_the_caller_can_reach()
     let advice = |name: &str, method: &str| {
         let loan = home(method);
         let found = run(name, &[("p/Loan.java", &loan), (&a.0, &a.1)]);
-        found.into_iter().map(|(_, _, message)| message).collect::<Vec<_>>().join(" ")
+        found.into_iter().map(|(_, _, message, _)| message).collect::<Vec<_>>().join(" ")
     };
     let opposite =
         advice("opposite", "public boolean isOpen() {\n    // why\n    return !isClosed() && !isOverpaid();\n  }");

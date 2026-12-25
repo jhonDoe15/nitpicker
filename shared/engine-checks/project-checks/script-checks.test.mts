@@ -28,10 +28,42 @@ describe('scriptCheckFindings', () => {
     'undefined-client-env',
     'stale-prop-copy',
     'lossy-json-type',
+    'overwritten-optional-spread',
+    'overwritten-merge',
     'skipped-request-validation',
+    'no-imported-state-change',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
+  });
+
+  it('knows an undefined variable again by its name, whatever client module leads there', () => {
+    const rowOf = (subject: string, client: string) => ({
+      rule: 'undefined-client-env',
+      file: 'src/api.ts',
+      line: 3,
+      message: `undefined in the browser through ${client}`,
+      data: { subject },
+    });
+    const rows = [rowOf('API_URL', 'a.tsx'), rowOf('API_URL', 'b.tsx'), rowOf('KEY', 'a.tsx')];
+    const [first, renamed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(renamed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it('knows a skipped request rule by its place, whatever the message says', () => {
+    const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
+    const rows = [
+      { ...row, message: 'nothing goes into it', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.first' } },
+    ];
+    const found = scriptCheckFindings(REQUEST, answering({ findings: rows }));
+    const identities = found.map((finding) => finding.identity);
+    expect(identities[1]).toBe(identities[0]);
+    expect(identities[2]).not.toBe(identities[0]);
   });
 
   it('keeps an excepted file quiet', () => {
@@ -41,14 +73,38 @@ describe('scriptCheckFindings', () => {
   });
 
   it.each([
-    [['src/env.js'], ['undefined-client-env', 'skipped-request-validation']],
+    [
+      ['src/env.js'],
+      [
+        'undefined-client-env',
+        'overwritten-optional-spread',
+        'overwritten-merge',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
+    ],
     [
       ['src/api.ts', 'src/api.mts'],
-      ['undefined-client-env', 'lossy-json-type', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'lossy-json-type',
+        'overwritten-optional-spread',
+        'overwritten-merge',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
     ],
     [
       ['src/list.jsx'],
-      ['list-item-fetch', 'undefined-client-env', 'stale-prop-copy', 'skipped-request-validation'],
+      [
+        'list-item-fetch',
+        'undefined-client-env',
+        'stale-prop-copy',
+        'overwritten-optional-spread',
+        'overwritten-merge',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {
     const started: string[] = [];

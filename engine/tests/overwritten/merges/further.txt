@@ -1,0 +1,36 @@
+=== a_handler_that_is_declared_as_a_function
+--- src/button.tsx
+export const Button = (props: { onClick?: (event: unknown) => void }) => {
+  function save(event: unknown) {
+    track();
+    props.onClick?.(event);
+  }
+  return <button onClick={save} {...props} />; //~ onClick
+};
+=== a_handler_that_is_remembered
+--- src/button.tsx
+import React, { useCallback } from 'react';
+export const Button = (props: { onClick?: () => void; onBlur?: () => void }) => {
+  const save = useCallback(() => {
+    track();
+    props.onClick?.();
+  }, [props]);
+  const leave = React.useCallback(() => {
+    track();
+    props.onBlur?.();
+  }, [props]);
+  return (
+    <button
+      onClick={save} //~ onClick
+      onBlur={leave} //~ onBlur
+      {...props}
+    />
+  );
+};
+=== a_style_that_is_remembered
+--- src/box.tsx
+import { useMemo } from 'react';
+export const Box = (props: { style?: object }) => {
+  const style = useMemo(() => ({ color: 'red', ...props.style }), [props.style]);
+  return <div style={style} {...props} />; //~ style
+};

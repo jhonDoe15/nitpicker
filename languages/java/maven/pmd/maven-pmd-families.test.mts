@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
@@ -38,6 +38,17 @@ describe('runPmd', () => {
         fieldOf(parseJson(readFileSync(path.join(reportDir, 'pmd.sarif'), 'utf8')), 'runs'),
       ),
     ).toBe(true);
+  });
+
+  it('drops the log of an earlier PMD run when there are no Java sources now', () => {
+    const basedir = projectWith({});
+    const reportDir = path.join(basedir, 'target/nitpicker');
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(path.join(reportDir, 'pmd-log.txt'), 'an earlier run');
+
+    runPmd(optionsFor(basedir, reportDir));
+
+    expect(existsSync(path.join(reportDir, 'pmd-log.txt'))).toBe(false);
   });
 
   it('throws the failure of the shared setup that both families hit', () => {

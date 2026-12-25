@@ -4,6 +4,7 @@ use super::{Call, Facts, Method};
 use crate::rust::bindings::head;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Methods<'f> {
@@ -12,7 +13,7 @@ pub struct Methods<'f> {
 }
 
 impl<'f> Methods<'f> {
-    pub fn by_package(files: &'f BTreeMap<String, Facts>) -> HashMap<&'f Path, Methods<'f>> {
+    pub fn by_package(files: &'f BTreeMap<String, Arc<Facts>>) -> HashMap<&'f Path, Methods<'f>> {
         let mut packages: HashMap<&Path, Methods> = HashMap::new();
         for facts in files.values() {
             let Methods { by_id, fields } = packages.entry(&facts.package).or_default();
@@ -37,19 +38,22 @@ impl<'f> Methods<'f> {
     }
 
     pub fn locks_again(&self, root: &'f Call, held: &Take, library: Library) -> Option<&'f str> {
+        self.reached(root).into_iter().find(|(_, take)| take.clashes(held, library)).map(|(name, _)| name)
+    }
+
+    pub fn reached(&self, root: &'f Call) -> Vec<(&'f str, &'f Take)> {
         let mut seen = HashSet::new();
         let mut waiting = vec![root];
+        let mut takes = Vec::new();
         while let Some(call) = waiting.pop() {
             let Some(method) = self.by_id.get(call.target.as_str()).copied().flatten() else { continue };
             if (method.asynchronous && !call.awaited) || !seen.insert(method.id.as_str()) {
                 continue;
             }
             let open = |choice: &Choice| !choice.rules_out(&call.choice, &root.choice);
-            if method.takes.iter().any(|(take, choice)| open(choice) && take.clashes(held, library)) {
-                return Some(&call.name);
-            }
+            takes.extend(method.takes.iter().filter(|(_, choice)| open(choice)).map(|(take, _)| (&*call.name, take)));
             waiting.extend(method.calls.iter().filter(|call| open(&call.choice)));
         }
-        None
+        takes
     }
 }

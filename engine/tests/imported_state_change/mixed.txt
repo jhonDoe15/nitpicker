@@ -1,0 +1,65 @@
+=== sign-in 14 21 29
+import type { Request } from 'express';
+import { users } from '../library/users';
+import env, { type Provider } from '../env';
+import { audit, limits, providers } from './state';
+import { sessions } from './sessions';
+import * as flags from '../flags';
+
+export async function discover(issuer: string) {
+  const answer = await fetch(`${issuer}/.well-known/openid-configuration`);
+  const found = (await answer.json()) as { authorization_endpoint: string; token_endpoint: string };
+  if (env.authorizeUrl) {
+    return;
+  }
+  env.authorizeUrl = found.authorization_endpoint;
+  env.tokenUrl = found.token_endpoint;
+}
+
+export function register(provider: Provider) {
+  const known = providers.find((other) => other.name === provider.name);
+  if (!known) {
+    providers.push(provider);
+  }
+  return [...providers].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function attempt(request: Request, limits: { left: number }) {
+  limits.left -= 1;
+  const { failures } = audit;
+  failures[request.ip ?? ''] = (failures[request.ip ?? ''] ?? 0) + 1;
+  if (flags.current.lockAccounts && limits.left <= 0) {
+    sessions.close(request.ip);
+  }
+}
+
+export function summary() {
+  const own = { ...limits, open: sessions.count };
+  own.left = Math.max(0, own.left);
+  users.lastSeen = Date.now();
+  return own;
+}
+--- src/env.ts
+export interface Provider { name: string }
+class Environment {
+  public authorizeUrl = process.env.AUTHORIZE_URL;
+  public tokenUrl = process.env.TOKEN_URL;
+}
+const env = new Environment();
+export default env;
+--- src/flags.ts
+export const current = { lockAccounts: false };
+--- src/library/users.ts
+import { createStore } from 'some-store';
+export const users = createStore({ lastSeen: 0 });
+--- src/auth/state.ts
+import type { Provider } from '../env';
+export const providers: Provider[] = [];
+export const limits = { left: 5 };
+export const audit = { failures: {} as Record<string, number> };
+--- src/auth/sessions.ts
+const open: string[] = [];
+export const sessions = {
+  get count() { return open.length; },
+  close(ip?: string) { open.splice(open.indexOf(ip ?? ''), 1); },
+};

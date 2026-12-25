@@ -1,9 +1,9 @@
 use super::declarations::used;
-use super::{Found, Import};
+use super::{Found, Import, paths};
 use crate::context::calls::Call;
 use crate::typescript::calls::sites::Site;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, Expression};
+use oxc_ast::ast::BindingPattern;
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
 
@@ -73,36 +73,13 @@ pub(super) fn imported(site: &Site, source: &str, imported: Option<String>, symb
     import
 }
 
-fn written(site: &Site, value: &Expression) -> Option<String> {
-    match value.get_inner_expression() {
-        Expression::StringLiteral(source) => source.value.as_str().map(str::to_string),
-        Expression::TemplateLiteral(text) if text.expressions.is_empty() => {
-            Some(site.file.slice(text.span.start + 1, text.span.end - 1).to_string())
-        }
-        _ => None,
-    }
-}
-
-fn loads(callee: &Expression) -> bool {
-    match callee {
-        Expression::Identifier(id) => id.name == "require",
-        Expression::StaticMemberExpression(member) => {
-            let name = member.property.name.as_str();
-            let meta = matches!(member.object, Expression::ImportMeta(_)) && name.starts_with("glob");
-            meta || name == "requireActual" || name == "importActual"
-        }
-        _ => false,
-    }
-}
-
-pub(super) fn loaded(site: &Site, node: NodeId) -> Option<String> {
+pub(super) fn loaded(site: &Site, node: NodeId) -> Vec<String> {
+    let fixed = |source: Option<&str>| source.map(str::to_string).into_iter().collect();
     match site.kind(node) {
-        AstKind::TSImportType(import) => import.source.value.as_str().map(str::to_string),
-        AstKind::TSExternalModuleReference(import) => import.expression.value.as_str().map(str::to_string),
-        AstKind::ImportExpression(import) => written(site, &import.source),
-        AstKind::CallExpression(call) if loads(&call.callee) => {
-            written(site, call.arguments.first()?.as_expression()?)
-        }
-        _ => None,
+        AstKind::TSImportType(import) => fixed(import.source.value.as_str()),
+        AstKind::TSExternalModuleReference(import) => fixed(import.expression.value.as_str()),
+        AstKind::ImportExpression(import) => paths::imported(site, &import.source),
+        AstKind::CallExpression(call) => paths::called(site, call),
+        _ => Vec::new(),
     }
 }

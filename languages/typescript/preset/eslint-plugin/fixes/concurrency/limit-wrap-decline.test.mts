@@ -1,5 +1,5 @@
 import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
-import { dependencyProjects, kept } from './typed-project.mts';
+import { dependencyProjects, kept } from './test-support/typed-project.mts';
 
 const IMPORT = "import pLimit from 'p-limit';\n";
 const { esm, missing, devOnly, commonjs, oldCommonjs } = dependencyProjects('p-limit', {

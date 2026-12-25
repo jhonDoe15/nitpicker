@@ -1,9 +1,17 @@
 //! `isPagingCall`: a call of a `for`, `while` or `do ... while` loop that reads the next page, the next cursor or
 //! the loop's own test, rather than one item each pass.
+use super::bounded::page_reads::page_offsets;
+use super::followed::picked_items::{declared_bindings, picks_item, takes_picked};
 use super::names::{descendants, is_function, name_of, pass_roots};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::retry_loops::exits_loop;
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
+pub static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$").unwrap()
+});
 const ARITHMETIC_OPERATORS: [&str; 6] = ["+", "-", "*", "/", "%", "**"];
 
 fn operator(node: Node) -> String {
@@ -23,7 +31,7 @@ fn is_named(node: Option<Node>, name: &Option<String>) -> bool {
     node.is_some_and(|node| node.is("Identifier") && name_of(Some(node)) == *name)
 }
 
-fn is_arithmetic_self_update(node: Node) -> bool {
+pub fn is_arithmetic_self_update(node: Node) -> bool {
     let op = operator(node);
     if op != "=" {
         return ARITHMETIC_OPERATORS.contains(&&op[..op.len().saturating_sub(1)]);
@@ -45,7 +53,7 @@ fn is_unit(node: Option<Node>) -> bool {
     value.is_some_and(|value| value.is("Literal") && value.get("value") == Value::Number(1.0))
 }
 
-fn is_counter_step(node: Node) -> bool {
+pub fn is_counter_step(node: Node) -> bool {
     if operator(node) != "=" {
         return is_unit(node.node("right"));
     }
@@ -67,7 +75,7 @@ fn is_paging_loop(lp: Node, nodes: &[Node]) -> bool {
     })
 }
 
-fn is_reference(node: Node) -> bool {
+pub fn is_reference(node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
     }
@@ -78,7 +86,7 @@ fn is_reference(node: Node) -> bool {
 }
 
 /// `namesIn`: the names a subtree reads, member properties and object keys left out.
-fn names_in(node: Node) -> HashSet<String> {
+pub fn names_in(node: Node) -> HashSet<String> {
     descendants(node, is_function).into_iter().filter(|each| is_reference(*each)).filter_map(|each| name_of(Some(each))).collect()
 }
 
@@ -90,12 +98,12 @@ fn binding_of(node: Node) -> Option<(Option<Node>, Option<Node>, bool)> {
 }
 
 /// `derivesFrom`: the value holds the call, or reads one of the names.
-fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
+pub fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
     value.contains(call) || !names.is_disjoint(&names_in(value))
 }
 
 /// `resultNames`: the names bound to the call's result, or to a value read from one of them.
-fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
+pub fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
     let bindings: Vec<(Node, Node)> = nodes.iter().filter_map(|node| binding_of(*node)).filter_map(|(target, value, _)| target.zip(value)).collect();
     let mut names = HashSet::new();
     loop {
@@ -113,7 +121,7 @@ fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
 
 /// `nodesPerPass`: the nodes of the loop body, and the assignments of a `for` update that wait for the next page or
 /// read the call's result.
-fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
+pub fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
     let mut nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
     let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else { return nodes };
     let results = result_names(call, &nodes);
@@ -139,17 +147,43 @@ fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
     varying
 }
 
+pub fn arguments_of(call: Node) -> Vec<Node> {
+    if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() }
+}
+
+/// `followsCursor`: a call that takes the cursor its last result gave, in a loop that ends when there is none.
+fn follows_cursor(call: Node, lp: Node, nodes: &[Node]) -> bool {
+    let arguments = arguments_of(call);
+    if takes_picked(&arguments, &declared_bindings(nodes), &picks_item) || !lp.node("body").is_some_and(exits_loop) {
+        return false;
+    }
+    let inputs: HashSet<String> = arguments.into_iter().flat_map(names_in).collect();
+    let results = result_names(call, nodes);
+    nodes.iter().filter(|node| is_identifier_assignment(**node) && operator(**node) == "=").any(|node| {
+        let (Some(name), Some(right)) = (left_name(*node), node.node("right")) else { return false };
+        let mut names = results.clone();
+        names.remove(&name);
+        let read = descendants(right, is_function).into_iter().filter_map(|each| name_of(Some(each)));
+        inputs.contains(&name)
+            && derives_from(right, call, &names)
+            && std::iter::once(name).chain(read).any(|each| CURSOR.is_match(&each))
+    })
+}
+
 /// `isPagingCall`; `lp` is the loop of the enclosing site (`None` for an iteration callback).
 pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
     let Some(lp) = lp.filter(|lp| !(lp.is("ForOfStatement") || lp.is("ForInStatement"))) else { return false };
-    let arguments = if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() };
-    let inputs: Vec<String> = arguments.into_iter().flat_map(names_in).collect();
+    let inputs: Vec<String> = arguments_of(call).into_iter().flat_map(names_in).collect();
     let stepped = stepped_names(lp);
     let polling = lp.node("test").is_some_and(|test| test.contains(call));
-    if polling || inputs.iter().any(|name| stepped.contains(name)) {
+    let offsets: Vec<String> = page_offsets(call).into_iter().flat_map(names_in).collect();
+    if polling || inputs.iter().chain(&offsets).any(|name| stepped.contains(name)) {
         return true;
     }
     let nodes = nodes_per_pass(call, lp);
+    if follows_cursor(call, lp, &nodes) {
+        return true;
+    }
     if !is_paging_loop(lp, &nodes) {
         return false;
     }

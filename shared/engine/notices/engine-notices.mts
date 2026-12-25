@@ -60,10 +60,10 @@ function readNoticeFile(file: string): NoticeRead {
 
 function noticeOf(file: string): EngineNotice | undefined {
   const read = readNoticeFile(file);
-  if (read.kind === 'unreadable') {
-    return undefined;
-  }
-  const { value } = read;
+  return read.kind === 'unreadable' ? undefined : storedNoticeOf(read.value);
+}
+
+export function storedNoticeOf(value: unknown): EngineNotice | undefined {
   const step = optionalText(fieldOf(value, 'step')) ?? '';
   return step === ''
     ? undefined

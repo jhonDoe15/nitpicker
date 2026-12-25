@@ -62,7 +62,7 @@ describe('facts the engine rules get from the project', () => {
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
       'no-interval-polling-in-tests.fixture=false',
       ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
-      'no-multiple-collection-joins.joins-by-default=true',
+      'no-multiple-collection-joins.load-strategy=version-default',
       ...[
         'no-query-per-parent',
         'no-remote-call-in-transaction',
@@ -124,6 +124,7 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.fake-clock=`vi.useFakeTimers()` and `vi.setSystemTime(...)`',
       'no-real-time-random-or-network.fix-random=`vi.spyOn(Math, "random")`',
       'no-real-time-random-or-network.network=false',
+      'no-uncleared-shared-mock.restores-all=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
       'no-unused-dom-environment.runnable=false',

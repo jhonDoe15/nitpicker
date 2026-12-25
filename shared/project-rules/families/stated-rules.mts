@@ -25,7 +25,7 @@ const JAVA: readonly PresetId[] = ['java'];
 const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   repeatedFormat: {
     limit:
-      'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile` and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
+      'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile`, `Pattern.matches`, the `String` methods `matches`, `replaceAll`, `replaceFirst` and `split` and the `regexp` of `@Pattern`, and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
     languages: SCRIPT_JAVA_AND_RUST,
   },
   restatedList: {
@@ -50,7 +50,7 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   },
   repeatedCondition: {
     limit:
-      'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported; on Rust the operands may be any fields or argument-free method calls on a struct or enum of the project, or a comparison of one with a literal or a constant, a method that changes the value is left alone, and so are `examples` folders',
+      'one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported; on Rust the operands may be any fields or argument-free method calls on a struct or enum of the project, or a comparison of one with a literal or a constant, a method that changes the value is left alone, and so are `examples` folders',
     languages: [...JAVA, 'rust'],
   },
   repeatedConversion: {
@@ -80,16 +80,21 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   },
 };
 
+export const FAILING_STATED_RULES: readonly string[] = [STATED_RULE_IDS.repeatedCondition];
+
 function columnsOf(languages: readonly PresetId[]): LanguageColumns {
   return Object.fromEntries(PRESET_IDS.map((id) => [id, languages.includes(id)]));
 }
 
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {
-  return Object.entries(RULES).map(([key, { limit, languages }]) => ({
-    id: String(Reflect.get(ids, key)),
-    check: 'structure',
-    limit,
-    enforcedBy: columnsOf(languages),
-    reportOnly: true,
-  }));
+  return Object.entries(RULES).map(([key, { limit, languages }]) => {
+    const id = String(Reflect.get(ids, key));
+    return {
+      id,
+      check: 'structure',
+      limit,
+      enforcedBy: columnsOf(languages),
+      ...(FAILING_STATED_RULES.includes(id) ? {} : { reportOnly: true as const }),
+    };
+  });
 }

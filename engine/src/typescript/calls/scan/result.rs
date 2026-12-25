@@ -1,5 +1,7 @@
 //! Whether a function builds a value of its own for its callers (#5046): not nothing, not `this`, not what a type
-//! parameter or a call it forwards stands for.
+//! parameter or a call it forwards stands for, not a function (#5844).
+mod functions;
+
 use crate::context::calls::{Built, Parameter};
 use oxc_ast::AstKind;
 use oxc_ast::ast::TSTypeParameterDeclaration;
@@ -22,6 +24,9 @@ struct Returned {
     /// The fields of each object written out, and whether a returned value is anything else.
     objects: Vec<Vec<String>>,
     unlisted: bool,
+    /// Whether a function is returned, and whether a value that is not plainly one is.
+    function: bool,
+    other_than_function: bool,
 }
 
 /// What each function of a file returns, by the offset the function starts at.
@@ -82,7 +87,7 @@ impl Returned {
     }
 
     /// Takes one returned value; `own` holds the objects with a method that reads the object itself.
-    fn take(&mut self, value: &Expression, own: &HashSet<u32>) {
+    fn take(&mut self, semantic: &Semantic, value: &Expression, own: &HashSet<u32>) {
         let inner = value.get_inner_expression();
         let nothing = matches!(inner, Expression::Identifier(it) if it.name == "undefined")
             || matches!(inner, Expression::UnaryExpression(it) if it.operator.is_void())
@@ -92,6 +97,11 @@ impl Returned {
         match inner {
             Expression::Identifier(it) => self.names.push(it.name.to_string()),
             _ => self.other |= !nothing,
+        }
+        if !nothing && !matches!(inner, Expression::NullLiteral(_)) {
+            let callable = functions::is_function(semantic, value);
+            self.function |= callable;
+            self.other_than_function |= !callable;
         }
         self.members.extend(members(value));
         match keys(value).filter(|_| !own.contains(&inner.span().start)) {
@@ -213,12 +223,12 @@ impl Returns {
                         .ancestor_kinds(node.id())
                         .find(|kind| matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)));
                     if let Some(owner) = owner {
-                        found.entry(owner.span().start).or_default().take(value, &own);
+                        found.entry(owner.span().start).or_default().take(semantic, value, &own);
                     }
                 }
                 AstKind::ArrowFunctionExpression(arrow) => {
                     if let Some(value) = arrow.get_expression() {
-                        found.entry(arrow.span.start).or_default().take(value, &own);
+                        found.entry(arrow.span.start).or_default().take(semantic, value, &own);
                     }
                 }
                 _ => {}
@@ -241,6 +251,10 @@ impl Returns {
         let returned = self.by_start.get(&start)?;
         let handed_back = |name: &String| params.iter().any(|param| &param.name == name);
         if !returned.other && returned.names.iter().all(handed_back) {
+            return None;
+        }
+        let hands_function = returned.function && !returned.other_than_function;
+        if hands_function || annotation.is_some_and(|one| functions::is_function_type(&one.type_annotation)) {
             return None;
         }
         let mut listed = returned.members.clone();

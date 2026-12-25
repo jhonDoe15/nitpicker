@@ -25,6 +25,7 @@ import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './form
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
+import { withoutSettledCharset } from './sarif/releases/default-charset.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
@@ -90,6 +91,14 @@ type ModuleFinish = () => Findings;
 
 type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
 
+function structureFindings({ reportRoot, projectRoot, ...context }: ModuleContext): Findings {
+  const limits = { ...fieldsOf(context['classLimits']), projectRoot };
+  return [
+    ...findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot']),
+    ...findingsFrom(readClassLimitFindings, reportRoot, limits),
+  ];
+}
+
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: unknown,
@@ -117,16 +126,8 @@ function readModuleFindings(
     ...findingsFrom(formatFindings, context),
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : findingsFrom(checkstyleFindings, context)),
     ...coverageFindings(context, { crapLimit, structureSkipped }),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot'])),
+    ...(structureSkipped ? [] : structureFindings(context)),
     ...findingsFrom(readDocCommentFindings, { projectRoot, manifest: context[MANIFEST], kotlin }),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readClassLimitFindings, reportRoot, {
-          ...fieldsOf(context['classLimits']),
-          projectRoot,
-        })),
     ...ifTested(context['jacoco'], (report) => branchFindings(context, report)),
     ...(kotlin ? findingsFrom(readKotlinFindings, context, crapLimit) : []),
     ...findingsFrom(readGuardFindings, {
@@ -136,7 +137,8 @@ function readModuleFindings(
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
   return () => {
-    const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+    const reported = withoutSettledCharset(findings, fieldOf(context[MANIFEST], 'compiler'));
+    const effects = listOf(callUntyped(withEffectsFindings, context, reported));
     return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
   };
 }

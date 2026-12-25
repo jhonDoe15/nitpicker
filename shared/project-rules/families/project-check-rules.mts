@@ -7,6 +7,9 @@ export const PROJECT_CHECK_RULE_IDS = {
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
+  overwrittenOptionalSpread: 'overwritten-optional-spread',
+  overwrittenMerge: 'overwritten-merge',
+  importedStateChange: 'no-imported-state-change',
 };
 
 const SCRIPTS = {
@@ -35,7 +38,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.undefinedClientEnv,
       ...IN_SCRIPTS,
       limit:
-        "report-only: code that runs in the browser (a client module, a page of the pages router or a module that one of them imports, or any module of a Vite app) and reads an environment variable that is undefined there: in Next.js a name without the `NEXT_PUBLIC_` prefix, or a public name read any other way than spelled out as `process.env.NEXT_PUBLIC_NAME`; in a Vite app an `import.meta.env` name without the `VITE_` prefix; code that only the server runs, names the bundler's configuration sets, and shared code with another value for a missing one are left alone",
+        "report-only: code that runs in the browser of a Next.js, Vite or Create React App and reads an environment variable that the bundler leaves undefined there: a name without the public prefix, or in Next.js a public name not spelled out as `process.env.NEXT_PUBLIC_NAME`; also a module that throws without it as it loads; server-only code, names the bundler's configuration provides, and shared code with another value for a missing one are left alone",
     },
     {
       id: ids.serverActionWithoutAuth,
@@ -56,10 +59,28 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
     {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
+    },
+    {
+      id: ids.overwrittenMerge,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
+    },
+    {
+      id: ids.importedStateChange,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
+    },
+    {
       id: ids.skippedRequestValidation,
       ...IN_TYPESCRIPT,
       limit:
-        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type` and those of a class bound as a list, where `ValidationPipe` stands before the handler, and those of every request class when no file registers a pipe; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
+        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
     },
   ];
 }
