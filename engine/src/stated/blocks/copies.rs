@@ -92,8 +92,8 @@ pub fn java(text: &str) -> Vec<Copied> {
         lexer.blank();
         let rest = cut(text, lexer.at..text.len());
         let Some(first) = rest.chars().next() else { return lexer.found };
-        if rest.starts_with("/*") {
-            let end = rest[2..].find("*/").map_or(text.len(), |at| lexer.at + at + 4);
+        if let Some(comment) = rest.strip_prefix("/*") {
+            let end = comment.find("*/").map_or(text.len(), |at| lexer.at + at + 4);
             if end < text.len() {
                 lexer.comment(end);
                 continue;

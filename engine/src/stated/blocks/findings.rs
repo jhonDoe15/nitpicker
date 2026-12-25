@@ -20,7 +20,7 @@ struct Place {
     column: usize,
     end_line: usize,
     tokens: usize,
-    meaning: Option<Vec<String>>,
+    meaning: Meaning,
     around: Surroundings,
 }
 
@@ -29,9 +29,10 @@ struct Shared<'p> {
     places: Vec<&'p Place>,
 }
 
+type Meaning = Option<Vec<String>>;
 type Wanted = Vec<(usize, Written)>;
 
-fn package<'s>(files: &'s [Stated], file: usize) -> &'s str {
+fn package(files: &[Stated], file: usize) -> &str {
     &files[file].package
 }
 
@@ -68,16 +69,16 @@ fn judged(
     file: usize,
     (source, copied): (&Source, &[Copied]),
     wanted: &Wanted,
-    meaning: impl FnOnce(&[Block]) -> Vec<Option<Vec<String>>>,
+    meaning: impl FnOnce(&[Block]) -> Vec<Meaning>,
 ) -> Vec<Place> {
     let blocks = source.find(&wanted.iter().map(|(_, written)| *written).collect::<Vec<_>>());
     let quiet = silent::file(path, source);
     let meanings = if quiet { vec![None; blocks.len()] } else { meaning(&blocks) };
-    let place = |((block, meaning), (group, _)): ((Block, Option<Vec<String>>), &(usize, Written))| {
+    let place = |((block, meaning), group): ((Block, Meaning), usize)| {
         let (from, to) = (source.tree.part(block.first()).from, source.tree.part(block.last()).to);
         Place {
             file,
-            group: *group,
+            group,
             from,
             to,
             line: source.line(from),
@@ -88,7 +89,7 @@ fn judged(
             around: Surroundings::of(copied, file, from..to),
         }
     };
-    blocks.into_iter().zip(meanings).zip(wanted).map(place).collect()
+    blocks.into_iter().zip(meanings).zip(wanted.iter().map(|(group, _)| *group)).map(place).collect()
 }
 
 fn read(project: &Path, stated: &Stated, file: usize, wanted: &Wanted) -> Vec<Place> {
