@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineCrashedOn } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 import { isEngineReport } from '../../../../shared/engine/report/engine-report.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
@@ -53,9 +54,9 @@ function readReport(out: string): unknown {
   if (!isEngineReport(report)) {
     throw failure('the Rust rules did not run: the engine report has no schemaVersion');
   }
-  const handedBack = listOf(fieldOf(report, 'handBacks')).map(
-    (entry) => `${textOf(fieldOf(entry, 'file'))} (${textOf(fieldOf(entry, 'reason'))})`,
-  );
+  const handedBack = listOf(fieldOf(report, 'handBacks'))
+    .filter((entry) => !engineCrashedOn(textOf(fieldOf(entry, 'file'))))
+    .map((entry) => `${textOf(fieldOf(entry, 'file'))} (${textOf(fieldOf(entry, 'reason'))})`);
   if (handedBack.length > 0) {
     throw failure(`the Rust rules could not check ${handedBack.join(', ')}`);
   }

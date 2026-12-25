@@ -2,15 +2,20 @@ import { RULE_CRASHED_RULE } from '../../../../shared/rules/finding-parts.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import type { AnalyzerReport, Finding } from '../../../../shared/values/findings.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
+import type { Moves } from '../moved-names/declared/move-types.mts';
 import { changedByDiff } from './unknown-base.mts';
 
 type FindingTest = (finding: Finding) => boolean;
 
 const ANY_RULE = 'engine';
-const WHOLE_PROJECT = '.';
+const PROJECT = 'the project';
+const WHOLE_PROJECT: readonly string[] = ['.', PROJECT];
+const MODULE = 'module ';
 
 function crashesOf(report: AnalyzerReport | undefined): Finding[] {
-  return (report?.findings ?? []).filter(({ rule }) => rule === RULE_CRASHED_RULE);
+  return (report?.findings ?? []).filter(
+    ({ rule, classification }) => rule === RULE_CRASHED_RULE && classification === 'tool-error',
+  );
 }
 
 function keyOf({ path, identity }: Finding): string {
@@ -25,19 +30,31 @@ export function baseOnlyCrashes(
   return crashesOf(baseReport).filter((crash) => !onHead.has(keyOf(crash)));
 }
 
-function covers(crash: Finding, finding: Finding): boolean {
+function coversTool(crash: Finding, where: string, finding: Finding): boolean {
+  const inPlace = where === PROJECT || finding.path.startsWith(`${where.slice(MODULE.length)}/`);
+  return inPlace && finding.tool === crash.tool;
+}
+
+function covers(crash: Finding, finding: Finding, renames: Moves | undefined): boolean {
   const rule = crash.identity.slice(crash.identity.indexOf(':') + 1);
-  const isPair = rule === RULE_IDS.nearDuplicate && finding.rule === rule;
-  const samePlace = crash.path === WHOLE_PROJECT || crash.path === finding.path;
+  if (rule === PROJECT || rule.startsWith(MODULE)) {
+    return coversTool(crash, rule, finding);
+  }
+  const isPair =
+    finding.rule === RULE_IDS.nearDuplicate && (rule === finding.rule || rule === ANY_RULE);
+  const path = renames?.get(crash.path) ?? crash.path;
+  const samePlace = WHOLE_PROJECT.includes(path) || path === finding.path;
   return isPair || (samePlace && (rule === ANY_RULE || rule === finding.rule));
 }
 
 export function uncheckedOnBase(
   crashes: readonly Finding[],
   touchedCode: TouchedCode | undefined,
+  renames: Moves | undefined,
 ): FindingTest | undefined {
   return crashes.length === 0
     ? undefined
     : (finding) =>
-        !changedByDiff(finding, touchedCode) && crashes.some((crash) => covers(crash, finding));
+        !changedByDiff(finding, touchedCode) &&
+        crashes.some((crash) => covers(crash, finding, renames));
 }

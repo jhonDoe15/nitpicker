@@ -52,6 +52,7 @@ function comparedRuns(
   baseFindings: readonly Finding[],
   headFindings: readonly Finding[],
   changedLines: ReadonlyMap<string, TouchedEntry> = new Map(),
+  baseToHeadRenames = new Map<string, string>(),
 ) {
   const toolErrors: ReportEntry[] = [];
   const { outcomes, notes } = compareAnalyzers({
@@ -59,6 +60,7 @@ function comparedRuns(
     baseRun: run(baseFindings),
     headRun: run(headFindings),
     toolErrors,
+    baseToHeadRenames,
     touchedCode: { changedLines, isStrictRule: () => false, testsRemoved: false },
   });
   return { result: resultOf(outcomes), notes, toolErrors };
@@ -384,6 +386,35 @@ describe('a rule that crashed on one function', () => {
     const pair = { ...COMPILE_ERROR, rule: 'near-duplicate', path: 'src/C.java' };
 
     const { result } = comparedRuns([skipped], [pair]);
+
+    expect(result.newFindings).toEqual([]);
+  });
+
+  it('does not count a near duplicate elsewhere as new when the engine crashed on the base', () => {
+    const skipped = { ...CRASHED, identity: 'rule-crashed:engine' };
+    const pair = { ...COMPILE_ERROR, rule: 'near-duplicate', path: 'src/C.java' };
+
+    expect(comparedRuns([skipped], [pair]).result.newFindings).toEqual([]);
+  });
+
+  it.each([
+    ['the project', 'src/B.java', []],
+    ['module app', 'app/B.java', []],
+    ['module app', 'lib/B.java', ['LongMethod']],
+  ])('reads a detekt crash in %s when it compares a finding in %s', (where, file, expected) => {
+    const crash = { ...CRASHED, tool: 'detekt', path: '.', identity: `rule-crashed:${where}` };
+    const found = { ...COMPILE_ERROR, tool: 'detekt', rule: 'LongMethod', path: file };
+
+    const { result } = comparedRuns([crash], [found]);
+
+    expect(result.newFindings.map(({ rule }) => rule)).toEqual(expected);
+  });
+
+  it('follows a rename of the file the base crashed on', () => {
+    const found = { ...COMPILE_ERROR, rule: 'shorter-condition', path: 'src/Moved.java' };
+    const renames = new Map([['src/B.java', 'src/Moved.java']]);
+
+    const { result } = comparedRuns([CRASHED], [found], undefined, renames);
 
     expect(result.newFindings).toEqual([]);
   });

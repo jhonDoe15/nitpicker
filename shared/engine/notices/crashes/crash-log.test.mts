@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { troubleshootingSentence } from '../../../messages/troubleshooting.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { runEngineSync } from '../../engine-run.mts';
-import { openCrashLog } from './crash-log.mts';
+import { engineCrashedOn, openCrashLog } from './crash-log.mts';
 
 const HELP = String(troubleshootingSentence('a-rule-crashes'));
 const binary = findEngine({});
@@ -60,5 +60,25 @@ describe.skipIf(binary === undefined)('a file the engine panics on', () => {
 
   it('is not reported when nothing crashes', () => {
     expect(reused([]).findings).toEqual([]);
+  });
+});
+
+describe('a file the engine handed back', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('is known to have crashed when the log names it, by its full or its shown path', () => {
+    const log = openCrashLog();
+    const file = String(log.environment['NITPICKER_ENGINE_CRASHES']);
+    writeFileSync(file, `${JSON.stringify({ file: '/project/src/a.rs' })}\n`);
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', file);
+
+    const known = ['src/a.rs', '/project/src/a.rs', 'b.rs', 'rc/a.rs'].map(engineCrashedOn);
+    log.remove();
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', undefined);
+
+    expect(known).toEqual([true, true, false, false]);
+    expect(engineCrashedOn('src/a.rs')).toBe(false);
   });
 });

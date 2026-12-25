@@ -233,3 +233,9 @@ describe('red-base notes in the reports', () => {
     });
   });
 });
+
+describe('a note about a rule that crashed on the base', () => {
+  it('is not summarized as failing tests', () => {
+    expect(noteSummaryLines([{ ...NOTE, rule: 'rule-crashed' }])).toEqual([]);
+  });
+});

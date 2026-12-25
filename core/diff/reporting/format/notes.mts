@@ -1,4 +1,5 @@
 import {
+  RULE_CRASHED_RULE,
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_TIMED_OUT_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
@@ -7,6 +8,7 @@ import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
 const CONTINUATION_INDENT = '  ';
+const NOT_TEST_NOTES: readonly unknown[] = ['tests-removed', RUN_NOTE_RULE, RULE_CRASHED_RULE];
 
 export function noteText(note: ReportEntry): string {
   const [first = '', ...rest] = textOf(note.message).split('\n');
@@ -40,7 +42,7 @@ function outcomeOf(failed: readonly ReportEntry[]): string {
 }
 
 export function noteSummaryLines(notes: readonly ReportEntry[] = []): string[] {
-  const failed = notes.filter(({ rule }) => rule !== 'tests-removed' && rule !== RUN_NOTE_RULE);
+  const failed = notes.filter(({ rule }) => !NOT_TEST_NOTES.includes(rule));
   if (failed.length === 0) {
     return [];
   }

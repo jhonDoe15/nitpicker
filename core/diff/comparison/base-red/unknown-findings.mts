@@ -6,6 +6,7 @@ import {
 } from './unknown-base.mts';
 import { baseOnlyCrashes, uncheckedOnBase } from './crashed-base.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
+import type { Moves } from '../moved-names/declared/move-types.mts';
 import type { AnalyzerReport, Finding } from '../../../../shared/values/findings.mts';
 
 type FindingTest = (finding: Finding) => boolean;
@@ -27,12 +28,14 @@ export function unknownOnBaseOf({
   headRun,
   touchedCode,
   unknownFailures,
+  baseToHeadRenames,
 }: {
   readonly name: string;
   readonly baseRun: ReportsRun;
   readonly headRun?: ReportsRun | undefined;
   readonly touchedCode?: TouchedCode | undefined;
   readonly unknownFailures: readonly Finding[] | undefined;
+  readonly baseToHeadRenames?: Moves | undefined;
 }): FindingTest | undefined {
   const crashes = baseOnlyCrashes(baseRun.reports.get(name), headRun?.reports.get(name));
   return eitherOf(
@@ -40,7 +43,7 @@ export function unknownOnBaseOf({
       unknownFailures === undefined ? undefined : unknownOnBase(unknownFailures, touchedCode),
       unknownMutants(mutationFailures(baseRun.reports.get(name)), touchedCode),
     ),
-    uncheckedOnBase(crashes, touchedCode),
+    uncheckedOnBase(crashes, touchedCode, baseToHeadRenames),
   );
 }
 

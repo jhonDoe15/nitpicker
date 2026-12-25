@@ -291,13 +291,14 @@ file may be missing from this report``.
 does not handle. Only the named functions went unchecked by that rule; its other findings and the other
 rules are reported. When the crash is not tied to one function, the whole rule checked nothing, and the
 error says so. An engine crash names the file and the engine pass: whatever that pass reads from the file
-is missing, unless another tool checked the file instead.
+is missing, unless another tool checked the file instead. An engine crash has no exception.
 
 A comparison with a base reports only the head's crashes as errors. When only the base crashed, a note says
 so, and findings of that rule there that the change did not edit are not counted as new.
 
 **Fix.** Please open an issue with the message and, if you can, the function. To get a passing run until
-it is fixed, add an exception for that rule on the file. An error for a whole rule has no file to except.
+it is fixed, add an exception for that rule on the file. An error for a whole rule, or for an engine crash,
+cannot be excepted.
 
 ### A run crashes or stops partway
 

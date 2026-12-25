@@ -29,8 +29,25 @@ function written(file: string): string {
   }
 }
 
-function crashOf(line: string): Crash {
-  const value = parseJson(line);
+export function engineCrashedOn(file: string): boolean {
+  const log = process.env[CRASH_LOG_VARIABLE];
+  return (
+    log !== undefined &&
+    loggedLines(written(log)).some((line) => {
+      const crashed = textOf(fieldOf(line, 'file')).replaceAll('\\', '/');
+      return crashed === file || crashed.endsWith(`/${file}`);
+    })
+  );
+}
+
+function loggedLines(text: string): unknown[] {
+  return text
+    .split('\n')
+    .filter((line) => line !== '')
+    .map(parseJson);
+}
+
+function crashOf(value: unknown): Crash {
   return {
     pass: textOf(fieldOf(value, 'pass')),
     file: textOf(fieldOf(value, 'file')),
@@ -56,11 +73,9 @@ function crashMessage(file: string, crashes: readonly [Crash, ...Crash[]]): stri
 
 function crashedFileFindings(text: string, tool: string, root: string): Finding[] {
   const byFile = new Map<string, [Crash, ...Crash[]]>();
-  for (const crash of text
-    .split('\n')
-    .filter((line) => line !== '')
-    .map(crashOf)) {
-    addToGroup(byFile, shownFile(crash.file, root), crash);
+  for (const crash of loggedLines(text).map(crashOf)) {
+    const shown = shownFile(crash.file, root);
+    addToGroup(byFile, shown, { ...crash, reason: crash.reason.replaceAll(crash.file, shown) });
   }
   return [...byFile].map(([file, crashes]) => ({
     tool,
