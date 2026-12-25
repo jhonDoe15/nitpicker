@@ -23,19 +23,6 @@ import { appendAll } from '../../../shared/lists/lists.mts';
 
 type Summary = ReportData['summary'];
 
-const stagedLinesOf: (summary: unknown) => readonly string[] = stagedLines;
-const quickLinesOf: (summary: unknown) => readonly unknown[] = quickLines;
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-const projectLinesOf: (summary: unknown) => readonly string[] = projectLine;
-const skippedLinesOf: (summary: unknown) => readonly string[] = skippedLines;
-const changeOf: (metric: ReportEntry) => string = metricChange;
-const activeAndClean: (
-  tools: readonly unknown[],
-  isActive: (tool: unknown) => boolean,
-) => { readonly active: unknown[]; readonly clean: number } = splitTools;
-const isActive: (tool: unknown) => boolean = isActiveDiffTool;
-const cleanLineOf: (clean: number) => string = cleanLine;
-
 function field(value: unknown, key: string): string {
   return textOf(fieldOf(value, key));
 }
@@ -64,13 +51,13 @@ function summaryLines(report: ReportData): unknown[] {
   const { summary } = report;
   return [
     'Nitpicker quality diff',
-    ...projectLinesOf(summary),
+    ...projectLine(summary),
     `Base ref: ${field(summary, 'requestedBaseRef')}`,
     `Merge base: ${field(summary, 'mergeBaseSha')}`,
     `Head: ${field(summary, 'headSha')}`,
-    ...stagedLinesOf(summary),
+    ...stagedLines(summary),
     `Status: ${field(summary, 'overallStatus')}`,
-    ...scopeLinesOf(summary),
+    ...scopeLine(summary),
     `New enforceable findings: ${field(summary, 'newEnforceableFindings')}`,
     `New findings: ${String(report.newFindings.length)}`,
     `Resolved findings: ${String(report.resolvedFindings.length)}`,
@@ -78,8 +65,8 @@ function summaryLines(report: ReportData): unknown[] {
     `Changed metrics: ${String(report.changedMetrics.length)}`,
     `Tool errors: ${String(report.toolErrors.length)}`,
     ...partialRunLines(summary),
-    ...skippedLinesOf(summary),
-    ...quickLinesOf(summary),
+    ...skippedLines(summary),
+    ...quickLines(summary),
   ];
 }
 
@@ -101,12 +88,12 @@ function toolCountLines(summary: Summary): string[] {
   if (tools.length === 0) {
     return ['Analyzers: none configured'];
   }
-  const { active, clean } = activeAndClean(tools, isActive);
+  const { active, clean } = splitTools(tools, isActiveDiffTool);
   return [
     '',
     'Per-tool counts:',
     ...active.map(toolCountLine),
-    ...(clean === 0 ? [] : [cleanLineOf(clean)]),
+    ...(clean === 0 ? [] : [cleanLine(clean)]),
   ];
 }
 
@@ -173,6 +160,6 @@ function appendMetricSection(lines: unknown[], metrics: readonly ReportEntry[]):
   lines.push('', 'Changed metrics:');
   for (const metric of metrics) {
     const where = `${textOf(metric.tool)}/${textOf(metric.rule)} ${textOf(metric.path)}`;
-    lines.push(`${where} ${field(metric, 'metric')}: ${changeOf(metric)}`);
+    lines.push(`${where} ${field(metric, 'metric')}: ${metricChange(metric)}`);
   }
 }

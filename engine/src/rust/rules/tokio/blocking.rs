@@ -112,7 +112,7 @@ impl FileRule for BlockingCallInAsync {
         let view = View::of(file);
         let bindings = view.bindings();
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            let Some(body) = bindings.body(call).filter(|body| body.kind.is_async()) else { continue };
+            let Some(body) = bindings.body(call).filter(|body| body.is_async) else { continue };
             if starts_runtime(&view, body.node) || in_test(&view, call) {
                 continue;
             }

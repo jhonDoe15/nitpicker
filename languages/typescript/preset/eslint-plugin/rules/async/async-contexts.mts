@@ -3,7 +3,7 @@ import { findVariable, isFunctionNode, resolveFunction } from '../analysis/const
 import type { ModuleBindings } from '../security/imported-names.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { isTypedHandler, type FrameworkTypes } from './request-handlers/typed-handlers.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import {
   FRAMEWORK_MODULES,
   NEST_DECORATORS,

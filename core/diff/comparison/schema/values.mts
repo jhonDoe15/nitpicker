@@ -1,11 +1,8 @@
 import { normalizeGitPath } from '../../git/normalize.mts';
-import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 import { isPlainObject } from '../../../../shared/values/readers.mts';
 import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 export { isPlainObject as isRecord };
-
-export const expandMetricEntries: (entries: readonly unknown[]) => unknown[] = expandMetricFindings;
 
 type IntegerBound = { readonly minimum: number; readonly kind: string };
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 
 function projectOptions(

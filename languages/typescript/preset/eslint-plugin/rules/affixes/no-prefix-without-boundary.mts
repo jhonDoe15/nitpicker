@@ -4,11 +4,11 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { endsWithBoundary, startsWithBoundary } from './boundaries.mts';
 import { isDirectoryName, isHostName, isLocationName, isPrefixName, nameText } from './names.mts';
-import { chainEnd } from '../../../../../../shared/traversal.mts';
+import { chainEnd, depthFirst } from '../../../../../../shared/traversal.mts';
 
 type MessageId = 'prefix' | 'suffix' | 'origin';
 type Node = TSESTree.Node;

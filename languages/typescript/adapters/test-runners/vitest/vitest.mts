@@ -2,15 +2,12 @@ import path from 'node:path';
 import { timeoutSetupSource } from './test-timeouts-setup.mts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { runNodeTool } from '../../quality-areas/typed/tooling.mts';
-import {
-  projectTestRetry,
-  readHeadPolicyFile,
-  vitestRetryArguments,
-} from '../typed/runner-tools.mts';
+import { projectTestRetry, readHeadPolicyFile } from '../typed/runner-tools.mts';
 import type { TestFileResult, TestOptions, TestRun } from '../typed/runner-types.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { readRun, removeTemporary, temporaryProjectPath, testTimeouts } from '../test-run.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { vitestRetryArguments } from '../../../preset/project-configs/test-runner/test-retry.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 import { FAILURE_DETAILS_VARIABLE } from '../../../preset/test-failures/vitest-failure-details.config.mts';
@@ -20,8 +17,6 @@ import { KEEP_PROJECT_TYPESCRIPT } from '../../../typescript-api/api-redirect.mt
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
 const REPORTER_OPTION = '--reporter';
-
-const sourcePath: (file: string) => string = checkoutModulePath;
 
 const TIMEOUT_SETUP_VARIABLE = 'NITPICKER_TEST_TIMEOUT_SETUP';
 const TIMEOUT_LIMITS_VARIABLE = 'NITPICKER_TEST_TIMEOUT_LIMITS';
@@ -83,7 +78,7 @@ function reportArguments(options: TestOptions, reportPath: string): string[] {
     '--outputFile',
     reportPath,
     REPORTER_OPTION,
-    sourcePath(path.join(options.policyRoot, FAILURE_DETAILS_REPORTER)),
+    checkoutModulePath(path.join(options.policyRoot, FAILURE_DETAILS_REPORTER)),
   ];
 }
 

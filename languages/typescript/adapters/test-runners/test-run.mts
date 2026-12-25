@@ -1,19 +1,17 @@
 import { existsSync, rmSync } from 'node:fs';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import path from 'node:path';
-import { trackTemporaryPath } from '../typed/tooling.mts';
-import { readLayout } from '../typed/head-policy.mts';
-import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolve.mts';
 import { readHeadPolicyFile, readTestReport } from './typed/runner-tools.mts';
-import {
-  isIntegrationTestFor,
-  resolveTestTimeouts,
-  type TimeoutPolicy,
-} from './typed/timeouts.mts';
+import { resolveTestTimeouts, type TimeoutPolicy } from './typed/timeouts.mts';
 import { COVERAGE_REPORT_PATH } from '../quality-areas/reporting/source-files/coverage-report.mts';
 import { formatProcessOutput } from '../quality-areas/reporting/test-report.mts';
-import { troubleshootingError } from '../lint-engine/typed/tools.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+} from '../../../../shared/messages/troubleshooting.mts';
+import { trackTemporaryPath } from '../../../../core/tooling/temporary-files.mts';
+import { readLayout } from '../../preset/head-policy.mts';
+import { isIntegrationTestFor } from '../../preset/layout/end-to-end-tests.mts';
 import type { NodeToolResult } from '../static-checks/shared.mts';
 import type {
   CoverageRun,
@@ -27,7 +25,6 @@ import { largest } from '../../../../shared/lists/lists.mts';
 
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 
-export const TEST_TIMEOUT_MS: number = TEST_TIMEOUT_CEILING_MS;
 const MAX_WORKERS = 4;
 
 export function testTimeouts(

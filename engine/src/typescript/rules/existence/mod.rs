@@ -2,7 +2,8 @@
 //! that name passes too.
 mod files;
 
-use self::files::{existence_checked_path, is_configured_path, name_of, read_call_path, unwrap_of};
+use crate::typescript::rules::support::nodes::{is_function, name_of};
+use self::files::{existence_checked_path, is_configured_path, read_call_path, unwrap_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::PickedOperands;
 use crate::typescript::rules::support::scope::Scopes;
@@ -16,7 +17,6 @@ const RULE: &str = "no-directory-passing-existence-check";
 const MESSAGE: &str = "An existence check is true for a directory, so this read throws EISDIR when a folder has the expected name. Check `statSync(path, { throwIfNoEntry: false })?.isFile()` instead, or read inside a `try` that handles `ENOENT` and `EISDIR`.";
 const CHAIN_READERS: [&str; 3] = ["map", "flatMap", "forEach"];
 const EXITS: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 static KIND_CHECKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:statSync|lstatSync|stat|lstat|isFile|isDirectory)(?-u:\b)").expect("kind checks"));
 static BARE_PROBE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:existsSync|pathExistsSync)$").expect("probe"));
@@ -28,10 +28,6 @@ struct Check<'c, 'a, 's> {
     reported: HashSet<u32>,
     found: Vec<Node<'s>>,
     checked: PickedOperands<'s, Node<'s>>,
-}
-
-fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 fn exits(node: Node) -> bool {

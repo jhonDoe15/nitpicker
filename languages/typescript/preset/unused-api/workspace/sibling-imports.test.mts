@@ -2,15 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { resolveLayoutFor as untypedResolveLayoutFor } from '../../layout.mts';
+import { resolveLayoutFor } from '../../layout.mts';
 import { createProjectProgram } from '../program.mts';
 import { relevantSiblingFiles } from './sibling-imports.mts';
-import { loadPackages } from '../analysis-views.mts';
-import type { AnalysisLayout } from '../analysis-views.mts';
-import type { ProgramLayout } from './workspace-types.mts';
+import { loadPackages } from './packages.mts';
 
-const resolveLayoutFor: (policy: object) => ProgramLayout & AnalysisLayout =
-  untypedResolveLayoutFor;
 const PACKAGES = 200;
 const CONFIG = {
   compilerOptions: {

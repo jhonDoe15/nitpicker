@@ -2,24 +2,19 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { orderedOperandsOf } from '../typed/syntax-views.mts';
 import {
   OPAQUE,
-  isFullQuery as untypedFull,
-  queryProblemMessage as untypedMessage,
-  queryTextProblem as untypedProblem,
-  runTogether as untypedTogether,
+  isFullQuery,
+  queryProblemMessage,
+  queryTextProblem,
+  runTogether,
 } from '../../../../../../shared/rules/query-text/query-text.mts';
 import { isConcatenation } from '../guards/no-unsafe-path-join.mts';
 import { stringKey } from '../secrets/secret-nodes.mts';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 
 type MessageId = 'malformed';
 type Node = TSESTree.Node;
 type Problem = { readonly kind: string };
-
-const problemOf: (text: string, options: { complete: boolean }) => Problem | undefined =
-  untypedProblem;
-const togetherOf: (left: string, right: string) => Problem | undefined = untypedTogether;
-const isFull: (text: string) => boolean = untypedFull;
-const messageOf: (problem: Problem) => string = untypedMessage;
 
 const FINAL_PARENTS = new Set<string>([
   AST_NODE_TYPES.ReturnStatement,
@@ -114,7 +109,7 @@ function isComplete(node: Node, text: string): boolean {
     return true;
   }
   if (parent !== undefined && FINAL_PARENTS.has(parent.type)) {
-    return isFull(text);
+    return isFullQuery(text);
   }
   const assigned = target(node);
   const next = assigned === undefined ? undefined : nextStatement(assigned.statement);
@@ -132,7 +127,7 @@ function adjacentProblem(operands: readonly Node[]): Problem | undefined {
     const right = stringKey(operands[index + 1] ?? operand);
     const problem =
       left !== undefined && right !== undefined && index + 1 < operands.length
-        ? togetherOf(left, right)
+        ? runTogether(left, right)
         : undefined;
     if (problem !== undefined) {
       return problem;
@@ -154,9 +149,13 @@ export const rule: TSESLint.RuleModule<MessageId> = {
       query: { operands: readonly Node[]; text: string; complete: boolean },
     ) {
       const { operands, text, complete } = query;
-      const problem = problemOf(text, { complete }) ?? adjacentProblem(operands);
+      const problem = queryTextProblem(text, { complete }) ?? adjacentProblem(operands);
       if (problem !== undefined) {
-        context.report({ node, messageId: 'malformed', data: { detail: messageOf(problem) } });
+        context.report({
+          node,
+          messageId: 'malformed',
+          data: { detail: queryProblemMessage(problem) },
+        });
       }
     }
 

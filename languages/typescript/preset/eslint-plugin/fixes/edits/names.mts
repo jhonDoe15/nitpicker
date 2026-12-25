@@ -2,7 +2,7 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { visibleVariable } from '../support/scope.mts';
-import { chainOf } from '../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const MAX_SUFFIX = 50;
 

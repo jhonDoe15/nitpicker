@@ -7,7 +7,7 @@ mod scopes;
 
 use super::Context;
 use crate::engine::finding::Finding;
-use crate::typescript::rules::support::fixes::{Datum, Fixes, Suggestion};
+use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
 use scopes::Tree;
 
 pub const RULES: &[&str] = &[rules_of_hooks::RULE, exhaustive_deps::RULE];
@@ -51,5 +51,5 @@ pub fn check(context: &mut Context) {
 
 /// A suggestion the rule describes by its text rather than a message id: no id, its `desc` as the only `data`.
 fn described(desc: String, edits: Vec<crate::typescript::rules::support::fixes::Edit>) -> Suggestion {
-    Suggestion { message_id: String::new(), data: Some(vec![("desc".to_string(), Datum::Text(desc))]), edits }
+    Suggestion { message_id: String::new(), data: Some(vec![("desc".to_string(), desc)]), edits }
 }

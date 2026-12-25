@@ -1,8 +1,6 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describeError } from '../error-chain.mts';
 
-const errorText: (error: unknown) => string = describeError;
-
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const PACKAGE_URL = pathToFileURL(PACKAGE_ROOT).href;
 const SHOWN_FRAMES = 6;
@@ -51,5 +49,5 @@ export function withInternalFrames(text: string, error: unknown): string {
 }
 
 export function describeFailure(error: unknown): string {
-  return withInternalFrames(errorText(error), error);
+  return withInternalFrames(describeError(error), error);
 }

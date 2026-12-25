@@ -1,8 +1,10 @@
 //! `date-calls.mts`: local-time methods of `Date`, `Intl.DateTimeFormat` without a zone, `new Date(...)` and
 //! `Date.parse(...)` on text that carries no offset.
+use crate::typescript::strings::is_space;
 use super::bindings::property_name;
 use super::tables::{
-    DATE_ONLY, LOCAL_DATE_METHODS, LOCAL_STRING_METHODS, LOCALE_METHODS, NAMED_ZONE, OFFSET_METHOD, TRAILING_TIME, WITH_OFFSET, is_js_space,
+    DATE_ONLY, LOCAL_DATE_METHODS, LOCAL_STRING_METHODS, LOCALE_METHODS, NAMED_ZONE, OFFSET_METHOD, TRAILING_TIME,
+    WITH_OFFSET,
 };
 use super::{Env, Problem};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -106,7 +108,7 @@ pub fn intl_problem(env: &Env, call: Node) -> Option<Problem> {
 }
 
 fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_space)
 }
 
 fn cooked_last(template: Node) -> String {

@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, is_log_call, last_name
+from nodes.names import names_in
 
 REPORT_CALLS = {
     "warnings.warn",
@@ -51,10 +52,6 @@ FORMATTERS = {
     "join",
     "isinstance",
 }
-
-
-def names_in(node):
-    return {part.id for part in ast.walk(node) if isinstance(part, ast.Name)}
 
 
 def is_report(call, context, local_reports):

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, variableNamed } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 import { CONTAINMENT_WRAPPERS } from './containment/bases/base-paths.mts';
 import {

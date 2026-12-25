@@ -1,21 +1,19 @@
-import { type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import {
-  docCommentContentReports as untypedDocCommentContentReports,
+  docCommentContentReports,
   commentSource,
   publicApiNode as untypedPublicApiNode,
 } from './doc-comment-content.mts';
 import { commentRemoval } from '../../fixes/comments/comment-removal.mts';
 import { fixable } from '../../fixes/support/descriptors.mts';
-import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';
+import { validationBehavior } from '../../../libraries/project-libraries.mts';
+import type { JsdocOptions, JsdocProblem } from '../typed/jsdoc-views.mts';
 import {
   castTags,
   isJsdocBlock,
   parseJsdoc,
-  type JsdocOptions,
-  type JsdocProblem,
-} from '../typed/jsdoc-views.mts';
-import { perPolicy } from '../typed/policy-views.mts';
-import type { LibraryChoices } from '../typed/policy-views.mts';
+} from '../../../../../javascript/preset/documentation/jsdoc.mts';
+import { perPolicy } from '../../../head-policy.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 
 type MessageIds =
@@ -41,19 +39,12 @@ type Settings = {
   readonly suppressionsOnly: boolean;
   readonly sourceCode: SourceCode;
 };
-
-const docCommentContentReports: (
-  comment: TSESTree.Comment,
-  node: TSESTree.Node,
-) => CommentReport[] = untypedDocCommentContentReports;
 function publicApiNode(
   sourceCode: SourceCode,
   comment: TSESTree.Comment,
 ): TSESTree.Node | undefined {
   return untypedPublicApiNode(commentSource(sourceCode), comment);
 }
-const validationBehavior: (libraries: LibraryChoices) => { readonly name: string } =
-  untypedValidationBehavior;
 
 const typescriptSuppression = /@ts-(?:ignore|expect-error|nocheck)\b/;
 const eslintSuppression = /^\s*eslint-(?:disable|enable)\b/;

@@ -5,7 +5,8 @@ import {
   isCompositionRootFile,
   type CompositionRootOptions,
 } from '../boundaries/composition/composition-root-files.mts';
-import { nameOf, ancestorsOf, isWrittenTo } from '../typed/node-views.mts';
+import { nameOf, isWrittenTo } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 

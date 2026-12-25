@@ -62,15 +62,3 @@ pub(in crate::typescript::knip) struct Names {
 pub(super) fn identifier_of(identifier: Option<&str>) -> String {
     identifier.unwrap_or(SIDE_EFFECTS).to_string()
 }
-
-pub(super) fn to_json(packages: &[Package]) -> Vec<serde_json::Value> {
-    packages
-        .iter()
-        .map(|item| {
-            serde_json::json!({
-                "specifier": item.specifier, "identifier": item.identifier, "pos": item.pos, "line": item.line,
-                "col": item.col, "isTypeOnly": item.type_only, "resolved": item.resolved,
-            })
-        })
-        .collect()
-}

@@ -9,16 +9,6 @@ const CLOSE_NAMES: &[&str] = &[
     "onApplicationShutdown", "beforeApplicationShutdown",
 ];
 
-pub fn unwrap_expression(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "ChainExpression") {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 fn string_value(node: Node) -> Option<String> {
     match node.get("value") {
         value @ Value::Text(..) if node.is("Literal") => node.view.text(value).map(|text| text.into_owned()),

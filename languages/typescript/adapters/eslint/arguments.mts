@@ -6,7 +6,7 @@ import {
   PROJECT_ROOT_OPTION,
   POLICY_ROOT_OPTION,
 } from '../static-checks/arguments.mts';
-import { positiveInteger as untypedPositiveInteger } from '../../../../core/diff/comparison/schema/values.mts';
+import { positiveInteger } from '../../../../core/diff/comparison/schema/values.mts';
 import path from 'node:path';
 import {
   analyzerDeadlineMs,
@@ -33,8 +33,6 @@ export type EslintOptions = {
 };
 
 type CollectedArguments = { readonly values: Map<string, string>; readonly patterns: string[] };
-
-export const positiveInteger: (value: unknown, context: string) => number = untypedPositiveInteger;
 
 const DEFAULT_ESLINT_TIMEOUT_MS = 4 * 60 * 1000;
 

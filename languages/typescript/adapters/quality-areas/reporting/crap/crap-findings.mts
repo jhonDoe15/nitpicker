@@ -1,13 +1,13 @@
 import type { Finding } from '../../../static-checks/shared.mts';
 import { DEFAULT_CRAP_SCORE_LIMIT, MESSAGES } from '../../../../../../shared/policy.mts';
-import { hash } from '../../typed/repository.mts';
 import type * as Report from '../../typed/reporting.mts';
+import { metricFindings } from '../../typed/reporting.mts';
 import {
-  crapFindings,
-  metricFindings,
+  hash,
   occurrenceCounter,
   summaryMetrics,
-} from '../../typed/reporting.mts';
+} from '../../../../../../shared/rules/finding-parts.mts';
+import { crapFindings } from '../../../../../../shared/rules/test-quality/crap.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const COMPOSITION_ROOT_FILE = /(?:^|\/)(?:main|server|composition-root)\.[cm]?[jt]sx?$/u;

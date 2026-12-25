@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { enclosingFunction } from '../../../typed/syntax-views.mts';
 import { isAnyAnswer, type Answer } from '../answers/answers.mts';
 import { isPosition, isSettling } from '../answers/options.mts';

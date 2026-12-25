@@ -4,7 +4,7 @@ import {
   WORD,
   namesSecret,
 } from '../../../../../../../../shared/rules/stable-keys/stable-key-names.mts';
-import { ancestorsOf } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 
 function keyName(key: TSESTree.Node): string | undefined {

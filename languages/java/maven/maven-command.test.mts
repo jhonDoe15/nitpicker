@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { analyzeJavaSnapshot } from '../adapters/java-runner.mts';
+import { analyzeJavaSnapshot, MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
 import {
   mavenErrorSummary,
   mavenTarget,
@@ -13,7 +13,6 @@ import {
 } from './maven-command.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
-import { MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
 
 const roots: string[] = [];
 const FAKE_MAVEN = path.resolve(import.meta.dirname, '../adapters/fixtures/fake-maven.mjs');
@@ -220,7 +219,7 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
         rule: MAVEN_FAILURE_RULE,
         path: '.',
         identity: MAVEN_FAILURE_RULE,
-        message: `Maven failed in ${root}:\n[ERROR] broken pom\n${String(linkSentence('mavenFails'))}`,
+        message: `Maven failed in ${root}:\n[ERROR] broken pom\n${linkSentence('mavenFails')}`,
         classification: 'tool-error',
       },
     ]);
@@ -241,7 +240,7 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
         rule: MAVEN_FAILURE_RULE,
         path: '.',
         identity: MAVEN_FAILURE_RULE,
-        message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${String(linkSentence('mavenFails'))}`,
+        message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${linkSentence('mavenFails')}`,
         classification: 'tool-error',
       },
     ]);

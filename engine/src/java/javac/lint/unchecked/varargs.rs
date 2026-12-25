@@ -2,6 +2,7 @@
 //! from parameterized vararg type X`, at the line of its first parameter (javac's `params.head`), or of the record for
 //! a record's components. A call in variable-arity form of such a method gets `unchecked generic array creation for
 //! varargs parameter of type X[]` with the element type the call gives it, when the engine can tell that type.
+pub(super) use crate::java::helpers::arguments;
 use super::{Unchecked, reifiable, safe_varargs};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::errorprone::nodes::class_position;
@@ -112,10 +113,6 @@ fn referenced(unchecked: &Unchecked, reference: Node) -> Option<Call> {
     let (parameters, _) = resolver.function_type(&resolver.lambda_target(reference)?)?;
     let (receiver, info, method, _) = resolver.reference_method(reference, &parameters)?;
     Some(Call { raw: false, receiver, declaring: info.name.clone(), method: method.clone() })
-}
-
-pub(super) fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    call.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
 }
 
 /// The element type the call gives the varargs array; nothing inside when the call passes an array of its own; nothing

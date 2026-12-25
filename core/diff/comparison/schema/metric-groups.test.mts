@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeStructure } from '../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
-import { compactMetricFindings as untypedCompact } from '../../../../shared/report-output/metric-groups.mts';
+import { compactMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 import { compareFindings } from '../test-support/typed-compare.mts';
-import { parseAnalyzerReport } from '../test-support/parsed-findings.mts';
-import { parseAnalyzerReportKeepingValid as untypedKeepingValid } from './invalid-findings.mts';
-
-type Findings = readonly Readonly<Record<string, unknown>>[];
-
-const compact: (findings: readonly unknown[]) => readonly unknown[] = untypedCompact;
-const parseKeepingValid: (value: unknown, analyzerName: string) => { readonly findings: Findings } =
-  untypedKeepingValid;
+import { parseAnalyzerReportKeepingValid } from './invalid-findings.mts';
+import { parseAnalyzerReport } from '../finding-schema.mts';
 
 type Function = Readonly<Record<string, unknown>>;
 
@@ -39,7 +33,9 @@ const handler = (overrides: Function = {}): Function => ({
 });
 
 const written = (functions: readonly Function[]) =>
-  JSON.stringify({ findings: compact(normalizeStructure({ functions }, 'structure')) });
+  JSON.stringify({
+    findings: compactMetricFindings(normalizeStructure({ functions }, 'structure')),
+  });
 
 const perMetric = (functions: readonly Function[]) =>
   parseAnalyzerReport({ findings: normalizeStructure({ functions }, 'structure') }, 'structure')
@@ -58,9 +54,9 @@ describe('grouped structure metrics', () => {
     const functions = [handler(), callback(), callback({ start: 30, end: 40 })];
 
     expect(grouped(functions)).toEqual(perMetric(functions));
-    expect(parseKeepingValid(JSON.parse(written(functions)), 'structure').findings).toEqual(
-      perMetric(functions),
-    );
+    expect(
+      parseAnalyzerReportKeepingValid(JSON.parse(written(functions)), 'structure').findings,
+    ).toEqual(perMetric(functions));
   });
 
   it('compare like per-metric findings when one metric of a function grows', () => {

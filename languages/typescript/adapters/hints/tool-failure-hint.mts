@@ -1,9 +1,7 @@
 import {
   TROUBLESHOOTING_ANCHORS,
-  failureText as untypedFailureText,
+  failureText,
 } from '../../../../shared/messages/troubleshooting.mts';
-
-const failureText: (error: unknown, anchor: string) => string = untypedFailureText;
 
 export const PEER_TOOLS = [
   '@types/node',

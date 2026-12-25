@@ -4,7 +4,8 @@ import {
   referencesOf,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { outerText, outerValue } from '../messages/text-base.mts';
 
 const OUTPUT_MEMBERS = new Set(['stdout', 'output', 'all']);

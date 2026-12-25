@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { foldTree } from '../typed/node-views.mts';
+import { foldTree } from '../../../../../../shared/traversal.mts';
 import { TYPE_ASSERTIONS, unwrapOf } from '../typed/syntax-views.mts';
 
 export type LiteralPart = { readonly node: TSESTree.Node; readonly text: string };

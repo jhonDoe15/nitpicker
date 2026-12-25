@@ -1,5 +1,6 @@
 import ast
 
+from nodes.values import is_true
 from signatures.annotations import members_of
 
 STRIP_NAMES = {"str_strip_whitespace", "anystr_strip_whitespace"}
@@ -16,10 +17,6 @@ def class_index(project):
         return index
 
     return project.memo("request-model-classes", build)
-
-
-def is_true(node):
-    return isinstance(node, ast.Constant) and node.value is True
 
 
 def sets_strip(cls):

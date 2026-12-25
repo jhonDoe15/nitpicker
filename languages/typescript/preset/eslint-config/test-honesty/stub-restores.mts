@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { firstFileIn, projectFilePaths, propertyName } from '../typed/files/file-views.mts';
+import { firstFileIn } from '../../../../../shared/filesystem.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { propertyName } from '../../syntax/property-names.mts';
 import { VITEST_CONFIG_NAMES } from './setup-files.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 

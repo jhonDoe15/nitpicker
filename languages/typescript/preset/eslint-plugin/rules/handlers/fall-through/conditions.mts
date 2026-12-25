@@ -1,18 +1,20 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
-  isBooleanLiteral as untypedIsBooleanLiteral,
-  isNot as untypedIsNot,
+  isBooleanLiteral,
+  isNot,
+  foldTerm,
+  term,
+  key,
+  not,
 } from '../../../../../../../shared/logic/terms.mts';
-import { chainEnd } from '../../../../../../../shared/traversal.mts';
-import { foldTerm, term, type Term } from '../../analysis/logic/term-views.mts';
-import { solveFacts } from '../../decided/facts.mts';
-import { depthFirst, isIdentifierNamed } from '../../typed/node-views.mts';
+import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import { isIdentifierNamed } from '../../typed/node-views.mts';
 import { isOpenCheck } from './answers/flags.mts';
 import { bare, isCaught, isNullish, shownText, subtree, type File } from './file-view.mts';
-import { factOf, isPartOf, key, not, START, type Fact, type State } from './run/state.mts';
+import { factOf, isPartOf, START, type Fact, type State } from './run/state.mts';
+import { solveFacts } from '../../../../../../../shared/logic/sync/solve-facts.mts';
 
-const isBooleanLiteral: (node: Term | undefined) => boolean = untypedIsBooleanLiteral;
-const isNot: (node: Term | undefined) => boolean = untypedIsNot;
 const MOST_USED = 12;
 const LONGEST = 300;
 const EQUALITIES = new Set(['==', '===', '!=', '!==']);

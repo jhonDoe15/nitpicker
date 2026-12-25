@@ -1,17 +1,11 @@
-import {
-  key as untypedKey,
-  not as untypedNot,
-} from '../../../../../../../../shared/logic/terms.mts';
-import type { Term } from '../../../analysis/logic/term-views.mts';
+import { key, not } from '../../../../../../../../shared/logic/terms.mts';
+import type { Term } from '../../../../../../../../shared/logic/typed/term-types.mts';
 import type { Stage } from '../file-view.mts';
 
 const MOST_STATES = 12;
 const MOST_FACTS = 64;
 const STAGES: readonly Stage[] = ['open', 'handed', 'answered'];
 const PART_STARTS = new Set([undefined, '.', '[', '(']);
-
-export const key: (root: Term) => string = untypedKey;
-export const not: (operand: Term) => Term = untypedNot;
 
 export type Fact = {
   readonly term: Term;

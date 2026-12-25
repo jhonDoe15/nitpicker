@@ -1,14 +1,13 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { memberName, staticKey, type Context } from '../../security/security-values.mts';
-import { chainOf, identifierName } from '../../typed/node-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { identifierName } from '../../typed/node-views.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { descendants, skipped } from '../io-origin.mts';
 import { calledName, explicitSize, resolvedValue } from './fixed-collections.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const { DefinitionType } = TSESLint.Scope;
 const PAGE_KEYS = new Set<string | undefined>(['take', 'limit']);
 const ROWS = new Set<string | undefined>([

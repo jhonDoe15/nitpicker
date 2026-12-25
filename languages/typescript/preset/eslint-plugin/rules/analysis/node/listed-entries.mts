@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { variableNamed } from '../ancestry/ancestry.mts';
 import { importedCalleeName, type ModuleBindings } from '../subprocess-calls.mts';
 import {
   helperDirectory,

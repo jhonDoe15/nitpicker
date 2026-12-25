@@ -8,6 +8,7 @@ use crate::typescript::rules::support::fixes::{Edit, Fixes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use boundaries::{Boundary, Kinds};
+use crate::typescript::types::text::is_line_break;
 use oxc_ast::Comment;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -25,10 +26,6 @@ fn message(boundary: Boundary) -> String {
         Boundary::MultilineBinding => "Add a blank line around a binding that spans several lines.",
     };
     format!("{text} {ADVICE}")
-}
-
-fn is_line_break(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// Where the line holding `offset` starts.

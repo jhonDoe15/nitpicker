@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
-import { posixRelative as untypedPosixRelative } from '../../../../../shared/project-files/tree-walk.mts';
+import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
+import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 import {
   defaultTestFiles,
@@ -14,9 +14,6 @@ type Folder = {
   readonly runner: string | undefined;
   readonly repository: boolean;
 };
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
-const posixRelative: (from: string, to: string) => string = untypedPosixRelative;
 
 const PLAYWRIGHT = 'playwright';
 const MARKERS = new Set(['package.json', 'pnpm-workspace.yaml', 'lerna.json', 'nx.json']);

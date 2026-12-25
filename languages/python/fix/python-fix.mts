@@ -2,14 +2,14 @@ import type { FixFile, FixOutcome } from '../../../core/fix/typed/fix-types.mts'
 import {
   collectFixFiles,
   excludedBy,
-  fixerError,
-  linkNote,
   rewrittenPaths,
-  runRecipes,
-  SHARED_RECIPES,
   readBytes,
-  sharedInputs,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { runRecipes } from '../../../core/fix/engine/run-recipes.mts';
+import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
+import { sharedInputs } from '../../../core/fix/recipes/shared-inputs.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type {
   FixersResult,

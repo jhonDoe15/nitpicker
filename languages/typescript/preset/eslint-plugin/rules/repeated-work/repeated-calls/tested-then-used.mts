@@ -1,11 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  chainOf,
-  contains,
-  nodeChildren,
-  outermostWrapper,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { contains, outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { wrapped as wrappedExpression } from '../../support/io/call-views.mts';
 import { isCostlyPureLooking, isFsCall, isSettled, sameCall } from './call-shapes.mts';

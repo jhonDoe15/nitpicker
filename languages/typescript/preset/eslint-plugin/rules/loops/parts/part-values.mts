@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import type { Context } from '../../security/security-values.mts';
 import { hasArrayType, hasOnlyTypeFlags } from '../../support/checked-types.mts';
-import { chainOf, contains } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { calleeName, TYPE_WRAPPERS, wrappedExpression } from '../../typed/syntax-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { intoFunctions } from '../repeats/polling-loops.mts';

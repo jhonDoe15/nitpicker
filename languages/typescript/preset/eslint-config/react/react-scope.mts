@@ -15,14 +15,14 @@ import {
   type ScopeLayout,
   linterConfigs,
 } from '../typed/config-types.mts';
-import { domainGlobsFor } from '../typed/glob-views.mts';
-import { stylingApproachFor as untypedStylingApproachFor } from './react-styling.mts';
+import { stylingApproachFor } from './react-styling.mts';
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
   REACT_PLATFORM_SETTING,
   thirdPartyReactRuleIds,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { domainGlobsFor } from '../strict/strict-domain.mts';
 import {
   isReactNativePackage,
   productionScope,
@@ -30,7 +30,7 @@ import {
   readDependencyNames,
   storyGlobs,
   testsCleanUpAutomatically,
-} from '../typed/scope-views.mts';
+} from '../scope-support.mts';
 import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 const ERROR = 'error';
@@ -40,12 +40,6 @@ export { isReactProject } from '../scope-support.mts';
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
 const typedRules = new Set(typedRuleIds);
 const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRules.has(id));
-
-const stylingApproachFor: (input: {
-  projectRoot: string;
-  react: ReactScope;
-  layout: ResolvedLayout | undefined;
-}) => unknown = untypedStylingApproachFor;
 
 function scannableLayout(layout: ResolvedLayout) {
   return typeof layout.projectCodeFiles === 'function' ? layout : undefined;

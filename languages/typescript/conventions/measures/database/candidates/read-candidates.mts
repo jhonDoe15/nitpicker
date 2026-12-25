@@ -10,9 +10,7 @@ import {
   methodsOf,
 } from '../../../../preset/eslint-plugin/rules/support/orm/models.mts';
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 
 const READ = 'read';
 const STARTS = ['selectFrom', 'createQueryBuilder'];

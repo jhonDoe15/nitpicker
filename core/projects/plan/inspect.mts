@@ -1,22 +1,16 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import type { Inspection, MonorepoPlan, ProjectEntry, WorkspaceMember } from '../project-types.mts';
+import type { Inspection, MonorepoPlan, ProjectEntry } from '../project-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { SUPPORTED_PRESETS } from '../../configuration/validate.mts';
 import { parseConfigFile, repositoryRootOf } from '../../configuration/layers/layers.mts';
 import { readLayeredConfig } from '../../configuration/layers/read-layered.mts';
-import { validateProjects as untypedValidateProjects } from '../../configuration/layers/settings.mts';
-import { resolveDeclaredProjects as untypedResolveDeclared } from '../discovery/declared-projects.mts';
-import {
-  detectProjects as untypedDetectProjects,
-  undeclaredProjects as untypedUndeclaredProjects,
-} from '../discovery/detect.mts';
-import {
-  listRepositoryFiles as untypedListFiles,
-  listSubmodules as untypedListSubmodules,
-} from '../discovery/repository-files.mts';
+import { validateProjects } from '../../configuration/layers/settings.mts';
+import { resolveDeclaredProjects } from '../discovery/declared-projects.mts';
+import { detectProjects, undeclaredProjects } from '../discovery/detect.mts';
+import { listRepositoryFiles, listSubmodules } from '../discovery/repository-files.mts';
 import { describeProject, rejectReportFolderClash } from './project-entry.mts';
 
 type Listed = {
@@ -38,36 +32,6 @@ type Scan = {
   readonly repositoryRoot: string;
   readonly submodules: readonly string[];
 };
-
-const validateProjects: (projects: unknown, presets: readonly string[]) => readonly ProjectEntry[] =
-  untypedValidateProjects;
-const resolveDeclaredProjects: (input: {
-  readonly root: string;
-  readonly entries: readonly ProjectEntry[];
-  readonly files: readonly string[];
-  readonly submodules: readonly string[];
-}) => readonly ProjectEntry[] = untypedResolveDeclared;
-type Discovery = {
-  detectProjects(input: {
-    readonly root: string;
-    readonly rootConfig?: NitpickerConfig | undefined;
-    readonly files?: readonly string[] | undefined;
-    readonly submodules?: readonly string[] | undefined;
-  }): { readonly multiple: boolean; readonly entries: readonly ProjectEntry[] };
-  undeclaredProjects(input: {
-    readonly root: string;
-    readonly files: readonly string[];
-    readonly projects: readonly { readonly path: string }[];
-    readonly exclude?: readonly string[] | undefined;
-  }): readonly WorkspaceMember[];
-};
-
-const discovery: Discovery = {
-  detectProjects: untypedDetectProjects,
-  undeclaredProjects: untypedUndeclaredProjects,
-};
-const listRepositoryFiles: (root: string) => readonly string[] = untypedListFiles;
-const listSubmodules: (repositoryRoot: string) => readonly string[] = untypedListSubmodules;
 
 function declaredEntries(root: string): readonly ProjectEntry[] | undefined {
   const file = path.join(root, CONFIG_FILE_NAME);
@@ -99,7 +63,7 @@ function entriesOf({ root, files, repositoryRoot, submodules }: Scan): Found {
         };
   }
   const rootConfig = detectionConfig(root, repositoryRoot).config;
-  const detected = discovery.detectProjects({ root, rootConfig, files, submodules });
+  const detected = detectProjects({ root, rootConfig, files, submodules });
   return detected.multiple ? { source: 'detected', entries: detected.entries } : {};
 }
 
@@ -126,7 +90,7 @@ function monorepoPlan({
     submodules,
     undeclared:
       found.source === 'detected'
-        ? discovery.undeclaredProjects({ root, files, projects, exclude: rootConfig.exclude })
+        ? undeclaredProjects({ root, files, projects, exclude: rootConfig.exclude })
         : [],
   };
 }
@@ -159,7 +123,7 @@ export function inspectRepository({
     const { exclude } = detectionConfig(root, repositoryRoot).config;
     return {
       files,
-      undeclared: discovery.undeclaredProjects({ root, files, projects: [], exclude }),
+      undeclared: undeclaredProjects({ root, files, projects: [], exclude }),
     };
   }
   return { files, plan: monorepoPlan({ root, files, found, repositoryRoot, submodules }) };

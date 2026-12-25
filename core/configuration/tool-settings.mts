@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
-import { isPlainObject } from './views/config-views.mts';
-import { textOf, textsOf } from '../../shared/values/readers.mts';
+import { textOf, textsOf, isPlainObject } from '../../shared/values/readers.mts';
 import { validateTestTimeouts } from '../../shared/test-timeouts/resolve.mts';
 import { suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
 import { DESCRIPTORS } from '../languages/descriptors.mts';

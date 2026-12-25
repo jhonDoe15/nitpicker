@@ -53,8 +53,6 @@ type ScheduledRun = Omit<AnalyzerRun, 'reports' | 'metadata'> & {
   readonly reports: Map<string, AnalyzerReport>;
 };
 
-const errorText: (error: unknown) => string = describeError;
-
 function isRunTasks(value: unknown): value is RunTasks {
   return typeof value === 'function';
 }
@@ -187,7 +185,7 @@ async function scheduleTasks(
     outcome.toolErrors.push({
       tool: SCHEDULER_TOOL,
       snapshot,
-      message: errorText(error),
+      message: describeError(error),
     });
   }
   return outcome;
@@ -233,7 +231,7 @@ function prepareTasks(
       toolErrors.push({
         tool: name,
         snapshot: context.snapshot,
-        message: errorText(preparation.error),
+        message: describeError(preparation.error),
       });
       continue;
     }

@@ -1,7 +1,7 @@
 import { format as formatOutput } from 'node:util';
 import path from 'node:path';
 import { analyzeProductionCallbacks } from './analyze.mts';
-import { readLayout } from './typed/project-layout.mts';
+import { readLayout } from '../head-policy.mts';
 
 const layout = readLayout();
 

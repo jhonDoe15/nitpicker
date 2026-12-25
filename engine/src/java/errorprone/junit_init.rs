@@ -1,6 +1,7 @@
 //! JUnit4SetUpNotRun, JUnit4TearDownNotRun and JUnit4ClassAnnotationNonStatic, with the JUnit matchers the other
 //! JUnit checks share.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::{has_modifier, simple_name};
 use super::Context;
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
@@ -8,7 +9,6 @@ use super::guice::{annotations, has_annotation};
 use super::hierarchy::{declared_method, formals, super_methods};
 use super::nodes::name_position;
 use crate::engine::source::{children, named_children};
-use crate::java::helpers::has_modifier;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 use crate::engine::nodes::sitter::ancestors;
@@ -148,10 +148,6 @@ const TEAR_DOWN: Kind = Kind {
     message: "tearDown() method will not be run; please add JUnit's @After annotation",
 };
 
-fn unqualified(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 /// `makeProtectedPublic`: the modifiers with `protected` written as `public`.
 fn protected_public(context: &Context, method: Node, fix: Fix) -> Fix {
     let Some(holder) = crate::java::helpers::modifiers(method).filter(|_| has_modifier(method, "protected")) else { return fix };
@@ -176,11 +172,11 @@ fn not_run(context: &Context, method: Node, kind: &Kind) {
     let found = annotations(context, method);
     for (bad, good) in kind.replacements {
         let Some((annotation, _)) = found.iter().rev().find(|(_, name)| name == bad) else { continue };
-        let fix = Fix::replace(annotation.start_byte(), annotation.end_byte(), format!("@{}", unqualified(good))).with_imports();
+        let fix = Fix::replace(annotation.start_byte(), annotation.end_byte(), format!("@{}", simple_name(good))).with_imports();
         return context.report_fixed(kind.check, *annotation, annotation.start_byte(), kind.message, &[fix]);
     }
     if let Some((annotation, _)) = found.iter().find(|(annotation, _)| {
-        annotation.child_by_field_name("name").is_some_and(|name| unqualified(context.text(name)) == kind.simple)
+        annotation.child_by_field_name("name").is_some_and(|name| simple_name(context.text(name)) == kind.simple)
     }) {
         let fix = protected_public(context, method, Fix::new().with_imports());
         return context.report_fixed(kind.check, *annotation, annotation.start_byte(), kind.message, &[fix]);
@@ -209,7 +205,7 @@ pub fn class_annotation_non_static(context: &Context, method: Node) {
     if found.is_empty() || has_modifier(method, "static") {
         return;
     }
-    let names: Vec<&str> = found.iter().map(|name| unqualified(name)).collect();
+    let names: Vec<&str> = found.iter().map(|name| simple_name(name)).collect();
     let message = format!("{} can only be applied to static methods.", names.join(" and "));
     let fix = add_modifiers(Fix::new(), method, &["static"]);
     context.report_fixed("JUnit4ClassAnnotationNonStatic", method, name_position(method), &message, &[fix]);

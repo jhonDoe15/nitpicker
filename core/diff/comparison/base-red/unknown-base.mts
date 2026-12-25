@@ -21,9 +21,6 @@ type Report = { readonly findings: readonly Finding[] } | undefined;
 
 type FindingTest = (finding: Finding) => boolean;
 
-const testsFailedRules: readonly unknown[] = TESTS_FAILED_RULES;
-const testsUnmeasuredRules: readonly unknown[] = TESTS_UNMEASURED_RULES;
-
 const TEST_RESULT_RULES = [
   RULE_IDS.crapScoreLimit,
   RULE_IDS.crapCoverageUnknown,
@@ -117,14 +114,15 @@ function isToolError(finding: Finding): boolean {
 
 export function testFailuresOf(report: Report): Finding[] {
   const errors = (report?.findings ?? []).filter(isToolError);
-  const redBase = errors.length > 0 && errors.every(({ rule }) => testsFailedRules.includes(rule));
+  const redBase =
+    errors.length > 0 && errors.every(({ rule }) => TESTS_FAILED_RULES.includes(rule));
   return redBase ? errors : [];
 }
 
 function isScopedHeadTestFailure(finding: Finding, name: string): boolean {
   return (
     isToolError(finding) &&
-    testsUnmeasuredRules.includes(finding.rule) &&
+    TESTS_UNMEASURED_RULES.includes(finding.rule) &&
     finding.tool !== name &&
     finding.symbol !== undefined
   );
@@ -166,7 +164,7 @@ export function redBaseAnalyzers({
     }
   }
   const anyTestFailed = [...red.values()].some((failures) =>
-    failures.some(({ rule }) => testsUnmeasuredRules.includes(rule)),
+    failures.some(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule)),
   );
   return anyTestFailed ? red : new Map<string, Finding[]>();
 }

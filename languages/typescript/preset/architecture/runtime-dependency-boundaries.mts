@@ -8,25 +8,20 @@ import type {
   Layout,
   Role,
 } from './typed/boundary-types.mts';
-import {
-  depthFirst,
-  parseDiagnosticsOf,
-  projectFilesUnder,
-  syntaxChildren,
-} from './typed/syntax-views.mts';
+import { depthFirst, parseDiagnosticsOf } from './typed/syntax-views.mts';
 import { format as formatOutput } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { moduleRoleBoundaries } from './runtime-dependency-boundaries.config.mts';
-import { defaultResolvedLayout as untypedDefaultLayout } from '../layout.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { REQUIRE, moduleDependencyOf, staticCallName } from './typed/module-syntax.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 
 const ts = typescriptApi();
-
-const defaultResolvedLayout: Layout = untypedDefaultLayout;
 
 function requireStringList(value: unknown, label: string): asserts value is string[] {
   if (

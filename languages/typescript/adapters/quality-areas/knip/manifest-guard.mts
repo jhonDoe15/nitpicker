@@ -4,11 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isPlainObject } from '../../../../../shared/config.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
-import { parsedJsonc as untypedParsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
-
-type ParsedJsonc = { readonly kind: string; readonly value?: unknown; readonly reason?: string };
-
-const parsedJsonc: (text: string) => ParsedJsonc = untypedParsedJsonc;
+import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 
 const KNIP_KEY = 'knip';
 const MANIFEST = 'package.json';
@@ -31,7 +27,7 @@ function withoutKnipKey(contents: unknown, manifestPath: string): unknown {
   if (parsed.kind !== 'json') {
     if (text.includes(JSON.stringify(KNIP_KEY))) {
       throw new Error(
-        `${manifestPath} does not parse, so its "${KNIP_KEY}" key cannot be left out: ${String(parsed.reason)}`,
+        `${manifestPath} does not parse, so its "${KNIP_KEY}" key cannot be left out: ${parsed.reason}`,
       );
     }
     return contents;

@@ -1,19 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import {
-  bindingMembers as untypedBindingMembers,
-  candidatesOf as untypedCandidatesOf,
-  declaresCheckable as untypedDeclaresCheckable,
-} from './candidates.mts';
-
-const declaresCheckable: (sourceFile: ts.SourceFile, react: boolean) => boolean =
-  untypedDeclaresCheckable;
-
-const candidatesOf: (sourceFile: ts.SourceFile) => { readonly name: string }[] =
-  untypedCandidatesOf;
-
-const bindingMembers: (parameter: ts.ParameterDeclaration) => Map<string, ts.BindingElement> =
-  untypedBindingMembers;
+import { bindingMembers, candidatesOf, declaresCheckable } from './candidates.mts';
 
 function namesIn(text: string): string[] {
   const sourceFile = ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest);

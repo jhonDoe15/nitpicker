@@ -10,10 +10,8 @@ import { entryProblems, withGuidePage } from './build.mts';
 import type { ReferenceEntry } from './build.mts';
 import { staleReferenceFiles } from './generate.mts';
 
-import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
+import { PAGES } from '../../shared/reference/pages.mts';
 import { anchorOf } from '../../shared/reference/entry.mts';
-
-const PAGES: readonly { id: string }[] = UNTYPED_PAGES;
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const RELEASE_WORKFLOW = '.github/workflows/github-release.yml';

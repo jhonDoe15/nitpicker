@@ -1,12 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { filesUnder as untypedFilesUnder } from '../../../../shared/filesystem.mts';
-
-const filesUnder: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => Iterable<string> = untypedFilesUnder;
+import { filesUnder } from '../../../../shared/filesystem.mts';
 
 export function textsUnder(
   directory: string,

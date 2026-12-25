@@ -7,6 +7,7 @@ mod render;
 mod search;
 mod skeleton;
 
+use crate::typescript::strings::is_space;
 use self::guards::GuardOptions;
 use self::render::render;
 use self::search::find_shorter;
@@ -28,18 +29,12 @@ const TYPE_SYNTAX: [&str; 5] = ["TSAsExpression", "TSNonNullExpression", "TSSati
 const TEST_PARENTS: [&str; 5] = ["IfStatement", "WhileStatement", "DoWhileStatement", "ForStatement", "ConditionalExpression"];
 const REFERENCES: [&str; 4] = ["name", "member", "index", "this"];
 
-/// JavaScript's `\s`.
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-        || ('\u{2000}'..='\u{200a}').contains(&character)
-}
-
 /// `text.replaceAll(/\s+/gu, ' ')`.
 fn single_line(text: &str) -> String {
     let mut line = String::with_capacity(text.len());
     let mut in_space = false;
     for character in text.chars() {
-        if is_js_space(character) {
+        if is_space(character) {
             if !in_space {
                 line.push(' ');
             }

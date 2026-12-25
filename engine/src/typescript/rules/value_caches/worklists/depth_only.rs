@@ -1,6 +1,7 @@
 //! `no-depth-only-worklist`: a worklist loop bounded only by a depth limit, with no set of visited items. Ported from
 //! `no-depth-only-worklist.mts`.
-use super::loops::{calls_off_list, is_loop, name_of, worklist_of, Worklist};
+use crate::typescript::rules::support::nodes::name_of;
+use super::loops::{calls_off_list, is_loop, worklist_of, Worklist};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
 use std::collections::HashSet;

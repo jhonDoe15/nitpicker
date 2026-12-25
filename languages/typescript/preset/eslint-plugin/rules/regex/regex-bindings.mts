@@ -7,7 +7,8 @@ import {
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { unwrapped } from '../security/security-values.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 
 type Node = TSESTree.Node;

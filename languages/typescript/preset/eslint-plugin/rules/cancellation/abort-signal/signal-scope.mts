@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { partsOf } from '../../analysis/narrowing/type-parts.mts';
-import { scopeChain } from '../../typed/node-views.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 
 const { DefinitionType, ScopeType } = TSESLint.Scope;
 

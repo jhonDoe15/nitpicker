@@ -18,6 +18,7 @@ mod loops;
 mod reads;
 mod walk;
 
+use crate::java::helpers::edit_distance;
 use super::super::{Context, names, place, statements};
 use crate::engine::source::{children, parent, walk as every};
 use crate::java::types::expr::Binding;
@@ -30,19 +31,6 @@ struct Parameter {
     name: String,
     kind: Type,
     used: bool,
-}
-
-fn edits(from: &str, to: &str) -> usize {
-    let (from, to): (Vec<char>, Vec<char>) = (from.chars().collect(), to.chars().collect());
-    let mut row: Vec<usize> = (0..=to.len()).collect();
-    for (at, letter) in from.iter().enumerate() {
-        let mut next = vec![at + 1];
-        for (place, other) in to.iter().enumerate() {
-            next.push((usize::from(letter != other) + row[place]).min(row[place + 1] + 1).min(next[place] + 1));
-        }
-        row = next;
-    }
-    row[to.len()]
 }
 
 /// Whether the constructor's code loads a parameter: any use but as the target of a plain assignment.
@@ -127,12 +115,12 @@ fn skipped(context: &Context, own: &str, parameters: &[Parameter]) -> bool {
 fn meant<'p>(parameters: &'p [Parameter], field: &str, kind: &Type) -> Option<&'p Parameter> {
     let same: Vec<&Parameter> = parameters.iter().filter(|parameter| parameter.kind == *kind).collect();
     let unused: Vec<&&Parameter> = same.iter().filter(|parameter| !parameter.used).collect();
-    let nearest = unused.iter().map(|parameter| edits(&parameter.name, field)).min();
-    let closest: Vec<&&&Parameter> = unused.iter().filter(|parameter| Some(edits(&parameter.name, field)) == nearest).collect();
+    let nearest = unused.iter().map(|parameter| edit_distance(&parameter.name, field)).min();
+    let closest: Vec<&&&Parameter> = unused.iter().filter(|parameter| Some(edit_distance(&parameter.name, field)) == nearest).collect();
     if let [only] = closest.as_slice() {
         return Some(only);
     }
-    let close: Vec<&&Parameter> = same.iter().filter(|parameter| edits(&parameter.name, field) <= 2).collect();
+    let close: Vec<&&Parameter> = same.iter().filter(|parameter| edit_distance(&parameter.name, field) <= 2).collect();
     if let [only] = close.as_slice() { Some(only) } else { None }
 }
 

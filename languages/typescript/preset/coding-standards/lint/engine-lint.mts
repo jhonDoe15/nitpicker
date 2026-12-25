@@ -2,7 +2,10 @@ import { mkdtemp, open, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { ESLint } from 'eslint';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../../adapters/typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,

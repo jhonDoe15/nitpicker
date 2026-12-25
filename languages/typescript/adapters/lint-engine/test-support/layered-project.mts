@@ -8,7 +8,7 @@ import { RULE_EXCEPTION_ENTRY } from '../../../preset/eslint-config/exceptions.m
 import { LINT_CONFIG } from '../../../preset/test-environment/resolve-environment.mts';
 import { createProject } from '../../oxlint/test-support/oxlint-project.mts';
 import { runLintEngine } from '../lint-engine.mts';
-import { resolveHeadPolicy } from './engine-views.mts';
+import { resolveHeadPolicy } from '../../../preset/head-policy.mts';
 import type { HeadPolicyFile } from '../../../preset/typed/head-policy-types.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 

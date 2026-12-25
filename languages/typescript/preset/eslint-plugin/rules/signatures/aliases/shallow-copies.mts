@@ -6,7 +6,8 @@ import {
   ASSERTION_FORMS,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { returnedValues } from '../../comparisons/comparator-outcomes.mts';
 import { changedParameter } from '../parameter-owners.mts';
 import { isObjectAssign } from '../parameter-copies.mts';

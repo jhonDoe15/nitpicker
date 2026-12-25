@@ -14,6 +14,7 @@
 //!   uses; returning or storing a `ResultSet` also settles a `Statement`. What a step settles stays settled on its exception edges, what it opens does not;
 //! - only checked exceptions make edges: what a call declares, a `throw` of a checked type. A `throw` of an unchecked
 //!   one ends its path, caught or not.
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::helpers;
 use crate::engine::source::{ancestor, named_children, walk};
@@ -122,10 +123,6 @@ fn checked(context: &Context, name: &str) -> bool {
 fn declared(context: &Context, listed: Vec<Type>) -> Option<Thrown> {
     let names: Vec<String> = listed.iter().map(|kind| kind.erased().name()).filter(|name| checked(context, name)).collect();
     (!names.is_empty()).then_some(Thrown::Checked(names))
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// What the parameters of a call settle: on a static method or a constructor every parameter of an obligation type,

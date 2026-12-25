@@ -1,14 +1,9 @@
 import ast
 from collections import namedtuple
 
+from nodes.names import decorator_names
 from overrides.hierarchy import ancestry, own_methods
-from overrides.members import (
-    calls_base,
-    decorator_names,
-    is_overridable,
-    is_trivial,
-    receiver_names,
-)
+from overrides.members import calls_base, is_overridable, is_trivial, receiver_names
 from overrides.seeds import library_members, project_hooks
 
 Override = namedtuple("Override", "cls context method calls anchors hook seed")

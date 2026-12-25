@@ -1,7 +1,8 @@
 //! Whether a name in a message is a value in scope at the check.
-use super::names::is_js_space;
+use crate::typescript::rules::support::nodes::is_hook_name;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 use fancy_regex::Regex;
 use std::sync::LazyLock;
 
@@ -16,13 +17,9 @@ static SUBJECT: LazyLock<Option<Regex>> = LazyLock::new(|| {
 });
 
 fn subject_word(message: &str) -> Option<String> {
-    let trimmed = message.trim_matches(is_js_space);
+    let trimmed = message.trim_matches(is_space);
     let found = SUBJECT.as_ref()?.captures(trimmed).ok().flatten()?;
     found.get(1).map(|word| word.as_str().to_string())
-}
-
-fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|next| next.is_ascii_uppercase())
 }
 
 fn lower_first(word: &str) -> String {

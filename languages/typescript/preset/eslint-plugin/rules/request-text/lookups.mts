@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { parentOf, ts } from '../typed/typescript-views.mts';
+import { ts } from '../typed/typescript-views.mts';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { nameOf } from '../request-inputs/bindings/import-bindings.mts';
 import { calleeName } from '../request-inputs/sources/request-calls.mts';
 

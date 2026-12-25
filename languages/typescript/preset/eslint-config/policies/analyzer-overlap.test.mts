@@ -14,11 +14,10 @@ const ANALYZER_CONFIGS = new Map(
     textOf(configRelativePath),
   ]),
 );
-const sourcePath: (file: string) => string = checkoutModulePath;
 const FIRST_SAMPLE = 'src/main/features/orders/adapters/store.ts';
 
 function policyConfigFile(analyzer: string): string {
-  return sourcePath(path.join(packageRoot, ANALYZER_CONFIGS.get(analyzer) ?? ''));
+  return checkoutModulePath(path.join(packageRoot, ANALYZER_CONFIGS.get(analyzer) ?? ''));
 }
 const SAMPLE_FILES = [
   FIRST_SAMPLE,

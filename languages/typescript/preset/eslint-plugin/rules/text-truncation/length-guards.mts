@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { orderedOperandsOf } from '../typed/syntax-views.mts';
 import type { SourceCode } from '../typed/node-views.mts';
-import { ancestorsOf, chainOf, contains } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const OVER = new Set(['>', '>=']);
 const UNDER = new Set(['<', '<=']);

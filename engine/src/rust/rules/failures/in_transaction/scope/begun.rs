@@ -87,7 +87,7 @@ pub fn named(file: &File) -> Vec<Begun> {
             home: home.node,
             names: HashSet::from([binding.node]),
         };
-        Some(Begun { scope, call, is_async: home.kind.is_async(), name: binding.name.clone() })
+        Some(Begun { scope, call, is_async: home.is_async, name: binding.name.clone() })
     });
     found.collect()
 }

@@ -456,3 +456,13 @@ const SETTER_STARTS: &[&str] =
 pub fn setter_name(name: &str) -> bool {
     SETTER_STARTS.iter().any(|start| name.starts_with(start))
 }
+
+/// Whether a type variable of that name occurs in the type.
+pub fn mentions(kind: &Type, variable: &str) -> bool {
+    match kind {
+        Type::Variable(name) => name == variable,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
+        _ => false,
+    }
+}

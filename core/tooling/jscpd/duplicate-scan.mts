@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, listOf, messageOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { jscpdClones as untypedJscpdClones } from './jscpd-clones.mts';
-import { withoutImportOnlyClones as untypedWithoutImportOnly } from './import-only.mts';
-import { DUPLICATES_REPORT, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
+import { jscpdClones } from './jscpd-clones.mts';
+import { withoutImportOnlyClones } from './import-only.mts';
+import { DUPLICATES_REPORT, runJscpd } from './run-jscpd.mts';
 
 export type DuplicateClone = Readonly<Record<string, unknown>>;
 
@@ -17,12 +17,6 @@ export type DuplicateScan = {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly renamed: { readonly syntax: string; readonly files: readonly string[] };
 };
-
-const runJscpd: (options: DuplicateScan) => void = untypedRunJscpd;
-const jscpdClones: (report: unknown, configuredPaths: string[]) => DuplicateClone[] =
-  untypedJscpdClones;
-const withoutImportOnlyClones: (clones: DuplicateClone[], format: string) => DuplicateClone[] =
-  untypedWithoutImportOnly;
 
 export function runDuplicateScan(scan: DuplicateScan, rule: string): void {
   try {

@@ -9,13 +9,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { runQualityDiff } from '../../../core/diff/comparison/run-diff.mts';
 import {
-  defaultLayout as untypedDefaultLayout,
-  prettierPrecedence as untypedPrettierPrecedence,
-  readHeadPolicy as untypedReadHeadPolicy,
-  readLayout as untypedReadLayout,
+  defaultLayout,
+  prettierPrecedence,
+  readHeadPolicy,
+  readLayout,
   resolveHeadPolicy as untypedResolveHeadPolicy,
-  typecheckEngine as untypedTypecheckEngine,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
+  typecheckEngine,
+  withHeadPolicyFile,
 } from './head-policy.mts';
 import { useTemporaryProjects } from './test-support/temporary-projects.mts';
 import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
@@ -30,23 +30,10 @@ type PolicySections = {
   readonly frameworks?: Section | undefined;
   readonly customRules?: Section | undefined;
 };
-type Environment = NodeJS.ProcessEnv;
-
-const defaultLayout: Readonly<Record<string, readonly string[]>> = untypedDefaultLayout;
 const resolveHeadPolicy: (
   config?: Readonly<Record<string, unknown>>,
   projectRoot?: string,
 ) => PolicySections = untypedResolveHeadPolicy;
-const withHeadPolicyFile: (policy: object, operation: (policyFile: string) => void) => void =
-  untypedWithHeadPolicyFile;
-const readHeadPolicy: (environment?: Environment) => PolicySections = untypedReadHeadPolicy;
-const readLayout: (environment?: Environment) => {
-  readonly entryPoints: readonly string[];
-  readonly duplicateSkippedFolders: readonly string[] | undefined;
-} = untypedReadLayout;
-const prettierPrecedence: (environment?: Environment) => readonly string[] =
-  untypedPrettierPrecedence;
-const typecheckEngine: (environment?: Environment) => string = untypedTypecheckEngine;
 
 const probeRunnerPath = path.join(
   import.meta.dirname,

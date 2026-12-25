@@ -6,12 +6,8 @@ import { fakeAnalyzer, useCliFixtures } from '../../command/test-support/cli-har
 import { policy } from '../../diff/execution/test-support/analyzer-findings.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
-import {
-  GOOGLE_JAVA_CONFIG,
-  fakeJvmTools,
-  jvmRecipes,
-  todoRecipe,
-} from '../test-support/tool-views.mts';
+import { GOOGLE_JAVA_CONFIG, jvmRecipes, todoRecipe } from '../test-support/tool-views.mts';
+import { fakeJvmTools } from '../../../languages/java/fix/test-support/fake-jvm-tools.mts';
 import type { FakeTools, FixCliInput } from '../test-support/tool-views.mts';
 import { fieldAt } from '../../../scripts/json/fields.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';

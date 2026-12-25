@@ -54,17 +54,6 @@ type MetadataRequest = {
   readonly warn: (message: string) => unknown;
 };
 
-const git: (root: string, args: readonly string[]) => string = runGit;
-const inWorktree: (
-  repositoryRoot: string,
-  snapshot: {
-    readonly commitSha: string;
-    readonly directoryName: string;
-    readonly warn: (message: string) => unknown;
-  },
-  operation: (worktreeRoot: string) => unknown,
-) => unknown = withNamedTemporaryWorktree;
-
 function resolveEachAnalyzer(
   analyzers: readonly ResolvableAnalyzer[],
   { errors, ledger }: { readonly errors: ResolutionError[]; readonly ledger: Ledger },
@@ -138,7 +127,7 @@ function withHeadProjectRoot(
     throw new Error('Shard 0 has no headSha for policy resolution');
   }
   const liveRoot = realpathSync(liveProjectRoot);
-  const repositoryRoot = realpathSync(git(liveRoot, ['rev-parse', '--show-toplevel']).trim());
+  const repositoryRoot = realpathSync(runGit(liveRoot, ['rev-parse', '--show-toplevel']).trim());
   const projectRelativePath = path.relative(repositoryRoot, liveRoot);
   if (
     projectRelativePath === '..' ||
@@ -147,7 +136,7 @@ function withHeadProjectRoot(
   ) {
     throw new Error('Live project root is outside its Git repository');
   }
-  inWorktree(
+  withNamedTemporaryWorktree(
     repositoryRoot,
     { commitSha: headSha, directoryName: 'head', warn },
     (headWorktreeRoot) => {

@@ -1,7 +1,8 @@
 //! `read-mentions.mts`: the tables an ORM read names (its own and the joined ones), the soft-delete columns and
 //! filter helpers the call mentions for each, and whether it reads deleted rows on purpose.
+use crate::typescript::strings::is_space;
 use super::columns::{COLUMN_NAMES, column_key, is_acknowledgement, is_column, is_helper_name, set_column};
-use crate::typescript::rules::html_text::parts::{is_js_space, js_trim};
+use crate::typescript::rules::html_text::parts::js_trim;
 use crate::typescript::rules::orm_sites::table_names::table_key;
 use crate::typescript::rules::orm_sites::{ChainStep, FoundSite, OrmKind, first_string, orm_site};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
@@ -50,7 +51,7 @@ fn joined_table(step: &ChainStep) -> Option<TableEntry> {
     let first = args.and_then(|args| args.first().copied());
     let second = args.and_then(|args| args.get(1).copied());
     if let Some(text) = first_string(args) {
-        let head: String = text.chars().take_while(|character| !is_js_space(*character)).collect();
+        let head: String = text.chars().take_while(|character| !is_space(*character)).collect();
         if head.contains('.') {
             return None;
         }

@@ -1,21 +1,5 @@
-import {
-  conventionChoices as untypedConventionChoices,
-  detectConventions as untypedDetectConventions,
-} from '../../../shared/conventions/detect.mts';
-import {
-  describeConventions as untypedDescribeConventions,
-  ignoredChoiceNote as untypedIgnoredChoiceNote,
-  isValidChoice as untypedIsValidChoice,
-} from '../../../shared/conventions/settings.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import type {
-  ConventionDefinition,
-  ConventionSource,
-  DetectedConventions,
-  GlobMatcher,
-  ResolvedLayout,
-} from './convention-types.mts';
+import type { ResolvedLayout } from './convention-types.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
@@ -24,43 +8,6 @@ type LayoutResolver = (
   exclude: string[] | undefined,
   options: object,
 ) => ResolvedLayout;
-
-type DetectRequest = {
-  readonly definitions: readonly ConventionDefinition[];
-  readonly source: ConventionSource | undefined;
-  readonly pinned: Readonly<Record<string, unknown>>;
-  readonly exclude: readonly string[];
-  readonly accepts?: ((definition: ConventionDefinition, file: string) => boolean) | undefined;
-};
-
-type DescribeNote = (id: string, choice: unknown) => string | undefined;
-
-export const conventionChoices: (
-  detected: DetectedConventions,
-  definitions: readonly ConventionDefinition[],
-) => Record<string, unknown> = untypedConventionChoices;
-
-export function detectConventions(request: DetectRequest): DetectedConventions {
-  return untypedDetectConventions(request);
-}
-
-export function describeConventions(
-  detected: DetectedConventions,
-  definitions: readonly ConventionDefinition[],
-  note: DescribeNote,
-): string[] {
-  return untypedDescribeConventions(detected, definitions, note);
-}
-
-export const ignoredChoiceNote: (
-  definition: ConventionDefinition,
-  entry: { readonly choice: unknown; readonly from: string },
-) => string = untypedIgnoredChoiceNote;
-
-export const isValidChoice: (
-  definition: ConventionDefinition | undefined,
-  choice: unknown,
-) => boolean = untypedIsValidChoice;
 
 export const isJavascriptPolicy: (policy: NitpickerConfig) => boolean =
   DESCRIPTORS.typescript.settings.isJavascriptPolicy;
@@ -71,5 +18,3 @@ export const prettierPatterns: (layout: ResolvedLayout) => string[] =
   typescriptRuntime.prettierPatterns;
 
 export const resolveLayout: LayoutResolver = typescriptRuntime.resolveLayout;
-
-export const globMatcher: (glob: string) => GlobMatcher = untypedGlobMatcher;

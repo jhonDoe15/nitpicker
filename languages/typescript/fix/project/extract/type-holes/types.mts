@@ -2,7 +2,10 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { normalizedText } from '../syntax.mts';
 import { paired, type AlignEnv, type Both } from '../typed/extract-types.mts';
-import { recordTypeHole, typePairProblem } from '../typed/typed-views.mts';
+import {
+  recordTypeHole,
+  typePairProblem,
+} from '../../../../../../shared/fix/recipes/extract/bijection.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();

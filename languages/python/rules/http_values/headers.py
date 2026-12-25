@@ -1,15 +1,13 @@
 import ast
 import re
 
-from checks.common import finding, shown
+from checks.common import finding, last_name, shown, string_value
 from http_values.origins import (
     is_structured_origin,
     is_value_origin,
-    last_name,
     origin_of,
     scope_nodes,
     single_assignments,
-    text_of,
 )
 
 CASE_RULE = "http-value-case"
@@ -30,8 +28,8 @@ PARSING_PATTERN = re.compile(r"[,;]|q\s*=|charset|boundary", re.IGNORECASE)
 
 def literal_strings(node):
     if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
-        return [text for item in node.elts if (text := text_of(item)) is not None]
-    text = text_of(node)
+        return [text for item in node.elts if (text := string_value(item)) is not None]
+    text = string_value(node)
     return [] if text is None else [text]
 
 
@@ -52,7 +50,7 @@ def regex_call(node):
         return None
     if not isinstance(node.func, ast.Attribute) or last_name(node.func.value) != "re":
         return None
-    pattern = text_of(node.args[0]) if node.args else None
+    pattern = string_value(node.args[0]) if node.args else None
     return (
         (pattern, node.args[1]) if pattern is not None and len(node.args) > 1 else None
     )
@@ -139,8 +137,8 @@ def split_origin(node, env):
         isinstance(node.func, ast.Attribute)
         and node.func.attr in SPLIT_METHODS
         and node.args
-        and (text_of(node.args[0]) or "") != ""
-        and SEPARATORS.match(text_of(node.args[0]))
+        and (string_value(node.args[0]) or "") != ""
+        and SEPARATORS.match(string_value(node.args[0]))
     ):
         return origin_of(node.func.value, env)
     found = regex_call(node)
@@ -154,7 +152,7 @@ def cookie_prefix(node):
         return False
     receiver = node.func.value
     lowered = isinstance(receiver, ast.Call) and last_name(receiver.func) in LOWERING
-    prefix = text_of(node.args[0]) if node.args else None
+    prefix = string_value(node.args[0]) if node.args else None
     return (
         node.func.attr == "startswith"
         and prefix is not None
@@ -165,10 +163,10 @@ def cookie_prefix(node):
 
 def name_lookup(node, env):
     if isinstance(node, ast.Subscript):
-        table, key = node.value, text_of(node.slice)
+        table, key = node.value, string_value(node.slice)
     elif isinstance(node, ast.Call) and last_name(node.func) == "get" and node.args:
         table = node.func.value if isinstance(node.func, ast.Attribute) else None
-        key = text_of(node.args[0])
+        key = string_value(node.args[0])
     else:
         return False
     plain = table is not None and plain_copy(table, env)

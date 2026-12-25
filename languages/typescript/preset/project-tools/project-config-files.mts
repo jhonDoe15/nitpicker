@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fieldOf, isPlainObject } from '../../../../shared/values/readers.mts';
-import { parsedJsonc, readRealInside, resolveInside } from './typed/shared-views.mts';
+import { parsedJsonc, readRealInside } from './typed/shared-views.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import type { JsoncResult, ProjectConfigSources, ToolEntry } from './typed/tool-types.mts';
 
 export const KNIP_TOOL = 'knip';
