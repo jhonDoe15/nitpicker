@@ -1,0 +1,352 @@
+{
+  "id": "rust-failed-read-as-empty",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 17,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "take-from-factory",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "67ae9a629afe",
+          "rule": "failed-read-as-empty",
+          "file": "src/owned_factory.rs",
+          "line": 40,
+          "message": "When this query fails, that reads as \"nothing found\" here, and the `UPDATE` on line 52 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "room-tags",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "b7a365a06a0e",
+          "rule": "failed-read-as-empty",
+          "file": "crates/server/src/admin/user/cmd.rs",
+          "line": 650,
+          "message": "When `data::user::get_data` fails, that reads as \"nothing found\" here, and `crate::user::set_data` on line 656 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "c18bc783d8f2",
+          "rule": "failed-read-as-empty",
+          "file": "crates/server/src/admin/user/cmd.rs",
+          "line": 683,
+          "message": "When `data::user::get_data` fails, that reads as \"nothing found\" here, and `crate::user::set_data` on line 687 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "3c86bb818df1",
+          "rule": "failed-read-as-empty",
+          "file": "crates/server/src/routing/client/user/tag.rs",
+          "line": 62,
+          "message": "When `data::user::get_data` fails, that reads as \"nothing found\" here, and `crate::data::user::set_data` on line 68 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "9dddeb378f9b",
+          "rule": "failed-read-as-empty",
+          "file": "crates/server/src/routing/client/user/tag.rs",
+          "line": 100,
+          "message": "When `crate::data::user::get_data` fails, that reads as \"nothing found\" here, and `crate::data::user::set_data` on line 104 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "clear-expiry",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3ec0576b7eaa",
+          "rule": "failed-read-as-empty",
+          "file": "crates/hyperion-core/src/service/kv_expiry.rs",
+          "line": 133,
+          "message": "When `hyperion_state::scheduler::get_expiry` fails, that reads as \"nothing found\" here, and `hyperion_state::scheduler::set_expiry` on line 139 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "delete-cohort",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "cad9758283b2",
+          "rule": "failed-read-as-empty",
+          "file": "src/bin/webgwas-register.rs",
+          "line": 401,
+          "message": "When this query fails, that reads as \"nothing found\" here: the `DELETE` on line 407 is skipped, and line 403 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "revoke-session",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4cc7ab8668a8",
+          "rule": "failed-read-as-empty",
+          "file": "items/server/src/oidc_api.rs",
+          "line": 1734,
+          "message": "When `sessions.get` fails, that reads as \"nothing found\" here: `sessions.revoke` on line 1749 is skipped, and line 1751 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "generated-domain",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "cdcde33bda5d",
+          "rule": "failed-read-as-empty",
+          "file": "crates/pier-core/src/api/domains.rs",
+          "line": 1201,
+          "message": "When this query fails, that reads as \"nothing found\" here, and the `INSERT` on line 1210 runs although there may be one already. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "clipboard-history",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "643bde128ac5",
+          "rule": "failed-read-as-empty",
+          "file": "src-tauri/src/db.rs",
+          "line": 637,
+          "message": "When this query fails, that reads as \"nothing found\" here, and the `INSERT` on line 651 runs although there may be one already. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "f92a12a044f8",
+          "rule": "failed-read-as-empty",
+          "file": "src-tauri/src/db.rs",
+          "line": 936,
+          "message": "When this query fails, that reads as \"nothing found\" here: the `DELETE` on line 937 is skipped, and line 943 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "flow-bill",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2db15667f71d",
+          "rule": "failed-read-as-empty",
+          "file": "src/service/flow_node_billing.rs",
+          "line": 136,
+          "message": "When `self.flow_bill_repo.get_by_flow_instance_id` fails, that reads as \"nothing found\" here, and `self.flow_bill_repo.insert` on line 147 runs although there may be one already. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "book-exists",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fadfd632cb83",
+          "rule": "failed-read-as-empty",
+          "file": "src/app/books/service.rs",
+          "line": 225,
+          "message": "When `repository.get_book` fails, that reads as \"nothing found\" here, and `service.create_book` on line 74 of `src/app/books/controller.rs` runs although there may be one already. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "attachment-attempts",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9a85bc88a8f9",
+          "rule": "failed-read-as-empty",
+          "file": "backend/src/db/attachment_index.rs",
+          "line": 52,
+          "message": "When this query fails, that reads as \"nothing found\" here, and the `UPDATE` on line 55 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "workspace-memory",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8f6045cbd862",
+          "rule": "failed-read-as-empty",
+          "file": "src/office/memory.rs",
+          "line": 263,
+          "message": "When this query fails, that reads as \"nothing found\" here, and the `UPDATE` on line 281 replaces what is stored with it. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "paste-documents",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4557b06d23a2",
+          "rule": "failed-read-as-empty",
+          "file": "src/app/handler.rs",
+          "line": 241,
+          "message": "When `Document::fetch_all` fails, that reads as \"nothing found\" here: `self.object_store.delete_document` on line 251 is skipped, and line 244 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sign-out",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8ec4312ef852",
+          "rule": "failed-read-as-empty",
+          "file": "backend/src/controllers/auth_controller.rs",
+          "line": 466,
+          "message": "When `container.refresh_tokens.find_by_token_hash` fails, that reads as \"nothing found\" here: `container.refresh_tokens.revoke` on line 471 is skipped, and line 485 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "votes",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c52fa65cde17",
+          "rule": "failed-read-as-empty",
+          "file": "src/db.rs",
+          "line": 1052,
+          "message": "When this query fails, that reads as \"nothing found\" here: the `DELETE` on line 1063 is skipped, and line 1087 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "5174a8c77821",
+          "rule": "failed-read-as-empty",
+          "file": "src/db.rs",
+          "line": 1107,
+          "message": "When this query fails, that reads as \"nothing found\" here: the `DELETE` on line 1117 is skipped, and line 1139 goes on as if it had run. Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 mod closing;
 
 use super::given::{Given, Lookup, has_same_key};
-use super::things::things;
+use crate::wording::things::things;
 use super::{Act, Called, has_word};
 use crate::typescript::support::words::words;
 

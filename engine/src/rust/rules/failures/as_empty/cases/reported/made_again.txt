@@ -1,0 +1,158 @@
+== a second conversation is opened
+pub async fn create_dm(db: &Database, a: &User, b: &User) -> Result<Channel, Error> {
+    if let Ok(channel) = db.find_direct_message_channel(&a.id, &b.id).await { //~
+        Ok(channel)
+    } else {
+        let channel = Channel::direct(a, b);
+        db.insert_channel(&channel).await?;
+        Ok(channel)
+    }
+}
+== the variable says that it may exist already
+pub async fn import(db: &DatabaseConnection, new: skill::ActiveModel, name: &str) -> Result<(), Error> {
+    let existing = Skill::find().filter(skill::Column::Name.eq(name)).one(db).await.ok().flatten(); //~
+    if let Some(row) = existing {
+        row.into_active_model().update(db).await?;
+        return Ok(());
+    }
+    Skill::insert(new).exec(db).await?;
+    Ok(())
+}
+== the signing key is replaced by a new one
+pub async fn signing_key(db: &Connection) -> Result<Key, Error> {
+    let key = match db.get_key_by_name("jwt").await {
+        Ok(key) => key,
+        Err(_) => { //~
+            let fresh = Key::generate();
+            db.create_key("jwt", &fresh).await?;
+            fresh
+        }
+    };
+    Ok(key)
+}
+== a count of zero stands for an empty table
+pub async fn seed_admin(pool: &PgPool, hash: &str) -> sqlx::Result<()> {
+    let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users").fetch_one(pool).await.unwrap_or(0); //~
+    if users == 0 {
+        sqlx::query("INSERT INTO users (name, hash) VALUES ('admin', $1)").bind(hash).execute(pool).await?;
+    }
+    Ok(())
+}
+== a check for a row that answers no
+pub async fn share(pool: &PgPool, file: i64, user: i64) -> sqlx::Result<()> {
+    let shared: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM shares WHERE file = $1 AND user_id = $2)")
+        .bind(file)
+        .bind(user)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(false); //~
+    if !shared {
+        sqlx::query("INSERT INTO shares (file, user_id) VALUES ($1, $2)").bind(file).bind(user).execute(pool).await?;
+    }
+    Ok(())
+}
+== the found row returns early and the rest makes a new one
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    let found = billing.find_customer(email).await.unwrap_or(None); //~
+    if let Some(customer) = found {
+        return Ok(customer);
+    }
+    billing.create_customer(email).await
+}
+== the type is the same and only the verb differs
+pub async fn otp_for(user: i64, kind: Kind) -> Result<OneTimePassword, Error> {
+    let otp = if let Ok(otp) = OneTimePassword::find_kind_for_user(kind, user).await { //~
+        otp
+    } else {
+        OneTimePassword::create(user, kind).await?
+    };
+    Ok(otp)
+}
+== a match on what the default left
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    match billing.find_customer(email).await.ok().flatten() { //~
+        Some(customer) => Ok(customer),
+        None => billing.create_customer(email).await,
+    }
+}
+== Diesel, not async
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn label_for(conn: &mut PgConnection, name: &str) -> QueryResult<Label> {
+    let existing = labels::table.filter(labels::name.eq(name)).first::<Label>(conn).ok(); //~
+    if let Some(label) = existing {
+        return Ok(label);
+    }
+    diesel::insert_into(labels::table).values(labels::name.eq(name)).get_result(conn)
+}
+== the wildcard arm holds the failure as well
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    match billing.find_customer(email).await {
+        Ok(Some(customer)) => Ok(customer),
+        _ => billing.create_customer(email).await, //~
+    }
+}
+== no row and a failure share an arm
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    match billing.find_customer(email).await {
+        Ok(Some(customer)) => Ok(customer),
+        Ok(None) | Err(_) => billing.create_customer(email).await, //~
+    }
+}
+== only a row that was read refuses the new one
+pub async fn register(users: &Users, email: &str) -> Result<User, Error> {
+    if let Ok(Some(_)) = users.find_user(email).await { //~
+        return Err(Error::Taken);
+    }
+    users.create_user(email).await
+}
+== a check with is_ok
+pub async fn join(db: &Database, server: &str, user: &str) -> Result<(), Error> {
+    if db.fetch_member(server, user).await.is_ok() { //~
+        return Err(Error::AlreadyInServer);
+    }
+    db.insert_member(server, user).await
+}
+== the result is held first, and the default stands behind a map
+pub async fn share(pool: &PgPool, file: i64) -> sqlx::Result<()> {
+    let row = sqlx::query!("SELECT id FROM shares WHERE file = $1", file).fetch_optional(pool).await;
+    let shared = row.map(|row| row.is_some()).unwrap_or(false); //~
+    if !shared {
+        sqlx::query!("INSERT INTO shares (file) VALUES ($1)", file).execute(pool).await?;
+    }
+    Ok(())
+}
+== an id is looked up with rusqlite
+## rusqlite = "0.32"
+pub fn tag_id(conn: &rusqlite::Connection, name: &str) -> rusqlite::Result<i64> {
+    let existing: Option<i64> = conn
+        .query_row("SELECT id FROM tags WHERE name = ?1", [name], |row| row.get(0))
+        .ok(); //~
+    if let Some(id) = existing {
+        return Ok(id);
+    }
+    conn.execute("INSERT INTO tags (name) VALUES (?1)", [name])?;
+    Ok(conn.last_insert_rowid())
+}
+== the failure of the read is a missing row or a failed query
+use crate::wallets::Wallets;
+pub async fn wallet_for(wallets: &Wallets, mint: &str) -> Result<Wallet, Error> {
+    match wallets.get_wallet(mint).await {
+        Ok(wallet) => Ok(wallet),
+        Err(_) => wallets.create_wallet(mint).await, //~
+    }
+}
+@@ src/wallets.rs
+pub struct Wallets { pool: PgPool }
+impl Wallets {
+    pub async fn get_wallet(&self, mint: &str) -> Result<Wallet, Error> {
+        let query = sqlx::query_as("SELECT * FROM wallets WHERE mint = $1").bind(mint);
+        query.fetch_optional(&self.pool).await?.ok_or(Error::UnknownWallet)
+    }
+    pub async fn create_wallet(&self, mint: &str) -> Result<Wallet, Error> {
+        let query = sqlx::query_as("INSERT INTO wallets (mint) VALUES ($1) RETURNING *").bind(mint);
+        Ok(query.fetch_one(&self.pool).await?)
+    }
+}
+@@ src/lib.rs
+mod a;
+mod wallets;
