@@ -5,12 +5,14 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::resolve_function;
 use crate::typescript::rules::urls::values::string_value;
+use std::collections::HashSet;
 
 pub struct SentRequest<'c, 'a, 's> {
-    pub scopes: &'c Scopes<'a, 's>,
-    pub call: Node<'s>,
+    scopes: &'c Scopes<'a, 's>,
+    call: Node<'s>,
     /// The expressions that stand for the request: the call, its chain and the uses of what holds it.
-    pub values: Vec<Node<'s>>,
+    values: Vec<Node<'s>>,
+    indexes: HashSet<u32>,
 }
 
 enum Step<'s> {
@@ -36,10 +38,15 @@ fn member_read(value: Node) -> Option<String> {
     value.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(value)).and_then(member_name)
 }
 
-impl<'s> SentRequest<'_, '_, 's> {
+impl<'c, 'a, 's> SentRequest<'c, 'a, 's> {
+    pub fn of(scopes: &'c Scopes<'a, 's>, call: Node<'s>, values: Vec<Node<'s>>) -> Self {
+        let indexes = values.iter().map(|value| value.index).collect();
+        SentRequest { scopes, call, values, indexes }
+    }
+
     fn called_on(&self, call: Node<'s>) -> bool {
         let owner = call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
-        owner.is_some_and(|owner| self.values.contains(&owner))
+        owner.is_some_and(|owner| self.indexes.contains(&owner.index))
     }
 
     fn is_answer_listener(&self, node: Node<'s>) -> bool {
@@ -58,7 +65,7 @@ impl<'s> SentRequest<'_, '_, 's> {
         if self.is_answer_listener(node) || later.iter().any(|outer| self.is_answer_listener(*outer)) {
             return Step::Done(false);
         }
-        let Some(outermost) = later.last() else { return Step::Done(!self.values.contains(&node)) };
+        let Some(outermost) = later.last() else { return Step::Done(!self.indexes.contains(&node.index)) };
         let uses = self.uses_of_function(*outermost);
         if uses.is_empty() { Step::Done(true) } else { Step::Uses(uses) }
     }

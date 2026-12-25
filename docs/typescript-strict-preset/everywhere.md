@@ -2173,7 +2173,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     (other than ones with a browser twin, such as `path`) or a server framework, type-only imports
     left out. A file with `'use client'` or one that asks where it runs (`typeof window`,
     `'window' in globalThis`, `globalThis.window`) is not server code, and an address that starts with one
-    slash (`fetch('/api/orders')`) is a page's own call. Allowed:
+    slash (`fetch('/api/orders')`, `fetch(new Request('/api/orders'))`) is a page's own call. Allowed:
     `fetch(url, { signal: AbortSignal.timeout(10_000) })`.
   - `nitpicker/require-client-timeout`: a database or AWS SDK client built without a timeout, whose
     default wait has no limit. An AWS SDK v3 client (any client class from `@aws-sdk/client-*`, such as

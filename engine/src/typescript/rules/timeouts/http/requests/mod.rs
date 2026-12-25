@@ -6,7 +6,9 @@ pub mod superagent;
 use self::ends::{SentRequest, ends_without_answer};
 use crate::typescript::rules::security_values::{member_name, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, View};
+use crate::typescript::rules::support::view::Node;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 const CHAINED_LISTENERS: [&str; 5] = ["on", "once", "prependListener", "setHeader", "setNoDelay"];
 
@@ -33,24 +35,40 @@ fn is_own_field(node: Node) -> bool {
     node.is("MemberExpression") && node.node("object").is_some_and(|object| object.is("ThisExpression"))
 }
 
-fn field_uses<'s>(view: &'s View, field: Node<'s>) -> Vec<Node<'s>> {
-    let name = member_name(field);
-    let owner = field.ancestors().find(|outer| outer.is("ClassBody")).unwrap_or_else(|| view.program());
-    owner.descendants().into_iter().filter(|node| is_own_field(*node) && member_name(*node) == name).collect()
+type FieldUses<'s> = HashMap<Option<String>, Vec<Node<'s>>>;
+
+/// The uses of every field of `this`, by the class that holds them, read once for all its requests.
+#[derive(Default)]
+pub struct OwnFields<'s>(RefCell<HashMap<u32, FieldUses<'s>>>);
+
+fn own_fields(owner: Node<'_>) -> FieldUses<'_> {
+    let mut uses = FieldUses::new();
+    for node in owner.descendants().into_iter().filter(|node| is_own_field(*node)) {
+        uses.entry(member_name(node)).or_default().push(node);
+    }
+    uses
 }
 
-fn held_uses<'s>(view: &'s View, scopes: &Scopes<'_, 's>, holder: Node<'s>) -> Vec<Node<'s>> {
+impl<'s> OwnFields<'s> {
+    fn uses(&self, field: Node<'s>) -> Vec<Node<'s>> {
+        let owner = field.ancestors().find(|outer| outer.is("ClassBody")).unwrap_or_else(|| field.view.program());
+        let mut classes = self.0.borrow_mut();
+        classes.entry(owner.index).or_insert_with(|| own_fields(owner)).get(&member_name(field)).cloned().unwrap_or_default()
+    }
+}
+
+fn held_uses<'s>(fields: &OwnFields<'s>, scopes: &Scopes<'_, 's>, holder: Node<'s>) -> Vec<Node<'s>> {
     if holder.is("Identifier") {
         let references = variable_of(scopes, holder).map(|variable| scopes.references(variable)).unwrap_or_default();
         return references.into_iter().map(|reference| reference.identifier).collect();
     }
-    if is_own_field(holder) { field_uses(view, holder) } else { Vec::new() }
+    if is_own_field(holder) { fields.uses(holder) } else { Vec::new() }
 }
 
 /// `hasOtherLimit`.
-pub fn has_other_limit<'s>(view: &'s View, scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
+pub fn has_other_limit<'s>(fields: &OwnFields<'s>, scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
     let mut values = chain_from(call);
     let holder = values.iter().find_map(|value| holder_of(*value));
-    values.extend(holder.map(|holder| held_uses(view, scopes, holder)).unwrap_or_default().into_iter().flat_map(chain_from));
-    ends_without_answer(&SentRequest { scopes, call, values })
+    values.extend(holder.map(|holder| held_uses(fields, scopes, holder)).unwrap_or_default().into_iter().flat_map(chain_from));
+    ends_without_answer(&SentRequest::of(scopes, call, values))
 }

@@ -68,7 +68,9 @@ fn leading_text(target: Node) -> Option<String> {
 /// `isPagePath`: an address that starts with one slash, which has no server of its own and works only in a page.
 pub fn is_page_path<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let mut first = constant_of(scopes, node);
-    while let Some(joined) = first.filter(|joined| joined.is("BinaryExpression")) {
+    let mut parts = Vec::new();
+    while let Some(joined) = first.filter(|joined| joined.is("BinaryExpression") && !parts.contains(joined)) {
+        parts.push(joined);
         first = constant_of(scopes, joined.node("left"));
     }
     first.and_then(leading_text).is_some_and(|text| text.starts_with('/') && !text.starts_with("//"))

@@ -199,7 +199,8 @@ function fetchInits(
   const [first, init] = node.arguments;
   const target = unwrapped(first);
   if (target?.type === AST_NODE_TYPES.NewExpression && nameOf(target.callee) === 'Request') {
-    return [target.arguments[1], init];
+    const [address, options] = target.arguments;
+    return needsNoServer(scope, address) ? [] : [options, init];
   }
   if (needsNoServer(scope, first)) {
     return [];

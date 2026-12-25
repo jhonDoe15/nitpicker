@@ -130,9 +130,14 @@ export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): b
 }
 
 export function isPagePath(context: Context, node: TSESTree.Node | undefined): boolean {
+  const joined = new Set<TSESTree.Node>();
   const parts = chainOf(node, (part) => {
     const target = unwrapped(resolveConstant(context, unwrapped(part)));
-    return target.type === AST_NODE_TYPES.BinaryExpression ? target.left : undefined;
+    if (target.type !== AST_NODE_TYPES.BinaryExpression || joined.has(target)) {
+      return undefined;
+    }
+    joined.add(target);
+    return target.left;
   });
   const first = unwrapped(resolveConstant(context, unwrapped(parts.at(-1))));
   return first !== undefined && PAGE_PATH.test(leadingText(first) ?? '');

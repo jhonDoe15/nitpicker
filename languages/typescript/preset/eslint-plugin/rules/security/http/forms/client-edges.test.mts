@@ -80,6 +80,7 @@ typescriptRuleTester().run('require-http-timeout at the edges of server code', r
     `${FILES}\nconst LIKES = "/api/likes/";\nexport const like = (id) => fetch(LIKES + id + "/add");`,
     `${FILES}\nconst isPage = "window" in globalThis;\n${load}`,
     `${FILES}\nexport const load = (url) => (globalThis.window ? fetch(url) : fs.read(url));`,
+    `${FILES}\nexport const like = () => fetch(new Request("/api/like", { method: "POST" }));`,
   ].map((code) => ({ code, filename, options })),
   invalid: [
     { code: `import { lookup } from "dns/promises";\n${load}` },
@@ -95,6 +96,10 @@ typescriptRuleTester().run('require-http-timeout at the edges of server code', r
     {
       code: `${FILES}\nexport const load = (url) => fetch(url, { keepalive: !(url.length > 5) });`,
     },
+    {
+      code: `${FILES}\nconst a = b + "x";\nconst b = a + "y";\nexport const load = () => fetch(a);`,
+    },
+    { code: `${FILES}\nexport const load = (host) => fetch(new Request(host));` },
     { code: `${FILES}\nglobalThis.window = makeWindow();\n${load}` },
     { code: `${FILES}\nconst found = globalThis.config ?? "window" in settings;\n${load}` },
   ].map((one) => ({ filename, options, ...one, errors: missing('fetch()') })),

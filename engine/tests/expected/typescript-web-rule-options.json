@@ -595,5 +595,53 @@
     }
    ]
   ]
+ ],
+ [
+  "require-http-timeout/server-code/40.ts",
+  "nitpicker/require-http-timeout",
+  4,
+  27,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  4,
+  35,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     92,
+     92,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
+ ],
+ [
+  "require-http-timeout/server-code/41.ts",
+  "nitpicker/require-http-timeout",
+  2,
+  31,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  2,
+  55,
+  null,
+  null,
+  [
+   [
+    "addTimeout",
+    [
+     74,
+     74,
+     ", { signal: AbortSignal.timeout(10000) }"
+    ],
+    {
+     "ms": "10000"
+    }
+   ]
+  ]
  ]
 ]

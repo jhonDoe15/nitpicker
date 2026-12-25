@@ -1,7 +1,7 @@
 //! `http-clients.mts` and `http-modules.mts`: the outbound HTTP calls of fetch, node-fetch, undici, axios, got and
 //! Node's `http`, and the options each reads its timeout from.
 use super::super::config::{Config, config_nodes, config_state, constant_of, is_absent, is_callback, is_local_url, is_page_path, lacks_timeout, lacks_timeout_but};
-use super::requests::has_other_limit;
+use super::requests::{OwnFields, has_other_limit};
 use super::requests::superagent::unlimited_superagent;
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function};
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
@@ -31,7 +31,6 @@ pub struct Checks {
 
 pub struct ClientScope<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
-    view: &'s View,
     pub checks: Checks,
     fetch_modules: Bindings,
     node_fetch: Bindings,
@@ -40,6 +39,7 @@ pub struct ClientScope<'c, 'a, 's> {
     pub got: Bindings,
     pub http: Bindings,
     superagent: Bindings,
+    own_fields: OwnFields<'s>,
 }
 
 /// `Found`: the client, the call as the message names it, and for axios the owner and the created instance.
@@ -107,7 +107,6 @@ impl<'s> ClientScope<'_, '_, 's> {
         let program = view.program();
         ClientScope {
             scopes,
-            view,
             checks,
             fetch_modules: bindings_of(program, &["cross-fetch", "isomorphic-fetch", "isomorphic-unfetch"]),
             node_fetch: bindings_of(program, &["node-fetch"]),
@@ -116,6 +115,7 @@ impl<'s> ClientScope<'_, '_, 's> {
             got: bindings_of(program, &["got"]),
             http: bindings_of(program, &["http", "node:http", "https", "node:https"]),
             superagent: bindings_of(program, &["superagent"]),
+            own_fields: OwnFields::default(),
         }
     }
 
@@ -162,7 +162,11 @@ impl<'s> ClientScope<'_, '_, 's> {
         let arguments = node.list("arguments");
         let options: Vec<Option<Node>> = (0..arguments.len().min(2)).filter(|index| !is_callback(self.scopes, &arguments, *index)).map(|index| arguments[index]).collect();
         let missing = lacks_timeout(self.scopes, &options, &TIMEOUT_KEYS);
-        if missing && !has_other_limit(self.view, self.scopes, node) { found("http", format!("http.{method}()")) } else { None }
+        if missing && !has_other_limit(&self.own_fields, self.scopes, node) { found("http", format!("http.{method}()")) } else { None }
+    }
+
+    fn needs_no_server(&self, address: Option<Node<'s>>) -> bool {
+        is_local_url(self.scopes, address) || (self.checks.skip_page_paths && is_page_path(self.scopes, address))
     }
 
     fn fetch_inits(&self, node: Node<'s>) -> Vec<Option<Node<'s>>> {
@@ -171,9 +175,9 @@ impl<'s> ClientScope<'_, '_, 's> {
         let target = first.map(unwrapped);
         let request = target.filter(|target| target.is("NewExpression") && target.node("callee").and_then(|callee| callee.name()).as_deref() == Some("Request"));
         if let Some(request) = request {
-            return vec![argument(request, 1), init];
+            return if self.needs_no_server(argument(request, 0)) { Vec::new() } else { vec![argument(request, 1), init] };
         }
-        if is_local_url(self.scopes, first) || (self.checks.skip_page_paths && is_page_path(self.scopes, first)) {
+        if self.needs_no_server(first) {
             return Vec::new();
         }
         if is_request_value(first) {
