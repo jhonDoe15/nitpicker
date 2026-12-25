@@ -3300,6 +3300,15 @@
   30
  ],
  [
+  "no-send-without-return/05.ts",
+  "nitpicker/no-send-without-return",
+  1,
+  52,
+  "This branch hands off the request (res response) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+  1,
+  77
+ ],
+ [
   "no-send-without-return/29.ts",
   "nitpicker/no-send-without-return",
   1,
@@ -3442,6 +3451,15 @@
   "This branch hands off the request (cb()) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
   1,
   60
+ ],
+ [
+  "no-send-without-return/45.ts",
+  "nitpicker/no-send-without-return",
+  1,
+  36,
+  "This branch hands off the request (res response) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+  1,
+  48
  ],
  [
   "no-send-without-return/45.ts",

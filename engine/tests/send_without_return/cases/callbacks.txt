@@ -1,0 +1,107 @@
+=== the_login_page_and_then_the_page_itself
+router.beforeEach((to, from, next) => {
+  if (to.meta.private && !session.user) {
+    next('/login'); //~ if next()
+  }
+  next();
+});
+=== a_password_is_hashed_again
+userSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) {
+    next(); //~ if next()
+  }
+  this.password = await bcrypt.hash(this.password, 10);
+});
+=== a_refused_upload_is_accepted
+export const fileFilter = (req, file, cb) => {
+  if (!TYPES.includes(file.mimetype)) {
+    cb(new BadRequestException('Wrong type'), false); //~ if cb()
+  }
+  cb(null, true);
+};
+=== a_socket_without_a_token_is_let_in
+io.use((socket, next) => {
+  if (!socket.handshake.auth.token) {
+    next(new Error('Sign in')); //~ if next()
+  }
+  socket.data.user = tokens.read(socket.handshake.auth.token);
+  next();
+});
+=== an_inner_callback_hands_the_error_to_the_outer_function
+server.get('/logout', (req, res, next) => {
+  req.logout((err) => {
+    if (err) {
+      next(err); //~ if next()
+    }
+    res.redirect('/login');
+  });
+});
+=== an_inner_callback_calls_the_next_step_without_an_error
+export function useArrowKeys(prev, next) {
+  const onKey = (event) => {
+    if (event.key === 'ArrowRight') next();
+    if (event.key === 'ArrowLeft') prev();
+  };
+  window.addEventListener('keydown', onKey);
+}
+=== a_visitor_gets_one_value_after_another
+export function search(node, box, cb) {
+  if (box.left < node.middle) {
+    cb(node.quads[0]);
+  }
+  if (box.right > node.middle) {
+    cb(node.quads[1]);
+  }
+}
+=== a_visitor_in_a_loop
+export function eachMatch(items, wanted, callback) {
+  for (const item of items) {
+    if (wanted(item)) {
+      callback(item);
+    }
+    visited.add(item.id);
+  }
+}
+=== a_listener_is_called_now_and_registered
+export function onReady(emitter, callback) {
+  if (emitter.ready) {
+    callback();
+  }
+  emitter.on('ready', callback);
+}
+=== a_timer_callback_is_called_now_and_repeated
+export function poll(delay, immediately, callback) {
+  if (immediately) {
+    callback();
+  }
+  return setInterval(() => callback(), delay);
+}
+=== an_optional_callback_is_told_first
+export function remove(id, callback) {
+  if (typeof callback === 'function') {
+    callback(null);
+  }
+  registry.delete(id);
+}
+=== the_answer_is_remembered_and_checked
+export function onHeaders(details, callback) {
+  let answered = false;
+  for (const extension of extensions) {
+    const change = extension.change(details);
+    if (change) {
+      callback(null, change);
+      answered = true;
+      break;
+    }
+  }
+  if (!answered) {
+    callback(null, {});
+  }
+}
+=== a_text_as_the_error
+export const validatePhone = (rule, value, callback) => {
+  if (!value.area) {
+    callback('Enter the area code'); //~ if callback()
+  }
+  callback();
+};

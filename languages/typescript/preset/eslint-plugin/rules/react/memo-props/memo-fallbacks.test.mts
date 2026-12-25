@@ -87,3 +87,32 @@ tester.run('react-no-unstable-memo-props: a guard of two conditions', rule, {
   ],
   invalid: [],
 });
+
+tester.run('react-no-unstable-memo-props: a constant with no value in the file', rule, {
+  valid: [rendered('declare const tags: string[];\n  return <Row tags={tags} />;')],
+  invalid: [],
+});
+
+const usesPrivate = `import { memo } from 'react';
+const Row = memo(function Row(props) { return <li />; });
+export class Page {
+  #useThing() {}
+  build() {
+    return function Inner() {
+      const value = this.#useThing();
+      return <Row tags={value || []} />;
+    };
+  }
+}`;
+
+tester.run('react-no-unstable-memo-props: which calls on a member count as a hook', rule, {
+  valid: [],
+  invalid: [
+    reportedOnce('return <Row tags={hooks[id]() || []} />;'),
+    { code: usesPrivate, filename, errors: 1 },
+  ],
+});
+tester.run('react-no-unstable-memo-props: a computed member named like a hook', rule, {
+  valid: [rendered('return <Row tags={hooks[useIt]() || []} />;')],
+  invalid: [],
+});
