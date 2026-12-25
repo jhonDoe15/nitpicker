@@ -40,8 +40,7 @@ fn model_of(text: &str) -> ValueModel {
 pub(crate) fn term_of(json: &Value) -> Term {
     let children = json["children"]
         .as_array()
-        .map(|children| children.iter().map(term_of).collect())
-        .unwrap_or_default();
+        .map_or_default(|children| children.iter().map(term_of).collect());
     let mut term = Term::new(
         kind_of(json["kind"].as_str().unwrap_or("opaque")),
         json["value"].as_str(),

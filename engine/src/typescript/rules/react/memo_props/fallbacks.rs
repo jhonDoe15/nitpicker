@@ -4,6 +4,7 @@ use crate::typescript::rules::react::variable_scope::variable_scope_block;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// `isEmptyLiteral`.
 pub fn is_empty_literal(node: Node) -> bool {
@@ -58,7 +59,7 @@ fn property_name(member: Node) -> Option<String> {
     let property = member
         .node("property")
         .filter(|property| member.is("MemberExpression") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn is_get_by_key<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
@@ -106,7 +107,7 @@ fn is_hook_call(call: Node) -> bool {
         return false;
     };
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         property_name(callee)
     };

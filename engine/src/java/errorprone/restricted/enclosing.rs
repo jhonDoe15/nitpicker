@@ -4,6 +4,7 @@
 use super::super::Context;
 use super::super::keep::annotations;
 use crate::engine::source::parent;
+use crate::java::errorprone::owners::is_annotated_class;
 use tree_sitter::Node;
 
 const CLASSES: &[&str] = &[
@@ -15,12 +16,8 @@ const CLASSES: &[&str] = &[
 ];
 const INHERITED: &str = "java.lang.annotation.Inherited";
 
-fn inherited(context: &Context, annotation: &str) -> bool {
-    context
-        .resolver
-        .index
-        .get(annotation)
-        .is_some_and(|info| info.class_annotations.iter().any(|name| name == INHERITED))
+fn inherited(context: &Context, class: &str) -> bool {
+    is_annotated_class(context, class, INHERITED)
 }
 
 /// Whether a superclass of the class, read from the index, carries one of the `@Inherited` annotations.

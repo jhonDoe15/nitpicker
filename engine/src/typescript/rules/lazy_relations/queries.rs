@@ -3,11 +3,13 @@
 use super::schema::typeorm_declaration;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::held_scopes::estree_calls::call_view;
+use crate::typescript::rules::held_scopes::owners::compiler_node_at;
 use crate::typescript::rules::support::nodes::{enclosing_function, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
+use std::borrow::Cow;
 
 const FINDERS: [&str; 2] = ["find", "findAndCount"];
 const WHERE_FINDERS: [&str; 2] = ["findBy", "findAndCountBy"];
@@ -71,13 +73,12 @@ fn property_handle(types: &mut Types, property: Node) -> Option<At> {
     } else {
         k::IDENTIFIER
     };
-    let found = types
-        .handle_at(Some(kind), property.start(), property.end())
-        .and_then(|handle| At::of(types, &handle));
-    if found.is_none() {
-        types.refuse("the compiler has no node for a method name of the file");
-    }
-    found
+    compiler_node_at(
+        types,
+        Some(kind),
+        property,
+        "the compiler has no node for a method name of the file",
+    )
 }
 
 /// `originQuery`; `None` also when the compiler refused (the caller checks).
@@ -117,7 +118,7 @@ pub fn origin_query<'v>(
 
 fn literal_text(node: Node) -> Option<String> {
     match node.get("value") {
-        Value::Text(..) => node.text("value").map(|text| text.into_owned()),
+        Value::Text(..) => node.text("value").map(Cow::into_owned),
         _ => None,
     }
 }

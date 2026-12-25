@@ -11,7 +11,7 @@ use super::{Env, Problem};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
 
-fn chained_method<'v>(call: Node<'v>) -> Option<(Option<String>, Node<'v>)> {
+fn chained_method(call: Node<'_>) -> Option<(Option<String>, Node<'_>)> {
     let member = call.parent()?;
     let outer = member.parent()?;
     (member.is("MemberExpression")

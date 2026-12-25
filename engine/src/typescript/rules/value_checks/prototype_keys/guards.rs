@@ -3,6 +3,7 @@ use super::loops::name_is;
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const SPECIAL_KEYS: [&str; 3] = ["__proto__", "constructor", "prototype"];
@@ -17,8 +18,7 @@ fn callee_name(call: Node, text_of: &dyn Fn(Node) -> String) -> String {
         Some(callee) if callee.is("MemberExpression") => callee
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned())
-            .unwrap_or_default(),
+            .map_or_default(Cow::into_owned),
         Some(callee) => text_of(callee),
         None => String::new(),
     }

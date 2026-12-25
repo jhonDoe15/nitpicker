@@ -127,8 +127,7 @@ fn uses_outer(context: &Context, own: &str, node: Node, outside: &dyn Fn(&str) -
             if node.kind() == "method_invocation" && node.child_by_field_name("object").is_none() {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| context.text(name));
                 let owner = found_in(context, node, |owner| !index.methods(owner, name).is_empty());
                 let instance = resolver.resolve_call(node).is_none_or(|call| !call.method.is_static);
                 return instance && owner.is_some_and(|owner| owner != own && outside(&owner));

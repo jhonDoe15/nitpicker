@@ -2,7 +2,7 @@
 //! `no-per-item-cache-growth.mts`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{fills, name_of};
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
@@ -26,8 +26,7 @@ fn is_new_map(node: Option<Node>) -> bool {
 }
 
 fn member_use(node: Node) -> Option<Node> {
-    node.parent()
-        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))
+    node.parent().filter(|_| fills(node, "MemberExpression", "object"))
 }
 
 fn private_map_declarator<'s>(scopes: &Scopes<'_, 's>, variable: oxc_semantic::SymbolId) -> Option<Node<'s>> {

@@ -50,9 +50,7 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
         let state = self.ops.enter(id, state, backward);
         let into = self.ops.continue_into(id, &state);
         let node = self.pattern.node(id).clone();
-        let state = if !into {
-            state
-        } else {
+        let state = if into {
             match node.kind {
                 Kind::Assertion(look @ (Look::Lookahead | Look::Lookbehind)) => {
                     let inner = look == Look::Lookbehind;
@@ -80,6 +78,8 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
                 Kind::Quantifier => self.enter(node.children[0], state, backward),
                 _ => state,
             }
+        } else {
+            state
         };
         self.ops.leave(id, state)
     }

@@ -192,14 +192,14 @@ impl Unit<'_, '_, '_> {
             let pieces = tokens::pieces(self.file, &self.marks, &self.names, &own, member.span);
             length += pieces.len();
             if member.kind == Kind::Effect {
-                ordered.push(pieces)
+                ordered.push(pieces);
             } else {
-                unordered.push(pieces)
+                unordered.push(pieces);
             }
         }
         let names: Vec<String> = group
             .iter()
-            .flat_map(|member| {
+            .filter_map(|member| {
                 let named = self
                     .declared(member.span)
                     .next()

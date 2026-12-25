@@ -58,8 +58,7 @@ fn tested_start(view: &View, at: u32, named: &str, count: usize, base: &str) -> 
     let holds = |call: u32| {
         let pattern = arguments(view, call)
             .first()
-            .map(|pattern| view.text(*pattern))
-            .unwrap_or_default();
+            .map_or_default(|pattern| view.text(*pattern));
         let rest = pattern.split_once(&format!("\"{{{named}}}")).map(|(_, rest)| rest);
         rest.is_some_and(|rest| {
             rest.chars()
@@ -169,7 +168,7 @@ pub fn starts_with(view: &View, left: u32, right: u32, base: &str) -> bool {
     {
         return false;
     }
-    let named = receiver(view, left).map(|named| view.text(named)).unwrap_or_default();
+    let named = receiver(view, left).map_or_default(|named| view.text(named));
     view.text(right)
         .parse()
         .is_ok_and(|count| tested_start(view, left, named, count, base))

@@ -169,8 +169,7 @@ pub(super) fn strongly_type(context: &Context, root: Node, strong: &Strong) {
             context.text(node)
         } else {
             node.child_by_field_name("field")
-                .map(|part| context.text(part))
-                .unwrap_or_default()
+                .map_or_default(|part| context.text(part))
         };
         let candidates: Vec<usize> = (0..fields.len())
             .filter(|at| {
@@ -232,18 +231,14 @@ fn report(
     } else {
         let written = factory
             .child_by_field_name("type")
-            .map(|part| context.text(part))
-            .unwrap_or_default();
+            .map_or_default(|part| context.text(part));
         format!("new {written}")
     };
-    let modifiers = crate::java::helpers::modifiers(declaration)
-        .map(|part| context.text(part))
-        .unwrap_or_default();
+    let modifiers = crate::java::helpers::modifiers(declaration).map_or_default(|part| context.text(part));
     let typed = if value.kind() == "array_initializer" {
         declaration
             .child_by_field_name("type")
-            .map(|written| format!("new {} ", context.text(written)))
-            .unwrap_or_default()
+            .map_or_default(|written| format!("new {} ", context.text(written)))
     } else {
         String::new()
     };

@@ -37,8 +37,7 @@ pub fn check(context: &mut Context) {
     for each in found {
         let fixes = each
             .existence
-            .map(|existence| existence_fix(context, types, existence, each.node))
-            .unwrap_or_default();
+            .map_or_default(|existence| existence_fix(context, types, existence, each.node));
         if types.borrow().refused.is_some() {
             return;
         }

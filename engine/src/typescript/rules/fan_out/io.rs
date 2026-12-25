@@ -279,7 +279,7 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
 
     /// `labelOf`: the callee text and `()`, or `a call` when the text is long.
     fn label_of(&self, call: &Invocation<'v>) -> String {
-        let text = call.callee().map(|callee| self.env().text(callee)).unwrap_or_default();
+        let text = call.callee().map_or_default(|callee| self.env().text(callee));
         if text.encode_utf16().count() <= MAX_TEXT {
             format!("{text}()")
         } else {

@@ -57,10 +57,8 @@ pub(super) fn unrecognised_javadoc_tag(documented: &Documented) {
     documented.doc.visit(&mut |tree, _| {
         let tag =
             tree.kind == Kind::Inline && (matches!(tree.name.as_str(), "link" | "linkplain") || tree.name == "code");
-        if tag {
-            if let (Some(from), Some(to)) = (place(tree.pos), place(tree.end_position())) {
-                recognised.push((from, to));
-            }
+        if tag && let (Some(from), Some(to)) = (place(tree.pos), place(tree.end_position())) {
+            recognised.push((from, to));
         }
     });
     let text: String = comment.text.iter().collect();

@@ -163,8 +163,7 @@ impl Outbound {
             let sent = classes
                 .main
                 .get(name)
-                .map(|class| outbound(classes, name, class, kind))
-                .unwrap_or_default();
+                .map_or_default(|class| outbound(classes, name, class, kind));
             sent.into_iter()
                 .map(|method| (method.name.clone(), method.descriptor.clone()))
                 .collect()

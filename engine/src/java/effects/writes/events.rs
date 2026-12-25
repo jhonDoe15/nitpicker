@@ -42,7 +42,7 @@ pub struct Events {
 }
 
 /// `Events.typeOf`: the class a node makes or gives, other than `Object`.
-fn type_of<'f>(flow: &'f MethodFlow, at: usize) -> Option<&'f str> {
+fn type_of(flow: &MethodFlow, at: usize) -> Option<&str> {
     let insn = flow.insn(at)?;
     let kind = match &insn.operand {
         Operand::Type(desc) if insn.opcode == NEW => (!desc.starts_with('[')).then_some(&**desc),

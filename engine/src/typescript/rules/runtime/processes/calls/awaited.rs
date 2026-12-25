@@ -2,6 +2,7 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::references_of;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 /// `memberName` of `test-code-analysis.mts`: a plain property name, or the text of a computed string literal.
 pub fn member_name(member: Node) -> Option<String> {
@@ -14,7 +15,7 @@ pub fn member_name(member: Node) -> Option<String> {
     if named {
         property
             .text(if member.flag("computed") { "value" } else { "name" })
-            .map(|text| text.into_owned())
+            .map(Cow::into_owned)
     } else {
         None
     }

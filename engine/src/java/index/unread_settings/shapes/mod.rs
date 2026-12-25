@@ -161,18 +161,15 @@ impl Shapes {
     }
 
     fn keys(&mut self, view: &View, name: Symbol, above: &Key) -> Vec<(Symbol, Key)> {
-        if !self.types.contains_key(&name) {
+        if let std::collections::btree_map::Entry::Vacant(e) = self.types.entry(name) {
             let class = view
                 .type_of(name)
                 .and_then(|found| load(found, view.index.names.text(name)));
             let Some(class) = class else { return Vec::new() };
-            self.types.insert(
-                name,
-                Shape {
-                    properties: properties(&class),
-                    class,
-                },
-            );
+            e.insert(Shape {
+                properties: properties(&class),
+                class,
+            });
         }
         let Some(shape) = self.types.get_mut(&name) else {
             return Vec::new();

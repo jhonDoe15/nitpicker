@@ -57,8 +57,7 @@ pub fn random_mod_integer(context: &Context, node: Node) {
     }
     let receiver = left
         .child_by_field_name("object")
-        .map(|object| context.text(object))
-        .unwrap_or("null");
+        .map_or("null", |object| context.text(object));
     let fix = Fix::replace(
         node.start_byte(),
         node.end_byte(),

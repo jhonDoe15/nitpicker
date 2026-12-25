@@ -4,6 +4,7 @@ use super::inert::{Piece, classify};
 use super::sinks::Sink;
 use super::text::{DYNAMIC, is_fragment_before_value, is_loose_statement, is_strong_statement, is_value_position};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
+use crate::typescript::rules::support::nodes::joined_parts;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
@@ -28,17 +29,7 @@ fn template_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Piece<'s>
 }
 
 fn plus_leaves(node: Node) -> Vec<Node> {
-    let mut leaves = Vec::new();
-    let mut pending = vec![node];
-    while let Some(current) = pending.pop() {
-        if is_plus(current) {
-            pending.extend(current.node("right"));
-            pending.extend(current.node("left"));
-        } else {
-            leaves.push(current);
-        }
-    }
-    leaves
+    joined_parts(node, is_plus)
 }
 
 fn concat_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Vec<Piece<'s>>> {

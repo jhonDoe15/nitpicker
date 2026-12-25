@@ -11,6 +11,7 @@ use fields::{
     leaves_of, unwrapped,
 };
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-single-shape-manifest-field";
@@ -291,7 +292,7 @@ pub fn check(context: &mut Context) {
             .find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
             .unwrap_or(view.program());
         let subject = if object.is("Identifier") {
-            object.name().map(|name| name.into_owned()).unwrap_or_default()
+            object.name().map_or_default(Cow::into_owned)
         } else {
             field.clone()
         };

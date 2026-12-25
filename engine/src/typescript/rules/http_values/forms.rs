@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{SPACE, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
@@ -51,7 +52,7 @@ fn regex_of(node: Option<Node>) -> Option<Regexp> {
         return None;
     };
     let regex = target.view.at(at);
-    let text = |key: &str| regex.text(key).map(|text| text.into_owned()).unwrap_or_default();
+    let text = |key: &str| regex.text(key).map_or_default(Cow::into_owned);
     target.is("Literal").then(|| Regexp {
         pattern: text("pattern"),
         flags: text("flags"),
@@ -122,7 +123,7 @@ fn split_form(method: &Method, call: Node) -> Form {
     let regex_argument = REGEX_ARGUMENT_USERS.contains(&name) && regex_of(first).is_some();
     let splitting = name == "split" && first.is_some_and(separators_only);
     let regex = regex_of(if regex_receiver { method.receiver } else { first });
-    let pattern = regex.as_ref().map(|regex| regex.pattern.as_str()).unwrap_or_default();
+    let pattern = regex.as_ref().map_or_default(|regex| regex.pattern.as_str());
     let parsing = splitting || ((regex_receiver || regex_argument) && SPLITS.is_match(pattern));
     Form {
         splitting,

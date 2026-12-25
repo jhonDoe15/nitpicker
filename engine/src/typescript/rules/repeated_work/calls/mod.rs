@@ -10,6 +10,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::library_binding;
 use crate::typescript::with_tokens;
+use std::borrow::Cow;
 use std::cell::OnceCell;
 
 const CHEAP: &[&str] = &[
@@ -139,7 +140,7 @@ pub fn is_settled(node: Node) -> bool {
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     member_name(callee)
 }

@@ -26,7 +26,7 @@ fn auto_value_class(context: &Context, class: Node) -> bool {
         .any(|name| name == AUTO_VALUE)
 }
 
-fn methods<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+pub fn methods(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = class.child_by_field_name("body") else {
         return Vec::new();
     };
@@ -37,7 +37,7 @@ fn methods<'t>(class: Node<'t>) -> Vec<Node<'t>> {
 }
 
 /// The abstract flag the tree carries: written, or implied for an interface method without a body.
-fn is_abstract(method: Node) -> bool {
+pub fn is_abstract(method: Node) -> bool {
     has_modifier(method, "abstract")
         || (crate::engine::source::parent(method).is_some_and(|body| body.kind() == "interface_body")
             && method.child_by_field_name("body").is_none())

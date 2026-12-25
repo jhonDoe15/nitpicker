@@ -33,7 +33,7 @@ mod tests {
     use std::cell::RefCell;
 
     fn names(members: &[&str], classes: &[&str]) -> WildcardNames {
-        let owned = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
+        let owned = |names: &[&str]| names.iter().map(ToString::to_string).collect();
         WildcardNames {
             names: owned(members),
             classes: owned(classes),

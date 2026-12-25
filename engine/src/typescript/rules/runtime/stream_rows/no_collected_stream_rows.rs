@@ -9,6 +9,7 @@ use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const RULE: &str = "no-collected-stream-rows";
@@ -127,11 +128,7 @@ fn assembles_bytes(identifier: Node) -> bool {
     else {
         return false;
     };
-    if !call
-        .list("arguments")
-        .iter()
-        .any(|argument| *argument == Some(identifier))
-    {
+    if !call.list("arguments").contains(&Some(identifier)) {
         return false;
     }
     let Some(callee) = call.node("callee").map(unwrapped) else {
@@ -169,7 +166,7 @@ fn collects<'v>(env: Env<'_, '_, 'v>, lp: Node<'v>, identifier: Node<'v>, symbol
         .into_iter()
         .filter(|reference| !(reference.write && initial.contains(&reference.identifier)))
         .collect();
-    let name = identifier.name().map(|name| name.into_owned()).unwrap_or_default();
+    let name = identifier.name().map_or_default(Cow::into_owned);
     let in_loop = references.iter().filter(|reference| lp.contains(reference.identifier));
     let after: Vec<&Reference> = references
         .iter()

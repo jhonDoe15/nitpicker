@@ -178,13 +178,16 @@ impl Layout<'_, '_> {
         match node.kind() {
             "block" => self.block(node, state),
             "expression_statement" | "assert_statement" => self.runs(state, node),
-            "local_variable_declaration" => match children(node)
-                .iter()
-                .any(|part| part.child_by_field_name("value").is_some())
-            {
-                true => self.runs(state, node),
-                false => state,
-            },
+            "local_variable_declaration" => {
+                if children(node)
+                    .iter()
+                    .any(|part| part.child_by_field_name("value").is_some())
+                {
+                    self.runs(state, node)
+                } else {
+                    state
+                }
+            }
             "return_statement" | "throw_statement" | "yield_statement" => State {
                 last: Last::Returns,
                 alive: false,
@@ -350,7 +353,7 @@ impl Layout<'_, '_> {
         let infinite = node.kind() != "enhanced_for_statement" && condition.is_none_or(|condition| condition == "true");
         let mut exits = !infinite;
         crate::engine::source::walk(node, |part| {
-            exits |= part.kind() == "break_statement" && !self.own_break(part)
+            exits |= part.kind() == "break_statement" && !self.own_break(part);
         });
         let closing = node
             .child_by_field_name("body")
@@ -477,7 +480,7 @@ impl Layout<'_, '_> {
                 pending: false,
                 ..current
             };
-            current = inner.group(*group, current, group.id() == groups.last().map_or(0, |last| last.id()));
+            current = inner.group(*group, current, group.id() == groups.last().map_or(0, Node::id));
         }
         State {
             pending: true,
@@ -533,7 +536,7 @@ pub(super) fn final_break(body: Node) -> Vec<usize> {
     let last = children(body)
         .into_iter()
         .filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule"))
-        .last();
+        .next_back();
     last.and_then(statements_last)
         .and_then(ending_breaks)
         .unwrap_or_default()

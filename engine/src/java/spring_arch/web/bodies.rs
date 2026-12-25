@@ -91,9 +91,7 @@ pub fn full_name(classes: &Classes, owner: &str, method: &CompiledMethod) -> Str
 
 /// The raw parameter types of a method descriptor, by ArchUnit's class names.
 pub fn raw_parameters(classes: &Classes, descriptor: &str) -> Vec<String> {
-    let arguments = super::super::signature::method(descriptor)
-        .map(|found| found.arguments)
-        .unwrap_or_default();
+    let arguments = super::super::signature::method(descriptor).map_or_default(|found| found.arguments);
     let context = classes.class_context("");
     arguments
         .iter()

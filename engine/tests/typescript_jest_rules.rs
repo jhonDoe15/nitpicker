@@ -135,7 +135,7 @@ fn node_test_and_mocha_report_what_jest_reports_on_global_tests() {
     for namespace in ["node-test", "mocha"] {
         for (fixtures, rules) in sets {
             let renamed = |rule: &str| rule.replacen("jest", namespace, 1);
-            let ids: Vec<String> = rules.iter().map(|rule| renamed(*rule)).collect();
+            let ids: Vec<String> = rules.iter().map(|rule| renamed(rule)).collect();
             let names: Vec<&str> = ids.iter().map(String::as_str).collect();
             let settings: Vec<String> = ids.iter().map(|rule| format!("{rule}.options=[]")).collect();
             let found = engine_rows(&root.join("fixtures").join(fixtures), &names, &settings);

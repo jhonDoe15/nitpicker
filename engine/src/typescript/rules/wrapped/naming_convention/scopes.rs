@@ -1,5 +1,6 @@
 //! The two scope questions the rule asks of typescript-eslint's scope manager: whether a declaration's scope is the
 //! global or module scope, and whether an `export { name }` or `export default name` names it there.
+use crate::typescript::rules::support::nodes::is_lexical;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use std::collections::HashSet;
@@ -31,12 +32,6 @@ const SCOPES: [&str; 10] = [
     "TSMappedType",
 ];
 
-fn lexical(declaration: Option<Node>) -> bool {
-    declaration.is_some_and(|declaration| {
-        declaration.is("VariableDeclaration") && declaration.text("kind").as_deref() != Some("var")
-    })
-}
-
 /// Whether the scope manager gives this node a scope of its own.
 fn opens_scope(node: Node) -> bool {
     let kind = node.kind();
@@ -44,8 +39,8 @@ fn opens_scope(node: Node) -> bool {
         "BlockStatement" => !node
             .parent()
             .is_some_and(|parent| FUNCTIONS.contains(&parent.kind()) && parent.node("body") == Some(node)),
-        "ForStatement" => lexical(node.node("init")),
-        "ForInStatement" | "ForOfStatement" => lexical(node.node("left")),
+        "ForStatement" => is_lexical(node.node("init")),
+        "ForInStatement" | "ForOfStatement" => is_lexical(node.node("left")),
         "TSInterfaceDeclaration" | "TSTypeAliasDeclaration" => node.node("typeParameters").is_some(),
         "TSFunctionType"
         | "TSConstructorType"

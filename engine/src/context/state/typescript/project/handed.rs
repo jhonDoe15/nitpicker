@@ -3,6 +3,7 @@ use super::file::Read;
 use super::receiver::{Bindings, Receiver, Verdict, judge};
 use super::summary::text;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 fn mentioned(classes: &Classes, bindings: &Bindings, argument: Node) -> Vec<usize> {
     let body = argument.node("body").filter(|_| argument.is("ArrowFunctionExpression"));
@@ -29,17 +30,13 @@ fn keys(source: Node) -> Vec<String> {
         let name = property
             .node("key")
             .and_then(|it| it.text("name").or_else(|| it.text("value")));
-        name.map(|it| it.into_owned()).into_iter().collect()
+        name.map(Cow::into_owned).into_iter().collect()
     };
     source.nodes("properties").into_iter().flat_map(key).collect()
 }
 
 fn named_keys(method: &str, sources: &[Node]) -> Vec<String> {
-    let literal = |node: &Node| {
-        node.text("value")
-            .filter(|_| node.is("Literal"))
-            .map(|it| it.into_owned())
-    };
+    let literal = |node: &Node| node.text("value").filter(|_| node.is("Literal")).map(Cow::into_owned);
     match method {
         "Object.assign" => sources.iter().flat_map(|it| keys(*it)).collect(),
         "Reflect.set" | "Object.defineProperty" => sources.first().and_then(literal).into_iter().collect(),
@@ -77,7 +74,7 @@ pub fn handed(classes: &Classes, bindings: &Bindings, call: Node, read: &mut Rea
     }
 }
 
-fn taken<'v>(node: Node<'v>) -> Option<(Node<'v>, Option<Node<'v>>)> {
+fn taken(node: Node<'_>) -> Option<(Node<'_>, Option<Node<'_>>)> {
     let (pattern, source) = match node.kind() {
         "VariableDeclarator" => (node.node("id"), node.node("init")),
         "AssignmentExpression" => (node.node("left"), node.node("right")),

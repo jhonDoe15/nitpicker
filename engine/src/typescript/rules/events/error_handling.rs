@@ -66,7 +66,7 @@ fn next_chained_call(call: Node) -> Option<Node> {
     }
 }
 
-fn receiver_outcome<'a, 'v>(env: &Env<'a, 'v>, member: Node<'v>) -> Outcome {
+fn receiver_outcome<'v>(env: &Env<'_, 'v>, member: Node<'v>) -> Outcome {
     let mut calls = Vec::new();
     let mut current = method_call(member);
     while let Some(call) = current {
@@ -82,7 +82,7 @@ fn fits_position(entry: &Handler, call: Node, argument: Node) -> bool {
     !entry.first || call.nodes("arguments").first() == Some(&argument)
 }
 
-fn is_static_handler<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, argument: Node<'v>) -> bool {
+fn is_static_handler<'v>(env: &Env<'_, 'v>, call: Node<'v>, argument: Node<'v>) -> bool {
     let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
         return false;
     };
@@ -96,18 +96,18 @@ fn is_static_handler<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, argument: Node<'
     })
 }
 
-fn is_call_to<'a, 'v, 'h>(env: &Env<'a, 'v>, call: Node<'v>, entries: &'h [Handler]) -> Option<&'h Handler> {
+fn is_call_to<'v, 'h>(env: &Env<'_, 'v>, call: Node<'v>, entries: &'h [Handler]) -> Option<&'h Handler> {
     entries
         .iter()
         .find(|entry| called_name(env, call, entry.modules).is_some_and(|name| entry.names.contains(&name.as_str())))
 }
 
-fn is_handling_call<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, argument: Node<'v>) -> bool {
+fn is_handling_call<'v>(env: &Env<'_, 'v>, call: Node<'v>, argument: Node<'v>) -> bool {
     let direct = is_call_to(env, call, &HANDLING_CALLS);
     direct.is_some_and(|entry| fits_position(entry, call, argument)) || is_static_handler(env, call, argument)
 }
 
-fn is_project_callee<'a, 'v>(env: &Env<'a, 'v>, callee: Node<'v>) -> bool {
+fn is_project_callee<'v>(env: &Env<'_, 'v>, callee: Node<'v>) -> bool {
     if callee.is("MemberExpression") {
         return callee.node("object").is_some_and(|object| object.is("ThisExpression"));
     }
@@ -134,7 +134,7 @@ fn is_project_callee<'a, 'v>(env: &Env<'a, 'v>, callee: Node<'v>) -> bool {
     }
 }
 
-fn argument_outcome<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, argument: Node<'v>) -> Outcome {
+fn argument_outcome<'v>(env: &Env<'_, 'v>, call: Node<'v>, argument: Node<'v>) -> Outcome {
     if is_handling_call(env, call, argument) {
         return Outcome::Handled;
     }
@@ -158,7 +158,7 @@ fn is_container(node: Node) -> bool {
 fn container_root(node: Node) -> Node {
     highest(node, Node::parent, |parent, _| is_container(*parent))
 }
-fn is_reader_input<'a, 'v>(env: &Env<'a, 'v>, property: Node<'v>) -> bool {
+fn is_reader_input<'v>(env: &Env<'_, 'v>, property: Node<'v>) -> bool {
     let Some(object) = property.parent() else { return false };
     let Some(call) = object.parent() else { return false };
     static_key(property).as_deref() == Some("input")
@@ -179,7 +179,7 @@ fn escape_outcome(parent: Node, node: Node) -> Outcome {
     }
 }
 
-fn contained_outcome<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> Outcome {
+fn contained_outcome<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> Outcome {
     if node
         .parent()
         .is_some_and(|parent| parent.is("Property") && is_reader_input(env, parent))
@@ -191,7 +191,7 @@ fn contained_outcome<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> Outcome {
         .map_or(Outcome::Neutral, |parent| escape_outcome(parent, root))
 }
 
-fn reference_outcome<'a, 'v>(env: &Env<'a, 'v>, reference: Node<'v>) -> Outcome {
+fn reference_outcome<'v>(env: &Env<'_, 'v>, reference: Node<'v>) -> Outcome {
     let node = outer_of(reference);
     let Some(parent) = node.parent() else {
         return Outcome::Neutral;
@@ -212,7 +212,7 @@ fn reference_outcome<'a, 'v>(env: &Env<'a, 'v>, reference: Node<'v>) -> Outcome 
 }
 
 /// `referencesOutcome`: handled, escaped, or `Unhandled` when no use of the emitter takes care of its errors.
-pub fn references_outcome<'a, 'v>(env: &Env<'a, 'v>, references: &[Node<'v>]) -> Outcome {
+pub fn references_outcome<'v>(env: &Env<'_, 'v>, references: &[Node<'v>]) -> Outcome {
     let outcomes: Vec<Outcome> = references
         .iter()
         .map(|reference| reference_outcome(env, *reference))

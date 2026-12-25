@@ -104,7 +104,7 @@ pub(crate) mod regexp;
 mod rendering;
 mod repeated_runs;
 mod repeated_work;
-mod request_inputs;
+pub(crate) mod request_inputs;
 mod request_text;
 mod resolvers;
 mod response_json;

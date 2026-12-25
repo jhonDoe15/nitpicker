@@ -95,7 +95,7 @@ pub fn check(context: &mut Context) {
             return refuse(context);
         };
         if let Some(source) = &source {
-            owned.extend(source.owned_literals().iter().map(|literal| literal.start()));
+            owned.extend(source.owned_literals().iter().map(Node::start));
         }
         let (flags, flags_node) = match arguments.get(1) {
             Some(flags) if flags.is("SpreadElement") => (None, None),
@@ -123,11 +123,7 @@ pub fn check(context: &mut Context) {
         .filter(|node| is_regex_literal(*node) && !owned.contains(&node.start()))
     {
         if let Some(source) = Source::of_literal(literal) {
-            let flags = source
-                .regexp
-                .as_ref()
-                .map(|(flags, _)| flags.clone())
-                .unwrap_or_default();
+            let flags = source.regexp.as_ref().map_or_default(|(flags, _)| flags.clone());
             found.push(Found {
                 node: literal,
                 source: Some(source),

@@ -27,7 +27,7 @@ enum Found {
     Error,
 }
 
-fn label_of<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn label_of(node: Node<'_>) -> Option<Node<'_>> {
     named_children(node)
         .into_iter()
         .find(|part| part.kind() == "identifier")
@@ -40,13 +40,12 @@ fn ancestor_result(context: &Context, statement: Node, leaf: Node, previous: Opt
         if label.is_none() && LOOPS.contains(&leaf.kind()) {
             return Found::No;
         }
-        if let (Some(label), "labeled_statement") = (label, leaf.kind()) {
-            if named_children(leaf)
+        if let (Some(label), "labeled_statement") = (label, leaf.kind())
+            && named_children(leaf)
                 .first()
                 .is_some_and(|name| context.text(*name) == context.text(label))
-            {
-                return Found::No;
-            }
+        {
+            return Found::No;
         }
         if statement.kind() == "break_statement" && leaf.kind() == "switch_expression" {
             return Found::No;

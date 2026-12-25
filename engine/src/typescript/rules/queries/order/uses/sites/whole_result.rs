@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
 use crate::typescript::rules::transactions::branches::ends_in_exit;
+use crate::wording::mirrored_comparison;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -140,16 +141,6 @@ fn is_count_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, node: Node
     rows.is_some_and(|rows| scopes.source(rows) == scopes.source(subject.rows) && same(rows))
 }
 
-fn turned(operator: &str) -> &str {
-    match operator {
-        "<" => ">",
-        "<=" => ">=",
-        ">" => "<",
-        ">=" => "<=",
-        other => other,
-    }
-}
-
 /// `comparisonOf`: the operator behind the number of rows, and what it is compared with.
 fn comparison_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, test: Node<'s>) -> Option<(String, Node<'s>)> {
     let operator = test.text("operator").filter(|_| test.is("BinaryExpression"))?;
@@ -157,7 +148,7 @@ fn comparison_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, test: No
     if is_count_of(scopes, subject, left) {
         return Some((operator.into_owned(), right));
     }
-    is_count_of(scopes, subject, right).then(|| (turned(&operator).to_string(), left))
+    is_count_of(scopes, subject, right).then(|| (mirrored_comparison(&operator).to_string(), left))
 }
 
 fn stays_below<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, (test, held): Known<'s>) -> bool {

@@ -1,5 +1,6 @@
 //! Whether two replacement strings are the same Java tokens, the way Error Prone compares them with javac's scanner:
 //! the same kinds, and the same names, literal values and radixes, whatever the spacing and comments.
+use crate::java::grammar::literals::translated;
 
 const KEYWORDS: &[&str] = &[
     "abstract",
@@ -235,33 +236,6 @@ fn quoted(text: &[char], start: usize, quote: char) -> (Token, usize) {
     )
 }
 
-/// The text with its unicode escapes translated, as javac reads source: `\\uXXXX` after an even run of backslashes.
-fn translated(source: &str) -> Vec<char> {
-    let text: Vec<char> = source.chars().collect();
-    let mut out = Vec::with_capacity(text.len());
-    let mut at = 0;
-    let mut backslashes = 0;
-    while at < text.len() {
-        if text[at] == '\\' && backslashes % 2 == 0 && text.get(at + 1) == Some(&'u') {
-            let mut digits = at + 1;
-            while text.get(digits) == Some(&'u') {
-                digits += 1;
-            }
-            let code: String = text[digits..text.len().min(digits + 4)].iter().collect();
-            if let Some(unit) = u32::from_str_radix(&code, 16).ok().filter(|_| code.len() == 4) {
-                out.push(char::from_u32(unit).unwrap_or('\u{fffd}'));
-                at = digits + 4;
-                backslashes = 0;
-                continue;
-            }
-        }
-        backslashes = if text[at] == '\\' { backslashes + 1 } else { 0 };
-        out.push(text[at]);
-        at += 1;
-    }
-    out
-}
-
 fn tokens(source: &str) -> Vec<Token> {
     let mut text = translated(source);
     while text.last().is_some_and(|last| matches!(last, '\u{0}' | '\u{1a}')) {
@@ -307,15 +281,12 @@ fn tokens(source: &str) -> Vec<Token> {
             at = end;
         } else {
             let rest: String = text[at..text.len().min(at + 4)].iter().collect();
-            match OPERATORS.iter().find(|operator| rest.starts_with(**operator)) {
-                Some(operator) => {
-                    found.push(Token::plain(operator));
-                    at += operator.len();
-                }
-                None => {
-                    found.push(Token::plain("ERROR"));
-                    at += 1;
-                }
+            if let Some(operator) = OPERATORS.iter().find(|operator| rest.starts_with(**operator)) {
+                found.push(Token::plain(operator));
+                at += operator.len();
+            } else {
+                found.push(Token::plain("ERROR"));
+                at += 1;
             }
         }
     }

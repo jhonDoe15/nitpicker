@@ -71,7 +71,7 @@ fn only_parses(statement: Node) -> bool {
 
 pub fn only_parses_text(handler: Node) -> bool {
     let block = handler.parent().and_then(|statement| statement.node("block"));
-    let statements = block.map(|block| block.nodes("body")).unwrap_or_default();
+    let statements = block.map_or_default(|block| block.nodes("body"));
     let Some((first, rest)) = statements.split_first() else {
         return false;
     };

@@ -202,8 +202,7 @@ fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
             }
             let name = call
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             if name.starts_with("get") || name == "equals" || locked(context, method, call) {
                 continue;
             }
@@ -227,14 +226,11 @@ fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
             if receiver.as_ref().and_then(|kind| unsafe_type(context, kind)).is_none() {
                 continue;
             }
-            let receiver = receiver.map(|kind| kind.erased().name()).unwrap_or_default();
+            let receiver = receiver.map_or_default(|kind| kind.erased().name());
             let owner = if context.project.sources.contains_key(&receiver) {
                 receiver
             } else {
-                resolved
-                    .as_ref()
-                    .map(|found| found.declaring.clone())
-                    .unwrap_or_default()
+                resolved.as_ref().map_or_default(|found| found.declaring.clone())
             };
             if !seen.insert((field.clone(), owner, name.to_string(), descriptor)) {
                 continue;

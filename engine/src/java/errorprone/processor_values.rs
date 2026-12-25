@@ -43,8 +43,7 @@ pub fn names_match(written: &str, compiled: &str) -> bool {
 /// The annotation nodes a declaration's modifiers carry (and, for a method, the ones after its type parameters).
 pub fn annotation_nodes<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
     let mut found: Vec<Node<'t>> = modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(is_annotation)
         .collect();
@@ -111,10 +110,10 @@ pub fn value_difference(file: &SourceFile, nodes: &[Node], compiled: &[Annotatio
             return Some(format!("annotation {} count", first.name));
         }
         for (annotation, item) in own.iter().zip(items) {
-            if let Value::Annotation(item) = item {
-                if !same_annotation(annotation, item) {
-                    return Some(format!("annotation {} value", item.name));
-                }
+            if let Value::Annotation(item) = item
+                && !same_annotation(annotation, item)
+            {
+                return Some(format!("annotation {} value", item.name));
             }
         }
     }
@@ -170,7 +169,7 @@ fn written_annotation(file: &SourceFile, node: Node) -> Option<Written> {
         .split_whitespace()
         .collect();
     let mut elements = Vec::new();
-    let listed = node.child_by_field_name("arguments").map(children).unwrap_or_default();
+    let listed = node.child_by_field_name("arguments").map_or_default(children);
     for part in listed
         .into_iter()
         .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
@@ -334,7 +333,7 @@ pub fn type_surplus(file: &SourceFile, declaration: Node, body: &[Node], compile
     let extra = surplus(&names, compiled)?;
     let end = body
         .iter()
-        .map(|node| node.start_byte())
+        .map(Node::start_byte)
         .min()
         .unwrap_or(declaration.end_byte())
         .max(declaration.start_byte());

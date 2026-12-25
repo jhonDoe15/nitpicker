@@ -68,8 +68,7 @@ fn read(context: &Context, operand: Node, at: Node) -> Option<Key> {
         return None;
     }
     let name = context.text(operand);
-    let before =
-        std::iter::successors(at.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
+    let before = std::iter::successors(at.prev_named_sibling(), Node::prev_named_sibling).find(|node| code(*node))?;
     let value = match before.kind() {
         "local_variable_declaration" => named_children(before)
             .into_iter()
@@ -94,7 +93,7 @@ fn read(context: &Context, operand: Node, at: Node) -> Option<Key> {
     fields::field_key(context, unwrap(value))
 }
 
-fn field_type<'c>(context: &'c Context, key: &Key) -> Option<(Type, u32)> {
+fn field_type(context: &Context, key: &Key) -> Option<(Type, u32)> {
     context
         .resolver
         .index
@@ -213,8 +212,7 @@ fn outer<'a>(context: &Context, block: Node<'a>) -> Option<(Node<'a>, Key)> {
         };
         return kept.then_some((check, key));
     }
-    let check =
-        std::iter::successors(block.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
+    let check = std::iter::successors(block.prev_named_sibling(), Node::prev_named_sibling).find(|node| code(*node))?;
     if check.kind() != "if_statement" || check.child_by_field_name("alternative").is_some() {
         return None;
     }
@@ -328,7 +326,7 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
             .nodes
             .iter()
             .filter(|node| node.kind() == "synchronized_statement" && node.start_byte() > store.start_byte())
-            .map(|node| node.start_byte())
+            .map(Node::start_byte)
             .min();
         let exposed = ordered[position + 1..]
             .iter()

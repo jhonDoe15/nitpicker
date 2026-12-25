@@ -41,22 +41,19 @@ const CALLS: &[&str] = &[
 ];
 
 fn add(states: &mut States, state: State, trail: Trail) -> bool {
-    match states.get_mut(&state) {
-        Some(kept) => {
-            let mut changed = trail.calls < kept.calls;
-            kept.calls = kept.calls.min(trail.calls);
-            for (mine, theirs) in kept.starts.iter_mut().zip(trail.starts) {
-                if theirs < *mine {
-                    *mine = theirs;
-                    changed = true;
-                }
+    if let Some(kept) = states.get_mut(&state) {
+        let mut changed = trail.calls < kept.calls;
+        kept.calls = kept.calls.min(trail.calls);
+        for (mine, theirs) in kept.starts.iter_mut().zip(trail.starts) {
+            if theirs < *mine {
+                *mine = theirs;
+                changed = true;
             }
-            changed
         }
-        None => {
-            states.insert(state, trail);
-            true
-        }
+        changed
+    } else {
+        states.insert(state, trail);
+        true
     }
 }
 

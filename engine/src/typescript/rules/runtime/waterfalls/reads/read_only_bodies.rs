@@ -1,5 +1,6 @@
 //! `project-reads/read-only-bodies.mts`: whether a function only reads, by the calls and writes in its body.
 use super::super::super::walk::{name_of, walk};
+use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -61,15 +62,6 @@ fn write_target(node: Node) -> Option<Node> {
 fn writes_outside(node: Node, locals: &HashSet<String>) -> bool {
     let Some(target) = write_target(node) else { return false };
     !target.is("Identifier") || !name_of(Some(target)).is_some_and(|name| locals.contains(&name))
-}
-
-fn member_root(start: Node) -> Node {
-    let mut current = start;
-    while current.is("MemberExpression") {
-        let Some(object) = current.node("object") else { break };
-        current = object;
-    }
-    current
 }
 
 fn plain_member(call: Node) -> Option<Node> {

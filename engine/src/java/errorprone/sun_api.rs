@@ -23,8 +23,7 @@ fn package_of(context: &Context, class: &str) -> String {
         .resolver
         .index
         .get(class)
-        .map(|info| info.package.clone())
-        .unwrap_or_default()
+        .map_or_default(|info| info.package.clone())
 }
 
 fn unsupported(context: &Context, named: &Named) -> Option<String> {
@@ -160,7 +159,7 @@ pub fn sun_api(context: &Context, node: Node) {
             );
         }
         "lambda_expression" | "local_variable_declaration" | "enhanced_for_statement" | "resource" => {
-            made_up_types(context, node)
+            made_up_types(context, node);
         }
         "class_literal" => {
             let Some(kind) = node.named_child(0) else { return };
@@ -182,7 +181,7 @@ fn dot_before(call: Node, name: Node) -> usize {
     children(call)
         .into_iter()
         .filter(|part| part.kind() == "." && part.end_byte() <= name.start_byte())
-        .last()
+        .next_back()
         .map_or(name.start_byte(), |part| part.start_byte())
 }
 

@@ -68,7 +68,7 @@ fn included_value_verdict(expected: Option<Node>, of_array: bool) -> Option<Verd
     if of_array { None } else { text_verdict(expected) }
 }
 
-fn argument<'s>(call: Node<'s>, index: usize) -> Option<Node<'s>> {
+fn argument(call: Node<'_>, index: usize) -> Option<Node<'_>> {
     call.list("arguments").get(index).copied().flatten()
 }
 

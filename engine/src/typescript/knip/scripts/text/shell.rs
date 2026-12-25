@@ -156,7 +156,7 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
             }
             '>' | '<' => {
                 let length = match (c, next) {
-                    ('<', Some('(')) | ('>', Some('(')) => return None,
+                    ('<' | '>', Some('(')) => return None,
                     ('<', Some('<')) => 3,
                     ('<', Some('>' | '&')) | ('>', Some('>' | '&' | '|')) => 2,
                     _ => 1,

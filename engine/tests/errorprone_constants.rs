@@ -64,13 +64,13 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
 
 #[test]
 fn saturating_casts_char_conditionals_hex_floats_and_null_conditionals() {
-    let truth = r#"
+    let truth = r"
 package com.google.common.truth;
 public class Truth {
     public static DoubleSubject assertThat(double d) { return new DoubleSubject(); }
 }
-"#;
-    let double_subject = r#"
+";
+    let double_subject = r"
 package com.google.common.truth;
 public class DoubleSubject {
     public TolerantDoubleComparison isWithin(double tolerance) { return new TolerantDoubleComparison(); }
@@ -78,7 +78,7 @@ public class DoubleSubject {
         public void of(double expected) {}
     }
 }
-"#;
+";
     let probe = r#"
 import static com.google.common.truth.Truth.assertThat;
 class Probe {
@@ -140,9 +140,10 @@ fn cross_file_primitive_constants_and_final_var_locals() {
         "public class Compiled {\n    public static final int CI = 2;\n    public static final char C = 'a';\n}\n",
     )
     .expect("write Compiled.java");
-    let javac = std::env::var("JAVA_HOME")
-        .map(|home| Path::new(&home).join("bin").join("javac"))
-        .unwrap_or_else(|_| Path::new("javac").to_path_buf());
+    let javac = std::env::var("JAVA_HOME").map_or_else(
+        |_| Path::new("javac").to_path_buf(),
+        |home| Path::new(&home).join("bin").join("javac"),
+    );
     assert!(
         Command::new(javac)
             .arg("-d")
@@ -155,12 +156,12 @@ fn cross_file_primitive_constants_and_final_var_locals() {
     );
     let _ = std::fs::remove_dir_all(&lib_src);
 
-    let other = r#"
+    let other = r"
 public class Other {
     public static final int CI = 2;
     public static final char C = 'a';
 }
-"#;
+";
     let probe = r#"
 import java.util.regex.Pattern;
 class Probe {

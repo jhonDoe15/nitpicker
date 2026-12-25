@@ -58,19 +58,14 @@ pub fn multi_variable_declaration(context: &Context, node: Node) {
 fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> String {
     let mut text = String::new();
     let mut flags = Vec::new();
-    for part in crate::java::helpers::modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
-    {
+    for part in crate::java::helpers::modifiers(declaration).map_or_default(children) {
         if matches!(part.kind(), "annotation" | "marker_annotation") {
             let name = part
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let arguments = part
                 .child_by_field_name("arguments")
-                .map(|list| context.text(list).to_string())
-                .unwrap_or_default();
+                .map_or_default(|list| context.text(list).to_string());
             text.push_str(&format!("@{name}{arguments}\n"));
         } else {
             flags.push(part.kind());
@@ -84,8 +79,7 @@ fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> St
         .map_or(0, |dimensions| context.text(dimensions).matches('[').count());
     let kind = declaration
         .child_by_field_name("type")
-        .map(|kind| printed_type(context, kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| printed_type(context, kind));
     text.push_str(&format!(
         "{kind}{} {}",
         "[]".repeat(extra),
@@ -132,11 +126,7 @@ pub fn array_record_component(context: &Context, node: Node) {
     if node.tag() != "record_declaration" {
         return;
     }
-    for component in node
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
-    {
+    for component in node.child_by_field_name("parameters").map_or_default(named_children) {
         let array = component.kind() == "spread_parameter"
             || component
                 .child_by_field_name("type")
@@ -172,8 +162,7 @@ pub fn return_at_the_end_of_void_function(context: &Context, node: Node) {
     };
     let last = named_children(body)
         .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .next_back();
+        .rfind(|part| !part.kind().ends_with("comment"));
     if let Some(last) = last.filter(|last| last.kind() == "return_statement") {
         let fix = Fix::replace(last.start_byte(), last.end_byte(), "");
         context.report_fixed(
@@ -310,9 +299,9 @@ fn semicolons_between_members(context: &Context, body: Node) {
     let mut parts = Vec::new();
     for child in children(body) {
         if child.kind() == "enum_body_declarations" {
-            parts.extend(children(child))
+            parts.extend(children(child));
         } else {
-            parts.push(child)
+            parts.push(child);
         }
     }
     for part in parts {
@@ -357,12 +346,13 @@ pub fn unnecessary_semicolon(context: &Context, node: Node) {
             return;
         }
         let kids = children(node);
-        if let [first, semi] = kids.as_slice() {
-            if first.kind() == "switch_expression" && semi.kind() == ";" {
-                let (start, end) = (semi.start_byte(), semi.end_byte());
-                let fix = delete_with_leading_whitespace(&context.file.text, start, end);
-                context.report_fixed("UnnecessarySemicolon", node, start, SEMICOLON, &[fix]);
-            }
+        if let [first, semi] = kids.as_slice()
+            && first.kind() == "switch_expression"
+            && semi.kind() == ";"
+        {
+            let (start, end) = (semi.start_byte(), semi.end_byte());
+            let fix = delete_with_leading_whitespace(&context.file.text, start, end);
+            context.report_fixed("UnnecessarySemicolon", node, start, SEMICOLON, &[fix]);
         }
         return;
     }
@@ -440,11 +430,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
                             .find_map(|first| context.resolver.type_node(first))
                     })
                     .map(|bound| bound.erased().name());
-                return (
-                    written,
-                    None,
-                    bound.map(|bound| index.superclasses(&bound)).unwrap_or_default(),
-                );
+                return (written, None, bound.map_or_default(|bound| index.superclasses(&bound)));
             }
             match context.resolver.type_node(written) {
                 Some(kind) => {
@@ -494,8 +480,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
     let at = match first.kind() {
         "scoped_type_identifier" => children(first)
             .into_iter()
-            .filter(|part| part.kind() == ".")
-            .next_back()
+            .rfind(|part| part.kind() == ".")
             .map_or(first.start_byte(), |dot| dot.start_byte()),
         _ => first.start_byte(),
     };

@@ -5,7 +5,7 @@ pub mod configs;
 pub mod dependencies;
 mod enable;
 pub mod files;
-mod follow;
+pub(crate) mod follow;
 mod glob;
 mod inputs;
 pub mod installed;

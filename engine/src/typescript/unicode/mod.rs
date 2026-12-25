@@ -67,7 +67,7 @@ impl Property {
         let table = table();
         let key = table.spellings.get(spelling).copied().unwrap_or(spelling);
         let overlay = table.overlays.get(key);
-        let flips = overlay.map(|overlay| overlay.ranges.as_slice()).unwrap_or_default();
+        let flips = overlay.map_or_default(|overlay| overlay.ranges.as_slice());
         if overlay.is_some_and(|overlay| overlay.whole) {
             return Some(Property { pattern: None, flips });
         }

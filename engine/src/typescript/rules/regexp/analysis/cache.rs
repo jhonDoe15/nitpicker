@@ -23,7 +23,7 @@ pub struct Analysis<'p> {
 
 impl<'p> Analysis<'p> {
     pub fn new(pattern: &'p Pattern, flags: Flags) -> Analysis<'p> {
-        let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
+        let env = env::of(flags.reads_code_points(), flags.ignore_case);
         Analysis {
             pattern,
             flags,

@@ -1,6 +1,7 @@
 //! `replace-chains.mts` of the pattern rules: chains of `replace` calls, and the calls and names that escape.
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+
 use crate::typescript::rules::security_values::unwrapped;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
@@ -20,7 +21,7 @@ pub struct Chain<'v> {
 pub fn text_receiver_of<'v>(node: Node<'v>, methods: &[&str]) -> Option<Node<'v>> {
     let callee = node.node("callee")?;
     if callee.is("MemberExpression") {
-        return callee_name_of(callee)
+        return callee_name(callee)
             .filter(|name| methods.contains(&name.as_str()))
             .and(callee.node("object"));
     }
@@ -35,7 +36,7 @@ pub fn replace_receiver(node: Node) -> Option<Node> {
     let callee = target
         .node("callee")
         .filter(|callee| target.is("CallExpression") && callee.is("MemberExpression"))?;
-    let named = callee_name_of(callee).is_some_and(|name| REPLACE_METHODS.contains(&name.as_str()));
+    let named = callee_name(callee).is_some_and(|name| REPLACE_METHODS.contains(&name.as_str()));
     (named && target.nodes("arguments").len() == 2).then_some(target)
 }
 
@@ -85,7 +86,7 @@ pub fn is_escaping_call(call: Node) -> bool {
 pub fn is_escape_call(node: Node) -> bool {
     let target = unwrapped(node);
     target.is("CallExpression")
-        && ESCAPE_NAME.is_match(&target.node("callee").and_then(callee_name_of).unwrap_or_default())
+        && ESCAPE_NAME.is_match(&target.node("callee").and_then(callee_name).unwrap_or_default())
 }
 
 /// `isEscapedRoot`.

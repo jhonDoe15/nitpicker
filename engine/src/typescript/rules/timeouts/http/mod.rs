@@ -15,6 +15,7 @@ use crate::typescript::rules::security_values::{member_name, static_key, unwrapp
 use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "require-http-timeout";
@@ -31,7 +32,7 @@ fn member_object<'s>(node: Option<Node<'s>>, name: &str) -> Option<Node<'s>> {
 fn defaults_timeout_owner<'s>(scopes: &Scopes<'_, 's>, assignment: Node<'s>) -> Option<String> {
     let instance = member_object(member_object(assignment.node("left"), "timeout"), "defaults")?;
     (instance.is("Identifier") && !is_absent(scopes, assignment.node("right")))
-        .then(|| instance.name().map(|name| name.into_owned()))
+        .then(|| instance.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -42,8 +43,7 @@ fn has_dispatcher_timeout<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -
         .map(unwrapped);
     let entries = options
         .filter(|options| options.is("ObjectExpression"))
-        .map(|options| options.nodes("properties"))
-        .unwrap_or_default();
+        .map_or_default(|options| options.nodes("properties"));
     entries.into_iter().any(|entry| {
         entry.is("Property")
             && static_key(entry).is_some_and(|key| DISPATCHER_TIMEOUTS.contains(&key.as_str()))

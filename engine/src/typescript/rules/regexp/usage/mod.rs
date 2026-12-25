@@ -6,6 +6,7 @@ use super::source::values::string_if_constant;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 /// One place an expression's value reaches, as `ExpressionReference` names them.
 #[derive(Clone, Copy)]
@@ -177,12 +178,11 @@ impl<'v> Walk<'_, '_, 'v> {
     }
 
     fn argument(&mut self, function: Node<'v>, index: usize) {
-        let done = match self.functions.iter_mut().find(|(at, _)| *at == function.index) {
-            Some((_, indexes)) => indexes,
-            None => {
-                self.functions.push((function.index, Vec::new()));
-                &mut self.functions.last_mut().expect("pushed").1
-            }
+        let done = if let Some((_, indexes)) = self.functions.iter_mut().find(|(at, _)| *at == function.index) {
+            indexes
+        } else {
+            self.functions.push((function.index, Vec::new()));
+            &mut self.functions.last_mut().expect("pushed").1
         };
         if done.contains(&index) {
             return;
@@ -253,7 +253,7 @@ fn member_name(scopes: &Scopes, member: Node) -> Option<String> {
     if member.flag("computed") {
         string_if_constant(scopes, property)
     } else {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     }
 }
 
@@ -277,7 +277,7 @@ fn destructured(scopes: &Scopes, pattern: Node) -> Vec<Option<Usage>> {
         let name = if property.flag("computed") {
             string_if_constant(scopes, key)
         } else if key.is("Identifier") {
-            key.name().map(|name| name.into_owned())
+            key.name().map(Cow::into_owned)
         } else {
             super::source::values::string_literal(key)
                 .or_else(|| crate::typescript::rules::support::static_value::static_string(scopes, key))

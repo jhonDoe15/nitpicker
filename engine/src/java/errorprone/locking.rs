@@ -126,20 +126,13 @@ fn releases_try(context: &Context, tried: Node, lockee: Node) -> bool {
     scan_released(context, block, lockee).unwrap_or(false)
 }
 
-fn release_statement(context: &Context, statement: Node, lockee: Node) -> bool {
+/// A statement that only calls the method on the lock.
+fn calls_on(context: &Context, statement: Node, lockee: Node, method: &str, owner: &str) -> bool {
     statement.kind() == "expression_statement"
         && named_children(statement)
             .into_iter()
             .find(|part| !part.kind().ends_with("comment"))
-            .is_some_and(|call| is_call(context, call, "unlock", UNLOCK) && same_source(context, call, lockee))
-}
-
-fn acquire_statement(context: &Context, statement: Node, lockee: Node) -> bool {
-    statement.kind() == "expression_statement"
-        && named_children(statement)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-            .is_some_and(|call| is_call(context, call, "lock", LOCK) && same_source(context, call, lockee))
+            .is_some_and(|call| is_call(context, call, method, owner) && same_source(context, call, lockee))
 }
 
 pub fn lock_not_before_try(context: &Context, node: Node) {
@@ -205,7 +198,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
             context.report_fixed("LockNotBeforeTry", node, at, message, &[fix]);
             return;
         }
-        if acquire_statement(context, *later, lockee) {
+        if calls_on(context, *later, lockee, "lock", LOCK) {
             context.report_fixed(
                 "LockNotBeforeTry",
                 node,
@@ -215,7 +208,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
             );
             return;
         }
-        if release_statement(context, *later, lockee) {
+        if calls_on(context, *later, lockee, "unlock", UNLOCK) {
             let fix = Fix::new()
                 .insert(statement.end_byte(), "try {")
                 .insert(later.start_byte(), "} finally {")

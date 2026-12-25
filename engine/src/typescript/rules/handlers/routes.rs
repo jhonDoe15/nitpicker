@@ -79,6 +79,5 @@ pub fn nest_route(types: &mut Types, method: &str) -> Option<String> {
 pub fn signature_types(types: &mut Types, declaration: &str) -> Vec<Type> {
     types
         .signature_of(declaration)
-        .map(|signature| types.signature_types(&signature))
-        .unwrap_or_default()
+        .map_or_default(|signature| types.signature_types(&signature))
 }

@@ -46,10 +46,7 @@ fn callable<'f>(
     name: &str,
 ) -> Reach {
     let file = values.file;
-    let receiver = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let receiver = method.child_by_field_name("parameters").map_or_default(named_children);
     let borrowed = receiver.into_iter().any(|only| borrows(only, file)) && !values.project.may_change(subject, name);
     let cut = conditional(file, method) || conditional(file, implementation) || specialised(file, implementation);
     if !borrowed || cut || !plain(file, method) {

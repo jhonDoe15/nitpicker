@@ -37,9 +37,7 @@ fn unescaped(written: &str) -> String {
 }
 
 fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+    node.child_by_field_name("arguments").map_or_default(named_children)
 }
 
 fn format(stated: &mut Stated, node: Node, pattern: String, flags: String) {
@@ -81,9 +79,7 @@ fn java_annotation(file: &SourceFile, node: Node, stated: &mut Stated) {
         })
     };
     if let Some(pattern) = value_of("regexp").and_then(|value| literal(file, value)) {
-        let flags = value_of("flags")
-            .map(|flags| file.text_of(flags).to_string())
-            .unwrap_or_default();
+        let flags = value_of("flags").map_or_default(|flags| file.text_of(flags).to_string());
         format(stated, node, pattern, flags);
     }
 }
@@ -94,14 +90,11 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
             let text = |field| node.child_by_field_name(field).map(|child| file.text_of(child));
             let given = arguments(node);
             let flags = match (text("object"), text("name"), given.len()) {
-                (Some("Pattern"), Some("compile"), _) => Some(
-                    given
-                        .get(1)
-                        .map(|flags| file.text_of(*flags).to_string())
-                        .unwrap_or_default(),
-                ),
+                (Some("Pattern"), Some("compile"), _) => {
+                    Some(given.get(1).map_or_default(|flags| file.text_of(*flags).to_string()))
+                }
                 (Some("Pattern"), Some("matches"), 2) => Some(String::new()),
-                (Some("Pattern"), ..) | (None, ..) => None,
+                (Some("Pattern") | None, ..) => None,
                 (_, Some("matches"), 1) | (_, Some("replaceAll" | "replaceFirst"), 2) | (_, Some("split"), 1 | 2) => {
                     Some(String::new())
                 }
@@ -134,17 +127,14 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
             let name = node
                 .child_by_field_name("name")
                 .map(|name| file.text_of(name).to_string());
-            let constants: Vec<String> = node
-                .child_by_field_name("body")
-                .map(|body| {
-                    named_children(body)
-                        .into_iter()
-                        .filter(|child| child.kind() == "enum_constant")
-                        .filter_map(|constant| constant.child_by_field_name("name"))
-                        .map(|constant| file.text_of(constant).to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let constants: Vec<String> = node.child_by_field_name("body").map_or_default(|body| {
+                named_children(body)
+                    .into_iter()
+                    .filter(|child| child.kind() == "enum_constant")
+                    .filter_map(|constant| constant.child_by_field_name("name"))
+                    .map(|constant| file.text_of(constant).to_string())
+                    .collect()
+            });
             if let (Some(name), Some(values)) = (name, value_set(constants)) {
                 let (line, column) = place(node);
                 stated.sources.push(Listed {
@@ -179,8 +169,7 @@ fn used_paths(file: &SourceFile, node: Node) -> Vec<String> {
             .collect(),
         "use_as_clause" => node
             .child_by_field_name("path")
-            .map(|path| used_paths(file, path))
-            .unwrap_or_default(),
+            .map_or_default(|path| used_paths(file, path)),
         _ => vec![file.text_of(node).trim_start_matches("::").to_string()],
     }
 }
@@ -189,8 +178,7 @@ fn rust_node(file: &SourceFile, node: Node, stated: &mut Stated) {
     if node.kind() == "use_declaration" {
         for path in node
             .child_by_field_name("argument")
-            .map(|argument| used_paths(file, argument))
-            .unwrap_or_default()
+            .map_or_default(|argument| used_paths(file, argument))
         {
             library(stated, node, path);
         }

@@ -15,7 +15,7 @@ use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
-fn type_parameter_name<'t>(context: &Context, object: Node<'t>) -> Option<Type> {
+fn type_parameter_name(context: &Context, object: Node<'_>) -> Option<Type> {
     if !matches!(object.kind(), "identifier" | "type_identifier") {
         return None;
     }
@@ -139,10 +139,7 @@ pub fn try_with_resources_variable(context: &Context, node: Node) {
     if node.tag() != "try_with_resources_statement" {
         return;
     }
-    let resources = node
-        .child_by_field_name("resources")
-        .map(named_children)
-        .unwrap_or_default();
+    let resources = node.child_by_field_name("resources").map_or_default(named_children);
     for resource in resources {
         let (Some(name), Some(value)) = (
             resource.child_by_field_name("name"),
@@ -284,15 +281,12 @@ fn generic_inner(context: &Context, name: &str, own: &str) -> bool {
             let mut around = Some(own.to_string());
             while let Some(class) = around {
                 if index.is_subtype(&class, outer) {
-                    let variables = index
-                        .get(&class)
-                        .map(|info| {
-                            info.type_parameters
-                                .iter()
-                                .map(|(variable, _)| Type::Variable(variable.clone()))
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                    let variables = index.get(&class).map_or_default(|info| {
+                        info.type_parameters
+                            .iter()
+                            .map(|(variable, _)| Type::Variable(variable.clone()))
+                            .collect()
+                    });
                     let site = Type::Class(class.clone(), variables);
                     return class == outer
                         || index
@@ -390,18 +384,21 @@ pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> boo
                 if !value {
                     return;
                 }
-                if let Some(Binding::Field(_, info, field)) = context.resolver.binding(node, context.text(node)) {
-                    if field.flags & flag::STATIC == 0 && !info.is_interface && !owned(&info.name) {
-                        found = true;
-                    }
+                if let Some(Binding::Field(_, info, field)) = context.resolver.binding(node, context.text(node))
+                    && field.flags & flag::STATIC == 0
+                    && !info.is_interface
+                    && !owned(&info.name)
+                {
+                    found = true;
                 }
             }
             "method_invocation" => {
                 if node.child_by_field_name("object").is_none() {
-                    if let Some(call) = context.resolver.resolve_call(node) {
-                        if !call.method.is_static && !owned(&call.declaring) {
-                            found = true;
-                        }
+                    if let Some(call) = context.resolver.resolve_call(node)
+                        && !call.method.is_static
+                        && !owned(&call.declaring)
+                    {
+                        found = true;
                     }
                 } else if node
                     .child_by_field_name("object")
@@ -440,20 +437,20 @@ pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> boo
                 if anonymous && qualified {
                     found = true;
                 }
-                if let Some(name) = super::parts::class_of(context, node) {
-                    if node.child_by_field_name("object").is_none() && member_of_enclosing(context, own, &name) {
-                        found = true;
-                    }
+                if let Some(name) = super::parts::class_of(context, node)
+                    && node.child_by_field_name("object").is_none()
+                    && member_of_enclosing(context, own, &name)
+                {
+                    found = true;
                 }
             }
             "method_reference" => {
                 let parts = children(node);
-                if parts.last().is_some_and(|last| context.text(*last) == "new") {
-                    if let Some(Type::Class(name, _)) =
+                if parts.last().is_some_and(|last| context.text(*last) == "new")
+                    && let Some(Type::Class(name, _)) =
                         parts.first().and_then(|first| context.resolver.type_node(*first))
-                    {
-                        found |= member_of_enclosing(context, own, &name);
-                    }
+                {
+                    found |= member_of_enclosing(context, own, &name);
                 }
             }
             "type_identifier" => {
@@ -465,10 +462,10 @@ pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> boo
                         found = true;
                     }
                 } else if parent(node).is_some_and(|above| above.kind() == "generic_type") {
-                } else if let Some(full) = context.resolver.class_name(node, name) {
-                    if generic_inner(context, &full, own) {
-                        found = true;
-                    }
+                } else if let Some(full) = context.resolver.class_name(node, name)
+                    && generic_inner(context, &full, own)
+                {
+                    found = true;
                 }
             }
             _ => {}
@@ -563,10 +560,9 @@ pub fn class_can_be_static(context: &Context, node: Node) {
         .child_by_field_name("superclass")
         .and_then(|clause| clause.named_child(0))
         .and_then(|kind| context.resolver.type_node(kind))
+        && inner_member(context, &extended.name()).is_some()
     {
-        if inner_member(context, &extended.name()).is_some() {
-            return;
-        }
+        return;
     }
     if references_outer(context, node, &own)
         || super::compiled::class(context, &own)

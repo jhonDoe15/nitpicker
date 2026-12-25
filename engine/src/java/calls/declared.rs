@@ -90,8 +90,7 @@ fn one(
     let list = node.field("parameters");
     let (erased, generic, varargs) = resolver.parameters(list);
     let params: Vec<Parameter> = list
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .map(|part| {
@@ -138,7 +137,7 @@ fn one(
     let found = refuse::declaration(project, request, unit, resolver, subclasses, &method);
     let exported = refuse::visible(node, info.is_interface);
     Some(Declared {
-        erased: erased.iter().map(|kind| kind.name()).collect(),
+        erased: erased.iter().map(super::super::types::model::Type::name).collect(),
         varargs,
         generic: generic
             .iter()

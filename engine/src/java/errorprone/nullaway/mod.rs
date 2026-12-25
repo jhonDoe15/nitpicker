@@ -104,14 +104,12 @@ fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
         let listed = |switch: &'static str| {
             (
                 switch,
-                crate::engine::settings::debug_value(switch)
-                    .map(|list| {
-                        list.split(',')
-                            .filter(|one| !one.is_empty())
-                            .map(String::from)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                crate::engine::settings::debug_value(switch).map_or_default(|list| {
+                    list.split(',')
+                        .filter(|one| !one.is_empty())
+                        .map(String::from)
+                        .collect()
+                }),
             )
         };
         HashMap::from([listed("resolver"), listed("steps")])
@@ -294,10 +292,7 @@ impl<'a, 't> Flow<'a, 't> {
     }
 
     fn variable_map_read(&self, node: Node) -> bool {
-        let given: Vec<Node> = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let given: Vec<Node> = node.child_by_field_name("arguments").map_or_default(named_children);
         let read = self
             .context
             .resolver
@@ -334,10 +329,7 @@ impl<'a, 't> Flow<'a, 't> {
                     .resolver
                     .resolve_call(plain)
                     .filter(|call| matches!(call.declaring.as_str(), "java.lang.Integer" | "java.lang.Long"));
-                let given: Vec<Node> = plain
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let given: Vec<Node> = plain.child_by_field_name("arguments").map_or_default(named_children);
                 match (boxing, given.as_slice()) {
                     (Some(_), [only]) => self.key(*only),
                     _ if matches!(self.context.resolver.resolve_call(plain), Some(call) if call.declaring.starts_with("java.lang.") && call.method.is_static) => {
@@ -392,10 +384,7 @@ impl<'a, 't> Flow<'a, 't> {
             }
             "method_invocation" => {
                 let call = resolver.resolve_call(node)?;
-                let arguments: Vec<Node> = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let arguments: Vec<Node> = node.child_by_field_name("arguments").map_or_default(named_children);
                 let arguments: Vec<Node> = arguments
                     .into_iter()
                     .filter(|argument| !argument.kind().ends_with("comment"))
@@ -469,10 +458,7 @@ impl<'a, 't> Flow<'a, 't> {
     }
 
     fn arguments(call: Node<'t>) -> Vec<Node<'t>> {
-        let list: Vec<Node> = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let list: Vec<Node> = call.child_by_field_name("arguments").map_or_default(named_children);
         list.into_iter()
             .filter(|argument| !argument.kind().ends_with("comment"))
             .collect()
@@ -633,8 +619,7 @@ impl<'a, 't> Flow<'a, 't> {
                 let Some(switch) = switch else { return NONNULL };
                 let labels = switch
                     .child_by_field_name("body")
-                    .map(named_children)
-                    .unwrap_or_default()
+                    .map_or_default(named_children)
                     .into_iter()
                     .flat_map(|case| {
                         children(case)
@@ -643,10 +628,11 @@ impl<'a, 't> Flow<'a, 't> {
                             .collect::<Vec<_>>()
                     });
                 let mut labels = labels;
-                if labels.any(holds_null) && !holds_null(node) {
-                    if let Some(condition) = switch.child_by_field_name("condition") {
-                        self.settle(store, condition, NONNULL);
-                    }
+                if labels.any(holds_null)
+                    && !holds_null(node)
+                    && let Some(condition) = switch.child_by_field_name("condition")
+                {
+                    self.settle(store, condition, NONNULL);
                 }
                 NONNULL
             }
@@ -745,23 +731,23 @@ impl<'a, 't> Flow<'a, 't> {
                 write(store, path, value);
             }
         }
-        if map_method(resolver, &call, "computeIfAbsent", 2) && arguments.len() == 2 {
-            if let Some(path) = self.map_path(node, arguments[0]) {
-                write(store, path, NONNULL);
-            }
+        if map_method(resolver, &call, "computeIfAbsent", 2)
+            && arguments.len() == 2
+            && let Some(path) = self.map_path(node, arguments[0])
+        {
+            write(store, path, NONNULL);
         }
         if let (Some((class, field)), [argument]) =
             (map_fills::helper_fills(self.context, node, &call), arguments.as_slice())
+            && let Some(key) = self.key(*argument)
         {
-            if let Some(key) = self.key(*argument) {
-                let base = if field.flags & flag::STATIC != 0 {
-                    format!("{class}.{}", field.name)
-                } else {
-                    format!("this.{}", field.name)
-                };
-                let path = self.path(format!("{base}.get[{key}]"));
-                write(store, path, NONNULL);
-            }
+            let base = if field.flags & flag::STATIC != 0 {
+                format!("{class}.{}", field.name)
+            } else {
+                format!("this.{}", field.name)
+            };
+            let path = self.path(format!("{base}.get[{key}]"));
+            write(store, path, NONNULL);
         }
         if map_method(resolver, &call, "remove", 1) && arguments.len() == 1 {
             let known = self
@@ -922,10 +908,11 @@ impl<'a, 't> Flow<'a, 't> {
                         contracts::Side::Both => {}
                     }
                 }
-                if map_method(resolver, &call, "containsKey", 1) && arguments.len() == 1 {
-                    if let Some(path) = self.map_path(test, arguments[0]) {
-                        write(&mut holds, path, NONNULL);
-                    }
+                if map_method(resolver, &call, "containsKey", 1)
+                    && arguments.len() == 1
+                    && let Some(path) = self.map_path(test, arguments[0])
+                {
+                    write(&mut holds, path, NONNULL);
                 }
             }
             _ => {}
@@ -1123,8 +1110,7 @@ impl<'a, 't> Flow<'a, 't> {
                     let loose = !annotated(self.context, &call.declaring);
                     let arguments = expression
                         .child_by_field_name("arguments")
-                        .map(crate::engine::source::named_children)
-                        .unwrap_or_default();
+                        .map_or_default(crate::engine::source::named_children);
                     if !loose && call.method.flags & flag::NULLABLE != 0 {
                         let context = self.context;
                         let promised =
@@ -1333,7 +1319,7 @@ fn guard(context: &Context, call: Node) -> Vec<Guard> {
 }
 
 /// The body to analyse for a node that starts one, and where its parameters are.
-fn unit<'t>(node: Node<'t>) -> Option<(Node<'t>, Option<Node<'t>>)> {
+fn unit(node: Node<'_>) -> Option<(Node<'_>, Option<Node<'_>>)> {
     match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression" => {
             Some((
@@ -1483,7 +1469,7 @@ pub fn null_away(context: &Context, root: Node) {
             0
         };
         let mut implicit = 0usize;
-        for parameter in parameters.map(children).unwrap_or_default() {
+        for parameter in parameters.map_or_default(children) {
             let (name, nullable) = match parameter.kind() {
                 "identifier" => {
                     implicit += 1;
@@ -1525,11 +1511,10 @@ pub fn null_away(context: &Context, root: Node) {
         if let Some(taker) = Some(node)
             .filter(|node| node.kind() == "lambda_expression")
             .and_then(|node| streams::taker(context, node))
+            && let Some(to) = streams::parameter_names(context, taker).into_iter().next()
         {
-            if let Some(to) = streams::parameter_names(context, taker).into_iter().next() {
-                let held = flow.passed(&inputs, node, to);
-                streamed.insert(taker.id(), held);
-            }
+            let held = flow.passed(&inputs, node, to);
+            streamed.insert(taker.id(), held);
         }
         let wanted = fields::wanted(context, unit_node);
         if wanted.0 || wanted.1 {

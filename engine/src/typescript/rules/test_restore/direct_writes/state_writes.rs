@@ -3,7 +3,8 @@ use crate::typescript::rules::escaping::is_valid_regex;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 pub struct StateCall {
     pub key: String,
@@ -43,7 +44,7 @@ fn literal_text(key: Node) -> Option<String> {
         });
     }
     if key.get("bigint") != Value::Null {
-        return key.text("bigint").map(|text| text.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
     match key.get("value") {
         Value::Text(..) => string_value(Some(key)),
@@ -60,7 +61,7 @@ pub fn member_key_of(member: Node, fallback: &str) -> String {
 
 pub fn property_key(property: Option<Node>, computed: bool, fallback: &str) -> String {
     if !computed && let Some(name) = property.filter(|property| property.is("Identifier")) {
-        return name.name().map(|name| name.into_owned()).unwrap_or_default();
+        return name.name().map_or_default(Cow::into_owned);
     }
     property
         .filter(|property| property.is("Literal"))
@@ -78,7 +79,7 @@ pub fn is_unshadowed(scopes: &Scopes, identifier: Node) -> bool {
 fn global_name(scopes: &Scopes, node: Node) -> Option<String> {
     if node.is("Identifier") {
         return is_unshadowed(scopes, node)
-            .then(|| node.name().map(|name| name.into_owned()))
+            .then(|| node.name().map(Cow::into_owned))
             .flatten();
     }
     let object = node

@@ -1,7 +1,8 @@
 //! `optionValue` of `process-options.mts` and `envKeys` of `child-calls.mts`: the environment a call hands to a child.
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::is_nothing;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
-use crate::typescript::rules::runtime::processes::timeouts::keys::{is_null_literal, property_key_name};
+use crate::typescript::rules::runtime::processes::timeouts::keys::property_key_name;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -16,12 +17,6 @@ pub enum EnvKeys<'v> {
 enum Lookup<'v> {
     Unknown,
     Known(Option<Node<'v>>),
-}
-
-fn is_nothing(node: Option<Node>) -> bool {
-    node.is_none_or(|node| {
-        is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
-    })
 }
 
 fn option_value<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &str) -> Lookup<'v> {

@@ -5,7 +5,7 @@ use super::values::{State, merge, merge_all};
 use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn switched(&mut self, node: Node<'a>, state: &mut State) {
         self.condition(node.child_by_field_name("condition"), state);
         if self.selects_by_call(node) {

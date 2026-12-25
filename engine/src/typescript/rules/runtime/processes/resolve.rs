@@ -108,27 +108,24 @@ pub fn symbol_references<'v>(env: Env<'_, '_, 'v>, anchor: Node<'v>, symbol: Sym
         cache.by_symbol.insert(symbol, Rc::clone(&entries));
         Some(entries)
     });
-    entries
-        .map(|entries| {
-            entries
-                .iter()
-                .map(|(index, read, write, as_type)| Reference {
-                    identifier: anchor.view.at(*index),
-                    read: *read,
-                    write: *write,
-                    as_type: *as_type,
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    entries.map_or_default(|entries| {
+        entries
+            .iter()
+            .map(|(index, read, write, as_type)| Reference {
+                identifier: anchor.view.at(*index),
+                read: *read,
+                write: *write,
+                as_type: *as_type,
+            })
+            .collect()
+    })
 }
 
 /// `referencesOf`: the references of the variable a name has at a node, empty when no variable has it.
 pub fn references_of<'v>(env: Env<'_, '_, 'v>, node: Node<'v>, name: &str) -> Vec<Reference<'v>> {
     env.scopes
         .variable_by_name(name, node.start())
-        .map(|symbol| variable_references(env, node, symbol))
-        .unwrap_or_default()
+        .map_or_default(|symbol| variable_references(env, node, symbol))
 }
 
 /// `wrappedExpression`: what a wrapper of one of the kinds wraps.

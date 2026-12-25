@@ -36,7 +36,7 @@ pub trait Listener<'v> {
 
 /// The children ESLint walks into, in walk order: the fields of the node's visitor keys, or every field that holds a
 /// node for a type the keys do not name.
-pub fn walked_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+pub fn walked_children(node: Node<'_>) -> Vec<Node<'_>> {
     let values: Vec<Value> = match keys::keys(node.kind()) {
         Some(keys) => keys.iter().map(|key| node.get(key)).collect(),
         None => node.fields().map(|(_, value)| value).collect(),

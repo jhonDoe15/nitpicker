@@ -155,7 +155,12 @@ impl<'w> Case<'_, 'w> {
             let writes = |call: &At<'w>| {
                 let given = self.world.argument_for(*parameter, &[], *call, function);
                 given.is_some_and(|given| match self.world.value(given) {
-                    Value::Code(code) => self.world.deeds(code).list.iter().any(|deed| deed.is_write()),
+                    Value::Code(code) => self
+                        .world
+                        .deeds(code)
+                        .list
+                        .iter()
+                        .any(super::super::work::deeds::Deed::is_write),
                     _ => false,
                 })
             };

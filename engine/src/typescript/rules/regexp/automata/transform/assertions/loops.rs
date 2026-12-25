@@ -71,9 +71,10 @@ pub fn out_of_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
             } => (single_character(alternatives).cloned(), *negate),
             _ => (None, false),
         };
-        let asserted = asserted
-            .map(|chars| if negate { chars.negate() } else { chars })
-            .unwrap_or_else(|| CharSet::empty(0));
+        let asserted = asserted.map_or_else(
+            || CharSet::empty(0),
+            |chars| if negate { chars.negate() } else { chars },
+        );
         let first = of_concat(alternative, behind, ctx.max);
         let accepting = !first.empty && first.char.is_subset_of(&asserted);
         let original = *min;

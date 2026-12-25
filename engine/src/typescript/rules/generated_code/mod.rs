@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{defs, member_name, resolve_const
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-hand-quoted-generated-code";
@@ -55,20 +56,19 @@ fn safety(safe: bool) -> Safety {
 pub fn plain_name(node: Node) -> Option<String> {
     let callee = unwrapped(node);
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let property = callee
         .node("property")
         .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn cooked(quasi: Option<Node>) -> String {
     match quasi.map(|quasi| quasi.get("value")) {
         Some(Value::Node(index)) => quasi
             .and_then(|quasi| quasi.view.at(index).text("cooked"))
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+            .map_or_default(Cow::into_owned),
         _ => String::new(),
     }
 }

@@ -129,7 +129,7 @@ pub fn coercion_sites(root: Node) -> Vec<CoercionSite> {
 
 fn children_in_order(node: Node) -> Vec<Node> {
     let mut children = node.children();
-    children.sort_by_key(|child| child.start());
+    children.sort_by_key(Node::start);
     children
 }
 

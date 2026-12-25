@@ -1,6 +1,7 @@
 use super::runner_apis::{Apis, TimerChange, fake_timer_change, wait_kind};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-wait-for-with-fake-timers";
 const TEST_BLOCKS: &[&str] = &["it", "test", "describe"];
@@ -31,24 +32,24 @@ fn call_name(node: Option<Node>) -> Option<String> {
             None => break,
         }
     }
-    if root.is("Identifier") {
-        if let Some(name) = root.name().filter(|name| TEST_BLOCKS.contains(&name.as_ref())) {
-            return Some(name.into_owned());
-        }
+    if root.is("Identifier")
+        && let Some(name) = root.name().filter(|name| TEST_BLOCKS.contains(&name.as_ref()))
+    {
+        return Some(name.into_owned());
     }
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if callee.is("MemberExpression") && !callee.flag("computed") {
         return callee
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     None
 }
 
-fn owner<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn owner(node: Node<'_>) -> Option<Node<'_>> {
     node.ancestors().find(|current| {
         current.is("Program") || call_name(Some(*current)).is_some_and(|name| TEST_BLOCKS.contains(&name.as_str()))
     })

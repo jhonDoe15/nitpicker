@@ -36,7 +36,7 @@ fn named(name: &str) -> Option<Meta<'_>> {
 
 /// The metavariable a pattern node is, if it is one: a name, or a type, statement, property, class field, JSX
 /// attribute or JSX child that holds nothing but a name.
-pub fn meta<'p>(node: Node<'p>) -> Option<Meta<'p>> {
+pub fn meta(node: Node<'_>) -> Option<Meta<'_>> {
     let inner = |key: &str| node.node(key).and_then(meta);
     let empty = |key: &str| matches!(node.get(key), Value::Null);
     match node.kind() {
@@ -68,7 +68,7 @@ fn bare(node: Node) -> bool {
 }
 
 /// The kind a pattern's root matches, or none when it is a metavariable and matches any kind.
-pub fn kind<'p>(root: Node<'p>) -> Option<&'p str> {
+pub fn kind(root: Node<'_>) -> Option<&str> {
     meta(root).is_none().then(|| root.kind())
 }
 

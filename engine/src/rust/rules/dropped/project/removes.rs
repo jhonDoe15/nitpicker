@@ -31,10 +31,7 @@ fn answers(view: &View, arm: u32) -> bool {
         return false;
     };
     let text = view.text(value);
-    let pattern = view
-        .field(arm, "pattern")
-        .map(|pattern| view.text(pattern))
-        .unwrap_or_default();
+    let pattern = view.field(arm, "pattern").map_or_default(|pattern| view.text(pattern));
     text.starts_with("Ok(") || pattern == text || (text.starts_with("Err(") && pattern.starts_with(text))
 }
 

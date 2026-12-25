@@ -12,7 +12,7 @@ fn is_key_only(name: Node) -> bool {
         || (parent.is("MemberExpression") && parent.node("property") == Some(name))
 }
 
-pub fn names_read_by<'v>(root: Node<'v>) -> impl Iterator<Item = Node<'v>> {
+pub fn names_read_by(root: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     root.descendants()
         .into_iter()
         .filter(|node| node.is("Identifier") && !is_key_only(*node))

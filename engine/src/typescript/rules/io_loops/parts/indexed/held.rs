@@ -3,7 +3,8 @@ use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::io_loops::parts::lists::holds_parts;
 use crate::typescript::rules::io_loops::parts::values::Values;
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::is_number;
+use crate::typescript::rules::support::view::Node;
 
 const TAKERS: [&str; 2] = ["shift", "pop"];
 
@@ -23,10 +24,6 @@ fn identifier_name(node: Option<Node>) -> Option<String> {
 
 fn has_operator(node: Node, operator: &str) -> bool {
     node.text("operator").as_deref() == Some(operator)
-}
-
-fn is_number(node: Option<Node>, expected: f64) -> bool {
-    node.is_some_and(|node| node.is("Literal") && node.get("value") == Value::Number(expected))
 }
 
 fn counts_over(index: &str, lp: Node, list: Node) -> bool {

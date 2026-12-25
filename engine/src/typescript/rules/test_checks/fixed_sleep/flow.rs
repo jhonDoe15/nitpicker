@@ -1,13 +1,14 @@
 //! Where a timer stands in a test: in code the test runs and waits for, or in a function it hands to the code under
 //! test, which plays slow work.
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
-use crate::typescript::rules::support::nodes::is_identifier_in;
+use crate::typescript::rules::support::nodes::{declared_function_name, is_identifier_in};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_quality::test_calls::{
     chain_has_property, enclosing_function, is_test_function_chain,
 };
+use std::borrow::Cow;
 
 const HOOKS: [&str; 6] = ["beforeEach", "afterEach", "beforeAll", "afterAll", "before", "after"];
 const FLOW_METHODS: [&str; 15] = [
@@ -42,7 +43,7 @@ enum Given {
 fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     property_name(Some(callee))
 }
@@ -84,16 +85,6 @@ fn asserts_after(function: Node, sleep: Node) -> bool {
             let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
             is_identifier_in(root, &["expect", "assert"])
         })
-}
-
-pub fn declared_id(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function
-        .parent()
-        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
 }
 
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, id: Node<'s>) -> Vec<Node<'s>> {
@@ -153,7 +144,7 @@ fn given_away<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> bool {
     });
     kept || is_value_of_property(function)
         || assigned_to_member(function)
-        || declared_id(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on))
+        || declared_function_name(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on))
 }
 
 pub fn handed_over<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {

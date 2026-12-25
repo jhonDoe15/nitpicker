@@ -1,10 +1,10 @@
 //! Where elements of a component are written: a parent that reads the props of its children may read a prop that the
 //! component itself does not.
-use super::placement::{Placement, is_component_name, placements_of};
+use super::placement::{Placement, Spot, is_component_name, placements_of};
 use super::reads::Reads;
 use super::syntax::{callee_name, is_wrapper_call, text, unwrap_expression};
 use super::uses::Uses;
-use crate::typescript::types::nodes::NodeTable;
+use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as K;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -12,23 +12,62 @@ use std::rc::Rc;
 /// Parents that hand their children on and read nothing from them.
 const TRANSPARENT: [&str; 5] = ["Fragment", "Profiler", "Provider", "StrictMode", "Suspense"];
 
-struct Site {
+pub struct Site {
+    pub path: Rc<str>,
+    pub node: u32,
     /// The elements around this one, the nearest first, by the last part of their tag.
     around: Vec<String>,
-    placement: Placement,
+    pub placement: Placement,
     /// The props whose value is written as a literal or as a constant (`EXIT_DELAY`), as a marker for a parent is.
-    fixed: Rc<HashSet<String>>,
+    pub fixed: Rc<HashSet<String>>,
 }
 
-/// The code that reads the props of an element it is given.
+impl Site {
+    /// The nearest element around this one that may read its props.
+    pub fn parent(&self) -> Option<&String> {
+        self.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()))
+    }
+
+    /// Markers are read from an element that is given away, not from what a function gives back when it is called.
+    pub fn new(path: &str, around: Vec<String>, spot: &Spot, fixed: &Rc<HashSet<String>>) -> Site {
+        let fixed = if spot.by_function { Rc::default() } else { fixed.clone() };
+        Site {
+            path: path.into(),
+            node: spot.node,
+            around,
+            placement: spot.placement,
+            fixed,
+        }
+    }
+}
+
+/// Code that reads the props of elements that come from code that is not followed.
+pub struct OpenRead {
+    pub reads: Reads,
+    /// The components it is part of.
+    pub components: Vec<String>,
+    /// The files that load its file, directly or through others.
+    pub loaders: HashSet<String>,
+    /// The components of those files, which may call it.
+    pub nearby: HashSet<String>,
+}
+
+/// An element that a class method, a function of an object or an exported function gives back, by the file and the
+/// declaration of that function.
+#[derive(Clone)]
+pub struct Given {
+    pub target: usize,
+    pub method: (String, u32),
+    pub fixed: Rc<HashSet<String>>,
+}
+
 #[derive(Default)]
 pub struct Elements {
-    named: Reads,
-    /// Components that hand on all props of an element, or read them by a name worked out at run time.
-    readers: HashSet<String>,
-    /// Other code does so, and any component of the project may call it.
-    unknown_reader: bool,
-    sites: HashMap<usize, Vec<Site>>,
+    open: Vec<OpenRead>,
+    pub given: Vec<Given>,
+    /// The same for functions that other files import.
+    pub exported: Vec<Given>,
+    pub sites: HashMap<usize, Vec<Site>>,
 }
 
 fn is_constant_name(name: &str) -> bool {
@@ -75,8 +114,7 @@ fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
 fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
     let attributes = table
         .child(opening, "attributes")
-        .map(|attributes| table.listed(attributes, "properties"))
-        .unwrap_or_default();
+        .map_or_default(|attributes| table.listed(attributes, "properties"));
     let written = attributes
         .into_iter()
         .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_fixed(table, *attribute));
@@ -87,7 +125,13 @@ fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
 }
 
 /// The tags of the elements around `node`, the nearest first, `element` itself left out.
-fn tags_around(table: &NodeTable, node: u32, element: u32) -> Vec<String> {
+pub fn tags_around(table: &NodeTable, node: u32, element: u32) -> Vec<String> {
+    let names = tag_names_around(table, node, element).into_iter();
+    names.filter_map(|name| callee_name(table, name)).collect()
+}
+
+/// The names of those tags, as written.
+fn tag_names_around(table: &NodeTable, node: u32, element: u32) -> Vec<u32> {
     let outer = std::iter::successors(table.parent(node), |node| table.parent(*node));
     let tags = outer.filter_map(|outer| match table.kind(outer) {
         K::JSX_ELEMENT => table.child(outer, "openingElement"),
@@ -96,12 +140,17 @@ fn tags_around(table: &NodeTable, node: u32, element: u32) -> Vec<String> {
     });
     tags.filter(|opening| *opening != element)
         .filter_map(|opening| table.child(opening, "tagName"))
-        .filter_map(|name| callee_name(table, name))
         .collect()
 }
 
+/// The tag name of the nearest element around `node` that may read the props of what it is given.
+pub fn parent_tag(table: &NodeTable, node: u32) -> Option<u32> {
+    let is_reader = |name: &u32| callee_name(table, *name).is_some_and(|name| !TRANSPARENT.contains(&name.as_str()));
+    tag_names_around(table, node, node).into_iter().find(is_reader)
+}
+
 /// The components whose code `node` is part of.
-fn components_around(table: &NodeTable, node: u32) -> Vec<String> {
+pub fn components_around(table: &NodeTable, node: u32) -> Vec<String> {
     let outer = std::iter::successors(Some(node), |node| table.parent(*node));
     let names = outer.filter_map(|node| match table.kind(node) {
         K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::CLASS_DECLARATION => table.child(node, "name"),
@@ -117,35 +166,63 @@ fn components_around(table: &NodeTable, node: u32) -> Vec<String> {
     });
     names
         .filter(|name| table.kind(*name) == K::IDENTIFIER)
-        .map(|name| text(table, name))
+        .map(|name| text(table, name).trim_start_matches('_').to_string())
         .filter(|name| is_component_name(name))
         .collect()
 }
 
+impl OpenRead {
+    /// Whether it may be given an element at this place.
+    fn may_get(&self, site: &Site, known: &HashSet<String>) -> bool {
+        let by_name = !self.reads.reads_all();
+        (site.placement == Placement::Tested && self.loaders.contains(&*site.path))
+            || matches!(
+                site.placement,
+                Placement::Returned | Placement::Exported(_) | Placement::Member(_) | Placement::Held
+            )
+            || site.around.iter().any(|tag| {
+                self.components.contains(tag)
+                    || ((by_name || self.components.is_empty()) && self.nearby.contains(tag))
+                    || (by_name && is_component_name(tag) && !known.contains(tag))
+            })
+    }
+}
+
 impl Elements {
-    /// What the code at `node` reads of an element it is given.
-    pub fn note(&mut self, table: &NodeTable, node: u32, reads: Reads) {
-        if reads.reads_all() {
-            let readers = components_around(table, node);
-            self.unknown_reader |= readers.is_empty();
-            self.readers.extend(readers);
-        }
-        self.named.include(reads);
+    pub fn note(&mut self, read: OpenRead) {
+        self.open.push(read);
     }
 
-    pub fn place(&mut self, target: usize, uses: &Uses, element: u32) {
+    pub fn place(&mut self, target: usize, path: &str, uses: &Uses, element: u32) {
         let fixed = Rc::new(fixed_of(uses.table, element));
-        let sites = placements_of(uses, element).into_iter().map(|(node, placement)| Site {
-            around: tags_around(uses.table, node, element),
-            placement,
-            fixed: fixed.clone(),
-        });
-        self.sites.entry(target).or_default().extend(sites);
+        for spot in placements_of(uses, element) {
+            let given = |method| Given {
+                target,
+                method: (path.to_string(), method),
+                fixed: fixed.clone(),
+            };
+            match spot.placement {
+                Placement::Method(method) => {
+                    self.given.push(given(method));
+                    continue;
+                }
+                Placement::Member(member) if !fixed.is_empty() => self.given.push(given(member)),
+                Placement::Exported(function) if !fixed.is_empty() => self.exported.push(given(function)),
+                _ => {}
+            }
+            let around = tags_around(uses.table, spot.node, element);
+            self.sites
+                .entry(target)
+                .or_default()
+                .push(Site::new(path, around, &spot, &fixed));
+        }
     }
 
     /// An element made by a call, which any parent may be given.
     pub fn place_made(&mut self, target: usize) {
         self.sites.entry(target).or_default().push(Site {
+            path: "".into(),
+            node: ROOT,
             around: Vec::new(),
             placement: Placement::Held,
             fixed: Rc::default(),
@@ -154,21 +231,17 @@ impl Elements {
 
     /// Whether code around the component `target` may read its prop. `known` are the components of the project.
     pub fn may_read(&self, target: usize, prop: &str, known: &HashSet<String>) -> bool {
-        let reads_all = self.unknown_reader || !self.readers.is_empty();
         let sites = self.sites.get(&target).map(Vec::as_slice).unwrap_or_default();
-        self.named.names(prop)
-            || sites.iter().any(|site| {
-                let parent = site.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()));
-                let by_library = site.placement == Placement::Held
-                    || parent.is_some_and(|tag| {
-                        is_component_name(tag) && (site.placement == Placement::Passed || !known.contains(tag))
-                    });
-                (matches!(site.placement, Placement::Returned | Placement::Held) && reads_all)
-                    || (by_library && site.fixed.contains(prop))
-                    || site
-                        .around
-                        .iter()
-                        .any(|tag| self.readers.contains(tag) || (self.unknown_reader && known.contains(tag)))
-            })
+        sites.iter().any(|site| {
+            let by_library = site.placement == Placement::Held
+                || site.parent().is_some_and(|tag| {
+                    is_component_name(tag) && (site.placement == Placement::Passed || !known.contains(tag))
+                });
+            (by_library && site.fixed.contains(prop))
+                || self
+                    .open
+                    .iter()
+                    .any(|read| read.reads.may_read(prop) && read.may_get(site, known))
+        })
     }
 }

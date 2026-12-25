@@ -114,7 +114,7 @@ impl<'b> Reader<'_, '_, 'b> {
         let made = || {
             let mut child = Child::default();
             function_named(self.module, name, &mut |found, callable| {
-                child = super::child::read(found, callable)
+                child = super::child::read(found, callable);
             });
             Rc::new(child)
         };

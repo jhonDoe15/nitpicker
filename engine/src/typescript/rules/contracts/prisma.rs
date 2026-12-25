@@ -191,7 +191,7 @@ pub fn schemas_for(file: &str, client_file: Option<&str>) -> Vec<PathBuf> {
             .map(Path::to_path_buf)
             .collect()
     };
-    let beside = client_file.map(above).unwrap_or_default();
+    let beside = client_file.map_or_default(above);
     let mut found: Vec<PathBuf> = beside
         .iter()
         .take(CLIENT_DEPTH)

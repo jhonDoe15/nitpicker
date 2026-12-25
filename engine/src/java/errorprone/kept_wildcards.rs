@@ -8,6 +8,7 @@ use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
+pub(super) use crate::java::types::model::mentions;
 use std::cell::Cell;
 use tree_sitter::Node;
 
@@ -46,15 +47,12 @@ pub(super) fn capture(kind: Type) -> Type {
 
 fn own_type(context: &Context, owner: &str) -> Type {
     let index = context.resolver.index;
-    let own = index
-        .get(owner)
-        .map(|info| {
-            info.type_parameters
-                .iter()
-                .map(|(name, _)| Type::Variable(name.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let own = index.get(owner).map_or_default(|info| {
+        info.type_parameters
+            .iter()
+            .map(|(name, _)| Type::Variable(name.clone()))
+            .collect()
+    });
     Type::Class(owner.to_string(), own)
 }
 
@@ -71,25 +69,16 @@ pub(super) fn member_map(
 ) -> std::collections::HashMap<String, Type> {
     let index = context.resolver.index;
     let mut map = index.member_map(receiver, declaring);
-    if let (Some(info), Some(arguments)) = (index.get(declaring), index.arguments_as(receiver, declaring)) {
-        if arguments.len() == info.type_parameters.len() {
-            for ((name, _), argument) in info.type_parameters.iter().zip(arguments) {
-                if !matches!(argument, Type::Wildcard) {
-                    map.insert(name.clone(), argument);
-                }
+    if let (Some(info), Some(arguments)) = (index.get(declaring), index.arguments_as(receiver, declaring))
+        && arguments.len() == info.type_parameters.len()
+    {
+        for ((name, _), argument) in info.type_parameters.iter().zip(arguments) {
+            if !matches!(argument, Type::Wildcard) {
+                map.insert(name.clone(), argument);
             }
         }
     }
     map
-}
-
-pub(super) fn mentions(kind: &Type, name: &str) -> bool {
-    match kind {
-        Type::Variable(own) => own == name,
-        Type::Class(_, given) => given.iter().any(|each| mentions(each, name)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
-        _ => false,
-    }
 }
 
 /// A wildcard inside a wildcard's bound: an inferred captured variable put where a bound is written, which the
@@ -263,10 +252,7 @@ impl<'t> Walk<'_, 't> {
     /// Whether a generic method's type arguments may come from a wildcard: its receiver or an argument has one, or an
     /// argument is a generic call whose own inference joins this one.
     fn wild_inference(&self, receiver: Option<&Type>, call: Node) -> bool {
-        let arguments = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
         let plain = arguments
             .into_iter()
             .filter(|argument| !matches!(argument.kind(), "lambda_expression" | "method_reference"));
@@ -287,10 +273,9 @@ impl<'t> Walk<'_, 't> {
         if let Some(object) = object.filter(|_| {
             call.child_by_field_name("name")
                 .is_some_and(|name| context.text(name) == "clone")
-        }) {
-            if let Some(array @ Type::Array(_)) = self.kept(object) {
-                return Some(array);
-            }
+        }) && let Some(array @ Type::Array(_)) = self.kept(object)
+        {
+            return Some(array);
         }
         let Some(resolved) = context.resolver.resolve_call(call) else {
             return self.plain(call);
@@ -310,8 +295,7 @@ impl<'t> Walk<'_, 't> {
             let solved = self.solve_call(call, &resolved, receiver.as_ref(), true)?;
             let map = receiver
                 .as_ref()
-                .map(|receiver| member_map(context, receiver, &resolved.declaring))
-                .unwrap_or_default();
+                .map_or_default(|receiver| member_map(context, receiver, &resolved.declaring));
             let fresh: std::collections::HashMap<String, Type> = method
                 .type_parameters
                 .iter()
@@ -373,8 +357,7 @@ impl<'t> Walk<'_, 't> {
         let receiver = self.receiver_of(call, method.is_static, &resolved.declaring).ok()?;
         let map = receiver
             .as_ref()
-            .map(|receiver| member_map(context, receiver, &resolved.declaring))
-            .unwrap_or_default();
+            .map_or_default(|receiver| member_map(context, receiver, &resolved.declaring));
         let formal = method.generic_parameters.get(position)?.substitute(&map);
         let (functional, function) = index.functional_method(&formal.name())?;
         let taken = function

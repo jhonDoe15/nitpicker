@@ -6,6 +6,7 @@
 use super::super::Context;
 use crate::engine::source::{parent, walk};
 use crate::java::flow::cfg::unwrap;
+use crate::java::helpers::is_within;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -119,17 +120,9 @@ fn sequence_to(completes: &dyn Fn(Node) -> bool, sequence: Node, from: Node, clo
 
 /// Whether no lambda or class lies between a node and a statement around it.
 fn same_body(node: Node, around: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if at.id() == around.id() {
-            return true;
-        }
-        if matches!(at.kind(), "lambda_expression" | "class_body") {
-            return false;
-        }
-        current = parent(at);
-    }
-    false
+    is_within(node, around, |at| {
+        matches!(at.kind(), "lambda_expression" | "class_body")
+    })
 }
 
 /// Whether a loop can go round again: its body can end normally or a `continue` takes it back to its head.

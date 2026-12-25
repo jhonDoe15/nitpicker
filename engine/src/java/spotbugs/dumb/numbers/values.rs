@@ -62,8 +62,7 @@ fn source_initializer(context: &Context, node: Node, depth: usize, final_only: b
             || crate::java::helpers::has_modifier(member, "final");
         let kind = member
             .child_by_field_name("type")
-            .map(|kind| context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| context.text(kind));
         for declarator in crate::java::helpers::declarators(member) {
             if fixed
                 && declarator
@@ -236,15 +235,14 @@ pub fn whole(context: &Context, node: Node) -> Option<i64> {
 
 pub fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
     node.child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 fn int_local(context: &Context, node: Node) -> bool {
     matches!(context.resolver.type_of(node), Some(Type::Primitive("int")))
 }
 
-fn assigned<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn assigned(node: Node<'_>) -> Option<Node<'_>> {
     (node.kind() == "assignment_expression"
         && node
             .child_by_field_name("operator")
@@ -327,8 +325,7 @@ pub fn signed_byte(context: &Context, node: Node, depth: usize) -> bool {
         "cast_expression" => {
             let to = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             matches!(to, "int" | "short" | "long")
                 && node
                     .child_by_field_name("value")
@@ -346,7 +343,7 @@ pub fn signed_byte(context: &Context, node: Node, depth: usize) -> bool {
 }
 
 /// The operands of a binary operation, or of a compound assignment with the variable's own value on the left.
-pub fn operands<'t>(node: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+pub fn operands(node: Node<'_>) -> Option<(Node<'_>, Node<'_>)> {
     match node.kind() {
         "binary_expression" => Some((node.child_by_field_name("left")?, node.child_by_field_name("right")?)),
         "assignment_expression" => Some((node.child_by_field_name("left")?, node.child_by_field_name("right")?)),
@@ -405,8 +402,7 @@ pub fn low_clear(context: &Context, node: Node, depth: usize) -> bool {
         "cast_expression" => {
             let to = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             let value = node.child_by_field_name("value");
             matches!(to, "int" | "short")
                 && value.is_some_and(|value| {
@@ -477,8 +473,7 @@ pub fn nonnegative(context: &Context, node: Node, depth: usize) -> bool {
         "cast_expression" => {
             let to = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             to == "int"
                 && node
                     .child_by_field_name("value")

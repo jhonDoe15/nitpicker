@@ -24,10 +24,7 @@ fn math_call(context: &Context, expression: Node, names: &[&str]) -> bool {
 }
 
 fn integral_arguments(context: &Context, pow: Node) -> bool {
-    let arguments = pow
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let arguments = pow.child_by_field_name("arguments").map_or_default(named_children);
     arguments
         .into_iter()
         .filter(|argument| !argument.kind().ends_with("comment"))

@@ -16,7 +16,7 @@ pub enum VarSym {
     Other(usize),
 }
 
-fn field_of_declarator(context: &Context, declarator: Node) -> Option<VarSym> {
+pub fn field_of_declarator(context: &Context, declarator: Node) -> Option<VarSym> {
     let class = enclosing_type(context.file, context.resolver.scope, declarator)?;
     Some(VarSym::Field(
         class,

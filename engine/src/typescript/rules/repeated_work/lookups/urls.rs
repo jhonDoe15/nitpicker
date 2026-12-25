@@ -1,8 +1,8 @@
 //! `url-reads.mts`: `new URL(...)` of which only the parts are read.
 use super::global_name;
 use crate::typescript::rules::repeated_runs::{member_name, outer_of};
+use crate::typescript::rules::repeated_work::files::stat_per_entry::every_use;
 use crate::typescript::rules::repeated_work::is_const_declarator;
-use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -57,26 +57,10 @@ fn only_parts_read(scopes: &Scopes, node: Node) -> bool {
     if is_part_read(node) {
         return true;
     }
-    let Some(declarator) = outer_of(node)
+    let declarator = outer_of(node)
         .parent()
-        .filter(|declarator| is_const_declarator(*declarator))
-    else {
-        return false;
-    };
-    let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else {
-        return false;
-    };
-    let Some(symbol) = variable_of(scopes, id) else {
-        return false;
-    };
-    let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    let references: Vec<Node> = scopes
-        .references(symbol)
-        .into_iter()
-        .map(|reference| reference.identifier)
-        .filter(|identifier| !names.contains(identifier))
-        .collect();
-    !references.is_empty() && references.into_iter().all(is_part_read)
+        .filter(|declarator| is_const_declarator(*declarator));
+    declarator.is_some_and(|declarator| every_use(scopes, declarator, is_part_read))
 }
 
 /// `isConstantUrlRead`: `new URL(...)` whose result is only read for its parts.

@@ -88,9 +88,9 @@ fn collect<'c, 'a>(
 ) {
     let mut add = |ce: Ce, negated: bool| {
         if negated {
-            found.required_false.push(ce)
+            found.required_false.push(ce);
         } else {
-            found.required_true.push(ce)
+            found.required_true.push(ce);
         }
     };
     match node.kind() {
@@ -106,17 +106,14 @@ fn collect<'c, 'a>(
             let bang = node
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "!");
-            if bang {
-                if let Some(operand) = node.child_by_field_name("operand") {
-                    collect(context, constants, operand, !negated, found, failed);
-                }
+            if bang && let Some(operand) = node.child_by_field_name("operand") {
+                collect(context, constants, operand, !negated, found, failed);
             }
         }
         "binary_expression" => {
             let operator = node
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             match operator {
                 "==" | "!=" => {
                     if let Some(ce) = constants.expression(node) {
@@ -172,7 +169,7 @@ pub(super) fn unique(ces: &[Ce]) -> Vec<Ce> {
     seen
 }
 
-impl<'c, 'a> Scanner<'c, 'a> {
+impl<'c> Scanner<'c, '_> {
     fn truthiness(&mut self, condition: Node<'c>, not: bool) -> Truthiness {
         truthiness(self.context, &self.constants, condition, not)
     }
@@ -259,12 +256,12 @@ impl<'c, 'a> Scanner<'c, 'a> {
                 .into_iter()
                 .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
             {
-                if statement.kind() != "explicit_constructor_invocation" {
-                    if let Some(facts) = pending.take() {
-                        self.falsehoods.add(&facts);
-                        if let Some(last) = self.falsehoods_in_method.last_mut() {
-                            last.extend(facts);
-                        }
+                if statement.kind() != "explicit_constructor_invocation"
+                    && let Some(facts) = pending.take()
+                {
+                    self.falsehoods.add(&facts);
+                    if let Some(last) = self.falsehoods_in_method.last_mut() {
+                        last.extend(facts);
                     }
                 }
                 self.visit(statement);

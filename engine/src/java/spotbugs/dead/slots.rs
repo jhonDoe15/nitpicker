@@ -72,7 +72,7 @@ pub fn layout<'a>(
     let mut walker = Walker {
         context,
         layout: Layout::default(),
-        next: if fixed { 0 } else { 1 } + hidden,
+        next: u16::from(!fixed) + hidden,
         scope: Vec::new(),
         times: 1,
     };
@@ -99,7 +99,7 @@ pub fn layout<'a>(
         };
         let var = walker.declare(*parameter, name, ty, Kind::Parameter);
         walker.layout.vars[var].late =
-            walker.layout.vars[var].slot >= (!fixed) as u16 + hidden + parameters.len() as u16;
+            walker.layout.vars[var].slot >= u16::from(!fixed) + hidden + parameters.len() as u16;
         walker.count(walker.layout.vars[var].slot, false);
     }
     if locked {
@@ -132,7 +132,7 @@ fn bindings<'a>(node: Node<'a>, out: &mut Vec<(Node<'a>, Node<'a>, Option<Node<'
             let name = children(node)
                 .into_iter()
                 .filter(|part| part.kind() == "identifier")
-                .last();
+                .next_back();
             if let Some(name) = name {
                 out.push((
                     node,
@@ -257,9 +257,9 @@ impl<'a> Walker<'_, 'a> {
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for start in starts {
                     if start.kind() == "local_variable_declaration" {
-                        self.statement(start)
+                        self.statement(start);
                     } else {
-                        self.expression(start)
+                        self.expression(start);
                     }
                 }
                 field("condition")
@@ -304,7 +304,7 @@ impl<'a> Walker<'_, 'a> {
                 self.scope.truncate(depth);
             }
             "class_declaration" | "record_declaration" | "enum_declaration" | "interface_declaration" => {
-                self.foreign(node)
+                self.foreign(node);
             }
             _ => {
                 let (next, depth) = (self.next, self.scope.len());
@@ -348,7 +348,7 @@ pub(in crate::java::spotbugs) fn completes(node: Node) -> bool {
         "block" => named_children(node)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
             .is_none_or(completes),
         "if_statement" => match (
             node.child_by_field_name("consequence"),

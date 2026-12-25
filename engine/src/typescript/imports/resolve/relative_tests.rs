@@ -13,7 +13,10 @@ pub(super) fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 pub(super) fn resolver(mapping: Option<Vec<Mapping>>) -> Resolver {
-    Resolver::new([".ts", ".tsx", ".js"].iter().map(|e| e.to_string()).collect(), mapping)
+    Resolver::new(
+        [".ts", ".tsx", ".js"].iter().map(ToString::to_string).collect(),
+        mapping,
+    )
 }
 
 pub(super) fn answer(resolver: &Resolver, root: &Path, dir: &str, specifier: &str) -> Option<String> {

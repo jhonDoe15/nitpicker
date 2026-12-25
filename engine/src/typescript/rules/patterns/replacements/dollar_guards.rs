@@ -1,5 +1,6 @@
 //! `dollar-guards.mts`: a replacement inside the branch of a test that its text holds no `$`.
-use crate::typescript::rules::patterns::syntax::{callee_name_of, string_value};
+use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 
 fn is_no_dollar_test(text: &str, test: Node, replacement: &str) -> bool {
@@ -15,7 +16,7 @@ fn is_no_dollar_test(text: &str, test: Node, replacement: &str) -> bool {
     let Some(object) = callee.node("object") else {
         return false;
     };
-    callee_name_of(callee).as_deref() == Some("includes")
+    callee_name(callee).as_deref() == Some("includes")
         && string_value(call.nodes("arguments").first().copied()).as_deref() == Some("$")
         && &text[object.start() as usize..object.end() as usize] == replacement
 }

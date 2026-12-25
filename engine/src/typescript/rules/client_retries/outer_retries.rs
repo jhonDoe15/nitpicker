@@ -211,8 +211,8 @@ fn aborts(retried: Node, bail: Option<&str>) -> bool {
         .is_some_and(|body| body.descendants().into_iter().any(|node| is_abort(node) || bails(node)))
 }
 
-fn handler_body<'v>(handler: Node<'v>) -> Vec<Node<'v>> {
-    handler.node("body").map(|body| body.nodes("body")).unwrap_or_default()
+fn handler_body(handler: Node<'_>) -> Vec<Node<'_>> {
+    handler.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 /// Whether a `throw` hands on the failure itself, or a new error that is plainly not an abort.
@@ -244,10 +244,7 @@ fn wrapper_retry<'v>(file: &File<'_, '_, 'v>, request: Node<'v>, retried: Node<'
     let callee = wrapper.node("callee").filter(|_| arguments.first() == Some(&retried))?;
     let choices = options_choices(file, library_of(file, callee)?, arguments.get(1).copied())?;
     let params = retried.nodes("params");
-    let bail = params
-        .first()
-        .filter(|bail| bail.is("Identifier"))
-        .and_then(|bail| bail.name());
+    let bail = params.first().filter(|bail| bail.is("Identifier")).and_then(Node::name);
     let handlers = handlers_around(request, retried);
     if handlers.is_empty() && aborts(retried, bail.as_deref()) {
         return None;

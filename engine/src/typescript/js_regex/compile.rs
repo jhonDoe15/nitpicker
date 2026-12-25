@@ -66,9 +66,9 @@ impl Compiler {
                     for string in &disjunction.body {
                         let codes: Vec<u32> = string.body.iter().map(|character| character.value).collect();
                         if codes.len() == 1 {
-                            rest.push(Set::Char(codes[0]))
+                            rest.push(Set::Char(codes[0]));
                         } else {
-                            strings.push(codes)
+                            strings.push(codes);
                         }
                     }
                 }

@@ -1,7 +1,8 @@
 //! `completion.mts`: a host inside a promise executor whose promise the test awaits or returns, or inside a
 //! scheduler's `run` callback, is owned by the test.
-use super::nodes::{name, property_name, uses_of};
+use super::nodes::{property_name, uses_of};
 use crate::typescript::rules::security_values::is_function_node;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::enclosing_function;
@@ -154,7 +155,7 @@ fn is_scheduler_callback(node: Node) -> bool {
         .filter(|callee| is_argument && callee.is("MemberExpression"))
         .and_then(|callee| callee.node("object"));
     let receiver = match object {
-        Some(object) if object.is("Identifier") => name(Some(object)),
+        Some(object) if object.is("Identifier") => name_of(Some(object)),
         object => property_name(object),
     };
     property_name(callee).as_deref() == Some("run") && SCHEDULER_NAME.is_match(&receiver.unwrap_or_default())

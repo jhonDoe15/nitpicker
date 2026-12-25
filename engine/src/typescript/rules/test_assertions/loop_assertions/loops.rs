@@ -1,7 +1,8 @@
 //! `loops.mts`: the loops and iterating callbacks around an assertion that can run zero times.
 use crate::typescript::rules::security_values::is_function_node;
-use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::test_assertions::unowned_async::nodes::{name, property_name};
+use crate::typescript::rules::support::nodes::{name_of, number_value};
+use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 
 pub struct Construct<'v> {
     pub node: Node<'v>,
@@ -33,19 +34,12 @@ fn is_array_from(callee: Node) -> bool {
             .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Array"))
 }
 
-fn number(node: Option<Node>) -> Option<f64> {
-    match node.filter(|node| node.is("Literal"))?.get("value") {
-        Value::Number(number) => Some(number),
-        _ => None,
-    }
-}
-
 fn is_fixed_length(spec: Option<Node>) -> bool {
     spec.filter(|spec| spec.is("ObjectExpression")).is_some_and(|spec| {
         spec.nodes("properties").into_iter().any(|property| {
             property.is("Property")
-                && name(property.node("key")).as_deref() == Some("length")
-                && number(property.node("value")).is_some_and(|length| length > 0.0)
+                && name_of(property.node("key")).as_deref() == Some("length")
+                && number_value(property.node("value")).is_some_and(|length| length > 0.0)
         })
     })
 }
@@ -97,8 +91,11 @@ fn starts_running(node: Node) -> bool {
         Some("!=" | "!==") => |left, right| left != right,
         _ => return false,
     };
-    let same_name = name(declaration.node("id")) == name(binary.node("left"));
-    let (Some(start), Some(end)) = (number(declaration.node("init")), number(binary.node("right"))) else {
+    let same_name = name_of(declaration.node("id")) == name_of(binary.node("left"));
+    let (Some(start), Some(end)) = (
+        number_value(declaration.node("init")),
+        number_value(binary.node("right")),
+    ) else {
         return false;
     };
     same_name && compare(start, end)

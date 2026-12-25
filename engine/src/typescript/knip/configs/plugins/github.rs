@@ -1,6 +1,7 @@
 //! `resolveConfig` of knip's `github-actions` (workflow `run` steps, read with `knownBinsOnly`) and `github-action`
 //! (the Node scripts of a JavaScript action manifest). Every shape where knip's code would throw is refused.
 use super::{Options, truthy};
+use crate::typescript::knip::follow::handle::dirname;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_known_bins, text_join};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -178,14 +179,6 @@ fn action_path_variable() -> &'static Regex {
         ))
         .expect("pattern")
     })
-}
-
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(at) => path[..at].to_string(),
-        None => ".".to_string(),
-    }
 }
 
 /// knip's `relative` of two paths that may be relative to the process directory: `None` when the answer would

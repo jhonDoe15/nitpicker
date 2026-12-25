@@ -147,7 +147,7 @@ fn statement<'v>(
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let common_js_exports = context.setting(&format!("{RULE}.common-js-exports")) == Some("true");
-    let setup_file = is_test_setup_file(&context.file.path);
+    let setup_file = is_test_setup_file(context.file.path);
     let bindings = module_bindings(view.program());
     let mut reports: Vec<Report> = Vec::new();
     for node in view.nodes() {

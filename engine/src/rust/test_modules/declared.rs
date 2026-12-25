@@ -220,7 +220,7 @@ fn included(file: &SourceFile, name: Node) -> Option<String> {
 }
 
 fn in_test(file: &SourceFile, node: Node) -> bool {
-    std::iter::successors(Some(node), |at| at.parent()).any(|at| {
+    std::iter::successors(Some(node), Node::parent).any(|at| {
         let holds_items = matches!(at.kind(), "declaration_list" | "block");
         crate::rust::is_test(&crate::rust::attributes(file, at))
             || holds_items && crate::rust::structure::inner_test(file, at)

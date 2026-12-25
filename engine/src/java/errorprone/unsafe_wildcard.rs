@@ -52,8 +52,7 @@ fn type_annotated(context: &Context, nodes: &[Node]) -> bool {
             }
             let name = part
                 .child_by_field_name("name")
-                .map(|name| context.file.text_of(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.file.text_of(name));
             let class = context.resolver.class_name(part, name);
             let declaration_only = class
                 .as_deref()
@@ -140,8 +139,7 @@ fn written_sites<'t>(
             "method_invocation" | "explicit_constructor_invocation" => {
                 let arguments = node
                     .child_by_field_name("type_arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                    .map_or_default(named_children);
                 for written in arguments.into_iter().filter(|part| !part.kind().ends_with("comment")) {
                     add(
                         "Unsafe wildcard type: ",

@@ -62,14 +62,14 @@ impl<'v> Receivers<'_, 'v, '_> {
         let called = self.called_export(node)?;
         let forms = &called.library.forms;
         let count = arguments(node).len();
-        if let Some(FormLeaf::Call { display, no_arguments }) = forms.leaf(&called.name) {
-            if !no_arguments || count == 0 {
-                return Some(Leaf {
-                    library: called.library,
-                    display: (*display).to_string(),
-                    cast: false,
-                });
-            }
+        if let Some(FormLeaf::Call { display, no_arguments }) = forms.leaf(&called.name)
+            && (!no_arguments || count == 0)
+        {
+            return Some(Leaf {
+                library: called.library,
+                display: (*display).to_string(),
+                cast: false,
+            });
         }
         let display = format!("{}.{}()", forms.namespaces.first().copied().unwrap_or(""), called.name);
         (forms.casts.contains(&called.name.as_str()) && count == 0).then_some(Leaf {

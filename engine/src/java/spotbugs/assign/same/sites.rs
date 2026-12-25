@@ -76,7 +76,12 @@ fn used(node: Node) -> bool {
 
 /// Whether the operator works on `long` values.
 pub fn long(context: &Context, node: Node) -> bool {
-    let long = |kind: Option<Type>| matches!(kind.map(|kind| kind.unboxed_or_same()), Some(Type::Primitive("long")));
+    let long = |kind: Option<Type>| {
+        matches!(
+            kind.map(crate::java::types::model::Type::unboxed_or_same),
+            Some(Type::Primitive("long"))
+        )
+    };
     ["left", "right"]
         .iter()
         .filter_map(|name| node.child_by_field_name(name))

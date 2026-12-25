@@ -6,6 +6,7 @@ use super::names::{descendants, is_function, name_of, pass_roots};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::exits_loop;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -15,7 +16,7 @@ pub static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
 const ARITHMETIC_OPERATORS: [&str; 6] = ["+", "-", "*", "/", "%", "**"];
 
 fn operator(node: Node) -> String {
-    node.text("operator").map(|text| text.into_owned()).unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 /// `isIdentifierAssignment`.
@@ -161,10 +162,7 @@ pub fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
 /// `nodesPerPass`: the nodes of the loop body, and the assignments of a `for` update that wait for the next page or
 /// read the call's result.
 pub fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
-    let mut nodes = lp
-        .node("body")
-        .map(|body| descendants(body, is_function))
-        .unwrap_or_default();
+    let mut nodes = lp.node("body").map_or_default(|body| descendants(body, is_function));
     let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else {
         return nodes;
     };

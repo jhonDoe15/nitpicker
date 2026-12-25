@@ -82,8 +82,7 @@ fn may_throw(context: &Context, class: Node, wakelock: Node) -> bool {
         }
         let name = part
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let list = arguments(part);
         if name == "acquire" && list.len() == 1 {
             timeout = true;

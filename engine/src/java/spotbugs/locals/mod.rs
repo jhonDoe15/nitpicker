@@ -6,7 +6,8 @@ pub(super) mod lambdas;
 mod useless;
 
 use super::Context;
-use crate::engine::source::{children, parent};
+use crate::engine::source::parent;
+use crate::java::helpers::body_children;
 use tree_sitter::Node;
 
 /// The pattern that waits for the whole run on objects of its classes.
@@ -19,22 +20,6 @@ pub const PATTERNS: &[&str] = &[
     useless::STACK,
     useless::VOID,
 ];
-
-/// The members of a class, an enum, a record, an interface or an anonymous class.
-fn members(class: Node) -> Vec<Node> {
-    let body = class
-        .child_by_field_name("body")
-        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    let Some(body) = body else { return Vec::new() };
-    let mut found = children(body);
-    found.extend(
-        children(body)
-            .into_iter()
-            .filter(|part| part.kind() == "enum_body_declarations")
-            .flat_map(children),
-    );
-    found
-}
 
 /// Whether a node is the body of a class of its own: a declaration, or the body of an anonymous class.
 fn nested(node: Node) -> bool {
@@ -51,7 +36,7 @@ pub fn locals<'a>(context: &Context<'a>, class: Node<'a>) {
     let Some(own) = context.resolver.scope.names.get(&class.id()) else {
         return;
     };
-    for member in members(class) {
+    for member in body_children(class) {
         assign::member(context, own, class, member);
         useless::member(context, member);
     }

@@ -84,10 +84,7 @@ fn compact(context: &Context, own: &str, class: Node, found: &mut Vec<(Key, Fact
     else {
         return;
     };
-    let components = class
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let components = class.child_by_field_name("parameters").map_or_default(named_children);
     for (name, item) in trace(context, &components, block).end.unwrap_or_default() {
         let settled = matches!(item, Item::Fixed);
         let verdict = if settled { Verdict::Fixed } else { Verdict::Against };
@@ -185,7 +182,7 @@ impl Stores {
                 stores.ranked.push((rank, against, fine));
             }
         }
-        stores.ranked.sort();
+        stores.ranked.sort_unstable();
         let mut so_far = (false, false);
         for entry in &mut stores.ranked {
             so_far = (so_far.0 || entry.1, so_far.1 || entry.2);
@@ -253,7 +250,7 @@ impl Known {
                 .flat_map(|(class, callees)| callees.iter().map(move |callee| format!("{class}\t{callee}")))
                 .collect();
             lines.sort();
-            if let Err(error) = std::fs::write(&path, lines.join("\n")) {
+            if let Err(error) = std::fs::write(path, lines.join("\n")) {
                 eprintln!("--debug spotbugs-calls: cannot write {path}: {error}");
             }
         }

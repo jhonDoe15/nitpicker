@@ -11,7 +11,7 @@ use super::compiled::Entry;
 use super::silence::Reader;
 use crate::custom::typescript::pattern::Env;
 use crate::typescript::rules::support::view::Node;
-pub use callbacks::{Callback, callback_of, declared_function, result_of};
+pub use callbacks::{Callback, callback_of, declared_function};
 pub use library::is_map_or_set;
 pub use lists::is_array;
 pub use objects::{has_getter, is_field, is_plain_object, is_promised_field};

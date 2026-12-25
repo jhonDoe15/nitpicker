@@ -1,8 +1,9 @@
 //! `membership.mts`: the membership tests on an array a `Set` answers with `has`.
 use crate::typescript::rules::repeated_runs::{outer_of, unwrapped};
+use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::runs::{
-    equality_sides, method_call_on, number_value, references_name, returned_expression, single_parameter,
+    equality_sides, method_call_on, number_value, returned_expression, single_parameter,
 };
 
 const ABSENT_COMPARISONS: &[&str] = &["=== -1", "== -1", "< 0", "<= -1"];
@@ -30,10 +31,10 @@ fn identity_element(callback: Option<Node>) -> Option<Node> {
     }
     let (left, right) = equality_sides(Some(comparison))?;
     let (left, right) = (unwrapped(left), unwrapped(right));
-    if is_named(left, &name) && !references_name(right, &name) {
+    if is_named(left, &name) && !reads_name(right, &name) {
         return Some(right);
     }
-    (is_named(right, &name) && !references_name(left, &name)).then_some(left)
+    (is_named(right, &name) && !reads_name(left, &name)).then_some(left)
 }
 
 /// `String(numberValue(...))` for the two numbers the comparisons name.

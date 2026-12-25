@@ -57,8 +57,7 @@ fn string_like(file: &ParsedFile, expression: Option<&Expression>) -> String {
             &template
                 .quasis
                 .first()
-                .map(|quasi| file.halves.template(quasi))
-                .unwrap_or_default(),
+                .map_or_default(|quasi| file.halves.template(quasi)),
         ),
         _ => String::new(),
     }
@@ -238,15 +237,12 @@ fn roots<'a>(file: &ParsedFile<'a>, tree: &Tree<'a>) -> Vec<Root<'a>> {
     while (index as usize) < tree.nodes.len() {
         let parent = tree.parent(index).map_or("", |parent| labels[parent as usize].as_str());
         let label = label_of(file, tree.kind(index), parent);
-        match root_at(tree, index, &label) {
-            Some(root) => {
-                index = tree.nodes[index as usize].after;
-                found.push(root);
-            }
-            None => {
-                labels[index as usize] = label;
-                index += 1;
-            }
+        if let Some(root) = root_at(tree, index, &label) {
+            index = tree.nodes[index as usize].after;
+            found.push(root);
+        } else {
+            labels[index as usize] = label;
+            index += 1;
         }
     }
     found.sort_by_key(|root| root.span.0);

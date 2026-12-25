@@ -17,8 +17,7 @@ pub fn key_of(view: &View, function: u32) -> Option<Key> {
     let name = view.text(view.field(function, "name")?).to_string();
     let list = view
         .field(function, "parameters")
-        .map(|list| view.children(list).to_vec())
-        .unwrap_or_default();
+        .map_or_default(|list| view.children(list).to_vec());
     let is_method = list.first().is_some_and(|first| view.kind(*first) == "self_parameter");
     let path = declared(view, function);
     Some(Key {

@@ -61,11 +61,11 @@ pub(super) fn mention<'f>(view: &View<'f>, node: u32) -> Mention<'f> {
                 Mention::Escapes
             }
         }
-        "use_declaration" => Mention::Import(path.map(|path| module(view, path)).unwrap_or_default()),
+        "use_declaration" => Mention::Import(path.map_or_default(|path| module(view, path))),
         "use_list" => {
             let listed = view.parent(outer).and_then(|list| view.field(list, "path"));
             let written = path.or(listed);
-            Mention::Import(written.map(|path| module(view, path)).unwrap_or_default())
+            Mention::Import(written.map_or_default(|path| module(view, path)))
         }
         _ => Mention::Escapes,
     }

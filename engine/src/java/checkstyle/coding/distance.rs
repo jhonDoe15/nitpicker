@@ -140,24 +140,17 @@ fn instance(file: &SourceFile, node: Node) -> String {
         "method_invocation" | "parenthesized_expression" | "cast_expression" => String::new(),
         "field_access" => match node.child_by_field_name("object").map(|object| instance(file, object)) {
             Some(object) if !object.is_empty() => {
-                format!(
-                    "{object}.{}",
-                    node.child_by_field_name("field").map(plain).unwrap_or_default()
-                )
+                format!("{object}.{}", node.child_by_field_name("field").map_or_default(plain))
             }
             _ => String::new(),
         },
         "array_access" => format!(
             "[]{}",
             node.child_by_field_name("array")
-                .map(|array| instance(file, array))
-                .unwrap_or_default()
+                .map_or_default(|array| instance(file, array))
         ),
         "object_creation_expression" => {
-            format!(
-                "new {}",
-                node.child_by_field_name("type").map(plain).unwrap_or_default()
-            )
+            format!("new {}", node.child_by_field_name("type").map_or_default(plain))
         }
         _ => plain(node),
     }

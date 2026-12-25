@@ -179,10 +179,7 @@ impl Walk<'_, '_> {
         let depth = self.state.depth();
         let value = if view.kind(given) == "closure_expression" {
             let parameters = view.field(given, "parameters");
-            for name in parameters
-                .map(|list| crate::rust::rules::support::bound(view, list))
-                .unwrap_or_default()
-            {
+            for name in parameters.map_or_default(|list| crate::rust::rules::support::bound(view, list)) {
                 self.state.bind(name, Value::due(What::Reason));
             }
             view.field(given, "body").map_or(OTHER, |body| self.fallen(body))

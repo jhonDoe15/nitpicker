@@ -8,6 +8,7 @@ use super::{Found, Js, elements, evaluate, property_key};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use methods::{array_method, from_char_code, from_code_point, string_method};
+use std::borrow::Cow;
 use std::cell::Cell;
 
 thread_local! {
@@ -140,7 +141,7 @@ pub(super) fn other(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> 
                 return None;
             }
             let raw = |part: Node| match part.get("value") {
-                Value::Node(at) => node.view.at(at).text("raw").map(|raw| raw.into_owned()),
+                Value::Node(at) => node.view.at(at).text("raw").map(Cow::into_owned),
                 _ => None,
             };
             let quasis = quasi.nodes("quasis");

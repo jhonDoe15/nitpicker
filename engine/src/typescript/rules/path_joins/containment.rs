@@ -3,14 +3,15 @@
 //! equals `..` or starts with `..` and a separator).
 mod bases;
 
-use super::Scope;
 use super::guard_calls::calls_throwing_guard;
 use super::listed::unwrap_of;
-use super::quasi_cooked;
+use super::{Scope, quasi_cooked};
 use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
+use crate::typescript::rules::support::nodes::{cooked, joined_parts};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub const CONTAINMENT_WRAPPERS: [&str; 4] = [
     "TSAsExpression",
@@ -58,8 +59,7 @@ pub fn removes_every_dot(node: Node) -> bool {
     let method = callee
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     let arguments = node.nodes("arguments");
     let (Some(search), Some(replacement)) = (arguments.first(), arguments.get(1)) else {
         return false;
@@ -91,13 +91,6 @@ fn literal_texts(node: Node) -> Vec<String> {
         }
     }
     texts
-}
-
-fn cooked(quasi: Node) -> Option<String> {
-    match quasi.get("value") {
-        Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
 }
 
 /// `dotsSurround`: one literal ends with a dot and a later one starts with a dot, so an empty value forms `..`.
@@ -349,17 +342,7 @@ fn joins(node: Node, operator: &str) -> bool {
 
 /// `logicalOperands`: the operands of a chain of one logical operator, left to right.
 fn logical_operands<'v>(test: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![test];
-    while let Some(node) = pending.pop() {
-        if joins(node, operator) {
-            pending.extend(node.node("right"));
-            pending.extend(node.node("left"));
-        } else {
-            found.push(node);
-        }
-    }
-    found
+    joined_parts(test, |part| joins(part, operator))
 }
 
 /// `isContained`: a guard on the variable the argument names, between the sink and its function.

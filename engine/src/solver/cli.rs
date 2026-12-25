@@ -8,19 +8,6 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::io::Write;
 
-fn arguments(args: &[String]) -> (String, String) {
-    let mut arguments = crate::cli::Args::new("logic-decide", args);
-    let (mut input, mut out) = (None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--in" => input = Some(arguments.value("--in")),
-            "--out" => out = Some(arguments.value("--out")),
-            other => arguments.unknown(other),
-        }
-    }
-    (arguments.required(input, "--in"), arguments.required(out, "--out"))
-}
-
 /// The question on one line, however deeply its terms nest.
 fn question(line: &str) -> Result<Value, serde_json::Error> {
     let line = mapped_surrogates(line);
@@ -34,8 +21,7 @@ fn question(line: &str) -> Result<Value, serde_json::Error> {
 fn answer(row: &Value) -> String {
     let conditions: Vec<Term> = row["conditions"]
         .as_array()
-        .map(|all| all.iter().map(term_of).collect())
-        .unwrap_or_default();
+        .map_or_default(|all| all.iter().map(term_of).collect());
     let (query, options) = (term_of(&row["query"]), options_of(row));
     if row["explain"] != Value::Bool(true) {
         return decide(&conditions, &query, options).name().to_string();
@@ -53,7 +39,7 @@ fn answer(row: &Value) -> String {
 /// is none, and `open` when it cannot tell. A text of a question may hold half a surrogate pair, as `JSON.stringify`
 /// writes it, and an answer that shows it writes it the same way. `resourceLimit` is Z3's and is ignored.
 pub fn run(args: &[String]) {
-    let (input, out) = arguments(args);
+    let (input, out) = crate::cli::in_and_out("logic-decide", args);
     let text = crate::cli::args::read(&input);
     let mut rows = Vec::new();
     for line in text.lines().filter(|line| !line.trim().is_empty()) {

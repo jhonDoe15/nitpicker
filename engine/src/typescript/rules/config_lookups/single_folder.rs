@@ -1,10 +1,10 @@
 //! `no-single-folder-config-lookup`: looking for a tool config file in one folder and falling back to a default,
 //! where the tool itself searches the parent folders.
 use super::walk_up::{every_node, function_binding, searches_parents, walks_up};
-use super::{first_argument, name, string_value};
+use super::{first_argument, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::{enclosing_function, unwrap};
+use crate::typescript::rules::support::nodes::{enclosing_function, name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -53,16 +53,14 @@ static DEFAULT_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^default|De
 type Outcome<'v> = Option<Option<Node<'v>>>;
 
 fn last_name(node: Option<Node>) -> String {
-    let target = node
-        .map(|node| {
-            if node.is("MemberExpression") {
-                node.node("property")
-            } else {
-                Some(node)
-            }
-        })
-        .flatten();
-    name(target)
+    let target = node.and_then(|node| {
+        if node.is("MemberExpression") {
+            node.node("property")
+        } else {
+            Some(node)
+        }
+    });
+    name_or_empty(target)
 }
 
 fn is_default(node: Option<Node>) -> bool {
@@ -178,8 +176,7 @@ fn following_return(statement: Node) -> Outcome {
     let siblings = statement
         .parent()
         .filter(|parent| parent.is("BlockStatement"))
-        .map(|parent| parent.nodes("body"))
-        .unwrap_or_default();
+        .map_or_default(|parent| parent.nodes("body"));
     let next = siblings
         .iter()
         .position(|sibling| *sibling == statement)

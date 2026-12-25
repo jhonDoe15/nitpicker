@@ -17,8 +17,7 @@ pub const PATTERN: &str = "IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD"
 fn on_this(context: &Context, own: &str, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     match call.child_by_field_name("object") {
         None => {
             enclosing_types(context.resolver.scope, call)

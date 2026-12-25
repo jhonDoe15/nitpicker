@@ -5,6 +5,7 @@ use super::super::super::testing_library::nodes::{
     accessor, identifier, identifier_name, is_named, string_literal, string_node,
 };
 use super::{Dialect, Runner, TEST_CASE_NAMES};
+use std::borrow::Cow;
 
 pub enum Resolved {
     /// A variable of the file that is not an import of the test API.
@@ -47,8 +48,7 @@ fn import_details(definition: &Def, runner: Runner) -> Option<(String, String, S
             let source = declaration
                 .node("source")
                 .and_then(|source| source.text("value"))
-                .map(|value| value.into_owned())
-                .unwrap_or_default();
+                .map_or_default(Cow::into_owned);
             let default_test =
                 runner.default_is_test && definition.node.is("ImportDefaultSpecifier") && source == runner.package;
             if declaration.is("TSImportEqualsDeclaration") || (!definition.node.is("ImportSpecifier") && !default_test)

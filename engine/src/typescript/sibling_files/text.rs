@@ -134,7 +134,7 @@ fn segment_matches(pattern: &str, text: &str) -> bool {
     wildcard(&pattern, &text)
 }
 
-fn wildcard(pattern: &[char], text: &[char]) -> bool {
+pub fn wildcard(pattern: &[char], text: &[char]) -> bool {
     match pattern.split_first() {
         None => text.is_empty(),
         Some(('*', rest)) => (0..=text.len()).any(|skip| wildcard(rest, &text[skip..])),

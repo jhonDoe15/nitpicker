@@ -89,9 +89,10 @@ impl Held {
         if !self.boot {
             return None;
         }
-        let (read, other, found, unread) = match self.spring_6 {
-            true => ("jakarta", "javax", &self.jakarta, &self.javax),
-            false => ("javax", "jakarta", &self.javax, &self.jakarta),
+        let (read, other, found, unread) = if self.spring_6 {
+            ("jakarta", "javax", &self.jakarta, &self.javax)
+        } else {
+            ("javax", "jakarta", &self.javax, &self.jakarta)
         };
         match (found, unread) {
             (Some(_), _) => None,
@@ -125,7 +126,7 @@ fn held_names<const N: usize>(entry: &Path, wanted: [&str; N]) -> Option<[bool; 
     Some(wanted.map(|name| archive.index_for_name(name).is_some()))
 }
 
-fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
+pub fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
     annotation_names(file, node)
         .iter()
         .any(|written| wanted.contains(&simple(written)))

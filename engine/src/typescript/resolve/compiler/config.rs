@@ -157,7 +157,7 @@ pub fn raw(file: &str) -> Json {
 pub fn options_bag(file: &str) -> Bag {
     let base = paths::directory(file);
     let mut bag = parsed(&raw(file), file, &[]);
-    for (key, value) in bag.iter_mut() {
+    for (key, value) in &mut bag {
         if matches!(
             key.as_str(),
             "baseUrl" | "outDir" | "declarationDir" | "rootDir" | "rootDirs" | "paths"

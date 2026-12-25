@@ -8,9 +8,8 @@
 //! of the file accounts for counts as a change too. Code is not compared.
 use super::processor_shapes::{shape_difference, unaccounted};
 use crate::engine::finding::Finding;
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, named_children, walk};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::{SourceFile, Up, named_children, walk};
+use crate::java::helpers::{class_body, has_modifier, parameter_name};
 use crate::java::types::compiled::{ACC_STATIC, CompiledClass, shown_parameters};
 use crate::java::types::index::TypeIndex;
 use crate::java::types::scope::FileScope;
@@ -187,18 +186,9 @@ pub(super) fn class_file(binary: &str, directories: &[PathBuf]) -> Option<Compil
         })
 }
 
-/// The body of a class declaration, an anonymous class or an enum constant with one.
-pub(super) fn body_of(declaration: Node) -> Option<Node> {
-    declaration.child_by_field_name("body").or_else(|| {
-        named_children(declaration)
-            .into_iter()
-            .find(|part| part.kind() == "class_body")
-    })
-}
-
 /// The declarations of a class body; for an enum, those after its constants.
 pub(super) fn body_members(declaration: Node) -> Vec<Node> {
-    let Some(body) = body_of(declaration) else {
+    let Some(body) = class_body(declaration) else {
         return Vec::new();
     };
     let mut members = Vec::new();
@@ -321,7 +311,7 @@ fn written(file: &SourceFile, declaration: Node, binary: &str, class: &CompiledC
                     .iter()
                     .any(|method| method.name == "<init>" && method.generated) =>
         {
-            members.constructors = 1
+            members.constructors = 1;
         }
         "enum_declaration" => {}
         "record_declaration" => {
@@ -411,16 +401,6 @@ pub(super) fn record_components(file: &SourceFile, declaration: Node) -> Vec<(St
 /// A receiver parameter (`Outer this`, `Outer.this`) the grammar reads as a plain one; javac counts it in no descriptor.
 fn is_receiver(name: &str) -> bool {
     name == "this" || name.ends_with(".this")
-}
-
-/// A parameter's name; a varargs one keeps it in its declarator.
-fn parameter_name(parameter: Node) -> Option<Node> {
-    parameter.child_by_field_name("name").or_else(|| {
-        let declarator = named_children(parameter)
-            .into_iter()
-            .find(|part| part.kind() == "variable_declarator")?;
-        declarator.child_by_field_name("name")
-    })
 }
 
 /// The parameters a method declares, without a receiver parameter.

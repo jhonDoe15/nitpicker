@@ -139,10 +139,7 @@ impl<'s> Check<'_, '_, 's> {
         let probe = if filter.is("Identifier") {
             name_of(Some(filter)).unwrap_or_default()
         } else if is_function(filter) && filter.node("body").is_some_and(|body| !body.is("BlockStatement")) {
-            filter
-                .node("body")
-                .map(|body| self.source(body).to_string())
-                .unwrap_or_default()
+            filter.node("body").map_or_default(|body| self.source(body).to_string())
         } else {
             String::new()
         };

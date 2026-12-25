@@ -35,7 +35,7 @@ fn identifiers_in(node: Node) -> Vec<Node> {
 }
 
 fn is_write(init: Node) -> bool {
-    let orms: Vec<String> = ORMS.iter().map(|orm| orm.to_string()).collect();
+    let orms: Vec<String> = ORMS.iter().map(ToString::to_string).collect();
     init.is("CallExpression") && orm_site(init, OrmKind::Write, &orms).is_some()
 }
 

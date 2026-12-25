@@ -108,19 +108,16 @@ fn implied<'t>(context: &Context, instanceof: Node<'t>) -> Vec<Node<'t>> {
                     ("consequence", "alternative")
                 };
                 found.extend(at.child_by_field_name(positive));
-                if let Some(other) = at.child_by_field_name(negative) {
-                    if !can_complete_normally(context, other) {
-                        if let Some(block) =
-                            parent(at).filter(|block| matches!(block.kind(), "block" | "constructor_body"))
-                        {
-                            let statements: Vec<Node> = named_children(block)
-                                .into_iter()
-                                .filter(|part| !part.kind().ends_with("comment"))
-                                .collect();
-                            if let Some(index) = statements.iter().position(|statement| statement.id() == at.id()) {
-                                found.extend(statements[index + 1..].iter().copied());
-                            }
-                        }
+                if let Some(other) = at.child_by_field_name(negative)
+                    && !can_complete_normally(context, other)
+                    && let Some(block) = parent(at).filter(|block| matches!(block.kind(), "block" | "constructor_body"))
+                {
+                    let statements: Vec<Node> = named_children(block)
+                        .into_iter()
+                        .filter(|part| !part.kind().ends_with("comment"))
+                        .collect();
+                    if let Some(index) = statements.iter().position(|statement| statement.id() == at.id()) {
+                        found.extend(statements[index + 1..].iter().copied());
                     }
                 }
                 return found;
@@ -320,8 +317,7 @@ fn variable_name(context: &Context, instanceof: Node, target: &Type) -> String {
     let mut chars = simple.chars();
     let first = chars
         .next()
-        .map(|first| first.to_ascii_lowercase().to_string())
-        .unwrap_or_default();
+        .map_or_default(|first| first.to_ascii_lowercase().to_string());
     let camel = format!("{first}{}", chars.as_str());
     let boxed = matches!(target, Type::Class(..)) && !matches!(target.clone().unboxed_or_same(), Type::Class(..));
     let wanted = if KEYWORDS.contains(&camel.as_str()) || boxed {

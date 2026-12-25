@@ -12,7 +12,7 @@ use tree_sitter::Node;
 
 const PRIMITIVES: &[&str] = &["boolean", "byte", "char", "short", "int", "long", "float", "double"];
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn expression(&mut self, node: Node<'a>, state: &mut State) -> Val {
         match node.kind() {
             "parenthesized_expression" => named_children(node)

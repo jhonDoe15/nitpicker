@@ -182,10 +182,10 @@ fn short_candidates(classes: &Classes, beans: &[Bean], wanted: &str) -> Option<V
 /// `isAssignableTo`: an interface reaches `Object` only through a generic superclass, which ArchUnit gives an
 /// interface with a `Signature` attribute.
 pub(super) fn is_assignable(classes: &Classes, kind: &str, wanted: &str) -> bool {
-    if wanted == OBJECT {
-        if let Some(class) = classes.class(kind).filter(|class| class.access & ACC_INTERFACE != 0) {
-            return class.signature.is_some();
-        }
+    if wanted == OBJECT
+        && let Some(class) = classes.class(kind).filter(|class| class.access & ACC_INTERFACE != 0)
+    {
+        return class.signature.is_some();
     }
     classes.assignable(kind, wanted)
 }

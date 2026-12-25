@@ -22,7 +22,7 @@ pub fn segments(callee: &Expression, found: &mut Vec<String>) {
                 found.extend(
                     member
                         .static_property_name()
-                        .and_then(|name| name.as_str())
+                        .and_then(oxc_str::JSStr::as_str)
                         .map(String::from),
                 );
             } else if let oxc_ast::ast::ChainElement::CallExpression(call) = &chain.expression {
@@ -68,7 +68,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             _ => None,
         });
         let receiver = member.map(|member| self.evaluate(member.object()));
-        let method = member.and_then(|member| member.static_property_name().and_then(|name| name.as_str()));
+        let method = member.and_then(|member| member.static_property_name().and_then(oxc_str::JSStr::as_str));
         let function = match &receiver {
             Some(_) => Value::plain(),
             None => self.evaluate(&call.callee),

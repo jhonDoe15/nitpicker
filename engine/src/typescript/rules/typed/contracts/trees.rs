@@ -3,6 +3,7 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::kind as k;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 /// The class a member is declared in: its handle and name, and the text of the member's name.
@@ -38,7 +39,7 @@ impl Types {
             class_name: table
                 .child(parent, "name")
                 .and_then(|name| table.text(name))
-                .map(|name| name.into_owned()),
+                .map(Cow::into_owned),
             name_text: table.node_text(name).to_string(),
         })
     }

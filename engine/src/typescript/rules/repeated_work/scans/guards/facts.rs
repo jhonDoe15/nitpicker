@@ -2,8 +2,9 @@
 //! statements that leave or throw otherwise.
 use super::statements_before;
 use crate::typescript::rules::repeated_work::plain;
+use crate::typescript::rules::support::nodes::called_name;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::value_checks::{callee_name, is_leaving_call, throwing_names};
+use crate::typescript::rules::value_checks::{is_leaving_call, throwing_names};
 
 const LEAVING: &[&str] = &[
     "BreakStatement",
@@ -129,7 +130,7 @@ fn asserted_facts<'s>(statement: Node<'s>, facts: &mut Vec<Fact<'s>>) {
     };
     let given = call.nodes("arguments");
     let Some(left) = given.first().copied() else { return };
-    match callee_name(call).as_deref() {
+    match called_name(call).as_deref() {
         Some("assert" | "invariant" | "ok") => facts_of(left, true, statement, facts),
         Some("equal" | "strictEqual") => facts.push(Fact {
             left,

@@ -26,7 +26,7 @@ impl<'b> Sought<'_, 'b> {
                 target.is_some_and(|member| {
                     let mut path = self.inputs.path(member.object());
                     let name = member.static_property_name();
-                    if let (Some(path), Some(name)) = (path.as_mut(), name.and_then(|name| name.as_str())) {
+                    if let (Some(path), Some(name)) = (path.as_mut(), name.and_then(oxc_str::JSStr::as_str)) {
                         path.push(Part::Name(name.to_string()));
                         return self.path.starts_with(path);
                     }

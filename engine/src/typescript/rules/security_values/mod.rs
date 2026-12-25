@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value, View};
 pub use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
+use std::borrow::Cow;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const SPREAD_ROUNDS: usize = 8;
@@ -98,9 +99,7 @@ pub fn variable_of(scopes: &Scopes, identifier: Node) -> Option<oxc_semantic::Sy
 /// `findVariable(...)?.defs`: the definitions of the variable a name has where the node is, in ESLint's order: a
 /// function's parameters before its type parameters, the rest as declared.
 pub fn defs<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Def<'s>> {
-    let mut found = variable_of(scopes, identifier)
-        .map(|variable| scopes.defs(variable))
-        .unwrap_or_default();
+    let mut found = variable_of(scopes, identifier).map_or_default(|variable| scopes.defs(variable));
     found.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     found
 }
@@ -122,15 +121,7 @@ pub fn is_text(node: Node, text: &str) -> bool {
 
 /// `callName`: the callee's name, or the name of the member it calls.
 pub fn call_name(call: Node) -> Option<String> {
-    let callee = unwrapped(call.node("callee")?);
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") {
-        member_name(callee)
-    } else {
-        None
-    }
+    last_name(call.node("callee")?)
 }
 
 fn constant_initializer<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> Option<Node<'s>> {
@@ -228,4 +219,17 @@ pub fn property_named<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, name:
         .filter(|entry| entry.is("Property"))
         .rfind(|entry| static_key(*entry).as_deref() == Some(name));
     found.and_then(|entry| entry.node("value"))
+}
+
+/// The name of an identifier, or of the member that the expression reads.
+pub fn last_name(callee: Node) -> Option<String> {
+    let target = unwrapped(callee);
+    if target.is("Identifier") {
+        return target.name().map(Cow::into_owned);
+    }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    }
 }

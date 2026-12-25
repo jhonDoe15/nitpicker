@@ -86,10 +86,12 @@ fn within(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>, dept
     if unwraps(flow, index) {
         return within(program, flow, flow.receiver(index), depth + 1);
     }
-    if takes == 0 && !flow.is(index, INVOKESTATIC) && accessor(program, call) {
-        if let Some(inner) = within(program, flow, flow.receiver(index), depth + 1) {
-            return Some(Key::Getter(Box::new(inner), call.name.to_string()));
-        }
+    if takes == 0
+        && !flow.is(index, INVOKESTATIC)
+        && accessor(program, call)
+        && let Some(inner) = within(program, flow, flow.receiver(index), depth + 1)
+    {
+        return Some(Key::Getter(Box::new(inner), call.name.to_string()));
     }
     Some(Key::Made(index))
 }

@@ -107,7 +107,7 @@ fn boxes(context: &Context, member: Node, node: Node) -> bool {
             .is_some_and(|value| converts(written(member.child_by_field_name("type")), type_of(Some(value)))),
         "binary_expression" | "unary_expression" | "update_expression" => children(node)
             .into_iter()
-            .filter(|part| part.is_named())
+            .filter(Node::is_named)
             .any(|part| boxed(&type_of(Some(part)))),
         _ => false,
     }
@@ -159,7 +159,7 @@ fn declared_in(context: &Context, member: Node, name: &str) -> bool {
             "type_pattern" => children(node)
                 .into_iter()
                 .filter(|part| part.kind() == "identifier")
-                .last(),
+                .next_back(),
             _ => node
                 .child_by_field_name("name")
                 .filter(|named| named.kind() == "identifier"),
@@ -176,8 +176,7 @@ fn component(context: &Context, member: Node, name: &str) -> bool {
         .filter(|holder| holder.kind() == "record_declaration");
     let listed = record
         .and_then(|record| record.child_by_field_name("parameters"))
-        .map(children)
-        .unwrap_or_default();
+        .map_or_default(children);
     listed.into_iter().any(|part| {
         part.child_by_field_name("name")
             .is_some_and(|named| context.text(named) == name)

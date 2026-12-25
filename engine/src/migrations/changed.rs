@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use super::layout::{Migration, Runner};
 use super::sql;
 
@@ -58,10 +60,15 @@ pub struct Changed {
 }
 
 pub fn changed(base: &[Version], head: &[Version]) -> Vec<Changed> {
-    let at_head = |path: &str| head.iter().find(|version| version.migration.path == path);
+    let mut at_head: HashMap<&str, &Version> = HashMap::new();
+    for version in head {
+        at_head.entry(&version.migration.path).or_insert(version);
+    }
+    let at_base: HashSet<&str> = base.iter().map(|old| old.migration.path.as_str()).collect();
+    let sets_left: HashSet<_> = head.iter().map(|version| &version.migration.set).collect();
     let added: Vec<(&Version, String)> = head
         .iter()
-        .filter(|version| !base.iter().any(|old| old.migration.path == version.migration.path))
+        .filter(|version| !at_base.contains(version.migration.path.as_str()))
         .map(|version| (version, key(version)))
         .collect();
     base.iter()
@@ -69,7 +76,7 @@ pub fn changed(base: &[Version], head: &[Version]) -> Vec<Changed> {
         .filter_map(|old| {
             let path = &old.migration.path;
             let before = key(old);
-            if let Some(new) = at_head(path) {
+            if let Some(new) = at_head.get(path.as_str()) {
                 let edited = old.migration.runner != Runner::FlywayCode && before != key(new);
                 return edited.then(|| Changed {
                     deleted: false,
@@ -89,7 +96,7 @@ pub fn changed(base: &[Version], head: &[Version]) -> Vec<Changed> {
             if moved.iter().any(|new| keeps_its_record(&old.migration, new)) {
                 return None;
             }
-            let removed_set = !head.iter().any(|version| version.migration.set == old.migration.set);
+            let removed_set = !sets_left.contains(&old.migration.set);
             let unrecorded = old.migration.runner == Runner::Numbered;
             if moved.is_empty() && (removed_set || unrecorded) {
                 return None;

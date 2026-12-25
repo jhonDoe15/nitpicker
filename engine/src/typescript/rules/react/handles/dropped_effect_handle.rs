@@ -6,6 +6,7 @@ use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::react::is_effect_callback;
 use crate::typescript::rules::subscriptions::release_handle::is_release_handle;
 use crate::typescript::rules::subscriptions::{bounded_receiver, subscribing_name};
+use std::borrow::Cow;
 
 const RULE: &str = "react-no-dropped-effect-handle";
 const DROPPED: &str = "The handle returned by {{name}}(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => {{name}}(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.";
@@ -46,8 +47,7 @@ pub fn check(context: &mut Context) {
             let handle = dropped
                 .kept
                 .and_then(|kept| kept.name())
-                .map(|name| name.into_owned())
-                .unwrap_or_default();
+                .map_or_default(Cow::into_owned);
             let template = if dropped.kept.is_none() { DROPPED } else { UNUSED };
             let message = interpolate(template, &[("name", callee), ("handle", &handle)]);
             found.push((dropped.call.start(), dropped.call.end(), message));

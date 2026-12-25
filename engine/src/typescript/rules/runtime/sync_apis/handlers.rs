@@ -5,6 +5,7 @@ use crate::typescript::rules::runtime::function_values::function_of;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 fn chain_step(node: Node) -> Option<Node> {
@@ -32,8 +33,7 @@ fn chain_root(node: Node) -> Option<Node> {
 fn root_name(node: Node) -> String {
     chain_root(node)
         .and_then(|root| root.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn declared_type(identifier: Node) -> Option<Node> {
@@ -65,8 +65,7 @@ fn is_framework_instance(scopes: &Scopes, receiver: Node, names: &HashSet<String
         && names.contains(
             &declared_type(definition.name)
                 .and_then(|root| root.name())
-                .map(|name| name.into_owned())
-                .unwrap_or_default(),
+                .map_or_default(Cow::into_owned),
         )
 }
 
@@ -113,7 +112,7 @@ pub fn framework_names(program: Node, bindings: &Bindings) -> HashSet<String> {
                 statement
                     .nodes("specifiers")
                     .into_iter()
-                    .filter_map(|specifier| specifier.node("local")?.name().map(|name| name.into_owned())),
+                    .filter_map(|specifier| specifier.node("local")?.name().map(Cow::into_owned)),
             );
         }
     }
@@ -129,7 +128,7 @@ fn decorator_name(decorator: Node) -> Option<String> {
     };
     callee
         .is("Identifier")
-        .then(|| callee.name().map(|name| name.into_owned()))
+        .then(|| callee.name().map(Cow::into_owned))
         .flatten()
 }
 

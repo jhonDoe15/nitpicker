@@ -28,9 +28,9 @@ pub fn is_plain_reference(node: Node) -> bool {
     let mut current = node;
     while current.is("MemberExpression") {
         if current.flag("computed")
-            && !current
+            && current
                 .node("property")
-                .is_some_and(|property| literal_value(property).is_some())
+                .is_none_or(|property| literal_value(property).is_none())
         {
             return false;
         }

@@ -1,13 +1,6 @@
 //! The naming helpers of `RulesOfHooks.ts`: what counts as a hook, a component, and the name of a function.
+use crate::typescript::rules::support::nodes::is_hook_or_use;
 use crate::typescript::rules::support::view::Node;
-
-pub fn is_hook_name(name: &str) -> bool {
-    name == "use"
-        || name
-            .strip_prefix("use")
-            .and_then(|rest| rest.chars().next())
-            .is_some_and(|first| first.is_ascii_uppercase() || first.is_ascii_digit())
-}
 
 fn starts_upper(name: &str) -> bool {
     name.chars().next().is_some_and(|first| first.is_ascii_uppercase())
@@ -16,7 +9,7 @@ fn starts_upper(name: &str) -> bool {
 /// `isHook`: a hook name, or a hook read off a PascalCase namespace.
 pub fn is_hook(node: Node) -> bool {
     if node.is("Identifier") {
-        return node.name().is_some_and(|name| is_hook_name(&name));
+        return node.name().is_some_and(|name| is_hook_or_use(&name));
     }
     if !node.is("MemberExpression") || node.flag("computed") || !node.node("property").is_some_and(is_hook) {
         return false;

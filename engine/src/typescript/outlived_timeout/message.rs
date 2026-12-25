@@ -29,9 +29,10 @@ fn twice(called: &str, subject: &str, has_fresh_key: bool) -> String {
     } else {
         format!("`{called}`")
     };
-    let advice = match has_fresh_key {
-        true => "The idempotency key is new for each try, so it protects nothing: make it once, before the first try.",
-        false => "Give each try the same idempotency key, or look for the result of the first try before the next one.",
+    let advice = if has_fresh_key {
+        "The idempotency key is new for each try, so it protects nothing: make it once, before the first try."
+    } else {
+        "Give each try the same idempotency key, or look for the result of the first try before the next one."
     };
     format!(
         "is not stopped by the timeout, and the code then does the same again while the first try may still succeed. \
@@ -50,14 +51,11 @@ pub fn of(found: &Found, subject: &str) -> (&'static str, String) {
         }
         Harm::DoneTwice { has_fresh_key } => twice(&found.names, subject, has_fresh_key),
         Harm::PoolConnectionLost { is_mysql } => {
-            let advice = match is_mysql {
-                true => {
-                    "Release the late connection when it arrives, with `.then((connection) => connection.release())`."
-                }
-                false => {
-                    "Set `connectionTimeoutMillis` of the pool below this time, or release the late connection when it \
-                     arrives."
-                }
+            let advice = if is_mysql {
+                "Release the late connection when it arrives, with `.then((connection) => connection.release())`."
+            } else {
+                "Set `connectionTimeoutMillis` of the pool below this time, or release the late connection when it \
+                 arrives."
             };
             format!(
                 "still takes a connection after the timeout, and nobody gives it back: each timeout leaves the pool \

@@ -128,7 +128,7 @@ fn added<'b>(sources: &Sources<'b>, assignment: &'b AssignmentExpression<'b>, pl
     }
 }
 
-pub fn all<'b>(sources: &Sources<'b>) -> Vec<Add> {
+pub fn all(sources: &Sources<'_>) -> Vec<Add> {
     let found = sources.nodes.semantic.nodes().iter().filter_map(|node| {
         let AstKind::AssignmentExpression(assignment) = node.kind() else {
             return None;

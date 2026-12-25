@@ -5,6 +5,7 @@ use crate::typescript::rules::repeated_work::calls::is_fs_call;
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const LISTINGS: &[&str] = &["readdir", "readdirSync"];
 const ENTRY_METHODS: &[&str] = &["filter", "flatMap", "forEach", "map", "some", "every", "find"];
@@ -12,7 +13,7 @@ const ENTRY_METHODS: &[&str] = &["filter", "flatMap", "forEach", "map", "some", 
 /// `calledName`: the name of a callee or of the member it calls.
 pub fn called_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     }

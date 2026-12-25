@@ -41,7 +41,7 @@ fn constructor_parameters(context: &Context, creation: Node) -> Option<Vec<Strin
             .method
             .parameters
             .iter()
-            .map(|kind| kind.name())
+            .map(super::super::types::model::Type::name)
             .collect(),
     )
 }
@@ -116,7 +116,7 @@ pub fn address_selection(context: &Context, node: Node) {
                 call.method
                     .parameters
                     .iter()
-                    .map(|kind| kind.name())
+                    .map(super::super::types::model::Type::name)
                     .ne(["java.lang.String".to_string()])
             }) {
                 return;
@@ -138,7 +138,7 @@ pub fn scanner_use_delimiter(context: &Context, node: Node) {
         call.method
             .parameters
             .iter()
-            .map(|kind| kind.name())
+            .map(super::super::types::model::Type::name)
             .ne(["java.lang.String".to_string()])
     }) {
         return;
@@ -247,13 +247,12 @@ fn check_month(context: &Context, argument: Node, errors: &mut Vec<String>) {
     if matches!(
         argument.kind(),
         "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal"
-    ) {
-        if let Some(value) = int_value(context, argument).filter(|value| (0..12).contains(value)) {
-            errors.push(format!(
-                "Use Calendar.{} instead of {value} to represent the month.",
-                MONTHS[value as usize]
-            ));
-        }
+    ) && let Some(value) = int_value(context, argument).filter(|value| (0..12).contains(value))
+    {
+        errors.push(format!(
+            "Use Calendar.{} instead of {value} to represent the month.",
+            MONTHS[value as usize]
+        ));
     }
 }
 

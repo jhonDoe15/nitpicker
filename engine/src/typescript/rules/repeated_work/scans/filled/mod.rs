@@ -93,10 +93,8 @@ pub fn uneven_side<'s>(
     indexed: &[Node<'s>],
     at: Node<'s>,
 ) -> Option<Node<'s>> {
-    let ways = [[first, second], [second, first]].into_iter();
-    let known = ways
-        .filter_map(|pair| filled_from(scopes, text, pair, at).map(|kept| (pair, kept)))
-        .next();
+    let mut ways = [[first, second], [second, first]].into_iter();
+    let known = ways.find_map(|pair| filled_from(scopes, text, pair, at).map(|kept| (pair, kept)));
     match known {
         Some((_, true)) => None,
         Some((pair, false)) => (!lengths_match(scopes, text, pair, &["===", ">="], at)).then_some(pair[0]),

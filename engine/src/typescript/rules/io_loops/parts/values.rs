@@ -2,7 +2,7 @@
 use super::has_array_type;
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, never};
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, wrapped};
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, called_by, wrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -45,12 +45,6 @@ fn is_wrapped(node: Node, parent: Node) -> bool {
     wrapped(parent, TYPE_WRAPPERS) == Some(node)
 }
 
-fn called_member(member: Node) -> Option<Node> {
-    member
-        .parent()
-        .filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(member))
-}
-
 fn is_object_of(node: Node, parent: Node) -> bool {
     parent.is("MemberExpression") && parent.node("object") == Some(node)
 }
@@ -83,7 +77,7 @@ impl<'v> Values<'_, '_, 'v> {
         if !is_object_of(node, parent) {
             return Some(None);
         }
-        if let Some(called) = called_member(parent) {
+        if let Some(called) = called_by(parent) {
             return Some(Some(called).filter(|_| !ONE_ITEM_METHODS.contains(&callee_name(Some(parent)).as_str())));
         }
         let listed = self.is_list_property(parent)?;
@@ -113,7 +107,7 @@ impl<'v> Values<'_, '_, 'v> {
             "ConditionalExpression" => parent.node("test") != Some(node),
             "MemberExpression" if is_object_of(node, parent) => {
                 let listed = LIST_METHODS.contains(&callee_name(Some(parent)).as_str());
-                if let Some(called) = called_member(parent).filter(|_| listed) {
+                if let Some(called) = called_by(parent).filter(|_| listed) {
                     return Some(Some(called));
                 }
                 self.is_list_property(parent)?

@@ -118,7 +118,7 @@ impl Language for Java {
         match pmd::rules::XPathRules::from_env(&options.request) {
             Some(rules_from_file) => rules.push(Box::new(rules_from_file)),
             None if crate::custom::java::active(options.request.custom_java.as_deref()) => {
-                rules.push(Box::new(pmd::rules::XPathRules::none(&options.request)))
+                rules.push(Box::new(pmd::rules::XPathRules::none(&options.request)));
             }
             None => {}
         }

@@ -57,7 +57,7 @@ fn written_at(node: Node) -> Option<(usize, (u8, usize, usize))> {
                         children(up)
                             .iter()
                             .find(|member| member.kind() == "constructor_declaration")
-                            .map_or(0, |first| first.start_byte()),
+                            .map_or(0, Node::start_byte),
                         node.start_byte(),
                     ),
                 };
@@ -488,8 +488,8 @@ pub fn returns(context: &Context, effects: &Effects) {
     let all: Vec<Dropped> = all
         .into_iter()
         .filter(|dropped| {
-            !written_at(dropped.node)
-                .is_some_and(|(class, order)| crashes.get(&class).is_some_and(|crash| order > *crash))
+            written_at(dropped.node)
+                .is_none_or(|(class, order)| crashes.get(&class).is_none_or(|crash| order <= *crash))
         })
         .collect();
     checked::checked(context, &all, &mut waiting);
@@ -521,18 +521,17 @@ pub fn returns(context: &Context, effects: &Effects) {
         };
         let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node)
             .first()
-            .map(|own| names::binary(context, own))
-            .unwrap_or_default();
-        let named_class = known
-            .and_then(|known| known.named)
-            .map(str::to_string)
-            .unwrap_or_else(|| {
+            .map_or_default(|own| names::binary(context, own));
+        let named_class = known.and_then(|known| known.named).map_or_else(
+            || {
                 if known.is_some() {
                     lookup.clone()
                 } else {
                     call.declaring.clone()
                 }
-            });
+            },
+            str::to_string,
+        );
         let (full, shown) = named(context, call, &named_class, &caller, dropped.node);
         let covered = covered(context, dropped.node);
         let through_interface = from_source
@@ -594,13 +593,13 @@ pub fn returns(context: &Context, effects: &Effects) {
             match known {
                 Some(known) if known.ignored => match known.named {
                     Some(named) if named != lookup => {
-                        waiting.push((settle::Wait::Referenced(named.to_string()), finding))
+                        waiting.push((settle::Wait::Referenced(named.to_string()), finding));
                     }
                     _ => context.push(finding),
                 },
                 Some(_) => {}
                 None if context.resolver.index.from_source(&call.declaring) => {
-                    waiting.push((settle::Wait::Run(effects::key_of(call)), finding))
+                    waiting.push((settle::Wait::Run(effects::key_of(call)), finding));
                 }
                 None => {}
             }

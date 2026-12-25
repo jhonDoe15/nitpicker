@@ -157,7 +157,7 @@ pub fn is_one(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) 
         Some((NEW, Operand::Type(kind))) => program.index.is_subtype(kind, ANY),
         _ => false,
     };
-    let caught = identity.terminals.is_empty() && identity.parameters.is_empty();
+    let caught = identity.is_unknown();
     caught || identity.terminals.items().iter().any(made) || declared(program, flow, value).is_some()
 }
 

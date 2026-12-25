@@ -3,6 +3,7 @@
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const NUMBER_OPERATORS: [&str; 4] = ["*", "+", "-", "/"];
@@ -14,7 +15,7 @@ struct Entry<'s> {
 }
 
 fn operator(node: Node) -> Option<String> {
-    node.text("operator").map(|operator| operator.into_owned())
+    node.text("operator").map(Cow::into_owned)
 }
 
 fn operand_nodes(node: Option<Node>) -> Vec<Option<Node>> {

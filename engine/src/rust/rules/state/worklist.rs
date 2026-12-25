@@ -72,7 +72,7 @@ fn replacing_store<'f>(view: &View<'f>, scope: u32, work: &Worklist) -> Option<(
                 let left = view
                     .field(node, "left")
                     .filter(|left| view.kind(*left) == "index_expression");
-                let index = left.map(|left| view.children(left)).unwrap_or_default();
+                let index = left.map_or_default(|left| view.children(left));
                 (index.first().copied(), index.get(1).copied(), view.field(node, "right"))
             }
             _ => (None, None, None),

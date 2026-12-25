@@ -56,8 +56,7 @@ fn callable_members(types: &mut Types, kind: &Type) -> Vec<Member> {
         }
         let signatures = types
             .type_of_symbol(&property)
-            .map(|kind| types.call_signatures(&kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| types.call_signatures(&kind));
         if !signatures.is_empty() {
             members.push(Member {
                 name: property.name.clone(),
@@ -107,8 +106,7 @@ fn function_leaks(types: &mut Types, signatures: &[Signature], label: &str) -> V
         if is_factory(types, signature) {
             let members = types
                 .return_type(signature)
-                .map(|returns| callable_members(types, &returns))
-                .unwrap_or_default();
+                .map_or_default(|returns| callable_members(types, &returns));
             leaks.extend(member_leaks(
                 types,
                 &members,
@@ -135,12 +133,10 @@ fn class_leaks(types: &mut Types, symbol: &Symbol, label: &str) -> Vec<Leak> {
         .is_some_and(|declaration| is_nest_controller(types, &declaration));
     let instance = types
         .declared_type_of(symbol)
-        .map(|kind| callable_members(types, &kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| callable_members(types, &kind));
     let statics = types
         .type_of_symbol(symbol)
-        .map(|kind| callable_members(types, &kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| callable_members(types, &kind));
     let mut leaks = member_leaks(types, &instance, &Scope { label, allow_transport });
     for Member { name, signatures } in &statics {
         leaks.extend(function_leaks(types, signatures, &format!("{label}.{name}")));
@@ -200,8 +196,7 @@ fn symbol_leaks(types: &mut Types, symbol: &Symbol, label: &str) -> Vec<Leak> {
     }
     types
         .declared_type_of(symbol)
-        .map(|kind| type_leaks(types, &kind, label))
-        .unwrap_or_default()
+        .map_or_default(|kind| type_leaks(types, &kind, label))
 }
 
 fn is_namespace(symbol: &Symbol) -> bool {

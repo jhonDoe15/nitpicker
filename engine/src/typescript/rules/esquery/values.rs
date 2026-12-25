@@ -2,6 +2,7 @@
 //! nodes, with arrays, strings and the values a `Literal` holds as objects in JavaScript.
 use crate::typescript::rules::support::static_value::{Js, less_than, string_of, type_of};
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 #[derive(Clone)]
 pub enum Got<'v> {
@@ -49,18 +50,18 @@ pub fn typed(view: &View, value: Value) -> Option<Node<'_>> {
     }
 }
 
-pub fn of_value<'v>(view: &'v View, value: Value) -> Got<'v> {
+pub fn of_value(view: &View, value: Value) -> Got<'_> {
     match value {
         Value::Null => Got::Null,
         Value::Bool(flag) => Got::Bool(flag),
         Value::Number(number) => Got::Num(number),
-        Value::Text(..) => Got::Str(view.text(value).map(|text| text.into_owned()).unwrap_or_default()),
+        Value::Text(..) => Got::Str(view.text(value).map_or_default(Cow::into_owned)),
         Value::Node(index) => Got::Node(seen(view.at(index))),
         Value::List(..) => Got::List(view, view.items(value)),
     }
 }
 
-fn literal_object<'v>(node: Node<'v>) -> Option<Got<'v>> {
+fn literal_object(node: Node<'_>) -> Option<Got<'_>> {
     if !node.is("Literal") || node.get("value") != Value::Null {
         return None;
     }
@@ -119,8 +120,8 @@ fn field<'v>(node: Node<'v>, key: &str) -> Got<'v> {
 
 /// oxlint's tree has no cooked text for a template part with an escape that is not valid, and the text of every
 /// other part, where the view keeps typescript-estree's reading.
-fn template_text<'v>(value: Node<'v>) -> Got<'v> {
-    let raw = value.text("raw").map(|text| text.into_owned()).unwrap_or_default();
+fn template_text(value: Node<'_>) -> Got<'_> {
+    let raw = value.text("raw").map_or_default(Cow::into_owned);
     if !valid_escapes(&raw) {
         return Got::Null;
     }

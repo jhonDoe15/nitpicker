@@ -1,6 +1,7 @@
 use super::sites::Site;
-use super::values::{self, listed};
+use super::values::{self};
 use crate::context::calls::{Catch, Constant, Use};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::fields::Fields;
 use crate::java::types::model::Type;
@@ -53,7 +54,7 @@ fn written(child: Node) -> bool {
 }
 
 fn passed(site: &Site, list: Node, child: Node) -> Use {
-    let all = listed(list);
+    let all = code_children(list);
     let position = all.iter().position(|argument| argument.id() == child.id()).unwrap_or(0);
     let call = parent(list);
     let into = call.and_then(|call| call.field("name").or_else(|| call.field("type")));
@@ -87,13 +88,13 @@ impl Walk {
             "parenthesized_expression" => {
                 let tested = parent(above).is_some_and(|it| LOOPS.contains(&it.kind()) && is(it, "condition", above));
                 if tested {
-                    self.check(None)
+                    self.check(None);
                 } else {
-                    self.value(site, above)
+                    self.value(site, above);
                 }
             }
             "expression_statement" if parent(above).is_some_and(|it| it.kind() == "switch_rule") => {
-                self.switched(site, above)
+                self.switched(site, above);
             }
             "expression_statement" => {}
             "yield_statement" => self.switched(site, above),
@@ -108,7 +109,7 @@ impl Walk {
                 let name = above
                     .field("name")
                     .map_or_else(String::new, |it| text(site, it).to_string());
-                let arguments = above.field("arguments").map(listed).unwrap_or_default();
+                let arguments = above.field("arguments").map_or_default(code_children);
                 let constants = arguments.into_iter().map(|it| values::constant(site, it)).collect();
                 self.uses.push(Use::Method { name, constants });
             }
@@ -231,7 +232,7 @@ fn handler(site: &Site, clause: Node, only: bool) -> Catch {
         only,
         ..Catch::default()
     };
-    let statements = clause.field("body").map(named_children).unwrap_or_default();
+    let statements = clause.field("body").map_or_default(named_children);
     for statement in statements.into_iter().filter(|it| !it.kind().ends_with("comment")) {
         match statement.kind() {
             "return_statement" if caught.substitute.is_none() => {
@@ -249,7 +250,7 @@ fn handler(site: &Site, clause: Node, only: bool) -> Catch {
 fn leaves(finally: Node) -> bool {
     let mut found = false;
     walk(finally, |node| {
-        found |= matches!(node.kind(), "return_statement" | "throw_statement")
+        found |= matches!(node.kind(), "return_statement" | "throw_statement");
     });
     found
 }

@@ -109,10 +109,10 @@ fn is_stable_init(scopes: &Scopes, symbol: SymbolId, init: Node, uses: &[Node]) 
         return false;
     }
     let callee = init.node("callee");
-    if let Some(callee) = callee.filter(|callee| callee.is("Identifier")) {
-        if callee.name().is_some_and(|hook| STABLE_HOOKS.contains(&hook.as_ref())) {
-            return true;
-        }
+    if let Some(callee) = callee.filter(|callee| callee.is("Identifier"))
+        && callee.name().is_some_and(|hook| STABLE_HOOKS.contains(&hook.as_ref()))
+    {
+        return true;
     }
     scopes
         .defs(symbol)

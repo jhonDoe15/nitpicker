@@ -191,12 +191,11 @@ fn set_nested(target: &mut Vec<(String, Js)>, key: &str, value: Js) -> Option<()
         set_field(target, key, value);
         return Some(());
     };
-    let index = match target.iter().position(|(name, _)| name == head) {
-        Some(index) => index,
-        None => {
-            target.push((head.to_string(), Js::Undefined));
-            target.len() - 1
-        }
+    let index = if let Some(index) = target.iter().position(|(name, _)| name == head) {
+        index
+    } else {
+        target.push((head.to_string(), Js::Undefined));
+        target.len() - 1
     };
     if !matches!(target[index].1, Js::Object(_) | Js::List(_)) {
         target[index].1 = Js::Object(Vec::new());

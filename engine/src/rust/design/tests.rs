@@ -36,7 +36,7 @@ fn decided(name: &str, sources: &[(&str, &str)]) -> Vec<String> {
                         .as_array()
                         .expect("groups")
                         .iter()
-                        .map(|group| group.to_string())
+                        .map(ToString::to_string)
                         .collect();
                     let selects = if decision["selects"] == true { " selects" } else { "" };
                     format!(

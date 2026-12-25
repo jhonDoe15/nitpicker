@@ -25,7 +25,7 @@ fn receiver<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
                     .child_by_field_name("name")
                     .is_some_and(|name| context.text(name) == "getBytes") =>
             {
-                value = holder
+                value = holder;
             }
             "argument_list" => return parent(holder).filter(|call| call.kind() == "method_invocation"),
             _ => return None,
@@ -38,7 +38,7 @@ fn console(context: &Context, object: Node) -> bool {
     let streams = |node: Node| {
         let mut found = false;
         walk(node, |part| {
-            found |= part.kind() == "field_access" && matches!(context.text(part), "System.out" | "System.err")
+            found |= part.kind() == "field_access" && matches!(context.text(part), "System.out" | "System.err");
         });
         found
     };

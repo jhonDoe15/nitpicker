@@ -62,7 +62,7 @@ impl Project<'_> {
     }
 
     fn caller(&self, site: &Site) -> Option<String> {
-        let calls = site.within.keys.iter().flat_map(|key| self.calls.get(key)).flatten();
+        let calls = site.within.keys.iter().filter_map(|key| self.calls.get(key)).flatten();
         let mut reasons = calls
             .filter(|call| site.fate == Fate::Used || call.used)
             .filter_map(|call| {
@@ -85,7 +85,7 @@ impl Project<'_> {
         }
         let name = site.within.name.as_str();
         let seen = self.methods.get(name).filter(|_| !self.shared_names.contains(name));
-        let seen = seen.map(Vec::as_slice).unwrap_or_default();
+        let seen = seen.map_or_default(Vec::as_slice);
         let repeating = seen.iter().find_map(|call| {
             let handler = || {
                 self.handles(&call.from)

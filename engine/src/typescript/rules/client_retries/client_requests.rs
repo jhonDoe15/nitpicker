@@ -5,6 +5,7 @@ use super::built_clients::{ClientKind, leaves_out, retrying_client};
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
+use std::borrow::Cow;
 
 const MODEL_REQUESTS: [&str; 3] = ["create", "parse", "generate"];
 const PLAIN_COMMANDS: [&str; 5] = [
@@ -42,13 +43,10 @@ fn command_name<'v>(file: &File<'_, '_, 'v>, argument: Node<'v>) -> Option<Strin
     let callee = built
         .node("callee")
         .filter(|callee| built.is("NewExpression") && callee.is("Identifier"))?;
-    callee
-        .name()
-        .map(|name| name.into_owned())
-        .filter(|name| is_command(name))
+    callee.name().map(Cow::into_owned).filter(|name| is_command(name))
 }
 
-fn namespace_root<'v>(member: Node<'v>) -> Option<Node<'v>> {
+fn namespace_root(member: Node<'_>) -> Option<Node<'_>> {
     let mut node = unwrapped(member.node("object")?);
     while node.is("MemberExpression") {
         let object = unwrapped(node.node("object")?);

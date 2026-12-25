@@ -15,7 +15,7 @@ const TYPES: &[&str] = &[
 /// What a `return` returns from.
 const OWN_RETURNS: &[&str] = &["MethodDeclaration", "LambdaExpression"];
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// The `initMethod` names of the file's `@Bean` methods, each with the nested chains of the classes the bean may
     /// be (`Outer.Inner`, or a top-level `Name`), so that two nested classes with one simple name stay apart.
     pub(super) fn init_methods(&self) -> BTreeSet<(String, String)> {
@@ -62,10 +62,10 @@ impl<'a, 't> Machine<'a, 't> {
         let mut parts = Vec::new();
         let mut at = node;
         while at != ROOT {
-            if TYPES.contains(&self.name(at)) {
-                if let Some(name) = self.text_of(at, "SimpleName") {
-                    parts.push(name.to_string());
-                }
+            if TYPES.contains(&self.name(at))
+                && let Some(name) = self.text_of(at, "SimpleName")
+            {
+                parts.push(name.to_string());
             }
             at = self.parent(at);
         }

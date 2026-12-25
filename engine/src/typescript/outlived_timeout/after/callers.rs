@@ -80,9 +80,7 @@ impl<'w> Follow<'_, 'w> {
             Callee::Own(lender) => {
                 let index = call.arguments().iter().position(|argument| *argument == function);
                 let given = index.and_then(|index| lender.parameters().get(index).copied());
-                let inner = given
-                    .map(|given| self.world.calls_of(lender, given))
-                    .unwrap_or_default();
+                let inner = given.map_or_default(|given| self.world.calls_of(lender, given));
                 self.back.push((lender, call));
                 for inner in inner.into_iter().take(3) {
                     self.after.lent.push(Lent {

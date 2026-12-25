@@ -198,9 +198,7 @@ impl FalsySites {
         let signatures: Result<Vec<Option<Signature>>, String> =
             types.session.ask_many("getResolvedSignature", questions);
         for (call, signature) in calls.iter().zip(types.answered(signatures)) {
-            let parameters = signature
-                .map(|signature| types.parameters_of(&signature))
-                .unwrap_or_default();
+            let parameters = signature.map_or_default(|signature| types.parameters_of(&signature));
             for index in &call.falsy {
                 self.record(parameters.get(*index));
             }

@@ -97,13 +97,13 @@ impl Pass<'_, '_, '_, '_> {
         });
         if let Some(finally) = finally {
             let ret = self.spans[final_state].ret;
-            if self.spans[final_state].targets.contains(&ret) {
-                if let Some(abrupt) = self.spans[before].my_finally {
-                    let abrupt_finally = self.absorb(abrupt, Some(before));
-                    self.visit(finally, abrupt_finally);
-                    self.spans[before].my_finally = None;
-                    self.abrupt_by_throw(abrupt_finally, false);
-                }
+            if self.spans[final_state].targets.contains(&ret)
+                && let Some(abrupt) = self.spans[before].my_finally
+            {
+                let abrupt_finally = self.absorb(abrupt, Some(before));
+                self.visit(finally, abrupt_finally);
+                self.spans[before].my_finally = None;
+                self.abrupt_by_throw(abrupt_finally, false);
             }
             final_state = self.visit(finally, final_state);
             for target in self.spans[final_state].targets.clone() {

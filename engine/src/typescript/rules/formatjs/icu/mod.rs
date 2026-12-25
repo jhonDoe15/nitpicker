@@ -191,18 +191,15 @@ impl Parser {
 
     /// Moves onto the next `wanted`, or to the end when there is none.
     fn bump_until(&mut self, wanted: char) -> bool {
-        match self.characters[self.at..]
+        if let Some(offset) = self.characters[self.at..]
             .iter()
             .position(|character| *character == wanted)
         {
-            Some(offset) => {
-                self.at += offset;
-                true
-            }
-            None => {
-                self.at = self.characters.len();
-                false
-            }
+            self.at += offset;
+            true
+        } else {
+            self.at = self.characters.len();
+            false
         }
     }
 

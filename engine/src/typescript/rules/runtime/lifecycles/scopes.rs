@@ -1,5 +1,6 @@
 //! Ported from `shared/scopes.mts`: the function, class and method around a node, loops, calls and React components.
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::fills;
 pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 
@@ -34,9 +35,8 @@ pub fn nearest_class(node: Node) -> Option<Node> {
 }
 
 fn is_method_function(function: Node) -> bool {
-    function.parent().is_some_and(|parent| {
-        parent.is("MethodDefinition") || (parent.is("PropertyDefinition") && parent.node("value") == Some(function))
-    })
+    let method = function.parent().is_some_and(|parent| parent.is("MethodDefinition"));
+    method || fills(function, "PropertyDefinition", "value")
 }
 
 pub fn is_constructor_function(function: Node) -> bool {

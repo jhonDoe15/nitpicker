@@ -99,7 +99,7 @@ pub fn way(cfg: &Cfg, dead: usize) -> Way {
 /// The priority SpotBugs gives, if it reports it at all at medium priority.
 fn priority(kind: Kind, way: &Way) -> Option<u8> {
     match (kind, way) {
-        (Kind::Dereferenced, Way::Own) | (Kind::Proved, Way::Own) => Some(1),
+        (Kind::Dereferenced | Kind::Proved, Way::Own) => Some(1),
         (Kind::Dereferenced, _) | (Kind::Proved, Way::Empty) => Some(2),
         (Kind::Created, Way::Own) => Some(2),
         _ => None,

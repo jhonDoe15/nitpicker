@@ -97,8 +97,7 @@ impl Resolver<'_> {
         let list = children(parameter)
             .into_iter()
             .find(|child| child.kind() == "type_bound");
-        list.map(named_children)
-            .unwrap_or_default()
+        list.map_or_default(named_children)
             .into_iter()
             .all(|part| match self.generic_type_node(part) {
                 Some(Type::Variable(next)) => self.bounds_of(parameter, &next, depth + 1, found),
@@ -126,8 +125,7 @@ impl Resolver<'_> {
         let list = children(type_parameter(self.file, usage, variable)?)
             .into_iter()
             .find(|child| child.kind() == "type_bound");
-        list.map(named_children)
-            .unwrap_or_default()
+        list.map_or_default(named_children)
             .into_iter()
             .map(|part| self.generic_type_node(part))
             .collect()

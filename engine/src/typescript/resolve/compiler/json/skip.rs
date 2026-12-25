@@ -25,7 +25,7 @@ impl Parser {
 
     pub(super) fn continues(&self) -> bool {
         match self.token() {
-            Token::Minus | Token::Open('[') | Token::Open('(') => true,
+            Token::Minus | Token::Open('[' | '(') => true,
             Token::Other(other) => CONTINUES.iter().any(|start| other.starts_with(start)),
             Token::Name(name) => matches!(name.as_str(), "in" | "instanceof" | "as" | "satisfies"),
             _ => false,
@@ -77,7 +77,7 @@ impl Parser {
         let mut questions = 0usize;
         loop {
             match self.token().clone() {
-                Token::Open('(') | Token::Open('[') => self.group(),
+                Token::Open('(' | '[') => self.group(),
                 Token::Other(other) if other == "." || other == "?." => {
                     self.next();
                     self.next();

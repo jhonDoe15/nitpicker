@@ -1,11 +1,13 @@
 //! `no-tri-state-boolean`: a parameter, member or return value typed as a boolean that may also be `undefined` or
 //! `null`, or an optional boolean outside a props type. With the `jsdoc` option, the same types in JSDoc tags.
-use super::{bare_type, identifier_start};
+use super::identifier_start;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::comments::jsdoc::{self, Tag};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-tri-state-boolean";
@@ -69,7 +71,7 @@ fn is_tri_state_union(node: Node) -> bool {
     if !node.is("TSUnionType") {
         return false;
     }
-    let types: Vec<Node> = node.nodes("types").into_iter().map(bare_type).collect();
+    let types: Vec<Node> = node.nodes("types").into_iter().map(unparenthesized_type).collect();
     let present: Vec<Node> = types.iter().copied().filter(|member| !is_absent(*member)).collect();
     present.len() < types.len() && is_boolean_members(&present)
 }
@@ -79,10 +81,9 @@ fn resolved_type(node: Node) -> Node {
         node.is("TSTypeReference") && node.node("typeName").and_then(|name| name.name()).as_deref() == Some("Promise");
     let arguments = node
         .node("typeArguments")
-        .map(|arguments| arguments.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|arguments| arguments.nodes("params"));
     if is_promise && arguments.len() == 1 {
-        bare_type(arguments[0])
+        unparenthesized_type(arguments[0])
     } else {
         node
     }
@@ -91,13 +92,13 @@ fn resolved_type(node: Node) -> Node {
 fn is_tri_state(annotation: Option<Node>) -> bool {
     annotation
         .and_then(|annotation| annotation.node("typeAnnotation"))
-        .is_some_and(|kind| is_tri_state_union(resolved_type(bare_type(kind))))
+        .is_some_and(|kind| is_tri_state_union(resolved_type(unparenthesized_type(kind))))
 }
 
 fn annotated_type(node: Node) -> Option<Node> {
     node.node("typeAnnotation")
         .and_then(|annotation| annotation.node("typeAnnotation"))
-        .map(bare_type)
+        .map(unparenthesized_type)
 }
 
 fn is_props_type(node: Node) -> bool {
@@ -169,7 +170,7 @@ fn member_reports(node: Node, found: &mut Vec<(u32, u32, String)>) {
         let name = node
             .node("key")
             .and_then(|key| key.name())
-            .map_or_else(|| "this member".to_string(), |name| name.into_owned());
+            .map_or_else(|| "this member".to_string(), Cow::into_owned);
         found.push((node.start(), node.end(), message(&format!("`{name}`"))));
     }
 }
