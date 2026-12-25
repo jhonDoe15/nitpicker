@@ -3,27 +3,30 @@ import { ts } from '../../../../../../typed/typescript-views.mts';
 import { boundNames, isMadeHere, isOuter, usesOf } from '../local-names.mts';
 
 type Node = TypeScript.Node;
+type Kinds = ReadonlySet<TypeScript.SyntaxKind>;
 export type Next = {
   readonly values: readonly Node[];
   readonly holders: readonly Node[];
   readonly guesses: readonly Node[];
 };
-export type Step = Next | 'kept' | 'unknown';
+export const UNKNOWN = 'unknown';
+export type Step = Next | 'kept' | typeof UNKNOWN;
 export type Walk = {
   readonly seen: Set<Node>;
   readonly guessed: Set<Node>;
-  readonly entered: Set<Node>;
+  readonly entered: ReadonlySet<Node>;
+  readonly enter: (fn: Node) => void;
   readonly checker: TypeScript.TypeChecker;
 };
 
 export const ENDS: Next = { values: [], holders: [], guesses: [] };
-export const PASSING_OPERATORS = new Set([
+export const PASSING_OPERATORS: Kinds = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
   ts.SyntaxKind.BarBarToken,
   ts.SyntaxKind.CommaToken,
   ts.SyntaxKind.QuestionQuestionToken,
 ]);
-export const PASSING = new Set([
+export const PASSING: Kinds = new Set([
   ts.SyntaxKind.ArrayLiteralExpression,
   ts.SyntaxKind.AsExpression,
   ts.SyntaxKind.AwaitExpression,
@@ -37,7 +40,7 @@ export const PASSING = new Set([
   ts.SyntaxKind.SpreadElement,
   ts.SyntaxKind.TypeAssertionExpression,
 ]);
-export const ENDING = new Set([
+export const ENDING: Kinds = new Set([
   ts.SyntaxKind.CaseClause,
   ts.SyntaxKind.DoStatement,
   ts.SyntaxKind.ExpressionStatement,
@@ -60,7 +63,7 @@ export function goesTo(values: readonly Node[], guesses: readonly Node[] = []): 
 }
 
 export function heldBy(holder: Node | undefined): Step {
-  return holder === undefined ? 'unknown' : { values: [], holders: [holder], guesses: [] };
+  return holder === undefined ? UNKNOWN : { values: [], holders: [holder], guesses: [] };
 }
 
 export function usesOfNames(name: TypeScript.BindingName, near: Node): Node[] | undefined {
@@ -78,5 +81,5 @@ export function localStep(object: Node): Step {
   if (ts.isIdentifier(object) && isMadeHere(object)) {
     return namedStep(object, object);
   }
-  return isOuter(object) ? 'kept' : 'unknown';
+  return isOuter(object) ? 'kept' : UNKNOWN;
 }

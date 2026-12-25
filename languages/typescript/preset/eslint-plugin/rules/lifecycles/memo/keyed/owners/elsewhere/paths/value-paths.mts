@@ -20,6 +20,7 @@ import { argumentFor } from './options.mts';
 import {
   ENDING,
   ENDS,
+  UNKNOWN,
   goesTo,
   heldBy,
   localStep,
@@ -38,13 +39,13 @@ function assignedStep(value: Node, target: Node): Step {
     return namedStep(target, target);
   }
   if (!(ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))) {
-    return 'unknown';
+    return UNKNOWN;
   }
   if (target.expression.kind === ts.SyntaxKind.ThisKeyword) {
     return heldBy(ts.findAncestor(target, ts.isClassLike));
   }
   const step = localStep(target.expression);
-  return isClosure(value) && step !== 'kept' ? 'unknown' : step;
+  return isClosure(value) && step !== 'kept' ? UNKNOWN : step;
 }
 
 function binaryStep(value: Node, parent: TypeScript.BinaryExpression): Step {
@@ -76,7 +77,7 @@ function operandStep(value: Node, parent: Node): Step {
   if (ts.isConditionalExpression(parent)) {
     return parent.condition === value ? ENDS : goesTo([parent]);
   }
-  return PASSING.has(parent.kind) ? goesTo([parent]) : 'unknown';
+  return PASSING.has(parent.kind) ? goesTo([parent]) : UNKNOWN;
 }
 
 function isStatic({ modifiers }: TypeScript.PropertyDeclaration): boolean {
@@ -98,7 +99,7 @@ function functionStep(value: Node): Step {
   if (ts.isFunctionDeclaration(value) && value.name !== undefined) {
     return namedStep(value.name, value);
   }
-  return ts.isObjectLiteralExpression(value.parent) ? goesTo([value.parent]) : 'unknown';
+  return ts.isObjectLiteralExpression(value.parent) ? goesTo([value.parent]) : UNKNOWN;
 }
 
 function resultsOf(fn: Node, walk: Walk): Step {
@@ -119,7 +120,7 @@ function resultsOf(fn: Node, walk: Walk): Step {
 function returnedStep(value: Node, walk: Walk): Step {
   const fn = functionAround(value);
   if (fn === undefined) {
-    return 'unknown';
+    return UNKNOWN;
   }
   if (walk.entered.has(fn)) {
     return ENDS;
@@ -136,7 +137,7 @@ function stepFrom(value: Node, walk: Walk): Step {
     return returnedStep(value, walk);
   }
   if (isDroppedCreation(value)) {
-    return 'unknown';
+    return UNKNOWN;
   }
   return ENDING.has(value.parent.kind) ? ENDS : keptStep(value, walk);
 }
@@ -185,15 +186,24 @@ export function holdersOf(
   creation: Node,
   checker: TypeScript.TypeChecker,
 ): readonly Node[] | undefined {
-  const walk: Walk = { seen: new Set([creation]), guessed: new Set(), entered: new Set(), checker };
+  const entered = new Set<Node>();
+  const walk: Walk = {
+    seen: new Set([creation]),
+    guessed: new Set(),
+    entered,
+    enter: (fn) => {
+      entered.add(fn);
+    },
+    checker,
+  };
   const kept: Node[] = [];
   for (const value of walk.seen) {
     const isGuess = walk.guessed.has(value);
     const next = isOver(value, creation, checker) ? ENDS : stepFrom(value, walk);
-    if (next === 'kept' || (next === 'unknown' && !isGuess)) {
+    if (next === 'kept' || (next === UNKNOWN && !isGuess)) {
       return undefined;
     }
-    if (next !== 'unknown') {
+    if (next !== UNKNOWN) {
       follow(walk, next, isGuess);
       addHolders(kept, next, isGuess);
     }
