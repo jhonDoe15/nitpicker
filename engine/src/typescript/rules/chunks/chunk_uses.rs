@@ -3,10 +3,13 @@
 use super::chunk_sources::Chunk;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::support::nodes::{ASSERTIONS, holds, is_identifier, unwrap};
 
 const MATCHERS: [&str; 6] = ["includes", "indexOf", "startsWith", "endsWith", "match", "search"];
+const PLAIN_SEARCHES: [&str; 4] = ["includes", "indexOf", "startsWith", "endsWith"];
+const ASCII_SAFE_ENCODINGS: [&str; 5] = ["utf8", "utf-8", "ascii", "latin1", "binary"];
 
 pub enum Kind {
     Collected(String),
@@ -120,6 +123,21 @@ fn matched_by(text: Node) -> Option<String> {
     tested.then(|| "test".to_string())
 }
 
+fn searches_one_byte(scopes: &Scopes, call: Node, raw_chunk: bool) -> bool {
+    if !call.is("CallExpression") {
+        return false;
+    }
+    let mut values = call.nodes("arguments").into_iter().map(|argument| static_value(scopes, argument));
+    let Some(Some(separator)) = values.next() else { return false };
+    let other_encoding = values.any(|value| matches!(value, Some(Js::Str(name)) if !ASCII_SAFE_ENCODINGS.contains(&name.as_str())));
+    !other_encoding
+        && match separator {
+            Js::Num(byte) => raw_chunk && byte.fract() == 0.0 && (0.0..=255.0).contains(&byte),
+            Js::Str(text) => text.len() == 1 && text.is_ascii(),
+            _ => false,
+        }
+}
+
 fn decode_call<'v>(identifier: Node<'v>, is_decoder: &mut dyn FnMut(Node) -> Option<bool>) -> Option<Option<Node<'v>>> {
     let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else { return Some(None) };
     let arguments = parent.nodes("arguments");
@@ -152,6 +170,10 @@ pub fn uses_of(
             if let Some((append, target)) = collected(context, scopes, text, chunk.scope_node) {
                 found.push(Use { kind: Kind::Collected(target), start: append.start(), end: append.end() });
             } else if let Some(method) = matched_by(text) {
+                let plain = PLAIN_SEARCHES.contains(&method.as_str());
+                if plain && site.parent().is_some_and(|call| searches_one_byte(scopes, call, text == identifier)) {
+                    continue;
+                }
                 found.push(Use { kind: Kind::Matched(method), start: site.start(), end: site.end() });
             }
         }

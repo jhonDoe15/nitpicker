@@ -1,3 +1,4 @@
+import { isInRootFolder } from '../../../../layout/source-root/root-paths.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { readLayout } from '../../typed/policy-views.mts';
 
@@ -74,7 +75,8 @@ export const rule: TSESLint.RuleModule<'missingHarness', Options> = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    if (!readLayout().testRoots.some((root) => filename.includes(`/${root}/integration/`))) {
+    const roots = readLayout().testRoots;
+    if (!isInRootFolder(filename, { roots, folder: 'integration', cwd: context.cwd })) {
       return {};
     }
 

@@ -12,6 +12,7 @@ pub mod session;
 pub mod settings;
 pub mod source;
 pub mod stop;
+pub mod tree;
 
 use finding::Finding;
 use source::SourceFile;
