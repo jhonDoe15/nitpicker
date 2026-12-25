@@ -118,6 +118,16 @@ function asksSource(
     : !onlyReads(local);
 }
 
+function counts(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  returned: boolean,
+  waited: boolean,
+): boolean {
+  const discarded = !returned && !waited && isGetter(call);
+  return !discarded && (returned || ownCall(call)) && recoversByName(sourceCode, call);
+}
+
 export function recovers(
   sourceCode: SourceCode,
   statement: TSESTree.ReturnStatement | TSESTree.ExpressionStatement,
@@ -129,13 +139,7 @@ export function recovers(
     return false;
   }
   const waited = unwrap(value).type === AST_NODE_TYPES.AwaitExpression;
-  const discarded = !returned && !waited && isGetter(call);
-  return (
-    !discarded &&
-    (returned || ownCall(call)) &&
-    recoversByName(sourceCode, call) &&
-    asksSource(sourceCode, call, waited)
-  );
+  return counts(sourceCode, call, returned, waited) && asksSource(sourceCode, call, waited);
 }
 
 export function endsOrThrows(call: TSESTree.CallExpression): boolean {
@@ -167,47 +171,6 @@ export function returnsSecondSource(
       asksSource(sourceCode, call, true)
     );
   });
-}
-
-function isNegated(node: TSESTree.Node): boolean {
-  return node.parent?.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '!';
-}
-
-function isNamed(node: TSESTree.Node, name: string): boolean {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === name;
-}
-
-function headerOf(attempt: TSESTree.TryStatement): TSESTree.Node | undefined {
-  const round = attempt.parent.parent;
-  return round?.type === AST_NODE_TYPES.WhileStatement ||
-    round?.type === AST_NODE_TYPES.DoWhileStatement ||
-    round?.type === AST_NODE_TYPES.ForStatement
-    ? (round.test ?? undefined)
-    : undefined;
-}
-
-export function retriesUntilFlagFlips(clause: TSESTree.CatchClause): boolean {
-  const last = clause.parent.block.body.at(-1);
-  const set = last?.type === AST_NODE_TYPES.ExpressionStatement ? last.expression : undefined;
-  const header = headerOf(clause.parent);
-  if (
-    header === undefined ||
-    set?.type !== AST_NODE_TYPES.AssignmentExpression ||
-    set.operator !== '=' ||
-    set.left.type !== AST_NODE_TYPES.Identifier ||
-    set.right.type !== AST_NODE_TYPES.Literal ||
-    typeof set.right.value !== 'boolean'
-  ) {
-    return false;
-  }
-  const { name } = set.left;
-  const value = set.right.value;
-  const waits = subtree(header).some((node) => isNamed(node, name) && isNegated(node) === value);
-  const leaves = subtree(clause).some(
-    (node) =>
-      node.type === AST_NODE_TYPES.BreakStatement || node.type === AST_NODE_TYPES.ReturnStatement,
-  );
-  return waits && !leaves;
 }
 
 function keyName(property: TSESTree.ObjectLiteralElement): string {

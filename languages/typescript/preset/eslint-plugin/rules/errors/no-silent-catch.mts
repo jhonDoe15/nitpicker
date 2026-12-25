@@ -4,11 +4,11 @@ import { caughtReferences } from './catch-handling/catch-shapes.mts';
 import { isUsed } from './silent-catch/flow.mts';
 import { patternNames } from './silent-catch/support/names.mts';
 import { onlyParsesText } from './silent-catch/parse.mts';
+import { retriesUntilFlagFlips } from './silent-catch/support/retry-loops.mts';
 import {
   endsOrThrows,
   keepsFailure,
   recovers,
-  retriesUntilFlagFlips,
   returnsSecondSource,
   tellsListener,
 } from './silent-catch/recovery.mts';
