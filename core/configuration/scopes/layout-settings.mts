@@ -85,12 +85,15 @@ function validateLayoutEntry(
   if (GLOB_LAYOUT_KEYS.includes(key)) {
     return;
   }
-  const roots = textsOf(value);
+  validateRoots(key, textsOf(value), key === 'sourceRoots' || wholeProject);
+}
+
+function validateRoots(key: string, roots: readonly string[], mayBeProject: boolean): void {
   if (roots.length === 0) {
     throw configError(`"layout.${key}" must not be empty`);
   }
   for (const root of roots) {
-    if (!isProjectRelativeDirectory(root, key === 'sourceRoots' || wholeProject)) {
+    if (!isProjectRelativeDirectory(root, mayBeProject)) {
       throw configError(`"layout.${key}" entries must be directories inside the project: ${root}`);
     }
   }

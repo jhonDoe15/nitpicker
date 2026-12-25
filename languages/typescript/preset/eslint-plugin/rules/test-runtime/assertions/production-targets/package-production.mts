@@ -3,6 +3,8 @@ import path from 'node:path';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../../shared/filesystem.mts';
 import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { readLayout } from '../../../typed/policy-views.mts';
+import { defaultResolvedLayout } from '../../../../../layout.mts';
+import { isProjectRoot } from '../../../../../layout/source-root/root-paths.mts';
 
 const resolveModuleSpecifier: (
   written: string,
@@ -39,8 +41,15 @@ function outsideSourceRoots(root: string, relative: string): boolean {
   );
 }
 
-function isTestPart(relative: string): boolean {
+function layoutJudging(file: string) {
   const layout = readLayout();
+  const siblingOfTestPackage =
+    layout.testRoots.some(isProjectRoot) && !isInside(process.cwd(), file);
+  return siblingOfTestPackage ? defaultResolvedLayout : layout;
+}
+
+function isTestPart(file: string, relative: string): boolean {
+  const layout = layoutJudging(file);
   const [top = ''] = relative.split('/');
   return (
     layout.testRoots.includes(top) ||
@@ -65,7 +74,11 @@ function isPackageProductionFile(file: string): boolean {
     return false;
   }
   const relative = path.relative(root, file).replaceAll('\\', '/');
-  return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
+  return !(
+    relative.startsWith('..') ||
+    outsideSourceRoots(root, relative) ||
+    isTestPart(file, relative)
+  );
 }
 
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {
