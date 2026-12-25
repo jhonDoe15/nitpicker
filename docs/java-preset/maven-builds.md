@@ -54,11 +54,9 @@ by field. Per snapshot:
    run the same tools.
    A module that uses Spring (`spring-context` or `spring-boot` on its main compile classpath) or
    jMolecules (`jmolecules-ddd`), or any module when the head checkout has a feature folder (see
-   [Contract types](spring-architecture-rules.md#contract-types)), also runs the Spring architecture rules: ArchUnit is resolved with
-   the other tools, but only when some module runs them, and the rule classes are compiled once into
-   `$XDG_CACHE_HOME/nitpicker/spring-arch/<hash>` (else `~/.cache/nitpicker/spring-arch/<hash>`, private
-   to the user; the hash is computed like Gradle's, but the cache is separate from Gradle's) and run in
-   one extra JVM per module (`languages/java/maven/spring/maven-spring-arch.mts`).
+   [Contract types](spring-architecture-rules.md#contract-types)), also runs the Spring architecture rules on
+   nitpicker's engine
+   (`languages/java/maven/spring/maven-spring-arch.mts`).
    With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports, the
    Spring architecture rules, Error Prone, the project's Java custom rules and PMD of a module run as one tool goal
    (`languages/java/maven/parallel/families/engine-families.mts`). `shared/engine/module/engine-steps.mts` runs each
