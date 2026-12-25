@@ -65,30 +65,32 @@ function isObjectRead(call: TSESTree.Node): boolean {
 function containerOf(node: TSESTree.Node): TSESTree.Node | undefined {
   const outer = outerOf(node);
   const { parent } = outer;
-  switch (parent?.type) {
-    case AST_NODE_TYPES.ArrayExpression:
-      return isHookDependency(parent) ? undefined : parent;
-    case AST_NODE_TYPES.ObjectExpression:
-      return parent;
-    case AST_NODE_TYPES.Property:
-      return parent.value === outer ? parent : undefined;
-    default:
-      return undefined;
+  if (parent?.type === AST_NODE_TYPES.ArrayExpression) {
+    return isHookDependency(parent) ? undefined : parent;
   }
+  if (parent?.type === AST_NODE_TYPES.ObjectExpression) {
+    return parent;
+  }
+  return parent?.type === AST_NODE_TYPES.Property && parent.value === outer ? parent : undefined;
+}
+
+function isHandedOver(node: TSESTree.Node): boolean {
+  const outer = outerOf(node);
+  const { parent } = outer;
+  if (
+    parent?.type === AST_NODE_TYPES.CallExpression ||
+    parent?.type === AST_NODE_TYPES.NewExpression
+  ) {
+    return parent.callee !== outer && !isObjectRead(parent);
+  }
+  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
+    return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
+  }
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression;
 }
 
 function handsOver(node: TSESTree.Node): boolean {
-  const outer = outerOf(chainOf(node, containerOf).at(-1) as TSESTree.Node);
-  const { parent } = outer;
-  switch (parent?.type) {
-    case AST_NODE_TYPES.CallExpression:
-    case AST_NODE_TYPES.NewExpression:
-      return parent.callee !== outer && !isObjectRead(parent);
-    case AST_NODE_TYPES.VariableDeclarator:
-      return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
-    default:
-      return parent?.type === AST_NODE_TYPES.AssignmentExpression;
-  }
+  return chainOf(node, containerOf).slice(-1).some(isHandedOver);
 }
 
 function isCallee(node: TSESTree.Node): boolean {
@@ -103,15 +105,17 @@ function memberReadFrom(node: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
-function writesBelow(node: TSESTree.Node): boolean {
-  const step = stepAbove(chainOf(node, memberReadFrom).at(-1) as TSESTree.Node);
-  if (step === undefined) {
-    return false;
-  }
+function writesAt(node: TSESTree.Node): boolean {
+  const step = stepAbove(node);
   return (
-    isAssignmentTarget(step.member) ||
-    (isCallee(step.member) && !KEEPING_METHODS.has(String(step.name)))
+    step !== undefined &&
+    (isAssignmentTarget(step.member) ||
+      (isCallee(step.member) && !KEEPING_METHODS.has(String(step.name))))
   );
+}
+
+function writesBelow(node: TSESTree.Node): boolean {
+  return chainOf(node, memberReadFrom).slice(-1).some(writesAt);
 }
 
 function changesElsewhere({ member, name }: Step): boolean {
@@ -128,7 +132,9 @@ function changesPath(
     if (changesThrough(sourceCode, held.reference, held.path)) {
       return true;
     }
-    queue.push(...aliasedReferences(sourceCode, stepped(held)));
+    for (const alias of aliasedReferences(sourceCode, stepped(held))) {
+      queue.push(alias);
+    }
   }
   return false;
 }

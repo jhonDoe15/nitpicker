@@ -135,7 +135,7 @@ export function reduceReport(
   sourceCode: SourceCode,
 ): Report | undefined {
   const fn = definition.node;
-  if (!isFunction(fn) || !isOwnReducerSpread(definition, spread)) {
+  if (!(isFunction(fn) && isOwnReducerSpread(definition, spread))) {
     return undefined;
   }
   const { call, callback } = reducingSite(sourceCode, fn, spread);

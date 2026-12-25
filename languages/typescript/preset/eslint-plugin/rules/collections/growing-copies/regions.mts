@@ -109,11 +109,17 @@ function isLiveGlobal(sourceCode: SourceCode, root: TSESTree.Node): boolean {
   );
 }
 
+function enclosingFunction(node: TSESTree.Node): TSESTree.Node | undefined {
+  return ancestorsOf(node).find((ancestor) => isFunction(ancestor));
+}
+
 function setsUp(write: TSESTree.Node, listener: TSESTree.Node): boolean {
-  const added = listener.parent as TSESTree.Node;
-  const within = (node: TSESTree.Node) =>
-    ancestorsOf(node).find((ancestor) => isFunction(ancestor));
-  return write.range[1] <= added.range[0] && within(write) === within(added);
+  const added = listener.parent;
+  return (
+    added !== undefined &&
+    write.range[1] <= added.range[0] &&
+    enclosingFunction(write) === enclosingFunction(added)
+  );
 }
 
 function rewrittenElsewhere(
@@ -161,7 +167,7 @@ export function growsEveryPass(sourceCode: SourceCode, { site, listeners }: Rewr
     return false;
   }
   const held = { region, boundary: boundaryOf(sourceCode, root), listeners };
-  return !isStartedAgain(sourceCode, site, held) && !isBounded(sourceCode, site, held);
+  return !(isStartedAgain(sourceCode, site, held) || isBounded(sourceCode, site, held));
 }
 
 export function assignedFrom(value: TSESTree.Node): TSESTree.AssignmentExpression | undefined {

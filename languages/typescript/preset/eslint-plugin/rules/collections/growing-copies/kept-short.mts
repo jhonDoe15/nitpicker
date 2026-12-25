@@ -112,6 +112,17 @@ export function staysShort(sourceCode: SourceCode, region: TSESTree.Node, site: 
   );
 }
 
+function comparedWith(
+  sourceCode: SourceCode,
+  [left, right]: readonly TSESTree.Node[],
+  length: string,
+): TSESTree.Node | undefined {
+  if (left !== undefined && sourceCode.getText(left) === length) {
+    return right;
+  }
+  return right !== undefined && sourceCode.getText(right) === length ? left : undefined;
+}
+
 export function readsUntilEnough(
   sourceCode: SourceCode,
   region: TSESTree.Node,
@@ -124,12 +135,7 @@ export function readsUntilEnough(
       return false;
     }
     const [left, right] = [unwrapped(node.left), unwrapped(node.right)];
-    const other =
-      sourceCode.getText(left) === length
-        ? right
-        : sourceCode.getText(right) === length
-          ? left
-          : undefined;
+    const other = comparedWith(sourceCode, [left, right], length);
     if (other === undefined) {
       return false;
     }
@@ -151,13 +157,18 @@ export function isForeignBuffer(sourceCode: SourceCode, name: TSESTree.Identifie
   return source !== 'buffer' && source !== 'node:buffer';
 }
 
+function boundBy(region: TSESTree.Node): readonly TSESTree.Node[] {
+  if ('params' in region) {
+    return region.params;
+  }
+  return region.type === AST_NODE_TYPES.ForOfStatement ||
+    region.type === AST_NODE_TYPES.ForInStatement
+    ? allNodes(region.left)
+    : [];
+}
+
 function loopNames(region: TSESTree.Node): TSESTree.Identifier[] {
-  const left =
-    region.type === AST_NODE_TYPES.ForOfStatement || region.type === AST_NODE_TYPES.ForInStatement
-      ? region.left
-      : undefined;
-  const bound = 'params' in region ? region.params : left === undefined ? [] : allNodes(left);
-  return bound
+  return boundBy(region)
     .flatMap((node) => allNodes(node))
     .filter((node): node is TSESTree.Identifier => node.type === AST_NODE_TYPES.Identifier);
 }
@@ -229,10 +240,11 @@ export function addsEntry(sourceCode: SourceCode, container: TSESTree.Node): boo
   if (container.type !== AST_NODE_TYPES.ObjectExpression) {
     return false;
   }
-  const spread = container.properties.find(
-    (property) => property.type === AST_NODE_TYPES.SpreadElement,
-  ) as TSESTree.SpreadElement;
-  const base = sourceCode.getText(spread.argument);
+  const base = container.properties
+    .filter((property) => property.type === AST_NODE_TYPES.SpreadElement)
+    .slice(0, 1)
+    .map((spread) => sourceCode.getText(spread.argument))
+    .join('');
   return container.properties.some((property) => {
     if (property.type !== AST_NODE_TYPES.Property || !property.computed) {
       return false;

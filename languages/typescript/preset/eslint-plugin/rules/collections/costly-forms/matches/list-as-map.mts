@@ -12,6 +12,7 @@ import {
 import { isDedupe } from '../keyed-lookup.mts';
 import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
 import { isRepeated } from '../scans/repetition.mts';
+import { carries } from './carried-keys.mts';
 import { callbackComparison, type Comparison } from './comparison.mts';
 
 type Finding = TSESLint.ReportDescriptor<'listAsMap'>;
@@ -73,92 +74,6 @@ function collectedList(
   return variable && definition && collectedAs(variable, definition);
 }
 
-function isObject(node: TSESTree.Node | null | undefined): node is TSESTree.ObjectExpression {
-  return node?.type === AST_NODE_TYPES.ObjectExpression;
-}
-
-function assignedObjects(variable: TSESLint.Scope.Variable): TSESTree.ObjectExpression[] {
-  return variable.references.flatMap(({ identifier }) => {
-    const { parent } = identifier;
-    const right =
-      parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === identifier
-        ? parent.right
-        : undefined;
-    return isObject(right) ? [right] : [];
-  });
-}
-
-function propertiesOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.ObjectExpression[] {
-  const value = unwrapped(node);
-  if (isObject(value)) {
-    return [value];
-  }
-  const variable =
-    value.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, value) : undefined;
-  const definition = variable?.defs[0];
-  if (variable === undefined || definition?.type !== DefinitionType.Variable) {
-    return [];
-  }
-  const { init } = definition.node;
-  return isObject(init) ? [init] : assignedObjects(variable);
-}
-
-function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Comparison): boolean {
-  const objects = propertiesOf(sourceCode, added);
-  return (
-    objects.length > 0 &&
-    objects.every((object) =>
-      comparison.keys.every((key, index) =>
-        keeps(sourceCode, object, { key, compared: comparison.compared[index] }),
-      ),
-    )
-  );
-}
-
-function mayHold(spread: TSESTree.Node, key: string): boolean {
-  const value = unwrapped(spread);
-  if (value.type === AST_NODE_TYPES.ConditionalExpression) {
-    return mayHold(value.consequent, key) || mayHold(value.alternate, key);
-  }
-  if (value.type === AST_NODE_TYPES.LogicalExpression) {
-    return mayHold(value.right, key);
-  }
-  return (
-    !isObject(value) ||
-    value.properties.some((property) =>
-      property.type === AST_NODE_TYPES.SpreadElement
-        ? mayHold(property.argument, key)
-        : property.computed ||
-          property.key.type !== AST_NODE_TYPES.Identifier ||
-          property.key.name === key,
-    )
-  );
-}
-
-function keeps(
-  sourceCode: SourceCode,
-  { properties }: TSESTree.ObjectExpression,
-  { key, compared }: { key: string; compared: TSESTree.Node | undefined },
-): boolean {
-  const at = properties.findIndex(
-    (property) =>
-      property.type === AST_NODE_TYPES.Property &&
-      property.key.type === AST_NODE_TYPES.Identifier &&
-      property.key.name === key &&
-      compared !== undefined &&
-      sourceCode.getText(property.value) === sourceCode.getText(compared),
-  );
-  return (
-    at !== -1 &&
-    !properties
-      .slice(at)
-      .some(
-        (property) =>
-          property.type === AST_NODE_TYPES.SpreadElement && mayHold(property.argument, key),
-      )
-  );
-}
-
 const KEEPS = 'keeps';
 const OTHER = 'other';
 
@@ -213,13 +128,17 @@ function isCollectedByKey(
   { variable, boundary }: Collected,
   { call, comparison }: { call: TSESTree.CallExpression; comparison: Comparison },
 ): boolean {
-  const repeating = sourceCode
+  const addsOnly = (repeating: TSESTree.Node): boolean => {
+    const uses = variable.references
+      .filter((reference) => !reference.init && contains(repeating, reference.identifier))
+      .map((reference) => useOf(sourceCode, reference.identifier, comparison));
+    return uses.includes('adds') && !uses.includes(OTHER);
+  };
+  return sourceCode
     .getAncestors(call)
-    .find((node) => repeats(node) && !contains(node, boundary)) as TSESTree.Node;
-  const uses = variable.references
-    .filter((reference) => !reference.init && contains(repeating, reference.identifier))
-    .map((reference) => useOf(sourceCode, reference.identifier, comparison));
-  return uses.includes('adds') && !uses.includes(OTHER);
+    .filter((node) => repeats(node) && !contains(node, boundary))
+    .slice(0, 1)
+    .some(addsOnly);
 }
 
 function keyChanges(sourceCode: SourceCode, call: TSESTree.Node, keys: readonly string[]): boolean {

@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { calledMember, memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
 import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
@@ -28,9 +28,11 @@ function localWrite(
   ) {
     return undefined;
   }
-  const { references } = variableNamed(sourceCode, declarator.id) as TSESLint.Scope.Variable;
+  const references = [variableNamed(sourceCode, declarator.id)]
+    .filter((variable) => variable !== undefined)
+    .flatMap((variable) => variable.references);
   const writes: TSESTree.AssignmentExpression[] = [];
-  let grows = false;
+  const chained: boolean[] = [];
   const onlyAdds = references.every((reference) => {
     const { identifier } = reference;
     if (reference.init === true || identifier.type !== AST_NODE_TYPES.Identifier) {
@@ -42,11 +44,11 @@ function localWrite(
       return true;
     }
     const method = methodCallOn(identifier);
-    grows ||= method?.call !== undefined && CHAINED.has(method.name ?? '');
+    chained.push(method?.call !== undefined && CHAINED.has(method.name ?? ''));
     return method?.call !== undefined && ADDING.has(method.name ?? '');
   });
   const [only, more] = writes;
-  return onlyAdds && grows && more === undefined ? only : undefined;
+  return onlyAdds && chained.includes(true) && more === undefined ? only : undefined;
 }
 
 function copiedSource(copy: TSESTree.NewExpression): TSESTree.Node | undefined {
@@ -62,7 +64,7 @@ export function collectionCopy(
 ): Copied | undefined {
   const source = copiedSource(copy);
   const site = source && (chainedWrite(copy) ?? localWrite(sourceCode, copy));
-  if (!source || !site) {
+  if (!(source && site)) {
     return undefined;
   }
   const name = sourceCode.getText(source);

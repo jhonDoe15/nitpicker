@@ -91,7 +91,7 @@ function loopCopyVariable(
   const left = selfConcatTarget(node);
   const found = left && enclosingLoop(node, context);
   const definition = left && found && outsideDefinition(context, left, found);
-  if (!left || !definition) {
+  if (!(left && definition)) {
     return undefined;
   }
   return !onlyFixedRepeats(context.sourceCode, node, definition.name) &&

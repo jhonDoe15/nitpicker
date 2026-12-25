@@ -37,7 +37,7 @@ function walks(sourceCode: SourceCode, fn: FunctionNode, list: TSESTree.Node): b
 }
 
 function isWalked(sourceCode: SourceCode, fn: TSESTree.Node, searched: Searched): boolean {
-  if (!isFunction(fn) || !walks(sourceCode, fn, searched.list)) {
+  if (!(isFunction(fn) && walks(sourceCode, fn, searched.list))) {
     return false;
   }
   const read = itemOf(fn.params[0]);
@@ -64,7 +64,7 @@ function readsOfHolder(sourceCode: SourceCode, call: TSESTree.CallExpression): T
     return [];
   }
   const [variable] = sourceCode.getDeclaredVariables(parent);
-  return variable?.references.map(({ identifier }) => identifier as TSESTree.Node) ?? [];
+  return variable?.references.map(({ identifier }) => identifier) ?? [];
 }
 
 type LookupCall = {
@@ -120,7 +120,7 @@ export function keyedLookup(
 ): Finding | undefined {
   const lookup = lookupCall(sourceCode, call);
   const source = lookup && sourceOf(sourceCode, lookup.list);
-  if (!lookup || !source) {
+  if (!(lookup && source)) {
     return undefined;
   }
   if (isUnhelped(sourceCode, call, { ...lookup, boundary: source.boundary })) {

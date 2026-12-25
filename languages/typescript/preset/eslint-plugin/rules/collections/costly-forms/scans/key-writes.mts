@@ -92,7 +92,12 @@ export function writesKey(
   { keys, ...walked }: Walked & { readonly keys: readonly string[] },
 ): boolean {
   const names = new Set(
-    keys.map((key) => key.split('.').findLast((part) => !part.endsWith(')')) as string),
+    keys.flatMap((key) =>
+      key
+        .split('.')
+        .filter((part) => !part.endsWith(')'))
+        .slice(-1),
+    ),
   );
   return someNode(loop, (node) => {
     if (node.type === AST_NODE_TYPES.MemberExpression) {

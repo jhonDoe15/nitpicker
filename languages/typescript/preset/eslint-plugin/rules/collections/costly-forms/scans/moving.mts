@@ -133,14 +133,17 @@ export function movesMeanwhile(
   const loops = ancestorsOf(search.node).filter(
     (ancestor) => !contains(ancestor, search.boundary) && repeats(ancestor),
   );
-  const nearest = loops[0] as TSESTree.Node;
-  const outermost = loops.at(-1) as TSESTree.Node;
+  const outermost = loops.at(-1);
   if (compared.some((value) => someNode(value, (node) => takes(sourceCode, node, outermost)))) {
     return true;
   }
   return (
-    writesKey(sourceCode, outermost, { ...search, keys }) ||
-    polls(sourceCode, nearest, { ...search, compared }) ||
-    positionWaitedOn(nearest, search)
+    loops.slice(-1).some((last) => writesKey(sourceCode, last, { ...search, keys })) ||
+    loops
+      .slice(0, 1)
+      .some(
+        (nearest) =>
+          polls(sourceCode, nearest, { ...search, compared }) || positionWaitedOn(nearest, search),
+      )
   );
 }

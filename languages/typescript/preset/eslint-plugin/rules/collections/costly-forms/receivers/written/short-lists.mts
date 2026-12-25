@@ -33,7 +33,7 @@ function isGrown(sourceCode: SourceCode, identifier: TSESTree.Identifier): boole
   const references = variableNamed(sourceCode, identifier)?.references ?? [];
   return references.some(({ identifier: use }) => {
     const { parent } = use;
-    const held = parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === use;
+    const held = parent.type === AST_NODE_TYPES.MemberExpression && parent.object === use;
     return grows(use) || (held && grows(parent));
   });
 }
@@ -56,14 +56,18 @@ function heldValue(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Expres
   return held?.id.type === AST_NODE_TYPES.Identifier ? (held.init ?? undefined) : undefined;
 }
 
+function isProperty(entry: TSESTree.ObjectLiteralElement): entry is TSESTree.Property {
+  return entry.type === AST_NODE_TYPES.Property;
+}
+
 function writtenObject(sourceCode: SourceCode, node: TSESTree.Node) {
   const held = heldValue(sourceCode, node);
   const value = held && unwrapped(held);
-  return value?.type === AST_NODE_TYPES.ObjectExpression &&
-    value.properties.length > 0 &&
-    value.properties.every((property) => property.type === AST_NODE_TYPES.Property)
-    ? (value.properties as readonly TSESTree.Property[])
-    : undefined;
+  if (value?.type !== AST_NODE_TYPES.ObjectExpression || value.properties.length === 0) {
+    return undefined;
+  }
+  const { properties } = value;
+  return properties.every(isProperty) ? properties : undefined;
 }
 
 function isEnum(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -84,7 +88,7 @@ function fieldValue(member: TSESTree.MemberExpression): Parts {
       (element.key.type === AST_NODE_TYPES.PrivateIdentifier
         ? `#${element.key.name}` === field
         : element.key.type === AST_NODE_TYPES.Identifier && element.key.name === field) &&
-      (element.readonly === true ||
+      (element.readonly ||
         element.accessibility === 'private' ||
         element.key.type === AST_NODE_TYPES.PrivateIdentifier),
   );
@@ -152,14 +156,15 @@ function staticParts(
   return argument && isListedObject(sourceCode, method, argument) ? [] : undefined;
 }
 
+function calledName(callee: TSESTree.Node): string | undefined {
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return callee.name;
+  }
+  return callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
+}
+
 function memoParts(call: TSESTree.CallExpression): Parts {
-  const callee = unwrapped(call.callee);
-  const name =
-    callee.type === AST_NODE_TYPES.Identifier
-      ? callee.name
-      : callee.type === AST_NODE_TYPES.MemberExpression
-        ? memberName(callee)
-        : undefined;
+  const name = calledName(unwrapped(call.callee));
   const made = name === 'useMemo' ? returnedExpression(call.arguments[0]) : undefined;
   return made && [made];
 }
@@ -187,23 +192,28 @@ function callParts(sourceCode: SourceCode, call: TSESTree.CallExpression): Parts
   return methodParts(sourceCode, call, { method, object: unwrapped(callee.object) });
 }
 
-function partsOf(sourceCode: SourceCode, node: TSESTree.Node): Parts {
-  switch (node.type) {
-    case AST_NODE_TYPES.ArrayExpression:
-      return isLiteralList(node) ? [] : undefined;
-    case AST_NODE_TYPES.Identifier: {
-      const held = heldValue(sourceCode, node);
-      return held && [held];
-    }
-    case AST_NODE_TYPES.MemberExpression:
-      return memberParts(sourceCode, node);
-    case AST_NODE_TYPES.ConditionalExpression:
-      return [node.consequent, node.alternate];
-    case AST_NODE_TYPES.CallExpression:
-      return callParts(sourceCode, node);
-    default:
-      return undefined;
+function identifierParts(sourceCode: SourceCode, node: TSESTree.Identifier): Parts {
+  const held = heldValue(sourceCode, node);
+  return held && [held];
+}
+
+function branchParts(sourceCode: SourceCode, node: TSESTree.Node): Parts {
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [node.consequent, node.alternate];
   }
+  return node.type === AST_NODE_TYPES.CallExpression ? callParts(sourceCode, node) : undefined;
+}
+
+function partsOf(sourceCode: SourceCode, node: TSESTree.Node): Parts {
+  if (node.type === AST_NODE_TYPES.ArrayExpression) {
+    return isLiteralList(node) ? [] : undefined;
+  }
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return identifierParts(sourceCode, node);
+  }
+  return node.type === AST_NODE_TYPES.MemberExpression
+    ? memberParts(sourceCode, node)
+    : branchParts(sourceCode, node);
 }
 
 export function isShortList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -216,7 +226,9 @@ export function isShortList(sourceCode: SourceCode, node: TSESTree.Node): boolea
       return false;
     }
     seen.add(value);
-    queue.push(...parts);
+    for (const part of parts) {
+      queue.push(part);
+    }
   }
   return true;
 }

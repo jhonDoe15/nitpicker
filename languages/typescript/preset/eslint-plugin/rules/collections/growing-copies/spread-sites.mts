@@ -39,8 +39,10 @@ function usesOf(
     return [];
   }
   const [variable] = sourceCode.getDeclaredVariables(declaration);
-  const { references } = variable as TSESLint.Scope.Variable;
-  return references.map((reference) => reference.identifier);
+  return [variable]
+    .filter((declared) => declared !== undefined)
+    .flatMap((declared) => declared.references)
+    .map((reference) => reference.identifier);
 }
 
 function reducingCall(
