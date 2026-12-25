@@ -11,7 +11,7 @@ const markers = (text: string): string[] =>
   );
 
 const linksTo = (text: string): string[] =>
-  [...text.matchAll(/\]\((?<target>[^)]*examples\.md)\)/gu)].map(
+  [...text.matchAll(/\]\((?<target>[^)]*examples\.md(?:#[\w-]+)?)\)/gu)].map(
     (match) => match.groups?.['target'] ?? '',
   );
 
@@ -42,18 +42,18 @@ describe('the output blocks of the documentation', () => {
   });
 
   it('quotes the real message in the README example', () => {
-    const messages = read(
-      'languages/typescript/preset/eslint-plugin/rules/loops/advice/messages.mts',
-    );
+    const message =
+      /This runs (?:\{\{callee\}\}|`database\.findCustomer\(\)`) once per item of a loop(?=\n|, one query)/g;
+    const rule = read('languages/typescript/preset/eslint-plugin/rules/loops/advice/messages.mts');
 
-    expect(messages).toContain('This runs {{callee}} once per item of a loop');
-    expect(read('README.md')).toContain(
-      'This runs `database.findCustomer()` once per item of a loop\n',
-    );
+    expect(rule.match(message)).toEqual(['This runs {{callee}} once per item of a loop']);
+    expect(read('README.md').match(message)).toEqual([
+      'This runs `database.findCustomer()` once per item of a loop',
+    ]);
   });
 
   it('links the examples page from the README and the usage guide', () => {
-    expect(read('README.md')).toContain('](docs/examples.md#what-it-catches)');
+    expect(linksTo(read('README.md'))).toEqual(['docs/examples.md#what-it-catches']);
     expect(linksTo(read('docs/usage.md'))).toEqual(['examples.md']);
   });
 });
