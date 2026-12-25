@@ -21,7 +21,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   JaCoCo 0.8.16, PIT 1.22.1, Checkstyle 13.5.0, Error Prone 2.50.0, NullAway 0.14.2). Tools run from their own configurations (`nitpickerPmd` and so on), so they never
   touch the consumer's compile classpath. Nitpicker passes `-Pnitpicker.reportDir=<dir>`, a
   temporary directory outside the project, and the task writes only below it, one subdirectory per
-  Gradle project (layout in [internals.md](../internals.md#java-report-directory)). A build script
+  Gradle project (layout in [internals.md](../internals/presets/java.md#java-report-directory)). A build script
   that writes to `build/nitpicker` therefore changes nothing nitpicker reads. Run by hand without the property, the task
   writes to `build/nitpicker/` of each project. The tools resolve from Maven Central, which the init script adds to each
   project, unless `settings.gradle(.kts)` sets `repositoriesMode` to `FAIL_ON_PROJECT_REPOS` (Gradle then refuses a

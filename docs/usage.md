@@ -1229,7 +1229,7 @@ A full run always runs its head.
   jobs ran in a shared JVM.
 - `NITPICKER_PROCESS_LOG`: a file every Node process of the run appends one JSON line to when it
   exits: its script, package, CPU time, wall time and peak memory. `npm run process-log:summary -- <file>`
-  sums the file by script. See [the process log](internals.md#process-log).
+  sums the file by script. See [the process log](internals/core.md#process-log-sharedprocessesprocess-log).
 
 See [typescript-single-command.md](typescript-single-command.md) for the full model, and
 [a stale or shared cache](troubleshooting.md#a-stale-or-shared-cache) when a cached result looks wrong.
@@ -2650,7 +2650,7 @@ Each project writes its usual reports into `<output>/<project>/` (the root proje
 project folder named `_root` next to a root project is an error). Reports of a project that is no
 longer listed are removed. The output folder also gets:
 
-- a combined `summary.json` ([format](internals.md#monorepo-summary)) and `report.txt`;
+- a combined `summary.json` ([format](internals/core.md#monorepo-summary)) and `report.txt`;
 - a combined `report.sarif` and `report-baseline.sarif` with one run per project (category
   `nitpicker/<project>/`) and paths from the repository root, for one code scanning upload;
 - a combined `report.junit.xml` with one test suite per project, with paths from the repository root.
