@@ -118,7 +118,7 @@ function patternKeys(identifier: TSESTree.Identifier | TSESTree.JSXIdentifier): 
     if (parent.type === AST_NODE_TYPES.RestElement) {
       keys.length = 0;
     }
-    keys.push(...step);
+    appendAll(keys, step);
   }
   return keys.toReversed();
 }
