@@ -137,6 +137,10 @@ pub const TYPED: &[(&str, Rule)] =
 /// The typed rules that also answer without types, every type unknown, on a file outside the TypeScript project.
 pub const TYPES_IF_AVAILABLE: [&str; 2] = ["simpler-boolean-logic", "shorter-boolean-logic"];
 
+/// The parts of untyped rules that need types: they add findings where the compiler answers, and a file it does not
+/// answer for keeps the findings of the untyped part.
+pub const TYPED_PARTS: &[(&str, Rule)] = &[("unbounded-fan-out", runtime::concurrency::unbounded_fan_out::check_other_files)];
+
 /// Probes of engine facts, and rows that only another tool's caller reads: they run only when `--rules` names them.
 pub const PROBES: &[(&str, Rule)] = &[(super::starts::RULE, super::starts::check), (super::deprecated_keys::RULE, super::deprecated_keys::check)];
 
