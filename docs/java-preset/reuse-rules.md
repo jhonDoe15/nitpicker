@@ -162,6 +162,12 @@ object`. Instance methods are left to the duplicates check, as class methods are
   compared. Copies inside one program are reported, and so is a copy of library code. Translations are left out (`translations.mts`): functions that differ only in string literals, in
   two files below a `locales`, `i18n`, `lang` or `translations` folder whose paths differ only in the
   language (`en.ts` and `pt-BR.ts`).
+  Two functions whose body is one plain call are left out (`bodies/plain-calls.mts`): the arguments are
+  parameters, constants, fields, casts and further plain calls, so a shared function would be one more
+  call of the same size. A `try` around the call is plain when each `catch` only throws, returns or logs
+  such values. An operator, a condition, a lambda or a `finally` is logic, and so are two equal
+  functions that put a value together from at least 3 calls; those are reported. Rust has its own
+  form of this (`rust/plain-bodies.mts`).
 - **`shared-used-by-one-feature`.** The same facts feed the feature rule: a source file under a
   folder that `layout.sharedRoots` matches (default `**/shared`, such as
   `src/main/java/com/acme/shared`) that only the files of one feature use, directly or through

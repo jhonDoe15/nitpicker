@@ -8,6 +8,7 @@ import { copyGroups, type CopyCheck } from './groups/copy-groups.mts';
 import { groupFinding } from './report/group-finding.mts';
 import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
+import { onlyPassOnCall } from './bodies/plain-calls.mts';
 import { isKeptApart } from './apart/kept-apart.mts';
 import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
@@ -50,6 +51,7 @@ function isReported(match: NearMatch, { isExcepted, exactCopies }: MatchOptions)
     isTypeSpecialized(finding, pair) ||
     isObjectContractBoilerplate(finding, pair) ||
     isKeptApart(match) ||
+    onlyPassOnCall(match) ||
     pair.some(({ file }) => isExcepted(RULE_IDS.nearDuplicate, file)) ||
     isSeparateRustPair(match)
   );
