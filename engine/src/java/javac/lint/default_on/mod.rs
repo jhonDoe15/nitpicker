@@ -45,7 +45,7 @@ pub fn check(lint: &Lint) {
 
 /// javac checks the annotations of a package for `@Deprecated`, which has no effect there, and for deprecated types,
 /// elements and constants, all at the line of the first annotation. An annotation without arguments whose type is known
-/// and not deprecated gives none of these; any other leaves the file to javac.
+/// and, with the classes around it, not deprecated gives none of these; any other leaves the file to javac.
 fn package_annotations(lint: &Lint, package: Node) {
     for annotation in children(package).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")) {
         if !quiet_annotation(lint, annotation) {
@@ -58,7 +58,8 @@ fn quiet_annotation(lint: &Lint, annotation: Node) -> bool {
     let Some(name) = annotation.field("name").filter(|_| annotation.field("arguments").is_none()) else { return false };
     let written: String = lint.file.text_of(name).split_whitespace().collect();
     let class = lint.resolver.class_name(name, &written).and_then(|class| lint.index.get(&class));
-    class.is_some_and(|info| super::status(info.flags, &info.class_annotations).is_none() && info.name != "java.lang.Deprecated")
+    let quiet = |name: &str| lint.index.get(name).is_none_or(|info| super::status(info.flags, &info.class_annotations).is_none());
+    class.is_some_and(|info| super::outward(&info.name).all(quiet) && info.name != "java.lang.Deprecated")
 }
 
 /// The line javac gives a declaration: the keyword of a type, the name of a member.

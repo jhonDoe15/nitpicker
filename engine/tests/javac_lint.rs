@@ -34,6 +34,9 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),
     ("inferred/v/BoundedLoops.java", "unchecked"),
+    ("inferred/v/Choices.java", "unchecked"),
+    ("inferred/v/Inside.java", "unchecked"),
+    ("inferred/v/Made.java", "unchecked"),
     ("inferred/v/Printed.java", "deprecation"),
     ("inferred/v/Printed.java", "removal"),
     ("inferred/v/PrintedInside.java", "deprecation"),
@@ -57,7 +60,6 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("names/n/SilentCasts.java", "cast"),
     ("names/n/WildVars.java", "unchecked"),
     ("names/n/WrittenCasts.java", "unchecked"),
-    ("raw/p/Basics.java", "unchecked"),
     ("packages/a/package-info.java", "deprecation"),
     ("packages/a/package-info.java", "removal"),
     ("packages/b/package-info.java", "deprecation"),
@@ -68,6 +70,9 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("packages/d/package-info.java", "removal"),
     ("packages/e/package-info.java", "deprecation"),
     ("packages/e/package-info.java", "removal"),
+    ("packages/h/package-info.java", "deprecation"),
+    ("packages/h/package-info.java", "removal"),
+    ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),
     ("raw/p/Places.java", "unchecked"),
@@ -97,7 +102,8 @@ const NEEDED_CASTS: &[(&str, u64, &str)] = &[
 const HANDED_BACK_BEFORE_21: &[(&str, &str)] = &[("unchecked/r/ObjectBoundArrays.java", "unchecked")];
 
 /// What a javac from 25 adds to `HANDED_BACK`: it checks the type of the `var` of a `for` over elements for raw types,
-/// which the engine cannot answer where javac infers what the loop goes over.
+/// which the engine cannot answer where javac infers what the loop goes over, and the types it infers for lambda
+/// parameters and such a `var` for deprecated classes.
 const HANDED_BACK_FROM_25: &[(&str, &str)] = &[
     ("inferred/v/BoundedLoops.java", "deprecation"),
     ("inferred/v/BoundedLoops.java", "removal"),
@@ -105,11 +111,27 @@ const HANDED_BACK_FROM_25: &[(&str, &str)] = &[
     ("inferred/v/Captured.java", "removal"),
     ("inferred/v/CapturedLists.java", "deprecation"),
     ("inferred/v/CapturedLists.java", "removal"),
+    ("inferred/v/Choices.java", "deprecation"),
+    ("inferred/v/Choices.java", "rawtypes"),
+    ("inferred/v/Choices.java", "removal"),
+    ("inferred/v/Inside.java", "deprecation"),
+    ("inferred/v/Inside.java", "removal"),
+    ("inferred/v/Lines.java", "deprecation"),
+    ("inferred/v/Lines.java", "removal"),
     ("inferred/v/Lower.java", "deprecation"),
     ("inferred/v/Lower.java", "removal"),
+    ("inferred/v/Made.java", "deprecation"),
+    ("inferred/v/Made.java", "removal"),
+    ("inferred/v/Variables.java", "deprecation"),
+    ("inferred/v/Variables.java", "rawtypes"),
+    ("inferred/v/Variables.java", "removal"),
     ("inferred/v/Wild.java", "deprecation"),
     ("inferred/v/Wild.java", "removal"),
     ("names/n/InferredLoops.java", "rawtypes"),
+    ("names/n/LoopVars.java", "deprecation"),
+    ("names/n/LoopVars.java", "removal"),
+    ("names/n/Vars.java", "deprecation"),
+    ("names/n/Vars.java", "removal"),
 ];
 
 /// The javac majors the engine matches, with the file of the rows that javac gives.
