@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { troubleshootingSentence } from '../../../messages/troubleshooting.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { runEngineSync } from '../../engine-run.mts';
@@ -11,16 +11,16 @@ const HELP = String(troubleshootingSentence('a-rule-crashes'));
 const binary = findEngine({});
 
 describe.skipIf(binary === undefined)('a file the engine panics on', () => {
-  let folder = '';
+  let folder: string;
 
-  beforeAll(() => {
+  beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'crash-log-'));
     mkdirSync(path.join(folder, 'src'));
     writeFileSync(path.join(folder, 'src/boom.rs'), 'pub fn a() {}\n');
     writeFileSync(path.join(folder, 'src/fine.rs'), 'pub fn b() {}\n');
   });
 
-  afterAll(() => {
+  afterEach(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 

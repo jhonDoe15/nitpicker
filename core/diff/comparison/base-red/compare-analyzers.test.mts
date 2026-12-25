@@ -378,4 +378,13 @@ describe('a rule that crashed on one function', () => {
 
     expect(result.newFindings.map(({ rule }) => rule)).toEqual(['compile-error']);
   });
+
+  it('does not count a near duplicate as new when only the base skipped a pair', () => {
+    const skipped = { ...CRASHED, identity: 'rule-crashed:near-duplicate' };
+    const pair = { ...COMPILE_ERROR, rule: 'near-duplicate', path: 'src/C.java' };
+
+    const { result } = comparedRuns([skipped], [pair]);
+
+    expect(result.newFindings).toEqual([]);
+  });
 });
