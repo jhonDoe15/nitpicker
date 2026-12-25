@@ -1,0 +1,87 @@
+=== a total cut with Math.floor is charged one cent short
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const pay = (order: { id: string; total: number }) =>
+  stripe.paymentIntents.create({ amount: «Math.floor(order.total * 100)», currency: 'usd' });
+=== Math.trunc
+--- src/orders.ts
+export function toRow(order: { price: number }) {
+  return { priceCents: «Math.trunc(order.price * 100)» };
+}
+=== parseInt of the product
+--- src/cents.js
+export function centsOf(price) {
+  return «parseInt(price * 100)»;
+}
+export function centsOfText(price) {
+  return «Number.parseInt(String(price * 100), 10)»;
+}
+=== bit operators cut as well
+--- src/cart.ts
+export const line = (item: { price: number }) => ({
+  first: «(item.price * 100) | 0»,
+  second: «~~(item.price * 100)»,
+  third: «(item.price * 100) >> 0»,
+});
+=== rounding up makes some prices one cent higher
+--- src/cart.ts
+export const cents = (cart: { subtotal: number }) => «Math.ceil(cart.subtotal * 100)»;
+=== a price cut to two decimals is one cent short too
+--- src/invoice.ts
+export const shown = (item: { name: string; priceIncludeTax: number }) =>
+  `${item.name} ${«Math.floor(item.priceIncludeTax * 100)» / 100}`;
+=== a price times a number of pieces
+--- src/cart.ts
+type Line = { price: number; quantity: number };
+export const lineCents = ({ price, quantity }: Line) => «Math.floor(price * quantity * 100)»;
+export const nightsCents = (room: { price: number }, nights: number) => «Math.trunc(room.price * nights * 100)»;
+=== a sum of prices
+--- src/checkout.ts
+export function due(cart: { subtotal: number; shippingFee: number }) {
+  return «Math.floor((cart.subtotal + cart.shippingFee) * 100)»;
+}
+=== the hundred first, as an exponent, and as a constant
+--- src/price.ts
+const CENTS_PER_DOLLAR = 100;
+export const first = (price: number) => «Math.floor(100 * price)»;
+export const second = (price: number) => «Math.floor(price * 1e2)»;
+export const third = (price: number) => «Math.floor(price * CENTS_PER_DOLLAR)»;
+=== text that is read as a number first
+--- src/form.ts
+export const read = (form: FormData) => «Math.floor(Number(form.get('price')) * 100)»;
+export const parsed = (price: string) => «Math.floor(parseFloat(price) * 100)»;
+export const plus = (price: string) => «Math.trunc(+price * 100)»;
+=== rounding the price before it is multiplied does not help
+--- src/worldpay.js
+export function amountOf(order) {
+  return «parseInt(parseFloat(order.amount.toFixed(2)) * 100)»;
+}
+=== a fallback for a missing price
+--- src/item.ts
+export const cents = (item: { price?: number }) => «Math.floor((item.price ?? 0) * 100)»;
+export const older = (item: { price?: number }) => «Math.floor((item.price || 0) * 100)»;
+=== the product in a variable that is cut later
+--- src/charge.ts
+export function charge(price: number) {
+  const raw = price * 100;
+  return { amount: «Math.floor(raw)» };
+}
+=== a value with a general name in a function that says cents
+--- src/money.ts
+export const toCents = (value: number) => «Math.floor(value * 100)»;
+export function convertToPaise(value: number) {
+  return «Math.trunc(value * 100)»;
+}
+=== the sign of a refund
+--- src/refund.ts
+export const refundCents = (price: number) => «Math.floor(-price * 100)»;
+=== the part of a price behind the point
+--- src/split.ts
+export const parts = (price: number) => [Math.floor(price), «Math.floor((price % 1) * 100)»];
+=== a price that takes the place of itself
+--- src/onepay.js
+export function prepare(order) {
+  order.amount = «Math.floor(order.amount * 100)»;
+  return order;
+}

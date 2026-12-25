@@ -1,0 +1,69 @@
+=== the missing value is tested
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (req.body.stock !== undefined) product.stock = req.body.stock;
+  if (req.body.price != null) product.price = req.body.price;
+  if ('isActive' in req.body) product.isActive = req.body.isActive;
+  if (typeof req.body.featured === 'boolean') product.featured = req.body.featured;
+  product.position = req.body.position ?? product.position;
+  res.json(await product.save());
+};
+=== zero, false and empty are let through beside the test
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const { stock, isActive, description } = req.body;
+  const product = await Product.findById(req.params.id);
+  if (stock || stock === 0) product.stock = stock;
+  if (isActive || isActive === false) product.isActive = isActive;
+  if (description || description === '') product.description = description;
+  res.json(await product.save());
+};
+=== the other branch says what happens
+--- src/orders.js
+const Order = require('./order.model');
+exports.update = async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (req.body.discount) {
+    order.discount = req.body.discount;
+  } else {
+    order.discount = 0;
+  }
+  order.gift = req.body.gift ? req.body.gift : false;
+  if (req.body.note) order.note = req.body.note;
+  else order.note = undefined;
+  res.json(await order.save());
+};
+=== the default is the same value
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const { stock, isActive, description } = req.body;
+  const data = {
+    stock: stock || 0,
+    isActive: isActive || false,
+    description: description || '',
+  };
+  res.json(await Product.findByIdAndUpdate(req.params.id, data, { new: true }));
+};
+=== a value that was tested before
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const { stock } = req.body;
+  if (stock === 0) return res.status(400).json({ message: 'Use the archive route for an empty stock' });
+  const product = await Product.findById(req.params.id);
+  if (stock) product.stock = stock;
+  res.json(await product.save());
+};
+=== a function that is asked before
+--- src/products.js
+const Product = require('./product.model');
+const { isGiven } = require('./values');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (isGiven(req.body.stock)) product.stock = req.body.stock;
+  res.json(await product.save());
+};

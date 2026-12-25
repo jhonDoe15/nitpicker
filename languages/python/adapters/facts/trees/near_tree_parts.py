@@ -84,9 +84,9 @@ def bound_names(function):
 
 
 class BaseConverter:
-    def __init__(self, scope, text):
+    def __init__(self, scope, source_lines):
         self.scope = scope
-        self.text = text
+        self.source_lines = source_lines
         self.converted = {}
 
     def get(self, source):
@@ -96,7 +96,7 @@ class BaseConverter:
 
     def opaque(self, source):
         kind = "statement" if isinstance(source, ast.stmt) else "expression"
-        segment = ast.get_source_segment(self.text, source) or type(source).__name__
+        segment = self.source_lines.segment(source) or type(source).__name__
         return located(kind, source, value=f"{type(source).__name__}:{flat(segment)}")
 
     def name(self, text, source):
@@ -116,7 +116,7 @@ class BaseConverter:
     def type_of(self, source):
         if source is None:
             return NONE
-        segment = ast.get_source_segment(self.text, source) or ""
+        segment = self.source_lines.segment(source) or ""
         return located("type", source, value=re.sub(r"\s+", "", segment))
 
     def parameters(self, arguments, source):
@@ -147,7 +147,7 @@ class BaseConverter:
         if node is None:
             return None
         if node["kind"] in SNIPPET_KINDS and "text" not in node:
-            segment = ast.get_source_segment(self.text, source)
+            segment = self.source_lines.segment(source)
             if segment:
                 node["text"] = shortened(segment)
         return node
