@@ -42,3 +42,33 @@ fn attributes_pmd_has_are_read() {
         assert_eq!(refused(query), None, "{query}");
     }
 }
+
+fn unrecorded(query: &str) -> Option<String> {
+    super::unrecorded(&Parser::parse(query, Vec::new()).expect(query).0)
+}
+
+#[test]
+fn an_attribute_the_engine_does_not_record_is_named() {
+    for (query, what) in [
+        ("//Block[@Empty = true()]", "@Empty on Block"),
+        ("//TryStatement[@TryWithResources = true()]", "@TryWithResources on TryStatement"),
+        ("//Block[@containsComment = true()]", "@containsComment on Block"),
+        ("//StringLiteral[@LiteralText != '']", "@LiteralText on StringLiteral"),
+        ("//*[@containsComment]", "@containsComment"),
+    ] {
+        assert_eq!(unrecorded(query).as_deref(), Some(what), "{query}");
+    }
+}
+
+#[test]
+fn an_attribute_the_engine_records_is_left_alone() {
+    for query in [
+        "//StringLiteral[@Empty = true()]",
+        "//VariableAccess[@ParenthesisDepth = 0]",
+        "(//Block|//StringLiteral)/@Empty",
+        "//*[@Empty]",
+        "//MethodCall[@BeginLine > 1]",
+    ] {
+        assert_eq!(unrecorded(query), None, "{query}");
+    }
+}

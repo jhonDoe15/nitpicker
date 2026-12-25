@@ -66,6 +66,10 @@ that asks a named node for an attribute PMD does not give it, or any node for an
 read: a custom rule is refused, one of nitpicker's rules stops the run, and a project's XPath rule is handed back
 to PMD. The attribute axis never gives what the engine alone records on its tree.
 
+The engine records only some of those attributes. `attributes/unrecorded.txt` lists the ones it does not, and a
+custom rule that asks a named node for one of them is refused, since it has no PMD to fall back on. A project's
+rule that asks for one is handed back to PMD at run time, and none of nitpicker's rules may ask for one.
+
 Other switches: `--xpath-only <rule,rule>` (or the rule names in `--rules`) runs some rules, `--debug xpath-stats=<file>` writes time
 and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each
 type question the resolver gave up on.

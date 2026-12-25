@@ -293,7 +293,8 @@ impl<'a, 't> Builder<'a, 't> {
 
     fn set(&mut self, id: u32, key: &'static str, value: Value) {
         let name = self.nodes[id as usize].name;
-        debug_assert!(engine_only(key) || super::xpath::attributes::pmd_has(name, key), "{name} has no @{key} in PMD");
+        debug_assert!(engine_only(key) || !super::xpath::attributes::pmd_lacks(name, key), "{name} has no @{key} in PMD");
+        debug_assert!(!super::xpath::attributes::listed_as_unrecorded(name, key), "take {name} @{key} off unrecorded.txt");
         let attributes = &mut self.nodes[id as usize].attributes;
         match attributes.iter_mut().find(|(known, _)| *known == key) {
             Some(slot) => slot.1 = value,
@@ -1776,8 +1777,8 @@ impl<'a, 't> Builder<'a, 't> {
         let id = self.plain(parent, inner);
         if self.nodes[id as usize].name != "AmbiguousName" {
             self.set(id, "Parenthesized", flag(depth > 0));
+            self.set(id, "ParenthesisDepth", Value::Whole(depth));
             if depth > 0 {
-                self.set(id, "ParenthesisDepth", Value::Whole(depth));
                 self.nodes[id as usize].start = node.start_byte();
                 self.nodes[id as usize].end = node.end_byte();
             }
