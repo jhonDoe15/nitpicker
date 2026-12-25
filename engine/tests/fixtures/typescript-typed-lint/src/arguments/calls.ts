@@ -34,3 +34,15 @@ function right(): number {
 function left(): number {
   return 0;
 }
+
+function holds(outer: string, inner: string) {
+  return outer.includes(inner);
+}
+
+export function same(outer: string, inner: string) {
+  return holds(outer, inner) && holds(inner, outer);
+}
+
+export function other(outer: string, inner: string) {
+  return holds(inner, outer);
+}
