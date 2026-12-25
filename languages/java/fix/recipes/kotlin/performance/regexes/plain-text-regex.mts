@@ -1,7 +1,7 @@
 import { trimmed as untypedTrimmed } from '../../../../../adapters/kotlin/scan/templates/plus-operands.mts';
 import {
   literalText as untypedLiteralText,
-  regexSites as untypedRegexSites,
+  singlePatternSites as untypedSinglePatternSites,
 } from '../../../../../adapters/kotlin/scan/regexes/regex-values.mts';
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
 import { splitArguments } from '../../shared/kotlin-scan.mts';
@@ -11,12 +11,12 @@ import { captured } from '../../shared/captured.mts';
 
 type RegexSite = {
   readonly part: Span | undefined;
-  readonly count: number;
   readonly start: number;
   readonly end: number;
 };
 
-const regexSites: (scanned: ScannedKotlin) => readonly RegexSite[] = untypedRegexSites;
+const singlePatternSites: (scanned: ScannedKotlin) => (span: Span) => RegexSite | undefined =
+  untypedSinglePatternSites;
 const literalText: (scanned: ScannedKotlin, part: Span) => string | undefined = untypedLiteralText;
 const trimmed: (code: string, span: Span) => Span = untypedTrimmed;
 
@@ -61,7 +61,7 @@ export const plainTextRegexRecipe = kotlinRecipe({
   keepComments: true,
   find(scanned): readonly KotlinFound[] {
     const { code, source } = scanned;
-    const sites = regexSites(scanned).filter((site) => site.count === 1);
+    const siteAt = singlePatternSites(scanned);
     return [...code.matchAll(PLAIN_USE)].flatMap((match) => {
       const open = match.index + match[0].length - 1;
       const { close, parts } = splitArguments(code, open);
@@ -69,8 +69,7 @@ export const plainTextRegexRecipe = kotlinRecipe({
       if (first === undefined || !accepted(scanned, match, parts)) {
         return [];
       }
-      const argument = trimmed(code, first);
-      const site = sites.find(({ start, end }) => start === argument.start && end === argument.end);
+      const site = siteAt(trimmed(code, first));
       if (
         site?.part === undefined ||
         !isPlain(literalText(scanned, site.part)) ||

@@ -696,7 +696,7 @@
     "mayBeIntended": false
   },
   "UnusedFormalParameter": {
-    "fix": "Remove the parameter and update the callers, or use it; when a framework fixes the signature, name it unusedX or ignoredX. A constructor that takes a bean only so that the bean exists first says so with @DependsOn.",
+    "fix": "Remove the parameter, or use it; name it unusedX when a framework fixes the signature, and use @DependsOn for a bean that only has to exist first.",
     "mayBeIntended": true
   },
   "UnusedLocalVariable": {

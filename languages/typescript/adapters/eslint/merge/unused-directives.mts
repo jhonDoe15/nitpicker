@@ -146,7 +146,7 @@ export function withSharedUnusedDirectives<R extends Run>(
   if (scopes.size === 0) {
     return run;
   }
-  const kept = keptFindings(run.reports, scopes);
+  const keptBy = Map.groupBy(keptFindings(run.reports, scopes).values(), ({ name }) => name);
   const inlineOwners = inlineDisabledOwners(run.reports, scopes);
   const reports = new Map(
     [...run.reports].map(([name, report]) => [
@@ -160,9 +160,7 @@ export function withSharedUnusedDirectives<R extends Run>(
                   !isUnusedDirective(finding) &&
                   (!isInlineDisabled(finding) || inlineOwners.get(directiveKey(finding)) === name),
               ),
-              ...[...kept.values()]
-                .filter((reporter) => reporter.name === name)
-                .map(({ finding }) => finding),
+              ...(keptBy.get(name) ?? []).map(({ finding }) => finding),
             ],
           }
         : report,

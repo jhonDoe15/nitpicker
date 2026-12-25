@@ -57,12 +57,12 @@ function usedNames({
   );
 }
 
-function rootOf(name: string, aliases: readonly Alias[]): string {
+function rootOf(name: string, localOf: ReadonlyMap<string, string>): string {
   const chain = new Set([name]);
   for (const current of chain) {
-    const alias = aliases.find(({ exported }) => exported === current);
-    if (alias !== undefined) {
-      chain.add(alias.local);
+    const local = localOf.get(current);
+    if (local !== undefined) {
+      chain.add(local);
     }
   }
   return [...chain].reduce((_first, current) => current, name);
@@ -77,8 +77,11 @@ function onwardEdges({
   bindings: ReadonlyMap<string, Binding>;
   used: ReadonlySet<string>;
 }): (NamedLink & { readonly specifier: string })[] {
+  const localOf = new Map(
+    exports.aliases.toReversed().map(({ exported, local }) => [exported, local] as const),
+  );
   return [...exports.locals, ...exports.aliases]
-    .map(({ local, exported }) => ({ exported, root: rootOf(local, exports.aliases) }))
+    .map(({ local, exported }) => ({ exported, root: rootOf(local, localOf) }))
     .flatMap(({ exported, root }) => {
       const binding = bindings.get(root);
       return binding === undefined || used.has(root)

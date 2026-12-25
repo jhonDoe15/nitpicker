@@ -23,15 +23,14 @@ function recipePlan(rule: string): (input: RecipePlanInput) => RecipePlan {
     if (projectRoot === undefined) {
       return { fixes: [], notes: [] };
     }
-    const targets = springConfigTargets({ projectRoot, files }).filter(
-      (target) => target.rule === rule,
+    const targetsIn = Map.groupBy(
+      springConfigTargets({ projectRoot, files }).filter((target) => target.rule === rule),
+      (target) => target.path,
     );
     const results = files.map((file) =>
       fixesFor(
         configFile(file),
-        targets
-          .filter(({ path: name }) => name === file.path)
-          .map((target) => ({ target, op: operationFor(target) })),
+        (targetsIn.get(file.path) ?? []).map((target) => ({ target, op: operationFor(target) })),
       ),
     );
     return {
