@@ -15,6 +15,7 @@
 //! A name the model cannot place resolves to `None`, and a rule treats that as "do not report", never as a guess.
 //! Every `Cargo.toml` and `Cargo.lock` is read once per run, every package is built once, and module files are
 //! parsed only when a lookup walks into them.
+mod lock;
 pub(in crate::rust) mod manifest;
 mod modules;
 mod resolve;
@@ -23,6 +24,7 @@ mod scope;
 mod tests;
 
 pub use scope::plain as plain_name;
+pub use lock::stated;
 pub use manifest::{Dependency, Package};
 pub use resolve::{Import, Model};
 pub use scope::plain;
@@ -65,7 +67,7 @@ const DEPTH: usize = 32;
 
 /// The absolute form of a path with `.` and `..` taken out by their text, so the same file has one key however
 /// it was reached (`#[path = "../x.rs"]`, a relative run root).
-pub(in crate::rust) fn normal(path: &Path) -> PathBuf {
+pub fn normal(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut clean = PathBuf::new();
     for part in absolute.components() {

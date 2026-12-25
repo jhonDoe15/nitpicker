@@ -1,5 +1,6 @@
 //! Which versions of a library behave the way a rule says: the table `shared/library-behaviours/behaviours.json`,
 //! asked for the version one file uses.
+mod cargo;
 pub mod npm;
 mod range;
 #[cfg(test)]
@@ -31,10 +32,20 @@ struct Behaviour {
 static BEHAVIOURS: LazyLock<HashMap<String, Behaviour>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../shared/library-behaviours/behaviours.json")).expect("behaviours.json is valid"));
 
-fn npm_behaviour(id: &str) -> &'static Behaviour {
+fn behaviour_in(ecosystem: &str, id: &str) -> &'static Behaviour {
     let behaviour = BEHAVIOURS.get(id).unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
-    assert_eq!(behaviour.ecosystem, "npm", "{id} is not about an npm package");
+    assert_eq!(behaviour.ecosystem, ecosystem, "{id} is about another ecosystem");
     behaviour
+}
+
+fn npm_behaviour(id: &str) -> &'static Behaviour {
+    behaviour_in("npm", id)
+}
+
+/// The answer for the version of the crate that this Rust source file uses.
+pub fn for_crate_of(id: &str, source_file: &Path) -> Answer {
+    let behaviour = behaviour_in("cargo", id);
+    cargo::answer(source_file, &behaviour.library, &behaviour.versions)
 }
 
 /// The answer for the version of the npm package that this source file uses, for a rule without types.
