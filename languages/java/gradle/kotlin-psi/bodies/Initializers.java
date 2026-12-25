@@ -43,6 +43,13 @@ public final class Initializers {
     return arguments.size() == 1 ? clip(arguments.get(0).getArgumentExpression()) : null;
   }
 
+  public static @Nullable Boolean spreads(KtProperty property) {
+    boolean spread =
+        Shapes.selected(property.getInitializer()) instanceof KtCallExpression call
+            && call.getValueArguments().stream().anyMatch(argument -> argument.getSpreadElement() != null);
+    return spread ? Boolean.TRUE : null;
+  }
+
   public static @Nullable KtExpression lazyValue(KtProperty property) {
     for (KtLambdaArgument argument : lazyArguments(property)) {
       KtExpression value = lastStatement(argument);
