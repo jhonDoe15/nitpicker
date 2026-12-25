@@ -113,7 +113,7 @@ pub fn run_read<F: Borrow<SourceFile>>(
     let rules = rules_of(language, options, only);
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
-    // The project is built from outlines, which are dropped before the rules run: a file's full tree lives only while its rules run.
+    // The project is built from outlines, which are dropped before the rules run: a full tree that `read` does not keep lives only while its rules run.
     let outlines: Vec<SourceFile> = if needed { files.par_iter().filter_map(|path| outline_of(path, language, options)).collect() } else { Vec::new() };
     let parse_ms = started.elapsed().as_secs_f64() * 1e3;
     let project = language.project(&outlines, options, needed);

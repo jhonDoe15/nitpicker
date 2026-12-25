@@ -14,8 +14,18 @@ pub struct TestModules(Vec<PathBuf>);
 
 impl TestModules {
     pub fn of(files: &[Listed]) -> TestModules {
-        let read = |listed: &Listed| crate::engine::guard::file(PASS, &listed.shown, || declared(listed)).ok().flatten();
-        let (test, other): (Vec<_>, Vec<_>) = files.par_iter().filter_map(read).map(|found| (found.test, found.other)).unzip();
+        TestModules::among(files.par_iter().filter_map(read).collect())
+    }
+
+    /// `of` for a caller that reads the files for nothing else: only files that can declare a module are parsed,
+    /// and each is dropped once it is read.
+    pub fn alone(files: Vec<Listed>) -> TestModules {
+        let named = |listed: &Listed| crate::engine::source::read_text(&listed.path).is_some_and(|text| text.contains("mod"));
+        TestModules::among(files.into_par_iter().filter(named).filter_map(|listed| read(&listed)).collect())
+    }
+
+    fn among(found: Vec<Found>) -> TestModules {
+        let (test, other): (Vec<_>, Vec<_>) = found.into_iter().map(|found| (found.test, found.other)).unzip();
         let other: HashSet<PathBuf> = other.into_iter().flatten().collect();
         TestModules(test.into_iter().flatten().filter(|module| !other.contains(module)).collect())
     }
@@ -46,6 +56,10 @@ struct Place {
     beside: PathBuf,
     below: PathBuf,
     test: bool,
+}
+
+fn read(listed: &Listed) -> Option<Found> {
+    crate::engine::guard::file(PASS, &listed.shown, || declared(listed)).ok().flatten()
 }
 
 fn declared(listed: &Listed) -> Option<Found> {

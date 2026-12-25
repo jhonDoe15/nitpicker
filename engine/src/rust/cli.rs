@@ -206,12 +206,13 @@ pub fn structure(rest: &[String]) {
     rest.retain(|argument| argument != "--test-files");
     let given = given("rust-structure", &rest, &[]);
     let files = listed(&given.files);
-    let tests = super::test_modules::TestModules::of(&files);
     if only_tests {
+        let tests = super::test_modules::TestModules::alone(files);
         let declared: Vec<&String> = given.files.iter().filter(|(path, _)| tests.holds(std::path::Path::new(path))).map(|(_, shown)| shown).collect();
         args::emit(given.out.as_deref(), &serde_json::json!({ "testFiles": declared }).to_string());
         return;
     }
+    let tests = super::test_modules::TestModules::of(&files);
     let counted = each(files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path))).into_iter().map(|function| super::structure::Function { source: shown.to_string(), ..function }).collect();
         (file.text.lines().count(), functions)
