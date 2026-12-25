@@ -18,7 +18,6 @@ fn tests() -> PathBuf {
 fn found(rule: &str, folder: &Path, tag: &str) -> Vec<String> {
     let out = std::env::temp_dir().join(format!("nitpicker-time-limits-{tag}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(folder)
         .args(["--rules", "_XPath", "--xpath-only", rule, "--xpath-rules"])
         .arg(tests().join("rules").join("all.json"))

@@ -33,6 +33,7 @@ describe('component-story-missing through the CLI', () => {
         path: 'src/Table.tsx',
         identity: 'component-story-missing:Table',
         location: { line: 1 },
+        enclosingFunction: { name: 'Table', startLine: 1, endLine: 13 },
         message:
           'Most components in this project have a story. Add src/Table.stories.tsx for Table. If this is intended, add {"rule":"component-story-missing","paths":["src/Table.tsx"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
         allowedForm: 'Add src/Table.stories.tsx for Table.',

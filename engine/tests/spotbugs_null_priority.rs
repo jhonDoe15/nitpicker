@@ -9,7 +9,6 @@ type Row = (String, String, u64, String, u64);
 fn found(case: &Path, name: &str, patterns: &BTreeSet<String>) -> Vec<Row> {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-null-priority-{name}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(case)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -29,7 +28,7 @@ fn found(case: &Path, name: &str, patterns: &BTreeSet<String>) -> Vec<Row> {
             let file = text(finding, "file");
             let file = format!("{name}/{}", file.strip_prefix(&prefix).unwrap_or(&file));
             let line = finding["line"].as_u64().expect("line");
-            (file, text(finding, "rule"), line, text(finding, "message"), finding["priority"].as_u64().unwrap_or(0))
+            (file, text(finding, "rule"), line, text(finding, "message"), finding["data"]["priority"].as_u64().unwrap_or(0))
         })
         .collect()
 }

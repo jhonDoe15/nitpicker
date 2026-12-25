@@ -2,6 +2,7 @@
 //! compares the findings with what the plugin reported for the same files. The expected file comes from
 //! `parity/regexp-lint-expected.mts <list> <out> <the rules>` run on the fixtures. A file whose types the engine can't
 //! read the way the plugin does is one whose regexp rules the engine hands back to ESLint.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -40,10 +41,10 @@ fn engine_rows() -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-usage-{}.tsv", std::process::id()));
     let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 #[test]
