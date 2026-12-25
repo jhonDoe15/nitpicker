@@ -14,6 +14,15 @@ typescriptRuleTester().run('no-unordered-query: the places where a result goes',
     drizzle(`const [row] = await ${OPEN}.limit(1); return (n || row) && true;`),
     drizzle(`const [, rows] = await Promise.all([n, ${OPEN}.limit(5)]); return rows.length;`),
     drizzle(
+      `const [a] = await Promise.allSettled([${OPEN}.limit(5)]); if (a.status === 'rejected') throw a.reason; return Boolean(a.value[0]);`,
+    ),
+    drizzle(
+      `const [, a] = await Promise.allSettled([n, ${OPEN}.limit(n + 1)]); if (a.status === 'rejected') throw n; if (a.value.length > n) throw id; return a.value;`,
+    ),
+    drizzle(
+      `const [a] = await Promise.allSettled([${OPEN}.limit(5)]); const rows = a.status === 'fulfilled' ? a.value : []; return rows.length;`,
+    ),
+    drizzle(
       `const rows = await ${OPEN}.limit(5); for (const { id } of rows) await db.delete(jobs).where(eq(jobs.id, id));`,
     ),
   ],
@@ -22,6 +31,12 @@ typescriptRuleTester().run('no-unordered-query: the places where a result goes',
       drizzle(`const all = await Promise.all([${OPEN}.limit(5)]); return all.length;`),
       drizzle(`const [a] = await Promise.all([n, ${OPEN}.limit(5)]); return a.length;`),
       drizzle(`const [, a] = await Promise.all([${OPEN}.limit(5), n]); return a.length;`),
+      drizzle(`const [a] = await Promise.allSettled([${OPEN}.limit(5)]); return a.value;`),
+      drizzle(`const [a] = await Promise.allSettled([${OPEN}.limit(5)]); return a.value[0];`),
+      drizzle(`const [a] = await Promise.allSettled([${OPEN}.limit(5)]); return a;`),
+      drizzle(`const [a] = await Promise.allSettled([${OPEN}.limit(5)]); return a.toString();`),
+      drizzle(`const [{ value }] = await Promise.allSettled([${OPEN}.limit(5)]); return value;`),
+      drizzle(`const all = await Promise.allSettled([${OPEN}.limit(5)]); return all.length;`),
       drizzle(`return (await Promise.race([${OPEN}.limit(5)])).length;`),
       drizzle(`const rows = await ${OPEN}.limit(5); return ids(rows.slice(0, 2));`),
       drizzle(

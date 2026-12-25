@@ -42,7 +42,6 @@ pub struct FilePlan {
     pub reads: Vec<Read>,
     /// `{ name }` in a binding position or in the target of an assignment.
     pub picks: Vec<Pick>,
-    pub unparsed: bool,
     /// For files with characters outside ASCII: byte offset just past each such character, and how many
     /// fewer UTF-16 units than bytes the text has up to there. The compiler counts UTF-16 units.
     pub wide: Vec<(u32, u32)>,
@@ -50,7 +49,7 @@ pub struct FilePlan {
 
 impl FilePlan {
     pub fn empty() -> FilePlan {
-        FilePlan { classes: Vec::new(), reads: Vec::new(), picks: Vec::new(), unparsed: false, wide: Vec::new() }
+        FilePlan { classes: Vec::new(), reads: Vec::new(), picks: Vec::new(), wide: Vec::new() }
     }
     /// A byte offset as the compiler counts it.
     pub fn units(&self, offset: u32) -> u32 {
@@ -119,7 +118,7 @@ pub fn plan_of(path: &str, text: &str) -> FilePlan {
                 implements: class.implements.iter().map(|heritage| place(TYPE_REFERENCE, heritage.span)).collect(),
             })
             .collect();
-        let mut plan = FilePlan { classes, reads: Vec::new(), picks: Vec::new(), unparsed: file.panicked, wide: wide_of(text) };
+        let mut plan = FilePlan { classes, reads: Vec::new(), picks: Vec::new(), wide: wide_of(text) };
         let mut around: Vec<Option<(u32, u32)>> = Vec::with_capacity(tree.nodes.len());
         for (index, node) in tree.nodes.iter().enumerate() {
             let inherited = tree.parent(index as u32).and_then(|parent| around[parent as usize]);

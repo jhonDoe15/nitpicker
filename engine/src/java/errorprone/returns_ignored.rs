@@ -146,7 +146,7 @@ fn call(context: &Context, node: Node) {
     let index = context.resolver.index;
     let Some(declaring) = index.get(&resolved.declaring) else { return };
     let receiver = if node.child_by_field_name("object").is_some() { resolved.receiver.name() } else { resolved.declaring.clone() };
-    if !expected(index, &receiver, &resolved.declaring, &declaring.package, method, &context.resolver.scope.package) {
+    if !expected(index, &receiver, &declaring.package, method, &context.resolver.scope.package) {
         return;
     }
     if mocking(context, node) || exception_testing(context, node) || inside_throw_assertion(context, node) || bdd_verification(context, node) {
@@ -200,7 +200,7 @@ fn reference(context: &Context, node: Node) {
     let candidates = referenced(context, qualifier, name, function.parameters.len());
     let verdict = |(class, method): &(&ClassInfo, &Method)| {
         let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void");
-        !nothing && expected(index, &receiver, &class.name, &class.package, method, &context.resolver.scope.package)
+        !nothing && expected(index, &receiver, &class.package, method, &context.resolver.scope.package)
     };
     if !candidates.is_empty() && candidates.iter().all(verdict) {
         let shown = if constructor { context.text(qualifier) } else { name };

@@ -20,9 +20,9 @@ pub struct EarlyWait<'v> {
 }
 
 /// A task whose first use ends the wait's protection: a variable's reads, or a member path.
-enum Task<'v> {
+enum Task {
     Reads(Vec<(u32, u32)>),
-    Member(String, Node<'v>),
+    Member(String),
 }
 
 fn is_accessor(name: &str) -> bool {
@@ -36,7 +36,7 @@ fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let property = callee.node("property").filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
     property.name().map(|name| name.into_owned())
 }
 
@@ -119,15 +119,15 @@ fn reads_any(statement: Node, reads: &[(u32, u32)]) -> bool {
 fn uses_task(task: &Task, handle: Node, statement: Node) -> bool {
     match task {
         Task::Reads(reads) => reads_any(statement, reads),
-        Task::Member(path, _) => mentions(statement, path) || touches_owner(statement, handle),
+        Task::Member(path) => mentions(statement, path) || touches_owner(statement, handle),
     }
 }
 
-fn task_of<'v>(env: Env<'_, '_, 'v>, handle: Node<'v>, block: Node<'v>, index: usize) -> Option<Task<'v>> {
+fn task_of<'v>(env: Env<'_, '_, 'v>, handle: Node<'v>, block: Node<'v>, index: usize) -> Option<Task> {
     if handle.is("MemberExpression") {
         let path = member_path(handle)?;
         let before = &block.nodes("body")[..index];
-        return member_started_earlier(before, handle, &path).then_some(Task::Member(path, handle));
+        return member_started_earlier(before, handle, &path).then_some(Task::Member(path));
     }
     if !started_earlier(env, handle, block) {
         return None;

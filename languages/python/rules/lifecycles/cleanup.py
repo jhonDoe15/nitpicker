@@ -11,7 +11,6 @@ from lifecycles.scopes import (
 
 RULE = "cleanup-skipped-on-failure"
 MAX_NAMED = 3
-RESET_NAMES = {"None", "False"}
 GATHERS = {"gather"}
 
 

@@ -4,7 +4,7 @@ use super::super::super::shown::{annotated_parameters, class_shown, method_shown
 use super::super::varargs::arguments;
 use super::super::{UNCHECKED, Unchecked, reifiable};
 use super::{Use, raw_conversion};
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, parent};
 use crate::java::types::expr::{Call, unwrap};
 use crate::java::types::model::{Method, Type, flag};
 use tree_sitter::Node;

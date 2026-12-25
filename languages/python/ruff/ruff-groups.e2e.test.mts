@@ -2,7 +2,7 @@ import { RUFF_CONFIG } from '../catalog/ruff-config-file.mts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { isStableRuffRule, ruffSelection } from './typed/ruff-select.mts';
+import { isStableRuffRule, ruffSelection } from './test-support/ruff-select.mts';
 import { installedRuffRules } from './test-support/installed-ruff-rules.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';

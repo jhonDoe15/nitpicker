@@ -37,7 +37,6 @@ pub struct LombokLock {
     pub kind: LockKind,
     pub name: String,
     pub made: bool,
-    pub at: usize,
 }
 
 const NAMES: &[(&str, LockKind)] = &[
@@ -83,7 +82,7 @@ impl Resolver<'_> {
             _ if has_modifier(method, "static") => "$LOCK".to_string(),
             _ => "$lock".to_string(),
         };
-        Some(LombokLock { kind, name, made, at: annotation.start_byte() })
+        Some(LombokLock { kind, name, made })
     }
 
     /// Adds the lock fields Lombok writes for the methods of a class body to `info`, which holds its own fields.

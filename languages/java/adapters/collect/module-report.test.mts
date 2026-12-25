@@ -10,7 +10,7 @@ import { withoutRouteFields } from '../../../../core/exceptions/test-support/rou
 import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
 import { findingsOf, trackedFindingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { defined } from '../../builds/test-support/defined.mts';
-import { prefixedFinding, readModuleFindings, readModuleReport } from './module-report.mts';
+import { prefixedFinding, readModuleReport } from './module-report.mts';
 import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 
 const ROUTE =
@@ -95,12 +95,12 @@ const summary = (findings: readonly JavaFinding[]): string[][] =>
     .map(({ tool, rule, path: file }) => [tool, rule, file])
     .sort((left, right) => byCodeUnits(left.join(','), right.join(',')));
 
-describe('readModuleFindings', () => {
+describe('readModuleReport findings', () => {
   it('reads each Maven module report and prefixes its paths with the module folder', () => {
     const root = mavenProject();
-    const findings = readModuleFindings(root, [path.join(root, 'app'), path.join(root, 'core')], {
+    const findings = readModuleReport(root, [path.join(root, 'app'), path.join(root, 'core')], {
       reportDirectory: REPORT_DIRECTORY,
-    });
+    }).findings;
     expect(summary(findings)).toEqual([
       ['pmd', 'EmptyCatchBlock', 'app/src/main/java/demo/Main.java'],
       ['pmd', 'EmptyCatchBlock', 'core/src/main/java/demo/Adder.java'],
@@ -133,7 +133,9 @@ describe('readModuleFindings', () => {
         },
       ]),
     );
-    const findings = readModuleFindings(root, [module], { reportDirectory: REPORT_DIRECTORY });
+    const findings = readModuleReport(root, [module], {
+      reportDirectory: REPORT_DIRECTORY,
+    }).findings;
     expect(
       findings
         .filter(({ rule }) => rule === 'function-lines-limit')
@@ -164,23 +166,23 @@ describe('readModuleFindings', () => {
         },
       ]),
     );
-    expect(() => readModuleFindings(root, [module], { reportDirectory: REPORT_DIRECTORY })).toThrow(
-      'Source path escapes the project',
-    );
+    expect(
+      () => readModuleReport(root, [module], { reportDirectory: REPORT_DIRECTORY }).findings,
+    ).toThrow('Source path escapes the project');
   });
 
   it('reads a single module at the project root without a prefix', () => {
     const root = mavenProject();
-    const findings = readModuleFindings(root, [path.join(root, 'app')], {
+    const findings = readModuleReport(root, [path.join(root, 'app')], {
       reportDirectory: REPORT_DIRECTORY,
-    });
+    }).findings;
     expect(summary(findings)).toEqual([
       ['pmd', 'EmptyCatchBlock', 'app/src/main/java/demo/Main.java'],
       ['structure', 'class-methods-limit', 'app/src/main/java/demo/Main.java'],
     ]);
     const single = path.join(root, 'app');
     expect(
-      summary(readModuleFindings(single, [single], { reportDirectory: REPORT_DIRECTORY })),
+      summary(readModuleReport(single, [single], { reportDirectory: REPORT_DIRECTORY }).findings),
     ).toEqual([
       ['pmd', 'EmptyCatchBlock', 'src/main/java/demo/Main.java'],
       ['structure', 'class-methods-limit', 'src/main/java/demo/Main.java'],
@@ -211,11 +213,11 @@ describe('readModuleFindings', () => {
       }),
     );
     const slow = (baselineRoot: string | undefined): string[] =>
-      readModuleFindings(root, [path.join(root, 'app'), path.join(root, 'core')], {
+      readModuleReport(root, [path.join(root, 'app'), path.join(root, 'core')], {
         reportDirectory: REPORT_DIRECTORY,
         baseline: { snapshot: 'head', baselineRoot },
       })
-        .filter(({ tool }) => tool === 'test-runtime')
+        .findings.filter(({ tool }) => tool === 'test-runtime')
         .map(({ path: file }) => file);
 
     expect(slow(base)).toEqual([]);
@@ -233,10 +235,10 @@ describe('readModuleFindings', () => {
     write(path.join(root, 'app', REPORT_DIRECTORY, 'jdeps-classes.txt'), 'demo.Same\ndemo.Main\n');
     write(path.join(root, 'app', REPORT_DIRECTORY, 'jdeps.txt'), '   demo.Main -> demo.Same app\n');
 
-    const coupling = readModuleFindings(root, [path.join(root, 'app'), path.join(root, 'core')], {
+    const coupling = readModuleReport(root, [path.join(root, 'app'), path.join(root, 'core')], {
       reportDirectory: REPORT_DIRECTORY,
     })
-      .filter(
+      .findings.filter(
         ({ identity, path: file }) => identity === 'module:fanIn' && file.endsWith('Same.java'),
       )
       .map((finding) => `${finding.path} ${textOf(fieldOf(fieldOf(finding, 'metric'), 'value'))}`);
@@ -250,12 +252,12 @@ describe('readModuleFindings', () => {
   it('gives a module the same coupling identities whether it is the only one or not', () => {
     const root = mavenProject();
     const coupling = (modules: readonly string[]): string[] =>
-      readModuleFindings(
+      readModuleReport(
         root,
         modules.map((name) => path.join(root, name)),
         { reportDirectory: REPORT_DIRECTORY },
       )
-        .filter(
+        .findings.filter(
           ({ tool, path: file, identity }) =>
             tool === 'coupling' && !file.startsWith('app/') && !(identity ?? '').includes('app/'),
         )
@@ -314,7 +316,9 @@ describe('readModuleFindings', () => {
       `${path.relative(platform, files[0] ?? '')}:3: warning: [rawtypes] found raw type: List\n`,
     );
 
-    const findings = readModuleFindings(root, [platform], { reportDirectory: REPORT_DIRECTORY });
+    const findings = readModuleReport(root, [platform], {
+      reportDirectory: REPORT_DIRECTORY,
+    }).findings;
 
     expect(findings.filter(({ tool }) => ['duplicates', 'javac'].includes(tool))).toEqual([]);
     const parsed: unknown = parseAnalyzerReport({ findings }, 'java');
@@ -340,9 +344,10 @@ describe('readModuleFindings', () => {
     const root = mavenProject();
     const modules = [path.join(root, 'app'), path.join(root, 'core')];
     const classLimits = (exceptions: readonly unknown[]): JavaFinding[] =>
-      readModuleFindings(root, modules, { reportDirectory: REPORT_DIRECTORY, exceptions }).filter(
-        ({ rule }) => rule === 'class-methods-limit',
-      );
+      readModuleReport(root, modules, {
+        reportDirectory: REPORT_DIRECTORY,
+        exceptions,
+      }).findings.filter(({ rule }) => rule === 'class-methods-limit');
     const main = 'app/src/main/java/demo/Main.java';
 
     const offered = classLimits([]).map(({ message }) =>
@@ -447,7 +452,7 @@ function reactor(
   }
   const moduleDirs = Object.keys(modules).map((module) => path.join(root, module));
   return trackedFindingsOf(
-    readModuleFindings(root, moduleDirs, { reportDirectory: REPORT_DIRECTORY }),
+    readModuleReport(root, moduleDirs, { reportDirectory: REPORT_DIRECTORY }).findings,
   );
 }
 

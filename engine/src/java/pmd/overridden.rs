@@ -14,7 +14,7 @@ pub struct Written {
 /// and `=` for a type.
 pub fn shape(text: &str) -> Vec<char> {
     let mut found = Vec::new();
-    for (at, character) in text.char_indices().filter(|(_, character)| matches!(character, '<' | ',')) {
+    for (at, _) in text.char_indices().filter(|(_, character)| matches!(character, '<' | ',')) {
         let rest = text[at + 1..].trim_start();
         let rest = rest.strip_prefix('@').map_or(rest, |marked| marked.split_once(char::is_whitespace).map_or("", |(_, after)| after.trim_start()));
         found.push(match rest.strip_prefix('?').map(str::trim_start) {

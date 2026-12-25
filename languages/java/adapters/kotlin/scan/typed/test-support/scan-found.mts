@@ -5,7 +5,7 @@ import {
   type Subjected,
   lineOf,
   scanKotlinSource,
-} from './typed-scan.mts';
+} from '../typed-scan.mts';
 
 export function foundRuleLines(check: Check<Ruled>, source: string): (string | number)[][] {
   const scanned = scanKotlinSource(source);

@@ -1,4 +1,3 @@
-import { readPinnedTools } from '../../catalog/java-build.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import {
@@ -88,19 +87,5 @@ export function styleOf(tools: unknown, conventions: unknown): KotlinStyle | und
     ktlintDefaults: optionalText(fieldOf(found, 'ktlintDefaults')),
     detektConventions: optionalText(fieldOf(found, 'detektConventions')),
     detektEnforced: optionalText(fieldOf(found, 'detektEnforced')),
-  };
-}
-
-export function pinnedKotlinTools(): KotlinPinned {
-  const pinned = readPinnedTools();
-  function pin(name: string): string {
-    return textOf(pinned[name]);
-  }
-  return {
-    ktlint: pin('ktlint'),
-    ktfmt: pin('ktfmt'),
-    kotlinCompiler: pin('kotlinCompiler'),
-    detekt: pin('detekt'),
-    detektKotlin: pin('detektKotlin'),
   };
 }

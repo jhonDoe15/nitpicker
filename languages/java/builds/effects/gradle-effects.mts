@@ -142,8 +142,3 @@ export function startGradleEffects(reportRoots: readonly string[], finish: Finis
     }
   };
 }
-
-/** `startGradleEffects` joined at once. */
-export function finishGradleEffects(reportRoots: readonly string[], finish: Finish): void {
-  startGradleEffects(reportRoots, finish)();
-}

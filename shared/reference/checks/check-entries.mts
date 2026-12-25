@@ -92,7 +92,7 @@ const MESSAGE_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
   [RULE_IDS.functionComplexity]: ['functionComplexity'],
   [RULE_IDS.crapScoreLimit]: ['crapScoreLimit', 'crapScoreLimitCovered'],
   [RULE_IDS.crapCoverageUnknown]: ['crapCoverageUnknown', 'crapCoverageUnknownJava'],
-  [RULE_IDS.unusedProp]: ['unusedProp'],
+  [RULE_IDS.unusedProp]: ['unusedProp', 'unreadProp'],
   [RULE_IDS.unusedOption]: ['unusedOption'],
   [RULE_IDS.testOnlyExport]: [
     'testOnlyExport',

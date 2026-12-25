@@ -13,13 +13,8 @@ import { isGeneratedJvm } from '../../generated/generated-sources.mts';
 import { toolJava } from './design-jdk.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
 import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
-import {
-  type EngineFactsRequest,
-  engineFacts,
-} from '../../../../../shared/engine/model/engine-facts.mts';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
-import type { EngineHooks } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
@@ -160,22 +155,6 @@ function programFacts({
     ...spawned,
   });
   return jsonFile(target);
-}
-
-type DesignTypes = {
-  readonly modules: readonly unknown[];
-  readonly types: readonly unknown[];
-};
-
-export function designTypesOnEngine(
-  request: EngineFactsRequest,
-  hooks: EngineHooks = {},
-): DesignTypes | undefined {
-  const facts = engineFacts(['java-design-facts'], request, hooks);
-  if (facts === undefined) {
-    return undefined;
-  }
-  return { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
 }
 
 export function produceDesignFacts({

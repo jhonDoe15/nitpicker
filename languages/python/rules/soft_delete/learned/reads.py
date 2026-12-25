@@ -27,7 +27,7 @@ def raw_reads(context):
                     root if is_shortcut(root) else outer_chain(root, context.parents)
                 )
                 status, _ = status_of(
-                    chain, root, model, function, context, frozenset()
+                    chain, model, function, context, frozenset()
                 )
                 found.append(
                     LearnedRead(model.name, chain, function, qualified, status)
