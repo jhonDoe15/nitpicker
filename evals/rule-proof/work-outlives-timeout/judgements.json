@@ -1,0 +1,34 @@
+{
+  "8f2c0b78cbfe": {
+    "verdict": "true",
+    "reason": "The finally block releases the query runner while the operation may still use it."
+  },
+  "8523619e933d": {
+    "verdict": "true",
+    "reason": "The transaction is rolled back and its runner released while the callback goes on."
+  },
+  "f9d2978dd5bf": {
+    "verdict": "true",
+    "reason": "The caller gets an error, and the account and its student profile are still made. The next try is told that the email address is taken."
+  },
+  "125a9d0299e8": {
+    "verdict": "true",
+    "reason": "The next attempt sends the same message while the first may still be delivered, so the reader can get it twice."
+  },
+  "322da3d95298": {
+    "verdict": "true",
+    "reason": "The client is local to the function and nothing closes it on the timeout, so a late connection stays open."
+  },
+  "325d54acee62": {
+    "verdict": "true",
+    "reason": "The client is only closed when it was connected in time, so one that connects late stays open."
+  },
+  "5b2092a8846f": {
+    "verdict": "true",
+    "reason": "The client is only closed when it was connected in time, so one that connects late stays open."
+  },
+  "72305d517215": {
+    "verdict": "true",
+    "reason": "Without the close in the handler, a server that answers late leaves an open client behind."
+  }
+}

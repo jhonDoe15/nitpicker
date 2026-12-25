@@ -1,0 +1,183 @@
+=== a_transport_that_nobody_closes
+--- src/app.ts
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { withTimeout } from './timeout';
+export async function connect(command: string) {
+  const transport = new StdioClientTransport({ command });
+  const client = new Client({ name: 'editor', version: '1.0.0' });
+  try {
+    await withTimeout(client.connect(transport), 5_000); //~ never-given-back client.connect
+    return client;
+  } catch (error) {
+    report(transport);
+    throw error;
+  }
+}
+=== a_function_that_calls_itself_with_the_same_mail
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function send(mail: Mail, tries = 3): Promise<unknown> {
+  try {
+    return await withTimeout(resend.emails.send(mail), 5_000); //~ done-twice resend.emails.send
+  } catch (error) {
+    if (tries === 0) throw error;
+    return send(mail, tries - 1);
+  }
+}
+=== a_transaction_that_may_run_longer_than_the_wait
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export async function move(from: string, to: string) {
+  await withTimeout(
+    prisma.$transaction( //~ writes-later prisma.$transaction
+      async (tx) => {
+        await tx.stock.update({ where: { id: from }, data: { count: { decrement: 1 } } });
+        await tx.stock.update({ where: { id: to }, data: { count: { increment: 1 } } });
+      },
+      { timeout: 30_000 },
+    ),
+    10_000,
+  );
+}
+=== another_package_of_the_project_answers_that_it_failed
+--- packages/db/package.json
+{ "name": "@shop/db", "main": "dist/index.js" }
+--- packages/db/src/index.ts
+export async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late')), ms))]);
+}
+--- apps/server/src/main.ts
+import { within } from '@shop/db';
+import { placeOrder } from './orders';
+export async function POST(req: Request) {
+  try {
+    return Response.json(await within(placeOrder(await req.json()), 5_000)); //~ writes-later placeOrder
+  } catch {
+    return Response.json({ error: 'late' }, { status: 504 });
+  }
+}
+--- apps/server/src/orders.ts
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+export async function placeOrder(cart: { item: string }) {
+  const order = await prisma.order.create({ data: { item: cart.item } });
+  await prisma.payment.create({ data: { order: order.id } });
+}
+=== a_very_long_call_is_shortened
+--- src/app.ts
+import { supabase } from './supabase';
+import { withTimeout } from './timeout';
+export async function save(row: Row) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(
+        supabase.from('orders').insert({ id_of_the_customer: row.customer, name_of_the_item: row.item, price: row.price }).select().single(), //~ done-twice supabase.from('orders').insert(..).select().single
+        5_000,
+      );
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+}
+--- src/supabase.ts
+import { createClient } from '@supabase/supabase-js';
+export const supabase = createClient(process.env.URL!, process.env.KEY!);
+=== a_step_after_the_timeout_answers_that_it_failed
+--- src/app.ts
+import { placeOrder } from './orders';
+import { withTimeout } from './timeout';
+export async function POST(req: Request) {
+  let failed: unknown;
+  try {
+    await withTimeout(placeOrder(await req.json()), 5_000); //~ writes-later placeOrder
+  } catch (error) {
+    failed = error;
+  }
+  if (failed) return Response.json({ error: 'late' }, { status: 504 });
+  return Response.json({ ok: true });
+}
+=== a_transaction_helper_that_only_its_type_explains
+--- src/app.ts
+import { inTransaction } from './transaction';
+import { withTimeout } from './timeout';
+export async function move(from: string, to: string) {
+  await withTimeout(
+    inTransaction(async (tx) => { //~ writes-later inTransaction
+      const found = await tx.stock.findUnique({ where: { id: from } });
+      await tx.move.create({ data: { from, to, count: found.count } });
+    }),
+    10_000,
+  );
+}
+--- src/transaction.ts
+import type { Prisma } from '@prisma/client';
+import { runner } from './runner';
+export const inTransaction = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) => runner.start(run);
+=== a_loop_of_model_calls_that_answers_tools
+--- src/app.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+async function work(messages: OpenAI.ChatCompletionMessageParam[]) {
+  for (let step = 0; step < 9; step++) {
+    const answer = await client.chat.completions.create({ model: 'm', messages });
+    const { message } = answer.choices[0];
+    if (message.tool_calls?.length) {
+      messages.push(message);
+      continue;
+    }
+    return message.content;
+  }
+  return '';
+}
+export const answer = (content: string) =>
+  Promise.race([
+    work([{ role: 'user', content }]), //~ goes-on-paying work
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late')), 12_000)),
+  ]);
+=== two_tries_at_once_after_a_lookup
+--- src/app.ts
+import { createClient } from '@supabase/supabase-js';
+import { withTimeout } from './timeout';
+const db = createClient('url', 'key');
+export async function register(name: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(save(name), 10_000); //~ done-twice save
+    } catch (error) {
+      console.warn('trying again', error);
+    }
+  }
+}
+async function save(name: string) {
+  const { data: existing } = await db.from('agents').select('id').eq('name', name).maybeSingle();
+  if (!existing) {
+    await db.from('agents').insert({ name, active: true });
+  }
+}
+=== a_client_that_is_only_closed_once_it_was_connected
+--- src/app.ts
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { withTimeout } from './timeout';
+async function safeCloseClient(client: Client) {
+  await client.close().catch(() => undefined);
+}
+export async function call(url: string, name: string) {
+  const client = new Client({ name: 'router', version: '1' });
+  let connected = false;
+  try {
+    const transport = new StreamableHTTPClientTransport(new URL(url));
+    await withTimeout(client.connect(transport), 800); //~ never-given-back client.connect
+    connected = true;
+    return await client.callTool({ name });
+  } catch (error) {
+    if (connected) {
+      await safeCloseClient(client);
+    }
+    throw error;
+  }
+}

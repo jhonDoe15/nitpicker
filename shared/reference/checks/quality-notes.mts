@@ -41,6 +41,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
     'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
   ],
+  'work-outlives-timeout': [
+    'Work that the code stops waiting for after a time limit (`Promise.race` with a timer, `p-timeout`, a `withTimeout` helper) and that then does harm: it writes or sends after the caller was told that it failed, runs a second time beside the first, or uses a connection or lock that was given back.',
+    'A timeout only ends the waiting. The order that was answered with an error is still placed, and the mail that is sent again arrives twice.',
+    'Stop the work: hand it an `AbortSignal` that the timeout aborts and check it before each write, use the time limit of the client itself, give each try the same idempotency key, or wait for the work before its connection or lock goes back.',
+  ],
   'overwritten-optional-spread': [
     'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
     'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',

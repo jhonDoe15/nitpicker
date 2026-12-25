@@ -45,6 +45,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.workOutlivesTimeout,
+    label: 'the check for work that does harm after its timeout',
+    unchecked: 'Work that goes on after its timeout',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
     label: 'the check for optional values that replace each other',
     unchecked: 'Optional values that replace each other',

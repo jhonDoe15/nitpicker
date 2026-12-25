@@ -1,0 +1,317 @@
+=== the_caller_closes_the_transport_it_handed_in
+--- src/app.ts
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { withTimeout } from './timeout';
+export async function connect(transport: Transport) {
+  const client = new Client({ name: 'editor', version: '1.0.0' });
+  await withTimeout(client.connect(transport), 5_000);
+  return client;
+}
+=== a_function_of_the_project_closes_the_transport
+--- src/app.ts
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { withTimeout } from './timeout';
+import { closeQuietly } from './close';
+export async function connect(command: string) {
+  const transport = new StdioClientTransport({ command });
+  const client = new Client({ name: 'editor', version: '1.0.0' });
+  try {
+    await withTimeout(client.connect(transport), 5_000);
+    return client;
+  } catch (error) {
+    await closeQuietly(transport);
+    throw error;
+  }
+}
+--- src/close.ts
+export async function closeQuietly(it: { close(): Promise<void> }) {
+  await it.close().catch(() => undefined);
+}
+=== a_late_answer_that_only_means_no_and_a_later_failure_of_its_own
+--- src/app.ts
+import { prisma } from './prisma';
+export async function answer(req: Request) {
+  const { lead } = await req.json();
+  const isStopped = await Promise.race([
+    noteReply(lead),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2_000)),
+  ]);
+  if (isStopped) return Response.json({ sent: false });
+  const found = await prisma.lead.findUnique({ where: { id: lead } });
+  if (!found) return Response.json({ error: 'unknown lead' }, { status: 404 });
+  return Response.json({ sent: true });
+}
+async function noteReply(lead: string) {
+  const last = await prisma.reply.findFirst({ where: { lead } });
+  await prisma.event.create({ data: { lead } });
+  await prisma.note.create({ data: { lead } });
+  return last?.text === 'stop';
+}
+=== a_function_that_calls_itself_for_the_next_round
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function work(): Promise<void> {
+  const next = await nextMail();
+  if (!next) return;
+  try {
+    await withTimeout(resend.emails.send(next), 5_000);
+  } catch (error) {
+    console.warn('mail is late', error);
+    return work();
+  }
+}
+declare function nextMail(): Promise<Mail | undefined>;
+=== a_ping_whose_connection_goes_back
+--- src/app.ts
+import { pool } from './db';
+import { withTimeout } from './timeout';
+export async function isUp() {
+  const client = await pool.connect();
+  try {
+    await withTimeout(client.query('SELECT 1'), 1_000);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    client.release();
+  }
+}
+=== one_model_answer_that_is_asked_for_again
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+export async function summary(text: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(client.responses.create({ model: 'gpt-5', input: text }), 20_000);
+    } catch (error) {
+      console.warn('no answer', error);
+    }
+  }
+  return undefined;
+}
+=== model_answers_that_each_have_their_own_limit
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+export const run = (questions: string[]) => withTimeout(answers(questions), 60_000);
+async function answers(questions: string[]) {
+  const found: string[] = [];
+  for (const question of questions) {
+    const signal = AbortSignal.timeout(5_000);
+    const answer = await client.responses.create({ model: 'gpt-5', input: question }, { signal });
+    found.push(answer.output_text);
+  }
+  return found;
+}
+=== a_transaction_whose_own_limit_is_not_shown
+--- src/app.ts
+import { prisma } from './prisma';
+import { limits } from './limits.json';
+import { withTimeout } from './timeout';
+export async function move(from: string, to: string) {
+  await withTimeout(
+    prisma.$transaction(
+      async (tx) => {
+        await tx.stock.update({ where: { id: from }, data: { count: { decrement: 1 } } });
+        await tx.stock.update({ where: { id: to }, data: { count: { increment: 1 } } });
+      },
+      { timeout: limits.transaction },
+    ),
+    10_000,
+  );
+}
+=== the_error_that_is_tried_again_is_another_one
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+async function tryAgain<T>(run: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const described = describe(error as Error);
+      last = error;
+      if (!mayPass(described)) throw error;
+    }
+  }
+  throw last;
+}
+const describe = (error: Error) => ({ kind: error.message.includes('network') ? 'network' : 'unknown' });
+const mayPass = (described: { kind: string }) => described.kind === 'network';
+export const sendCode = (to: string) =>
+  tryAgain(async () => {
+    try {
+      return await withTimeout(resend.emails.send({ from: 'a@example.com', to, subject: 'Code' }), 25_000);
+    } catch (error) {
+      throw new Error('The mail could not be sent.');
+    }
+  });
+=== another_package_of_the_project_ends_the_process
+--- package.json
+{ "name": "shop", "private": true }
+--- packages/db/package.json
+{ "name": "@shop/db", "exports": { ".": "./src/index.ts" } }
+--- packages/db/src/index.ts
+export { prepare } from './prepare';
+--- packages/db/src/prepare.ts
+import { prisma } from './prisma';
+export async function prepare() {
+  await Promise.race([
+    fill(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('the database is not ready')), 60_000)),
+  ]);
+}
+async function fill() {
+  await prisma.plan.create({ data: { name: 'free' } });
+  await prisma.plan.create({ data: { name: 'paid' } });
+}
+--- packages/db/src/prisma.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+--- apps/server/src/main.ts
+import { prepare } from '@shop/db';
+async function start() {
+  await prepare();
+  listen();
+}
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+=== only_a_named_error_of_the_answer_is_tried_again
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function send(mail: Mail) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let error: { name?: string } | null;
+    try {
+      ({ error } = await withTimeout(resend.emails.send(mail), 10_000));
+    } catch (late) {
+      error = { name: 'exception' };
+    }
+    if (!error) return true;
+    if (error.name === 'rate_limit_exceeded' && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      continue;
+    }
+    return false;
+  }
+  return false;
+}
+=== work_that_the_route_starts_and_never_waits_for
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export async function GET(req: Request) {
+  try {
+    return await withTimeout(answer(new URL(req.url).searchParams.get('shop')!), 15_000);
+  } catch {
+    return Response.json({ error: 'late' }, { status: 504 });
+  }
+}
+async function answer(shop: string) {
+  const found = await prisma.shop.findUnique({ where: { id: shop } });
+  void (async () => {
+    await prisma.credit.create({ data: { shop } });
+    await prisma.ledger.create({ data: { shop } });
+  })();
+  count(shop).catch(() => undefined);
+  return Response.json(found);
+}
+async function count(shop: string) {
+  await prisma.visit.create({ data: { shop } });
+}
+=== a_later_step_fails_for_its_own_reason
+--- src/app.ts
+import { prisma } from './prisma';
+import { supabase } from './supabase';
+import { withTimeout } from './timeout';
+export async function POST(req: Request) {
+  const jobs: Job[] = await req.json();
+  const scores = new Map<string, number>();
+  try {
+    for (const entry of await withTimeout(scored(jobs), 30_000)) scores.set(entry.id, entry.score);
+  } catch (error) {
+    console.warn('no scores, every job counts the same', error);
+  }
+  const rows = jobs.map((job) => ({ ...job, score: scores.get(job.id) ?? 50 }));
+  const { error: refused } = await supabase.from('jobs').upsert(rows);
+  if (refused) return Response.json({ error: 'the jobs could not be stored' }, { status: 500 });
+  return Response.json(rows);
+}
+async function scored(jobs: Job[]) {
+  const found = await ask(jobs);
+  await prisma.usage.create({ data: { calls: jobs.length } });
+  return found;
+}
+declare function ask(jobs: Job[]): Promise<{ id: string; score: number }[]>;
+--- src/supabase.ts
+import { createClient } from '@supabase/supabase-js';
+export const supabase = createClient(process.env.URL!, process.env.KEY!);
+=== one_state_of_the_same_table_out_of_several
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export const ask = (question: string) => withTimeout(answer(question), 20_000);
+async function answer(question: string) {
+  const key = await prisma.apiKey.findFirstOrThrow({ where: { active: true } });
+  const answered = await call(key.secret, question);
+  if (answered.status === 401) {
+    await prisma.apiKey.update({ where: { id: key.id }, data: { state: 'refused' } });
+  } else {
+    await prisma.apiKey.update({ where: { id: key.id }, data: { state: 'works' } });
+  }
+  return answered.text;
+}
+declare function call(secret: string, question: string): Promise<{ status: number; text: string }>;
+=== a_ping_that_also_asks_for_the_time
+--- src/app.ts
+import { pool } from './db';
+import { withTimeout } from './timeout';
+export async function isUp() {
+  const client = await pool.connect();
+  try {
+    const found = await withTimeout(client.query('SELECT current_database() as name, NOW() as at'), 1_000);
+    return found.rows[0].at;
+  } finally {
+    client.release();
+  }
+}
+=== a_lock_that_only_a_shutdown_waits_for
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+class Store {
+  private readonly mutex = new Mutex();
+  async gracefulShutdown() {
+    try {
+      const release = await Promise.race([
+        this.mutex.acquire(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late')), 3_000)),
+      ]);
+      release();
+    } catch (error) {
+      console.warn('the last write is still running', error);
+    }
+  }
+}
+export const store = new Store();
+=== a_note_in_the_audit_log_that_comes_late
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export const note = (user: string, action: string) => withTimeout(write(user, action), 2_000);
+async function write(user: string, action: string) {
+  const found = await prisma.user.findUnique({ where: { id: user } });
+  await prisma.auditLog.create({ data: { user, action, name: found?.name } });
+}

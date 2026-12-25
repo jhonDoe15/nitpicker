@@ -305,6 +305,57 @@ It stays silent:
 
 A stream handed on through another file is not followed.
 
+## Work that goes on after its timeout (`engine/src/typescript/outlived_timeout/`)
+
+`nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>` finds the places that stop
+waiting for work after a time limit, and reports the work when the code shows the harm it then does. It resolves names
+through imports, path aliases and the packages of the workspace, without types.
+
+A wait is a `Promise.race` with an arm that a timer settles, a `new Promise` written by hand that a timer and the work
+settle, `p-timeout` or `promise-timeout`, or a call of a function of the project that does one of these with the
+promise or function it is handed. The finding sits where the work starts, not in the helper. From the wait the rule
+follows what the timeout turns into, an exception or a value, through `try`, `.catch`, tests on the value and up to five
+callers. `data.harm` says what goes wrong and `data.subject` which work does it:
+
+| `harm`             | What the code shows                                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taken-away`       | The connection, transaction or lock under the work is given back in the code that runs on the timeout.                                                                                               |
+| `never-given-back` | The work is taking a connection of a pool, a lock or a new client, and nobody is there to close it when it arrives.                                                                                  |
+| `done-twice`       | A loop, a function that calls itself, or a retry package starts work again that sends, charges, queues or inserts, without a key or with a new key for each try.                                     |
+| `writes-later`     | The caller is told that it failed (an exception that leaves the known code, an error answer, `{ ok: false }`, a stored `failed`), and something that had not started is then added, sent or charged. |
+| `goes-on-paying`   | A loop of model calls, or one call that runs several steps with tools, goes on without a signal.                                                                                                     |
+
+What a call does comes from a table of packages (`known/`): database clients and query builders, mail, payment, queue,
+lock and model clients. A call of any other package, and a plain HTTP request, does nothing as far as the rule knows.
+
+It stays silent where the work may be stopped or is waited for:
+
+- a signal it is handed or reads that may come before the limit ends, or a flag that the timer sets;
+- a call that closes, kills, destroys, discards or cancels something on the timeout, also through a function of the
+  project with such a name, and a server limit (`statement_timeout`) that ends the query first;
+- a client that other code can still close, an answer that is used although it comes late, a second use of the promise,
+  and a process that ends or shuts down.
+
+It also stays silent where being late does no harm:
+
+- reads, pings and health checks, caches, counted requests, and rows of audit and other log tables;
+- writes that end the same however often they run, a row that is looked up before it is made (`if (!existing)`), and
+  functions named `ensure..` or `getOr..`; a second try at the same time is still `done-twice`;
+- an account whose email address can only exist once;
+- a query that a `rollback` on the same connection waits for;
+- work that nobody waits for in the first place, single model calls, and models that are only asked when another failed;
+- Prisma transactions whose own limit ends before the wait does or is not shown, and other limits that matter and are
+  not shown;
+- retries that a test on the error decides, and an answer that says the work goes on.
+
+Test files, stories, configuration and generated files are not reported.
+
+What is found out about a value, function or export is remembered while a file is checked. A file that takes more than
+four million steps or leads to more than 200 others is given up on without a finding.
+
+A place that `nitpicker/timeout-abandons-operation` or `nitpicker/no-retry-without-idempotency` reports is left to that
+rule (`shared/findings/overlaps/pairs.mts`).
+
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)
 
 `nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>` reports, once per object in a

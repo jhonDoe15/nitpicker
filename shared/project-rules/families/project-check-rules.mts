@@ -8,6 +8,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   failedReadAsEmpty: 'failed-read-as-empty',
   rescannedStreamText: 'rescanned-stream-text',
+  workOutlivesTimeout: 'work-outlives-timeout',
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
@@ -43,6 +44,15 @@ function rescannedStreamTextRule(id: string): RuleEntry {
     ...IN_SCRIPTS,
     limit:
       'report-only: a message that arrives in chunks is searched, copied or parsed again from its start for every chunk, where its length comes from the data (`Content-Length` or a field of 32 bits or more), whole JSON lines come from a child process, standard input, a socket or a file, or all of it is parsed until it is complete; messages held to a mebibyte or less, server-sent events, web responses, plain lines and parsers that do not show their source are left alone',
+  };
+}
+
+function workOutlivesTimeoutRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: work that a race against a timer, `p-timeout` or a helper of the project stops waiting for, which goes on and does harm that the code shows: it still writes, sends or charges after the caller was told that it failed or while it is tried again, runs on a connection, transaction or lock that was given back, arrives as a connection, client or lock that nobody closes, or goes on paying for model answers; reads, one repeatable write, keyed calls, work that gets a signal, reads a flag or is closed, transactions that end before the wait, plain HTTP requests, late work of packages whose effect is not shown, and test files are left alone',
   };
 }
 
@@ -97,6 +107,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     failedReadAsEmptyRule(ids.failedReadAsEmpty),
     rescannedStreamTextRule(ids.rescannedStreamText),
+    workOutlivesTimeoutRule(ids.workOutlivesTimeout),
     ...overwrittenRules(ids),
     {
       id: ids.importedStateChange,

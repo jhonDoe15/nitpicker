@@ -39,6 +39,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A timeout does not stop the work it races: `Promise.race([op(), rejectAfter(ms)])` leaves `op` running
   (`timeout-abandons-operation`). Give `op` the `AbortSignal` the timeout aborts (`{ signal: controller.signal }`,
   or `AbortSignal.timeout(ms)` straight to an API that takes `signal`) and drop the race.
+- Work behind a timeout does no harm when it is late: stop it with a signal that it checks before each write, or use
+  the time limit of the client itself. Never answer that it failed, try it again without the same idempotency key, or
+  give back its connection, transaction or lock while it still runs (`structure/work-outlives-timeout`, report-only).
 - Do not update shared state from a value read before an `await` (`state.total += await load()`):
   await into a local first (`const delta = await load(); state.total += delta;`), then read and
   write the shared state with no `await` between them. A lock or queue is not recognized; state
