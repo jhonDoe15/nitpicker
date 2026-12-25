@@ -90,13 +90,14 @@ fn is_short_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
                     && entries.iter().all(|entry| entry.is("Property"))
             });
     }
-    if method == "from" && is_array_name(object) {
-        if let Some(first) = first {
-            return match property_value(first, "length") {
-                Some(length) => is_short_number(scopes, Some(length)),
-                None => is_short_list(scopes, first),
-            };
-        }
+    if method == "from"
+        && is_array_name(object)
+        && let Some(first) = first
+    {
+        return match property_value(first, "length") {
+            Some(length) => is_short_number(scopes, Some(length)),
+            None => is_short_list(scopes, first),
+        };
     }
     if method == "slice" && is_short_slice(scopes, &arguments) {
         return true;

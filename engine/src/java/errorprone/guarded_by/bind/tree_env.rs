@@ -18,7 +18,7 @@ pub struct TreeEnv<'c, 't> {
     pub this_class: String,
 }
 
-impl<'c, 't> TreeEnv<'c, 't> {
+impl<'t> TreeEnv<'_, 't> {
     fn local(&self, decl: Node<'t>, usage: Node<'t>, name: &str) -> VarSym {
         let kind = match decl.kind() {
             "formal_parameter" | "spread_parameter" | "identifier" => VarKind::Parameter,
@@ -138,10 +138,7 @@ impl<'c, 't> TreeEnv<'c, 't> {
         let record = ancestor(node, &["record_declaration"])?;
         let body = record.child_by_field_name("body")?;
         let inside = body.start_byte() <= node.start_byte() && node.end_byte() <= body.end_byte();
-        let listed = record
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let listed = record.child_by_field_name("parameters").map_or_default(children);
         let declared = |part: &Node| {
             part.child_by_field_name("name")
                 .or_else(|| {
@@ -187,7 +184,7 @@ fn node_of<'t>(ast: &Ast<'t>) -> Option<Node<'t>> {
     }
 }
 
-impl<'c, 't> Env<'t> for TreeEnv<'c, 't> {
+impl<'t> Env<'t> for TreeEnv<'_, 't> {
     fn context(&self) -> &Context<'t> {
         self.context
     }
@@ -224,12 +221,11 @@ impl<'c, 't> Env<'t> for TreeEnv<'c, 't> {
             Receiver::Value(_) => return None,
         };
         let candidates = resolver.index.methods(&class, name);
-        let (info, method) = match candidates.as_slice() {
-            [only] => *only,
-            _ => {
-                let (_, info, method, _) = resolver.reference_method(node, &[])?;
-                (info, method)
-            }
+        let (info, method) = if let [only] = candidates.as_slice() {
+            *only
+        } else {
+            let (_, info, method, _) = resolver.reference_method(node, &[])?;
+            (info, method)
         };
         Some(MethodSym {
             owner: info.name.clone(),

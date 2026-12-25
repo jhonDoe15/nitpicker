@@ -5,13 +5,14 @@ use super::facts::Fact;
 use crate::typescript::ParsedFile;
 use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{is_function, walk_through};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{symbol_flags, type_flags};
 use oxc_semantic::Semantic;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -35,25 +36,13 @@ pub struct Scan<'s, 'a> {
 }
 
 /// `inside`: the node and the syntax below it, not entering the functions nested in it.
-pub fn inside<'v>(root: Node<'v>) -> Vec<Node<'v>> {
-    walk(root, &|node| !(is_function(node) && node != root))
+pub fn inside(root: Node<'_>) -> Vec<Node<'_>> {
+    walk_through(root, |node| !(is_function(node) && node != root))
 }
 
 /// `outsideFunctions`: the syntax of an expression outside the functions in it; none when it is a function.
-pub fn outside_functions<'v>(root: Node<'v>) -> Vec<Node<'v>> {
-    walk(root, &|node| !is_function(node))
-}
-
-fn walk<'v>(root: Node<'v>, enters: &dyn Fn(Node<'v>) -> bool) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        if enters(node) {
-            pending.extend(node.children().into_iter().rev());
-        }
-    }
-    found
+pub fn outside_functions(root: Node<'_>) -> Vec<Node<'_>> {
+    walk_through(root, |node| !is_function(node))
 }
 
 /// `patternNames`: every identifier written in the pattern, type annotations and defaults too.
@@ -61,7 +50,7 @@ pub fn pattern_names(pattern: Node) -> Vec<String> {
     inside(pattern)
         .into_iter()
         .filter(|node| node.is("Identifier"))
-        .filter_map(|node| node.name().map(|name| name.into_owned()))
+        .filter_map(|node| node.name().map(Cow::into_owned))
         .collect()
 }
 
@@ -78,7 +67,7 @@ impl<'s, 'a> Scan<'s, 'a> {
         for symbol in scoping.symbol_ids() {
             let written = scoping
                 .get_resolved_references(symbol)
-                .any(|reference| reference.is_write());
+                .any(oxc_semantic::Reference::is_write);
             if written || scoping.symbol_flags(symbol).is_import() {
                 reassigned.insert(scoping.symbol_name(symbol).to_string());
             }
@@ -86,7 +75,7 @@ impl<'s, 'a> Scan<'s, 'a> {
         let unresolved = scoping
             .root_unresolved_references()
             .keys()
-            .map(|name| name.to_string())
+            .map(ToString::to_string)
             .collect();
         let scan = Scan {
             view,
@@ -293,7 +282,7 @@ fn is_math(call: Node, name: &str) -> bool {
     object.as_deref() == Some("Math") && property.as_deref() == Some(name)
 }
 
-impl<'s> Scan<'s, '_> {
+impl Scan<'_, '_> {
     fn holder_of_part(&self, part: &Type) -> Option<Holder> {
         let mut types = self.types?.borrow_mut();
         if part.flags & type_flags::STRING_LIKE != 0 {
@@ -302,7 +291,7 @@ impl<'s> Scan<'s, '_> {
         if types.is_array_type(part) || types.is_tuple_type(part) {
             return Some(Holder::List);
         }
-        let name = types.symbol(part).map(|symbol| symbol.name.clone()).unwrap_or_default();
+        let name = types.symbol(part).map_or_default(|symbol| symbol.name.clone());
         if matches!(name.as_str(), "Map" | "Set" | "ReadonlyMap" | "ReadonlySet") {
             return Some(Holder::Collection);
         }

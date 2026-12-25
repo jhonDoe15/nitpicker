@@ -10,6 +10,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::tables::kind;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unhandled-void-promise";
@@ -48,13 +49,13 @@ fn unwrap(mut node: Node) -> Node {
 fn callee_name(callee: Node) -> Option<String> {
     let inner = unwrap(callee);
     if inner.is("Identifier") {
-        return inner.name().map(|name| name.into_owned());
+        return inner.name().map(Cow::into_owned);
     }
     let property = inner.node("property").filter(|property| property.is("Identifier"));
     let plain = inner.is("MemberExpression") && !inner.flag("computed");
     property
         .filter(|_| plain)
-        .and_then(|property| property.name().map(|name| name.into_owned()))
+        .and_then(|property| property.name().map(Cow::into_owned))
 }
 
 fn is_caught_chain(call: Node, callee: Node) -> bool {

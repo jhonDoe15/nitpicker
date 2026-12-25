@@ -12,7 +12,7 @@ pub fn class(package: &str, name: &str) -> Option<Lib> {
     let found = match (package, last) {
         (_, "PrismaClient") if is_prisma(package) => Lib::Prisma,
         (_, "TransactionClient") if is_prisma(package) => Lib::PrismaTx,
-        ("pg", "Pool") | ("@neondatabase/serverless", "Pool") => Lib::PgPool,
+        ("pg" | "@neondatabase/serverless", "Pool") => Lib::PgPool,
         ("pg", "PoolClient") => Lib::PgConnection,
         ("pg", "Client") => Lib::PgClient,
         ("mysql2/promise" | "mysql2", "Pool") => Lib::MysqlPool,

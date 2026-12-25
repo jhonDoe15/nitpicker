@@ -62,7 +62,7 @@ fn callee_references<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId, kind: Trigge
         }
         match identifier.parent() {
             Some(parent) if parent.is("CallExpression") && parent.node("callee") == Some(identifier) => {
-                found.push((identifier, kind))
+                found.push((identifier, kind));
             }
             _ => loose = true,
         }
@@ -147,15 +147,13 @@ pub fn mutation_binding<'v>(scopes: &Scopes<'_, 'v>, declarator: Node<'v>, hook:
             .collect()
     } else if id.is("Identifier") {
         let symbol = scopes.declared_named(id);
-        symbol
-            .map(|symbol| {
-                scopes
-                    .references_with_types(symbol)
-                    .into_iter()
-                    .map(|reference| read_use(scopes, symbol, reference.identifier, &mut found))
-                    .collect()
-            })
-            .unwrap_or_default()
+        symbol.map_or_default(|symbol| {
+            scopes
+                .references_with_types(symbol)
+                .into_iter()
+                .map(|reference| read_use(scopes, symbol, reference.identifier, &mut found))
+                .collect()
+        })
     } else {
         return None;
     };

@@ -36,7 +36,7 @@ fn operator<'s>(file: &'s SourceFile, node: Node) -> Option<&'s str> {
     node.child_by_field_name("operator").map(|held| file.text_of(held))
 }
 
-impl<'a> Reader<'a> {
+impl Reader<'_> {
     fn chain<'t>(&self, node: Node<'t>, joined: &str, out: &mut Vec<Node<'t>>) {
         let node = unwrap(node);
         let same = node.kind() == "binary_expression" && operator(self.file, node) == Some(joined);

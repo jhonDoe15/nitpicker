@@ -2,6 +2,7 @@
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static STABLE_NAME: LazyLock<Regex> =
@@ -30,7 +31,7 @@ fn function_name(function: Node) -> Option<String> {
     named
         .filter(|name| name.is("Identifier"))
         .and_then(|name| name.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_digest_call(node: Node) -> bool {
@@ -60,7 +61,7 @@ fn declared_name(node: Node) -> Option<String> {
     };
     name.filter(|name| name.is("Identifier"))
         .and_then(|name| name.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn names_secret(words: &str) -> bool {

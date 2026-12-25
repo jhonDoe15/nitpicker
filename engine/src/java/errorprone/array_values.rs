@@ -218,10 +218,11 @@ pub fn array_to_string(context: &Context, node: Node) {
             let target = node
                 .child_by_field_name("left")
                 .and_then(|left| context.resolver.type_of(left));
-            if plus && matches!(target, Some(Type::Class(name, _)) if name == "java.lang.String") {
-                if let Some(right) = node.child_by_field_name("right") {
-                    report_array(context, right, right, false);
-                }
+            if plus
+                && matches!(target, Some(Type::Class(name, _)) if name == "java.lang.String")
+                && let Some(right) = node.child_by_field_name("right")
+            {
+                report_array(context, right, right, false);
             }
         }
         _ => {}
@@ -302,13 +303,13 @@ fn array_to_string_call(context: &Context, call: Node) {
             report_array(context, call, *argument, true);
         }
     }
-    if name == "toString" && list.is_empty() {
-        if let Some(object) = call
+    if name == "toString"
+        && list.is_empty()
+        && let Some(object) = call
             .child_by_field_name("object")
             .filter(|object| object.kind() != "super")
-        {
-            report_array(context, call, object, true);
-        }
+    {
+        report_array(context, call, object, true);
     }
     if matches!(name, "format" | "formatted") && string_format(context, call) {
         for argument in &list {

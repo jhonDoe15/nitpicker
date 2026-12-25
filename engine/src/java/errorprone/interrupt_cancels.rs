@@ -28,7 +28,7 @@ const LOGGERS: [&str; 5] = [
     "java.io.PrintStream",
 ];
 
-pub(super) fn called<'t>(call: Node<'t>, context: &Context, name: &str, arguments: usize) -> bool {
+pub(super) fn called(call: Node<'_>, context: &Context, name: &str, arguments: usize) -> bool {
     call.kind() == "method_invocation"
         && call
             .child_by_field_name("name")
@@ -88,15 +88,13 @@ fn leaves_loops(attempt: Node, block: Node) -> bool {
     let last = code_children(block).last().copied();
     let exits = last.is_some_and(|last| matches!(last.kind(), "return_statement" | "throw_statement"));
     let breaks = last.is_some_and(|last| last.kind() == "break_statement" && named_children(last).is_empty());
-    let holder = parent(attempt)
-        .map(|holder| {
-            if holder.kind() == "block" {
-                parent(holder)
-            } else {
-                Some(holder)
-            }
-        })
-        .flatten();
+    let holder = parent(attempt).and_then(|holder| {
+        if holder.kind() == "block" {
+            parent(holder)
+        } else {
+            Some(holder)
+        }
+    });
     loops == 0 || exits || (loops == 1 && breaks && holder.is_some_and(|holder| LOOPS.contains(&holder.kind())))
 }
 

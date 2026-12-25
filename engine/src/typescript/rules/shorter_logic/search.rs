@@ -101,10 +101,11 @@ fn first_equivalent(current: &Skeleton, guard: &Guard, (solver, linked): (&mut S
         .collect();
     let mut tried: std::collections::HashSet<String> = std::collections::HashSet::new();
     for candidate in &candidates {
-        if let Step::Delete { index } = candidate.step {
-            if index > 0 && decided_by_earlier(&candidate.site, index, solver) {
-                tried.insert(skeleton_key(&candidate.result));
-            }
+        if let Step::Delete { index } = candidate.step
+            && index > 0
+            && decided_by_earlier(&candidate.site, index, solver)
+        {
+            tried.insert(skeleton_key(&candidate.result));
         }
     }
     let before = term_of(current);
@@ -127,7 +128,7 @@ fn implying_operand(site: &Skeleton, index: usize, solver: &mut Solver) -> Box<d
         let implies = if op == Op::And {
             solver.solve_facts(&[term], &dropped)
         } else {
-            solver.solve_facts(&[dropped.clone()], &term)
+            solver.solve_facts(std::slice::from_ref(&dropped), &term)
         };
         if implies == Verdict::True {
             let text = render_texts(kid);

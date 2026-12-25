@@ -122,7 +122,7 @@ impl<'b> Run<'_, 'b> {
 
     fn each(&mut self, each: &'b ForOfStatement<'b>) {
         let list = self.value(&each.right);
-        if list.own && list.is_list() {
+        if list.is_own_list() {
             self.skip(each.span, each.right.span());
         } else if list.own && list.truth() == Some(false) {
             self.has_thrown = true;
@@ -198,7 +198,7 @@ impl<'b> Run<'_, 'b> {
                 .reference_id
                 .get()
                 .is_some_and(|id| scoping.get_reference(id).is_write());
-            let mut above = nodes.semantic.nodes().ancestors(id).map(|above| above.kind());
+            let mut above = nodes.semantic.nodes().ancestors(id).map(oxc_semantic::AstNode::kind);
             let line = above.find(|kind| matches!(kind, AstKind::ExpressionStatement(_)))?;
             nodes
                 .symbol(name)

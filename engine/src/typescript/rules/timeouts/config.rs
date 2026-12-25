@@ -134,7 +134,7 @@ fn later_writes<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, keys: &[&str]) -> O
     let identifier = Some(unwrapped(node)).filter(|identifier| identifier.is("Identifier"))?;
     let variable = variable_of(scopes, identifier);
     let mut states = Vec::new();
-    for reference in variable.map(|variable| scopes.references(variable)).unwrap_or_default() {
+    for reference in variable.map_or_default(|variable| scopes.references(variable)) {
         let Some(owner) = reference.identifier.parent() else {
             continue;
         };

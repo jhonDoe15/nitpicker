@@ -5,7 +5,7 @@ use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn call(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
         let mut held = None;
@@ -15,10 +15,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                 held = Some(self.eval(object));
             }
         }
-        let arguments: Vec<Node> = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments: Vec<Node> = node.child_by_field_name("arguments").map_or_default(named_children);
         let values: Vec<Value> = arguments.iter().map(|argument| self.eval(*argument)).collect();
         let Some(found) = context.resolver.resolve_call(node) else {
             return self.plain(self.kind_of(node));

@@ -49,7 +49,7 @@ fn cases() -> Vec<(&'static str, String, bool)> {
         ),
         (
             "template_type_scanned_text.ts",
-            format!("type A = `ghp_aaaaaaaaaaaaaa\\x61\\u{{zz}}aaaaaaaaaaaaaaaaaaaa`;"),
+            "type A = `ghp_aaaaaaaaaaaaaa\\x61\\u{zz}aaaaaaaaaaaaaaaaaaaa`;".to_string(),
             false,
         ),
         ("lone_half_reference.tsx", label("&#xD800;", "{\"\\uD800\"}"), false),

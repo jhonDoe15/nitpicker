@@ -1,20 +1,10 @@
 use super::super::facts::{Place, Transaction};
-use std::path::Path;
+use crate::rust::rules::failures::as_empty::facts::join::shown;
 
 #[derive(Clone, Debug)]
 pub enum Lost {
     At(Place),
     OtherPasses,
-}
-
-fn shown(file: &str) -> String {
-    let path = Path::new(file);
-    let root = path
-        .ancestors()
-        .skip(1)
-        .find(|folder| folder.join("Cargo.toml").is_file());
-    let short = root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path);
-    short.to_string_lossy().replace('\\', "/")
 }
 
 pub fn message(transaction: &Transaction, commit: &Place, lost: &Lost, at: &Place, is_in_a_helper: bool) -> String {

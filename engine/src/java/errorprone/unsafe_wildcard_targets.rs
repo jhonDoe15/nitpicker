@@ -126,13 +126,12 @@ impl<'c> Targets<'c> {
                         if bound {
                             return Some(Target::Unknown);
                         }
-                        if statement.kind() == "local_variable_declaration" {
-                            if let Some(declarator) = children(statement)
+                        if statement.kind() == "local_variable_declaration"
+                            && let Some(declarator) = children(statement)
                                 .into_iter()
                                 .find(|part| part.kind() == "variable_declarator" && named(*part))
-                            {
-                                return Some(self.known(statement, Some(declarator)));
-                            }
+                        {
+                            return Some(self.known(statement, Some(declarator)));
                         }
                     }
                 }
@@ -159,17 +158,14 @@ impl<'c> Targets<'c> {
                     crate::engine::source::walk(node, |part| {
                         found |= part.kind() == "identifier"
                             && file.text_of(part) == name
-                            && part.start_byte() < usage.start_byte()
+                            && part.start_byte() < usage.start_byte();
                     });
                     if found {
                         return Some(Target::Unknown);
                     }
                 }
                 "method_declaration" | "constructor_declaration" => {
-                    let parameters = node
-                        .child_by_field_name("parameters")
-                        .map(named_children)
-                        .unwrap_or_default();
+                    let parameters = node.child_by_field_name("parameters").map_or_default(named_children);
                     if let Some(parameter) = parameters
                         .into_iter()
                         .find(|parameter| parameter.kind() == "formal_parameter" && named(*parameter))
@@ -178,7 +174,7 @@ impl<'c> Targets<'c> {
                     }
                     let mut spread = false;
                     crate::engine::source::walk(node.child_by_field_name("parameters")?, |part| {
-                        spread |= part.kind() == "identifier" && file.text_of(part) == name
+                        spread |= part.kind() == "identifier" && file.text_of(part) == name;
                     });
                     return spread.then_some(Target::Unknown);
                 }
@@ -414,7 +410,7 @@ impl<'c> Targets<'c> {
 }
 
 /// The modifiers and the type of a declaration, where javac reads the annotations of its type.
-pub fn heads<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
+pub fn heads(declaration: Node<'_>) -> Vec<Node<'_>> {
     children(declaration)
         .into_iter()
         .filter(|part| part.kind() == "modifiers" || declaration.child_by_field_name("type") == Some(*part))

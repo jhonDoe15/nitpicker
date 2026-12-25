@@ -73,10 +73,10 @@ fn declared<'a>(context: &Context<'a>, node: Node<'a>) -> Node<'a> {
                 "assignment_expression" => (part.child_by_field_name("left"), part.child_by_field_name("right")),
                 _ => return,
             };
-            if let (Some(target), Some(value)) = written {
-                if context.text(target) == name {
-                    values.push(value);
-                }
+            if let (Some(target), Some(value)) = written
+                && context.text(target) == name
+            {
+                values.push(value);
             }
         });
     }
@@ -105,10 +105,7 @@ fn secret(word: &str) -> bool {
 
 /// Whether one side of the comparison is published and nothing about it names a secret.
 pub fn compares_published<'a>(context: &Context<'a>, call: Node<'a>) -> bool {
-    let mut sides: Vec<Node> = call
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let mut sides: Vec<Node> = call.child_by_field_name("arguments").map_or_default(named_children);
     sides.retain(|side| !children(*side).is_empty() || side.kind() == "identifier");
     if sides.len() < 2 {
         sides.extend(call.child_by_field_name("object"));

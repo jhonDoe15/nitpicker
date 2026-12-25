@@ -6,6 +6,7 @@ use crate::typescript::rules::effects::packages::{BROKER_CLIENTS, MESSAGE_PACKAG
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as k;
+use std::borrow::Cow;
 
 /// The answer for the program, kept for the run once it is known.
 #[derive(Default)]
@@ -31,7 +32,7 @@ fn literal(table: &NodeTable, index: Option<u32>, loose: bool) -> Option<String>
     let index = index?;
     let kind = table.kind(index);
     if kind == k::STRING_LITERAL || (loose && kind == k::NO_SUBSTITUTION_TEMPLATE_LITERAL) {
-        return table.text(index).map(|text| text.into_owned());
+        return table.text(index).map(Cow::into_owned);
     }
     None
 }

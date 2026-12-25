@@ -44,10 +44,8 @@ fn without_markup(line: &str) -> &str {
         3
     } else if line.starts_with("//") || line.starts_with("/*") {
         2
-    } else if line.starts_with('*') {
-        1
     } else {
-        0
+        usize::from(line.starts_with('*'))
     };
     line[from..].trim_matches(|c: char| c <= ' ')
 }
@@ -84,7 +82,7 @@ fn doc_comments(file: &SourceFile) -> Vec<String> {
         let kids: Vec<_> = node.children(&mut cursor).collect();
         stack.extend(kids.into_iter().rev());
     }
-    all.sort_by_key(|node| node.start_byte());
+    all.sort_by_key(crate::engine::tree::Node::start_byte);
     for node in all {
         let text = file.text_of(node);
         let line = node.start_position().row;
@@ -119,10 +117,10 @@ pub fn references(ctx: &Ctx, state: &mut State) -> bool {
         let text = filtered.join("\n");
         for pattern in PATTERNS.iter() {
             for found in pattern.captures_iter(&text) {
-                if let Some(name) = found.get(1) {
-                    if !named(ctx, state, name.as_str()) {
-                        return false;
-                    }
+                if let Some(name) = found.get(1)
+                    && !named(ctx, state, name.as_str())
+                {
+                    return false;
                 }
                 if let Some(parameters) = found.get(2).filter(|_| pattern.captures_len() > 2) {
                     for parameter in PARAMETER_SPLIT.split(parameters.as_str()) {

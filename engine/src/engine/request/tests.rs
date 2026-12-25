@@ -65,7 +65,7 @@ fn only_build_wide_flags_are_read_from_the_process_wide_settings() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
         &mut found,
     );
-    let call = regex::Regex::new(r#"settings::(text|on|names|paths)\(\s*([^)]*)"#).expect("regex");
+    let call = regex::Regex::new(r"settings::(text|on|names|paths)\(\s*([^)]*)").expect("regex");
     for (path, text) in found.iter().filter(|(path, _)| !path.ends_with("request/tests.rs")) {
         for read in call.captures_iter(text) {
             let argument = read[2].trim();

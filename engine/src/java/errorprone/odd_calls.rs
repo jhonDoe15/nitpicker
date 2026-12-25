@@ -62,7 +62,7 @@ pub fn get_class_on_annotation(context: &Context, call: Node) {
     let Some(resolved) = context.resolver.resolve_call(call) else {
         return;
     };
-    if resolved.method.is_static || !resolved.method.parameters.is_empty() {
+    if !resolved.method.takes_only_receiver() {
         return;
     }
     let Some(receiver) = receiver_class(context, call) else {

@@ -78,6 +78,10 @@ pub struct Node {
 }
 
 impl Node {
+    pub fn is_plain_class(&self) -> bool {
+        self.kind == Kind::CharacterClass && !self.negate
+    }
+
     fn new(kind: Kind, start: u32, end: u32) -> Node {
         Node {
             kind,

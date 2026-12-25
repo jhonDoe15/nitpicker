@@ -33,8 +33,7 @@ pub(super) fn targets(project: &Project, containing: &Path, source: &str) -> Vec
     if source.starts_with(['.', '/']) {
         return project
             .within(containing, source)
-            .map(|path| ending(&path, true))
-            .unwrap_or_default();
+            .map_or_default(|path| ending(&path, true));
     }
     let name = package_of(source);
     if let Some(folder) = project.own.get(&name) {

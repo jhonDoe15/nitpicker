@@ -66,8 +66,7 @@ fn expensive(view: &View, call: u32) -> bool {
     let path = view
         .field(call, "function")
         .filter(|function| view.kind(*function) != "field_expression")
-        .map(|function| view.text(function))
-        .unwrap_or_default();
+        .map_or_default(|function| view.text(function));
     EXPENSIVE.contains(&name) && (receiver(view, call).is_some() || path.contains("::"))
         || EXPENSIVE_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
         || path.starts_with("fs::")

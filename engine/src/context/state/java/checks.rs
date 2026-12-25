@@ -5,13 +5,7 @@ use tree_sitter::Node;
 
 impl Lower<'_> {
     fn operand(&self, node: Node) -> Value {
-        match self.value(node) {
-            Value::Opaque | Value::Present => {
-                let text = self.text(node).split_whitespace().collect::<Vec<_>>().join(" ");
-                Value::Source { text }
-            }
-            known => known,
-        }
+        self.value(node).or_written(self.text(node))
     }
 
     fn whole(&self, node: Node, holds: bool) -> Vec<Check> {
@@ -55,10 +49,7 @@ impl Lower<'_> {
             }
             "method_invocation" => {
                 let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
-                let arguments = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
                 match (node.child_by_field_name("object"), arguments.as_slice()) {
                     (Some(object), [] | [_]) => {
                         let operator = format!("{}call:{name}", if holds { "" } else { "not-" });

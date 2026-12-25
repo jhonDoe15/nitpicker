@@ -46,7 +46,7 @@ pub fn listed<'t>(class: Node<'t>, kinds: &[&str]) -> Vec<Node<'t>> {
         .collect()
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn class(&mut self, class: Node<'t>, level: usize, _outer: Option<Node<'t>>) {
         let at = keyword(class);
         self.push(level, kind_of(class), at, Some(class));
@@ -95,17 +95,16 @@ impl<'c, 't> Build<'c, 't> {
         };
         self.push(level, kind, at, Some(body));
         self.push(level + 1, "MODIFIERS", None, None);
-        match named {
-            Some(name) => self.push(level + 1, "IDENTIFIER", Some(name.start_byte()), Some(name)),
-            None => {
-                let Some(written) = creation.child_by_field_name("type") else {
-                    return;
-                };
-                if self.is_interface(written) {
-                    self.null(level + 1);
-                }
-                self.created(creation, written, level + 1);
+        if let Some(name) = named {
+            self.push(level + 1, "IDENTIFIER", Some(name.start_byte()), Some(name))
+        } else {
+            let Some(written) = creation.child_by_field_name("type") else {
+                return;
+            };
+            if self.is_interface(written) {
+                self.null(level + 1);
             }
+            self.created(creation, written, level + 1);
         }
         self.members(body, level + 1, at, Some(creation));
     }
@@ -140,10 +139,7 @@ impl<'c, 't> Build<'c, 't> {
                 self.type_parameter(parameter, inner);
             }
         }
-        let parameters = method
-            .child_by_field_name("parameters")
-            .map(code_children)
-            .unwrap_or_default();
+        let parameters = method.child_by_field_name("parameters").map_or_default(code_children);
         for parameter in parameters.iter().filter(|part| part.kind() != "receiver_parameter") {
             self.parameter(*parameter, inner);
         }
@@ -187,7 +183,7 @@ impl<'c, 't> Build<'c, 't> {
         self.modifiers(
             receiver,
             level + 1,
-            annotations.first().map(|first| first.start_byte()),
+            annotations.first().map(Node::start_byte),
             &annotations,
         );
         let written = code_children(receiver).into_iter().find(|part| {
@@ -247,7 +243,7 @@ impl<'c, 't> Build<'c, 't> {
         self.push(level + 1, "NEW_CLASS", at, Some(constant));
         self.null(level + 2);
         self.push(level + 2, "IDENTIFIER", name.map(|name| name.start_byte()), name);
-        for argument in arguments.map(code_children).unwrap_or_default() {
+        for argument in arguments.map_or_default(code_children) {
             self.expr(argument, level + 2);
         }
         match body {

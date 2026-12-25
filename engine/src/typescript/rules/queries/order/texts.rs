@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::{member_name, resolved_value, str
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const SQL_TAGS: [&str; 2] = ["sql", "SQL"];
@@ -48,10 +49,9 @@ fn has_order_word(text: &str) -> bool {
     for (at, character) in text.char_indices() {
         if !before.is_some_and(is_iu_word)
             && let Some(found) = ORDER_WORD.find(&text[at..])
+            && ends_word(text, at + found.end())
         {
-            if ends_word(text, at + found.end()) {
-                return true;
-            }
+            return true;
         }
         before = Some(character);
     }
@@ -64,7 +64,7 @@ fn tag_name(tag: Node) -> Option<String> {
         return target
             .name()
             .filter(|name| SQL_TAGS.contains(&name.as_ref()))
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     let name = if target.is("MemberExpression") {
         member_name(target)
@@ -101,8 +101,7 @@ pub fn cooked(quasi: Node) -> String {
             value
                 .text("cooked")
                 .or_else(|| value.text("raw"))
-                .map(|text| text.into_owned())
-                .unwrap_or_default()
+                .map_or_default(Cow::into_owned)
         }
         _ => String::new(),
     }
@@ -185,7 +184,5 @@ fn sql_text_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
 
 /// `sqlGaps`: the order gaps of the SQL text `node` holds.
 pub fn sql_gaps<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<SqlGap> {
-    sql_text_of(scopes, node)
-        .map(|text| sql_order_gaps(&text))
-        .unwrap_or_default()
+    sql_text_of(scopes, node).map_or_default(|text| sql_order_gaps(&text))
 }

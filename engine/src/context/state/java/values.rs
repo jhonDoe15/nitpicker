@@ -73,10 +73,7 @@ impl Lower<'_> {
     fn call_value(&self, node: Node) -> Value {
         let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
         let object = node.child_by_field_name("object");
-        let arguments = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
         let read = match (object, arguments.as_slice()) {
             (Some(object), []) => {
                 let how = match name {
@@ -130,10 +127,7 @@ impl Lower<'_> {
             kind if kind.ends_with("_literal") => literal(),
             "unary_expression" if self.text(node).starts_with('-') => literal(),
             "object_creation_expression" => {
-                let arguments = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
                 let kind = node.child_by_field_name("type").map_or("", |it| self.text(it));
                 let copy = COPIES.contains(&kind.split('<').next().unwrap_or(kind));
                 let copied = arguments

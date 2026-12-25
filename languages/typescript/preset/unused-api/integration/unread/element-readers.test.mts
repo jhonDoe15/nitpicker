@@ -33,6 +33,10 @@ describe('a prop that the component never reads, in a project that hands on the 
     ['another component does it', `return <><Box><b /></Box><Plain><Part ${PAIR} /></Plain></>;`],
     ['no component is around it', `return <><Box><b /></Box><div><Part ${PAIR} /></div></>;`],
     [
+      'a component further out does it for the element between them',
+      `return <Box><div><Part ${PAIR} /></div></Box>;`,
+    ],
+    [
       'a component gives it back',
       `if (Math.random() > 1) return <Box><b /></Box>; return <Part ${PAIR} />;`,
     ],
@@ -44,7 +48,6 @@ describe('a prop that the component never reads, in a project that hands on the 
 
   it.each([
     ['its parent does it', `return <Box><Part ${PAIR} /></Box>;`],
-    ['a component further out does it', `return <Box><div><Part ${PAIR} /></div></Box>;`],
     ['a list gives it to that parent', `return <Box>{[1].map(() => <Part ${PAIR} />)}</Box>;`],
     ['a variable holds the element', `const part = <Part ${PAIR} />; return <Box>{part}</Box>;`],
     ['a function makes it', `const part = () => <Part ${PAIR} />; return <Box>{part()}</Box>;`],
@@ -66,6 +69,14 @@ describe('a prop that the component never reads, in a project that hands on the 
     ],
   ])('is left alone when %s', (_name, body) => {
     expect(unread(app(body, HAND_ON))).toEqual([]);
+  });
+
+  it('is left alone when a component further out hands the props between them to a reader', () => {
+    const readers = `type Kids = { children: ReactElement<Record<string, unknown>> };
+const Inner = ({ children }: Kids) => <i {...children.props} />;
+const Outer = ({ children }: { children: ReactElement<Kids> }) => <Inner {...children.props} />;`;
+
+    expect(unread(app(`return <Outer><div><Part ${PAIR} /></div></Outer>;`, readers))).toEqual([]);
   });
 
   it('is left alone below any component of the project when a helper does it', () => {

@@ -59,7 +59,7 @@ fn pushed_before<'f>(view: &View<'f>, leaf: u32) -> Option<&'f str> {
     statements_before(view, leaf)
         .into_iter()
         .filter_map(|statement| pushed_to(view, statement))
-        .last()
+        .next_back()
 }
 
 /// Every end of a callback's value: the element it keeps, or `None` after a push to the list. The ends that are neither
@@ -81,10 +81,7 @@ fn ends_recorded<'f>(view: &View<'f>, value: u32, lists: &mut Vec<&'f str>) -> b
                 .all(|branch| branch.is_some_and(|branch| ends_recorded(view, branch, lists)))
         }
         "match_expression" => {
-            let arms = view
-                .field(value, "body")
-                .map(|body| view.children(body))
-                .unwrap_or_default();
+            let arms = view.field(value, "body").map_or_default(|body| view.children(body));
             let mut values = arms.iter().filter_map(|arm| view.field(*arm, "value"));
             values.all(|arm| ends_recorded(view, arm, lists))
         }

@@ -5,6 +5,7 @@ use super::operands::{negate, primitive};
 use crate::engine::source::children;
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::unwrap;
+use crate::wording::mirrored_comparison;
 use tree_sitter::Node;
 
 impl<'t> Walk<'_, '_, 't> {
@@ -188,7 +189,7 @@ impl<'t> Walk<'_, '_, 't> {
         let shows = |operator: &str| -> bool {
             match (left_value, right_value) {
                 (None, Some(constant)) => known(operator, constant),
-                (Some(constant), None) => known(mirror(operator), constant),
+                (Some(constant), None) => known(mirrored_comparison(operator), constant),
                 _ => matches!(operator, "!=" | "<" | ">"),
             }
         };
@@ -218,15 +219,5 @@ fn known(operator: &str, constant: i64) -> bool {
         "<" => constant <= 0,
         "<=" => constant < 0,
         _ => false,
-    }
-}
-
-fn mirror(operator: &str) -> &str {
-    match operator {
-        "<" => ">",
-        "<=" => ">=",
-        ">" => "<",
-        ">=" => "<=",
-        other => other,
     }
 }

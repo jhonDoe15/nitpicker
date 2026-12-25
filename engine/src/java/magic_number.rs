@@ -31,7 +31,7 @@ fn value(text: &str) -> Option<f64> {
         Some(if long {
             parsed as i64 as f64
         } else {
-            parsed as u32 as i32 as f64
+            f64::from(parsed as u32 as i32)
         })
     };
     if let Some(hex) = cleaned.strip_prefix("0x") {

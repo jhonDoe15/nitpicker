@@ -1,7 +1,7 @@
 //! Where targets are called, rendered or handed on, file by file.
 use super::imports::{ImportedNames, imported_names, symbols_ahead};
+use super::outside::{note_element_reads, note_typed_targets};
 use super::paths;
-use super::reads::{note_element_reads, note_typed_targets};
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{
     Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression,
@@ -189,10 +189,7 @@ fn handle_module_load(analysis: &mut Analysis, state: &State, call: u32, callee:
     }
     match specifier {
         Some(template) if table.kind(template) == K::TEMPLATE_EXPRESSION => {
-            let prefix = table
-                .child(template, "head")
-                .map(|head| text(table, head))
-                .unwrap_or_default();
+            let prefix = table.child(template, "head").map_or_default(|head| text(table, head));
             if prefix.starts_with('.') {
                 let directory = paths::join(directory, &prefix);
                 escape_files(analysis, state, |file| file.starts_with(&directory))?;
@@ -246,7 +243,9 @@ fn handle_element_call(analysis: &mut Analysis, state: &mut State, call: u32, na
     };
     consume(state, kind.expect("referenced"));
     record(analysis, target, state, "call", Some(factory_passes(table, call)));
-    analysis.registry.outside.elements.place_made(target);
+    if state.role == "production" {
+        analysis.registry.outside.elements.place_made(target);
+    }
     Ok(())
 }
 
@@ -280,17 +279,17 @@ fn handle_call(analysis: &mut Analysis, state: &mut State, call: u32) -> Result<
         )
     }) {
         handle_element_call(analysis, state, call, &name)?;
-    } else if may_be_target(state, callee) {
-        if let Some(target) = target_of(analysis, state.path, table, callee)? {
-            consume(state, callee);
-            let found = &analysis.registry.targets[target];
-            let passes = if found.kind == "function" {
-                options_passes(table, call, found.index)
-            } else {
-                Passes::everything()
-            };
-            record(analysis, target, state, "call", Some(passes));
-        }
+    } else if may_be_target(state, callee)
+        && let Some(target) = target_of(analysis, state.path, table, callee)?
+    {
+        consume(state, callee);
+        let found = &analysis.registry.targets[target];
+        let passes = if found.kind == "function" {
+            options_passes(table, call, found.index)
+        } else {
+            Passes::everything()
+        };
+        record(analysis, target, state, "call", Some(passes));
     }
     if is_wrapper_call(table, call) {
         let aliased = table
@@ -344,7 +343,7 @@ fn is_declaration_name(
     identifier: u32,
 ) -> Result<bool, String> {
     let own = state.table.handle(identifier, state.path);
-    for declaration in symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default() {
+    for declaration in symbol.map_or_default(|symbol| symbol.declarations.clone()) {
         let (table, index) = declared(analysis, &declaration)?;
         let (_, _, path) = crate::typescript::types::nodes::parse_handle(&declaration).expect("handle");
         if name_of_declaration(&table, index)?.is_some_and(|name| table.handle(name, path) == own) {
@@ -363,7 +362,7 @@ fn handle_identifier(analysis: &mut Analysis, state: &State, identifier: u32) ->
     let name = text(table, identifier);
     if state.namespaces.contains(&name)
         && !is_benign_access(table, identifier)
-        && !parent.is_some_and(|parent| table.kind(parent) == K::NAMESPACE_IMPORT)
+        && parent.is_none_or(|parent| table.kind(parent) != K::NAMESPACE_IMPORT)
     {
         let symbol = referenced_symbol(analysis, state.path, table, identifier)?;
         if let Some(module) = symbol.filter(|symbol| symbol.flags & symbol_flags::VALUE_MODULE != 0) {
@@ -395,10 +394,24 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
     match state.table.kind(node) {
         K::JSX_OPENING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT => {
             let tag = state.table.child(node, "tagName");
+            if analysis.registry.outside.sample.is_none() {
+                let whole = if state.table.kind(node) == K::JSX_OPENING_ELEMENT {
+                    state.table.parent(node).unwrap_or(node)
+                } else {
+                    node
+                };
+                analysis.registry.outside.sample = Some(state.table.handle(whole, state.path));
+            }
             if let Some(target) = referenced_component(analysis, state, tag)? {
                 consume(state, tag.expect("referenced"));
                 record(analysis, target, state, "call", Some(jsx_passes(state.table, node)));
-                analysis.registry.outside.elements.place(target, &state.uses, node);
+                if state.role == "production" {
+                    analysis
+                        .registry
+                        .outside
+                        .elements
+                        .place(target, state.path, &state.uses, node);
+                }
             }
             Ok(())
         }
@@ -428,7 +441,7 @@ fn may_name_target(state: &State, identifier: u32) -> bool {
         })
 }
 
-fn walked(table: &NodeTable) -> Vec<u32> {
+pub fn walked(table: &NodeTable) -> Vec<u32> {
     let mut nodes = Vec::new();
     let mut pending = vec![ROOT];
     while let Some(node) = pending.pop() {
@@ -480,7 +493,7 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
             visit(analysis, &mut state, node)?;
         }
         if state.role == "production" {
-            note_element_reads(analysis, &table, &nodes);
+            note_element_reads(analysis, &path, &table, &nodes);
             note_typed_targets(analysis, &path, &table, |name| may_be_typed_target(&state, name))?;
         }
     }

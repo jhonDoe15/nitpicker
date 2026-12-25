@@ -1,6 +1,7 @@
 //! `input-dependence.mts`: whether a value can come from a caller, followed through local variables, loop
 //! sources and the receivers of callbacks.
 use super::syntax::string_value;
+use crate::typescript::rules::support::nodes::callback_receiver;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -83,15 +84,6 @@ fn referenced_identifiers(root: Node) -> Option<Vec<Node>> {
         pending.extend(value_children(node).into_iter().map(|child| (child, Some(node))));
     }
     Some(identifiers)
-}
-
-fn callback_receiver(function: Node) -> Option<Node> {
-    let call = function.parent().filter(|call| call.is("CallExpression"))?;
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    call.nodes("arguments")
-        .contains(&function)
-        .then(|| callee.node("object"))
-        .flatten()
 }
 
 fn bound_value(definition: Node) -> Option<Node> {

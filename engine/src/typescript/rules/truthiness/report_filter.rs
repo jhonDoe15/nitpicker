@@ -1,13 +1,14 @@
 //! The preset's filter on the rule's reports, the syntax part: bit tests, comparator chains and `|| 0` fallbacks.
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const BIT_OPERATORS: &[&str] = &["&", "|", "^", "<<", ">>", ">>>"];
 const ARITHMETIC_OPERATORS: &[&str] = &["-", "+", "*", "/", "%", "**"];
 
 fn operator(node: Node) -> Option<String> {
-    node.text("operator").map(|text| text.into_owned())
+    node.text("operator").map(Cow::into_owned)
 }
 
 fn unwrapped(node: Node) -> Node {
@@ -40,7 +41,7 @@ fn callee_name(callee: Node) -> String {
     } else {
         None
     };
-    name.map(|name| name.into_owned()).unwrap_or_default()
+    name.map_or_default(Cow::into_owned)
 }
 
 fn is_comparison(node: Node) -> bool {

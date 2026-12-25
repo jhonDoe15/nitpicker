@@ -10,6 +10,7 @@ use crate::typescript::rules::runtime::sync_apis::followed::helpers::reached_fro
 use crate::typescript::rules::runtime::sync_apis::followed::typed::{FrameworkTypes, framework_types};
 use crate::typescript::rules::runtime::sync_apis::handlers::{framework_names, route_handlers};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const WRAPPERS: [&str; 2] = ["memo", "forwardRef"];
@@ -36,7 +37,7 @@ fn is_hook_name(name: &str) -> bool {
 
 fn name_of_function(function: Node) -> Option<String> {
     if function.is("FunctionDeclaration") {
-        return function.node("id")?.name().map(|name| name.into_owned());
+        return function.node("id")?.name().map(Cow::into_owned);
     }
     let mut holder = function.parent()?;
     while holder.is("CallExpression")
@@ -50,7 +51,7 @@ fn name_of_function(function: Node) -> Option<String> {
         .node("id")
         .filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn imports_react(program: Node) -> bool {

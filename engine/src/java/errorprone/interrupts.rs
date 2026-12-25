@@ -36,8 +36,7 @@ const BOUNDARIES: [&str; 6] = [
 fn listed(context: &Context, method: Node) -> Vec<Option<String>> {
     let clause = children(method).into_iter().find(|part| part.kind() == "throws");
     clause
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .map(|kind| context.resolver.type_node(kind).map(|kind| kind.erased().name()))
         .collect()
@@ -176,13 +175,13 @@ fn waits_on_done_only(context: &Context, attempt: Node) -> bool {
             } else if interrupts {
                 other = true;
             }
-        })
+        });
     });
     done && !other
 }
 
 /// The loop the `try` sits directly in, before any method, lambda or class boundary.
-fn loop_around<'t>(attempt: Node<'t>) -> Option<Node<'t>> {
+fn loop_around(attempt: Node<'_>) -> Option<Node<'_>> {
     let holder = parent(attempt)?;
     let holder = if holder.kind() == "block" {
         parent(holder)?
@@ -377,8 +376,7 @@ fn attempt(context: &Context, node: Node) {
         };
         let name = parameter
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let Some(block) = clause.child_by_field_name("body") else {
             return;
         };

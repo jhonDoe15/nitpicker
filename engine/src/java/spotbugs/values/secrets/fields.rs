@@ -61,7 +61,7 @@ impl Summaries {
                 else {
                     return;
                 };
-                let body = node.up().map(|body| body.kind()).unwrap_or_default();
+                let body = node.up().map_or_default(|body| body.kind());
                 let instance =
                     !has_modifier(node, "static") && !matches!(body, "interface_body" | "annotation_type_body");
                 for declarator in crate::engine::source::children(node)
@@ -92,8 +92,7 @@ impl Summaries {
                 };
                 let operator = node
                     .child_by_field_name("operator")
-                    .map(|operator| context.text(operator))
-                    .unwrap_or("=");
+                    .map_or("=", |operator| context.text(operator));
                 let held = if operator == "=" {
                     stored(context, right)
                 } else {

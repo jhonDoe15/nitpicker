@@ -88,7 +88,10 @@ pub fn exact_fix_text(root: &Term, form: &Term, source: &str) -> Option<String> 
             return None;
         }
         let (start, end) = original.range?;
-        texts.insert(*node as *const Term, source.get(start as usize..end as usize)?);
+        texts.insert(
+            std::ptr::from_ref::<Term>(*node),
+            source.get(start as usize..end as usize)?,
+        );
     }
     let atoms: Vec<usize> = (0..originals.nodes.len())
         .filter(|index| is_atom(originals.nodes[*index]))
@@ -103,6 +106,6 @@ pub fn exact_fix_text(root: &Term, form: &Term, source: &str) -> Option<String> 
         return None;
     }
     Some(print_with(form, &|node| {
-        texts.get(&(node as *const Term)).map(|text| text.to_string())
+        texts.get(&std::ptr::from_ref::<Term>(node)).map(ToString::to_string)
     }))
 }

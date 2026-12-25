@@ -66,7 +66,7 @@ fn of_expression(expression: &Expression) -> Vec<String> {
     let names: Vec<&str> = names.trim_start_matches("?:").split('|').collect();
     let is_plain = names
         .iter()
-        .all(|name| !name.is_empty() && name.chars().all(|letter| letter.is_alphanumeric()));
+        .all(|name| !name.is_empty() && name.chars().all(char::is_alphanumeric));
     names
         .iter()
         .filter(|_| is_plain)
@@ -125,7 +125,7 @@ fn asked(condition: &Expression) -> Vec<String> {
             match member.property.name.as_str() {
                 "endsWith" => first.and_then(super::module::literal).into_iter().collect(),
                 "test" => of_expression(&member.object),
-                "match" => first.map(of_expression).unwrap_or_default(),
+                "match" => first.map_or_default(of_expression),
                 _ => Vec::new(),
             }
         }

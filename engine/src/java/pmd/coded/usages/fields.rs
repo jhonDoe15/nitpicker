@@ -75,8 +75,7 @@ impl Walk<'_, '_, '_, '_> {
             }
             let classes = ctx
                 .nth(access, 0)
-                .map(|qualifier| self.qualifier_classes(qualifier))
-                .unwrap_or_default();
+                .map_or_default(|qualifier| self.qualifier_classes(qualifier));
             let name = ctx.text(access, "Name");
             let found = classes.iter().find_map(|class| {
                 let own = self
@@ -166,9 +165,7 @@ impl Walk<'_, '_, '_, '_> {
     /// `Some` of the field when the file declares it.
     pub fn inherited(&self, access: u32, variable: Option<u32>, name: &str) -> Option<Option<u32>> {
         let ctx = self.ctx;
-        let holders: Vec<u32> = variable
-            .map(|variable| ctx.ancestors(variable).collect())
-            .unwrap_or_default();
+        let holders: Vec<u32> = variable.map_or_default(|variable| ctx.ancestors(variable).collect());
         for body in ctx.ancestors(access).take_while(|at| !holders.contains(at)) {
             let Some(owner) = ctx.parent(body).filter(|_| BODIES[..3].contains(&ctx.name(body))) else {
                 continue;

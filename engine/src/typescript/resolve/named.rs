@@ -12,7 +12,7 @@ impl Named {
     fn text(&mut self, template: &TemplateLiteral) {
         if let ([only], []) = (template.quasis.as_slice(), template.expressions.as_slice()) {
             self.0
-                .extend(only.value.cooked.and_then(|cooked| cooked.as_str()).map(String::from));
+                .extend(only.value.cooked.and_then(oxc_str::JSStr::as_str).map(String::from));
         }
     }
 }

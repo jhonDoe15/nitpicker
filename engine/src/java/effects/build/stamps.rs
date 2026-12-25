@@ -1,6 +1,7 @@
 use crate::java::types::index::entries::{canonical, folder_stamp};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::SystemTime;
 
@@ -18,7 +19,7 @@ pub struct Stamps(Mutex<HashMap<String, Arc<OnceLock<Known>>>>);
 
 impl Stamps {
     fn cells(&self) -> MutexGuard<'_, HashMap<String, Arc<OnceLock<Known>>>> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn forget(&self, folder: &str) {

@@ -96,8 +96,7 @@ fn marked(context: &Context, declaration: Node) -> Marked {
     let known = found.iter().any(|annotation| {
         let written = annotation
             .child_by_field_name("name")
-            .map(|name| spelled(context, name))
-            .unwrap_or_default();
+            .map_or_default(|name| spelled(context, name));
         context
             .resolver
             .class_name(declaration, &written)

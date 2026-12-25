@@ -117,11 +117,7 @@ impl Reader<'_> {
         self.within(Kind::Class, node, |reader| {
             reader.named(node, "name", Kind::Declared);
             reader.fields(node, &["type_parameters"]);
-            for parameter in node
-                .child_by_field_name("parameters")
-                .map(named_children)
-                .unwrap_or_default()
-            {
+            for parameter in node.child_by_field_name("parameters").map_or_default(named_children) {
                 reader.node(parameter);
             }
             node.child_by_field_name("body")

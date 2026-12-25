@@ -145,11 +145,11 @@ impl<'t> Scan<'_, 't> {
                 let field = node
                     .child_by_field_name("field")
                     .filter(|field| field.kind() == "identifier");
-                if let (Some(object), Some(field)) = (object, field) {
-                    if object.kind() == "this" {
-                        let name = self.context.text(field).to_string();
-                        return self.field(node, &name);
-                    }
+                if let (Some(object), Some(field)) = (object, field)
+                    && object.kind() == "this"
+                {
+                    let name = self.context.text(field).to_string();
+                    return self.field(node, &name);
                 }
             }
             "method_invocation" if node.child_by_field_name("object").is_none() => self.bare_call(node, own),
@@ -205,7 +205,7 @@ fn local_type(context: &Context, declared: Node, usage: Node) -> Option<Written>
             let element = children(declared)
                 .into_iter()
                 .find(|part| part.kind() != "modifiers" && part.is_named())?;
-            return written(context, element).map(|kind| Written::array(kind));
+            return written(context, element).map(Written::array);
         }
         "instanceof_expression" => {
             return declared
@@ -249,12 +249,7 @@ fn local_type(context: &Context, declared: Node, usage: Node) -> Option<Written>
             .then(|| from_type_at(context, &kind, &scope, Some(usage)));
     }
     let mut kind = written(context, written_type)?;
-    for _ in extra
-        .map(children)
-        .unwrap_or_default()
-        .iter()
-        .filter(|part| part.kind() == "[")
-    {
+    for _ in extra.map_or_default(children).iter().filter(|part| part.kind() == "[") {
         kind = Written::array(kind);
     }
     Some(kind)
@@ -270,8 +265,7 @@ pub fn closed_types(context: &Context, tree: Node, function: &str, _unused: &[St
     };
     let containers = own
         .as_deref()
-        .map(|class| container_parameters(context, class))
-        .unwrap_or_default();
+        .map_or_default(|class| container_parameters(context, class));
     let mut scan = Scan {
         context,
         tree,

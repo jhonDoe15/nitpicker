@@ -103,7 +103,7 @@ fn takes_done(env: &Env, test: Node, call: Node) -> bool {
             ),
         }
     } else {
-        let node_test = !env.bindings.node_test.named.is_empty() || !env.bindings.node_test.namespaces.is_empty();
+        let node_test = !env.bindings.node_test.is_empty();
         (parameters.get(usize::from(node_test)).copied(), false)
     };
     let Some(parameter) = parameter.filter(|parameter| parameter.is("Identifier")) else {
@@ -172,8 +172,7 @@ fn is_owned_by_plan(test: Node, sync_assertions: usize) -> bool {
     let statements = test
         .node("body")
         .filter(|body| body.is("BlockStatement"))
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default();
+        .map_or_default(|body| body.nodes("body"));
     statements
         .into_iter()
         .filter_map(|statement| plan_count(statement, test))

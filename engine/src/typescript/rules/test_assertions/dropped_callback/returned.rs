@@ -6,6 +6,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::kind;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static REGISTRATIONS: LazyLock<Regex> = LazyLock::new(|| {
@@ -20,15 +21,14 @@ fn callee_name(call: Node) -> String {
         return String::new();
     };
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned()).unwrap_or_default();
+        return callee.name().map_or_default(Cow::into_owned);
     }
     let property = callee
         .node("property")
         .filter(|property| callee.is("MemberExpression") && property.is("Identifier"));
     property
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn is_function_node(node: Node) -> bool {

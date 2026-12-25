@@ -48,7 +48,7 @@ fn stored(context: &Context, node: Node) -> Option<String> {
     Some(context.text(left).to_string())
 }
 
-fn inner<'a>(node: Node<'a>) -> Option<Node<'a>> {
+fn inner(node: Node<'_>) -> Option<Node<'_>> {
     node.child_by_field_name("right").map(unwrap)
 }
 

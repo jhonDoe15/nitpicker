@@ -133,10 +133,7 @@ fn read(context: &Context, declaring: &ClassInfo) -> Option<Reading> {
 }
 
 fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Reading> {
-    let members = class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let members = class.child_by_field_name("body").map_or_default(named_children);
     let instance = members
         .iter()
         .filter(|member| member.kind() == "field_declaration" && !has_modifier(**member, "static"));
@@ -258,8 +255,7 @@ fn held<'a>(
         for declarator in declarators(*member) {
             let field = declarator
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let initial = declarator
                 .child_by_field_name("value")
                 .filter(|_| compared.contains(field));
@@ -356,10 +352,7 @@ fn enclosing<'a>(body: Node<'a>, node: Node<'a>) -> (Option<Node<'a>>, bool) {
 fn sole_parameter(context: &Context, member: Node, value: Node) -> bool {
     let named =
         value.kind() == "identifier" && matches!(member.kind(), "method_declaration" | "constructor_declaration");
-    let list = member
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = member.child_by_field_name("parameters").map_or_default(named_children);
     let parameter = named
         && list
             .iter()
@@ -396,10 +389,7 @@ fn getter(context: &Context, class: Node, call: Node) -> Option<String> {
         .classes
         .get(&resolved.declaring)
         .filter(|owner| owner.id() == class.id())?;
-    let members = owner
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let members = owner.child_by_field_name("body").map_or_default(named_children);
     let method = members.into_iter().find(|member| {
         let named = member
             .child_by_field_name("name")
@@ -409,10 +399,7 @@ fn getter(context: &Context, class: Node, call: Node) -> Option<String> {
             .is_some_and(|list| list.named_child_count() == 0);
         member.kind() == "method_declaration" && named && bare
     })?;
-    let statements = method
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let statements = method.child_by_field_name("body").map_or_default(named_children);
     let [statement] = statements[..] else { return None };
     let value = named_children(statement)
         .into_iter()
@@ -490,10 +477,7 @@ fn compares_classes(context: &Context, argument: &HashSet<String>, node: Node) -
 
 /// The names that stand for the argument of `equals`: its parameter and every local initialized with a cast of it.
 fn argument_names(context: &Context, equals: Node, body: Node) -> HashSet<String> {
-    let list = equals
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = equals.child_by_field_name("parameters").map_or_default(named_children);
     let mut names: HashSet<String> = list
         .iter()
         .filter_map(|parameter| parameter.child_by_field_name("name"))

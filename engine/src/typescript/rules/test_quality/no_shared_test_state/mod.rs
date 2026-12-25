@@ -3,6 +3,7 @@ mod depends;
 
 use super::test_calls::{callback_owner, enclosing_function, is_suite_call};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::identifier_text;
 use crate::typescript::rules::support::view::{Node, Value};
 use collections::shared_constants;
 use std::collections::HashSet;
@@ -12,23 +13,17 @@ const RESET_HOOKS: [&str; 2] = ["beforeEach", "afterEach"];
 const MOCK_OBJECTS: [&str; 2] = ["jest", "vi"];
 const MOCK_METHODS: [&str; 4] = ["mock", "doMock", "unstable_mockModule", "hoisted"];
 
-fn identifier_name(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Identifier"))
-        .and_then(|node| node.name())
-        .map(|name| name.into_owned())
-}
-
 /// `calleeParts`: the object and property names of a callee, or the name of a plain identifier.
 fn callee_parts(callee: Node) -> (Option<String>, Option<String>) {
     if callee.is("Identifier") {
-        return (None, identifier_name(Some(callee)));
+        return (None, identifier_text(Some(callee)));
     }
     if !callee.is("MemberExpression") || callee.flag("computed") {
         return (None, None);
     }
     (
-        identifier_name(callee.node("object")),
-        identifier_name(callee.node("property")),
+        identifier_text(callee.node("object")),
+        identifier_text(callee.node("property")),
     )
 }
 
@@ -47,9 +42,9 @@ fn reset_names(call: Node, reset: &mut HashSet<String>) {
         for node in argument.subtree() {
             let name = if hook {
                 let plain = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
-                plain.then(|| identifier_name(node.node("left"))).flatten()
+                plain.then(|| identifier_text(node.node("left"))).flatten()
             } else {
-                identifier_name(Some(node).filter(|node| !is_name_only(*node)))
+                identifier_text(Some(node).filter(|node| !is_name_only(*node)))
             };
             reset.extend(name);
         }

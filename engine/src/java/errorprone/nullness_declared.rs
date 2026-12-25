@@ -28,9 +28,7 @@ struct Declared<'t> {
 }
 
 fn declared<'t>(context: &Context, node: Node<'t>) -> Vec<Declared<'t>> {
-    let annotations = modifiers(node)
-        .map(|found| annotations_in(context, found))
-        .unwrap_or_default();
+    let annotations = modifiers(node).map_or_default(|found| annotations_in(context, found));
     let kind = node.child_by_field_name("type");
     let mut entries: Vec<(usize, Node, Option<Node>, &'static str)> = Vec::new();
     match node.tag() {
@@ -66,7 +64,7 @@ fn declared<'t>(context: &Context, node: Node<'t>) -> Vec<Declared<'t>> {
             ));
         }
         "resource" if node.child_by_field_name("name").is_some() => {
-            entries.push((name_position(node), node, None, "LOCAL_VARIABLE"))
+            entries.push((name_position(node), node, None, "LOCAL_VARIABLE"));
         }
         "enhanced_for_statement" => entries.push((
             name_position(node),
@@ -225,8 +223,7 @@ fn multiple_on_declaration(context: &Context, declared: &Declared) {
     });
     let scoped = named
         .filter(|kind| kind.kind() == "scoped_type_identifier")
-        .map(|kind| annotations_in(context, kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| annotations_in(context, kind));
     if let Some(outer) = all.first() {
         listed.extend(outer.iter().cloned());
     } else if !union(declared.holder) {

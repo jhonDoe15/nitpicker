@@ -51,21 +51,6 @@ pub fn callback_of<'v>(facts: Facts<'v>, node: Node<'v>) -> Option<Callback<'v>>
     declared_function(facts, node).map(Callback::Function)
 }
 
-/// The one expression a function answers with, when it does nothing else.
-pub fn result_of(function: Node) -> Option<Node> {
-    if function.flag("async") || function.flag("generator") {
-        return None;
-    }
-    let body = function.node("body")?;
-    if !body.is("BlockStatement") {
-        return Some(body);
-    }
-    match body.nodes("body").as_slice() {
-        [only] if only.is("ReturnStatement") => only.node("argument"),
-        _ => None,
-    }
-}
-
 pub fn takes_element_only(facts: Facts, node: Node) -> bool {
     match callback_of(facts, node) {
         Some(Callback::Truthy) => true,

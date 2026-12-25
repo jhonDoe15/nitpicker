@@ -6,6 +6,7 @@ use super::shape::preferred;
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::symbol_key::last_name;
 use crate::java::helpers::{declarators, enclosing_method};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
@@ -15,16 +16,6 @@ const MESSAGE: &str = "Using a collection function with itself as the argument."
 
 fn is_collection(context: &Context, kind: Option<Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.util.Collection"))
-}
-
-fn simple_name<'f>(context: &'f Context, node: Node) -> &'f str {
-    match node.kind() {
-        "field_access" => node
-            .child_by_field_name("field")
-            .map(|part| context.text(part))
-            .unwrap_or_default(),
-        _ => context.text(node),
-    }
 }
 
 /// The names at the smallest edit distance from `base`, in order.
@@ -50,13 +41,13 @@ fn parameter_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {
             names.push(context.text(name).to_string());
         }
     }
-    nearest(simple_name(context, input), names)
+    nearest(last_name(context, input), names)
         .into_iter()
         .map(|name| Fix::replace(input.start_byte(), input.end_byte(), name))
         .collect()
 }
 
-fn class_members<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+fn class_members(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = crate::engine::source::ancestor(
         call,
         &["class_body", "interface_body", "enum_body", "annotation_type_body"],
@@ -75,22 +66,19 @@ fn class_members<'t>(call: Node<'t>) -> Vec<Node<'t>> {
 }
 
 /// A record's components are its fields, but the tree declares them as parameters of the record, not as field declarations.
-fn record_components<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+fn record_components(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(record) = crate::engine::source::ancestor(call, &["class_body"])
         .and_then(parent)
         .filter(|up| up.kind() == "record_declaration")
     else {
         return Vec::new();
     };
-    record
-        .child_by_field_name("parameters")
-        .map(|list| {
-            named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "formal_parameter")
-                .collect()
-        })
-        .unwrap_or_default()
+    record.child_by_field_name("parameters").map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "formal_parameter")
+            .collect()
+    })
 }
 
 fn field_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {
@@ -116,7 +104,7 @@ fn field_fixes(context: &Context, call: Node, input: Node) -> Vec<Fix> {
             }
         }
     }
-    nearest(simple_name(context, input), names)
+    nearest(last_name(context, input), names)
         .into_iter()
         .map(|name| Fix::replace(input.start_byte(), input.end_byte(), format!("this.{name}")))
         .collect()

@@ -667,8 +667,7 @@ impl<'a> Context<'a> {
                 .resolver
                 .index
                 .get(&name)
-                .map(|info| info.class_annotations.clone())
-                .unwrap_or_default();
+                .map_or_default(|info| info.class_annotations.clone());
             self.add_annotations(above, names);
         }
     }
@@ -736,8 +735,7 @@ impl<'a> Context<'a> {
             }
             let name = annotation
                 .child_by_field_name("name")
-                .map(|name| self.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| self.text(name));
             if !matches!(
                 name,
                 "SuppressWarnings" | "java.lang.SuppressWarnings" | "SuppressLint" | "android.annotation.SuppressLint"
@@ -748,10 +746,10 @@ impl<'a> Context<'a> {
                 continue;
             };
             walk(arguments, |part| {
-                if part.kind() == "string_literal" {
-                    if let Some(value) = crate::java::types::expr::literal_text(self.file, part) {
-                        names.push(value);
-                    }
+                if part.kind() == "string_literal"
+                    && let Some(value) = crate::java::types::expr::literal_text(self.file, part)
+                {
+                    names.push(value);
                 }
             });
         }

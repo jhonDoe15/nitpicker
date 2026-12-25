@@ -126,21 +126,19 @@ pub fn nothing_lost(view: &View, types: &Types, function: u32) -> bool {
 
 /// The names of the parameters that can be written to: a `&mut` one, or one whose type names `Write`.
 fn parameters<'v>(view: &View<'v>, function: u32) -> Vec<&'v str> {
-    view.field(function, "parameters")
-        .map(|list| {
-            view.children(list)
-                .iter()
-                .filter(|parameter| {
-                    view.field(**parameter, "type").is_some_and(|written| {
-                        let written = view.text(written);
-                        written.starts_with("&mut ") || written.contains("Write")
-                    })
+    view.field(function, "parameters").map_or_default(|list| {
+        view.children(list)
+            .iter()
+            .filter(|parameter| {
+                view.field(**parameter, "type").is_some_and(|written| {
+                    let written = view.text(written);
+                    written.starts_with("&mut ") || written.contains("Write")
                 })
-                .filter_map(|parameter| view.field(*parameter, "pattern"))
-                .map(|pattern| view.text(pattern))
-                .collect()
-        })
-        .unwrap_or_default()
+            })
+            .filter_map(|parameter| view.field(*parameter, "pattern"))
+            .map(|pattern| view.text(pattern))
+            .collect()
+    })
 }
 
 /// Whether a node writes to one of `writers`, or hands one of them on to a function that does.

@@ -39,10 +39,10 @@ pub fn outline_none(context: &Context, node: Node) {
             let Some(value) = annotation_value(&context.file.text, node, "value") else {
                 return;
             };
-            if let Some(Const::Str(template)) = constant(context, value) {
-                if has_outline_none(&template) {
-                    context.report_fixed("OutlineNone", node, node.start_byte(), MESSAGE, &[]);
-                }
+            if let Some(Const::Str(template)) = constant(context, value)
+                && has_outline_none(&template)
+            {
+                context.report_fixed("OutlineNone", node, node.start_byte(), MESSAGE, &[]);
             }
         }
         "method_invocation" => {

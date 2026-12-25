@@ -41,9 +41,7 @@ fn is_built(t: T, value: u32) -> bool {
 
 pub fn generic_signature(t: T, node: u32, script: bool) -> Option<String> {
     let written = |part: u32| {
-        effective_type(t, part, script)
-            .map(|kind| t.node_text(kind).split_whitespace().collect::<String>())
-            .unwrap_or_default()
+        effective_type(t, part, script).map_or_default(|kind| t.node_text(kind).split_whitespace().collect::<String>())
     };
     let mut parts: Vec<String> = declared_parameters(t, node).into_iter().map(written).collect();
     parts.push(written(node));

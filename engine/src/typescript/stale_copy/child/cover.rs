@@ -1,7 +1,7 @@
 //! Components that lie over the page.
 use crate::typescript::row_fetches::find::{Body, Module, function_named};
 use crate::typescript::support::nodes::Nodes;
-use crate::typescript::support::words::words;
+use crate::wording::has_word;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{JSXAttributeItem, JSXElementName, JSXOpeningElement};
 use oxc_semantic::NodeId;
@@ -26,10 +26,6 @@ const COVERS: [&str; 16] = [
     "slideover",
     "fixed",
 ];
-
-fn has_word(tag: &str, known: &[&str]) -> bool {
-    words(tag).iter().any(|word| known.contains(&word.as_str()))
-}
 
 pub fn is_cover(tag: &str) -> bool {
     has_word(tag, &COVERS) || tag.starts_with("SlideOver")

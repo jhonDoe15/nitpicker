@@ -45,8 +45,7 @@ const HARMLESS: [&str; 3] = ["SuppressWarnings", "Deprecated", "FunctionalInterf
 
 fn annotations(member: Node) -> Vec<Node> {
     modifiers(member)
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| part.kind().ends_with("annotation"))
         .collect()
@@ -157,10 +156,7 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     let index = context.resolver.index;
     let copied =
         index.is_subtype(field.name, "java.io.Serializable") || index.is_subtype(field.name, "java.lang.Cloneable");
-    let body = class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let body = class.child_by_field_name("body").map_or_default(named_children);
     let constructors: Vec<&Node> = body
         .iter()
         .filter(|member| member.kind() == "constructor_declaration")
@@ -176,8 +172,7 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     }
     let simple = class
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let is_class = |kind: Option<Node>| matches!(kind.and_then(|kind| context.resolver.type_node(kind)), Some(Type::Class(found, _)) if found == field.name);
     // Any spelling of the simple name counts against the class, so a name the resolver misses keeps the finding.
     let may_be_class = |kind: Option<Node>| {
@@ -188,7 +183,7 @@ fn single_instances(context: &Context, field: &Field) -> bool {
         "object_creation_expression"
             if is_class(node.child_by_field_name("type")) && in_own_static_field(node, class) =>
         {
-            held += 1
+            held += 1;
         }
         "object_creation_expression" if may_be_class(node.child_by_field_name("type")) => elsewhere += 1,
         "method_reference"
@@ -197,7 +192,7 @@ fn single_instances(context: &Context, field: &Field) -> bool {
                 .is_some_and(|last| last.kind() == "new")
                 && may_be_class(node.named_child(0)) =>
         {
-            elsewhere += 1
+            elsewhere += 1;
         }
         "class_literal" if may_be_class(node.named_child(0)) => elsewhere += 1,
         "class_declaration"
@@ -206,7 +201,7 @@ fn single_instances(context: &Context, field: &Field) -> bool {
                     .and_then(|clause| clause.named_child(0)),
             ) =>
         {
-            elsewhere += 1
+            elsewhere += 1;
         }
         _ => {}
     });
@@ -294,8 +289,7 @@ fn clears(context: &Context, field: &Field, call: Node) -> bool {
 fn clear_shape(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     match (name, arguments_of(call).as_slice()) {
         ("remove", []) => true,
         ("set", [value]) => value.kind() == "null_literal",
@@ -319,11 +313,7 @@ fn clears_sibling(context: &Context, field: &Field, call: Node) -> bool {
     let Some(text) = name.map(|name| context.text(name)) else {
         return false;
     };
-    let members = field
-        .class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let members = field.class.child_by_field_name("body").map_or_default(named_children);
     let finals = members
         .into_iter()
         .filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "final"));
@@ -351,7 +341,7 @@ fn clears_sibling(context: &Context, field: &Field, call: Node) -> bool {
 /// cannot throw: any other statement may throw, exit or branch around the clear.
 fn finally_clears(context: &Context, field: &Field, finally: Node) -> bool {
     let block = named_children(finally).into_iter().find(|part| part.kind() == "block");
-    for statement in block.map(named_children).unwrap_or_default() {
+    for statement in block.map_or_default(named_children) {
         if statement.kind().ends_with("comment") {
             continue;
         }
@@ -414,8 +404,7 @@ fn cleared_after_every_set(context: &Context, field: &Field) -> bool {
                 });
                 let name = call
                     .and_then(|call| call.child_by_field_name("name"))
-                    .map(|name| context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| context.text(name));
                 match (name, call) {
                     ("get", _) => {}
                     (_, Some(call)) if clears(context, field, call) => {}

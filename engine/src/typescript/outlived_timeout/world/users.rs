@@ -102,7 +102,7 @@ impl<'w> World<'w> {
             match self.callee(above) {
                 Callee::Own(called) if called == function => found.calls.push(above),
                 Callee::Unknown if at.member().is_some() && !at.text().starts_with("console") => {
-                    found.has_others = true
+                    found.has_others = true;
                 }
                 _ => {}
             }

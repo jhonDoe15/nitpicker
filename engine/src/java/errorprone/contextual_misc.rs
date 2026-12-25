@@ -123,7 +123,7 @@ pub fn multimap_keys(context: &Context, node: Node) {
     }
 }
 
-fn chain_calls<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+fn chain_calls(call: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     let mut current = parent(call);
     while let Some(at) = current {
@@ -172,7 +172,7 @@ pub fn multiple_parallel_or_sequential_calls(context: &Context, node: Node) {
     }
     if count > appropriate {
         if appropriate == 1 {
-            fix = fix.insert(node.end_byte(), format!(".{}()", to_replace));
+            fix = fix.insert(node.end_byte(), format!(".{to_replace}()"));
         }
         let message = "Multiple calls to either parallel or sequential are unnecessary and cause confusion.";
         context.report_fixed(

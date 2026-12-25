@@ -3,7 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, simple_name, super_methods};
 use crate::engine::source::{children, parent, walk};
-use crate::java::helpers::enclosing_method;
+use crate::java::helpers::{enclosing_method, is_plus};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -88,11 +88,11 @@ pub fn no_allocation(context: &Context, root: Node) {
                     node,
                     "Allocating a new array with \"new\" or \"{ ... }\"",
                     &mut memory,
-                )
+                );
             }
             "object_creation_expression" => {
                 let at = token(node, &["new"]).unwrap_or(node);
-                allocation(context, node, at, "Constructing a new object", &mut memory)
+                allocation(context, node, at, "Constructing a new object", &mut memory);
             }
             "method_invocation" | "explicit_constructor_invocation" => invocation(context, node, &mut memory),
             "binary_expression" => binary(context, node, &mut memory),
@@ -169,8 +169,7 @@ fn invocation(context: &Context, call: Node, memory: &mut HashMap<usize, bool>) 
 fn boxes_argument(context: &Context, call: Node, method: &crate::java::types::model::Method) -> bool {
     let arguments: Vec<Node> = call
         .child_by_field_name("arguments")
-        .map(crate::engine::source::named_children)
-        .unwrap_or_default()
+        .map_or_default(crate::engine::source::named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
@@ -195,7 +194,7 @@ fn boxes_argument(context: &Context, call: Node, method: &crate::java::types::mo
 /// Whether a value of the type can be passed where the array type is wanted; a type variable accepts nothing but itself.
 fn array_assignable(context: &Context, actual: Option<&Type>, wanted: &Type) -> bool {
     match (actual, wanted) {
-        (None, _) | (Some(Type::Null), _) => true,
+        (None | Some(Type::Null), _) => true,
         (Some(Type::Array(have)), Type::Array(want)) => element_assignable(context, have, want),
         _ => false,
     }
@@ -222,25 +221,18 @@ fn element_assignable(context: &Context, have: &Type, want: &Type) -> bool {
 fn chain_top(node: Node) -> Node {
     let mut top = node;
     while let Some(up) = parent(top)
-        .filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && plus(*up))
+        .filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && is_plus(*up))
     {
         top = up;
     }
     top
 }
 
-fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression"
-        && node
-            .child_by_field_name("operator")
-            .is_some_and(|sign| sign.kind() == "+")
-}
-
 /// The operands of a run of `+`, left to right, each with its start and whether it is a string literal.
 fn operands(top: Node) -> Vec<(Node, bool)> {
     let mut found = Vec::new();
     let mut at = top;
-    while plus(at) {
+    while is_plus(at) {
         let (Some(left), Some(right)) = (at.child_by_field_name("left"), at.child_by_field_name("right")) else {
             break;
         };
@@ -368,7 +360,7 @@ fn update(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
     let Some(operator) = token(node, &["++", "--"]) else {
         return;
     };
-    let Some(operand) = children(node).into_iter().find(|part| part.is_named()) else {
+    let Some(operand) = children(node).into_iter().find(Node::is_named) else {
         return;
     };
     if !inside(context, node, memory) {

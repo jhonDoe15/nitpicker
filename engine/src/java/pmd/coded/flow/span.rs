@@ -144,10 +144,10 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
     pub fn assign(&mut self, span: SpanId, var: Sym, rhs: u32, kind: Option<Special>) -> Option<Defs> {
         let entry = self.entry(var, rhs, kind);
         let mut fresh: Defs = Rc::new(vec![entry]);
-        if kind == Some(Special::UnknownCall) {
-            if let Some(previous) = self.spans[span].table.remove(&var) {
-                fresh = merge(&previous, &fresh);
-            }
+        if kind == Some(Special::UnknownCall)
+            && let Some(previous) = self.spans[span].table.remove(&var)
+        {
+            fresh = merge(&previous, &fresh);
         }
         let previous = self.spans[span].table.insert(var, fresh);
         if let Some(previous) = &previous {

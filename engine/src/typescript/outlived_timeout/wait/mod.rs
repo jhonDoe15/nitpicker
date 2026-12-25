@@ -171,7 +171,7 @@ impl<'w> World<'w> {
         let (package, path) = self.package(at.callee()?)?;
         let is_known = matches!(
             (package.as_str(), path.as_str()),
-            ("p-timeout", "default") | ("promise-timeout", "timeout") | ("p-timeout", "")
+            ("p-timeout", "default" | "") | ("promise-timeout", "timeout")
         );
         let options = at.argument(1).filter(|_| is_known)?;
         let shown = self.object(options);

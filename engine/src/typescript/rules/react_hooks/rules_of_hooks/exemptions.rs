@@ -4,6 +4,7 @@
 //! exemption as a condition, which the preset does not hold.
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub const CONDITION: &str = "preset-exempt-hook";
 
@@ -36,7 +37,7 @@ fn key_name(node: Option<Node>) -> Option<String> {
     let key = node
         .node("key")
         .filter(|key| !node.flag("computed") && key.is("Identifier"))?;
-    key.name().map(|name| name.into_owned())
+    key.name().map(Cow::into_owned)
 }
 
 fn is_hook_name(name: &str) -> bool {

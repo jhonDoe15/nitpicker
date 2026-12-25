@@ -38,22 +38,19 @@ pub fn set(source: &Source, declaration: Node, root: Node) -> Option<ClosedSet> 
     }
     let own = source.of(declaration.child_by_field_name("name")?);
     let permits = children(declaration).into_iter().find(|part| part.kind() == "permits");
-    let members: Vec<String> = match permits {
-        Some(permits) => {
-            let list = children(permits).into_iter().flat_map(children);
-            list.map(|part| bare(source.of(part)).to_string()).collect()
-        }
-        None => {
-            let (mut found, mut open) = (Vec::new(), vec![root]);
-            while let Some(node) = open.pop() {
-                if TYPES.contains(&node.kind()) && parents(source, node).iter().any(|parent| parent == own) {
-                    found.extend(node.child_by_field_name("name").map(|name| source.of(name).to_string()));
-                }
-                open.extend(children(node));
+    let members: Vec<String> = if let Some(permits) = permits {
+        let list = children(permits).into_iter().flat_map(children);
+        list.map(|part| bare(source.of(part)).to_string()).collect()
+    } else {
+        let (mut found, mut open) = (Vec::new(), vec![root]);
+        while let Some(node) = open.pop() {
+            if TYPES.contains(&node.kind()) && parents(source, node).iter().any(|parent| parent == own) {
+                found.extend(node.child_by_field_name("name").map(|name| source.of(name).to_string()));
             }
-            found.sort_unstable();
-            found
+            open.extend(children(node));
         }
+        found.sort_unstable();
+        found
     };
     let (name, file) = (source.path(declaration)?, source.file.to_string());
     Some(ClosedSet {

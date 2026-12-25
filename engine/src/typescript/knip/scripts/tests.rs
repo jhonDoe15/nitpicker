@@ -1,7 +1,8 @@
 use super::hooks::{PORTED, is_ported};
 use super::table::table;
-use super::text::js::{coerce, join, number_text};
+use super::text::js::{coerce, join};
 use super::workspace_scripts;
+use crate::typescript::support::numbers::js_number;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -97,9 +98,9 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
 fn numbers_read_like_javascript() {
     assert_eq!(coerce("0x1f"), Some(super::text::js::Js::Number(31.0)));
     assert_eq!(coerce("1e3").map(|n| n.string()), Some(Some("1000".to_string())));
-    assert_eq!(number_text(1e21), "1e+21");
-    assert_eq!(number_text(0.000001), "0.000001");
-    assert_eq!(number_text(1.5e-7), "1.5e-7");
+    assert_eq!(js_number(1e21), "1e+21");
+    assert_eq!(js_number(0.000001), "0.000001");
+    assert_eq!(js_number(1.5e-7), "1.5e-7");
     assert_eq!(coerce("1.").map(|n| n.string()), Some(Some("1".to_string())));
     assert_eq!(coerce("1E3"), Some(super::text::js::Js::Text("1E3".to_string())));
     assert_eq!(join("a/b", "../c/"), "a/c/");
@@ -180,9 +181,9 @@ fn knip_sources_are_the_ones_this_port_follows() {
     let mut sources: Vec<(&str, &str)> = listed
         .map(|(file, digest)| (file.as_str(), digest.as_str().expect("digest")))
         .collect();
-    sources.sort();
+    sources.sort_unstable();
     let mut reviewed = REVIEWED.to_vec();
-    reviewed.sort();
+    reviewed.sort_unstable();
     assert_eq!(sources, reviewed);
 }
 

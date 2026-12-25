@@ -34,7 +34,7 @@ pub fn backtracking_match(translated: &str, subject: &str) -> Option<bool> {
     built.is_match(subject).ok()
 }
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// `pmd-java:nodeIs`: the node is of the named kind, or of a kind the named abstract type covers.
     pub fn node_is(&self, focus: &Focus, name: &str) -> bool {
         let Some(Item::Node(id)) = focus.item else { return false };

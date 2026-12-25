@@ -57,7 +57,7 @@ fn a_damaged_class_file_is_left_to_jdeps() {
     let folder = temp("damaged");
     std::fs::create_dir_all(&folder).expect("folder");
     std::fs::write(folder.join("Broken.class"), [0xCA, 0xFE, 0xBA, 0xBE, 0, 0]).expect("class file");
-    let (status, text, stderr) = edges_of("damaged-out", &[folder.clone()]);
+    let (status, text, stderr) = edges_of("damaged-out", std::slice::from_ref(&folder));
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!(status, 3, "{stderr}");
     assert_eq!(text, "");
@@ -69,7 +69,7 @@ fn module_info_is_not_a_class_of_the_graph() {
     let folder = temp("module-info");
     std::fs::create_dir_all(&folder).expect("folder");
     std::fs::write(folder.join("module-info.class"), b"not a class file").expect("class file");
-    let (status, text, _) = edges_of("module-out", &[folder.clone()]);
+    let (status, text, _) = edges_of("module-out", std::slice::from_ref(&folder));
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!((status, text.as_str()), (0, ""));
 }
@@ -95,7 +95,7 @@ fn a_garbled_signature_ends_the_run_with_the_graph_or_a_hand_back() {
         .enumerate()
     {
         let folder = patched(b"<T:Ljava", to, &format!("garbled{index}"));
-        let (status, _, stderr) = edges_of(&format!("garbled-out{index}"), &[folder.clone()]);
+        let (status, _, stderr) = edges_of(&format!("garbled-out{index}"), std::slice::from_ref(&folder));
         std::fs::remove_dir_all(&folder).ok();
         assert!(status == 0 || status == 3, "{status}: {stderr}");
     }
@@ -115,7 +115,7 @@ fn a_linked_class_file_is_read() {
     std::fs::create_dir_all(&folder).expect("folder");
     let class = root().join("fixtures/class-edges/classes/fx/Mark.class");
     std::os::unix::fs::symlink(class, folder.join("Mark.class")).expect("link");
-    let (status, text, stderr) = edges_of("linked-out", &[folder.clone()]);
+    let (status, text, stderr) = edges_of("linked-out", std::slice::from_ref(&folder));
     std::fs::remove_dir_all(&folder).ok();
     assert_eq!(status, 0, "{stderr}");
     assert!(

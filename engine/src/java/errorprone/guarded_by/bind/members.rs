@@ -109,10 +109,10 @@ fn find_member<T>(
         }
     }
     let parent = lexical_parent(index, class)?;
-    if has_outer_instance(context, class) {
-        if let Some(found) = find_member(context, &parent, lookup, is_static) {
-            return Some(found);
-        }
+    if has_outer_instance(context, class)
+        && let Some(found) = find_member(context, &parent, lookup, is_static)
+    {
+        return Some(found);
     }
     if is_member_class(class) {
         return find_member(context, &parent, lookup, is_static).filter(|found| is_static(found));

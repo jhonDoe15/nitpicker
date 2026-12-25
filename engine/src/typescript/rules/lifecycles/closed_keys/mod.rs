@@ -40,7 +40,7 @@ fn makes_objects(members: &[Node]) -> bool {
 }
 
 fn is_class_interface(node: Node) -> bool {
-    let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = node.node("body").map_or_default(|body| body.nodes("body"));
     let of_function = |base: &Node| name_of(base.node("expression")).as_deref() == Some("Function");
     node.is("TSInterfaceDeclaration") && (makes_objects(&members) || node.nodes("extends").iter().any(of_function))
 }
@@ -123,7 +123,7 @@ fn annotated_key(annotated: Option<Node>) -> Option<Node> {
     first_argument(stated, stated.node("typeName"))
 }
 
-fn written_key<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn written_key(node: Node<'_>) -> Option<Node<'_>> {
     match node.kind() {
         "AssignmentExpression" => constructed_key(node.node("right")),
         "PropertyDefinition" => constructed_key(node.node("value")).or_else(|| annotated_key(Some(node))),

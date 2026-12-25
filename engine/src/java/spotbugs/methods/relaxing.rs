@@ -142,12 +142,7 @@ fn above(index: &TypeIndex, own: &str) -> Vec<String> {
         if found.contains(&name) {
             continue;
         }
-        pending.extend(
-            index
-                .get_seen(&name)
-                .map(|info| info.interfaces.clone())
-                .unwrap_or_default(),
-        );
+        pending.extend(index.get_seen(&name).map_or_default(|info| info.interfaces.clone()));
         found.push(name);
     }
     found
@@ -234,10 +229,7 @@ fn slot_name(context: &Context, declaration: Node, parameters: &[Type], position
         return format!("$L{register}");
     }
     let mut slot = 1;
-    let listed = declaration
-        .child_by_field_name("parameters")
-        .map(children)
-        .unwrap_or_default();
+    let listed = declaration.child_by_field_name("parameters").map_or_default(children);
     let formal = listed
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -334,7 +326,7 @@ fn members(class: Node) -> Vec<Node> {
         .child_by_field_name("body")
         .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
     let mut found = Vec::new();
-    for member in body.map(children).unwrap_or_default() {
+    for member in body.map_or_default(children) {
         if member.kind() == "enum_body_declarations" {
             found.extend(children(member));
         } else {

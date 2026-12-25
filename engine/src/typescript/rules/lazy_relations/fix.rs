@@ -9,6 +9,7 @@ use crate::typescript::rules::support::fixes::edits::{
 use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const FINDERS: [&str; 2] = ["find", "findAndCount"];
@@ -19,7 +20,7 @@ static IDENTIFIER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_$][A
 fn name_of_element(element: Option<Node>) -> Option<String> {
     let element = element.filter(|element| element.is("Literal"))?;
     match element.get("value") {
-        Value::Text(..) => element.text("value").map(|text| text.into_owned()),
+        Value::Text(..) => element.text("value").map(Cow::into_owned),
         _ => None,
     }
 }

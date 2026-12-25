@@ -70,8 +70,7 @@ fn is_async_call(scopes: &Scopes, call: Node) -> bool {
     }
     let definitions = scopes
         .variable_named(callee)
-        .map(|variable| defs_of(scopes, variable))
-        .unwrap_or_default();
+        .map_or_default(|variable| defs_of(scopes, variable));
     match definitions.first() {
         Some(definition) if definition.kind == DefKind::FunctionName => definition.node.flag("async"),
         Some(definition) if definition.kind == DefKind::Variable => is_async_function(definition.node.node("init")),

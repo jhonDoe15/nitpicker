@@ -11,7 +11,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{Program, is_abstract};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -217,9 +217,9 @@ impl<'a> Bodies<'a> {
         bodies.extend(own.filter(|_| declaring.class.access & (ACC_ABSTRACT | ACC_INTERFACE) == 0));
         let below = program.index.implementations(&call.owner);
         if bodies.is_empty() || !program.sealed(&call.owner, &call.name, &call.desc) {
+            let mut seen: HashSet<_> = bodies.iter().map(|known| known.id).collect();
             for class in below {
-                let one = body(&class.class.name);
-                bodies.extend(one.filter(|one| !bodies.iter().any(|known| known.id == one.id)));
+                bodies.extend(body(&class.class.name).filter(|one| seen.insert(one.id)));
             }
         }
         if bodies.is_empty() && below.is_empty() {

@@ -8,13 +8,12 @@ use crate::typescript::rules::timeouts::config::constant_of;
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
 
 /// `nodesIn`: a node and everything under it.
-pub fn nodes_in<'v>(root: Option<Node<'v>>) -> Vec<Node<'v>> {
-    root.map(|root| std::iter::once(root).chain(root.subtree()).collect())
-        .unwrap_or_default()
+pub fn nodes_in(root: Option<Node<'_>>) -> Vec<Node<'_>> {
+    root.map_or_default(|root| std::iter::once(root).chain(root.subtree()).collect())
 }
 
 /// `ownNodesIn`: a node and everything under it outside the functions nested in it.
-pub fn own_nodes_in<'v>(root: Node<'v>) -> Vec<Node<'v>> {
+pub fn own_nodes_in(root: Node<'_>) -> Vec<Node<'_>> {
     walk(root, |node| node != root && is_function_node(node))
 }
 

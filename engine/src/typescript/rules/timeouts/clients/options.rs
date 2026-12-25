@@ -2,6 +2,7 @@
 use super::super::config::is_absent;
 use crate::typescript::rules::database::options::is_env_read;
 use crate::typescript::rules::security_values::{resolved_value, static_key, variable_of};
+use crate::typescript::rules::support::nodes::is_concatenation;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
@@ -34,10 +35,6 @@ pub fn either(states: &[State]) -> State {
     } else {
         State::Missing
     }
-}
-
-fn is_concatenation(node: Option<Node>) -> bool {
-    node.is_some_and(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+"))
 }
 
 fn piece_text(piece: Option<Node>) -> (String, bool) {
@@ -90,8 +87,7 @@ fn setting_value(rest: &str) -> String {
     };
     SETTING
         .find(&decoded[first..])
-        .map(|found| found.as_str().to_string())
-        .unwrap_or_default()
+        .map_or_default(|found| found.as_str().to_string())
 }
 
 /// `carriesTimeout`: the text sets `statement_timeout` or `query_timeout` to something other than zero.
@@ -213,6 +209,5 @@ pub fn references_of_declared<'s>(scopes: &Scopes<'_, 's>, declarator: Option<No
         .and_then(|declarator| declarator.node("id"))
         .filter(|id| id.is("Identifier"));
     id.and_then(|id| variable_of(scopes, id))
-        .map(|variable| scopes.references(variable))
-        .unwrap_or_default()
+        .map_or_default(|variable| scopes.references(variable))
 }

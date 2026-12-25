@@ -87,7 +87,7 @@ pub fn check(context: &mut Context) {
                 }
             }
             "BinaryExpression" if compares_type_text(node) => {
-                found.push((node.start(), Some(node.end()), TEXT_MESSAGE.to_string()))
+                found.push((node.start(), Some(node.end()), TEXT_MESSAGE.to_string()));
             }
             _ => {}
         }

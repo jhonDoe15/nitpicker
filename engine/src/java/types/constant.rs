@@ -188,8 +188,8 @@ fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> 
         "!=" => !equal,
         "<" => ordering == Some(Less),
         ">=" => ordering != Some(Less),
-        "<=" => matches!(ordering, Some(Less) | Some(std::cmp::Ordering::Equal)),
-        _ => !matches!(ordering, Some(Less) | Some(std::cmp::Ordering::Equal)),
+        "<=" => matches!(ordering, Some(Less | std::cmp::Ordering::Equal)),
+        _ => !matches!(ordering, Some(Less | std::cmp::Ordering::Equal)),
     }))
 }
 
@@ -281,7 +281,7 @@ pub fn literal(image: &str, integral: bool) -> Literal {
         let value = if long {
             parsed as i64
         } else {
-            parsed as u32 as i32 as i64
+            i64::from(parsed as u32 as i32)
         };
         (value, if long { value as f64 } else { parsed as f64 })
     } else if let Some(hex) = body.strip_prefix("0x") {
@@ -289,10 +289,10 @@ pub fn literal(image: &str, integral: bool) -> Literal {
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
         let mantissa = u64::from_str_radix(&format!("{whole}{fraction}"), 16).unwrap_or(0) as f64;
         let real = mantissa * 2f64.powi(power.parse::<i32>().unwrap_or(0) - 4 * fraction.len() as i32);
-        (real as i64 as i32 as i64, real)
+        (i64::from(real as i64 as i32), real)
     } else {
         let real = body.trim_end_matches(['f', 'd']).parse::<f64>().unwrap_or(0.0);
-        (real as i64 as i32 as i64, real)
+        (i64::from(real as i64 as i32), real)
     };
     Literal {
         whole,

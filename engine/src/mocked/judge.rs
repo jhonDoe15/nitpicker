@@ -183,10 +183,7 @@ impl<'a> Source<'a> {
                 self.field(method, "name"),
                 self.field(method, "arguments"),
             );
-            let matched = method
-                .child_by_field_name("arguments")
-                .map(children)
-                .unwrap_or_default();
+            let matched = method.child_by_field_name("arguments").map_or_default(children);
             let any = !matched.is_empty()
                 && matched
                     .iter()

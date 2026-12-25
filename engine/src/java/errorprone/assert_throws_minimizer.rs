@@ -229,7 +229,7 @@ fn erased(kind: Type) -> Type {
 }
 
 /// The statement an `assertThrows` call stands in, and where javac reports it.
-fn statement<'t>(call: Node<'t>) -> Option<(Node<'t>, usize)> {
+fn statement(call: Node<'_>) -> Option<(Node<'_>, usize)> {
     let up = parent(call)?;
     match up.kind() {
         "expression_statement" | "return_statement" | "throw_statement" | "yield_statement" | "assert_statement" => {
@@ -288,19 +288,18 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
     let (statement, at) = statement(call)?;
     let list = arguments(call);
     let lambda = *list.last().filter(|last| last.kind() == "lambda_expression")?;
-    let exception = match context.resolver.type_of(list[0]) {
-        Some(Type::Class(_, arguments)) => match arguments.first() {
+    let exception = if let Some(Type::Class(_, arguments)) = context.resolver.type_of(list[0]) {
+        match arguments.first() {
             Some(Type::Class(name, _)) => name.clone(),
             Some(_) => {
                 *unknown = true;
                 return None;
             }
             None => return None,
-        },
-        _ => {
-            *unknown = true;
-            return None;
         }
+    } else {
+        *unknown = true;
+        return None;
     };
     let runnable = runnable(lambda)?;
     let resolved = context.resolver.resolve_call(runnable);

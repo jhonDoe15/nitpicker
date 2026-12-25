@@ -50,17 +50,15 @@ fn constructor_fix(
     fits?;
     let given: Vec<Node> = creation
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
-    match given.last() {
-        Some(last) => Some(Fix::new().insert(last.end_byte(), format!(", {name}"))),
-        None => {
-            let list = creation.child_by_field_name("arguments")?;
-            Some(Fix::new().insert(list.start_byte() + 1, name))
-        }
+    if let Some(last) = given.last() {
+        Some(Fix::new().insert(last.end_byte(), format!(", {name}")))
+    } else {
+        let list = creation.child_by_field_name("arguments")?;
+        Some(Fix::new().insert(list.start_byte() + 1, name))
     }
 }
 
@@ -85,10 +83,10 @@ pub fn fixes(context: &Context, clause: Node, parameter: Node, name: &str) -> Ve
         else {
             continue;
         };
-        if thrown.kind() == "object_creation_expression" {
-            if let Some(fix) = constructor_fix(context, thrown, name, &kinds) {
-                all = all.merged((fix).clone());
-            }
+        if thrown.kind() == "object_creation_expression"
+            && let Some(fix) = constructor_fix(context, thrown, name, &kinds)
+        {
+            all = all.merged((fix).clone());
         }
     }
     vec![all]

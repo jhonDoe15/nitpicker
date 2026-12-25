@@ -9,6 +9,7 @@ use super::super::observed::{field_stores, local_values};
 use super::super::{Context, fields::field_key, names};
 use super::Compiled;
 use super::encoding_ascii::AsciiBytes;
+use crate::java::spotbugs::observed::same_type;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
@@ -85,13 +86,6 @@ fn lands(context: &Context, class: &str, name: &str, parameters: &[Type]) -> Opt
     found.map(|(info, _)| info.name.clone())
 }
 
-fn same(all: Vec<Option<Type>>) -> Option<Type> {
-    let mut all = all.into_iter();
-    let first = all.next()??;
-    all.all(|next| next.as_ref().map(Type::name) == Some(first.name()))
-        .then_some(first)
-}
-
 const DEPTH: usize = 6;
 
 /// A final field the file only ever initialises with the `null` literal: SpotBugs types it as the null type, so
@@ -101,7 +95,7 @@ fn null_final(context: &Context, key: &(String, String), flags: u32) -> bool {
         return false;
     }
     let stores = field_stores(context);
-    let values = stores.get(key).map(Vec::as_slice).unwrap_or_default();
+    let values = stores.get(key).map_or_default(Vec::as_slice);
     !values.is_empty() && values.iter().all(|value| unwrap(*value).kind() == "null_literal")
 }
 
@@ -149,7 +143,7 @@ fn field_tracked(context: &Context, key: &(String, String), declared: Type, flag
     if values.is_empty() {
         return Some(declared);
     }
-    same(
+    same_type(
         values
             .into_iter()
             .map(|value| tracked(context, value, depth + 1))
@@ -190,7 +184,7 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
                 value.child_by_field_name("consequence")?,
                 value.child_by_field_name("alternative")?,
             ];
-            same(
+            same_type(
                 sides
                     .into_iter()
                     .map(unwrap)
@@ -217,7 +211,7 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
                 if known.is_empty() {
                     return declared;
                 }
-                same(
+                same_type(
                     known
                         .into_iter()
                         .map(|held| tracked(context, held, depth + 1))
@@ -265,7 +259,7 @@ fn wanted_call<'a>(context: &Context<'a>, node: Node) -> Option<(&'a str, crate:
     let name = context.text(node.child_by_field_name("name")?);
     let name = METHODS.iter().find(|(_, wanted)| *wanted == name)?.1;
     let call = context.resolver.resolve_call(node)?;
-    (!call.method.is_static && call.method.parameters.is_empty()).then_some((name, call))
+    call.method.takes_only_receiver().then_some((name, call))
 }
 
 /// Whether the code calls a listed JDK member by name, as the class file then refers to it.
@@ -376,12 +370,8 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
                 .next();
             let package = class
                 .as_deref()
-                .map(|class| names::package_of(&names::binary(context, class)).to_string())
-                .unwrap_or_default();
-            let shown = class
-                .as_deref()
-                .map(|class| names::binary(context, class))
-                .unwrap_or_default();
+                .map_or_default(|class| names::package_of(&names::binary(context, class)).to_string());
+            let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
             let message = format!("Found reliance on default encoding in {}: {called}", method.label);
             let place = format!("function:{called}|{package}@{shown}");
             context.report_listed(

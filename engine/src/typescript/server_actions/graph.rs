@@ -129,9 +129,10 @@ impl Graph {
                 depth,
             );
         }
-        match module.pieces.contains_key(&mention.name) {
-            true => Target::Piece(file.to_path_buf(), mention.name.clone()),
-            false => Target::Lost,
+        if module.pieces.contains_key(&mention.name) {
+            Target::Piece(file.to_path_buf(), mention.name.clone())
+        } else {
+            Target::Lost
         }
     }
 

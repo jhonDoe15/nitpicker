@@ -100,8 +100,7 @@ fn empty_initializer(context: &Context, value: Node) -> bool {
 fn appends(context: &Context, call: Node, details: &Details) -> bool {
     let named = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     details.appenders.contains(&named)
         && context.resolver.resolve_call(call).is_some_and(|resolved| {
             !resolved.method.is_static
@@ -182,18 +181,18 @@ pub fn fixes(context: &Context, method: Node, values: &[Node]) -> Vec<Fix> {
         return Vec::new();
     };
     let (mut simple, mut with_builders) = (Fix::new(), Fix::new());
-    if !can_be_overridden(method) {
-        if let Some(written) = method.child_by_field_name("type") {
-            let mut fix = Fix::new();
-            let class = qualify_type(context, method, details.immutable, &mut fix);
-            let fix = fix.and(
-                erased_tree(written).start_byte(),
-                erased_tree(written).end_byte(),
-                class,
-            );
-            simple = simple.merged((fix).clone());
-            with_builders = with_builders.merged((fix).clone());
-        }
+    if !can_be_overridden(method)
+        && let Some(written) = method.child_by_field_name("type")
+    {
+        let mut fix = Fix::new();
+        let class = qualify_type(context, method, details.immutable, &mut fix);
+        let fix = fix.and(
+            erased_tree(written).start_byte(),
+            erased_tree(written).end_byte(),
+            class,
+        );
+        simple = simple.merged((fix).clone());
+        with_builders = with_builders.merged((fix).clone());
     }
     let mut any_builder = false;
     for value in values {

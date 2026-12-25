@@ -104,7 +104,7 @@ fn reports_a_test_that_cannot_fail() {
     assert_eq!(lines(&TestWithoutAssertion, "src/a.rs", UNASSERTED), vec![12, 16, 42]);
 }
 
-const SLEEPS: &str = r#"
+const SLEEPS: &str = r"
 use std::thread;
 use std::time::Duration;
 #[test]
@@ -126,7 +126,7 @@ fn nothing_after() {
     assert!(ready());
     thread::sleep(STEP);
 }
-"#;
+";
 
 #[test]
 fn reports_a_sleep_before_an_assertion() {

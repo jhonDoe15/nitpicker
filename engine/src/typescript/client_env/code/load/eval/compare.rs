@@ -31,9 +31,12 @@ fn strictly(left: &State, right: &State) -> Option<bool> {
 }
 
 fn compared(operator: BinaryOperator, left: &Val, right: &Val) -> Option<bool> {
-    let loosely = || match left.is_nothing() && right.is_nothing() {
-        true => Some(true),
-        false => strictly(&left.state, &right.state),
+    let loosely = || {
+        if left.is_nothing() && right.is_nothing() {
+            Some(true)
+        } else {
+            strictly(&left.state, &right.state)
+        }
     };
     let ordered = |test: fn(&usize, &usize) -> bool| match (&left.state, &right.state) {
         (State::Number(one), State::Number(other)) => Some(test(one, other)),
@@ -54,7 +57,7 @@ fn compared(operator: BinaryOperator, left: &Val, right: &Val) -> Option<bool> {
     }
 }
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     /// `window`, `globalThis.document` and the like, which every browser has.
     pub(super) fn is_browser_value(&self, expression: &Expression) -> bool {
         match expression.get_inner_expression() {

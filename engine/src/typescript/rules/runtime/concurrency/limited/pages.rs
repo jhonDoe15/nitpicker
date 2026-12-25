@@ -44,7 +44,7 @@ fn page_option<'v>(fixed: &Fixed<'_, '_, '_, 'v>, argument: Node<'v>) -> bool {
     let options = fixed
         .resolved_value(Some(argument))
         .filter(|options| options.is("ObjectExpression"));
-    let properties = options.map(|options| options.nodes("properties")).unwrap_or_default();
+    let properties = options.map_or_default(|options| options.nodes("properties"));
     properties.into_iter().any(|property| {
         property.is("Property")
             && listed(static_key(property), &PAGE_KEYS)

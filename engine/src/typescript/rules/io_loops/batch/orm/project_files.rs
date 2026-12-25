@@ -66,7 +66,7 @@ pub fn project_dependencies(file: &str) -> std::collections::HashSet<String> {
             break;
         };
         names.extend(found);
-        let folder = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
+        let folder = manifest.parent().map_or_default(Path::to_path_buf);
         pending = folder.parent().map(Path::to_path_buf);
     }
     names

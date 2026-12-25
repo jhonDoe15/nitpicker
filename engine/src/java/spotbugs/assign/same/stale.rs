@@ -51,8 +51,7 @@ pub fn written(context: &Context) -> HashSet<Key> {
             .any(|name| lombok::annotated(context, *class, name));
         let body = class
             .child_by_field_name("body")
-            .map(crate::engine::source::named_children)
-            .unwrap_or_default();
+            .map_or_default(crate::engine::source::named_children);
         for field in body.into_iter().filter(|member| {
             member.kind() == "field_declaration" && !has_modifier(*member, "static") && !has_modifier(*member, "final")
         }) {

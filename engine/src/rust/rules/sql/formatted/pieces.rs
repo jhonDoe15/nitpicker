@@ -49,7 +49,7 @@ impl<'f> Reader<'_, 'f> {
         }
         match view.kind(node) {
             "string_literal" | "raw_string_literal" | "char_literal" => {
-                found.push(Piece::Text(self.written(node).literal))
+                found.push(Piece::Text(self.written(node).literal));
             }
             "reference_expression" | "parenthesized_expression" => match view.children(node).last() {
                 Some(inner) => self.add(*inner, steps, found),
@@ -142,8 +142,7 @@ impl<'f> Reader<'_, 'f> {
         let name = self
             .view
             .field(node, "macro")
-            .map(|name| self.view.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| self.view.text(name));
         name.rsplit("::").next().unwrap_or_default()
     }
 

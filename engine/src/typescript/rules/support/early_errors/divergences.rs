@@ -45,7 +45,7 @@ fn written_class_name(semantic: &Semantic) -> bool {
         };
         scoping
             .get_resolved_references(symbol)
-            .any(|reference| reference.is_write())
+            .any(oxc_semantic::Reference::is_write)
     })
 }
 

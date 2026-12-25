@@ -148,8 +148,7 @@ fn statements_of(imports: &mut Imports, path: &str, table: &NodeTable) -> Statem
         }
         let named = bindings
             .filter(|bindings| table.kind(*bindings) == K::NAMED_IMPORTS)
-            .map(|bindings| table.listed(bindings, "elements"))
-            .unwrap_or_default();
+            .map_or_default(|bindings| table.listed(bindings, "elements"));
         for element in named {
             let Some(local) = table.child(element, "name") else {
                 continue;

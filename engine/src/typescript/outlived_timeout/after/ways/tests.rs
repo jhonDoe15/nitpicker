@@ -106,13 +106,14 @@ impl<'w> World<'w> {
                     _ => None,
                 }
             }
-            _ => match error.filter(|error| is_about(*error)) {
-                Some(_) => is_about_time(test.text()),
-                None => {
+            _ => {
+                if let Some(_) = error.filter(|error| is_about(*error)) {
+                    is_about_time(test.text())
+                } else {
                     known.filter(|known| test.reads(known.name))?;
                     self.read(test, known).map(|value| value.is_true())
                 }
-            },
+            }
         }
     }
 }

@@ -217,10 +217,7 @@ impl<'r, 'f> Reader<'r, 'f> {
             return false;
         };
         let condition = inside.child_by_field_name("condition");
-        let held = inside
-            .child_by_field_name("consequence")
-            .map(named_children)
-            .unwrap_or_default();
+        let held = inside.child_by_field_name("consequence").map_or_default(named_children);
         let steps: Vec<Node> = held
             .into_iter()
             .filter(|child| !child.kind().ends_with("comment"))
@@ -363,12 +360,11 @@ pub fn add(design: &mut Design, read: Vec<Design>) {
             });
         }
         for callable in found.callables {
-            match callables.get(&callable.id) {
-                Some(at) => design.callables[*at].calls.extend(callable.calls),
-                None => {
-                    callables.insert(callable.id.clone(), design.callables.len());
-                    design.callables.push(callable);
-                }
+            if let Some(at) = callables.get(&callable.id) {
+                design.callables[*at].calls.extend(callable.calls)
+            } else {
+                callables.insert(callable.id.clone(), design.callables.len());
+                design.callables.push(callable);
             }
         }
     }

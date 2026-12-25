@@ -25,27 +25,15 @@ fn lookup(context: &Context, class: &str, name: &str, package: &str, methods_see
     for interface in &info.interfaces {
         lookup(context, interface, name, package, false, out);
     }
-    let visible = |public: bool, protected: bool, private: bool| {
-        !private && (public || info.package == package || (protected && info.package == package))
-    };
+    let visible = |public: bool, private: bool| !private && (public || info.package == package);
     let methods = methods_seen
         && info.methods.iter().any(|method| {
-            method.name == name
-                && method.is_static
-                && visible(
-                    method.flags & flag::PUBLIC != 0,
-                    method.flags & flag::PROTECTED != 0,
-                    method.is_private,
-                )
+            method.name == name && method.is_static && visible(method.flags & flag::PUBLIC != 0, method.is_private)
         });
     let fields = info.fields.iter().any(|field| {
         field.name == name
             && field.flags & flag::STATIC != 0
-            && visible(
-                field.flags & flag::PUBLIC != 0 || info.is_interface,
-                field.flags & flag::PROTECTED != 0,
-                field.is_private,
-            )
+            && visible(field.flags & flag::PUBLIC != 0 || info.is_interface, field.is_private)
     });
     if methods || fields {
         out.push(Member {
@@ -114,17 +102,17 @@ pub fn unnecessary_static_import(context: &Context, node: Node) {
     let Some(found) = static_import(context, node) else {
         return;
     };
-    if let [only] = found.members.as_slice() {
-        if only.class {
-            let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("import {};", only.owner));
-            context.report_fixed(
-                "UnnecessaryStaticImport",
-                node,
-                node.start_byte(),
-                "Using static imports for types is unnecessary",
-                &[fix],
-            );
-        }
+    if let [only] = found.members.as_slice()
+        && only.class
+    {
+        let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("import {};", only.owner));
+        context.report_fixed(
+            "UnnecessaryStaticImport",
+            node,
+            node.start_byte(),
+            "Using static imports for types is unnecessary",
+            &[fix],
+        );
     }
 }
 
@@ -283,7 +271,7 @@ pub fn bad_import(context: &Context, node: Node) {
         if !BAD_NESTED_CLASSES.contains(&name) {
             return;
         }
-        let Some(full) = context.resolver.class_name(node, &context.text(*path).to_string()) else {
+        let Some(full) = context.resolver.class_name(node, context.text(*path)) else {
             return;
         };
         let Some(outer) = index
@@ -315,7 +303,7 @@ pub fn bad_import(context: &Context, node: Node) {
     let own: Vec<String> = top_level
         .filter_map(|part| context.resolver.scope.names.get(&part.id()).cloned())
         .collect();
-    if own.contains(&outermost_name(&context.resolver.index, &symbol_class)) {
+    if own.contains(&outermost_name(context.resolver.index, &symbol_class)) {
         return;
     }
     if class_import

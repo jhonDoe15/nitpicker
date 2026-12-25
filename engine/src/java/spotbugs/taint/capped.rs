@@ -60,7 +60,7 @@ fn settled(context: &Context, call: Node, name: &str) -> Option<usize> {
     let scope = ancestor(call, BOUNDARIES).filter(|scope| scope.kind() != "class_body")?;
     let mut assigned = false;
     walk(scope, |node| {
-        assigned |= node.kind() == "assignment_expression" && named(context, node, "left", name)
+        assigned |= node.kind() == "assignment_expression" && named(context, node, "left", name);
     });
     if assigned {
         None

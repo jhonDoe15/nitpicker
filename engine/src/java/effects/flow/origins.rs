@@ -48,6 +48,13 @@ pub struct Identity {
     pub parameters: Seq,
 }
 
+impl Identity {
+    /// Whether nothing is known about where the value comes from.
+    pub fn is_unknown(&self) -> bool {
+        self.terminals.is_empty() && self.parameters.is_empty()
+    }
+}
+
 pub struct Origins<'a> {
     flow: &'a MethodFlow,
 }

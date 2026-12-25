@@ -58,8 +58,7 @@ fn class_name_of(context: &Context, at: Node) -> String {
             | "annotation_type_declaration" => {
                 return node
                     .child_by_field_name("name")
-                    .map(|name| context.text(name).to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|name| context.text(name).to_string());
             }
             _ => {}
         }
@@ -99,8 +98,7 @@ pub(super) fn argument_name(context: &Context, tree: Node) -> String {
     match tree.kind() {
         "field_access" => tree
             .child_by_field_name("field")
-            .map(|field| context.text(field).to_string())
-            .unwrap_or_else(|| NOT_PRESENT.to_string()),
+            .map_or_else(|| NOT_PRESENT.to_string(), |field| context.text(field).to_string()),
         "class_literal" => "class".to_string(),
         "null_literal" => NULL.to_string(),
         "identifier" => context.text(tree).to_string(),
@@ -174,8 +172,7 @@ fn assert_method(context: &Context, node: Node, call: &Call) -> bool {
     };
     let throwable = node
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|argument| !argument.kind().ends_with("comment"))
         .any(|argument| {
@@ -374,10 +371,7 @@ fn own_variable(context: &Context, inv: &Invocation, name: &str) -> bool {
             });
         return in_method && inside;
     }
-    !in_method
-        && enclosing_types(context.resolver.scope, inv.node)
-            .iter()
-            .any(|owner| *owner == inv.call.declaring)
+    !in_method && enclosing_types(context.resolver.scope, inv.node).contains(&inv.call.declaring)
 }
 
 pub(super) fn fits(

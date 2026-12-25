@@ -47,9 +47,10 @@ pub struct Findings(pub BTreeMap<(String, Place, String), String>);
 
 fn through(file: &str, origin: &Path, project: &Path) -> String {
     let client = shown(origin, project);
-    match shown(Path::new(file), project) == client {
-        true => String::new(),
-        false => format!(" through `{client}`"),
+    if shown(Path::new(file), project) == client {
+        String::new()
+    } else {
+        format!(" through `{client}`")
     }
 }
 

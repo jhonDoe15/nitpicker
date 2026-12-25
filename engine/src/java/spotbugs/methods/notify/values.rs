@@ -31,8 +31,7 @@ impl<'a> Code<'_, 'a> {
 
     pub fn arguments(&mut self, list: Option<Node<'a>>) {
         for argument in list
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
         {
@@ -87,7 +86,7 @@ impl<'a> Code<'_, 'a> {
                     )
                 }) =>
             {
-                self.push(Op::Load)
+                self.push(Op::Load);
             }
             kind if LITERALS.contains(&kind) => self.push(Op::Other),
             "identifier" => self.push(
@@ -242,18 +241,17 @@ impl<'a> Code<'_, 'a> {
         if object.is_some_and(|object| self.several_bounds(object)) {
             return false;
         }
-        let owner = match object {
-            Some(object) => match self.context.resolver.type_of(object).map(|kind| kind.erased()) {
+        let owner = if let Some(object) = object {
+            match self.context.resolver.type_of(object).map(|kind| kind.erased()) {
                 Some(Type::Class(name, _)) => name,
                 _ => return false,
-            },
-            None => {
-                let holder = crate::engine::source::ancestor(
-                    call,
-                    &["class_body", "interface_body", "enum_body", "lambda_expression"],
-                );
-                return holder.is_some_and(|holder| holder.kind() == "interface_body");
             }
+        } else {
+            let holder = crate::engine::source::ancestor(
+                call,
+                &["class_body", "interface_body", "enum_body", "lambda_expression"],
+            );
+            return holder.is_some_and(|holder| holder.kind() == "interface_body");
         };
         index.get(&owner).is_some_and(|info| info.is_interface)
     }
@@ -269,7 +267,7 @@ impl<'a> Code<'_, 'a> {
         }
         match body {
             Some(body) if !self.is_static || self.captures(body, false) || self.creates_taking(node, None) => {
-                self.push(Op::Load)
+                self.push(Op::Load);
             }
             None if outer.is_none() && self.inner(node) => self.push(Op::Load),
             _ => {}

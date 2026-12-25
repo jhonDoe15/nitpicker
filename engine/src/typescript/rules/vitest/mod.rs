@@ -25,13 +25,13 @@ mod valid_expect;
 use super::Context;
 use super::support::fixes::{Edit, Fixes};
 use super::support::view::Node;
+use crate::typescript::rules::formatjs::options;
 use calls::{Calls, Dialect, Kind, Runner};
 use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
 use expect_expect::ExpectExpect;
 use floating::FloatingPromise;
 use jest_calls::JestCalls;
 use jest_tests::JestTests;
-use serde_json::Value as Json;
 use standalone::Standalone;
 use titles::IdenticalTitle;
 use valid_expect::ValidExpect;
@@ -173,13 +173,6 @@ pub fn test_calls_of_function<'v>(declaration: Node<'v>, calls: &mut Calls<'_, '
         }
     }
     found
-}
-
-fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
-    match serde_json::from_str(context.setting(&format!("{rule}.options"))?).ok()? {
-        Json::Array(list) => Some(list),
-        _ => None,
-    }
 }
 
 struct Walk<'c, 's, 'a, 'v> {
@@ -342,7 +335,7 @@ fn run(context: &mut Context, runner: Runner) {
         JEST_RULES[5..]
             .iter()
             .copied()
-            .filter(|rule| given(*rule).is_some())
+            .filter(|rule| given(rule).is_some())
             .collect()
     } else {
         Vec::new()

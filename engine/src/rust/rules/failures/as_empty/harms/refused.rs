@@ -48,8 +48,7 @@ impl Judge<'_, '_> {
                 "match_expression" if view.field(outer, "value") == Some(at) => {
                     let arms = view
                         .field(outer, "body")
-                        .map(|body| view.children(body).to_vec())
-                        .unwrap_or_default();
+                        .map_or_default(|body| view.children(body).to_vec());
                     found.extend(arms.into_iter().filter(|arm| {
                         view.field(*arm, "pattern")
                             .is_some_and(|pattern| view.text(pattern).starts_with("Err"))

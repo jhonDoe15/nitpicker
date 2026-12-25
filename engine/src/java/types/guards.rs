@@ -272,10 +272,10 @@ impl TypeIndex {
     pub fn guard_texts(&self, class: &str, guards: &[Expr]) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         for guard in guards {
-            if let Some(Value::Str(text)) = self.constant(guard, class, 0) {
-                if !found.contains(&text) {
-                    found.push(text);
-                }
+            if let Some(Value::Str(text)) = self.constant(guard, class, 0)
+                && !found.contains(&text)
+            {
+                found.push(text);
             }
         }
         found

@@ -66,12 +66,11 @@ impl Parsed {
     }
 
     pub fn put(&mut self, field: Field, value: i64) -> Option<i64> {
-        match self.fields.iter_mut().find(|(key, _)| *key == field) {
-            Some(entry) => Some(std::mem::replace(&mut entry.1, value)),
-            None => {
-                self.fields.push((field, value));
-                None
-            }
+        if let Some(entry) = self.fields.iter_mut().find(|(key, _)| *key == field) {
+            Some(std::mem::replace(&mut entry.1, value))
+        } else {
+            self.fields.push((field, value));
+            None
         }
     }
 }

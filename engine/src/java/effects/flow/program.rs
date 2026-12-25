@@ -126,7 +126,7 @@ impl Program {
         }
         if name.starts_with("lambda$") {
             let parts = dollar_parts(&name);
-            name = parts.get(1).map_or(name.clone(), |part| part.to_string());
+            name = parts.get(1).map_or(name.clone(), ToString::to_string);
         }
         for marker in ["$lambda", "$default", "$suspendImpl"] {
             if let Some(at) = name.find(marker).filter(|at| *at > 0) {
@@ -246,16 +246,15 @@ impl Program {
             return known.clone();
         }
         let io = self.io.borrow().clone();
-        let found: Vec<Loop> = match flow.analyzed() {
-            true => {
-                let (element, fixed) = (
-                    |at: usize| self.element(flow, at),
-                    |at: usize| self.from_fixed(flow, at),
-                );
-                let bound = |at: usize| self.fixed_exit(flow, at);
-                loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
-            }
-            false => Vec::new(),
+        let found: Vec<Loop> = if flow.analyzed() {
+            let (element, fixed) = (
+                |at: usize| self.element(flow, at),
+                |at: usize| self.from_fixed(flow, at),
+            );
+            let bound = |at: usize| self.fixed_exit(flow, at);
+            loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
+        } else {
+            Vec::new()
         };
         flow.loops.get_or_init(|| found.into()).clone()
     }

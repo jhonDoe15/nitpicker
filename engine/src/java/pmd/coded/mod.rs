@@ -79,7 +79,7 @@ pub fn hit(node: u32) -> ctx::Hit {
 pub fn hit_with(node: u32, args: &[&str]) -> ctx::Hit {
     ctx::Hit {
         node,
-        args: args.iter().map(|arg| arg.to_string()).collect(),
+        args: args.iter().map(ToString::to_string).collect(),
         message: None,
     }
 }
@@ -115,13 +115,12 @@ pub fn out_of_scope(
         usages: &usages,
         flow: &flow,
     };
-    let accesses = tree.named.get("VariableAccess").map(Vec::as_slice).unwrap_or_default();
+    let accesses = tree.named.get("VariableAccess").map_or_default(Vec::as_slice);
     let found = ctx.usages();
     let patterns: Vec<u32> = tree
         .named
         .get("VariableId")
-        .map(Vec::as_slice)
-        .unwrap_or_default()
+        .map_or_default(Vec::as_slice)
         .iter()
         .copied()
         .filter(|variable| ctx.parent(*variable).is_some_and(|owner| ctx.is(owner, "TypePattern")))
@@ -148,4 +147,10 @@ pub fn out_of_scope(
         .filter(|access| declared(**access))
         .map(|access| tree.nodes[*access as usize].start)
         .collect()
+}
+
+pub fn next_sibling(ctx: &ctx::Ctx, node: u32) -> Option<u32> {
+    let siblings = ctx.kids(ctx.parent(node)?);
+    let at = siblings.iter().position(|sibling| *sibling == node)?;
+    siblings.get(at + 1).copied()
 }

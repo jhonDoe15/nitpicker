@@ -84,7 +84,7 @@ impl<'b> Run<'_, 'b> {
         if base.is_cut {
             return base;
         }
-        if base.own && base.is_missing() {
+        if base.is_missing_own() {
             if member.optional() {
                 return Value {
                     is_cut: true,
@@ -122,7 +122,7 @@ impl<'b> Run<'_, 'b> {
                 element => values.extend(element.as_expression().map(|element| self.value(element))),
             }
         }
-        let is_empty = |value: &Value| value.own && value.is_list();
+        let is_empty = |value: &Value| value.is_own_list();
         match (spread.iter().any(is_empty), spread.is_empty()) {
             (true, _) if values.is_empty() && spread.iter().all(is_empty) => Value::empty(Empty::List, true),
             (true, _) => Value::rebuilt(Rebuilt::List),
@@ -139,7 +139,7 @@ impl<'b> Run<'_, 'b> {
                     let value = self.value(&spread.argument);
                     is_rebuilt |= value.rebuilt == Some(Rebuilt::Object)
                         || value.own && matches!(value.kind, Kind::Empty(Empty::Object(_)))
-                        || Self::is_missing_own(&value);
+                        || value.is_missing_own();
                 }
                 ObjectPropertyKind::ObjectProperty(property) => {
                     self.value(&property.value);
@@ -174,7 +174,7 @@ impl<'b> Run<'_, 'b> {
                 self.bind(&given.left, value);
             }
             BindingPattern::ObjectPattern(object) => {
-                self.has_thrown |= Self::is_missing_own(&value);
+                self.has_thrown |= value.is_missing_own();
                 for property in &object.properties {
                     let name = property.key.static_name();
                     let name = name.as_ref().and_then(|name| name.as_str());
@@ -185,7 +185,7 @@ impl<'b> Run<'_, 'b> {
                 }
             }
             BindingPattern::ArrayPattern(list) => {
-                self.has_thrown |= Self::is_missing_own(&value);
+                self.has_thrown |= value.is_missing_own();
                 for (at, element) in list.elements.iter().enumerate() {
                     let given = match &value.kind {
                         Kind::Several(values) => values.get(at).cloned().unwrap_or_else(Value::unknown),
@@ -252,7 +252,7 @@ impl<'b> Run<'_, 'b> {
             return;
         };
         let value = self.value(member.object());
-        if Self::is_missing_own(&value) {
+        if value.is_missing_own() {
             self.has_thrown = true;
         }
         if let Kind::Empty(kind @ (Empty::List | Empty::Object(_))) = &value.kind

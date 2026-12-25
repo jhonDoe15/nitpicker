@@ -18,6 +18,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::{
 use containment::{CONTAINMENT_WRAPPERS, dots_surround, is_contained, removes_every_dot};
 use listed::{is_entry_of_listed_base, is_listed_constant, unwrap_of};
 use sources::{FS_MODULES, PATH_MODULES, is_module_call};
+use std::borrow::Cow;
 
 const RULE: &str = "no-unsafe-path-join";
 const MESSAGE: &str = "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.";
@@ -96,13 +97,13 @@ fn fs_bindings(program: Node) -> ModuleBindings {
 }
 
 fn text_of(node: Node, key: &str) -> Option<String> {
-    node.text(key).map(|text| text.into_owned())
+    node.text(key).map(Cow::into_owned)
 }
 
 fn quasi_cooked(template: Node, index: usize) -> Option<String> {
     let quasi = template.nodes("quasis").into_iter().nth(index)?;
     match quasi.get("value") {
-        Value::Node(value) => template.view.at(value).text("cooked").map(|text| text.into_owned()),
+        Value::Node(value) => template.view.at(value).text("cooked").map(Cow::into_owned),
         _ => None,
     }
 }

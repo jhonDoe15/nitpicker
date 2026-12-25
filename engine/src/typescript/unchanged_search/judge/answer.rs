@@ -67,7 +67,7 @@ impl Judge<'_> {
     fn followed_in(&self, module: usize, function: FunctionId, index: usize) -> Option<bool> {
         let code = self.world().module(module);
         let written = code.function(function);
-        if written.waits || written.yields {
+        if written.is_suspended() {
             return None;
         }
         let from = |source: &From| matches!(source, From::Parameter(of, at) if (*of, *at) == (function, index));

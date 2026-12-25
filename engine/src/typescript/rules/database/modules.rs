@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::{defs, member_name, static_key, s
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::writes::imports::loaded_module;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Family {
@@ -55,9 +56,9 @@ fn imported_name(specifier: Node) -> Option<String> {
     }
     let imported = specifier.node("imported")?;
     if imported.is("Identifier") {
-        imported.name().map(|name| name.into_owned())
+        imported.name().map(Cow::into_owned)
     } else {
-        imported.text("value").map(|value| value.into_owned())
+        imported.text("value").map(Cow::into_owned)
     }
 }
 
@@ -103,8 +104,7 @@ fn statement_bindings(statement: Node) -> Vec<(String, OrmBinding)> {
         let source = statement
             .node("source")
             .and_then(|source| source.text("value"))
-            .map(|value| value.into_owned())
-            .unwrap_or_default();
+            .map_or_default(Cow::into_owned);
         return statement
             .nodes("specifiers")
             .into_iter()
@@ -125,10 +125,7 @@ fn statement_bindings(statement: Node) -> Vec<(String, OrmBinding)> {
             .node("moduleReference")
             .filter(|reference| reference.is("TSExternalModuleReference"));
         let source = reference.and_then(|reference| string_value(reference.node("expression")));
-        let local = statement
-            .node("id")
-            .and_then(|id| id.name())
-            .map(|name| name.into_owned());
+        let local = statement.node("id").and_then(|id| id.name()).map(Cow::into_owned);
         return match (source, local) {
             (Some(source), Some(local)) => vec![(
                 local,
@@ -272,7 +269,7 @@ pub fn root_name(node: Node) -> Option<String> {
         }
     }
     if current.is("Identifier") {
-        current.name().map(|name| name.into_owned())
+        current.name().map(Cow::into_owned)
     } else {
         None
     }
@@ -282,7 +279,7 @@ pub fn root_name(node: Node) -> Option<String> {
 pub fn callee_label(call: Node) -> Option<String> {
     let callee = unwrapped(call.node("callee")?);
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if !callee.is("MemberExpression") {
         return None;

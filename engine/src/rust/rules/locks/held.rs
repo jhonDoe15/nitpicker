@@ -118,8 +118,7 @@ fn in_macro(view: &View, parent: u32) -> bool {
     let call = view.parent(parent).filter(|_| view.kind(parent) == "token_tree");
     let name = call
         .and_then(|call| view.field(call, "macro"))
-        .map(|name| view.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| view.text(name));
     READS.contains(&name.rsplit("::").next().unwrap_or_default())
 }
 

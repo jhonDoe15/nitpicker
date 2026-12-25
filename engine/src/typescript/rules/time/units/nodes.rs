@@ -1,4 +1,5 @@
 //! `unit-nodes.mts`: wrappers, property names and the dotted text of a callee.
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use std::borrow::Cow;
@@ -13,16 +14,12 @@ const WRAPPERS: [&str; 5] = [
 const MAX_TEXT: usize = 40;
 const ELLIPSIS: &str = "...";
 
-pub fn unwrap(mut node: Node) -> Node {
-    while WRAPPERS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    nodes::unwrap(node, &WRAPPERS)
 }
 
 /// `typeof node.value === 'string'` on a `Literal`.
-pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
+pub fn string_literal(node: Node<'_>) -> Option<Cow<'_, str>> {
     if node.is("Literal") && !node.has("bigint") && !node.has("regex") {
         node.text("value")
     } else {
@@ -30,7 +27,7 @@ pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
     }
 }
 
-pub fn property_name<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
+pub fn property_name(node: Node<'_>) -> Option<Cow<'_, str>> {
     if !node.is("MemberExpression") {
         return None;
     }

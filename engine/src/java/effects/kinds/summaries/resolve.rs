@@ -42,7 +42,7 @@ fn common(mut sums: impl Iterator<Item = Sum>) -> Sum {
 
 impl Summaries {
     pub(super) fn resolve(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Known {
-        let sum = |body: &Option<Body>| body.as_ref().map(|body| self.sum_of(body).sum()).unwrap_or_default();
+        let sum = |body: &Option<Body>| body.as_ref().map_or_default(|body| self.sum_of(body).sum());
         match &*self.targets.get(program, key, owner, name, desc) {
             Target::Missing => Known::Fixed(Rc::default()),
             Target::Body(body) => self.sum_of(body),
@@ -70,7 +70,7 @@ impl Summaries {
         let Target::Implementations(bodies, functions) = &*target else {
             return false;
         };
-        let sum = |body: &Option<Body>| body.as_ref().map(|body| self.sum_of(body).sum()).unwrap_or_default();
+        let sum = |body: &Option<Body>| body.as_ref().map_or_default(|body| self.sum_of(body).sum());
         !functions.is_empty() && !common(bodies.iter().map(sum)).0.is_empty()
     }
 
@@ -94,8 +94,7 @@ impl Summaries {
         let sum = Rc::new(
             body.home
                 .as_ref()
-                .map(|home| home.sum(self.which, &body.key))
-                .unwrap_or_default(),
+                .map_or_default(|home| home.sum(self.which, &body.key)),
         );
         self.imports.borrow_mut().insert(body.key.clone(), sum.clone());
         sum

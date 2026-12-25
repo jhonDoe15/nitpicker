@@ -154,7 +154,7 @@ impl Counted {
             for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
                 let path = entry.path();
                 let kind = entry.file_type();
-                if kind.as_ref().is_ok_and(|kind| kind.is_dir())
+                if kind.as_ref().is_ok_and(std::fs::FileType::is_dir)
                     || (kind.is_ok_and(|kind| kind.is_symlink()) && path.is_dir())
                 {
                     pending.push(path);

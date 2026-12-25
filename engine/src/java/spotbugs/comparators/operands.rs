@@ -22,7 +22,7 @@ pub fn alone(context: &Context, node: Node) -> bool {
                     .is_some_and(|operator| context.text(operator) == "=");
                 let left = up.child_by_field_name("left").map(unwrap);
                 let free = left.is_some_and(|left| match left.kind() {
-                    "identifier" => !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Field(_, _, field)) if !(field.flags & crate::java::types::model::flag::STATIC != 0)),
+                    "identifier" => !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Field(_, _, field)) if (field.flags & crate::java::types::model::flag::STATIC == 0)),
                     "field_access" => matches!(left.child_by_field_name("object").and_then(|object| context.resolver.receiver(object)), Some(Receiver::Static(_))),
                     _ => false,
                 });

@@ -30,15 +30,13 @@ fn uses_of<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>) -> Vec<Node<'v>> {
     let symbol = declaration
         .and_then(|node| node.node("id"))
         .and_then(|id| scopes.variable_named(id));
-    symbol
-        .map(|symbol| {
-            scopes
-                .references(symbol)
-                .into_iter()
-                .map(|reference| reference.identifier)
-                .collect()
-        })
-        .unwrap_or_default()
+    symbol.map_or_default(|symbol| {
+        scopes
+            .references(symbol)
+            .into_iter()
+            .map(|reference| reference.identifier)
+            .collect()
+    })
 }
 
 fn reducing_call<'v>(module: &Module<'_, '_, 'v>, used: Node<'v>) -> Option<Node<'v>> {

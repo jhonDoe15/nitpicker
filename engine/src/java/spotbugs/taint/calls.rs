@@ -112,7 +112,7 @@ fn takes_out_line_breaks(flow: &Flow, call: &Call, given: &[Node]) -> bool {
         crate::java::spotbugs::crypto::values::Held::Text(text) => text,
         _ => match context.resolver.constant_number(*target) {
             Some(crate::java::types::constant::Constant::Char(code)) => {
-                char::from_u32(u32::from(code)).map(String::from).unwrap_or_default()
+                char::from_u32(u32::from(code)).map_or_default(String::from)
             }
             _ => return false,
         },
@@ -366,8 +366,7 @@ pub fn declared(context: &Context, own: &str, declaration: Node) -> Key {
         "constructor_declaration" | "compact_constructor_declaration" => "<init>".to_string(),
         _ => declaration
             .child_by_field_name("name")
-            .map(|name| context.text(name).to_string())
-            .unwrap_or_default(),
+            .map_or_default(|name| context.text(name).to_string()),
     };
     let listed = if declaration.kind() == "compact_constructor_declaration" {
         ancestor(declaration, &["record_declaration"])

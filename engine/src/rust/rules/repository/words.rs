@@ -96,10 +96,7 @@ impl<'v, 'f> Commands<'v, 'f> {
 
     fn is_parameter(&self, used: u32) -> bool {
         let name = self.view.text(used);
-        let own = self
-            .around(used)
-            .map(|body| parameters(self.view, body))
-            .unwrap_or_default();
+        let own = self.around(used).map_or_default(|body| parameters(self.view, body));
         own.iter().any(|names| names.iter().any(|each| each == name))
     }
 
@@ -216,7 +213,7 @@ impl<'v, 'f> Commands<'v, 'f> {
             .children(made)
             .iter()
             .find(|part| view.kind(**part) == "token_tree");
-        list.map(|list| view.children(*list)).unwrap_or_default()
+        list.map_or_default(|list| view.children(*list))
     }
 
     /// The words an `args(..)` gives.
@@ -257,7 +254,7 @@ impl<'v, 'f> Commands<'v, 'f> {
             .into_iter()
             .flat_map(|function| view.below(function))
         {
-            if view.kind(call) != "call_expression" || !receiver(view, call).is_some_and(|on| view.text(on) == name) {
+            if view.kind(call) != "call_expression" || receiver(view, call).is_none_or(|on| view.text(on) != name) {
                 continue;
             }
             match (callee(view, call), &arguments(view, call)[..]) {
@@ -299,10 +296,7 @@ impl Helpers for Commands<'_, '_> {
 
     fn given(&self, place: u32, call: u32, parameter: &str) -> Vec<Word> {
         let view = self.view;
-        let taken = self
-            .around(place)
-            .map(|body| parameters(view, body))
-            .unwrap_or_default();
+        let taken = self.around(place).map_or_default(|body| parameters(view, body));
         let at = taken
             .iter()
             .position(|names| names.iter().any(|name| name == parameter));

@@ -156,10 +156,10 @@ pub fn array_as_key_of_set_or_map(context: &Context, node: Node) {
             if !call.method.is_static || !listed || !no_parameters {
                 return;
             }
-            if let Some(Type::Class(_, found)) = context.resolver.type_of(node) {
-                if first_is_array(&found) {
-                    context.report_fixed("ArrayAsKeyOfSetOrMap", node, position(node), ARRAY_KEY, &[]);
-                }
+            if let Some(Type::Class(_, found)) = context.resolver.type_of(node)
+                && first_is_array(&found)
+            {
+                context.report_fixed("ArrayAsKeyOfSetOrMap", node, position(node), ARRAY_KEY, &[]);
             }
         }
         _ => {}

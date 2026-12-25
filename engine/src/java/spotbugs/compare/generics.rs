@@ -51,8 +51,7 @@ impl Walk<'_, '_> {
             "method_invocation" => {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| self.context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| self.context.text(name));
                 let Some(object) = node.child_by_field_name("object").map(crate::java::types::expr::unwrap) else {
                     return false;
                 };

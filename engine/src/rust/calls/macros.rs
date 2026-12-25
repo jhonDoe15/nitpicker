@@ -105,10 +105,7 @@ fn parsed(path: &str, name: &str, inner: &str) -> Option<SourceFile> {
 }
 
 fn literals(file: &SourceFile, call: Node) -> Vec<Argument> {
-    let arguments = call
-        .child_by_field_name("arguments")
-        .map(values::listed)
-        .unwrap_or_default();
+    let arguments = call.child_by_field_name("arguments").map_or_default(values::listed);
     let read = |argument: &Node| match values::literal(file, *argument) {
         Some(value) => Argument::Constant { value: value.into() },
         None => Argument::Opaque,

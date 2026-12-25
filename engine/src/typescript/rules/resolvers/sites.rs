@@ -5,6 +5,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::ImportedBinding;
 use crate::typescript::rules::writes::syntax::{static_key, string_value, unwrapped};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -56,7 +57,7 @@ fn type_name_of(argument: Option<Node>) -> Option<String> {
         value = unwrapped(value.node("body")?);
     }
     if value.is("Identifier") {
-        value.name().map(|name| name.into_owned())
+        value.name().map(Cow::into_owned)
     } else {
         string_value(Some(value))
     }
@@ -67,7 +68,7 @@ fn parameter_type(parameter: Node) -> Option<String> {
     let name = reference
         .node("typeName")
         .filter(|name| reference.is("TSTypeReference") && name.is("Identifier"))?;
-    name.name().map(|name| name.into_owned())
+    name.name().map(Cow::into_owned)
 }
 
 fn parent_from_parameters(bindings: &Bindings, function: Node) -> Option<String> {

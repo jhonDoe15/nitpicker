@@ -90,12 +90,11 @@ struct Trace {
 
 impl Trace {
     fn record(&mut self, seen: Cow<'_, Seen>) {
-        match self.at.get(&seen.key).map(|at| &mut self.reads[*at]) {
-            Some(Read::One(known)) => known.len = known.len.min(seen.len),
-            _ => {
-                self.at.insert(seen.key.clone(), self.reads.len());
-                self.reads.push(Read::One(seen.into_owned()));
-            }
+        if let Some(Read::One(known)) = self.at.get(&seen.key).map(|at| &mut self.reads[*at]) {
+            known.len = known.len.min(seen.len)
+        } else {
+            self.at.insert(seen.key.clone(), self.reads.len());
+            self.reads.push(Read::One(seen.into_owned()));
         }
     }
 
@@ -243,12 +242,7 @@ impl Summaries {
                     }
                     *self.trace.borrow_mut() = Some(Trace::default());
                     let found = self.at(program, call);
-                    *seen = self
-                        .trace
-                        .borrow_mut()
-                        .take()
-                        .map(|trace| trace.reads)
-                        .unwrap_or_default();
+                    *seen = self.trace.borrow_mut().take().map_or_default(|trace| trace.reads);
                     #[cfg(test)]
                     self.longest.set(self.longest.get().max(each(seen).count()));
                     for (kind, path) in found.0 {

@@ -36,7 +36,7 @@ pub struct Module<'b, 'a> {
     pub program: &'b Program<'a>,
 }
 
-impl<'b, 'a> Module<'b, 'a> {
+impl<'b> Module<'b, '_> {
     pub fn of(parsed: &ParsedFile<'b>) -> Module<'b, 'b> {
         Module {
             path: parsed.path,

@@ -62,8 +62,7 @@ impl<'v> Pass<'v> {
         let test = self
             .lp
             .node("test")
-            .map(|test| descendants(test, is_function))
-            .unwrap_or_default();
+            .map_or_default(|test| descendants(test, is_function));
         if test
             .iter()
             .any(|node| matches!(callee_name(Some(*node)).as_str(), "length" | "size"))

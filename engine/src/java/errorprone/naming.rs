@@ -67,7 +67,7 @@ impl Case {
             }
         };
         let separator = if target.camel() { "" } else { "_" };
-        let skip = if self.camel() { 0 } else { 1 };
+        let skip = usize::from(!self.camel());
         let mut out = String::new();
         let mut from = 0;
         for (at, letter) in text.char_indices() {
@@ -115,16 +115,13 @@ pub(super) fn fix_initialisms(name: &str) -> String {
     let mut out = String::new();
     let mut at = 0;
     while at < letters.len() {
-        match initialism(&letters, at) {
-            Some((group, end)) => {
-                out.push_str(&title(&letters[at..group].iter().collect::<String>()));
-                out.extend(&letters[group..end]);
-                at = end;
-            }
-            None => {
-                out.push(letters[at]);
-                at += 1;
-            }
+        if let Some((group, end)) = initialism(&letters, at) {
+            out.push_str(&title(&letters[at..group].iter().collect::<String>()));
+            out.extend(&letters[group..end]);
+            at = end;
+        } else {
+            out.push(letters[at]);
+            at += 1;
         }
     }
     out
@@ -439,10 +436,8 @@ pub fn identifier_name(context: &Context, node: Node) {
                 }
                 "constant_declaration" => variable_name(context, node, name, Variable::Static, false),
                 "local_variable_declaration" => variable_name(context, node, name, Variable::Local, false),
-                "spread_parameter" => {
-                    if !named_by_super(context, holder, context.text(name)) {
-                        variable_name(context, node, name, Variable::Parameter, false);
-                    }
+                "spread_parameter" if !named_by_super(context, holder, context.text(name)) => {
+                    variable_name(context, node, name, Variable::Parameter, false);
                 }
                 _ => {}
             }
@@ -467,13 +462,13 @@ pub fn identifier_name(context: &Context, node: Node) {
             }
         }
         "identifier" if held_by("inferred_parameters") => {
-            variable_name(context, node, node, Variable::Parameter, false)
+            variable_name(context, node, node, Variable::Parameter, false);
         }
         "identifier"
             if held_by("lambda_expression")
                 && holder.and_then(|holder| holder.child_by_field_name("parameters")) == Some(node) =>
         {
-            variable_name(context, node, node, Variable::Parameter, false)
+            variable_name(context, node, node, Variable::Parameter, false);
         }
         _ => {}
     }

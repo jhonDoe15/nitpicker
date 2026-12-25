@@ -3,8 +3,8 @@ use super::Context;
 use super::fixes::Fix;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::edit_distance;
-use crate::java::helpers::{declarators, has_modifier};
+use crate::java::errorprone::symbol_key::last_name;
+use crate::java::helpers::{declarators, edit_distance, has_modifier};
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Variable assigned to itself";
@@ -24,8 +24,7 @@ fn strip_null_check<'t>(context: &Context, expression: Node<'t>) -> Node<'t> {
     if expression.kind() == "method_invocation" {
         let name = expression
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         if NULL_CHECKS.iter().any(|signature| {
             signature.contains(&format!("#{name}(")) && context.resolver.matches_sig(expression, signature)
         }) {
@@ -68,16 +67,6 @@ fn nearest<'t>(base: &str, candidates: Vec<(String, Node<'t>)>) -> Vec<(String, 
         .collect()
 }
 
-fn simple_name<'f>(context: &'f Context, node: Node) -> &'f str {
-    match node.kind() {
-        "field_access" => node
-            .child_by_field_name("field")
-            .map(|part| context.text(part))
-            .unwrap_or_default(),
-        _ => context.text(node),
-    }
-}
-
 fn parameter_fixes(context: &Context, assignment: Node, rhs: Node) -> Vec<Fix> {
     let Some(method) = crate::engine::source::ancestor(
         assignment,
@@ -118,7 +107,7 @@ fn parameter_fixes(context: &Context, assignment: Node, rhs: Node) -> Vec<Fix> {
             candidates.push((context.text(name).to_string(), name));
         }
     }
-    nearest(simple_name(context, rhs), candidates)
+    nearest(last_name(context, rhs), candidates)
         .into_iter()
         .map(|(name, _)| Fix::replace(rhs.start_byte(), rhs.end_byte(), name))
         .collect()
@@ -164,7 +153,7 @@ fn field_fixes(context: &Context, assignment: Node, lhs: Node) -> Vec<Fix> {
             }
         }
     }
-    nearest(simple_name(context, lhs), candidates)
+    nearest(last_name(context, lhs), candidates)
         .into_iter()
         .map(|(name, _)| Fix::replace(lhs.start_byte(), lhs.end_byte(), format!("this.{name}")))
         .collect()

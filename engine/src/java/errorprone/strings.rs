@@ -46,7 +46,7 @@ fn static_import_conflicts(context: &Context, at: Node, name: &str) -> bool {
             "method_declaration" => {
                 conflict = node
                     .child_by_field_name("name")
-                    .is_some_and(|found| context.text(found) == name)
+                    .is_some_and(|found| context.text(found) == name);
             }
             _ => {}
         }
@@ -207,13 +207,12 @@ fn compared<'t>(context: &Context, call: Node<'t>) -> Option<(Option<Node<'t>>, 
         {
             return pair(&args);
         }
-        "assertEquals" | "assertNotEquals" => {
+        "assertEquals" | "assertNotEquals"
             if ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"]
                 .iter()
-                .any(|owner| resolver.matches_sig(call, &format!("{owner}#{name}(_*)")))
-            {
-                return pair(&args);
-            }
+                .any(|owner| resolver.matches_sig(call, &format!("{owner}#{name}(_*)"))) =>
+        {
+            return pair(&args);
         }
         _ => {}
     }
@@ -245,23 +244,21 @@ fn compared<'t>(context: &Context, call: Node<'t>) -> Option<(Option<Node<'t>>, 
 fn undefined_fixes(context: &Context, call: Node, receiver: Option<Node>, argument: Option<Node>) -> Vec<Fix> {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
-    if name == "isEqualTo" {
-        if let (Some(receiver), Some(argument), Some(object)) = (receiver, argument, call.child_by_field_name("object"))
-        {
-            let head = context.file.text[call.start_byte()..object.end_byte()].to_string();
-            for (type_name, method) in [
-                ("java.lang.Iterable", "containsExactlyElementsIn"),
-                ("com.google.common.collect.Multimap", "containsExactlyEntriesIn"),
-            ] {
-                if subtype_of(context, Some(argument), type_name) && subtype_of(context, Some(receiver), type_name) {
-                    return vec![Fix::replace(
-                        call.start_byte(),
-                        call.end_byte(),
-                        format!("{head}.{method}({})", context.text(receiver)),
-                    )];
-                }
+        .map_or_default(|name| context.text(name));
+    if name == "isEqualTo"
+        && let (Some(receiver), Some(argument), Some(object)) = (receiver, argument, call.child_by_field_name("object"))
+    {
+        let head = context.file.text[call.start_byte()..object.end_byte()].to_string();
+        for (type_name, method) in [
+            ("java.lang.Iterable", "containsExactlyElementsIn"),
+            ("com.google.common.collect.Multimap", "containsExactlyEntriesIn"),
+        ] {
+            if subtype_of(context, Some(argument), type_name) && subtype_of(context, Some(receiver), type_name) {
+                return vec![Fix::replace(
+                    call.start_byte(),
+                    call.end_byte(),
+                    format!("{head}.{method}({})", context.text(receiver)),
+                )];
             }
         }
     }

@@ -1,5 +1,6 @@
 //! `widened-annotations` of the plugin: which annotations widen a value (`unknown`, `object`, `{}`, or an open
 //! dictionary) and which initializers are empty or write every key.
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -12,14 +13,7 @@ const OPEN_KEY_NAMES: [&str; 1] = ["PropertyKey"];
 
 /// The type inside any parentheses: typescript-estree drops them, oxc keeps them as `TSParenthesizedType`.
 pub fn bare(node: Node) -> Node {
-    let mut current = node;
-    while current.is("TSParenthesizedType") {
-        let Some(inner) = current.node("typeAnnotation") else {
-            break;
-        };
-        current = inner;
-    }
-    current
+    unparenthesized_type(node)
 }
 
 fn is_open_key(key: Option<Node>) -> bool {

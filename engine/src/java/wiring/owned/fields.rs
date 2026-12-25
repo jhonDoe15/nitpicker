@@ -30,7 +30,7 @@ impl Filled {
     }
 }
 
-impl<'p> Search<'p> {
+impl Search<'_> {
     /// The client that `new` with `count` arguments leaves in a field, with no way to pass it in.
     pub(super) fn builds(&mut self, class: &Class, count: usize) -> Option<&'static str> {
         for method in declarations(class.body, "method_declaration") {
@@ -70,7 +70,7 @@ impl<'p> Search<'p> {
     }
 
     /// What field initializers and instance initializer blocks leave.
-    fn initial<'t>(&mut self, class: &Class<'_, 't>, fields: &HashSet<&str>) -> Filled {
+    fn initial(&mut self, class: &Class<'_, '_>, fields: &HashSet<&str>) -> Filled {
         let mut filled = Filled::default();
         for part in declarations(class.body, "field_declaration")
             .into_iter()
@@ -115,14 +115,14 @@ impl<'p> Search<'p> {
         walk(member, |node| match node.kind() {
             "assignment_expression" => writes.push(node),
             "explicit_constructor_invocation" if node.child(0).is_some_and(|first| first.kind() == "this") => {
-                calls.push(node)
+                calls.push(node);
             }
             "method_invocation"
                 if node
                     .child_by_field_name("object")
                     .is_none_or(|object| object.kind() == "this") =>
             {
-                calls.push(node)
+                calls.push(node);
             }
             _ => {}
         });
@@ -148,13 +148,12 @@ impl<'p> Search<'p> {
         }
         for call in calls {
             let mut after = self.called(class, call, fields, followed);
-            if call.kind() == "explicit_constructor_invocation" {
-                if let Some(client) = arguments(call)
+            if call.kind() == "explicit_constructor_invocation"
+                && let Some(client) = arguments(call)
                     .into_iter()
                     .find_map(|argument| self.kept(class, argument))
-                {
-                    after.built.extend(after.given.drain().map(|field| (field, client)));
-                }
+            {
+                after.built.extend(after.given.drain().map(|field| (field, client)));
             }
             if !sure(call, member) {
                 after.built.clear();

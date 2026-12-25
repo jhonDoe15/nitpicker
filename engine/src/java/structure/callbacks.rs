@@ -31,10 +31,7 @@ pub fn list_callbacks<'t>(file: &SourceFile, node: Node<'t>) -> Vec<Node<'t>> {
     if !name.is_some_and(|name| LIST_CALLS.contains(&name)) {
         return Vec::new();
     }
-    let arguments = node
-        .child_by_field_name("arguments")
-        .map(named_parts)
-        .unwrap_or_default();
+    let arguments = node.child_by_field_name("arguments").map_or_default(named_parts);
     arguments.into_iter().filter_map(lambda_of).collect()
 }
 

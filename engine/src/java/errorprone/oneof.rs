@@ -25,7 +25,7 @@ fn getter(name: &str) -> String {
     out
 }
 
-fn case_names<'t>(context: &Context, case: Node<'t>) -> Vec<String> {
+fn case_names(context: &Context, case: Node<'_>) -> Vec<String> {
     let mut names = Vec::new();
     for label in children(case).into_iter().filter(|part| part.kind() == "switch_label") {
         for part in named_children(label) {

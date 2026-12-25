@@ -4,9 +4,9 @@ use super::fixes::Fix;
 use super::values::value_name;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::parent;
+use crate::java::errorprone::references::split_top;
 use crate::java::types::expr::{Binding, Receiver};
-use crate::java::types::model::Type;
-use crate::java::types::model::mentions;
+use crate::java::types::model::{Type, mentions};
 use tree_sitter::Node;
 
 const BOOLEAN: &str = "java.lang.Boolean";
@@ -293,21 +293,4 @@ fn written_target(context: &Context, call: Node) -> Option<Option<String>> {
         }
         _ => None,
     }
-}
-
-fn split_top(text: &str) -> Vec<&str> {
-    let (mut depth, mut start, mut parts) = (0, 0, Vec::new());
-    for (at, byte) in text.bytes().enumerate() {
-        match byte {
-            b'<' => depth += 1,
-            b'>' => depth -= 1,
-            b',' if depth == 0 => {
-                parts.push(&text[start..at]);
-                start = at + 1;
-            }
-            _ => {}
-        }
-    }
-    parts.push(&text[start..]);
-    parts
 }

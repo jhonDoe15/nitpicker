@@ -85,7 +85,7 @@ fn print(spec: &Spec, arg: Arg, jdk: u32) -> Result<(), Failure> {
         ('s', _) => Ok(()),
         ('c', Arg::Int(point)) if !(0..=0x10FFFF).contains(&point) => Err(Failure::CodePoint(point)),
         ('c', Arg::Char | Arg::Byte | Arg::Short | Arg::Int(_)) => Ok(()),
-        ('d', Arg::BigInteger) | ('o' | 'x', Arg::BigInteger) => Ok(()),
+        ('d' | 'o' | 'x', Arg::BigInteger) => Ok(()),
         ('d', _) if arg.integral() => Ok(()),
         ('o' | 'x', _) if arg.integral() => {
             let found = spec.flags.0 & Flags::PARENTHESES.with(Flags::SPACE).with(Flags::PLUS).0;

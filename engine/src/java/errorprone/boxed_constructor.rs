@@ -29,7 +29,7 @@ enum Javac<'t> {
     Select(Node<'t>),
 }
 
-fn javac_parent<'t>(at: Javac<'t>) -> Option<Javac<'t>> {
+fn javac_parent(at: Javac<'_>) -> Option<Javac<'_>> {
     match at {
         Javac::Select(call) => Some(Javac::Node(call)),
         Javac::Node(node) => {

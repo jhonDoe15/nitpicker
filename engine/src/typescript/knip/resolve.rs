@@ -94,10 +94,7 @@ impl Resolver {
         if is_builtin(raw) {
             return Found::Builtin;
         }
-        let key = (
-            containing.parent().map(Path::to_path_buf).unwrap_or_default(),
-            raw.to_string(),
-        );
+        let key = (containing.parent().map_or_default(Path::to_path_buf), raw.to_string());
         if let Some(found) = self.known.borrow().get(&key) {
             return found.clone();
         }
@@ -124,9 +121,10 @@ impl Resolver {
         if (is_own && self.has_exports) || (specifier.starts_with('#') && self.has_imports) {
             return Found::Unsure;
         }
-        let candidate = match specifier.starts_with('/') {
-            true => specifier.to_string(),
-            false => paths::join(&paths::dirname(containing), specifier),
+        let candidate = if specifier.starts_with('/') {
+            specifier.to_string()
+        } else {
+            paths::join(&paths::dirname(containing), specifier)
         };
         if Path::new(&candidate).exists() {
             Found::File(candidate.into())

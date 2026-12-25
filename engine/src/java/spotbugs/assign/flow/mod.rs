@@ -144,8 +144,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                     self.convert(value, &declared);
                     let name = declarator
                         .child_by_field_name("name")
-                        .map(|name| self.context.text(name).to_string())
-                        .unwrap_or_default();
+                        .map_or_default(|name| self.context.text(name).to_string());
                     self.initialized(declarator, name, kept);
                 }
                 Some(state)
@@ -334,8 +333,8 @@ impl<'c, 'a> Walk<'c, 'a> {
             stores.iter().for_each(|field| self.stored(field));
         }
         for name in changed {
-            if state.locals.contains_key(&name) {
-                state.locals.insert(name, self.numbers.fresh());
+            if let std::collections::hash_map::Entry::Occupied(mut e) = state.locals.entry(name) {
+                e.insert(self.numbers.fresh());
             }
         }
     }

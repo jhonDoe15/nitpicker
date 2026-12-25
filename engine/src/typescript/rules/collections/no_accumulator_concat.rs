@@ -120,7 +120,7 @@ impl<'s> Facts<'_, '_, 's> {
         let Some(reducer) = enclosing_reducer(call) else {
             return Some(false);
         };
-        let accumulator = reducer.nodes("params").first().and_then(|first| first.name());
+        let accumulator = reducer.nodes("params").first().and_then(Node::name);
         match accumulator {
             Some(name) if is_concat_of(call, &name) => self.is_array_value(object),
             _ => Some(false),
@@ -226,7 +226,7 @@ pub fn check(context: &mut Context) {
         let hit = hit.map(|hit| hit.map(|message| (offered(&fixing, node, &message), message)));
         match hit {
             Some(hit) if types.borrow().refused.is_none() => {
-                found.extend(hit.map(|(fixes, message)| (node.start(), node.end(), message, fixes)))
+                found.extend(hit.map(|(fixes, message)| (node.start(), node.end(), message, fixes)));
             }
             _ => {
                 types.borrow_mut().refuse("no type for an accumulator");

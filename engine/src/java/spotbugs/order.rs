@@ -7,7 +7,7 @@ use super::names;
 use crate::java::types::index::TypeIndex;
 use std::collections::{HashMap, HashSet};
 
-fn java_hash(text: &str) -> u32 {
+pub fn java_hash(text: &str) -> u32 {
     text.encode_utf16()
         .fold(0u32, |hash, unit| hash.wrapping_mul(31).wrapping_add(u32::from(unit)))
 }
@@ -141,7 +141,7 @@ mod tests {
             java_hash("p/Outer$Inner"),
             "p/Outer$Inner"
                 .bytes()
-                .fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as u32))
+                .fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(u32::from(byte)))
         );
     }
 

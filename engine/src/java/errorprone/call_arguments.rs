@@ -112,7 +112,7 @@ fn unboxes(context: &Context, at: Node, kind: &Type) -> bool {
                 .into_iter()
                 .filter(|part| part.kind() == "type_bound")
                 .flat_map(children)
-                .filter(|part| part.is_named())
+                .filter(Node::is_named)
                 .any(|bound| {
                     context
                         .resolver
@@ -180,8 +180,7 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<Node<'t>> {
 fn is_proto_getter(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !name
         .strip_prefix("get")
         .is_some_and(|rest| !rest.is_empty() && !matches!(rest, "CachedSize" | "SerializedSize"))

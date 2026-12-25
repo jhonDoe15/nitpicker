@@ -48,8 +48,7 @@ fn flat_name(context: &Context, class: &str) -> String {
         .resolver
         .index
         .get(class)
-        .map(|info| info.package.clone())
-        .unwrap_or_default();
+        .map_or_default(|info| info.package.clone());
     match class
         .strip_prefix(&format!("{package}."))
         .filter(|_| !package.is_empty())
@@ -158,14 +157,12 @@ fn scope<'t>(context: &'t Context<'t>, start: Node) -> Scope<'t> {
     } else {
         None
     };
-    let own = own_class
-        .map(|class| {
-            parameters_of(context, class)
-                .into_iter()
-                .map(|(name, _)| name)
-                .collect()
-        })
-        .unwrap_or_default();
+    let own = own_class.map_or_default(|class| {
+        parameters_of(context, class)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    });
     Scope {
         local,
         imports,

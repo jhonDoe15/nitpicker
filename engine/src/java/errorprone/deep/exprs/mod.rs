@@ -15,12 +15,12 @@ pub fn operator(node: Node) -> Option<Node> {
     node.child_by_field_name("operator")
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn select_dot(&self, node: Node<'t>) -> Option<usize> {
         children(node)
             .into_iter()
             .filter(|part| part.kind() == ".")
-            .last()
+            .next_back()
             .map(|part| part.start_byte())
     }
 
@@ -103,9 +103,10 @@ impl<'c, 't> Build<'c, 't> {
                     self.expr(value, level + 1);
                 }
             }
-            "binary_expression" => match self.folded(node) {
-                Some(operands) => self.chain(&operands, level),
-                None => {
+            "binary_expression" => {
+                if let Some(operands) = self.folded(node) {
+                    self.chain(&operands, level)
+                } else {
                     let kind = binary_kind(operator(node).map_or("", |found| self.text(found)));
                     self.push(level, kind, at, me);
                     for side in ["left", "right"] {
@@ -114,7 +115,7 @@ impl<'c, 't> Build<'c, 't> {
                         }
                     }
                 }
-            },
+            }
             "assignment_expression" => {
                 self.push(
                     level,
@@ -199,9 +200,9 @@ impl<'c, 't> Build<'c, 't> {
     /// A name before `::`: a type or an expression.
     pub fn qualifier(&mut self, part: Node<'t>, level: usize) {
         if self.is_type(part) {
-            self.ty(part, level)
+            self.ty(part, level);
         } else {
-            self.expr(part, level)
+            self.expr(part, level);
         }
     }
 
@@ -244,7 +245,7 @@ impl<'c, 't> Build<'c, 't> {
                     children(node)
                         .into_iter()
                         .filter(|part| part.kind() == "." && part.start_byte() < name.start_byte())
-                        .last()
+                        .next_back()
                 });
                 self.push(level + 1, "MEMBER_SELECT", dot.map(|dot| dot.start_byte()), None);
                 self.qualified(node, level + 2);
@@ -259,11 +260,7 @@ impl<'c, 't> Build<'c, 't> {
                 self.push(level + 1, "IDENTIFIER", at, name);
             }
         }
-        for argument in node
-            .child_by_field_name("arguments")
-            .map(code_children)
-            .unwrap_or_default()
-        {
+        for argument in node.child_by_field_name("arguments").map_or_default(code_children) {
             self.expr(argument, level + 1);
         }
     }
@@ -290,11 +287,7 @@ impl<'c, 't> Build<'c, 't> {
                 self.ty(argument, inner);
             }
         }
-        for argument in node
-            .child_by_field_name("arguments")
-            .map(code_children)
-            .unwrap_or_default()
-        {
+        for argument in node.child_by_field_name("arguments").map_or_default(code_children) {
             self.expr(argument, inner);
         }
         match code_children(node).into_iter().find(|part| part.kind() == "class_body") {

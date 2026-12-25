@@ -49,10 +49,7 @@ impl Crate {
             return known.clone();
         }
         let found = match path.split_last() {
-            None => load(
-                &self.root,
-                self.root.parent().map(Path::to_path_buf).unwrap_or_default(),
-            ),
+            None => load(&self.root, self.root.parent().map_or_default(Path::to_path_buf)),
             Some((name, outer)) => match self.module(outer)?.children.get(name)? {
                 Child::Inline(inline) => Some(inline.clone()),
                 Child::File { file, folder } => load(file, folder.clone()),
@@ -118,7 +115,7 @@ impl Crate {
 /// in the folder of that file, as for `mod.rs`.
 fn load(file: &Path, folder: PathBuf) -> Option<Arc<Module>> {
     let source = crate::engine::runner::parse(&file.to_path_buf(), &crate::rust::Rust)?;
-    let base = file.parent().map(Path::to_path_buf).unwrap_or_default();
+    let base = file.parent().map_or_default(Path::to_path_buf);
     Some(Arc::new(summary(
         &source,
         source.tree.root_node(),
@@ -167,7 +164,7 @@ fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {
 fn declared_file(folders: &Folders, name: &str, written: Option<String>) -> Option<Child> {
     if let Some(written) = written {
         let file = normal(&folders.base.join(written));
-        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        let folder = file.parent().map_or_default(Path::to_path_buf);
         return Some(Child::File { file, folder });
     }
     let folder = folders.folder.join(name);

@@ -52,9 +52,9 @@ impl Parser {
 
     pub(super) fn expect(&mut self, token: &Token) {
         if self.token() == token {
-            self.next()
+            self.next();
         } else {
-            self.broken = true
+            self.broken = true;
         }
     }
 
@@ -94,8 +94,7 @@ impl Parser {
             many => many
                 .iter()
                 .find(|(_, object)| *object)
-                .map(|(value, _)| value.clone())
-                .unwrap_or(Json::Object(Vec::new())),
+                .map_or(Json::Object(Vec::new()), |(value, _)| value.clone()),
         }
     }
 

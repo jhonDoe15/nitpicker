@@ -146,8 +146,7 @@ impl<'t> Walker<'_, '_, 't> {
             let done = self.exec(statement, state);
             let test = statement
                 .child_by_field_name("condition")
-                .map(|test| self.text(test))
-                .unwrap_or_default();
+                .map_or_default(|test| self.text(test));
             if statement.kind() == "if_statement" && (test.contains('!') || test.contains("||")) {
                 declared.append(&mut tested);
             }

@@ -48,7 +48,7 @@ fn expensive_work_before_a_cheap_exit_is_reported() {
     );
 }
 
-const SCANS: &str = r#"
+const SCANS: &str = r"
 fn owners(files: &[File], people: &[Person]) -> Vec<String> {
     let mut found = Vec::new();
     for file in files {
@@ -66,7 +66,7 @@ fn owners(files: &[File], people: &[Person]) -> Vec<String> {
     }
     found
 }
-"#;
+";
 
 #[test]
 fn scans_by_a_key_of_the_element_are_reported() {
@@ -74,7 +74,7 @@ fn scans_by_a_key_of_the_element_are_reported() {
     assert!(messages(&RepeatedKeyedScan, SCANS)[0].contains("`people` is scanned for every element of `files`"));
 }
 
-const PAIRS: &str = r#"
+const PAIRS: &str = r"
 fn pairs(names: Vec<String>, sizes: Vec<u64>) -> Vec<(String, u64)> {
     let kept: Vec<&String> = names.iter().filter(|name| !name.is_empty()).collect();
     let wrong: Vec<_> = kept.iter().zip(sizes.iter()).collect();
@@ -90,7 +90,7 @@ fn pairs(names: Vec<String>, sizes: Vec<u64>) -> Vec<(String, u64)> {
     let zipped: Vec<_> = std::iter::zip(&names, &rows).collect();
     Vec::new()
 }
-"#;
+";
 
 #[test]
 fn filtered_lists_paired_by_position_are_reported() {
@@ -98,7 +98,7 @@ fn filtered_lists_paired_by_position_are_reported() {
     assert!(messages(&FilteredPositionalPairing, PAIRS)[1].contains("`sizes[i]` reads a position of `kept`"));
 }
 
-const MORE_PAIRS: &str = r#"
+const MORE_PAIRS: &str = r"
 fn chained(a: &[Row], b: &[u32]) {
     let pairs: Vec<_> = a.iter().filter(|row| row.ok).zip(b.iter()).collect();
     let fine: Vec<_> = a.iter().zip(b.iter()).filter(|(row, _)| row.ok).collect();
@@ -108,14 +108,14 @@ fn chained(a: &[Row], b: &[u32]) {
     }
     let counts: Vec<_> = a.iter().map(|row| row.parts.iter().filter(|part| part.ok).count()).zip(b.iter()).collect();
 }
-"#;
+";
 
 #[test]
 fn chained_filters_and_enumerated_positions_are_reported() {
     assert_eq!(lines(&FilteredPositionalPairing, "src/a.rs", MORE_PAIRS), [3, 7]);
 }
 
-const ALIGNED: &str = r#"
+const ALIGNED: &str = r"
 fn filtered_inside_an_entry(groups: &[Vec<Option<u32>>], totals: Vec<u32>) {
     let kept: Vec<Vec<u32>> = groups.iter().map(|group| group.iter().filter_map(|item| *item).collect()).collect();
     for (row, total) in kept.into_iter().zip(totals) {}
@@ -130,9 +130,9 @@ fn lengths_checked_first(parameters: &[Node], children: Vec<Node>) {
         let pair = (arguments[i], parameters[i]);
     }
 }
-"#;
+";
 
-const STILL_MISALIGNED: &str = r#"
+const STILL_MISALIGNED: &str = r"
 fn flattened(groups: &[Vec<Option<u32>>], totals: Vec<u32>) {
     let kept: Vec<u32> = groups.iter().flat_map(|group| group.iter().filter_map(|item| *item)).collect();
     for pair in kept.iter().zip(&totals) {}
@@ -187,7 +187,7 @@ fn an_option_picked_from_an_iterator(groups: &[Vec<u32>], totals: Vec<u32>) {
     let kept: Vec<u32> = groups.iter().next().map(|g| g.iter().filter(|i| **i > 0).collect()).unwrap_or_default();
     for pair in kept.iter().zip(&totals) {}
 }
-"#;
+";
 
 #[test]
 fn lists_that_keep_one_entry_each_or_were_measured_are_not_reported() {
@@ -198,7 +198,7 @@ fn lists_that_keep_one_entry_each_or_were_measured_are_not_reported() {
     );
 }
 
-const MORE_EXITS: &str = r#"
+const MORE_EXITS: &str = r"
 fn lines(reader: &mut Reader, rows: &[Row]) {
     loop {
         let line = reader.read_line(&mut buffer);
@@ -209,14 +209,14 @@ fn lines(reader: &mut Reader, rows: &[Row]) {
         if row.skip { continue; }
     }
 }
-"#;
+";
 
 #[test]
 fn reads_with_effects_and_plain_collects_are_left_alone() {
     assert!(lines(&WorkBeforeEarlyExit, "src/a.rs", MORE_EXITS).is_empty());
 }
 
-const BOUNDED: &str = r#"
+const BOUNDED: &str = r"
 fn bounded(files: &[File], people: &[Person]) {
     for file in files.iter().take(2) {
         let hit = people.iter().find(|person| person.id == file.owner);
@@ -225,7 +225,7 @@ fn bounded(files: &[File], people: &[Person]) {
         let hit = people.iter().find(|person| person.id == file.owner);
     }
 }
-"#;
+";
 
 #[test]
 fn scans_in_short_loops_are_left_alone() {
@@ -258,7 +258,7 @@ fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&FilteredPositionalPairing, IN_MACROS), [(16, 22)]);
 }
 
-const FRONT_SHIFTS: &str = r#"
+const FRONT_SHIFTS: &str = r"
 fn drain(start: Vec<Node>, rows: &mut Vec<Row>, state: &mut State) -> Vec<u32> {
     let mut worklist = start;
     while !worklist.is_empty() {
@@ -289,7 +289,7 @@ impl Queue {
         }
     }
 }
-"#;
+";
 
 #[test]
 fn front_removals_and_inserts_in_a_loop_are_reported() {
@@ -303,7 +303,7 @@ fn front_removals_and_inserts_in_a_loop_are_reported() {
     assert!(lines(&VecFrontShift, "src/tests.rs", FRONT_SHIFTS).is_empty());
 }
 
-const FRONT_GUARDS: &str = r#"
+const FRONT_GUARDS: &str = r"
 fn guards(rows: Vec<Row>, lists: &mut [Vec<u8>], deque: &mut VecDeque<u8>, pending: Vec<Vec<u8>>) {
     let mut first = rows.clone();
     first.remove(0);
@@ -335,7 +335,7 @@ fn guards(rows: Vec<Row>, lists: &mut [Vec<u8>], deque: &mut VecDeque<u8>, pendi
     }
     first.remove(0);
 }
-"#;
+";
 
 #[test]
 fn fresh_vectors_one_off_removals_and_cheap_fronts_are_left_alone() {

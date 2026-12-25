@@ -14,6 +14,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use growth::grows;
 use passed::is_passed_short;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const FEW_ITEMS: f64 = 100.0;
@@ -125,8 +126,7 @@ fn has_literal_bounds(call: Node) -> bool {
 fn has_literal_length(node: Option<Node>) -> bool {
     let properties = node
         .filter(|node| node.is("ObjectExpression"))
-        .map(|node| node.nodes("properties"))
-        .unwrap_or_default();
+        .map_or_default(|node| node.nodes("properties"));
     properties.into_iter().any(|property| {
         property.is("Property")
             && property
@@ -139,7 +139,7 @@ fn has_literal_length(node: Option<Node>) -> bool {
 fn memo_part(call: Node) -> Option<Node> {
     let callee = unwrapped(call.node("callee")?);
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     };

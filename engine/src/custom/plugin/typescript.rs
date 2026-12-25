@@ -2,6 +2,7 @@
 use super::host::Tree;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 pub struct Estree<'f> {
     pub view: &'f View,
@@ -15,12 +16,22 @@ fn scalar(view: &View, value: Value) -> Option<String> {
     match value {
         Value::Bool(flag) => Some(flag.to_string()),
         Value::Number(number) => Some(number.to_string()),
-        Value::Text(..) => view.text(value).map(|text| text.into_owned()),
+        Value::Text(..) => view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }
 
 impl<'f> Estree<'f> {
+    fn keys(&self, node: u32, holds: impl Fn(Value) -> bool) -> Option<Vec<String>> {
+        let node = self.at(node)?;
+        Some(
+            node.fields()
+                .filter(|(_, value)| holds(*value))
+                .map(|(key, _)| key.to_string())
+                .collect(),
+        )
+    }
+
     fn at(&self, node: u32) -> Option<Node<'f>> {
         let view: &'f View = self.view;
         let found = (node < view.size()).then(|| view.at(node))?;
@@ -113,13 +124,7 @@ impl Tree for Estree<'_> {
     }
 
     fn fields(&self, node: u32) -> Option<Vec<String>> {
-        let node = self.at(node)?;
-        Some(
-            node.fields()
-                .filter(|(_, value)| !self.typed(*value).is_empty())
-                .map(|(key, _)| key.to_string())
-                .collect(),
-        )
+        self.keys(node, |value| !self.typed(value).is_empty())
     }
 
     fn field_of(&self, node: u32) -> Option<Option<String>> {
@@ -141,13 +146,7 @@ impl Tree for Estree<'_> {
     }
 
     fn attribute_keys(&self, node: u32) -> Option<Vec<String>> {
-        let node = self.at(node)?;
-        Some(
-            node.fields()
-                .filter(|(_, value)| scalar(self.view, *value).is_some())
-                .map(|(key, _)| key.to_string())
-                .collect(),
-        )
+        self.keys(node, |value| scalar(self.view, value).is_some())
     }
 
     fn imported_as(&self, node: u32) -> Option<(String, String)> {

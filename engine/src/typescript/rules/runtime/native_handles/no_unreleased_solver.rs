@@ -7,6 +7,7 @@ use crate::typescript::rules::runtime::child_heaps::repeated_starts::starts_repe
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Reference;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-unreleased-solver";
 const MESSAGE: &str = "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check.";
@@ -19,7 +20,7 @@ fn property_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         return None;
     }
-    member.node("property")?.name().map(|name| name.into_owned())
+    member.node("property")?.name().map(Cow::into_owned)
 }
 
 fn handle_declarator(node: Node) -> Option<Node> {
@@ -107,7 +108,7 @@ fn released_before(from: Node, calls: &[Node], declarator: Node) -> bool {
     false
 }
 
-fn returns_of<'v>(function: Node<'v>) -> Vec<Node<'v>> {
+fn returns_of(function: Node<'_>) -> Vec<Node<'_>> {
     function
         .descendants()
         .into_iter()

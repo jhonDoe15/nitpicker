@@ -14,13 +14,13 @@
 //! two edits from the field's. Otherwise priority 2, placed on the field.
 mod checks;
 mod hidden;
-mod loops;
+pub(crate) mod loops;
 mod reads;
 mod walk;
 
 use super::super::{Context, names, place, statements};
 use crate::engine::source::{children, parent, walk as every};
-use crate::java::helpers::edit_distance;
+use crate::java::helpers::{calls_this_first, edit_distance};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -81,8 +81,7 @@ fn parameters(context: &Context, class: Node, constructor: Option<Node>) -> Vec<
     let list = constructor.child_by_field_name("parameters");
     let (erased, _, _) = context.resolver.parameters(list);
     let declared = list
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
     let body = constructor.child_by_field_name("body");
@@ -94,7 +93,7 @@ fn parameters(context: &Context, class: Node, constructor: Option<Node>) -> Vec<
                 .find(|part| part.kind() == "variable_declarator")
                 .and_then(|part| part.child_by_field_name("name"))
         });
-        let name = name.map(|name| context.text(name).to_string()).unwrap_or_default();
+        let name = name.map_or_default(|name| context.text(name).to_string());
         let used = body.is_some_and(|body| uses(context, body, &name));
         found.push(Parameter { name, kind, used });
     }
@@ -130,7 +129,7 @@ fn anonymous_parameters(context: &Context, creation: Node) -> Vec<Parameter> {
     } + usize::from(
         creation.kind() == "object_creation_expression" && creation.child(0).is_some_and(|first| first.kind() != "new"),
     );
-    let names = called.map(|(call, _)| call.method.names).unwrap_or_default();
+    let names = called.map_or_default(|(call, _)| call.method.names);
     let mut found = Vec::new();
     for (at, kind) in types.into_iter().enumerate() {
         if (leading..leading + passed).contains(&at) {
@@ -186,20 +185,6 @@ fn meant<'p>(parameters: &'p [Parameter], field: &str, kind: &Type) -> Option<&'
     }
 }
 
-fn starts_with_this(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| {
-        crate::engine::source::named_children(body)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-    });
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
-}
-
 pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
     let anonymous = matches!(class.kind(), "object_creation_expression" | "enum_constant");
     if !context.wants(&[PATTERN]) || !(anonymous || matches!(class.kind(), "class_declaration" | "enum_declaration")) {
@@ -233,7 +218,7 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         constructors.push(None);
     }
     for constructor in constructors {
-        if constructor.is_some_and(starts_with_this) {
+        if constructor.is_some_and(calls_this_first) {
             continue;
         }
         let parameters = if anonymous {
@@ -255,8 +240,7 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         let mut walk = walk::Walk::new(context, own);
         let statements: Vec<Node> = constructor
             .and_then(|constructor| constructor.child_by_field_name("body"))
-            .map(children)
-            .unwrap_or_default();
+            .map_or_default(children);
         let (first, rest) = match statements
             .iter()
             .position(|part| part.kind() == "explicit_constructor_invocation")

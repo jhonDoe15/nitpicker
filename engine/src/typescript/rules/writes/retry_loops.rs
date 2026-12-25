@@ -69,7 +69,7 @@ pub fn is_retry_attempt(call: Node, lp: Option<Node>) -> bool {
     let Some(handler) = attempt.node("handler") else {
         return false;
     };
-    let statements = handler.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let statements = handler.node("body").map_or_default(|body| body.nodes("body"));
     let continues = !statements
         .iter()
         .any(|statement| LOOP_EXITS.contains(&statement.kind()));

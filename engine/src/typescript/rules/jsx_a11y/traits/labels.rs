@@ -26,7 +26,7 @@ pub fn matches_pattern(name: &str, pattern: &str) -> bool {
     }
 }
 
-fn opening<'v>(element: Node<'v>) -> Result<Node<'v>, Unsure> {
+fn opening(element: Node<'_>) -> Result<Node<'_>, Unsure> {
     element.node("openingElement").ok_or(Unsure)
 }
 

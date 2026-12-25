@@ -3,7 +3,7 @@ use super::{Live, Want};
 use crate::typescript::row_fetches::find::export_name;
 use oxc_ast::ast::{AssignmentTarget, Declaration, ExportDefaultDeclarationKind, Expression, Statement};
 
-impl<'m, 'b> Live<'m, 'b> {
+impl Live<'_, '_> {
     pub(super) fn export(&mut self, name: &str, want: &Want) {
         let root = self.module.semantic.scoping().root_scope_id();
         let mut stars = Vec::new();

@@ -6,6 +6,7 @@ use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -129,7 +130,7 @@ fn insert_sink<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Option<Nod
         .map(unwrapped);
     let receiver_name = match receiver {
         Some(receiver) if receiver.is("MemberExpression") => member_name(receiver),
-        Some(receiver) => receiver.name().map(|name| name.into_owned()),
+        Some(receiver) => receiver.name().map(Cow::into_owned),
         None => None,
     };
     let named = REPOSITORY_NAME.is_match(&receiver_name.unwrap_or_default());

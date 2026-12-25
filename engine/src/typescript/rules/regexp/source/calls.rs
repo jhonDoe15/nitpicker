@@ -5,6 +5,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::{coerce::string_of, static_value};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::{Semantic, SymbolId};
+use std::borrow::Cow;
 
 /// The names ESLint's global scope declares for the file, of those the tracker reads.
 pub struct Globals {
@@ -100,7 +101,7 @@ fn key_name(scopes: &Scopes, holder: Node, key: Node) -> Option<String> {
     if key.is("PrivateIdentifier") {
         return None;
     }
-    key.name().map(|name| name.into_owned())
+    key.name().map(Cow::into_owned)
 }
 
 impl<'v> Tracker<'_, '_, 'v> {
@@ -121,7 +122,7 @@ impl<'v> Tracker<'_, '_, 'v> {
                 }
             }
             "CallExpression" | "NewExpression" if parent.node("callee") == Some(node) && level == Level::RegExp => {
-                self.found.push(parent)
+                self.found.push(parent);
             }
             "AssignmentExpression" if parent.node("right") == Some(node) => {
                 if let Some(left) = parent.node("left") {

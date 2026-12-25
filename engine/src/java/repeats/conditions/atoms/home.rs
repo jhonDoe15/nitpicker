@@ -38,7 +38,7 @@ impl Reader<'_> {
         let modifiers = method
             .named_children(&mut cursor)
             .find(|child| child.kind() == "modifiers");
-        let written = modifiers.map(|held| self.file.text_of(held)).unwrap_or_default();
+        let written = modifiers.map_or_default(|held| self.file.text_of(held));
         let has = |word: &str| written.split_whitespace().any(|part| part == word);
         let in_interface = parent(method).is_some_and(|body| body.kind() == "interface_body");
         if has("private") {

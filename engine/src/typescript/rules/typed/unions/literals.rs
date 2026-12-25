@@ -79,19 +79,18 @@ impl Types {
 
     /// Whether the alias is declared, or without one the value is annotated, in a file of the project.
     pub fn is_written_in_project(&mut self, alias: Option<&Symbol>, start: u32, end: u32) -> bool {
-        let declarations = match alias {
-            Some(alias) => alias.declarations.clone(),
-            None => {
-                let Some(symbol) = self.symbol_at_extent(start, end) else {
-                    return false;
-                };
-                symbol
-                    .declarations
-                    .iter()
-                    .filter(|declaration| self.has_type_annotation(declaration))
-                    .cloned()
-                    .collect()
-            }
+        let declarations = if let Some(alias) = alias {
+            alias.declarations.clone()
+        } else {
+            let Some(symbol) = self.symbol_at_extent(start, end) else {
+                return false;
+            };
+            symbol
+                .declarations
+                .iter()
+                .filter(|declaration| self.has_type_annotation(declaration))
+                .cloned()
+                .collect()
         };
         declarations
             .iter()

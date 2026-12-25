@@ -24,8 +24,7 @@ impl Options {
         let ignore = value
             .get("ignore")
             .and_then(serde_json::Value::as_array)
-            .map(|items| items.iter().filter_map(Number::of_option).collect())
-            .unwrap_or_default();
+            .map_or_default(|items| items.iter().filter_map(Number::of_option).collect());
         Options {
             detect_objects: flag("detectObjects"),
             enforce_const: flag("enforceConst"),

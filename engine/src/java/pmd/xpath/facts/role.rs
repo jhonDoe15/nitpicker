@@ -15,7 +15,7 @@ fn carries(annotations: &[Vec<String>], wanted: &[&str]) -> bool {
         .any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
 }
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// `nitpicker:injected()`: the container fills the field or parameter. A field carries `@Autowired`, `@Value`,
     /// `@Inject`, `@Resource` or an annotation that carries one of them. A parameter carries `@Value`, `@Qualifier`,
     /// `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or constructor, or to the

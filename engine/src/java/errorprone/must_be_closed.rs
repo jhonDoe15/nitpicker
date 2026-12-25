@@ -183,14 +183,13 @@ fn scan<'t>(context: &Context, node: Node<'t>, visit: &mut impl FnMut(Node<'t>))
 }
 
 fn check(context: &Context, call: Node, names: &mut Names) -> Option<Change> {
-    let resolved = match call.kind() {
-        "method_invocation" => context.resolver.resolve_call(call)?,
-        _ => {
-            if children(call).into_iter().any(|part| part.kind() == "class_body") {
-                return None;
-            }
-            context.resolver.resolve_constructor(call)?
+    let resolved = if call.kind() == "method_invocation" {
+        context.resolver.resolve_call(call)?
+    } else {
+        if children(call).into_iter().any(|part| part.kind() == "class_body") {
+            return None;
         }
+        context.resolver.resolve_constructor(call)?
     };
     if !annotated(&resolved.method) || fix::in_static_initializer(context, call) {
         return None;
@@ -220,16 +219,15 @@ fn class(context: &Context, tree: Node, body: Option<Node>, name: String, at: us
             .index
             .get(&name)
             .and_then(|info| info.superclass.clone())
+            && implicit_super_annotated(context, &superclass)
         {
-            if implicit_super_annotated(context, &superclass) {
-                report(
-                    context,
-                    tree,
-                    at,
-                    "Implicitly invoked constructor is marked @MustBeClosed, so this class must have an explicit constructor with @MustBeClosed also.",
-                    &[],
-                );
-            }
+            report(
+                context,
+                tree,
+                at,
+                "Implicitly invoked constructor is marked @MustBeClosed, so this class must have an explicit constructor with @MustBeClosed also.",
+                &[],
+            );
         }
         return;
     }

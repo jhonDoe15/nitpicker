@@ -318,8 +318,7 @@ fn variable_fix(context: &Context, call: Node, declarator: Node) -> Fix {
         .into_iter()
         .find(|part| part.kind() == "variable_declarator")
         .and_then(|part| part.child_by_field_name("name"))
-        .map(|part| context.text(part))
-        .unwrap_or("");
+        .map_or("", |part| context.text(part));
     let list = code_children(block);
     let Some(index) = list.iter().position(|statement| *statement == declaration) else {
         return Fix::new();

@@ -153,7 +153,7 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// The string value of the first item; empty for nothing.
     pub fn string(&self, seq: &Seq) -> String {
-        seq.items().first().map(|item| self.string_of(item)).unwrap_or_default()
+        seq.items().first().map_or_default(|item| self.string_of(item))
     }
 
     pub fn number_of(&self, item: &Item) -> f64 {
@@ -247,14 +247,12 @@ impl<'a, 't> Machine<'a, 't> {
         let tree = self.tree;
         let attribute = axis == Axis::Attribute;
         let start = out.len();
-        if attribute {
-            if let (Item::Node(id), Some(seen)) = (from, self.seen.borrow_mut().as_mut()) {
-                match test {
-                    Test::Named(name) => {
-                        seen.pairs.insert((tree.nodes[*id as usize].name, name.text.0.clone()));
-                    }
-                    _ => seen.wild = true,
+        if attribute && let (Item::Node(id), Some(seen)) = (from, self.seen.borrow_mut().as_mut()) {
+            match test {
+                Test::Named(name) => {
+                    seen.pairs.insert((tree.nodes[*id as usize].name, name.text.0.clone()));
                 }
+                _ => seen.wild = true,
             }
         }
         if let (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf, Test::Any | Test::Wild) = (from, axis, test)
@@ -288,7 +286,7 @@ impl<'a, 't> Machine<'a, 't> {
                 out.push(Item::Doc);
             }
             (Item::Node(id), Axis::Following) => {
-                out.extend((tree.last[*id as usize] + 1..tree.nodes.len() as u32).map(Item::Node))
+                out.extend((tree.last[*id as usize] + 1..tree.nodes.len() as u32).map(Item::Node));
             }
             (Item::Node(id), Axis::Preceding) => {
                 out.extend(

@@ -233,7 +233,7 @@ fn handed(sources: &Sources, places: &[Place]) -> Vec<Place> {
     found.collect()
 }
 
-pub fn is_bounded<'b>(sources: &Sources<'b>, lengths: &Lengths, add: &Add) -> bool {
+pub fn is_bounded(sources: &Sources<'_>, lengths: &Lengths, add: &Add) -> bool {
     let rests = sources
         .index
         .assignments

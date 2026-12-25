@@ -7,6 +7,7 @@ use super::scope::Resolver;
 use crate::engine::source::children;
 use crate::java::fields::Fields;
 use crate::java::helpers::{declarators, has_modifier, modifiers};
+use crate::wording::{capitalized, decapitalized};
 use tree_sitter::Node;
 
 /// What a class or field asks Lombok to write: an accessor's access bits, `None` inside for `AccessLevel.NONE`.
@@ -64,22 +65,6 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
     }
 }
 
-fn capitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
-}
-
-fn decapitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_lowercase().chain(letters).collect())
-        .unwrap_or_default()
-}
-
 /// The access bits an `AccessLevel` argument asks for, `None` for `NONE`.
 fn level(arguments: &str) -> Option<u16> {
     let named = |level: &str| {
@@ -88,11 +73,11 @@ fn level(arguments: &str) -> Option<u16> {
             .any(|word| word == level)
     };
     match () {
-        _ if named("NONE") => None,
-        _ if named("PRIVATE") => Some(2),
-        _ if named("PROTECTED") => Some(4),
-        _ if named("PACKAGE") || named("MODULE") => Some(0),
-        _ => Some(1),
+        () if named("NONE") => None,
+        () if named("PRIVATE") => Some(2),
+        () if named("PROTECTED") => Some(4),
+        () if named("PACKAGE") || named("MODULE") => Some(0),
+        () => Some(1),
     }
 }
 
@@ -109,7 +94,7 @@ fn strings(arguments: &str, key: &str) -> Vec<String> {
     let end = if rest.starts_with('{') {
         rest.find('}')
     } else {
-        rest.find(|c| c == ',' || c == ')')
+        rest.find([',', ')'])
     };
     let value = &rest[..end.unwrap_or(rest.len())];
     value.split('"').skip(1).step_by(2).map(str::to_string).collect()
@@ -187,7 +172,7 @@ impl Resolver<'_> {
 
     fn asked(&self, declaration: Node) -> Asked {
         let mut asked = Asked::default();
-        let annotations = modifiers(declaration).map(children).unwrap_or_default();
+        let annotations = modifiers(declaration).map_or_default(children);
         for annotation in annotations
             .into_iter()
             .filter(|child| matches!(child.kind(), "marker_annotation" | "annotation"))
@@ -197,16 +182,15 @@ impl Resolver<'_> {
             };
             let arguments = annotation
                 .field("arguments")
-                .map(|arguments| self.file.text_of(arguments))
-                .unwrap_or_default();
+                .map_or_default(|arguments| self.file.text_of(arguments));
             match () {
-                _ if self.lombok_name(name, "Getter") => asked.getter = Some(level(arguments)),
-                _ if self.lombok_name(name, "Setter") => asked.setter = Some(level(arguments)),
-                _ if self.lombok_name(name, "Data") => asked.data = true,
-                _ if self.lombok_name(name, "Value") => asked.value = true,
-                _ if self.lombok_name(name, "EqualsAndHashCode") => asked.equals = true,
-                _ if self.lombok_name(name, "Accessors") => asked.naming = Some(naming(arguments)),
-                _ => {}
+                () if self.lombok_name(name, "Getter") => asked.getter = Some(level(arguments)),
+                () if self.lombok_name(name, "Setter") => asked.setter = Some(level(arguments)),
+                () if self.lombok_name(name, "Data") => asked.data = true,
+                () if self.lombok_name(name, "Value") => asked.value = true,
+                () if self.lombok_name(name, "EqualsAndHashCode") => asked.equals = true,
+                () if self.lombok_name(name, "Accessors") => asked.naming = Some(naming(arguments)),
+                () => {}
             }
         }
         asked

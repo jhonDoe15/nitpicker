@@ -94,7 +94,7 @@ fn source<'a>(module: &Module<'a>, span: Span) -> &'a str {
     &module.text[span.start as usize..span.end as usize]
 }
 
-fn read<'a>(project: &Project<'a>, module: usize, text: &str, next: &mut Vec<Step>) -> bool {
+fn read(project: &Project<'_>, module: usize, text: &str, next: &mut Vec<Step>) -> bool {
     if pays(text) || LOADED_LATE.iter().any(|word| text.contains(word)) {
         return true;
     }
@@ -105,7 +105,7 @@ fn read<'a>(project: &Project<'a>, module: usize, text: &str, next: &mut Vec<Ste
     false
 }
 
-fn import<'a>(project: &mut Project<'a>, from: usize, path: &str, name: Option<&str>, next: &mut Vec<Step>) -> bool {
+fn import(project: &mut Project<'_>, from: usize, path: &str, name: Option<&str>, next: &mut Vec<Step>) -> bool {
     let Some(target) = project.follow(from, path) else {
         return PROVIDERS.iter().any(|provider| path.contains(provider));
     };
@@ -121,7 +121,7 @@ fn import<'a>(project: &mut Project<'a>, from: usize, path: &str, name: Option<&
     false
 }
 
-fn whole<'a>(project: &mut Project<'a>, module: usize, next: &mut Vec<Step>) -> bool {
+fn whole(project: &mut Project<'_>, module: usize, next: &mut Vec<Step>) -> bool {
     let found = project.modules[module].clone();
     let passed_on = found.exports.values().filter_map(|export| match export {
         Export::From(source, name) => Some((source, name.as_deref())),
@@ -137,7 +137,7 @@ fn whole<'a>(project: &mut Project<'a>, module: usize, next: &mut Vec<Step>) -> 
     pays
 }
 
-fn open<'a>(project: &mut Project<'a>, step: &Step, next: &mut Vec<Step>) -> bool {
+fn open(project: &mut Project<'_>, step: &Step, next: &mut Vec<Step>) -> bool {
     match step {
         Step::Whole(module) => whole(project, *module, next),
         Step::Name(module, name) => {
@@ -152,7 +152,7 @@ fn open<'a>(project: &mut Project<'a>, step: &Step, next: &mut Vec<Step>) -> boo
 }
 
 impl Reach {
-    fn text<'a>(&mut self, project: &mut Project<'a>, module: usize, text: &str) -> bool {
+    fn text(&mut self, project: &mut Project<'_>, module: usize, text: &str) -> bool {
         let mut next = Vec::new();
         if read(project, module, text, &mut next) {
             return true;

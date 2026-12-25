@@ -175,7 +175,7 @@ fn declares_constructor(text: &str, declaration: Node) -> bool {
         return constructors.next().is_some();
     }
     let types = |list: Option<Node>| -> Vec<String> {
-        let parameters = list.map(children).unwrap_or_default();
+        let parameters = list.map_or_default(children);
         parameters
             .into_iter()
             .filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
@@ -185,9 +185,7 @@ fn declares_constructor(text: &str, declaration: Node) -> bool {
                         .into_iter()
                         .find(|part| part.kind().ends_with("type") || part.kind() == "type_identifier")
                 });
-                written
-                    .map(|written| text[written.byte_range()].split_whitespace().collect::<String>())
-                    .unwrap_or_default()
+                written.map_or_default(|written| text[written.byte_range()].split_whitespace().collect::<String>())
             })
             .collect()
     };

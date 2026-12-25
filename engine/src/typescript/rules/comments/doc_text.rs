@@ -174,7 +174,7 @@ fn paired_fences(lines: &[&str]) -> Vec<bool> {
         .filter(|(_, line)| is_fence(js_trim(line)))
         .map(|(index, _)| index)
         .collect();
-    let kept = if fences.len() % 2 == 0 {
+    let kept = if fences.len().is_multiple_of(2) {
         &fences[..]
     } else {
         &fences[..fences.len() - 1]

@@ -31,13 +31,12 @@ fn overridable(method: &Method) -> bool {
 }
 
 fn calls(ctx: &Ctx, body: Option<u32>) -> Vec<u32> {
-    body.map(|body| {
+    body.map_or_default(|body| {
         ctx.descendants(body)
             .into_iter()
             .filter(|at| ctx.is(*at, "MethodCall"))
             .collect()
     })
-    .unwrap_or_default()
 }
 
 fn declaration(ctx: &Ctx, step: &Step) -> Option<u32> {
@@ -121,18 +120,15 @@ fn parameter_annotations(ctx: &Ctx, method: u32) -> Vec<Vec<String>> {
             let qualified =
                 written.is_some_and(|written| ctx.is(written, "ClassType") && ctx.kid(written, "ClassType").is_some());
             let modifiers = ctx.kid(formal, "ModifierList").filter(|_| !qualified);
-            let mut annotations: Vec<u32> = modifiers
-                .map(|modifiers| {
-                    ctx.kids_named(modifiers, "Annotation")
-                        .filter(|annotation| on_type(ctx, *annotation))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let mut annotations: Vec<u32> = modifiers.map_or_default(|modifiers| {
+                ctx.kids_named(modifiers, "Annotation")
+                    .filter(|annotation| on_type(ctx, *annotation))
+                    .collect()
+            });
             annotations.extend(
                 written
                     .filter(|written| ctx.is(*written, "ClassType"))
-                    .map(|written| ctx.kids_named(written, "Annotation").collect::<Vec<_>>())
-                    .unwrap_or_default(),
+                    .map_or_default(|written| ctx.kids_named(written, "Annotation").collect::<Vec<_>>()),
             );
             annotations
                 .into_iter()
@@ -224,7 +220,7 @@ fn overload(ctx: &Ctx, step: &Step) -> String {
         if at > 0 {
             out.push_str(", ");
         }
-        for mark in marks.as_ref().map(|marks| marks[at].as_slice()).unwrap_or_default() {
+        for mark in marks.as_ref().map_or_default(|marks| marks[at].as_slice()) {
             out.push('@');
             out.push_str(mark);
             out.push(' ');

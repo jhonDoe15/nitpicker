@@ -138,26 +138,22 @@ impl<'a, 't> Flow<'a, 't> {
     }
     /// `setNonnullIfTrackable`: a local variable or a field read is known non-null afterwards.
     pub fn non_null(&mut self, store: &mut Store, node: Node, unsure: bool) {
-        let node = unwrap(node);
-        if !matches!(node.kind(), "identifier" | "field_access") {
-            return;
-        }
-        match paths::trackable(self.context, node) {
-            Ok(Some(name)) => self.set(store, name, NONNULL.tainted(unsure)),
-            Ok(None) => {}
-            Err(()) => self.lose("transfer:1"),
-        }
+        self.assume(store, node, NONNULL.tainted(unsure), "transfer:1");
     }
     /// The engine cannot tell what the step does to the variable it reads: what the variable holds afterwards is unsure.
     pub fn doubt(&mut self, store: &mut Store, node: Node, value: Value) {
+        self.assume(store, node, value.tainted(true), "transfer:2");
+    }
+
+    fn assume(&mut self, store: &mut Store, node: Node, value: Value, lost_at: &'static str) {
         let node = unwrap(node);
         if !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }
         match paths::trackable(self.context, node) {
-            Ok(Some(name)) => self.set(store, name, value.tainted(true)),
+            Ok(Some(name)) => self.set(store, name, value),
             Ok(None) => {}
-            Err(()) => self.lose("transfer:2"),
+            Err(()) => self.lose(lost_at),
         }
     }
     pub fn value(&self, node: Node) -> Value {
@@ -192,10 +188,8 @@ impl<'a, 't> Flow<'a, 't> {
         if fixed && constants.contains(&class.name.as_str()) {
             return NONNULL;
         }
-        if fixed {
-            if let Some(value) = super::run::initializer_value(self.context, class, field) {
-                return value;
-            }
+        if fixed && let Some(value) = super::run::initializer_value(self.context, class, field) {
+            return value;
         }
         let found = match paths::trackable(self.context, node) {
             Ok(Some(name)) => {
@@ -229,8 +223,7 @@ impl<'a, 't> Flow<'a, 't> {
         };
         let name = node
             .child_by_field_name("field")
-            .map(|field| self.context.text(field))
-            .unwrap_or_default();
+            .map_or_default(|field| self.context.text(field));
         if name == "length" && matches!(self.context.resolver.type_of(object), Some(Type::Array(_))) {
             self.non_null(store, object, false);
             return NONNULL;
@@ -308,13 +301,13 @@ impl<'a, 't> Flow<'a, 't> {
                     .named_child(0)
                     .and_then(|target| self.before.filter(|(id, _)| *id == target.id()))
                     .map(|(_, value)| value);
-                if let Some(target) = node.named_child(0) {
-                    if !primitive(context, target) {
-                        match paths::trackable(context, target) {
-                            Ok(Some(name)) => self.set(store, name, NONNULL),
-                            Ok(None) => {}
-                            Err(()) => self.lose("transfer:5"),
-                        }
+                if let Some(target) = node.named_child(0)
+                    && !primitive(context, target)
+                {
+                    match paths::trackable(context, target) {
+                        Ok(Some(name)) => self.set(store, name, NONNULL),
+                        Ok(None) => {}
+                        Err(()) => self.lose("transfer:5"),
                     }
                 }
                 match held {

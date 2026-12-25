@@ -39,11 +39,11 @@ impl References {
             Value::Object(fields) => {
                 self.learn(fields);
                 for (name, value) in fields.iter_mut() {
-                    if SHORT_SYMBOL_FIELDS.contains(&name.as_str()) {
-                        if let Some(id) = self.short(value) {
-                            *value = json!(id);
-                            continue;
-                        }
+                    if SHORT_SYMBOL_FIELDS.contains(&name.as_str())
+                        && let Some(id) = self.short(value)
+                    {
+                        *value = json!(id);
+                        continue;
                     }
                     self.read(value);
                 }

@@ -1,4 +1,5 @@
 use super::summary::{Class, Summary};
+use crate::engine::nodes::paths::joined;
 use std::collections::{HashMap, HashSet};
 
 const ENDINGS: &[&str] = &["", ".ts", ".tsx", ".mts", ".cts", "/index.ts", "/index.tsx"];
@@ -18,21 +19,6 @@ pub enum Chain {
     Holds,
     Misses,
     Unknown,
-}
-
-fn joined(from: &str, specifier: &str) -> Option<String> {
-    let mut parts: Vec<&str> = from.split('/').collect();
-    parts.pop();
-    for part in specifier.split('/') {
-        match part {
-            "." | "" => {}
-            ".." => {
-                parts.pop()?;
-            }
-            other => parts.push(other),
-        }
-    }
-    Some(parts.join("/"))
 }
 
 impl Classes {

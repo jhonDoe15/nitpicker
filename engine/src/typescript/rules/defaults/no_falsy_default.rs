@@ -95,9 +95,7 @@ fn check_default<'v>(
             continue;
         }
         let kind = scope.types.borrow_mut().type_at(identifier.start(), identifier.end());
-        let classes = kind
-            .map(|kind| falsy_classes(&mut scope.types.borrow_mut(), &kind))
-            .unwrap_or_default();
+        let classes = kind.map_or_default(|kind| falsy_classes(&mut scope.types.borrow_mut(), &kind));
         if scope.types.borrow().refused.is_some() {
             return Vec::new();
         }

@@ -7,7 +7,7 @@ use oxc_ast::ast::{
     StaticMemberExpression,
 };
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     /// `a?.b.c()`: a missing start that a `?.` follows ends the whole chain.
     pub(super) fn chain(&mut self, chain: &'b ChainExpression<'b>) -> Evaluated {
         let outer = std::mem::replace(&mut self.is_cut_short, false);
@@ -28,9 +28,10 @@ impl<'m, 'b> Eval<'m, 'b> {
             self.is_cut_short = true;
             return Ok(Some(Val::of(State::Undefined).because(&holder.causes)));
         }
-        match holder.is_undefined() && !holder.causes.is_empty() {
-            true => Err(Thrown(holder.causes.clone())),
-            false => Ok(None),
+        if holder.is_undefined() && !holder.causes.is_empty() {
+            Err(Thrown(holder.causes.clone()))
+        } else {
+            Ok(None)
         }
     }
 
@@ -54,7 +55,9 @@ impl<'m, 'b> Eval<'m, 'b> {
         let Some((object, name)) = member(callee) else {
             return Ok(None);
         };
-        let optional = callee.as_member_expression().is_some_and(|found| found.optional());
+        let optional = callee
+            .as_member_expression()
+            .is_some_and(oxc_ast::ast::MemberExpression::optional);
         let holder = self.value(object)?;
         match self.asked_of_nothing(&holder, optional)? {
             Some(nothing) => Ok(Some((nothing, name))),

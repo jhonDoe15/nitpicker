@@ -1,6 +1,7 @@
 //! `shared/logic/decide.mts`: every node of a term gets a number, a not-a-number flag and a truth value.
 use super::constants::{folded, is_finite_constant};
 use super::numbers::{bounds_of, is_arithmetic_operator, is_exact_number, is_integral};
+use super::vectors::repeated::Operation;
 use super::vectors::{self, Derived, Vector, Width};
 use super::{Arith, Bool, Compare, Refusal};
 use crate::solver::Options;
@@ -31,6 +32,7 @@ pub struct Encoding {
     pub bits_of: HashMap<usize, Vec<usize>>,
     pub wraps: HashMap<(usize, Width), Vector>,
     pub derived: Vec<Derived>,
+    pub operations: Vec<Operation>,
     /// The facts that already follow from how `derived` works its unknowns out.
     pub following: Vec<Range<usize>>,
     pub whole: Vec<bool>,
@@ -59,7 +61,7 @@ impl Encoding {
         let (atoms, vectors, bits_of, wraps) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
         let unsigned = HashSet::new();
         let (literals, derived, whole, facts) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let (defining, following, flags) = (Vec::new(), Vec::new(), 0);
+        let (defining, following, operations, flags) = (Vec::new(), Vec::new(), Vec::new(), 0);
         Encoding {
             options,
             atoms,
@@ -70,6 +72,7 @@ impl Encoding {
             bits_of,
             wraps,
             derived,
+            operations,
             following,
             whole,
             flags,

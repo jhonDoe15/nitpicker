@@ -96,7 +96,7 @@ fn stores_text(scopes: &Scopes, nodes: &[Node], text: &Values, read: Node) -> bo
 /// The first setter in the function that shows an answer nobody checked.
 fn late_setter<'s>(scopes: &Scopes<'_, 's>, run: &Run<'s>) -> Option<Late<'s>> {
     let mut nodes = own_nodes(run.function);
-    nodes.sort_by_key(|node| node.start());
+    nodes.sort_by_key(Node::start);
     let reads: Vec<(Node, String)> = nodes
         .iter()
         .filter_map(|node| Some((*node, reader_of(scopes, *node, &run.text)?)))

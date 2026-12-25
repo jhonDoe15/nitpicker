@@ -3,6 +3,7 @@ use super::chunks::{chunked_callback, is_chunk_loop, is_limited_loader};
 use super::fixed_lists::is_fixed_list;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::security_values::{defs, is_function_node, unwrapped};
+use crate::typescript::rules::support::nodes::function_binding;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::whole_lists::references_of;
@@ -17,14 +18,6 @@ pub fn sole_definition<'s>(scopes: &Scopes<'_, 's>, name: Node<'s>) -> Option<De
     } else {
         None
     }
-}
-
-fn function_binding(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
 }
 
 fn is_exported_name(name: Node) -> bool {

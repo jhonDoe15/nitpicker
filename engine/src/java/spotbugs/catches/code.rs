@@ -250,11 +250,9 @@ impl<'t> Size<'_, '_, 't> {
                     let alternative = holder
                         .child_by_field_name("alternative")
                         .is_some_and(|other| other.id() == node.id());
-                    if alternative {
-                        if let Some(then) = holder.child_by_field_name("consequence") {
-                            self.statement(then);
-                            self.add(3 * usize::from(completes(then)));
-                        }
+                    if alternative && let Some(then) = holder.child_by_field_name("consequence") {
+                        self.statement(then);
+                        self.add(3 * usize::from(completes(then)));
                     }
                 }
                 "while_statement" | "for_statement" => {
@@ -315,7 +313,7 @@ impl<'t> Size<'_, '_, 't> {
         match node.kind() {
             "block" | "labeled_statement" | "constructor_body" => children(node)
                 .into_iter()
-                .filter(|part| part.is_named())
+                .filter(Node::is_named)
                 .for_each(|part| self.statement(part)),
             "local_variable_declaration" => {
                 for declarator in crate::java::helpers::declarators(node) {
@@ -452,10 +450,8 @@ impl<'t> Size<'_, '_, 't> {
                 self.add(6 + condition + 8 + detail);
             }
             // The grammar parses a `switch` statement as a `switch_expression` in statement position.
-            "switch_statement" | "switch_expression" => {
-                if !self.switch(node) {
-                    self.add(LARGE);
-                }
+            "switch_statement" | "switch_expression" if !self.switch(node) => {
+                self.add(LARGE);
             }
             _ => {}
         }

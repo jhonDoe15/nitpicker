@@ -240,10 +240,9 @@ impl crate::engine::FileRule for SharedTempPath {
             };
             reported.push(*join);
             let message = format!(
-                "Tests `{}` and `{}` run at the same time and use this temp path under the same name, \
+                "Tests `{first}` and `{second}` run at the same time and use this temp path under the same name, \
                  so one can remove the other's file while it is in use: add a per-call counter to the name, or make a new \
-                 folder for each call.",
-                first, second
+                 folder for each call."
             );
             report(&view, *join, ID, message, out);
         }
