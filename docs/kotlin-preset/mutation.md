@@ -61,7 +61,7 @@ directory, wherever the build tool wrote them. The program writes the mutation f
 facts path it is given, so a build tool that runs it (Gradle's `nitpickerKotlinPsi` today) gets
 them with the arguments it already passes. A build tool that skips the program because a module
 has no Kotlin files must write the empty report itself (the contract is in
-[internals/presets/java.md](../internals/presets/java.md)); the ingest fails with a message naming the file when it is missing.
+[internals/presets/kotlin.md](../internals/presets/kotlin.md)); the ingest fails with a message naming the file when it is missing.
 The ingester (`languages/java/ingest/kotlin-mutants/`) applies the rules below to every
 mutant of PIT's report; a mutant a rule names is left out of the findings and counted in a
 descriptive `mutation-summary` finding `GeneratedCode`. Mutants in generated source files (KSP and

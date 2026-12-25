@@ -2,7 +2,7 @@
 
 Contributor notes on formats and protocols that code and names cannot carry. Source files stay comment-free (`nitpicker/no-comments`).
 
-The notes are in [internals/](internals), one file for each area or language. Add the notes for a new rule to the file of the code that runs it: `engine/<language>.md` for a rule of the Rust engine, `presets/<language>.md` for a rule of a preset's own tools, `shared/` for what several languages share. Start a new file before one grows toward 500 KB, with at most 6 entries in a folder, and list it here.
+The notes are in [internals/](internals), one file for each area or language. Add the notes for a new rule to the file of the code that runs it: `engine/<language>.md` for a rule of the Rust engine (`engine/context.md` for engine facts that several languages share), `presets/<language>.md` for a rule of a preset's own tools (JavaScript is in `presets/typescript.md`), `shared/` for code under `shared/` and `core.md` for code under `core/`. Start a new file before one grows toward 500 KB and list it here. A folder holds at most 6 entries, so a file that does not fit goes into a subfolder.
 
 ## Core
 
