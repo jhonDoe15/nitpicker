@@ -1,0 +1,207 @@
+{
+  "id": "repeated-block",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "playwright-third-browser",
+      "kind": "seeded",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6f3281a14cec",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/chromium/crPage.ts",
+          "line": 833,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/firefox/ffPage.ts` and `packages/playwright-core/src/server/webview/webViewPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "08417388b854",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/firefox/ffPage.ts",
+          "line": 203,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/chromium/crPage.ts` and `packages/playwright-core/src/server/webview/webViewPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "809dd0b7e1af",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/webview/webViewPage.ts",
+          "line": 11,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/chromium/crPage.ts` and `packages/playwright-core/src/server/firefox/ffPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "8c0238730e07",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/playwright-core/src/server/webview/webViewPage.ts",
+          "line": 12,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "playwright-browsers",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6f3281a14cec",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/chromium/crPage.ts",
+          "line": 833,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/firefox/ffPage.ts` and `packages/playwright-core/src/server/webkit/wkPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "08417388b854",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/firefox/ffPage.ts",
+          "line": 203,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/chromium/crPage.ts` and `packages/playwright-core/src/server/webkit/wkPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "d573bdd6dedf",
+          "rule": "repeated-block",
+          "file": "packages/playwright-core/src/server/webkit/wkPage.ts",
+          "line": 526,
+          "message": "These 3 lines are also written in `packages/playwright-core/src/server/chromium/crPage.ts` and `packages/playwright-core/src/server/firefox/ffPage.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "home-assistant-panels",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "140583ea0024",
+          "rule": "repeated-block",
+          "file": "src/panels/climate/strategies/climate-view-strategy.ts",
+          "line": 285,
+          "message": "These 4 lines are also written in `src/panels/light/strategies/light-view-strategy.ts`, `src/panels/maintenance/strategies/maintenance-view-strategy.ts` and `src/panels/security/strategies/security-view-strategy.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "8f07320d1672",
+          "rule": "repeated-block",
+          "file": "src/panels/config/integrations/integration-panels/bluetooth/bluetooth-network-visualization.ts",
+          "line": 179,
+          "message": "These 6 lines are also written in `src/panels/config/integrations/integration-panels/matter/matter-network-visualization.ts` and `src/panels/config/integrations/integration-panels/zwave_js/zwave_js-network-visualization.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "6c88074aba93",
+          "rule": "repeated-block",
+          "file": "src/panels/config/integrations/integration-panels/matter/matter-network-visualization.ts",
+          "line": 298,
+          "message": "These 6 lines are also written in `src/panels/config/integrations/integration-panels/bluetooth/bluetooth-network-visualization.ts` and `src/panels/config/integrations/integration-panels/zwave_js/zwave_js-network-visualization.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "e83e4dd662c4",
+          "rule": "repeated-block",
+          "file": "src/panels/config/integrations/integration-panels/zwave_js/zwave_js-network-visualization.ts",
+          "line": 290,
+          "message": "These 6 lines are also written in `src/panels/config/integrations/integration-panels/bluetooth/bluetooth-network-visualization.ts` and `src/panels/config/integrations/integration-panels/matter/matter-network-visualization.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "d46b60ce02e2",
+          "rule": "repeated-block",
+          "file": "src/panels/light/strategies/light-view-strategy.ts",
+          "line": 280,
+          "message": "These 4 lines are also written in `src/panels/climate/strategies/climate-view-strategy.ts`, `src/panels/maintenance/strategies/maintenance-view-strategy.ts` and `src/panels/security/strategies/security-view-strategy.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "0eecb504e886",
+          "rule": "repeated-block",
+          "file": "src/panels/maintenance/strategies/maintenance-view-strategy.ts",
+          "line": 341,
+          "message": "These 4 lines are also written in `src/panels/climate/strategies/climate-view-strategy.ts`, `src/panels/light/strategies/light-view-strategy.ts` and `src/panels/security/strategies/security-view-strategy.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "b9fcd8dc6fef",
+          "rule": "repeated-block",
+          "file": "src/panels/security/strategies/security-view-strategy.ts",
+          "line": 354,
+          "message": "These 4 lines are also written in `src/panels/climate/strategies/climate-view-strategy.ts`, `src/panels/light/strategies/light-view-strategy.ts` and `src/panels/maintenance/strategies/maintenance-view-strategy.ts`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "webpack-library",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "695f65ee38e6",
+          "rule": "repeated-block",
+          "file": "lib/esm/ChunkLinkingPlugin.js",
+          "line": 534,
+          "message": "These 5 lines are also written in `lib/library/ModuleLibraryPlugin.js` and `lib/runtime/RuntimePlugin.js`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "6a30648cad63",
+          "rule": "repeated-block",
+          "file": "lib/library/ModuleLibraryPlugin.js",
+          "line": 324,
+          "message": "These 5 lines are also written in `lib/esm/ChunkLinkingPlugin.js` and `lib/runtime/RuntimePlugin.js`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "67b8a5dafede",
+          "rule": "repeated-block",
+          "file": "lib/runtime/RuntimePlugin.js",
+          "line": 443,
+          "message": "These 5 lines are also written in `lib/esm/ChunkLinkingPlugin.js` and `lib/library/ModuleLibraryPlugin.js`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
