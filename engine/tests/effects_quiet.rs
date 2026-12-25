@@ -389,3 +389,11 @@ fn every_form_of_a_part_is_batched() {
     let loud: Vec<&str> = loud.chain(["rowsOfEachItem"]).collect();
     check("IoCallInLoop", "PartForms", &quiet, &loud);
 }
+
+/// One row that happens to be Iterable or a map is no part, and neither is a page whose width the code does not show.
+#[test]
+fn a_row_or_a_page_of_unknown_width_is_not_a_part() {
+    let loud = ["rowsOfEachPath", "rowsOfEachTree", "rowsOfEachMap", "listFilledFromEachMap"];
+    let loud: Vec<&str> = loud.into_iter().chain(["pagesOfUnknownWidth"]).collect();
+    check("IoCallInLoop", "PartShapes", &["rowsOfPartInALambda"], &loud);
+}

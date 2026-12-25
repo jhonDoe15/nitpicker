@@ -1,5 +1,6 @@
 package p;
 
+import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -27,19 +28,9 @@ interface JobRepository {
     List<String> findByJobIdIn(List<String> ids);
 }
 
-final class Lists {
-    static <T> List<List<T>> partition(List<T> all, int size) {
-        return null;
-    }
-}
-
 class QuietForms {
     private static final int SIZE = 500;
     private JobRepository jobRepository;
-
-    static List<String[]> batch(List<String> all, int size) {
-        return null;
-    }
 
     void byIndex(List<String> ids) {
         List<List<String>> parts = Lists.partition(ids, 500);
@@ -120,14 +111,11 @@ class QuietForms {
         }
     }
 
-    void arrayPartInLambda(List<String> ids) {
-        batch(ids, 100).forEach(part -> jobRepository.deleteAllOf(part));
-    }
-
-    void arrayPartInLoop(List<String> ids) {
-        for (String[] part : batch(ids, 100)) {
-            jobRepository.deleteAllOf(part);
-        }
+    void rowsOfPartInALambda(List<String> ids) {
+        Lists.partition(ids, SIZE).forEach(part -> {
+            List<String> jobs = jobRepository.findByAppIdIn(part);
+            jobRepository.findByJobIdIn(jobs);
+        });
     }
 
     void rowsOfPart(List<String> ids) {

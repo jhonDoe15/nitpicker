@@ -492,8 +492,9 @@ fn a_container_image_with_no_fixed_version_is_reported() {
     assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
 }
 
-/// The same forms of a part for the source rule, which also leaves a part passed by method reference alone.
+/// The same forms of a part for the source rule, and the shapes that only look like one.
 #[test]
 fn every_form_of_a_part_is_batched_in_source() {
     assert_eq!(lines_of("IoCallInLoop", "part-forms"), marked_lines("part-forms/p/PartForms.java"));
+    assert_eq!(lines_of("IoCallInLoop", "part-shapes"), marked_lines("part-shapes/p/PartShapes.java"));
 }
