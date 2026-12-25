@@ -1,7 +1,9 @@
 //! `drain-loops.mts`: a tested loop that reads a page of rows until the page comes back empty (`take` or
 //! `limit` in the query, the loop leaving on `!rows.length`), and the calls that pass that page on.
+use super::bounded::counted::counted_pages::is_counted_page;
 use super::bounded::numbered_pages::numbered_page_names;
 use super::bounded::page_reads::{result_target, takes_page};
+use super::bounded::pass_changes::pass_nodes;
 use super::chains::{chain_arguments, is_call};
 use super::names::{body_declared_names, descendants, is_function, is_tested_loop, item_names, name_of, referenced_names};
 use crate::typescript::rules::collections::loops::Site;
@@ -102,6 +104,9 @@ impl Drained {
         lp: Option<Node<'v>>,
     ) -> Option<bool> {
         let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
+        if is_counted_page(call, lp, &pass_nodes(lp)) {
+            return Some(true);
+        }
         if let Entry::Vacant(slot) = self.loops.entry(lp.index) {
             slot.insert(pages_of(values, lp)?);
         }

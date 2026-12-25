@@ -79,7 +79,17 @@ that passes the loop's own element when that element is a collection (also throu
 such as `createQuery(...).setParameter("ids", chunk).getResultList()`), or a slice of a list that the
 loop steps along by more than one (`ids.subList(start, end)` with `start += 500`), also when a local
 variable, a copy, a map (`Map.of("ids", chunk)`), a parameter object or an earlier step of the chain
-holds it, unless an outer loop repeats the whole walk per item, `addBatch`, `clearBatch` and
+holds it, unless an outer loop repeats the whole walk per item. Some other parts are recognised only
+where the code itself shows a part with more than one element. Such a part is a `subList` from a
+`for` variable or local that the loop moves to the slice's end or by a constant above one, or one
+from `page * size` to the next page with such a `size`; a `partition` of Guava `Lists` or
+`Iterables` or Commons Collections `ListUtils` with such a size, walked by a loop, taken by its
+index or passed to `forEach`, `map` or `flatMap`; and a buffer declared outside the loop that is
+sent where it is checked against such a size (`buffer.size() == 500`) and cleared, with no loop or
+lambda of its own around the call. A size is such a constant when it is a literal above one, or a
+field or variable only ever set to one. A new list that only loops over such a part fill, and the
+rows the query of such a part returned as a `java.util.Collection`, count as one too. A part held in
+an array, a partition helper of your own and a size the code does not show are still reported. Also skipped are `addBatch`, `clearBatch` and
 `clearParameters` on a JDBC statement, an `executeBatch` behind a condition (`if (++count % 100 == 0)`)
 that stands between it and the `addBatch`, or after an inner loop that adds the rows of one chunk, a
 `commit()` right after such an `executeBatch`, the `...Async` calls

@@ -6,6 +6,12 @@ const TESTS: &str = "#[cfg(test)]\nmod tests;\n";
 const TEST_FILE: &str = "#[path = \"shared.rs\"]\nmod shared;\n#[test]\nfn t() {}\n";
 const AGAIN: &str = "#[path = \"../src/shared.rs\"]\nmod shared;\nfn main() {}\n";
 
+/// A source with an `include!`, from a text file: a check of the build reads each `include!` in the engine's own code.
+fn including(name: &str) -> &'static str {
+    let mut cases = include_str!("cases/including.txt").split("== ");
+    cases.find_map(|case| case.strip_prefix(name)?.strip_prefix('\n')).expect(name)
+}
+
 /// The files of a package that are test code, each asked as a run asks (`of`) and as `--test-files` does (`alone`).
 fn held(name: &str, manifest: &str, files: &[(&str, &str)]) -> Vec<String> {
     let root = std::env::temp_dir().join(format!("nitpicker-test-modules-{}-{name}", std::process::id()));
@@ -49,11 +55,11 @@ fn a_file_that_production_code_uses_is_never_for_tests() {
         ("bench", "", &[("benches/speed.rs", AGAIN)]),
         ("binary", "", &[("src/bin/tool.rs", "#[path = \"../shared.rs\"]\nmod shared;\nfn main() {}\n")]),
         ("nested", "mod live;\n", &[("src/live/mod.rs", "#[path = \"../shared.rs\"]\nmod shared;\n")]),
-        ("include", "mod live { include!(\"shared.rs\"); }\n", &[]),
-        ("include-in-macro", "wrap! { include!(r\"shared.rs\"); }\n", &[]),
-        ("include-alone", "", &[("src/bin/tool.rs", "include!(\"../shared.rs\");\n")]),
-        ("include-std", "mod live { std::include!(\"shared.rs\"); }\n", &[]),
-        ("include-comment", "mod live { include!(/* all */ \"shared.rs\"); }\n", &[]),
+        ("include", including("include"), &[]),
+        ("include-in-macro", including("include-in-macro"), &[]),
+        ("include-alone", "", &[("src/bin/tool.rs", including("include-alone"))]),
+        ("include-std", including("include-std"), &[]),
+        ("include-comment", including("include-comment"), &[]),
         ("macro", "macro_rules! load { ($($n:ident)*) => { $(pub mod $n;)* } }\nload! { shared }\n", &[]),
         (
             "macro-elsewhere",
@@ -133,13 +139,13 @@ fn a_file_in_a_test_folder_that_production_code_uses_is_not_for_tests() {
 #[test]
 fn what_only_test_builds_use_brings_nothing_into_production() {
     let cases: &[(&str, &str, &[(&str, &str)])] = &[
-        ("integration", "", &[("tests/it.rs", AGAIN), ("tests/common/mod.rs", "include!(\"../../src/shared.rs\");\n")]),
+        ("integration", "", &[("tests/it.rs", AGAIN), ("tests/common/mod.rs", including("integration"))]),
         ("mock", "#[cfg_attr(test, path = \"shared.rs\")]\nmod live;\n", &[("src/live.rs", "")]),
-        ("test-function", "#[test]\nfn f() { include!(\"shared.rs\") }\n", &[]),
-        ("test-module", "#[cfg(test)]\nmod inner { fn f() { include!(\"../shared.rs\") } }\n", &[]),
+        ("test-function", including("test-function"), &[]),
+        ("test-module", including("test-module"), &[]),
         ("test-macro", "macro_rules! t { ($n:ident) => { #[cfg(test)] mod $n; } }\nt!(shared);\n", &[]),
         ("plain-macro", "macro_rules! t { ($n:ident) => { fn $n() {} } }\nt!(shared);\n", &[]),
-        ("comment", "// include!(\"shared.rs\")\n/// include!(\"shared.rs\")\npub fn f() {}\n", &[]),
+        ("comment", including("comment"), &[]),
     ];
     for (name, lib, others) in cases {
         assert_eq!(shared(name, true, lib, others), ["src/shared.rs", "src/tests.rs"], "{name}");

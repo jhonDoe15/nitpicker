@@ -310,6 +310,73 @@ It stays silent:
 
 A stream handed on through another file is not followed.
 
+## Work that goes on after its timeout (`engine/src/typescript/outlived_timeout/`)
+
+`nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>` finds the places that stop
+waiting for work after a time limit, and reports the work when the code shows the harm it then does. It resolves names
+through imports, path aliases and the packages of the workspace, without types.
+
+A wait is a `Promise.race` with an arm that a timer settles, a `new Promise` written by hand that a timer and the work
+settle, `p-timeout` or `promise-timeout`, or a call of a function of the project that does one of these with the
+promise or function it is handed. The finding sits where the work starts, not in the helper. From the wait the rule
+follows what the timeout turns into, an exception or a value, through `try`, `finally`, `.catch`, tests on the value and
+up to five callers. A timer that starts the work itself is a delay, not a limit. `data.harm` says what goes wrong and
+`data.subject` which work does it:
+
+| `harm`             | What the code shows                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taken-away`       | The connection, transaction or lock under the work is given back in the code that runs on the timeout.                                                           |
+| `never-given-back` | The work is taking a connection of a pool, a lock or a new client, and nobody is there to close it when it arrives.                                              |
+| `done-twice`       | A loop, a function that calls itself, or a retry package starts work again that sends, charges, queues or inserts, without a key or with a new key for each try. |
+| `goes-on-paying`   | A loop of model calls, or one call that runs several steps with tools, goes on without a signal.                                                                 |
+
+What a call does comes from a table of packages (`known/`): database clients and query builders, mail, payment, queue,
+lock and model clients. A call of any other package, and a plain HTTP request, does nothing as far as the rule knows.
+`require-http-timeout` reports `fetch` and `axios` requests without any limit; a request whose own limit is longer than
+the wait is reported by no rule (#6552).
+
+It stays silent where the work may be stopped or is waited for:
+
+- a signal it is handed or reads that may come before the limit ends, or a flag that the timer sets;
+- a call that closes, kills, destroys, discards or cancels something on the timeout, also through a function of the
+  project that has such a name or that closes or releases what it is handed, a query of another connection that kills
+  it (`KILL QUERY`, `pg_cancel_backend`), and a limit that ends the query first: `statement_timeout` or
+  `query_timeout` of the pool, its `options` text or the query, or a `set statement_timeout` before it, in the helper
+  that lends the client or in `pool.on('connect')`;
+- a client that other code can still close, such as one that its module keeps in a variable, an answer that is used
+  although it comes late, a second use of the promise, and a process that ends or shuts down.
+
+It also stays silent where going on does no harm:
+
+- reads, pings and health checks, and rows of audit and other log tables;
+- a write that only comes after the caller was told that it failed: whether that is wrong depends on what the row means;
+- writes that end the same however often they run, and a row that is looked up before it is made (`if (!existing)`)
+  when the next try waits a while;
+- an insert that the database refuses the second time: the row brings its own id, or sets every column of a unique
+  index or key of its Drizzle table or of its model in the project's Prisma schema, or is an account with an email
+  address;
+- a chain of answers that only goes on when the model was cut off (`pause_turn`), or that the work stores itself, also
+  through a write (`insert`, `save`, ..) on an object that the rule knows nothing about;
+- a query that a `rollback` on the same connection waits for, also when that comes before the next try;
+- work that nobody waits for in the first place, single model calls, and loops over models or providers that stop at the
+  first good answer;
+- Prisma transactions whose own limit ends before the wait does or is not shown, and other limits that matter and are
+  not shown;
+- retries that a test on the error decides, and an answer that says the work goes on.
+
+It misses harm in two known forms: a `rollback` before the next try is believed without a `begin` before it, also when
+both run on the pool instead of one client; and a loop over models or candidates that pays for each of them is taken for
+a search when it has an early exit.
+
+Test files, stories, configuration and generated files are not reported, and files over 400,000 bytes are not read.
+
+What is found out about a value, function or export is remembered while a file is checked. A file that takes more than
+four million steps is given up on without a finding, and no more than 200 other files are read for it. Files next to
+each other share what was parsed.
+
+A place that `nitpicker/timeout-abandons-operation` or `nitpicker/no-retry-without-idempotency` reports is left to that
+rule (`shared/findings/overlaps/pairs.mts`).
+
 ## Graph searches that a loop repeats (`engine/src/typescript/unchanged_search/`)
 
 `nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>` reads one TypeScript or

@@ -55,16 +55,36 @@ function rejects(call: TSESTree.CallExpression): boolean {
   return target === 'Promise.reject' || (target === 'process.exit' && firstNumber(call) !== 0);
 }
 
-function answersAnError(call: TSESTree.CallExpression): boolean {
-  const callee = unwrap(call.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
+function chainOf(call: TSESTree.CallExpression): TSESTree.CallExpression[] {
+  const chain = [call];
+  for (const link of chain) {
+    const callee = unwrap(link.callee);
+    const inner =
+      callee.type === AST_NODE_TYPES.MemberExpression ? unwrap(callee.object) : undefined;
+    if (inner?.type === AST_NODE_TYPES.CallExpression) {
+      chain.push(inner);
+    }
   }
-  const status = STATUS_METHODS.has(String(memberName(callee)));
-  const inner = unwrap(callee.object);
-  return (
-    (status && firstNumber(call) >= FIRST_ERROR_STATUS) ||
-    (inner.type === AST_NODE_TYPES.CallExpression && answersAnError(inner))
+  return chain;
+}
+
+function answersAnError(call: TSESTree.CallExpression): boolean {
+  return chainOf(call).some((link) => {
+    const callee = unwrap(link.callee);
+    return (
+      callee.type === AST_NODE_TYPES.MemberExpression &&
+      STATUS_METHODS.has(String(memberName(callee))) &&
+      firstNumber(link) >= FIRST_ERROR_STATUS
+    );
+  });
+}
+
+type Entry = { readonly key: string; readonly value: TSESTree.Node };
+
+function hasVerdict(entries: readonly Entry[], expected: boolean): boolean {
+  return entries.some(
+    ({ key, value }) =>
+      VERDICTS.has(key) && value.type === AST_NODE_TYPES.Literal && value.value === expected,
   );
 }
 
@@ -74,13 +94,8 @@ function saysItFailed(object: TSESTree.ObjectExpression): boolean {
       ? [{ key: property.key.name, value: property.value }]
       : [],
   );
-  const verdict = (expected: boolean): boolean =>
-    entries.some(
-      ({ key, value }) =>
-        VERDICTS.has(key) && value.type === AST_NODE_TYPES.Literal && value.value === expected,
-    );
   const carriesAnError = entries.some(({ key, value }) => key === 'error' && !isEmptyValue(value));
-  return verdict(false) || (carriesAnError && !verdict(true));
+  return hasVerdict(entries, false) || (carriesAnError && !hasVerdict(entries, true));
 }
 
 function isFailureAnswer(sourceCode: SourceCode, statement: TSESTree.ReturnStatement): boolean {

@@ -1,5 +1,6 @@
 //! `no-replacing-collection-merge` (#2209): a map whose values are collections, merged by `extend` or by an
 //! unguarded `insert` of the values of another map, so a key both hold loses the values it had.
+use super::fresh::fresh_keys;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{Origin, View, arguments, bound, bound_within, callee, calls, in_test, origin, outer_function, reads, receiver, report};
@@ -150,7 +151,7 @@ fn check_call(view: &View, call: u32, fields: &HashSet<String>, out: &mut Vec<Fi
         return;
     }
     let shown = view.text(target);
-    if name == "extend" && first_fill(view, target, call) {
+    if name == "extend" && (first_fill(view, target, call) || fresh_keys(view, call, shown)) {
         return;
     }
     if name == "extend" {
@@ -161,7 +162,8 @@ fn check_call(view: &View, call: u32, fields: &HashSet<String>, out: &mut Vec<Fi
     let used = view.parent(call).is_some_and(|holder| view.kind(holder) != "expression_statement");
     let Some((value, body)) = entry_value(view, call) else { return };
     let inserted = arguments(view, call).get(1).is_some_and(|argument| view.kind(*argument) == "identifier" && view.text(*argument) == value);
-    if used || !inserted || guarded(view, body, shown) || !reads(view, call, &value) {
+    let fresh = || fresh_keys(view, call, shown);
+    if used || !inserted || guarded(view, body, shown) || !reads(view, call, &value) || fresh() {
         return;
     }
     let message = format!("`{}` replaces the collection a key of `{shown}` already holds with the one from the other map: merge per key with `{shown}.entry(key).or_default().extend({value})`.", view.text(call));

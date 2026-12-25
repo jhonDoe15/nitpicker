@@ -130,11 +130,17 @@ similar), chunk calls (the argument is the loop element and itself a collection,
 `for (List<Long> chunk : chunks) loader.forget(chunk)`; also inside a map or a parameter object made for
 the call, `Map.of("ids", chunk)` or `new MapSqlParameterSource("ids", chunk)`, in any step of the
 query's chain, `client.sql(...).param("ids", chunk).update()`, and as a new list that a loop over the whole
-chunk fills, which is what Kotlin compiles `chunk.map { it.id }` to), batches accumulated and flushed in steps
+chunk or a lambda run over it fills, which is what Kotlin compiles `chunk.map { it.id }` to), a new list
+or the rows of a query (a `java.util.Collection`, taken by the next query) made from a part the code shows to
+be one with more than one element (a `subList` the loop strides through, or the loop's or `forEach`'s own
+element over a `partition` of Guava `Lists` or `Iterables` or Commons Collections `ListUtils` with a constant
+size above one; a collection that merely is the loop element, such as a `Path` or a database row kept in a
+map, does not start this), batches accumulated and flushed in steps
 (a call whose collection argument is a list or array declared before the loop and filled with
 `add`/`addAll`/`put` in it, as in
 `batch.add(id); if (batch.size() == 100) { repo.findByIdIn(batch); batch = new ArrayList<>(); }`; a
-list created inside each iteration does not count), writes flushed in steps (`persist`, `merge`,
+list created inside each iteration does not count, and neither does one that an outer loop makes anew
+and every pass of an inner loop fills and sends), writes flushed in steps (`persist`, `merge`,
 `save`, `remove`, `flush` and `clear` in a loop that calls `flush()` or `clear()` on the
 `EntityManager`, a Hibernate session or a repository under a modulo test such as
 `if (++count % 50 == 0)`), `Optional` callbacks and file calls. `EntityManager.persist` and `remove` are
@@ -164,7 +170,8 @@ not count; a `Map.of` field counts through `forEach`, `keySet()`, `values()` and
 `entrySet()`; this rule only: `JobLoopWithoutItemIsolation`
 still wants each item kept apart); a query that a `setParameter` of its own gives a slice in the one loop that
 repeats it, when that loop steps through slices: a `subList` from the loop's own counter that it moves by more than
-one each time round, once, by a constant, by the slice's width or to the slice's end (`from = to`) (whole, or element by element in a loop of its
+one each time round, once, by a constant, by the slice's width or to the slice's end (`from = to`), or one from
+`page * size` to the next page with a constant `size` above one, (whole, or element by element in a loop of its
 own), or the element the loop takes itself from what `partition`, `chunked` or `windowed` returns, when no other
 item is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call
 given the element of the one loop that repeats it, or of the lambda run per element with no loop of its own around
