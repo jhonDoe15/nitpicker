@@ -1,0 +1,175 @@
+== a unique key on another column does not refuse the second row
+pub async fn sign_up(pool: &PgPool, body: SignUp) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM users WHERE email = $1").bind(&body.email).fetch_one(pool).await;
+    if let Ok(_) = known { //~
+        return Err(Error::Conflict);
+    }
+    sqlx::query("INSERT INTO users (email, phone) VALUES ($1, $2)").bind(&body.email).execute(pool).await?;
+    Ok(())
+}
+@@ migrations/1_users.sql
+CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL, phone TEXT UNIQUE);
+== a unique index that holds for some rows only
+pub async fn open(pool: &PgPool, user: i64) -> Result<(), Error> {
+    let known = sqlx::query("SELECT id FROM tickets WHERE user_id = $1").bind(user).fetch_one(pool).await;
+    if known.is_ok() { //~
+        return Err(Error::Conflict);
+    }
+    sqlx::query("INSERT INTO tickets (user_id) VALUES ($1)").bind(user).execute(pool).await?;
+    Ok(())
+}
+@@ migrations/1_tickets.sql
+CREATE TABLE tickets (id BIGSERIAL PRIMARY KEY, user_id BIGINT, closed_at TIMESTAMPTZ);
+CREATE UNIQUE INDEX open_tickets ON tickets (user_id) WHERE closed_at IS NULL;
+== the consent is gone but its tokens stay
+pub async fn revoke_app(state: &State, user: i64, id: i64) -> Result<bool, Error> {
+    consents::revoke(state, user, id).await?;
+    if let Ok(client) = clients::get(state, id).await { //~
+        refresh_tokens::revoke_for_user(state, user, &client.name).await?;
+    }
+    Ok(true)
+}
+== the old key stays on the server and the job says that it is done
+pub async fn remove_rotated_key(jobs: &Jobs, server: i64) -> Result<(), Error> {
+    let Ok(server) = Server::load(jobs, server).await else { //~
+        return Ok(());
+    };
+    authorized_keys::remove_public_key(&server).await?;
+    Ok(())
+}
+== the empty settings are saved over the stored ones
+pub async fn toggle(state: &State, name: &str, enabled: bool) -> Result<(), Error> {
+    let settings = state.backend.get_feature_settings(name).await.ok().flatten().unwrap_or(json!({})); //~
+    state.backend.update_feature_settings(name, enabled, settings).await.map_err(Error::Internal)?;
+    Ok(())
+}
+== the insert that follows answers its own failure with a status
+pub async fn sign_up(pool: &PgPool, body: SignUp) -> Response {
+    if sqlx::query("SELECT id FROM users WHERE email = $1").bind(&body.email).fetch_one(pool).await.is_ok() { //~
+        return (StatusCode::UNAUTHORIZED, "taken").into_response();
+    }
+    match sqlx::query("INSERT INTO users (email) VALUES ($1)").bind(&body.email).execute(pool).await {
+        Ok(_) => StatusCode::CREATED.into_response(),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "failed").into(),
+    }
+}
+== the list of trusted themes is saved with one entry after a failed read
+async fn load_trusted(db: &Database) -> HashSet<String> {
+    match db.fetch_optional("SELECT value FROM settings WHERE key = $1", &[&"trusted"]).await {
+        Ok(Some(row)) => row.names(),
+        Ok(_) => HashSet::new(),
+        Err(error) => { //~
+            tracing::error!("cannot read the trusted themes: {error}");
+            HashSet::new()
+        }
+    }
+}
+pub async fn trust(state: &State, id: String) -> Result<(), Error> {
+    let mut trusted = load_trusted(&state.db).await;
+    trusted.insert(id);
+    save_trusted(&state.db, &trusted).await?;
+    Ok(())
+}
+== both failures give the same answer, so none is told apart
+async fn find_account(store: &Store, id: i64) -> Option<Account> {
+    match store.get_account(id).await {
+        Ok(account) => Some(account),
+        Err(StoreError::NotFound) => None,
+        Err(error) => { //~
+            error!("cannot read the account: {error}");
+            None
+        }
+    }
+}
+pub async fn close(store: &Store, id: i64) -> Result<(), Error> {
+    if let Some(account) = find_account(store, id).await {
+        store.delete_account(&account).await?;
+    }
+    Ok(())
+}
+== an address in a loop returns before the insert after it
+pub async fn add(store: &Store, names: &[String]) -> Result<(), Error> {
+    for name in names {
+        if store.find_label(name).await.is_ok() { //~
+            return Err(Error::Taken);
+        }
+    }
+    store.create_label(names).await
+}
+== an insert that nothing answers, behind a helper
+pub async fn list_shelves(pool: &PgPool, room: i64) -> Result<Vec<Shelf>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM shelves WHERE room = $1").bind(room).fetch_all(pool).await?)
+}
+pub async fn create_shelf(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    Ok(sqlx::query_as("INSERT INTO shelves (room) VALUES ($1) RETURNING *").bind(room).fetch_one(pool).await?)
+}
+async fn main_shelf(pool: &PgPool, room: i64) -> Option<Shelf> {
+    let all = list_shelves(pool, room).await.ok()?; //~
+    all.into_iter().find(|shelf| shelf.is_main)
+}
+pub async fn shelf(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    if let Some(shelf) = main_shelf(pool, room).await {
+        return Ok(shelf);
+    }
+    create_shelf(pool, room).await
+}
+== a failed read leaves an SQLite transaction open
+## sqlx = { version = "0.8", features = ["sqlite"] }
+pub async fn join(pool: &SqlitePool, guest: &Guest) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = ?").bind(&guest.phone).fetch_optional(&mut *tx).await;
+    if known.ok().flatten().is_some() { //~
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES (?)").bind(&guest.phone).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+== the read asks the pool, and only the insert is in the transaction
+pub async fn join(pool: &PgPool, guest: &Guest) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = $1").bind(&guest.phone).fetch_optional(pool).await;
+    if known.ok().flatten().is_some() { //~
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES ($1)").bind(&guest.phone).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+== the unique key of a SeaORM model is about something else
+## sea-orm = "1"
+pub async fn sync(db: &Db, owner: i64, title: &str) -> Result<(), DbErr> {
+    let is_same = album::Column::Owner.eq(owner).and(album::Column::Title.eq(title));
+    let known = album::Entity::find().filter(is_same).one(db).await.ok().flatten(); //~
+    if known.is_none() {
+        let album = album::ActiveModel { owner: Set(owner), title: Set(title.into()), ..Default::default() };
+        album.insert(db).await?;
+    }
+    Ok(())
+}
+@@ migration/m1.rs
+pub async fn up(manager: &SchemaManager) -> Result<(), DbErr> {
+    let key = Index::create().name("one").table(Albums::Table).col(Albums::Owner).col(Albums::Slug).unique();
+    manager.create_index(key.to_owned()).await
+}
+== the new row replaces the one with the same name
+pub async fn get_member_by_login(pool: &PgPool, login: &str) -> Result<Option<Member>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM members WHERE login = $1").bind(login).fetch_optional(pool).await?)
+}
+pub async fn store_member(pool: &PgPool, member: &Member) -> Result<(), Error> {
+    sqlx::query("INSERT INTO members (id, login) VALUES ($1, $2) ON CONFLICT (login) DO UPDATE SET id = EXCLUDED.id")
+        .bind(member.id)
+        .bind(&member.login)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
+    if get_member_by_login(pool, login).await.ok().flatten().is_some() { //~
+        return Err(Error::Known);
+    }
+    let member = Member { id: Uuid::new_v4(), login: login.to_string() };
+    store_member(pool, &member).await
+}
+@@ 1.sql
+CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);

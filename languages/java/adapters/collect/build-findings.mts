@@ -44,7 +44,7 @@ import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
 import { engineSettingOf } from '../../../../shared/engine/setting/engine-setting.mts';
 import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
-import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
+import { withFrozenListings } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
 
 type FinishedGradle = {

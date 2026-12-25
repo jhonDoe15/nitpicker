@@ -1,3 +1,4 @@
+import { acceptedBy } from '../../project-rules/families/rule-choices.mts';
 import { exceptionMatcher } from '../../rules/exceptions.mts';
 import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -18,6 +19,7 @@ export type ProjectCheckRequest = {
   readonly environment: EngineEnvironment;
   readonly analyzerName: string;
   readonly exceptions: readonly unknown[] | undefined;
+  readonly rules?: unknown;
 };
 
 type ProjectCheckStep = {
@@ -141,7 +143,9 @@ export function singleRuleFindings(
   hooks: EngineHooks,
 ): Finding[] {
   const step = { step: rule, tool: 'structure', label, unchecked };
-  const runs = [{ step, command: [rule], files: request.files }];
+  const accepted = acceptedBy(request.rules, rule);
+  const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
+  const runs = [{ step, command, files: request.files }];
   const check = {
     ids: [rule],
     subjectOf: placeOrMessageOf,

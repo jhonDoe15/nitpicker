@@ -3,7 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
-import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
+import { withFrozenListings } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
