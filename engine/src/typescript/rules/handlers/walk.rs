@@ -1,19 +1,8 @@
 //! The walks and shapes the handler rules share: ESLint's `inside`, `chainOf` and named members.
+pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
-
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-/// `isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
-/// The function around a node, the node itself left out.
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
 
 /// Whether `root` or a node below it passes `test`, without going below the nodes `stop` holds back.
 pub fn any_below<'v>(root: Node<'v>, stop: impl Fn(Node<'v>) -> bool, test: impl Fn(Node<'v>) -> bool) -> bool {

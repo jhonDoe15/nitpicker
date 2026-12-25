@@ -3,7 +3,7 @@ import { createVocabulary } from './search/tokens.mts';
 import { createKeyCache } from './tree/keys.mts';
 import type { NearUnit, PreparedUnit } from './tree/tree-types.mts';
 
-export function equalUnitsCheck(): (left: NearUnit, right: NearUnit) => NearFinding | undefined {
+export function wholeMatchCheck(): (left: NearUnit, right: NearUnit) => NearFinding | undefined {
   const tokensOf = createVocabulary();
   const cachedKey = createKeyCache();
   const known = new Map<string, PreparedUnit>();
@@ -17,6 +17,6 @@ export function equalUnitsCheck(): (left: NearUnit, right: NearUnit) => NearFind
       cachedKey,
       proveLogic: () => undefined,
     });
-    return finding?.verdict === 'same' ? finding : undefined;
+    return finding?.verdict === 'partial-run' ? undefined : finding;
   };
 }

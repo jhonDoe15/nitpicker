@@ -1,5 +1,6 @@
 //! `constant-resolution.mts`, `skipped` of `io-origin.mts` and the node helpers the fan-out rules share, on the
 //! ESTree view. `findVariable` is ESLint's: the name looked up along the scope chain at the node.
+pub use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::string_value;
@@ -13,10 +14,6 @@ const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "
 pub struct Env<'s, 'a, 'v> {
     pub scopes: &'s Scopes<'a, 'v>,
     pub source: &'s str,
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn unwrap_kinds<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {

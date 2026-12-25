@@ -50,7 +50,7 @@ public class Wide<T extends Comparable<T>> {
 
   public int total(List<Integer> values, int... extra) throws IOException {
     int sum = 0x1F + 0b101 + 1_000;
-    long wide = 10L;
+    long wide = 10L + java.util.Objects.hash(values, java . lang . Math . PI, values.of.Any.hash);
     double ratio = 1.5e3;
     char letter = 'x';
     boolean flag = !(sum > 3) && (wide < 5 || ratio >= 2.0);

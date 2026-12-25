@@ -1,15 +1,11 @@
 //! `loop-names.mts` and the tree walks of `loop-shapes.mts`: the names a loop binds per pass (its item, its
 //! counters, what its body declares) and the names a subtree mentions.
+pub use crate::typescript::rules::support::nodes::{is_function, name_of};
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const CONSUMING_METHODS: [&str; 4] = ["shift", "pop", "next", "dequeue"];
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
 
 pub fn never(_: Node) -> bool {
     false
@@ -33,11 +29,6 @@ pub fn descendants<'v>(root: Node<'v>, boundary: fn(Node) -> bool) -> Vec<Node<'
         at += 1;
     }
     found
-}
-
-/// `nameOf` of a field.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `calleeName`: the name of an identifier or of a plain member's property, else empty.

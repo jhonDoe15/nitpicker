@@ -1232,7 +1232,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
   an array or object literal, or an `enum`, exported by another file of the project; a list whose length
   is checked first (`if (parts.length > MAX) throw ...`, or `return`), unless `MAX` is a written number
-  above 100; the rows of a
+  above 100 or the list is reassigned, or grown with `push`, `unshift` or `splice`, in the check's `else` branch
+  or in a later statement before the call; the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A
