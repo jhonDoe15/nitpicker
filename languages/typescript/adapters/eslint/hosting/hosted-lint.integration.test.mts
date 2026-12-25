@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
@@ -81,17 +82,13 @@ function findingsOf(stdout: string): unknown {
     .flatMap((line) => listOf(fieldOf(JSON.parse(line), 'findings')));
 }
 
-function linkedAlone({ args, env }: Invocation): unknown {
-  const result = spawnSync(process.execPath, args, {
+async function lintedAlone({ args, env }: Invocation): Promise<unknown> {
+  const { stdout } = await promisify(execFile)(process.execPath, args, {
     cwd: PACKAGE_ROOT,
     env,
-    encoding: 'utf8',
     timeout: 120_000,
   });
-  if (result.status !== 0) {
-    throw new Error(`the lint process ended with ${String(result.status)}: ${result.stderr}`);
-  }
-  return findingsOf(result.stdout);
+  return findingsOf(stdout);
 }
 
 const SUCCESS_STATUS = /^\{"status":0,"megabytes":\d+\}$/u;
@@ -140,19 +137,27 @@ async function lintedInOneHost(invocations: readonly Invocation[]): Promise<unkn
 const ANY = 'export function pass(value: any): any {\n  return value;\n}\n';
 const CONSOLE = "export function log(): void {\n  console.log('x');\n}\n";
 
+function customPackage(): Package {
+  return createPackage({ layout: { sourceRoots: ['lib'] } }, { 'lib/a.ts': ANY, 'src/b.ts': ANY });
+}
+
+function plainPackage(): Package {
+  return createPackage(
+    { exclude: ['src/skip/**'] },
+    { 'src/c.ts': CONSOLE, 'src/d.ts': ANY, 'src/skip/e.ts': ANY },
+  );
+}
+
 describe('the lint runner in an analyzer host', () => {
   it('lints each package with its own policy, as a process of its own would', async () => {
-    const custom = createPackage(
-      { layout: { sourceRoots: ['lib'] } },
-      { 'lib/a.ts': ANY, 'src/b.ts': ANY },
-    );
-    const plain = createPackage(
-      { exclude: ['src/skip/**'] },
-      { 'src/c.ts': CONSOLE, 'src/d.ts': ANY, 'src/skip/e.ts': ANY },
-    );
-    const invocations = [custom, plain, custom].map(invocationOf);
-    const alone = invocations.slice(0, 2).map(linkedAlone);
+    const custom = customPackage();
+    const plain = plainPackage();
+    const [hosted, ...alone] = await Promise.all([
+      lintedInOneHost([custom, plain, custom].map(invocationOf)),
+      lintedAlone(invocationOf(customPackage())),
+      lintedAlone(invocationOf(plainPackage())),
+    ]);
     expect(alone[0]).not.toEqual(alone[1]);
-    expect(await lintedInOneHost(invocations)).toEqual([...alone, alone[0]]);
+    expect(hosted).toEqual([...alone, alone[0]]);
   }, 180_000);
 });
