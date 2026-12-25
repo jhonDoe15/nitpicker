@@ -119,16 +119,29 @@ fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> boo
     if let Some(class) = context.classes.get(&resolved.declaring) {
         return declared_changes(context, *class, &resolved, making, visiting);
     }
-    // A class of another file of the run: judged by its own file, the way the calls of this file are.
+    other_file_changes(context, &resolved, making, visiting)
+}
+
+fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Call, making: bool, visiting: &mut Visiting) -> bool {
     let Some(path) = context.project.sources.get(&resolved.declaring) else { return !making };
+    let method = (resolved.declaring.clone(), resolved.method.name.to_string(), resolved.method.parameters.len(), making);
+    let known = context.project.changing.lock().unwrap().get(&method).copied();
+    if let Some(known) = known {
+        return known;
+    }
+    let outermost = visiting.is_empty();
     let Some(file) = crate::engine::runner::parse(&path.into(), &Java) else { return !making };
     let scope = FileScope::of(&file);
     let resolver = Resolver::new(&context.project.index, &file, &scope);
     let (other, _) = Context::of(&resolver, context.project, context.elsewhere, Some(Vec::new()));
-    match other.classes.get(&resolved.declaring) {
-        Some(class) => declared_changes(&other, *class, &resolved, making, visiting),
+    let changing = match other.classes.get(&resolved.declaring) {
+        Some(class) => declared_changes(&other, *class, resolved, making, visiting),
         None => !making,
+    };
+    if changing || outermost {
+        context.project.changing.lock().unwrap().insert(method, changing);
     }
+    changing
 }
 
 /// Whether the method or constructor the call resolved to, declared in `class` of the file `context` reads, may
