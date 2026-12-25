@@ -35,12 +35,14 @@ asks whether something limits the wait.
 - **What limits it** (`limits.rs`): a `timeout` method on the client, its builder, its request or its endpoint; a
   function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep, also
   a pinned one made before it; a `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
-- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function, until it is
-  awaited, a `ureq` request is sent or `connect_lazy` is called: what comes after is the answer or the channel. A limit
-  around an awaited value covers what comes after it, so it does not count for the request before. Backwards, what a
-  limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push` and `extend`
-  calls that fill a collection. A limit that is a method, as in `request.timeout(L)`, covers the value it is called on
-  and what that is made from, not what is given to it: a client inside `Market::of(client).with_timeout(L)` has no limit. Of a `select!` only the futures of the branches are covered, not the code they run after.
+- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function, until it
+  is awaited, a `ureq` request is sent or `connect_lazy` is called: what comes after is the answer or the channel. A
+  limit around an awaited value covers what comes after it, so it does not count for the request before. Backwards,
+  what a limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push`
+  and `extend` calls that fill a collection. A limit that is a method, as in `request.timeout(L)`, covers the value it
+  is called on and what that is made from, not what is given to it: a client inside
+  `Market::of(client).with_timeout(L)` has no limit. Of a `select!` only the futures of the branches are covered, not
+  the code they run after.
 - **A client that is sent from in its function** needs its limit there. One that leaves the function, or an endpoint
   that connects, is accepted when the file limits any request, unless that limit is on another client built in the
   file, or in test code.
