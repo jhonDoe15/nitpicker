@@ -1,7 +1,7 @@
 //! Tables of two forms that give the same answer, the second one cheaper, with what must hold for each part of the
 //! first form. A table is data: one JSON file per language, whose forms are patterns of that language with `$NAME`
 //! holes, as custom rules write them. The rules of a language bring the names of the conditions they can check.
-//! The format is described in `docs/internals.md`.
+//! The format is described in `docs/internals/engine/typescript.md`.
 #[cfg(test)]
 mod tests;
 
