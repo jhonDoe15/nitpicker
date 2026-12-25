@@ -1,8 +1,8 @@
-import { temporaryRepositories } from '../../../../../../../scripts/test-support/temporary-repositories.mts';
-import { productionTypeResolver } from '../../production-types.mts';
-import { run, testFile } from '../../test-support/facts.mts';
-import type { FileFacts, RuleFinding } from '../../test-support/facts.mts';
-import type { Loose } from '../../test-support/loose-facts.mts';
+import { temporaryRepositories } from '../../../../../../../../scripts/test-support/temporary-repositories.mts';
+import { productionTypeResolver } from '../../../production-types.mts';
+import { run, testFile } from '../../../test-support/facts.mts';
+import type { FileFacts, RuleFinding } from '../../../test-support/facts.mts';
+import type { Loose } from '../../../test-support/loose-facts.mts';
 
 function resolveProduction(input: { files: FileFacts[]; projectRoot: string }): unknown {
   const resolver: unknown = Reflect.apply(productionTypeResolver, undefined, [input]);

@@ -1,5 +1,5 @@
-import { argument, parameter } from '../../test-support/loose-facts.mts';
-import type { Loose } from '../../test-support/loose-facts.mts';
+import { argument, parameter } from '../../../test-support/loose-facts.mts';
+import type { Loose } from '../../../test-support/loose-facts.mts';
 
 export function forward(name: string, args: string[], overrides: Loose = {}): Loose {
   return {

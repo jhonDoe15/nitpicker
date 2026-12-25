@@ -315,6 +315,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded
   (`if (!expanded.add(item)) continue;`): a depth limit alone does not bound the number of paths
   (`pmd/DepthOnlyWorklist`).
+- A queue that a loop works off and fills is not searched with `contains` or `remove(x)`: keep a `HashSet` beside it,
+  or offer a new entry and skip outdated ones when they are polled. This is a hint (`pmd/QueueSearchedInLoop`).
 - A worklist pass whose transfer can remove facts keeps the last output per edge and recomputes each input from them,
   instead of `input.get(next).addAll(out)` (`pmd/ShrinkingWorklistJoin`).
 - A public method or constructor does not wait a constant it cannot override

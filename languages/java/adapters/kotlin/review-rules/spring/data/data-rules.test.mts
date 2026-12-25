@@ -11,7 +11,7 @@ import {
   sourceFile,
   springFindings,
   type Loose,
-} from '../spring-test-facts.mts';
+} from '../test-support/spring-test-facts.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');
 const PROJECT = path.join(FIXTURES, 'kotlin-spring-project');

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fn, klass, parameter, property, scope, type Loose } from '../../spring-test-facts.mts';
-import { invocation, memberScopes, reported } from './rule-facts.mts';
+import {
+  fn,
+  klass,
+  parameter,
+  property,
+  scope,
+  type Loose,
+} from '../../test-support/spring-test-facts.mts';
+import { invocation, memberScopes, reported } from './test-support/rule-facts.mts';
 
 const RUN_UPDATE = 'executeUpdate';
 const READ_ONLY = {

@@ -8,7 +8,7 @@ import {
   parameter,
   springFindings,
   type Loose,
-} from '../spring-test-facts.mts';
+} from '../test-support/spring-test-facts.mts';
 
 const IMPORTS = [
   importOf('org.springframework.web.bind.annotation', { all: true }),

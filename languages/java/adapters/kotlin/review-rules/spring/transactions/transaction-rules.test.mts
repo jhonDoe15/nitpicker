@@ -10,7 +10,7 @@ import {
   property,
   springFindings,
   type Loose,
-} from '../spring-test-facts.mts';
+} from '../test-support/spring-test-facts.mts';
 import { REPOSITORY_WRITES, WRITE_VERB } from './writes.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');

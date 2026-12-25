@@ -7,7 +7,7 @@ import {
   property,
   springViews,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 
 const LAMBDA = 'lambda';
 const PARTITION = 'partition';
