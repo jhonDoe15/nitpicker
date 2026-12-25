@@ -1,5 +1,6 @@
 //! What goes wrong when a failed read is taken for "nothing found".
 mod again;
+mod asked;
 mod random;
 
 use super::drops::Entry;
@@ -37,18 +38,23 @@ const SHORT_LIVED: &[&str] = &[
     "timer",
     "timeout",
     "interval",
+    "heartbeat",
+    "polling",
+    "maintenance",
     "listener",
-    "status",
     "loading",
     "loader",
     "progress",
     "spinner",
     "toast",
     "overlay",
-    "message",
     "typing",
     "indicator",
 ];
+
+/// What stands on a screen only for a while, when it is removed by itself: `statusMessage.delete()`.
+const ON_SCREEN: &[&str] = &["status", "reaction", "reply", "interaction"];
+const PASSING: &[&str] = &["tmp", "temp", "temporary"];
 
 pub struct Judge<'r, 'b> {
     pub scope: &'r Scope<'r, 'b>,
@@ -88,10 +94,15 @@ impl<'b> Judge<'_, 'b> {
         self.reads().any(|read| read.is_outdated)
     }
 
-    fn removes_what_held_them(called: &Called) -> bool {
-        let words = words(if called.is_given_nothing() { &called.shown } else { &called.name });
+    fn removes_what_held_them(called: &Called, text: &str) -> bool {
+        let is_alone = called.is_given_nothing();
+        let words_of = words;
+        let words = words(if is_alone { &called.shown } else { &called.name });
+        let is_passing = (is_alone && words.iter().any(|word| ON_SCREEN.contains(&word.as_str())))
+            || words_of(text).iter().any(|word| PASSING.contains(&word.as_str()));
         called.act == Some(Act::Remove)
             && !LIGHT.contains(&called.first_word().as_str())
+            && !is_passing
             && !words.iter().any(|word| SHORT_LIVED.contains(&word.as_str()))
     }
 
@@ -102,7 +113,7 @@ impl<'b> Judge<'_, 'b> {
             What::Ran { called, .. } if called.closes_down() => false,
             What::Ran { call, called, .. } => {
                 let is_made = called.act == Some(Act::Make) && !again::sends(called);
-                (!event.repeats && Self::removes_what_held_them(called))
+                (!event.repeats && Self::removes_what_held_them(called, self.scope.nodes.text(call.span)))
                     || marks_done(called, call)
                     || (was_removed && is_made && self.is_same(called))
             }
@@ -117,6 +128,7 @@ impl<'b> Judge<'_, 'b> {
                 let is_elsewhere = skipped.holder().is_some_and(|holder| called.holder() != Some(holder));
                 skipped.act == Some(Act::Remove)
                     && called.act == skipped.act
+                    && !called.takes_one()
                     && called.relation(skipped) == Relation::Same
                     && !is_elsewhere
             }

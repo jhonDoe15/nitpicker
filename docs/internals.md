@@ -285,6 +285,7 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
   `npm-range-cases.json` hold the cases both sides are tested with, and `rule-cases.json` holds small projects on which the ESLint rule and the engine
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
+
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
@@ -580,12 +581,18 @@ It stays silent for:
 - a failure that is thrown on, answered as a failure, or told apart by a flag, a typed result or a `Map` that is asked
   whether it is null;
 - caches, files, browser storage, bodies of requests, and what is `expired`, `stale` or left over from before;
-- a second one that the store refuses: made under the `id`, `path`, `ref`, `tag` or own name it was looked up by, a
-  revision (`_rev`), a caught duplicate, `onConflict`, or a thing that exists once by its name, such as a bucket;
-- a call that never returns: `redirect()`, `process.exit()`, a failed `assert`, or a function of the project that only
-  throws (`reads/links/stopping.rs`);
-- closing down what the program holds (`closePool(pool)`), rows saved one by one (`repository.save(list)`), and work
-  that later code makes up for with a removal of its own or a second look;
+- a second one that the store refuses (`calls/given.rs`, `calls/nature.rs`): made under the `id`, `path`, `ref`, `tag` or
+  own name it was looked up by, in Kubernetes, with a revision (`_rev`), with a caught duplicate, with `onConflict` or
+  another word for it (`HARMLESS`), or a thing that exists once by its name, such as a bucket. The `name` in a `where`
+  or in a call of a repository is no such key, because a database refuses nothing unless it is told to;
+- a call that never returns (`links/stopping.rs`): `redirect()`, `process.exit()`, `error()` of SvelteKit, a failed
+  `assert`, a function of the project that only throws, or one that throws when its first parameter is empty;
+- closing down what the program holds (`HANDLES`: `closePool(pool)`, but not `closeAccount(account)`), and removing what
+  is there for a while only (`SHORT_LIVED`, `ON_SCREEN`);
+- rows saved one by one (`repository.save(list)`), and `{ merge: true }`;
+- skipped work that later code makes up for with a second look, or with a removal by a condition of its own
+  (`deleteMany({ where })`, but not `revokeSession(currentId)`);
+- a message that goes out because something was not found, unless the read asked whether it was sent;
 - an answer that carries a warning beside the success;
 - a message that is sent again where the failure is logged.
 

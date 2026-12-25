@@ -230,6 +230,12 @@ impl Called {
         self.thing.is_some()
     }
 
+    /// The name stands for another thing: `existingArtifact` for a call that makes a transaction.
+    pub fn is_other_than(&self, name: &str) -> bool {
+        let known = things(name);
+        !known.is_empty() && self.thing.as_ref().is_some_and(|thing| !known.contains(thing))
+    }
+
     pub fn root(&self) -> &str {
         self.shown.split('.').next().unwrap_or_default()
     }

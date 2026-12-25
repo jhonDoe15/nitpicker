@@ -17,7 +17,7 @@ use oxc_span::Span;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use stopping::is_end;
+use stopping::{is_end, is_thrown_by_kit, refuses};
 
 const MAX_PASSES: usize = 8;
 
@@ -110,8 +110,18 @@ impl<'b> Scope<'_, 'b> {
     /// The call throws or ends the program, so nothing after it runs.
     pub fn stops(&self, call: &'b CallExpression<'b>) -> bool {
         let is_known = |key: Key| self.files.outline(&key.file).is_some_and(|file| file.stopping.contains(&key.name));
+        let is_plain = || {
+            let View::Name(name) = view(&call.callee) else { return false };
+            let outline = self.files.outline(self.file);
+            outline.is_some_and(|file| file.links.imports.get(name.name.as_str()).is_some_and(is_thrown_by_kit))
+        };
         self.target(&call.callee)
-            .map_or_else(|| is_end(call) || is_throwing(&Called::named(&call.callee).name), is_known)
+            .map_or_else(|| is_end(call) || is_plain() || is_throwing(&Called::named(&call.callee).name), is_known)
+    }
+
+    /// The function of the project throws when it is given nothing, or an empty list.
+    pub fn refuses(&self, call: &'b CallExpression<'b>, is_list: bool) -> bool {
+        self.target(&call.callee).and_then(|key| self.files.text(&key)).is_some_and(|(text, _)| refuses(&text, is_list))
     }
 
     fn is_top_level(&self, symbol: SymbolId) -> bool {

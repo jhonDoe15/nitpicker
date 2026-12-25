@@ -11,8 +11,8 @@ const NOT_A_THING: &str = " \
     deactivate stop terminate destroy detach kill unlink invalidate expire block purge create insert register add \
     send charge post set put save write upsert replace update patch persist notify mark publish enqueue accept \
     complete finish close existing already current latest last next previous async safe maybe try row rows record \
-    records entity entities sent done created registered added found command execute exec run raw prepare sql server \
-    internal external my own ";
+    records entity entities sent delivered notified done created registered added found command execute exec run raw \
+    prepare sql server internal external my own ";
 /// Words after which a name says how, not what.
 const LINKING: &[&str] = &["by", "with", "for", "from", "in", "of", "where", "and", "or", "if", "to", "when", "using"];
 

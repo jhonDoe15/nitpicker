@@ -89,7 +89,10 @@ impl<'b> Run<'_, 'b> {
         let is_check = name.first().is_some_and(|word| CHECKING.contains(&word.as_str()));
         // `assertNotEmpty(sessions)` says itself what it asks for.
         let is_refused = |value: &Value| value.own && (name.len() > 1 || value.truth() != Some(true));
-        (is_check && given.iter().any(is_refused)) || self.scope.stops(call)
+        let is_empty = given.first().is_some_and(|value| {
+            value.own && (value.truth() != Some(true) || value.is_list()) && self.scope.refuses(call, value.is_list())
+        });
+        (is_check && given.iter().any(is_refused)) || is_empty || self.scope.stops(call)
     }
 
     /// `warnings.push(..)` that runs because nothing was found: the list says that something went wrong.

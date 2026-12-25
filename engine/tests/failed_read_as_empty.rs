@@ -36,6 +36,9 @@ cases!(calls_that_never_return_stop_the_work, "kinds/stops");
 cases!(an_answer_that_tells_of_the_failure_is_silent, "kinds/told");
 cases!(work_that_is_made_up_for_or_only_closes_down_is_silent, "kinds/work");
 cases!(the_harm_next_to_each_silent_kind_is_reported, "kinds/reported");
+cases!(skipped_work_that_nothing_relies_on_is_silent, "near/skipped_work");
+cases!(a_second_one_that_does_no_harm_is_silent, "near/made_again");
+cases!(mistakes_that_look_like_the_silent_kinds_are_reported, "near/reported");
 cases!(right_and_wrong_callers_of_one_repository_are_told_apart, "mixed/workspace_module");
 
 const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \

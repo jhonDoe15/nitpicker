@@ -55,7 +55,7 @@ pub fn of_value(value: &Expression, text: impl Fn(Span) -> String) -> Vec<Given>
 
 const KEYS: &[&str] = &["name", "ref", "tag", "slug"];
 
-/// The member is the key of the thing itself, as `RoleName` is for `CreateRole`, and `serviceName` for a trigger is not.
+/// The member is the key of the thing itself, as `RoleName` is for `CreateRole`, unlike `serviceName` for a trigger.
 fn is_own_key(name: &str, about: &[String]) -> bool {
     let words = words(name);
     let Some((last, before)) = words.split_last() else { return false };
