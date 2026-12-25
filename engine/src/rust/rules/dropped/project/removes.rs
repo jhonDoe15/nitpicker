@@ -6,13 +6,17 @@ use crate::rust::rules::support::{View, callee, receiver};
 const REMOVALS: &[&str] = &["fs::remove_file", "fs::remove_dir", "fs::remove_dir_all"];
 const HANDING: &[&str] = &["map", "map_err", "inspect_err", "context", "with_context", "or_else"];
 
-/// Whether an expression is the result of removing a file or a folder, its error handed on or not.
-pub fn removes(view: &View, node: u32) -> bool {
+/// Whether an expression is a call that removes a file or a folder.
+pub fn is_removal(view: &View, node: u32) -> bool {
+    path_of(view, node).is_some_and(|path| standard(&path).is_some_and(|(rest, _)| REMOVALS.contains(&rest)))
+}
+
+fn removes(view: &View, node: u32) -> bool {
     match view.kind(node) {
         "await_expression" => view.children(node).first().is_some_and(|inner| removes(view, *inner)),
         "call_expression" => {
-            if let Some(path) = path_of(view, node) {
-                return standard(&path).is_some_and(|(rest, _)| REMOVALS.contains(&rest));
+            if path_of(view, node).is_some() {
+                return is_removal(view, node);
             }
             let handed = callee(view, node).is_some_and(|name| HANDING.contains(&name));
             handed && receiver(view, node).is_some_and(|inner| removes(view, inner))

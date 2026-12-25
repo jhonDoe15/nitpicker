@@ -3,23 +3,25 @@
 //! and one on a `write!` into a `String`. `_CertainResult-in-tests` marks, in test code, a `let _ =` that drops the
 //! result of removing a file or a folder; `_QuietErrorDrop` does that in other code. A mark has the place clippy gives
 //! the same expression or statement.
-mod constants;
+mod dialect;
+mod lazy;
 mod patterns;
-mod text;
+mod texts;
 
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::dropped::{into_string, removal};
-use crate::rust::rules::support::{View, callee, receiver, report};
-use constants::Constants;
+use crate::rust::rules::support::{View, callee, receiver};
 use patterns::Pattern;
+use rayon::prelude::*;
 use std::sync::Mutex;
+use texts::constants::Constants;
+use texts::names::is_standard;
 
 const ID: &str = "_CertainResult";
 const REMOVED: &str = "_CertainResult-in-tests";
 const MESSAGE: &str = "this has no failure to answer";
-const LAZY: &[&str] = &["lazy_static", "thread_local"];
 
 /// A regular expression that is unwrapped, waiting for the constants of the other files.
 struct Waiting {
@@ -36,64 +38,36 @@ struct Facts {
 #[derive(Default)]
 pub struct CertainResult(Mutex<Facts>);
 
+/// A mark at the start of a node, its column counted in characters as rustc does.
+fn mark(view: &View, node: u32, rule: &str) -> Finding {
+    let text = &view.file.text;
+    let start = view.nodes[node as usize].start;
+    let (line, _) = view.place(text, start);
+    let before = text[..start].rsplit('\n').next().unwrap_or_default();
+    Finding {
+        file: view.file.path.clone(),
+        line,
+        column: before.chars().count() + 1,
+        rule: rule.to_string(),
+        message: MESSAGE.to_string(),
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    }
+}
+
 fn unwraps(view: &View, call: u32) -> bool {
     matches!(callee(view, call), Some("expect" | "unwrap"))
 }
 
-/// Whether a later call of the same chain unwraps too: clippy gives both the same place.
+/// Whether a later call of the same chain unwraps too: clippy gives them all the same place.
 fn unwrapped_again(view: &View, call: u32) -> bool {
     let start = view.nodes[call as usize].start;
     let outer = std::iter::successors(view.parent(call), |inner| view.parent(*inner));
     outer
         .take_while(|outer| view.nodes[*outer as usize].start == start)
-        .any(|outer| unwraps(view, outer))
-}
-
-/// The file with the statics of `lazy_static!` and `thread_local!` as plain items at their places, if it has any.
-fn opened(file: &SourceFile) -> Option<SourceFile> {
-    let view = View::of(file);
-    let mut text = file.text.clone().into_bytes();
-    let named = |node: &u32| {
-        let name = view
-            .field(*node, "macro")
-            .map(|name| view.text(name))
-            .unwrap_or_default();
-        LAZY.contains(&name.rsplit("::").next().unwrap_or_default())
-    };
-    let mut found = false;
-    for call in view
-        .all()
-        .filter(|node| view.kind(*node) == "macro_invocation")
-        .filter(named)
-    {
-        let (start, end) = (view.nodes[call as usize].start, view.nodes[call as usize].end);
-        let whole = &file.text[start..end];
-        let (Some(open), Some(close)) = (whole.find('{'), whole.rfind('}')) else {
-            continue;
-        };
-        let refs = whole.match_indices("static ref ").map(|(at, _)| at + "static ".len());
-        let blanks = (0..=open)
-            .chain(refs.flat_map(|at| at..at + "ref".len()))
-            .chain(close..whole.len());
-        for at in blanks
-            .map(|at| start + at)
-            .filter(|at| file.text.as_bytes()[*at] != b'\n')
-        {
-            text[at] = b' ';
-        }
-        found = true;
-    }
-    let text = String::from_utf8(text).ok().filter(|_| found)?;
-    let tree = crate::engine::runner::parse_text(&text, &crate::rust::Rust)?;
-    Some(SourceFile {
-        path: file.path.clone(),
-        text,
-        tree,
-        names: Default::default(),
-        lone_returns: Vec::new(),
-        above: Default::default(),
-        patterns: Default::default(),
-    })
+        .any(|outer| unwraps(view, outer) || matches!(callee(view, outer), Some("expect_err" | "unwrap_err")))
 }
 
 impl CertainResult {
@@ -101,8 +75,9 @@ impl CertainResult {
         let view = View::of(file);
         let last = |call: u32| unwraps(&view, call) && !unwrapped_again(&view, call);
         if file.text.contains("write") {
-            for text in into_string(&view, last) {
-                report(&view, text, ID, MESSAGE.to_string(), out);
+            let standard = |call: u32| receiver(&view, call).is_some_and(|made| is_standard(&view, made));
+            for text in into_string(&view, last).into_iter().filter(|call| standard(*call)) {
+                out.push(mark(&view, text, ID));
             }
         }
         let mut waiting = Vec::new();
@@ -111,11 +86,9 @@ impl CertainResult {
             .all()
             .filter(|node| compiled && view.kind(*node) == "call_expression");
         for call in calls.filter(|call| last(*call)) {
-            if let Some(pattern) = receiver(&view, call).and_then(|made| Pattern::of(&view, made)) {
-                let mut found = Vec::new();
-                report(&view, call, ID, MESSAGE.to_string(), &mut found);
-                waiting.extend(found.pop().map(|finding| Waiting { finding, pattern }));
-            }
+            let pattern = receiver(&view, call).and_then(|made| Pattern::of(&view, made));
+            let finding = mark(&view, call, ID);
+            waiting.extend(pattern.map(|pattern| Waiting { finding, pattern }));
         }
         if let Ok(mut facts) = self.0.lock() {
             facts.constants.read(&view);
@@ -130,8 +103,7 @@ impl FileRule for CertainResult {
     }
 
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        let lazy = LAZY.iter().any(|name| file.text.contains(name));
-        match lazy.then(|| opened(file)).flatten() {
+        match lazy::opened(file) {
             Some(opened) => self.read(&opened, out),
             None => self.read(file, out),
         }
@@ -144,10 +116,10 @@ impl FileRule for CertainResult {
             .map(|mut facts| std::mem::take(&mut *facts))
             .unwrap_or_default();
         let compiles = |waiting: &Waiting| waiting.pattern.compiles(&facts.constants);
-        out.extend(
+        out.par_extend(
             facts
                 .waiting
-                .into_iter()
+                .into_par_iter()
                 .filter(compiles)
                 .map(|waiting| waiting.finding),
         );
@@ -167,7 +139,7 @@ impl FileRule for RemovedInTests {
         }
         let view = View::of(file);
         for removed in view.all().filter(|node| removal(&view, *node)) {
-            report(&view, removed, REMOVED, MESSAGE.to_string(), out);
+            out.push(mark(&view, removed, REMOVED));
         }
     }
 }

@@ -88,5 +88,9 @@ preset asks for them beside its rules, takes the places out of what clippy repor
 (`languages/rust/adapters/rules/certain-results/`) and never shows them. A mark must have the line and column clippy
 gives: the start of the whole call chain, or of the `let`. Two unwraps in one chain share that place, so such a chain
 gets no mark. The patterns are compiled with the engine's own `regex` and `fancy-regex` crates once every file is read,
-because a constant may be in another file. The items of `lazy_static!` and `thread_local!` are read from a copy of the
-file with the macro's own words blanked, so each item keeps its place.
+because a constant may be in another file. `dialect.rs` holds what the package's own copy may not read: patterns that
+need Unicode tables it is built without, and syntax newer than its version. A constant is known by the file and the name
+it has there, so the constants of a program and of its library stay apart; a name two constants of a file share, or that
+a `cfg` chooses, has no known text. The items of `lazy_static!` and `thread_local!` are read from a copy of the file with
+the macro's own words blanked, so each item keeps its place. A `write!` into a `String` still fails when a `Display` of
+the project returns an error by itself; `to_string()` and `format!` panic there too, so the mark stays.

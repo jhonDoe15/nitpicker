@@ -214,9 +214,16 @@ pub fn is_string(view: &View, types: &Types, target: u32) -> bool {
         };
         value = *inner;
     }
-    types
-        .of_value(value)
-        .is_some_and(|ty| matches!(ty.as_str(), "String" | "std::string::String" | "alloc::string::String"))
+    let made = types.given(value).filter(|_| view.kind(value) == "identifier");
+    let written = made.and_then(|made| callee(view, made).zip(receiver(view, made)));
+    let as_string = written.is_some_and(|(name, on)| match name {
+        "to_string" => true,
+        "to_owned" => matches!(view.kind(on), "string_literal" | "raw_string_literal"),
+        _ => false,
+    });
+    types.of_value(value).map_or(as_string, |ty| {
+        matches!(ty.as_str(), "String" | "std::string::String" | "alloc::string::String")
+    })
 }
 
 /// Whether a node is a `let _ =` statement.

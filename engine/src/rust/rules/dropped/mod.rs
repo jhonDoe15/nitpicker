@@ -37,12 +37,16 @@ struct Facts {
 #[derive(Default)]
 pub struct SilentErrorDrop(Mutex<Facts>);
 
-/// Whether a statement is a `let _ =` that drops the result of removing a file or a folder.
+/// Whether a statement is a `let _ =` that drops the result of removing a file or a folder, and of nothing else.
 pub fn removal(view: &View, node: u32) -> bool {
-    sinks::is_wildcard(view, node)
-        && view
-            .field(node, "value")
-            .is_some_and(|value| project::removes(view, value))
+    let removes = |value: u32| match view.kind(value) {
+        "await_expression" => view
+            .children(value)
+            .first()
+            .is_some_and(|inner| project::is_removal(view, *inner)),
+        _ => project::is_removal(view, value),
+    };
+    sinks::is_wildcard(view, node) && view.field(node, "value").is_some_and(removes)
 }
 
 /// The calls `wanted` picks whose receiver is a `write!` or `writeln!` into a `String`.

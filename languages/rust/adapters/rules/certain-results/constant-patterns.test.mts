@@ -15,6 +15,14 @@ const COMPILE = [
   'fn made() -> Regex {\n    let text = format!("{WORD}+");\n    Regex::new(&text).unwrap()\n}',
   'fn made() -> Regex { Regex::new("a\\\n        b").unwrap() }',
   'fn made() -> Regex { RegexBuilder::new("a b").case_insensitive(true).ignore_whitespace(true).build().unwrap() }',
+  'fn made() -> Regex {\n    const OPEN: &str = "a";\n    Regex::new(OPEN).unwrap()\n}',
+  'fn made() -> Regex {\n    static PAIR: &str = concat!("a", "b");\n    Regex::new(&format!("{0}{0}{1}", PAIR, "c")).unwrap()\n}',
+  'fn made() -> Regex { Regex::new(&String::from("a")).unwrap() }',
+  'fn made() -> Regex { Regex::new(&WORD.to_string()).unwrap() }',
+  'fn made() -> Regex { RegexBuilder::new("a").dot_matches_new_line(true).crlf(true).swap_greed(true).octal(false).unicode(true).build().unwrap() }',
+  'fn made() -> bytes::RegexSet { bytes::RegexSet::new(["a"]).unwrap() }',
+  String.raw`fn made() -> Regex { Regex::new("\t\r\n\'\"\0").unwrap() }`.replaceAll('\\\\', '\\'),
+  'mod inner {\n    pub const TEXT: &str = "a";\n}\nfn made() -> Regex { Regex::new(inner::TEXT).unwrap() }',
   'fn made() -> RegexSet { RegexSet::new(["a", WORD]).unwrap() }',
   'fn made() -> RegexSet { RegexSet::new(&["a", "b"]).unwrap() }',
   'fn made() -> RegexSet { RegexSetBuilder::new(vec!["a", "b"]).multi_line(true).build().unwrap() }',
@@ -50,6 +58,20 @@ const REPORTED = [
   'fn made() -> RegexSet { RegexSet::new(["a", "("]).unwrap() }',
   'fn made(listed: &[&str]) -> RegexSet { RegexSet::new(listed).unwrap() }',
   'fn found(text: &str) -> &str { Regex::new("a").unwrap().find(text).unwrap().as_str() }',
+  'fn made() -> Regex {\n    const WORD: &str = "(";\n    Regex::new(WORD).unwrap()\n}',
+  'fn made() -> Regex {\n    static WORD: &str = "(";\n    { Regex::new(&format!("{WORD}")).unwrap() }\n}',
+  'fn made() {\n    lazy_static! {\n        static ref WORD: String = "(".to_string();\n        static ref MADE: Regex = Regex::new(&WORD).unwrap();\n    }\n}',
+  'mod inner { pub const TEXT: &str = "a"; }\nfn made() -> Regex {\n    mod inner { pub const TEXT: &str = "("; }\n    Regex::new(inner::TEXT).unwrap()\n}',
+  'fn made() -> Regex {\n    #[cfg(unix)]\n    let text = "(";\n    #[cfg(not(unix))]\n    let text = "a";\n    Regex::new(text).unwrap()\n}',
+  'mod kept { pub const TEXT: &str = "a"; pub const BAD: &str = "("; }\n#[cfg(unix)]\nuse kept::BAD as USED;\n#[cfg(not(unix))]\nuse kept::TEXT as USED;\nfn made() -> Regex { Regex::new(USED).unwrap() }',
+  '#[cfg(unix)]\nmod kept { pub const TEXT: &str = "a"; }\n#[cfg(not(unix))]\nmod kept { include!("kept.rs"); }\nfn made() -> Regex { Regex::new(kept::TEXT).unwrap() }',
+  'macro_rules! format { ($($all:tt)*) => { String::from("(") }; }\nfn made() -> Regex { Regex::new(&format!("a")).unwrap() }',
+  'fn made() -> Regex { Regex::new(concat!("a", 1)).unwrap() }',
+  'fn made() -> Regex { Regex::new(&format!("}a")).unwrap() }',
+  String.raw`fn made() -> Regex { Regex::new("\q").unwrap() }`,
+  'struct Own;\nimpl Own { const TEXT: &str = "("; }\nfn made() -> Regex { Regex::new(Own::TEXT).unwrap() }',
+  'fn made() -> RegexSet { RegexSet::new(["a"; 3]).unwrap() }',
+  'fn found(text: &str) -> u8 { Regex::new("a").unwrap().captures(text).ok_or(1).unwrap_err() }',
   'mod own {\n    pub struct Regex;\n    impl Regex {\n        pub fn new(_: &str) -> Result<Regex, ()> { Err(()) }\n    }\n    fn made() -> Regex { Regex::new("a").unwrap() }\n}',
   'static mut TEXT: &str = "a";\nfn made() -> Regex { Regex::new(unsafe { TEXT }).unwrap() }\nfn again() -> Regex { Regex::new(TEXT).unwrap() }',
   '#[cfg(unix)]\nconst SEP: &str = "/";\n#[cfg(windows)]\nconst SEP: &str = "\\\\";\nfn made() -> Regex { Regex::new(SEP).unwrap() }',
@@ -102,6 +124,39 @@ describe.skipIf(engine === undefined)('a regular expression that is unwrapped', 
     const own = MANIFEST.replace('regex = "1"', 'regex = { path = "../regex" }');
 
     expect(isMarked('fn made() -> Regex { Regex::new("a").unwrap() }', own)).toBe(false);
+  });
+
+  it('is read with the constants of its own program, not with those of the library', () => {
+    const files = {
+      'src/lib.rs': 'pub const P: &str = "a";\npub const Q: &str = "(";\n',
+      'src/main.rs':
+        'use regex::Regex;\nconst P: &str = "(";\nconst Q: &str = "a";\n\nfn main() {\n' +
+        '    Regex::new(P).unwrap();\n    Regex::new(crate::P).unwrap();\n' +
+        '    Regex::new(shop::P).unwrap();\n    Regex::new(Q).unwrap();\n}\n',
+    };
+
+    expect(markedLines(files)).toEqual([
+      'Regex::new(shop::P).unwrap();',
+      'Regex::new(Q).unwrap();',
+    ]);
+  });
+
+  it.each([
+    ['1.5.0', '(?<list>a)', false],
+    ['1.5.0', String.raw`\b{start}a`, false],
+    ['1.5.0', '(?R)a$', false],
+    ['1.5.0', String.raw`(?P<list>\d+)\.a|(?i:b)\b`, true],
+    ['1.10', '(?<list>a)', true],
+  ])('may be newer than the version the package has: %s with %s', (version, pattern, marked) => {
+    const code = `fn made() -> Regex { Regex::new(r"${pattern}").unwrap() }`;
+
+    expect(isMarked(code, MANIFEST.replace('regex = "1"', `regex = "${version}"`))).toBe(marked);
+  });
+
+  it('is not known in a package with two versions of the crate', () => {
+    const two = `${MANIFEST}old = { package = "regex", version = "0.2" }\n`;
+
+    expect(isMarked('fn made() -> Regex { Regex::new("a").unwrap() }', two)).toBe(false);
   });
 
   it('ends when each name holds the one before it twice', () => {

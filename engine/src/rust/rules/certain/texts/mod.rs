@@ -1,6 +1,10 @@
 //! The text an expression holds when the source says all of it: literals, constants, `concat!`, and `format!` of those.
+pub mod constants;
+pub mod names;
+
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, arguments, callee, receiver};
+use names::{Constant, Named, is_optional, is_standard, named};
 use std::cell::Cell;
 
 /// How many expressions one text may be made of, so names that hold each other twice end.
@@ -9,8 +13,8 @@ const SAME_TEXT: &[&str] = &["as_str", "to_string", "to_owned", "clone", "as_ref
 
 pub enum Text {
     Known(String),
-    /// The path of a constant.
-    Constant(String),
+    /// A constant of a module, whose file may not be read yet.
+    Constant(Constant),
     Joined(Vec<Text>),
 }
 
@@ -102,29 +106,50 @@ impl<'v, 'f> Reader<'v, 'f> {
         match view.kind(node) {
             "string_literal" | "raw_string_literal" => unquoted(view.text(node)).map(Text::Known),
             "reference_expression" | "parenthesized_expression" => self.read(*view.children(node).last()?),
-            "macro_invocation" => self.expanded(node),
-            "call_expression" => {
-                let same = SAME_TEXT.contains(&callee(view, node)?) && arguments(view, node).is_empty();
-                self.read(receiver(view, node).filter(|_| same)?)
-            }
+            "macro_invocation" if is_standard(view, node) => self.expanded(node),
+            "call_expression" => match receiver(view, node) {
+                Some(on) => {
+                    let same = SAME_TEXT.contains(&callee(view, node)?) && arguments(view, node).is_empty();
+                    self.read(Some(on).filter(|_| same)?)
+                }
+                None => {
+                    let made = resolved(view, node)?;
+                    let same = made == "String::from" || made.ends_with("::string::String::from");
+                    self.read(*arguments(view, node).first().filter(|_| same)?)
+                }
+            },
             "identifier" => match view.bindings().resolve(node) {
                 Some(held) => self.held(held.holder, held.node),
-                None => resolved(view, node).map(Text::Constant),
+                None => self.named(node),
             },
-            "scoped_identifier" => resolved(view, node).map(Text::Constant),
+            "scoped_identifier" => self.named(node),
             _ => None,
         }
+    }
+
+    fn named(&self, node: u32) -> Option<Text> {
+        match named(self.view, node)? {
+            Named::Here(item) => self.constant(item),
+            Named::Elsewhere(constant) => Some(Text::Constant(constant)),
+        }
+    }
+
+    /// The text of a `const` or of a `static` that nothing can change.
+    pub fn constant(&self, item: u32) -> Option<Text> {
+        self.read(self.view.field(item, "value").filter(|_| self.is_fixed(item))?)
+    }
+
+    fn is_fixed(&self, holder: u32) -> bool {
+        let parts = self.view.children(holder);
+        parts.iter().all(|part| self.view.kind(*part) != "mutable_specifier")
     }
 
     /// The text of a `let` that binds one name for good.
     fn held(&self, holder: u32, name: u32) -> Option<Text> {
         let view = self.view;
         let whole = view.kind(holder) == "let_declaration" && view.field(holder, "pattern") == Some(name);
-        let fixed = view
-            .children(holder)
-            .iter()
-            .all(|part| view.kind(*part) != "mutable_specifier");
-        self.read(view.field(holder, "value").filter(|_| whole && fixed)?)
+        let sure = whole && self.is_fixed(holder) && !is_optional(view, holder);
+        self.read(view.field(holder, "value").filter(|_| sure)?)
     }
 
     fn expanded(&self, node: u32) -> Option<Text> {
@@ -172,6 +197,10 @@ impl<'v, 'f> Reader<'v, 'f> {
                 Piece::Plain(text) if written.starts_with('r') => Text::Known(text),
                 Piece::Plain(text) => Text::Known(unquoted(&format!("\"{text}\""))?),
                 Piece::Place(from, to) if from == to => self.read(*placed.next()?)?,
+                Piece::Place(from, to) if inside[from..to].parse::<usize>().is_ok() => {
+                    let at = inside[from..to].parse::<usize>().ok()?;
+                    self.read(*given.iter().filter(|node| !is_named(node)).nth(at)?)?
+                }
                 Piece::Place(from, to) => {
                     let name = &inside[from..to];
                     let named = given.iter().filter(is_named).find(|field| {
