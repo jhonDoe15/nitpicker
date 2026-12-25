@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
 import { importedCalleeName, moduleBindings } from '../analysis/subprocess-calls.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-import { chainOf, nameOf } from '../typed/node-views.mts';
+import { chainOf, nameOf, type SourceCode } from '../typed/node-views.mts';
 import { DEPTHS, memberName, staticKey, unwrapped, type Context } from './security-values.mts';
 
 export type ModuleBindings = {
@@ -133,6 +133,27 @@ function statementModules(statement: TSESTree.Node): (string | undefined)[] {
     importEqualsModule(statement),
     ...declarations.map(({ init }) => loadedModule(init ?? undefined)),
   ];
+}
+
+function isTypeOnly(sourceCode: SourceCode, statement: TSESTree.Node): boolean {
+  if (statement.type !== AST_NODE_TYPES.ImportDeclaration || statement.specifiers.length === 0) {
+    return false;
+  }
+  return statement.specifiers.every((specifier) => {
+    const inline = specifier.type === AST_NODE_TYPES.ImportSpecifier;
+    const references = sourceCode
+      .getDeclaredVariables(specifier)
+      .flatMap((each) => each.references);
+    const onlyTypes = references.every((reference) => reference.isTypeReference);
+    return (inline && specifier.importKind === 'type') || (references.length > 0 && onlyTypes);
+  });
+}
+
+export function loadedModules(sourceCode: SourceCode): string[] {
+  return sourceCode.ast.body
+    .filter((statement) => !isTypeOnly(sourceCode, statement))
+    .flatMap(statementModules)
+    .filter((module) => module !== undefined);
 }
 
 function collectedBindings(program: TSESTree.Program): Map<string, ImportedBinding> {

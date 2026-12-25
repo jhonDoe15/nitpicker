@@ -29,7 +29,7 @@ function secretRuleIds(filename: string, code: string) {
 
 describe('security facts', () => {
   it.each(['vue', 'svelte', 'preact', 'solid-js', '@angular/core', 'react'])(
-    'treats a %s project as browser code, so fetch needs no timeout',
+    'checks fetch only in the server code of a %s project',
     (name) => {
       const facts = securityFactsFor(projectWith(manifest({ [name]: '1.0.0' })), production);
 
@@ -38,7 +38,7 @@ describe('security facts', () => {
         securityRules({ react: false, security: facts }),
         'nitpicker/require-http-timeout',
       );
-      expect(fieldOf(listOf(timeoutRule)[1], 'fetch')).toBe(false);
+      expect(fieldOf(listOf(timeoutRule)[1], 'fetch')).toBe('server-code');
     },
   );
 
