@@ -69,3 +69,21 @@ export const jobs = (range: Range) => ({
   ...(range.from && { at: { gte: range.from } }),
   ...(range.to && { at: { lte: range.to } }),
 });
+=== exactly_one_is_demanded_with_single_negations
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (!a === !b) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}
+=== exactly_one_is_demanded_with_boolean_calls
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (Boolean(a) === Boolean(b)) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}
+=== exactly_one_is_demanded_by_comparing_with_undefined
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if ((a === undefined) === (b === undefined)) throw new Error('one');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) };
+}

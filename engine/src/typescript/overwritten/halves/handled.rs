@@ -2,6 +2,7 @@
 use super::terms::{Kind, Term};
 use crate::typescript::overwritten::inputs::{Inputs, Part, Path};
 use oxc_ast::AstKind;
+use oxc_ast::ast::UnaryOperator;
 use oxc_ast::ast::{Argument, BinaryOperator, Expression, LogicalOperator, ObjectExpression, Statement};
 use oxc_ast::ast::{TSSignature, TSType};
 use oxc_semantic::NodeId;
@@ -64,20 +65,39 @@ impl<'b> Guards<'_, '_, 'b> {
         })
     }
 
+    /// Which input a yes-or-no question such as `!!a`, `!a` or `a == null` is about, and whether yes means given.
+    fn presence(&self, side: &Expression<'b>) -> Option<(usize, bool)> {
+        let asked = match side.get_inner_expression() {
+            Expression::UnaryExpression(not) => not.operator == UnaryOperator::LogicalNot,
+            Expression::CallExpression(call) => self.inputs.nodes.text(call.callee.span()) == "Boolean",
+            Expression::BinaryExpression(comparison) => {
+                let missing = self.inputs.nodes.text(comparison.right.span());
+                comparison.operator.is_equality() && matches!(missing, "undefined" | "null")
+            }
+            _ => false,
+        };
+        let terms = self.terms(side, true);
+        let [term] = terms.as_slice() else { return None };
+        let (path, given) = match &term.kind {
+            Kind::Has(path) => (path, true),
+            Kind::Lacks(path) => (path, false),
+            Kind::Other { .. } => return None,
+        };
+        let input = self.both.iter().position(|input| *input == path)?;
+        asked.then_some((input, given))
+    }
+
     /// `if (!!a === !!b) throw` leaves only the cases where exactly one is given.
     fn compares_both(&self, test: &Expression<'b>, equal: bool) -> bool {
         let Expression::BinaryExpression(comparison) = test.get_inner_expression() else { return false };
-        let wanted = if equal {
-            matches!(comparison.operator, BinaryOperator::Equality | BinaryOperator::StrictEquality)
-        } else {
-            matches!(comparison.operator, BinaryOperator::Inequality | BinaryOperator::StrictInequality)
+        if !comparison.operator.is_equality() {
+            return false;
+        }
+        let written_equal = matches!(comparison.operator, BinaryOperator::Equality | BinaryOperator::StrictEquality);
+        let (Some(first), Some(second)) = (self.presence(&comparison.left), self.presence(&comparison.right)) else {
+            return false;
         };
-        let side = |side: &Expression<'b>| match self.terms(side, true).as_slice() {
-            [Term { kind: Kind::Has(path), .. }] => self.both.iter().position(|input| *input == path),
-            _ => None,
-        };
-        let sides = (side(&comparison.left), side(&comparison.right));
-        wanted && matches!(sides, (Some(first), Some(second)) if first != second)
+        first.0 != second.0 && (written_equal == (first.1 == second.1)) == equal
     }
 
     /// `invariant(!(a && b))` and `assert(..)` throw when both are given.

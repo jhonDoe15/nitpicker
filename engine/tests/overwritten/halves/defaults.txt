@@ -22,3 +22,28 @@ export const listed = (start?: string, end?: string) => ({
   ...(start && { orderBy: { start } }), //~ orderBy
   ...(end && { orderBy: { end } }),
 });
+=== two_equal_values_leave_early
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (a === b) return { at: a };
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== two_values_are_asserted_to_differ
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  assert(a !== b);
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== assertions_that_allow_both
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  assert(a || b);
+  assert(a, 'x');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== an_assertion_about_the_order_of_both
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  invariant(!a || !b || a <= b, 'order');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
