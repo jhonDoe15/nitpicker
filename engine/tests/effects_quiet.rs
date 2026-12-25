@@ -397,3 +397,21 @@ fn a_row_or_a_page_of_unknown_width_is_not_a_part() {
     let loud: Vec<&str> = loud.into_iter().chain(["pagesOfUnknownWidth"]).collect();
     check("IoCallInLoop", "PartShapes", &["rowsOfPartInALambda"], &loud);
 }
+
+/// A walk over counted pages is one query per page. A page of one row or of unknown width, a number that also picks
+/// an item, a count the loop moves and a walk repeated per item still count, and so does a worker with another exit.
+#[test]
+fn a_walk_over_counted_pages_and_a_stop_check_in_a_worker_are_not_per_item() {
+    let quiet = ["pagesUpToAKnownCount", "pagesOfAConstantSize", "pageHeldInALocal", "pageRaisedOnASizedRequest"];
+    let loud = ["onePerPage", "sizeNotShown", "numberAlsoPicksAnOwner", "numberAlsoPicksThroughALocal"];
+    let loud = loud.into_iter().chain(["anotherOwnerEachPass", "pagesOfEachOwner", "countMovedByTheLoop"]);
+    let loud: Vec<&str> = loud.collect();
+    check("IoCallInLoop", "CountedLoops.CountedPages", &quiet, &loud);
+    for worker in ["WorkerStops", "WorkerBreaks", "WorkerInterrupted"] {
+        check("IoCallInLoop", &format!("CountedLoops.{worker}"), &["run"], &[]);
+    }
+    for worker in ["WorkerWithAnotherExit", "WorkerExitingOnAResult"] {
+        check("IoCallInLoop", &format!("CountedLoops.{worker}"), &[], &["run"]);
+    }
+    check("IoCallInLoop", "CountedLoops.NotAWorker", &[], &["drain"]);
+}
