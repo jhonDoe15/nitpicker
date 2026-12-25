@@ -18,6 +18,7 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
+const REPEATED_BLOCK: &str = "repeated-block";
 const RULES: &[&str] = &[
     formats::RULE,
     lists::RULE,
@@ -27,6 +28,7 @@ const RULES: &[&str] = &[
     hooks::RULE,
     provided::RULE,
     settings::RULE,
+    REPEATED_BLOCK,
 ];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
