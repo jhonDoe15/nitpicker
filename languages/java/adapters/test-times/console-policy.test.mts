@@ -1,9 +1,9 @@
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
-import { configureJavaAnalyzer } from '../java-policy.mts';
 import { validateJavaConfig } from '../../catalog/java-config.mts';
-import { parseJavaRunnerArguments } from '../java-policy.mts';
+import { parseJavaRunnerArguments, JAVA_CONFIGURATION } from '../java-policy.mts';
+import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
 
 const ALLOW = [{ contains: 'deprecated driver', paths: ['src/test/**'], reason: 'vendor' }];
 
@@ -19,9 +19,13 @@ function context() {
 
 describe('the test console allow list in the Java policy', () => {
   it('hands the allow list to the runner and changes the hash', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), {
-      testConsole: { allow: ALLOW },
-    });
+    const configured = configureRunnerAnalyzer(
+      createJavaAnalyzer(),
+      {
+        testConsole: { allow: ALLOW },
+      },
+      JAVA_CONFIGURATION,
+    );
 
     const parsed = parseJavaRunnerArguments(configured.createInvocation(context()).args.slice(1));
 

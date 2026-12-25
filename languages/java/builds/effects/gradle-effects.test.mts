@@ -6,7 +6,6 @@ import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import {
   EFFECTS_ENGINE_REQUEST,
-  finishGradleEffects,
   startGradleEffects,
   submitGradleEffects,
 } from './gradle-effects.mts';
@@ -65,12 +64,12 @@ function engine(started: Started[], status = 0) {
   };
 }
 
-describe('finishGradleEffects', () => {
+describe('startGradleEffects joined at once', () => {
   it('runs the deferred modules in one engine run per JDK and cleans up the requests', () => {
     const { root, roots, environment } = setup();
     const started: Started[] = [];
 
-    finishGradleEffects(roots, { environment, run: engine(started) });
+    startGradleEffects(roots, { environment, run: engine(started) })();
 
     expect(started).toEqual([
       {
@@ -95,7 +94,7 @@ describe('finishGradleEffects', () => {
   it('reports every module of a failed engine run as not run, with the reason', () => {
     const { roots, environment } = setup();
 
-    finishGradleEffects(roots.slice(0, 2), { environment, run: engine([], 2) });
+    startGradleEffects(roots.slice(0, 2), { environment, run: engine([], 2) })();
 
     expect(
       roots
@@ -116,10 +115,10 @@ describe('finishGradleEffects', () => {
     const { roots } = setup();
     const started: Started[] = [];
 
-    finishGradleEffects(roots.slice(0, 1), {
+    startGradleEffects(roots.slice(0, 1), {
       environment: { NITPICKER_ENGINE: 'off' },
       run: engine(started),
-    });
+    })();
 
     expect(started).toEqual([]);
     expect(parseJson(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8'))).toEqual({
@@ -135,7 +134,7 @@ describe('finishGradleEffects', () => {
     const missing = path.join(roots[0] ?? '', 'effects-engine-input.txt');
     rmSync(missing);
 
-    finishGradleEffects(roots.slice(0, 2), { environment, run: engine(started) });
+    startGradleEffects(roots.slice(0, 2), { environment, run: engine(started) })();
 
     expect(started.map(({ modules }) => modules.length)).toEqual([1]);
     expect(

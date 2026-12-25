@@ -5,11 +5,14 @@ import { LEFT_OUT_CHECKS, REVIEW_CHECKS, SAFE_CHECKS } from '../checks/error-pro
 import {
   OWN_CHECKS,
   OWN_CHECKS_DIRECTORY,
-  ownCheck,
   ownChecksOf,
   ownRule,
   usesOwnChecks,
 } from './own-checks.mts';
+
+function safetyOf(name: string): string | undefined {
+  return OWN_CHECKS.find(({ check }) => check === name)?.safety;
+}
 
 const SOURCES = path.join(OWN_CHECKS_DIRECTORY, 'nitpicker', 'fix');
 const SERVICES = path.join(
@@ -55,10 +58,10 @@ describe('the own fix checks', () => {
 
   it('split into safe and review checks', () => {
     expect([...ownChecksOf('safe'), ...ownChecksOf('review')].toSorted()).toEqual(NAMES.toSorted());
-    expect(ownCheck('RetryInTest')?.safety).toBe('review');
-    expect(ownCheck('LiteralsFirstInComparisons')?.safety).toBe('review');
-    expect(ownCheck('SpringComposedMapping')?.safety).toBe('safe');
-    expect(ownCheck('MissingOverride')).toBeUndefined();
+    expect(safetyOf('RetryInTest')).toBe('review');
+    expect(safetyOf('LiteralsFirstInComparisons')).toBe('review');
+    expect(safetyOf('SpringComposedMapping')).toBe('safe');
+    expect(safetyOf('MissingOverride')).toBeUndefined();
   });
 
   it('are recognised among the checks of a patch run', () => {

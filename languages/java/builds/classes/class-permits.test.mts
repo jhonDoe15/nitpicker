@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { permittedSubclasses, runPermits } from './class-permits.mts';
+import { runPermits } from './class-permits.mts';
 
 type Extra = { readonly bytes: Buffer; readonly slots: number };
 type Constant = readonly [string, number, number, number];
@@ -95,13 +95,21 @@ function classFile(
   ]);
 }
 
+function permittedSubclasses(content: Buffer): string[] {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-permits-'));
+  roots.push(root);
+  writeFileSync(path.join(root, 'Type.class'), content);
+  runPermits({ classDirectories: [root], reportDir: root });
+  return readFileSync(path.join(root, 'permits.txt'), 'utf8').split('\n').filter(Boolean);
+}
+
 afterEach(() => {
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-describe('permittedSubclasses', () => {
+describe('the permitted subclasses of a class', () => {
   it('reads the PermittedSubclasses attribute past fields, long constants and other attributes', () => {
     expect(
       permittedSubclasses(classFile('demo/Shape', ['demo/a/Circle', 'demo/b/Square'])),

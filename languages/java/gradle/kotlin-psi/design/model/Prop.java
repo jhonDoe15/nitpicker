@@ -41,10 +41,6 @@ public final class Prop {
     this.field = field;
   }
 
-  public boolean constructorParameter() {
-    return psi instanceof KtParameter;
-  }
-
   public @Nullable KtExpression delegate() {
     return psi instanceof KtProperty property ? property.getDelegateExpression() : null;
   }

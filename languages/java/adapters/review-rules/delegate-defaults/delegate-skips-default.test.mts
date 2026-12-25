@@ -1,7 +1,8 @@
 import { DELEGATE_SKIPS_DEFAULT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
-import { readDelegateSkipsDefaultFindings } from './delegate-skips-default.mts';
+import { delegateSkipsDefaultIn } from './delegate-skips-default.mts';
+import { mainSourceTypes } from '../type-declarations/declarations.mts';
 
 const projectWith = useTempProjects('nitpicker-delegate-default-');
 
@@ -12,10 +13,12 @@ function scan(files: Readonly<Record<string, string>>) {
       text.startsWith('package') ? `${text}\n` : `package shop;\n${text}\n`,
     ]),
   );
-  return readDelegateSkipsDefaultFindings(projectWith(sources), {
-    projects: [PROJECT],
-    kotlin: false,
-  });
+  return delegateSkipsDefaultIn(
+    mainSourceTypes(projectWith(sources), {
+      projects: [PROJECT],
+      kotlin: false,
+    }),
+  );
 }
 
 const INPUT = `public interface Input {

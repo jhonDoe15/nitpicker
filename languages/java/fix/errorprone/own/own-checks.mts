@@ -47,10 +47,6 @@ export const OWN_CHECKS: readonly OwnCheck[] = Object.freeze([
 
 const BY_CHECK = new Map(OWN_CHECKS.map((entry) => [entry.check, entry]));
 
-export function ownCheck(check: string): OwnCheck | undefined {
-  return BY_CHECK.get(check);
-}
-
 export function ownChecksOf(safety: string): string[] {
   return OWN_CHECKS.filter((entry) => entry.safety === safety).map(({ check }) => check);
 }
