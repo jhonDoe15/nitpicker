@@ -1,3 +1,4 @@
+import { isTestsAsAWhole } from '../layout/source-root/root-paths.mts';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import type {
@@ -53,6 +54,7 @@ function sourceEvidence(source: string, sourceText: string): { dynamicImports: S
 
 function isPathExcludedTest(source: string, layout: AnalysisLayout): boolean {
   return (
+    isTestsAsAWhole(layout) ||
     isExcludedPath(source) ||
     layout.isExcluded(source) ||
     layout.isEndToEndTest(source) ||

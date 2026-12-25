@@ -551,6 +551,58 @@ It does not see a prop that is handed on through a component in between, state h
 an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
 `user.name.trim()`, and class components.
 
+## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
+
+`nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>` reads the TypeScript and
+JavaScript files and reports, at the key that is lost, two optional spreads of one object literal that set the same key.
+An optional spread is `...(c && {..})`, `...(c ? {..} : {})` and its mirror, or a constant with such a value. All of
+these hold:
+
+- The two values are halves of one condition: objects with one operator each, on different sides (lower `gt gte min`,
+  `from after start since`, upper `lt lte max to before end until`, `in`, and `not notIn ne nin`, also with `$` or as
+  `[Op.gte]`), or two lists under `AND`, `OR`, `$and`, `$or` or `$nor`.
+- Each condition asks for an input of its own, such as `from`, `from != null`, `typeof from === 'number'` or
+  `ids?.length`, and its value reads that input. A term that both conditions share is ignored.
+- Nothing shows that both cannot be given or that the case is handled.
+
+It stays silent when:
+
+- one condition asks for what the other rules out, or the two compare one input with values or ranges;
+- one input is computed from the other, or a condition of one reads the other;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns, throws, breaks or continues before;
+  `invariant` or `assert` demands the same; or a branch around the object rules one out;
+- a union type written in the file types one of the two inputs `never` in each of its members;
+- a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
+  the object;
+- the file is a test.
+
+For `orderBy`, `sort` and `order` the message advises one list and shows no code.
+
+It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
+statements.
+
+## Merged values that a spread replaces (`engine/src/typescript/overwritten/merges/`)
+
+`nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
+or a path such as `this.options`, also as `x ?? {}` or `x || {}`, and all of these hold:
+
+- The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
+  or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
+  `combine..`, `chain..`, `deepMerge..`, `deepmerge..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String`, `Number`, `BigInt`, `parseInt` or `parseFloat`; meant to win, as in `denied || x.disabled`; or a function
+  that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
+  `useMemo` gives back is read the same way.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
+  `Reflect.set` or `Reflect.deleteProperty`.
+- `k` is not set again after the spread.
+- No still later spread is of something the value falls back from, which would set `k` as it was meant to be.
+
+A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
+`concat()`), `Boolean`, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
+variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
+
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
@@ -574,6 +626,44 @@ It stays silent for:
 It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
+
+## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
+
+`nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript
+file at a time, without types. It reports the assignment that adds a chunk to text or bytes which live longer than the
+chunk (`+=`, `a + b`, a template, `Buffer.concat`, `concat`, a copy into a new array of both sizes), where all of it is
+then read again for every chunk and the message can be long:
+
+- its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
+- whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
+  `node:tls` socket or a file stream, or a `stdout` or `stderr` that a type in the file declares as a stream; a line
+  whose parsed value the code types as numbers and booleans only is short;
+- all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
+  where it is emptied afterwards.
+
+Names are resolved by symbol: a variable that holds a length, or a function of the file that returns or is handed
+one, says nothing about another of the same name. A member of another object than `this` is
+matched by the name of the object and its own, so `header.size` says nothing about `options.size`. A
+number read with `Number`, `parseInt` or unary plus is a length only where the code that reads it names
+`Content-Length` or runs only for it. A mask, a shift of 8 bits or more or `Math.min` with a small number leaves it
+short. For text, functions of the file that the handler calls are read too, two calls deep.
+
+It stays silent:
+
+- where the chunk is tested first: `includes`, `indexOf`, `lastIndexOf`, `endsWith`, a pattern's `test`, its last
+  element, or a count of bytes;
+- where the length is remembered: the search stands behind a test of it, or in a branch or `case` that stores it and
+  moves the state that chose the branch;
+- where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
+  conditional, an assertion, a count that runs down, keeping the last part, or a function of the file that checks the
+  text it is handed or answers whether it is too long;
+- where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
+  it sets or clears after reading, and a handler that reads one line and then empties the rest or closes the source.
+  A listener taken off only where something fails does not count;
+- where bytes are only collected: nothing cuts them, resets them or takes a part;
+- in test files.
+
+A stream handed on through another file is not followed.
 
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)
 

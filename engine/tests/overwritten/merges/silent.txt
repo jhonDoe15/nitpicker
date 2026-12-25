@@ -1,0 +1,175 @@
+=== the_options_come_first
+--- src/api.ts
+import { token } from './session';
+export const api = (path: string, options: RequestInit = {}) => fetch(path, {
+  ...options,
+  headers: { Authorization: token(), ...options.headers },
+});
+=== the_headers_are_taken_out_of_the_options
+--- src/api.ts
+import { token } from './session';
+export function api(path: string, init: RequestInit = {}) {
+  const { headers, ...rest } = init;
+  return fetch(path, { headers: { Authorization: token(), ...headers }, ...rest });
+}
+=== the_headers_are_taken_out_in_the_parameter
+--- src/api.ts
+export const api = (path: string, { headers, ...options }: RequestInit) =>
+  fetch(path, { headers: { Accept: '*/*', ...headers }, ...options });
+=== a_component_that_takes_its_class_name_out
+--- src/input.tsx
+import type { ComponentProps } from 'react';
+import { cn } from './cn';
+export const Input = ({ className, ...props }: ComponentProps<'input'>) => (
+  <input className={cn('rounded border', className)} {...props} />
+);
+=== the_merged_value_is_set_again_after_the_options
+--- src/api.ts
+export function api(path: string, options: RequestInit) {
+  const headers = { Accept: '*/*', ...options.headers };
+  return fetch(path, { headers, ...options, ...{ headers } });
+}
+=== the_headers_are_removed_from_the_options_before
+--- src/api.js
+export function api(path, options) {
+  const headers = { Accept: '*/*', ...options.headers };
+  delete options.headers;
+  return fetch(path, { headers, ...options });
+}
+=== the_options_are_replaced_after_the_merge
+--- src/api.js
+import { omit } from './omit.js';
+export function api(path, options) {
+  const headers = { Accept: '*/*', ...options.headers };
+  options = omit(options, 'headers');
+  return fetch(path, { headers, ...options });
+}
+=== the_merged_headers_are_written_into_the_options
+--- src/api.js
+export function api(path, options) {
+  const headers = { Accept: '*/*', ...options.headers };
+  options.headers = headers;
+  return fetch(path, { headers, ...options });
+}
+=== a_call_that_leaves_the_headers_out
+--- src/api.ts
+import { omit } from './omit';
+export const api = (path: string, options: RequestInit) => fetch(path, {
+  headers: { Accept: '*/*', ...options.headers },
+  ...omit(options, ['headers']),
+});
+=== a_default_that_the_caller_may_replace
+--- src/api.ts
+export const api = (path: string, options: RequestInit = {}) => fetch(path, {
+  method: 'GET',
+  headers: { Accept: 'application/json' },
+  ...options,
+});
+=== a_value_that_falls_back_to_a_default
+--- src/client.ts
+export const settings = (options: { times?: number; mode?: string; wait?: number; tags?: string[] }) => ({
+  times: options.times ?? 3,
+  mode: options.mode || 'fast',
+  wait: options.wait === undefined ? 100 : options.wait,
+  tags: options.tags ? options.tags : [],
+  ...options,
+});
+=== an_unchanged_value_is_only_written_twice
+--- src/row.ts
+export const copy = (row: { id: string; name: string }) => ({
+  id: row.id,
+  name: row.name as string,
+  ...row,
+});
+=== new_headers_only_when_the_caller_has_none
+--- src/api.ts
+export const api = (path: string, options: RequestInit) => fetch(path, {
+  headers: options.headers ? undefined : { Accept: '*/*' },
+  ...options,
+});
+=== a_default_that_depends_on_another_option
+--- src/api.ts
+export const api = (path: string, options: RequestInit) => fetch(path, {
+  headers: typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {},
+  ...options,
+});
+=== the_same_key_of_another_object
+--- src/api.ts
+export const api = (path: string, defaults: RequestInit, options: RequestInit) => fetch(path, {
+  headers: { Accept: '*/*', ...defaults.headers },
+  ...options,
+});
+=== the_same_key_deeper_in_the_options
+--- src/api.ts
+export const api = (path: string, options: RequestInit & { trace: { headers: Record<string, string> } }) =>
+  fetch(path, { headers: { Accept: '*/*', ...options.trace.headers }, ...options });
+=== a_part_of_the_options_that_does_not_hold_the_headers
+--- src/client.ts
+export const settings = (config: { headers: Record<string, string>; network: { timeout: number } }) => ({
+  headers: { Accept: '*/*', ...config.headers },
+  ...config.network,
+});
+=== an_inner_variable_of_the_same_name
+--- src/client.ts
+export function clients(options: RequestInit, others: { url: string }[]) {
+  const headers = { Accept: '*/*', ...options.headers };
+  return others.map((options) => ({ headers, ...options }));
+}
+=== the_spread_belongs_to_the_inner_object
+--- src/client.ts
+export const settings = (options: RequestInit) => ({
+  request: { headers: { Accept: '*/*', ...options.headers } },
+  cache: { ...options },
+});
+=== a_key_that_is_computed
+--- src/group.ts
+export const add = (groups: Record<string, string[]>, name: string, item: string) => ({
+  [name]: [...(groups[name] ?? []), item],
+  ...groups,
+});
+=== a_component_whose_props_come_first
+--- src/card.tsx
+import type { ComponentProps } from 'react';
+export const Card = (props: ComponentProps<'div'>) => (
+  <div {...props} className={`card ${props.className ?? ''}`} style={{ padding: 8, ...props.style }} />
+);
+=== a_test_may_write_it
+--- src/api.test.ts
+import { expect, it } from 'vitest';
+it('replaces the headers', () => {
+  const options = { headers: { a: '1' } };
+  expect({ headers: { b: '2', ...options.headers }, ...options }).toEqual(options);
+});
+=== a_default_after_two_other_sources
+--- src/client.ts
+export const settings = (options: { url?: string }, saved: { url?: string }) => ({
+  url: options.url ?? saved.url ?? 'http://localhost',
+  ...options,
+});
+=== a_copy_to_which_nothing_is_added
+--- src/client.ts
+export const settings = (options: { headers?: HeadersInit; tags?: string[]; meta?: object }) => ({
+  headers: new Headers(options.headers),
+  tags: [...(options.tags ?? [])],
+  meta: { ...options.meta },
+  ...options,
+});
+=== a_handler_that_only_calls_the_one_of_the_caller
+--- src/use-sign-in.ts
+import type { Options } from './types';
+export const signInOptions = (options?: Options) => ({
+  onSuccess: async (data: unknown) => {
+    await options?.onSuccess?.(data);
+  },
+  onError: (error: Error) => options?.onError?.(error),
+  ...options,
+});
+=== a_function_that_may_give_the_value_back_unchanged
+--- src/select.tsx
+import { useId } from './use-id';
+import { withDefault } from './defaults';
+import type { SelectProps } from './types';
+export function Select(props: SelectProps) {
+  const id = useId(props.id);
+  return <select id={id} size={withDefault(props.size, 4)} {...props} />;
+}

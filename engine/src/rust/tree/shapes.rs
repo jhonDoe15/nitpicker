@@ -28,7 +28,7 @@ const FIELD: &str = "macro_field";
 const SIGILS: &[&str] = &["?", "%"];
 
 /// A part of a shaped token tree.
-enum Shape {
+pub(super) enum Shape {
     /// A name that is not a read: a `tracing` field, an `#[instrument]` option, a skipped
     /// parameter.
     Name((usize, usize)),
@@ -40,22 +40,14 @@ enum Shape {
 
 /// What a token tree reads as: marks for the tree, its parts, and which part is a format string
 /// with the names of the named arguments after it.
-struct Plan {
-    marks: &'static str,
-    parts: Vec<Shape>,
-    format: Option<(usize, Vec<String>)>,
-}
-
-/// One run of `select!` tokens: a branch and the tokens after it.
-type Branch<'a, 't, 'u> = (Shape, &'a [Tok<'t, 'u>]);
-
-/// Whether two tokens open a `select!` guard: `, if`.
-fn opens_guard(pair: &[Tok]) -> bool {
-    pair[0].text == "," && pair[1].text == "if"
+pub(super) struct Plan {
+    pub marks: &'static str,
+    pub parts: Vec<Shape>,
+    pub format: Option<(usize, Vec<String>)>,
 }
 
 /// Whether a token tree opens with `biased;`.
-fn opens_biased(tokens: &[Tok]) -> bool {
+pub(super) fn opens_biased(tokens: &[Tok]) -> bool {
     tokens.len() > 1 && tokens[0].text == "biased" && tokens[1].text == ";"
 }
 
@@ -116,19 +108,6 @@ impl<'s> Builder<'s> {
         }
     }
 
-    /// The branches of `select!`, after an optional `biased;`.
-    fn select(&self, tokens: &[Tok]) -> Option<Plan> {
-        let biased = opens_biased(tokens);
-        let mut rest = if biased { &tokens[2..] } else { tokens };
-        let mut parts = Vec::new();
-        while !rest.is_empty() {
-            let (branch, after) = self.branch(rest)?;
-            parts.push(branch);
-            rest = after;
-        }
-        Some(Plan { marks: if biased { "biased" } else { "" }, parts, format: None })
-    }
-
     /// The futures of `join!` or `try_join!` after `biased;`; None without it, so the arguments
     /// read as any macro's.
     fn joined(&self, tokens: &[Tok]) -> Option<Plan> {
@@ -138,40 +117,6 @@ impl<'s> Builder<'s> {
         let runs = split(&tokens[2..], ",")?.into_iter();
         let parts = runs.map(|run| Some(Shape::Code(None, self.parse(run, false)?)));
         Some(Plan { marks: "biased", parts: parts.collect::<Option<_>>()?, format: None })
-    }
-
-    /// `pattern = future (, if condition)? => handler`, or `else => handler`, up to a `,` or, for
-    /// a block handler, to the end of the block.
-    fn branch<'a, 't, 'u>(&self, tokens: &'a [Tok<'t, 'u>]) -> Option<Branch<'a, 't, 'u>> {
-        let arrow = tokens.iter().position(|token| token.text == "=>")?;
-        let (head, after) = (&tokens[..arrow], &tokens[arrow + 1..]);
-        let block = after.first().is_some_and(|token| token.text.starts_with('{'));
-        let comma = after.iter().position(|token| token.text == ",").unwrap_or(after.len());
-        let (handler, rest) = after.split_at(if block { 1 } else { comma });
-        let rest = match rest.first() {
-            Some(token) if token.text == "," => &rest[1..],
-            _ => rest,
-        };
-        let mut parts = Vec::new();
-        let mut marks = String::new();
-        match head.iter().position(|token| token.text == "=") {
-            Some(equals) => {
-                let tail = &head[equals + 1..];
-                let guard = tail.windows(2).position(opens_guard);
-                let future = guard.map_or(tail, |at| &tail[..at]);
-                parts.push(Shape::Code(Some("pattern"), self.parse(&head[..equals], true)?));
-                parts.push(Shape::Code(Some("future"), self.parse(future, false)?));
-                if let Some(at) = guard {
-                    parts.push(Shape::Code(Some("condition"), self.parse(&tail[at + 2..], false)?));
-                }
-            }
-            None if head.len() == 1 => marks = head[0].text.to_string(),
-            None => return None,
-        }
-        parts.push(Shape::Code(Some("value"), self.parse(handler, false)?));
-        let (start, _) = span(head)?;
-        let (_, end) = span(handler)?;
-        Some((Shape::Group { kind: "select_branch", span: (start, end), marks, parts }, rest))
     }
 
     /// The arguments of a format or `log`/`tracing` macro, with the place of its format string.
