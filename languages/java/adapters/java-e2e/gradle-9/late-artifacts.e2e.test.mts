@@ -1,16 +1,17 @@
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
+import {
+  gradle,
+  projectCopy,
+  removeProjectCopies,
+  withGradle9Wrapper,
+} from '../test-support/views/gradle-9.mts';
 import { type Runs, ranOf } from '../test-support/views/runs.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
-const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
-const GRADLE_9 = '9.5.1';
-const fixture = path.join(import.meta.dirname, '../../fixtures/gradle-project');
 const LATE_ARTIFACT = `
 def notice = tasks.register('generateNotice') {
     def file = layout.buildDirectory.file('notice/NOTICE.txt')
@@ -33,26 +34,10 @@ afterEvaluate {
     artifacts { noticeElements(notice) }
 }
 `;
-const temporary: string[] = [];
-
 function projectOf(): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-late-artifacts-'));
-  temporary.push(root);
-  cpSync(fixture, root, { recursive: true });
+  const root = projectCopy('nitpicker-late-artifacts-');
   appendFileSync(path.join(root, 'build.gradle'), LATE_ARTIFACT);
   return root;
-}
-
-function withGradle9Wrapper(project: string): string {
-  const result = spawnSync(
-    gradle,
-    ['--quiet', '--no-configuration-cache', 'wrapper', '--gradle-version', GRADLE_9],
-    { cwd: project, encoding: 'utf8', timeout: 120_000 },
-  );
-  if (result.status !== 0) {
-    throw new Error(`gradle wrapper failed:\n${result.stdout}${result.stderr}`);
-  }
-  return project;
 }
 
 function comparable(findings: readonly JavaFinding[]): string[] {
@@ -62,11 +47,7 @@ function comparable(findings: readonly JavaFinding[]): string[] {
     .sort();
 }
 
-afterAll(() => {
-  for (const root of temporary.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+afterAll(removeProjectCopies);
 
 describe.skipIf(!enabled)(
   'Java preset on a build whose plugin adds artifacts in afterEvaluate',
