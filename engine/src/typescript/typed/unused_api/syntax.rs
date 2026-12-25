@@ -173,7 +173,7 @@ pub fn is_component_candidate(name: &str, file_name: &str, react: bool) -> bool 
     react && file_name.ends_with(".tsx") && (name == "default" || name.chars().next().is_some_and(|first| first.is_ascii_uppercase()))
 }
 
-pub fn literal_key_name(table: &NodeTable, name: u32) -> Option<String> {
+fn literal_key_name(table: &NodeTable, name: u32) -> Option<String> {
     match table.kind(name) {
         K::IDENTIFIER | K::STRING_LITERAL | K::NO_SUBSTITUTION_TEMPLATE_LITERAL | K::NUMERIC_LITERAL => Some(text(table, name)),
         K::COMPUTED_PROPERTY_NAME => {

@@ -894,9 +894,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   reports a top-level class that no main or test class of any module uses and that nothing in the build names.
   Classes that only use each other are reported together, each with the classes that use it, when every one of
   them passes the silent cases below. A dead class that another dead class uses, but not the other way round, is
-  reported once the other one is deleted. In a class that is used, a nested class, record, enum or interface that
-  nothing names, not even its own file, is reported by the same rules; private ones are left to Error Prone's
-  `UnusedNestedClass`. Groups and nested types are report-only. It is silent when:
+  reported once the other one is deleted. Groups are report-only. It is silent when:
   - a module was not analysed, or no module with a Java `main` method or `@SpringBootApplication` uses the
     module of the class, directly or through other modules;
   - the class is public and its module is published, two modules declare it, or its file has a `main` method;
@@ -915,9 +913,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
     package, a `beans.xml` that takes every class, or, with Spring Data, a name that starts with its supertype's
     or is a type's name plus `Impl`;
   - it has a supertype and the build loads classes by a computed name (`Class.forName(name)`, `loadClass`, class
-    names in JSON);
-  - for a nested type: its name ends in `Builder` or is `Fields` or `DefaultImpls`, which tools generate or fill,
-    a type inside it is used, or code goes through all nested types (`getDeclaredClasses`).
+    names in JSON).
 - `unused-method` (`engine/src/java/index/unused_methods/`, Java sources, report-only) asks the build index (see
   "The build index" in `engine/README.md`), so it runs in a Gradle or Maven run of the whole build. It reports a
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and

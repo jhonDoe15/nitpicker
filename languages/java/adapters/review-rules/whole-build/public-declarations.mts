@@ -28,9 +28,9 @@ export type ParsedSource = {
   readonly serialVersioned: boolean;
 };
 
-export type Block = 'top' | 'type' | 'interface' | 'body';
+type Block = 'top' | 'type' | 'interface' | 'body';
 
-export type Segment = { readonly segment: string; readonly index: number };
+type Segment = { readonly segment: string; readonly index: number };
 
 type Scan = {
   readonly text: string;
@@ -44,8 +44,8 @@ const BOUNDARY = /[{};]/gu;
 const ARGUMENTS = /@[\w$.]+\s*\([^()]*\)/gu;
 const SPACES = /\s+/gu;
 const ASSIGNED = /=.*/su;
-export const TYPE_HEADER = /(?<![\w$.])(class|@?interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
-export const PRIVATE = /(?<![\w$])private(?![\w$])/u;
+const TYPE_HEADER = /(?<![\w$.])(class|@?interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
+const PRIVATE = /(?<![\w$])private(?![\w$])/u;
 const PUBLIC = /(?<![\w$])public(?![\w$])/u;
 const EXPOSING = /(?<![\w$])(?:public|protected)(?![\w$])/u;
 const IMPORT = /^\s*import\s+(?:static\s+)?([\w$.]+)/gmu;
@@ -64,7 +64,7 @@ export function wordsIn(text: string): string[] {
   return text.match(WORD) ?? [];
 }
 
-export function segmentsOf(text: string): Segment[] {
+function segmentsOf(text: string): Segment[] {
   let start = 0;
   return [...text.matchAll(BOUNDARY)].map((match) => {
     const index = start;
@@ -73,7 +73,7 @@ export function segmentsOf(text: string): Segment[] {
   });
 }
 
-export function blockOf(header: RegExpExecArray | undefined): Block {
+function blockOf(header: RegExpExecArray | undefined): Block {
   if (header === undefined) {
     return 'body';
   }
@@ -87,7 +87,7 @@ function isSignature(text: string, enclosing: Block, isType: boolean): boolean {
   return enclosing === INTERFACE || isType || EXPOSING.test(text);
 }
 
-export function declaredType(
+function declaredType(
   text: string,
   { segment, index }: Segment,
   header: RegExpExecArray,

@@ -49,7 +49,7 @@ export const App = () => (
 const PASSING = {
   'src/passing/parts.tsx': `import type { ReactNode } from 'react';
 export function Literal(props: { a?: number; b?: number; c?: number; children?: ReactNode }) {
-  return <i>{props.a}{props.b}</i>;
+  return <i>{props.a}</i>;
 }
 export function Opaque(props: { a?: number; b?: number }) { return <i>{props.a}</i>; }
 export function Mixed(props: { a?: number; b?: number }) { return <i>{props.a}</i>; }

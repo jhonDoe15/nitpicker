@@ -5,7 +5,6 @@ export type MemberSite = {
   readonly name: string;
   readonly fileName: string;
   readonly line: number;
-  readonly unread: boolean;
 };
 
 export type TargetData = Pick<Target, 'name' | 'kind' | 'package'> & {
@@ -28,7 +27,6 @@ function memberSite([name, declaration]: readonly [string, TypeScript.Declaratio
     name,
     fileName: declaration.getSourceFile().fileName,
     line: declarationLine(declaration),
-    unread: false,
   };
 }
 

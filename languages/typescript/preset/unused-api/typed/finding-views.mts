@@ -9,15 +9,12 @@ import {
   UNUSED_OPTION_SCOPES as UNTYPED_SCOPES,
 } from '../../../../../shared/unused-api/unused-api-policy.mts';
 
-export const MESSAGES: {
-  readonly unusedProp: unknown;
-  readonly unreadProp: unknown;
-  readonly unusedOption: unknown;
-} = UNTYPED_MESSAGES;
+export const MESSAGES: { readonly unusedProp: unknown; readonly unusedOption: unknown } =
+  UNTYPED_MESSAGES;
 
 export const messageFields: (
   template: unknown,
-  values: Readonly<Record<string, string>>,
+  values: { readonly name: string; readonly scope: string; readonly exception: string },
 ) => { readonly message: string; readonly allowedForm?: string } = untypedMessageFields;
 
 export const exceptionText: (rule: string, path: string) => string = untypedExceptionText;

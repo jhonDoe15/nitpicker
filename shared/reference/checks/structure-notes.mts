@@ -2,9 +2,9 @@ import type { RuleNote } from '../typed/entry-types.mts';
 
 export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'unused-prop': [
-    'A prop the project declares that no caller passes (a spread of a non-literal passes all), or that callers pass and the component never reads.',
-    'An option or prop nobody sets is dead surface that every reader has to understand, and a prop nobody reads makes callers believe it does something.',
-    'Remove the prop, or pass it from a real caller and use it.',
+    'A prop the project declares that no caller passes (a spread of a non-literal passes all).',
+    'An option or prop nobody sets is dead surface that every reader has to understand.',
+    'Remove the prop, or pass it from a real caller.',
   ],
   'unused-option': [
     'A property of the options parameter of an exported function that no call sets; in Kotlin, a defaulted parameter of a private or internal function that no call names or fills.',

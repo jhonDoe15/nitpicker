@@ -19,13 +19,6 @@ from a real caller) and the `exceptions` entry that lifts it.
   declarations and `const` functions in `.tsx` files, also inside `memo` and `forwardRef`, and
   callers are found through imports, aliases, namespaces and barrels. A component that nothing
   renders is not judged.
-  The same rule reports the opposite (report-only): a prop that callers pass and that the component never
-  reads, neither in its signature nor in its body. It is silent when the component hands its props on whole
-  (`{...props}`, `{...rest}`, `fn(props)`, a computed key), also through variables; when other code
-  reads the prop from the element, by name (`child.props.tone`) anywhere or as a whole for the components placed
-  under that reader; when a literal value is given to a component inside a library component, which may read
-  it (`<Presence><Backdrop position="absolute" /></Presence>`); when the module has a variant for another
-  platform (`Button.ios.tsx`); in a published package; and for `children`, `key` and `ref`.
 - **Unused options** (`unused-option`). A property of the options parameter of an exported function
   that no call sets. The parameter is the one named `options`, `opts`, `config`, `settings`,
   `params`, `args`, typed `...Options`, `...Opts`, `...Config` or `...Settings`, or destructured in

@@ -46,7 +46,6 @@ export const BASE_MESSAGES = {
   crapCoverageUnknownPlain: `{name} has unknown coverage and no CRAP score: no test runs it. ${allowedForm('Add a test that calls it.')}`,
   changedBranchCoverage: 'Branch coverage is {percent}%; minimum is {minimum}%',
   unusedProp: `Prop {name} is never passed. ${allowedForm('Remove it, or pass it from a real caller ({scope}).')} ${EXCEPTION_HINT}`,
-  unreadProp: `No code in \`{component}\` reads the prop \`{prop}\`, but callers pass it. ${allowedForm('Remove it from the props type and from the callers, or use it.')} ${EXCEPTION_HINT}`,
   unusedOption: `${UNUSED_OPTION_TEXT} ${EXCEPTION_HINT}`,
   testOnlyExport: `Export {name} is only imported by tests. ${allowedForm('Remove `export`, or import it from production code.')} ${EXCEPTION_HINT}`,
   testOnlyReexport: `Export {name} is only imported by tests, and {reexporter} re-exports it, which is not a use. ${allowedForm('Remove the re-export and `export`, or import it from production code. If a host or tool loads {reexporter} instead of importing it, list it in "layout.entryPoints".')} ${EXCEPTION_HINT}`,
