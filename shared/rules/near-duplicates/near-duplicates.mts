@@ -9,6 +9,7 @@ import { groupFinding } from './report/group-finding.mts';
 import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { onlyFillsFields } from './bodies/field-stores.mts';
+import { areOverloadsThatPassOn } from './bodies/overloads.mts';
 import { onlyPassOnCall } from './bodies/plain-calls.mts';
 import { isOtherVersion } from './versions/version-folders.mts';
 import { versionModuleFindings } from './versions/version-modules.mts';
@@ -21,6 +22,13 @@ import type { Finding } from '../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../facts/typed/fact-types.mts';
 import type { NearFinding, NearMatch, NearPair, NearSide } from './near-types.mts';
 
+const NOT_SHARED = [
+  isKeptApart,
+  onlyPassOnCall,
+  onlyFillsFields,
+  areOverloadsThatPassOn,
+  isSeparateRustPair,
+];
 const WITH_CLONES = { exactCopies: 'reported' } as const;
 
 function sides(finding: NearFinding, units: ReadonlyMap<string, FactUnit>): NearPair {
@@ -56,11 +64,8 @@ function isCopy(match: NearMatch, { isExcepted, exactCopies }: MatchOptions): bo
     (exactCopies !== WITH_CLONES.exactCopies && isLeftToCloneAnalyzer(finding, pair)) ||
     isTypeSpecialized(finding, pair) ||
     isObjectContractBoilerplate(finding, pair) ||
-    isKeptApart(match) ||
-    onlyPassOnCall(match) ||
-    onlyFillsFields(match) ||
     pair.some(({ file }) => isExcepted(RULE_IDS.nearDuplicate, file)) ||
-    isSeparateRustPair(match)
+    NOT_SHARED.some((isLeftOut) => isLeftOut(match))
   );
 }
 

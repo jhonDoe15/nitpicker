@@ -177,6 +177,11 @@ object`. Instance methods are left to the duplicates check, as class methods are
   one plain call (`this.shop = requireNonNull(shop)`), or pass values on to `super` or `this`
   (`bodies/field-stores.mts`): final fields can only be set there. Two constructors of one class are
   reported, since one can call the other.
+  Two overloads of one method are left out when each parameter whose type differs is only an argument of
+  other calls (`bodies/overloads.mts`), as in `write(char[])` and `write(String)`: every call picks another
+  overload, so one body cannot serve both. They are reported when the method reads or compares that
+  parameter, when it has two or more branches or loops, when a value differs too, when one type is the box
+  of the other or takes any object, and when they are constructors.
   Two files with tests or benchmarks that sit among the main sources are not compared with each other
   (`languages/java/adapters/reuse/units/test-code.mts`): a file counts as one when it imports JMH, or when it
   imports a test library (JUnit, TestNG, Hamcrest, AssertJ, Mockito, Kotest) in a module named for tests or
