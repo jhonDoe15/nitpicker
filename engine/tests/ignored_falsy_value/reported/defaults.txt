@@ -1,0 +1,61 @@
+=== a default of true cannot be switched off
+--- src/projects.js
+const Project = require('./project.model');
+exports.create = async (req, res) => {
+  const { title, isPublic } = req.body;
+  res.json(await Project.create({ title, isPublic: «isPublic || true» }));
+};
+=== any flag with a default of true, whoever gives it
+--- src/client.js
+export function search({ query, includeActive }) {
+  const body = JSON.stringify({ query, includeActive: «includeActive || true» });
+  return fetch('/search', { method: 'POST', body });
+}
+=== a stock of zero becomes ten
+--- src/products.js
+const Product = require('./product.model');
+exports.create = async (req, res) => {
+  const product = await Product.create({
+    name: req.body.name || 'Unnamed',
+    stock: «req.body.stock || 10»,
+    discount: req.body.discount || 0,
+  });
+  res.status(201).json(product);
+};
+=== a number that is read from text
+--- src/filter.js
+exports.list = async (req, res) => {
+  const minPrice = «Number(req.query.minPrice) || 10»;
+  res.json(await req.db.find({ minPrice }));
+};
+=== a new record whose schema has another default
+--- src/post.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Post', new Schema({ title: String, commentsAllowed: { type: Boolean, default: true } }));
+--- src/posts.js
+const Post = require('./post.model');
+exports.create = async (req, res) => {
+  const post = new Post({ title: req.body.title });
+  if («req.body.commentsAllowed») post.commentsAllowed = req.body.commentsAllowed;
+  res.json(await post.save());
+};
+=== a chain ends in zero, but the old value comes first
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  product.stock = «req.body.stock || product.stock || 0»;
+  res.json(await product.save());
+};
+=== an else branch that is a default
+--- src/products.js
+const Product = require('./product.model');
+exports.create = async (req, res) => {
+  const product = new Product({ name: req.body.name });
+  if («req.body.stock») {
+    product.stock = req.body.stock;
+  } else {
+    product.stock = 10;
+  }
+  res.json(await product.save());
+};

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appendAll } from '../../../shared/lists/lists.mts';
@@ -25,6 +25,8 @@ export type MergedPullRequest = {
   readonly mergedAt: string;
   readonly mergeCommit: string;
   readonly head: string;
+  readonly title: string;
+  readonly branch: string;
 };
 
 export function gitHub(repository: string): GitHub {
@@ -124,30 +126,47 @@ export function mainMergeOpenTimes(github: GitHub): string[] {
   return times;
 }
 
+function pullRequestFrom(item: unknown): MergedPullRequest {
+  const title = textAt(item, 'title');
+  return {
+    number: numberAt(item, 'number'),
+    text: `${title}\n${textAt(item, 'body')}`,
+    mergedAt: textAt(item, 'merged_at'),
+    mergeCommit: textAt(item, 'merge_commit_sha'),
+    head: textAt(fieldOf(item, 'head'), 'sha'),
+    title,
+    branch: textAt(fieldOf(item, 'head'), 'ref'),
+  };
+}
+
 export function mergedIntoIntegration(github: GitHub, since = ''): MergedPullRequest[] {
   const route = repo(github, 'pulls?state=closed&base=integration&sort=updated&direction=desc');
   const recent = pages(github, route, (batch) =>
     batch.every((item) => textAt(item, 'updated_at') >= since),
   );
   return recent
-    .map((item) => ({
-      number: numberAt(item, 'number'),
-      text: `${textAt(item, 'title')}\n${textAt(item, 'body')}`,
-      mergedAt: textAt(item, 'merged_at'),
-      mergeCommit: textAt(item, 'merge_commit_sha'),
-      head: textAt(fieldOf(item, 'head'), 'sha'),
-    }))
+    .map(pullRequestFrom)
     .filter((pullRequest) => pullRequest.mergedAt !== '' && pullRequest.mergedAt >= since);
+}
+
+export function mergedPullRequest(github: GitHub, number: number): MergedPullRequest | undefined {
+  const issue = call(github, repo(github, `issues/${String(number)}`));
+  if (fieldOf(issue, 'pull_request') === undefined) {
+    return undefined;
+  }
+  const found = pullRequestFrom(call(github, repo(github, `pulls/${String(number)}`)));
+  return found.mergedAt === '' ? undefined : found;
+}
+
+export function update(github: GitHub, route: string, body: object): void {
+  const file = path.join(github.scratch, 'request.json');
+  writeFileSync(file, JSON.stringify(body));
+  call(github, route, ['-X', 'PATCH', '--input', file]);
 }
 
 export function commitMessages(github: GitHub, pullRequest: number): string[] {
   const commits = pages(github, repo(github, `pulls/${String(pullRequest)}/commits`));
   return commits.map((entry) => textAt(fieldOf(entry, 'commit'), 'message'));
-}
-
-export function mergeCommitOf(github: GitHub, pullRequest: number): string {
-  const found = call(github, repo(github, `pulls/${String(pullRequest)}`));
-  return textAt(found, 'merged_at') === '' ? '' : textAt(found, 'merge_commit_sha');
 }
 
 export function openIssues(github: GitHub, filter = ''): Map<number, unknown> {

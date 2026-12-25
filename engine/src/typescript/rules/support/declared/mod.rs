@@ -261,7 +261,15 @@ pub fn constant_value<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     definition.node.node("init").filter(|_| definition.kind == DefKind::Variable && constant && named)
 }
 
-impl<'s> Declared<'_, '_, '_, 's> {
+impl<'c, 'a, 's> Declared<'_, 'c, 'a, 's> {
+    /// The file that holds the declaration.
+    pub fn place(&self) -> Option<Module<'c, 'a, 's>> {
+        match self {
+            Declared::Here(place, _) | Declared::Default(place, _) => Some(*place),
+            _ => None,
+        }
+    }
+
     /// `valueAt`: the type a name is stated with or the value it is set to.
     fn value(&self) -> Option<Node<'s>> {
         match self {

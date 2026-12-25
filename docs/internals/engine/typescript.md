@@ -325,6 +325,43 @@ It stays silent for a literal whose only property is `current` or `value` (a hol
 computed step on the way, elements reached through a loop, writes while the module loads (also in a function called on the spot there), test helpers (`test-utils`, `test-helpers`, `*TestUtils`, `spec/`), start-up files (by the
 default names of `no-module-level-mutable-state`), stories, tests, mocks and test set-up.
 
+## Prices that become cents without rounding (`engine/src/typescript/unrounded_cents/`)
+
+`nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>` starts at each product with a factor
+of 100 and follows its value through variables, object fields, functions of the same file and the callbacks of `map`
+and `reduce`, until it is rounded or reaches a cut, `BigInt`, an amount field of a payment service, a name that says
+cents or an equality test. It needs no types. From each module that a file imports it reads which names are clients of a
+payment service, functions that round, the constant 100 and fields that a schema, decorator or Drizzle table declares as
+whole. It reads `Int` columns from `prisma/schema.prisma`.
+
+Names decide what the value is. A money word makes it a price. A general word such as `total` counts only beside an owner
+such as `order`, a target in cents or a payment. It stays silent for percentages, counts, values that are in cents
+already, prices of small units, and a function inside the product that it cannot read and that does not say price.
+
+It does not see a factor that depends on the currency, a helper in another file whose name says nothing about cents, or a
+client that a file hands on through another module. A whole-number field declared by a schema counts for every value of
+that name in the files that see the schema.
+
+## Given values that are ignored as missing (`engine/src/typescript/ignored_falsy/`)
+
+`nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>` finds a truthiness test or `||` on
+a value from a caller: a request body, a procedure or resolver argument, a server action or a parameter of a function
+that writes to the database. It reports where the value reaches a stored record, a search or a refusal and where `0`,
+`false` or empty text can be meant. It needs no types. It reads zod and Mongoose schemas, class-validator classes,
+TypeScript types and enums from the file and the modules it imports.
+
+A declared limit decides first, then the declared type, then the name. A price, discount, stock, quantity or position
+can be `0` by its name. Any other number needs a sign that `0` is a value: a limit that allows it, a default of `0`, an
+enum with a member `0`, a schema comment that says what `0` means, or code in the file that compares the same name with
+`0`, falls back to it or passes it to a call. A local counter or object of the file is no such sign. The declared type
+`number` alone is no sign. Numbers and flags from an address, a form or a multipart body arrive as text and are left
+alone. Ids, pages, limits, durations and a number called a type are never meant as `0` unless a limit allows it. Text
+counts only in a change to a stored record.
+
+It does not see a middleware for forms that the file does not import or name, a value handed through another module
+before it is written, or a field whose meaning neither a declaration nor its name shows. A finding of
+`strict-boolean-expressions` or `no-falsy-default` at the same place is kept.
+
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 
 `nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of
@@ -397,6 +434,26 @@ A project's own pipe that calls class-validator counts as `forbidUnknownValues`.
 files are not read; `example` folders and JavaScript files count only for what they say about pipes. It does not see
 `@GrpcMethod` handlers, generic base controllers, type aliases, `export type` in an index file, `Record`, `Map` and
 `Set` fields, fields that hold a union, and classes of installed packages.
+
+## Table of equal forms (`engine/src/equal_forms/`)
+
+`engine/src/equal_forms/<language>.json` lists pairs of forms that give the same answer, the second one cheaper;
+`engine/src/equal_forms/mod.rs` reads and checks the table for any language. A pair is data: `id`; `rule`, the rule
+that reports it; `forms`, one or more `{ "slow", "fast" }` written as patterns of the language with `$NAME` holes,
+as in custom rules; `where`, for every hole of the slower form the conditions that must hold (`[]` for none);
+`place`, `repeated` to report only in a loop body or a callback that runs per element (default `anywhere`); `cost`,
+for both forms the `lists` built and the `reads` (`one`, `until-answer` or `all`), where the second form must be no
+worse in both and better in one; and `message`, which may use the holes. The language's rules bring the enum of
+condition names they can check (`Condition` in `engine/src/typescript/rules/equal_forms/conditions/` for
+TypeScript), so an unknown name, a hole without conditions or a form that is not cheaper is an error when the table
+is read. A condition answers no when the file and the compiler do not show the answer. The methods the faster form
+calls on a hole or a global must exist in the project's library, which is read from the form itself. A new pair
+whose conditions exist needs a row and its test cases, and no new code. `equal-forms.test.mts` runs both forms of
+every row on 4,000 generated inputs (order, duplicates, `NaN`, `-0`, holes, missing lists, recorded effects,
+throwing callbacks), then drops each condition in turn and expects a difference; the conditions that are about cost
+or types only (`not-short`, `reads-once`, `no-narrowing`) are listed there. The two TypeScript rules on the table
+have no second implementation in the ESLint plugin: their plugin rules replay the engine's findings and report
+nothing without it.
 
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
 
