@@ -21,8 +21,14 @@ fn rules_that_are_off_and_ignored_files_report_nothing() {
         "src/index.ts unresolved ./nope:2:8:23",
     ];
     assert_eq!(reported("all", none()), all);
-    assert_eq!(reported("off", json!({ "rules": { "binaries": "off", "unlisted": "off" } })), [all[1], all[3]]);
-    assert_eq!(reported("off-rest", json!({ "rules": { "unresolved": "off" } })), all[..3]);
+    assert_eq!(
+        reported("off", json!({ "rules": { "binaries": "off", "unlisted": "off" } })),
+        [all[1], all[3]]
+    );
+    assert_eq!(
+        reported("off-rest", json!({ "rules": { "unresolved": "off" } })),
+        all[..3]
+    );
     assert_eq!(reported("ignore", json!({ "ignore": ["src/**"] })), all[..2]);
 }
 
@@ -37,7 +43,10 @@ fn a_config_this_port_does_not_read_goes_back() {
 #[test]
 fn a_manifest_knip_reads_otherwise_goes_back() {
     let of = |name: &str, text: &str| hand_back(name, &none(), &[("package.json", text), INDEX]);
-    assert_eq!(of("list", &workspace(r#","dependencies":["a"]"#)), "dependencies of the manifest is not an object");
+    assert_eq!(
+        of("list", &workspace(r#","dependencies":["a"]"#)),
+        "dependencies of the manifest is not an object"
+    );
     assert_eq!(of("broken", "{"), "package.json unreadable");
     assert_eq!(of("name", r#"{"name":1}"#), "a name of the manifest that is not text");
     let files = [("package.json", "{}"), INDEX, ("pnpm-workspace.yaml", "packages: []\n")];
@@ -48,16 +57,34 @@ fn a_manifest_knip_reads_otherwise_goes_back() {
 #[test]
 fn packages_a_plugin_config_names_are_used() {
     let list = r#","devDependencies":{"prettier":"3","used":"1","left":"1"},"prettier":{"plugins":["used","ghost"]}"#;
-    let wanted =
-        ["package.json devDependencies left", "package.json devDependencies prettier", "package.json unlisted ghost"];
-    assert_eq!(issues("plugin", &none(), &[("package.json", &*workspace(list)), ("src/index.ts", "")]), wanted);
+    let wanted = [
+        "package.json devDependencies left",
+        "package.json devDependencies prettier",
+        "package.json unlisted ghost",
+    ];
+    assert_eq!(
+        issues(
+            "plugin",
+            &none(),
+            &[("package.json", &*workspace(list)), ("src/index.ts", "")]
+        ),
+        wanted
+    );
 }
 
 #[test]
 fn a_file_a_plugin_config_names_is_unresolved_when_it_is_missing() {
     let text = workspace(r#","devDependencies":{"stylelint":"16","shared":"1"}"#);
     let stylelint = r#"{"extends":["shared"],"plugins":["./local.js","./nope.js"]}"#;
-    let files = [("package.json", &*text), ("src/index.ts", ""), (".stylelintrc.json", stylelint), ("local.js", "")];
-    let wanted = [".stylelintrc.json unresolved ./nope.js", "package.json devDependencies stylelint"];
+    let files = [
+        ("package.json", &*text),
+        ("src/index.ts", ""),
+        (".stylelintrc.json", stylelint),
+        ("local.js", ""),
+    ];
+    let wanted = [
+        ".stylelintrc.json unresolved ./nope.js",
+        "package.json devDependencies stylelint",
+    ];
     assert_eq!(issues("plugin-file", &none(), &files), wanted);
 }

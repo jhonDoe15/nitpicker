@@ -11,7 +11,13 @@ use super::super::idioms::Compiled;
 use super::found::Findings;
 use tree_sitter::Node;
 
-pub const PATTERNS: &[&[&str]] = &[randoms::PATTERNS, invocations::PATTERNS, checks::PATTERNS, reads::PATTERNS, &[reflection::PATTERN]];
+pub const PATTERNS: &[&[&str]] = &[
+    randoms::PATTERNS,
+    invocations::PATTERNS,
+    checks::PATTERNS,
+    reads::PATTERNS,
+    &[reflection::PATTERN],
+];
 
 pub fn wanted(context: &Context) -> bool {
     PATTERNS.iter().any(|patterns| context.wants(patterns))

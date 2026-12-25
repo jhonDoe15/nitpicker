@@ -41,7 +41,13 @@ struct Rule<'a> {
 
 pub fn run(program: &Program, kinds: &Summaries, held: &Scopes<'_>, report: &mut Report) {
     let repositories = Repositories::new(program);
-    let rule = Rule { program, kinds, repositories, direct: OnceCell::new(), executors: OnceCell::new() };
+    let rule = Rule {
+        program,
+        kinds,
+        repositories,
+        direct: OnceCell::new(),
+        executors: OnceCell::new(),
+    };
     let mut seen = HashSet::new();
     for scope in held.transactions().into_iter().filter(Scopes::writes) {
         let sites = held.sites(&scope);
@@ -56,7 +62,8 @@ pub fn run(program: &Program, kinds: &Summaries, held: &Scopes<'_>, report: &mut
 /// Whether the method asks if a transaction is active, to start the work now or after the commit.
 fn decides(flow: &MethodFlow) -> bool {
     let asks = |at: usize| {
-        flow.call(at).is_some_and(|call| &*call.owner == SYNCHRONIZATIONS && ASKS.contains(&&*call.name))
+        flow.call(at)
+            .is_some_and(|call| &*call.owner == SYNCHRONIZATIONS && ASKS.contains(&&*call.name))
     };
     (0..flow.len()).any(asks)
 }
@@ -68,17 +75,25 @@ impl Rule<'_> {
             return;
         }
         let turns = self.program.loops(flow);
-        let (after, now) = (reach::after(flow, save.index, false), reach::after(flow, save.index, true));
+        let (after, now) = (
+            reach::after(flow, save.index, false),
+            reach::after(flow, save.index, true),
+        );
         let round = |at: usize| turns.iter().any(|turn| turn.contains(save.index) && turn.contains(at));
         let after = |at: usize| if round(at) { now[at] } else { after[at] };
         let later = |site: &&Call| site.flow.id == flow.id && after(site.index) && flow.call(site.index).is_some();
         let direct = || self.direct.get_or_init(|| Direct::new(self.program));
-        let started = sites.iter().filter(later).map(|site| (site, direct().of(self.program, site)));
+        let started = sites
+            .iter()
+            .filter(later)
+            .map(|site| (site, direct().of(self.program, site)));
         let started: Vec<_> = started.filter(|(_, starts)| !starts.is_empty()).collect();
         if started.is_empty() {
             return;
         }
-        let Some(row) = rows::added(self.program, &self.repositories, save) else { return };
+        let Some(row) = rows::added(self.program, &self.repositories, save) else {
+            return;
+        };
         let entity = scopes::simple(&row.entity);
         let maybe = row.maybe;
         let tracer = Tracer::of(self.program, row);
@@ -88,7 +103,9 @@ impl Rule<'_> {
                 continue;
             }
             let known = starts.iter().filter(|start| !executors.deferred(site, start));
-            let Some(lookup) = known.filter_map(|start| self.lookup(&tracer, site, start)).next() else { continue };
+            let Some(lookup) = known.filter_map(|start| self.lookup(&tracer, site, start)).next() else {
+                continue;
+            };
             let label = |call: &Call| summaries::label(&call.target.owner, &call.target.name, &call.target.desc);
             let path: Vec<String> = std::iter::once(label(site)).chain(lookup).collect();
             let detail = format!("{}|{scope}|{}", flow.name, path.join(">"));
@@ -105,7 +122,10 @@ impl Rule<'_> {
     fn lookup(&self, tracer: &Tracer<'_>, site: &Call, start: &Start) -> Option<Path> {
         let home = Bound::plain(&site.flow);
         let search = Search::new(tracer, &self.repositories, self.kinds);
-        let found = self.task(tracer, &home, site, start).iter().find_map(|task| search.find(task));
+        let found = self
+            .task(tracer, &home, site, start)
+            .iter()
+            .find_map(|task| search.find(task));
         found
     }
 
@@ -114,7 +134,9 @@ impl Rule<'_> {
         let flow = &site.flow;
         let named = |body: &Rc<MethodFlow>| program::key(body.owner_name(), &body.def().name, &body.def().desc);
         if start.via == "async" || start.via == "listener" {
-            let Some(body) = self.program.flow_by_key(&start.task) else { return Vec::new() };
+            let Some(body) = self.program.flow_by_key(&start.task) else {
+                return Vec::new();
+            };
             let count = descriptor::argument_count(&body.def().desc);
             let given = |position| {
                 let value = tracer.value(home, flow.argument(site.index, position), 1)?;
@@ -124,12 +146,21 @@ impl Rule<'_> {
             return vec![Bound { flow: body, slots }];
         }
         let made = self.program.lambdas(flow);
-        let runs = made.iter().find(|made| made.bodies.iter().any(|body| named(body) == start.task));
+        let runs = made
+            .iter()
+            .find(|made| made.bodies.iter().any(|body| named(body) == start.task));
         if let Some(made) = runs {
             return lookups::captured(tracer, home, made);
         }
         let object = tracer.value(home, flow.argument(site.index, 0), 1);
         let body = self.program.flow_by_key(&start.task);
-        object.zip(body).map(|(object, flow)| Bound { flow, slots: vec![(0, object)] }).into_iter().collect()
+        object
+            .zip(body)
+            .map(|(object, flow)| Bound {
+                flow,
+                slots: vec![(0, object)],
+            })
+            .into_iter()
+            .collect()
     }
 }

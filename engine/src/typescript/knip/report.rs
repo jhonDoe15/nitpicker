@@ -13,7 +13,11 @@ mod tests;
 /// The knip config keys, plugins apart, that the parts of the report read or that change no issue.
 const GLOBS: [&str; 4] = ["entry", "project", "ignore", "ignoreFiles"];
 const LISTS: [&str; 3] = ["ignoreDependencies", "ignoreBinaries", "ignoreUnresolved"];
-const FLAGS: [&str; 3] = ["includeEntryExports", "treatConfigHintsAsErrors", "treatTagHintsAsErrors"];
+const FLAGS: [&str; 3] = [
+    "includeEntryExports",
+    "treatConfigHintsAsErrors",
+    "treatTagHintsAsErrors",
+];
 
 /// The issue types that make knip read exports at all (`isReportExports`), but for those that are off by default.
 const EXPORT_RULES: [&str; 5] = ["exports", "types", "enumMembers", "namespaceMembers", "duplicates"];
@@ -30,9 +34,11 @@ pub fn run(args: &[String]) {
             "--dir" => dir = Some(arguments.value("--dir")),
             "--config" => {
                 let file = arguments.value("--config");
-                configs.push(serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
-                    crate::cli::fail(&format!("typescript-knip-report: {file} is not JSON: {problem}"))
-                }));
+                configs.push(
+                    serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
+                        crate::cli::fail(&format!("typescript-knip-report: {file} is not JSON: {problem}"))
+                    }),
+                );
             }
             other => arguments.unknown(other),
         }
@@ -67,10 +73,15 @@ fn report(dir: &Path, config: &Value) -> Result<Value, Hand> {
         rows.entry(file).or_default().insert("files".to_string(), name);
     }
     let exports = unused_exports::issues_in(&analysed, config)?;
-    for row in exports.into_iter().chain(dependencies::issues_in(dir, &analysed, config)?) {
+    for row in exports
+        .into_iter()
+        .chain(dependencies::issues_in(dir, &analysed, config)?)
+    {
         let Value::Object(row) = row else { continue };
         let file = row.get("file").and_then(Value::as_str).unwrap_or_default().to_string();
-        let lists = row.into_iter().filter(|(_, list)| list.as_array().is_some_and(|items| !items.is_empty()));
+        let lists = row
+            .into_iter()
+            .filter(|(_, list)| list.as_array().is_some_and(|items| !items.is_empty()));
         rows.entry(file).or_default().extend(lists);
     }
     let issues: Vec<Value> = rows
@@ -85,7 +96,9 @@ fn report(dir: &Path, config: &Value) -> Result<Value, Hand> {
 
 /// Whether every setting of the config is one that this port reads, in the shape that knip's schema takes.
 fn readable(config: &Value) -> Result<(), Hand> {
-    let Some(settings) = config.as_object() else { return hand("a config that is no object") };
+    let Some(settings) = config.as_object() else {
+        return hand("a config that is no object");
+    };
     for (key, value) in settings {
         let is_known = match key.as_str() {
             "$schema" => value.is_string(),
@@ -119,7 +132,11 @@ fn is_texts(value: &Value) -> bool {
 fn is_plugin(value: &Value) -> bool {
     let is_setting =
         |(key, value): (&String, &Value)| ["config", "entry", "project"].contains(&key.as_str()) && is_texts(value);
-    value.is_boolean() || is_texts(value) || value.as_object().is_some_and(|settings| settings.iter().all(is_setting))
+    value.is_boolean()
+        || is_texts(value)
+        || value
+            .as_object()
+            .is_some_and(|settings| settings.iter().all(is_setting))
 }
 
 /// What knip reports besides the three parts: the catalogs of a package manager, the owners of each file, and the
@@ -132,7 +149,10 @@ fn other_issues(dir: &Path) -> Result<(), Hand> {
     if has_catalogs || text.contains("\"catalog:") || read(".yarnrc.yml").contains("catalog") {
         return hand("catalogs");
     }
-    if manifest["bin"].as_object().is_some_and(|bin| !bin.values().all(Value::is_string)) {
+    if manifest["bin"]
+        .as_object()
+        .is_some_and(|bin| !bin.values().all(Value::is_string))
+    {
         return hand("bin of the manifest names no file");
     }
     if manifest.get("knip").is_some() {

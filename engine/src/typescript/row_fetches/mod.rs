@@ -23,7 +23,9 @@ fn considered(relative: &str) -> bool {
 pub fn declared_names(parsed: &ParsedFile) -> Vec<String> {
     let semantic = parsed.semantic();
     let scoping = semantic.scoping();
-    let own = scoping.iter_bindings_in(scoping.root_scope_id()).filter(|id| !scoping.symbol_flags(*id).is_import());
+    let own = scoping
+        .iter_bindings_in(scoping.root_scope_id())
+        .filter(|id| !scoping.symbol_flags(*id).is_import());
     let mut names: Vec<String> = own.map(|id| scoping.symbol_name(id).to_string()).collect();
     names.sort();
     names
@@ -48,23 +50,35 @@ fn sites(parsed: &ParsedFile) -> Option<BTreeMap<u32, String>> {
     }
     let mut walk = Walk::of(module.path);
     for name in declared_names(parsed) {
-        resolve(module, &name, &mut |found, callable| component(&mut walk, module, found, &name, callable));
+        resolve(module, &name, &mut |found, callable| {
+            component(&mut walk, module, found, &name, callable)
+        });
     }
-    default_function(module, &mut |found, callable| component(&mut walk, module, found, "default", callable));
+    default_function(module, &mut |found, callable| {
+        component(&mut walk, module, found, "default", callable)
+    });
     if walk.exhausted {
         return None;
     }
     if walk.batched {
         return Some(BTreeMap::new());
     }
-    let mut found: Vec<(u32, String)> = walk.sites.into_iter().map(|site| (site.hit.at, message(&site))).collect();
+    let mut found: Vec<(u32, String)> = walk
+        .sites
+        .into_iter()
+        .map(|site| (site.hit.at, message(&site)))
+        .collect();
     found.sort();
     found.dedup_by_key(|(at, _)| *at);
     Some(found.into_iter().collect())
 }
 
 fn message(Site { list, hit }: &Site) -> String {
-    let through = if hit.component == hit.row { String::new() } else { format!(" in `{}`", hit.component) };
+    let through = if hit.component == hit.row {
+        String::new()
+    } else {
+        format!(" in `{}`", hit.component)
+    };
     format!(
         "`{}` is rendered for each entry of `{list}`, and `{}`{through} fetches with `{}`, so the list sends a request \
          for each entry. Fetch them in one request above the list and pass the results down.",
@@ -74,5 +88,13 @@ fn message(Site { list, hit }: &Site) -> String {
 
 pub fn run(args: &[String]) {
     let concerned = |text: &str| text.contains(".map(") || text.contains(".flatMap(");
-    each_file(COMMAND, args, Check { considered, concerned, found: sites });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: sites,
+        },
+    );
 }

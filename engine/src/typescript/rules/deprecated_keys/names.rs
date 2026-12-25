@@ -7,8 +7,11 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 /// The rest of the comment, further comments, and what stands before the `:`, `(` or `=` of the declaration.
-static DECLARED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@deprecated(?s-u:.*?)\*/((?-u:\s|/\*(?s:.*?)\*/|//[^\n]*\n)*)([^:(={};,<]{1,200})").expect("pattern"));
-static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#""([^"\n]+)"|'([^'\n]+)'|([\p{ID_Continue}$]+)"#).expect("pattern"));
+static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"@deprecated(?s-u:.*?)\*/((?-u:\s|/\*(?s:.*?)\*/|//[^\n]*\n)*)([^:(={};,<]{1,200})").expect("pattern")
+});
+static WORD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#""([^"\n]+)"|'([^'\n]+)'|([\p{ID_Continue}$]+)"#).expect("pattern"));
 
 #[derive(Default)]
 pub struct Names {
@@ -18,13 +21,21 @@ pub struct Names {
 
 fn is_library(path: &str) -> bool {
     let mut parts = path.rsplit('/');
-    let is_named = parts.next().is_some_and(|name| name.starts_with("lib.") && name.ends_with(".d.ts"));
+    let is_named = parts
+        .next()
+        .is_some_and(|name| name.starts_with("lib.") && name.ends_with(".d.ts"));
     is_named && parts.next().is_some_and(|folder| folder == "lib" || folder == "libs")
 }
 
 fn names_in(text: &[u8]) -> impl Iterator<Item = String> + '_ {
-    let declared = DECLARED.captures_iter(text).filter_map(|found| found.get(2)).map(|place| place.as_bytes());
-    declared.flat_map(|before| WORD.captures_iter(before)).filter_map(|word| word.iter().skip(1).flatten().next()).map(|word| String::from_utf8_lossy(word.as_bytes()).into_owned())
+    let declared = DECLARED
+        .captures_iter(text)
+        .filter_map(|found| found.get(2))
+        .map(|place| place.as_bytes());
+    declared
+        .flat_map(|before| WORD.captures_iter(before))
+        .filter_map(|word| word.iter().skip(1).flatten().next())
+        .map(|word| String::from_utf8_lossy(word.as_bytes()).into_owned())
 }
 
 impl Names {
@@ -57,7 +68,10 @@ mod tests {
 
     #[test]
     fn takes_quoted_and_numeric_names_whole() {
-        let names: Vec<String> = names_in(b"/** @deprecated */ 'aria-label': 1;\n/** @deprecated */ [\"a b\"]: 1;\n/** @deprecated */ 0: 1;").collect();
+        let names: Vec<String> = names_in(
+            b"/** @deprecated */ 'aria-label': 1;\n/** @deprecated */ [\"a b\"]: 1;\n/** @deprecated */ 0: 1;",
+        )
+        .collect();
         assert_eq!(names, ["aria-label", "a b", "0"]);
     }
 

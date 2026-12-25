@@ -76,7 +76,10 @@ impl Maps {
         ] {
             merge_names(into, from);
         }
-        for (into, from) in [(&mut self.import_as, &other.import_as), (&mut self.re_export_as, &other.re_export_as)] {
+        for (into, from) in [
+            (&mut self.import_as, &other.import_as),
+            (&mut self.re_export_as, &other.re_export_as),
+        ] {
             for (name, aliases) in from {
                 merge_names(into.entry(name.clone()).or_default(), aliases);
             }
@@ -192,8 +195,15 @@ impl Lines {
     fn spot(&self, text: &str, name: &str, byte: u32) -> Spot {
         let byte = byte as usize;
         let line = self.starts.partition_point(|start| *start <= byte).max(1) - 1;
-        let column = text.get(self.starts[line]..byte).map_or(0, |part| part.encode_utf16().count());
-        Spot { name: name.to_string(), pos: self.units[line] + column, line: line + 1, col: column + 1 }
+        let column = text
+            .get(self.starts[line]..byte)
+            .map_or(0, |part| part.encode_utf16().count());
+        Spot {
+            name: name.to_string(),
+            pos: self.units[line] + column,
+            line: line + 1,
+            col: column + 1,
+        }
     }
 }
 
@@ -220,7 +230,9 @@ impl Tags {
                 if bytes.get(reach..reach + 2) != Some(b"//") {
                     break;
                 }
-                reach = text[reach + 2..].find('\n').map_or(bytes.len(), |line| reach + 2 + line + 1);
+                reach = text[reach + 2..]
+                    .find('\n')
+                    .map_or(bytes.len(), |line| reach + 2 + line + 1);
             }
             entries.push((reach, tags));
         }
@@ -228,7 +240,11 @@ impl Tags {
     }
 
     fn at(&self, start: u32) -> BTreeSet<String> {
-        self.0.iter().find(|(reach, _)| *reach == start as usize).map(|(_, tags)| tags.clone()).unwrap_or_default()
+        self.0
+            .iter()
+            .find(|(reach, _)| *reach == start as usize)
+            .map(|(_, tags)| tags.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -353,12 +369,16 @@ struct Collector<'s> {
 impl<'s> Collector<'s> {
     fn new(file: &'s Path, text: &'s str, modules: &'s Resolver, options: Reading, program: &Program) -> Self {
         let name = file.to_string_lossy();
-        let js = [".js", ".mjs", ".cjs", ".jsx"].iter().any(|ending| name.ends_with(ending));
+        let js = [".js", ".mjs", ".cjs", ".jsx"]
+            .iter()
+            .any(|ending| name.ends_with(ending));
         Collector {
             file,
             text,
             js,
-            dts: [".d.ts", ".d.cts", ".d.mts"].iter().any(|ending| name.ends_with(ending)),
+            dts: [".d.ts", ".d.cts", ".d.mts"]
+                .iter()
+                .any(|ending| name.ends_with(ending)),
             modules,
             skip_exports: options.skip_exports,
             lines: Lines::new(text),
@@ -403,7 +423,14 @@ impl<'s> Collector<'s> {
         let spot = self.lines.spot(self.text, "", site.at);
         let type_only = self.dts || site.type_only;
         let (pos, line, col, phase) = (spot.pos, spot.line, spot.col, site.phase);
-        self.facts.names.named.push(Named { specifier: specifier.to_string(), pos, line, col, type_only, phase });
+        self.facts.names.named.push(Named {
+            specifier: specifier.to_string(),
+            pos,
+            line,
+            col,
+            type_only,
+            phase,
+        });
     }
 
     /// `export { a }` of an imported name: the parser lists it with the module of the import, so knip's
@@ -521,14 +548,19 @@ impl<'s> Collector<'s> {
         if import.phase.is_some() {
             return self.unsure("an import with a phase");
         }
-        let Some(specifier) = import.source.value.as_str() else { return self.unsure("a module name") };
+        let Some(specifier) = import.source.value.as_str() else {
+            return self.unsure("a module name");
+        };
         let specifiers = import.specifiers.as_ref().filter(|list| !list.is_empty());
         let Some(specifiers) = specifiers else {
             let site = Site::new(import.source.span.start, false, Phase::Import);
             return self.add_import(specifier, None, None, None, How::Plain, site);
         };
         let target = self.target(specifier);
-        let of_package = matches!(self.modules.resolve(specifier, self.file), Found::Package(_) | Found::Nothing);
+        let of_package = matches!(
+            self.modules.resolve(specifier, self.file),
+            Found::Package(_) | Found::Nothing
+        );
         for entry in specifiers {
             let (imported, local) = match entry {
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(it) => (STAR.to_string(), it.local.name),
@@ -556,8 +588,15 @@ impl<'s> Collector<'s> {
                     let recorded = if is_default { local.clone() } else { imported.clone() };
                     self.recorded.insert(local.clone(), (recorded, target.clone()));
                 }
-                self.locals
-                    .insert(local.clone(), Local { imported, target: target.clone(), namespace, dynamic: false });
+                self.locals.insert(
+                    local.clone(),
+                    Local {
+                        imported,
+                        target: target.clone(),
+                        namespace,
+                        dynamic: false,
+                    },
+                );
             }
         }
     }
@@ -579,7 +618,15 @@ impl<'s> Collector<'s> {
             return;
         }
         let spot = self.lines.spot(self.text, name, at);
-        let item = Export { kind, spot, tags, re_export, members, refs_in_file: false, referenced_in: BTreeSet::new() };
+        let item = Export {
+            kind,
+            spot,
+            tags,
+            re_export,
+            members,
+            refs_in_file: false,
+            referenced_in: BTreeSet::new(),
+        };
         self.facts.exports.push(item);
     }
 
@@ -592,12 +639,17 @@ impl<'s> Collector<'s> {
     }
 
     fn add_ref_in_export(&mut self, name: &str, export: &str) {
-        self.referenced_in.entry(name.to_string()).or_default().insert(export.to_string());
+        self.referenced_in
+            .entry(name.to_string())
+            .or_default()
+            .insert(export.to_string());
     }
 
     /// Re-exports of an imported local (`export { x }`, `export const y = x`, `export default x`) in the import maps.
     fn re_export_local(&mut self, local: &str, exported: &str) -> bool {
-        let Some(found) = self.locals.get(local) else { return false };
+        let Some(found) = self.locals.get(local) else {
+            return false;
+        };
         let (namespace, imported) = (found.namespace, found.imported.clone());
         let file = self.file;
         if let Some(maps) = self.maps_of_local(local) {
@@ -612,7 +664,9 @@ impl<'s> Collector<'s> {
 
     /// `export default x` of an imported `x`; knip names a namespace by its `*` here.
     fn re_export_default(&mut self, local: &str) {
-        let Some(imported) = self.locals.get(local).map(|found| found.imported.clone()) else { return };
+        let Some(imported) = self.locals.get(local).map(|found| found.imported.clone()) else {
+            return;
+        };
         let file = self.file;
         if let Some(maps) = self.maps_of_local(local) {
             match imported == DEFAULT {
@@ -641,7 +695,9 @@ impl<'s> Collector<'s> {
     }
 
     fn alias_export(&mut self, original: &str, alias: &str, at: u32) {
-        let Some(existing) = self.facts.export(original).map(|item| item.spot.clone()) else { return };
+        let Some(existing) = self.facts.export(original).map(|item| item.spot.clone()) else {
+            return;
+        };
         let spot = self.lines.spot(self.text, alias, at);
         match self.aliased.iter_mut().find(|(name, _)| name == original) {
             Some((_, spots)) => spots.push(spot),
@@ -664,7 +720,9 @@ impl<'s> Collector<'s> {
                 self.add_export(&name, Kind::Function, id.span.start, false, tags, Vec::new());
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
-                self.collect(&name, signature_only, |collector| collector.visit_function(function, flags));
+                self.collect(&name, signature_only, |collector| {
+                    collector.visit_function(function, flags)
+                });
             }
             Declaration::ClassDeclaration(class) => {
                 let Some(id) = &class.id else { return };
@@ -675,12 +733,16 @@ impl<'s> Collector<'s> {
             Declaration::TSTypeAliasDeclaration(alias) => {
                 let name = alias.id.name.to_string();
                 self.add_export(&name, Kind::Type, alias.id.span.start, false, tags, Vec::new());
-                self.collect(&name, false, |collector| collector.visit_ts_type(&alias.type_annotation));
+                self.collect(&name, false, |collector| {
+                    collector.visit_ts_type(&alias.type_annotation)
+                });
             }
             Declaration::TSInterfaceDeclaration(interface) => {
                 let name = interface.id.name.to_string();
                 self.add_export(&name, Kind::Interface, interface.id.span.start, false, tags, Vec::new());
-                self.collect(&name, false, |collector| collector.visit_ts_interface_body(&interface.body));
+                self.collect(&name, false, |collector| {
+                    collector.visit_ts_interface_body(&interface.body)
+                });
                 for heritage in &interface.extends {
                     if let TSTypeName::IdentifierReference(base) = &heritage.type_name {
                         self.add_ref_in_export(base.name.as_str(), &name);
@@ -705,7 +767,9 @@ impl<'s> Collector<'s> {
     fn enum_members(&mut self, declaration: &TSEnumDeclaration) -> Vec<Member> {
         let mut found = Vec::new();
         for member in &declaration.body.members {
-            let written = self.text.get(member.id.span().start as usize..member.id.span().end as usize);
+            let written = self
+                .text
+                .get(member.id.span().start as usize..member.id.span().end as usize);
             if written.is_some_and(|written| written.contains('\\')) {
                 self.unsure("an escape in an enum member name");
             }
@@ -715,7 +779,11 @@ impl<'s> Collector<'s> {
                 _ => String::new(),
             };
             let spot = self.lines.spot(self.text, &name, member.id.span().start);
-            found.push(Member { spot, tags: self.tags.at(member.span.start), refs_in_file: name.is_empty() });
+            found.push(Member {
+                spot,
+                tags: self.tags.at(member.span.start),
+                refs_in_file: name.is_empty(),
+            });
         }
         found
     }
@@ -771,7 +839,10 @@ impl<'s> Collector<'s> {
         }
         if let Some(Expression::Identifier(init)) = &declarator.init
             && !tags.contains(ALIAS_TAG)
-            && self.facts.export(init.name.as_str()).is_some_and(|existing| !existing.re_export)
+            && self
+                .facts
+                .export(init.name.as_str())
+                .is_some_and(|existing| !existing.re_export)
         {
             self.alias_export(init.name.as_str(), name, at);
         }
@@ -797,11 +868,22 @@ impl<'s> Collector<'s> {
         let tags = self.tags.at(export.span.start);
         for specifier in &export.specifiers {
             let local = identifier_name(&specifier.local);
-            let Some(exported) = identifier_name(&specifier.exported).or_else(|| local.clone()) else { continue };
+            let Some(exported) = identifier_name(&specifier.exported).or_else(|| local.clone()) else {
+                continue;
+            };
             let type_only = export.export_kind.is_type() || specifier.export_kind.is_type();
-            let re_export = local.as_ref().is_some_and(|local| self.re_export_local(local, &exported));
+            let re_export = local
+                .as_ref()
+                .is_some_and(|local| self.re_export_local(local, &exported));
             let kind = if type_only { Kind::Type } else { Kind::Unknown };
-            self.add_export(&exported, kind, specifier.exported.span().start, re_export, tags.clone(), Vec::new());
+            self.add_export(
+                &exported,
+                kind,
+                specifier.exported.span().start,
+                re_export,
+                tags.clone(),
+                Vec::new(),
+            );
             self.specifier_names.insert(exported);
         }
     }
@@ -813,9 +895,13 @@ impl<'s> Collector<'s> {
         for specifier in &export.specifiers {
             let local = export_name(&specifier.local);
             if self.package_locals.contains(&local) {
-                self.facts.unclassified.push("an export of an imported package binding".to_string());
+                self.facts
+                    .unclassified
+                    .push("an export of an imported package binding".to_string());
             }
-            let Some((imported, target)) = self.recorded.get(&local) else { continue };
+            let Some((imported, target)) = self.recorded.get(&local) else {
+                continue;
+            };
             let exported = export_name(&specifier.exported);
             let maps = self.facts.internal.entry(target.clone()).or_default();
             match *imported == exported {
@@ -827,7 +913,9 @@ impl<'s> Collector<'s> {
 
     /// The `staticExports` loop and `handleExportNamed` for `export { a } from './b'`.
     fn export_from(&mut self, export: &ExportFromDeclaration) {
-        let Some(specifier) = export.source.value.as_str() else { return self.unsure("a module name") };
+        let Some(specifier) = export.source.value.as_str() else {
+            return self.unsure("a module name");
+        };
         for item in &export.specifiers {
             let imported = export_name(&item.local);
             let exported = export_name(&item.exported);
@@ -861,15 +949,25 @@ impl<'s> Collector<'s> {
             ExportDefaultDeclarationKind::FunctionDeclaration(function) if function.body.is_some() => {
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
-                self.collect(DEFAULT, signature_only, |collector| collector.visit_function(function, flags));
-                (Kind::Function, function.id.as_ref().map_or(function.span.start, |id| id.span.start))
+                self.collect(DEFAULT, signature_only, |collector| {
+                    collector.visit_function(function, flags)
+                });
+                (
+                    Kind::Function,
+                    function.id.as_ref().map_or(function.span.start, |id| id.span.start),
+                )
             }
             ExportDefaultDeclarationKind::ClassDeclaration(class) => {
                 self.collect(DEFAULT, true, |collector| collector.visit_class(class));
-                (Kind::Class, class.id.as_ref().map_or(class.span.start, |id| id.span.start))
+                (
+                    Kind::Class,
+                    class.id.as_ref().map_or(class.span.start, |id| id.span.start),
+                )
             }
             ExportDefaultDeclarationKind::TSInterfaceDeclaration(interface) => {
-                self.collect(DEFAULT, false, |collector| collector.visit_ts_interface_body(&interface.body));
+                self.collect(DEFAULT, false, |collector| {
+                    collector.visit_ts_interface_body(&interface.body)
+                });
                 (Kind::Interface, interface.id.span.start)
             }
             ExportDefaultDeclarationKind::Identifier(identifier) => {
@@ -897,15 +995,24 @@ impl<'s> Collector<'s> {
                         if self.seen[seen].contains(&name) {
                             continue;
                         }
-                        let Some(&(kind, start, end)) = self.decls.get(&name) else { continue };
+                        let Some(&(kind, start, end)) = self.decls.get(&name) else {
+                            continue;
+                        };
                         self.seen[seen].insert(name);
                         jobs.add(kind, start, end, export, seen, None);
                     }
-                    Pending::Member { object, property, export, seen } => {
+                    Pending::Member {
+                        object,
+                        property,
+                        export,
+                        seen,
+                    } => {
                         if self.seen[seen].contains(&format!("{object}.{property}")) {
                             continue;
                         }
-                        let Some(&(DeclKind::Variable, start, end)) = self.decls.get(&object) else { continue };
+                        let Some(&(DeclKind::Variable, start, end)) = self.decls.get(&object) else {
+                            continue;
+                        };
                         jobs.add(DeclKind::Variable, start, end, export, seen, Some((object, property)));
                     }
                 }
@@ -973,7 +1080,9 @@ impl<'a> Visit<'a> for Collector<'_> {
         if self.in_namespace(it.span.start, it.span.end) {
             return;
         }
-        let Some(specifier) = it.source.value.as_str() else { return self.unsure("a module name") };
+        let Some(specifier) = it.source.value.as_str() else {
+            return self.unsure("a module name");
+        };
         let namespace = it.exported.as_ref().map(export_name);
         let site = Site::new(it.source.span.start, it.export_kind.is_type(), Phase::Export);
         self.add_import(specifier, Some(STAR), None, namespace.as_deref(), How::ReExport, site);
@@ -1034,7 +1143,8 @@ impl<'a> Visit<'a> for Collector<'_> {
             && let Some(id) = &it.id
         {
             self.declared.insert(id.name.to_string(), Kind::Function);
-            self.decls.insert(id.name.to_string(), (DeclKind::Function, it.span.start, it.span.end));
+            self.decls
+                .insert(id.name.to_string(), (DeclKind::Function, it.span.start, it.span.end));
             self.scopes.declare(id.name.as_str());
         }
         if let Some(body) = &it.body {
@@ -1060,7 +1170,8 @@ impl<'a> Visit<'a> for Collector<'_> {
             && let Some(id) = &it.id
         {
             self.declared.insert(id.name.to_string(), Kind::Class);
-            self.decls.insert(id.name.to_string(), (DeclKind::Class, it.span.start, it.span.end));
+            self.decls
+                .insert(id.name.to_string(), (DeclKind::Class, it.span.start, it.span.end));
         }
         walk::walk_class(self, it);
     }
@@ -1071,7 +1182,8 @@ impl<'a> Visit<'a> for Collector<'_> {
                 self.declared.insert(id.name.to_string(), Kind::Variable);
                 if self.scopes.is_top_level() {
                     let span = (declarator.span.start, declarator.span.end);
-                    self.decls.insert(id.name.to_string(), (DeclKind::Variable, span.0, span.1));
+                    self.decls
+                        .insert(id.name.to_string(), (DeclKind::Variable, span.0, span.1));
                 }
                 self.scopes.declare(id.name.as_str());
             }
@@ -1316,8 +1428,12 @@ fn has_return_type(expression: &Expression) -> bool {
 
 /// The assignments `handleExpressionStatement` reads as CommonJS exports in a JavaScript file.
 fn is_commonjs_export(expression: &Expression) -> bool {
-    let Expression::AssignmentExpression(assignment) = expression else { return false };
-    let Some(member) = assignment.left.as_member_expression() else { return false };
+    let Expression::AssignmentExpression(assignment) = expression else {
+        return false;
+    };
+    let Some(member) = assignment.left.as_member_expression() else {
+        return false;
+    };
     let mut object = member.object();
     while let Some(inner) = object.as_member_expression() {
         object = inner.object();

@@ -13,7 +13,9 @@ fn fit(value: &Js, room: usize) -> Option<usize> {
     match value {
         Js::Str(text) | Js::Regex(text) => room.checked_sub(text.len()),
         Js::Array(items) => items.iter().try_fold(room, |room, item| fit(item, room)),
-        Js::Object(fields) => fields.iter().try_fold(room, |room, (key, value)| fit(value, room.checked_sub(key.len())?)),
+        Js::Object(fields) => fields
+            .iter()
+            .try_fold(room, |room, (key, value)| fit(value, room.checked_sub(key.len())?)),
         Js::Undefined | Js::Null | Js::Bool(_) | Js::Num(_) | Js::Function(_) => Some(room),
     }
 }

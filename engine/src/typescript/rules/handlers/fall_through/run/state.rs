@@ -17,7 +17,11 @@ impl Fact {
     pub fn new(term: Term, reads: HashSet<String>) -> Rc<Fact> {
         let mut hasher = DefaultHasher::new();
         key(&term).hash(&mut hasher);
-        Rc::new(Fact { id: hasher.finish(), term, reads })
+        Rc::new(Fact {
+            id: hasher.finish(),
+            term,
+            reads,
+        })
     }
 }
 
@@ -32,7 +36,8 @@ pub enum Stage {
 
 /// Whether a text reads `whole` or something below it: `req.user.id` is part of `req.user`.
 pub fn is_part_of(text: &str, whole: &str) -> bool {
-    text.strip_prefix(whole).is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[', '(']))
+    text.strip_prefix(whole)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[', '(']))
 }
 
 #[derive(Clone, Default)]
@@ -85,7 +90,8 @@ impl State {
 
     /// What both ways know.
     fn common(mut self, other: &State) -> State {
-        self.facts.retain(|fact| other.facts.iter().any(|known| known.id == fact.id));
+        self.facts
+            .retain(|fact| other.facts.iter().any(|known| known.id == fact.id));
         self.missing.retain(|name| other.missing.contains(name));
         self.absent.retain(|name| other.absent.contains(name));
         self
@@ -105,5 +111,8 @@ pub fn settled(states: Vec<State>) -> Vec<State> {
     }
     let stages = [Stage::Open, Stage::Handed, Stage::Answered];
     let of_stage = |stage| kept.iter().filter(move |state| state.stage == stage).cloned();
-    stages.into_iter().filter_map(|stage| of_stage(stage).reduce(|joined, state| joined.common(&state))).collect()
+    stages
+        .into_iter()
+        .filter_map(|stage| of_stage(stage).reduce(|joined, state| joined.common(&state)))
+        .collect()
 }

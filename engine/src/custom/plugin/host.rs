@@ -54,7 +54,12 @@ pub trait Tree {
     /// The nodes under `node` of the `kinds` asked for (any kind when none is), each with its kind, in source
     /// order, not entering nodes of the kinds in `stop` (which are listed themselves when asked for); and how many
     /// nodes the walk looked at: the work it took. None when the handle names no node.
-    fn descendants(&self, node: u32, kinds: &BTreeSet<String>, stop: &BTreeSet<String>) -> Option<(Vec<(u32, &str)>, usize)> {
+    fn descendants(
+        &self,
+        node: u32,
+        kinds: &BTreeSet<String>,
+        stop: &BTreeSet<String>,
+    ) -> Option<(Vec<(u32, &str)>, usize)> {
         let (mut found, mut pending, mut scanned, mut scratch) = (Vec::new(), Vec::new(), 0, Vec::new());
         self.children_into(node, &mut scratch)?;
         pending.extend(scratch.drain(..).rev());
@@ -124,13 +129,22 @@ pub struct Lines(Vec<usize>);
 
 impl Lines {
     pub fn of(text: &str) -> Lines {
-        Lines(std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect())
+        Lines(
+            std::iter::once(0)
+                .chain(text.match_indices('\n').map(|(at, _)| at + 1))
+                .collect(),
+        )
     }
 
     pub fn place(&self, text: &str, byte: usize) -> (u32, u32) {
-        let byte = (0..=byte.min(text.len())).rev().find(|at| text.is_char_boundary(*at)).unwrap_or(0);
+        let byte = (0..=byte.min(text.len()))
+            .rev()
+            .find(|at| text.is_char_boundary(*at))
+            .unwrap_or(0);
         let line = self.0.partition_point(|start| *start <= byte) - 1;
-        let column = text.get(self.0[line]..byte).map_or(0, |before| before.encode_utf16().count());
+        let column = text
+            .get(self.0[line]..byte)
+            .map_or(0, |before| before.encode_utf16().count());
         (line as u32 + 1, column as u32 + 1)
     }
 
@@ -153,8 +167,18 @@ impl<'f> Offered<'f> {
     pub fn span(&self, node: u32) -> Option<Span> {
         let (start, end) = self.tree.range(node)?;
         let text = self.tree.source();
-        let ((line, column), (end_line, end_column)) = (self.lines.place(text, start as usize), self.lines.place(text, end as usize));
-        Some(Span { start, end, line, column, end_line, end_column })
+        let ((line, column), (end_line, end_column)) = (
+            self.lines.place(text, start as usize),
+            self.lines.place(text, end as usize),
+        );
+        Some(Span {
+            start,
+            end,
+            line,
+            column,
+            end_line,
+            end_column,
+        })
     }
 
     pub fn text(&self, node: u32) -> Option<&'f str> {
@@ -165,10 +189,16 @@ impl<'f> Offered<'f> {
     /// The child of the node's parent `step` places after it (or before it, when negative), in source order, and
     /// how many children the parent has: the work it took.
     pub fn sibling(&self, node: u32, step: isize) -> Option<(Option<u32>, usize)> {
-        let Some(parent) = self.tree.parent(node)? else { return Some((None, 0)) };
+        let Some(parent) = self.tree.parent(node)? else {
+            return Some((None, 0));
+        };
         let children = self.tree.children(parent)?;
         let at = children.iter().position(|child| *child == node)?;
-        Some((at.checked_add_signed(step).and_then(|other| children.get(other).copied()), children.len()))
+        Some((
+            at.checked_add_signed(step)
+                .and_then(|other| children.get(other).copied()),
+            children.len(),
+        ))
     }
 
     /// The field of its parent the node sits in, and how many children the parent has: the work it took.
@@ -182,6 +212,10 @@ impl<'f> Offered<'f> {
     }
 
     pub fn capture(&self, name: &str) -> Vec<u32> {
-        self.captures.iter().find(|(seen, _)| seen == name).map(|(_, nodes)| nodes.clone()).unwrap_or_default()
+        self.captures
+            .iter()
+            .find(|(seen, _)| seen == name)
+            .map(|(_, nodes)| nodes.clone())
+            .unwrap_or_default()
     }
 }

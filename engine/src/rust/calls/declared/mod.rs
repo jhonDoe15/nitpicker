@@ -49,7 +49,9 @@ pub fn last_segment(attribute: &str) -> &str {
 }
 
 fn visibility(file: &SourceFile, item: Node) -> Option<String> {
-    let found = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier")?;
+    let found = named_children(item)
+        .into_iter()
+        .find(|child| child.kind() == "visibility_modifier")?;
     Some(file.text_of(found).to_string())
 }
 
@@ -65,10 +67,15 @@ impl Reader<'_> {
 
     fn reason(&self, item: Node, name: &str, module: Option<&str>) -> Option<&'static str> {
         let attributes = crate::rust::attributes(self.file, item);
-        let modifiers = named_children(item).into_iter().find(|child| child.kind() == "function_modifiers");
+        let modifiers = named_children(item)
+            .into_iter()
+            .find(|child| child.kind() == "function_modifiers");
         let published = self.request.published.contains(&self.unit.relative);
         let root = module.is_some_and(|module| !module.contains("::"));
-        if attributes.iter().any(|attribute| !HARMLESS.contains(&last_segment(attribute))) {
+        if attributes
+            .iter()
+            .any(|attribute| !HARMLESS.contains(&last_segment(attribute)))
+        {
             Some("annotated")
         } else if modifiers.is_some_and(|it| self.text(it).contains("extern")) {
             Some("called from outside Rust")
@@ -83,25 +90,45 @@ impl Reader<'_> {
 
     fn function(&mut self, item: Node, module: Option<&str>) {
         let Some(name) = self.name(item) else { return };
-        let parameters = item.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+        let parameters = item
+            .child_by_field_name("parameters")
+            .map(named_children)
+            .unwrap_or_default();
         let params = parameters
             .into_iter()
             .filter(|part| part.kind() == "parameter")
             .map(|part| {
                 let pattern = part.child_by_field_name("pattern");
                 let name = pattern.map_or_else(String::new, |it| self.text(it).to_string());
-                Parameter { name, optional: false, rest: false, tested: false, bag: false }
+                Parameter {
+                    name,
+                    optional: false,
+                    rest: false,
+                    tested: false,
+                    bag: false,
+                }
             })
             .collect();
         let return_type = item.child_by_field_name("return_type").map(|kind| {
             let text = self.text(kind).to_string();
-            let named = matches!(kind.kind(), "type_identifier" | "scoped_type_identifier" | "generic_type");
-            ReturnType { text, named, shared: false }
+            let named = matches!(
+                kind.kind(),
+                "type_identifier" | "scoped_type_identifier" | "generic_type"
+            );
+            ReturnType {
+                text,
+                named,
+                shared: false,
+            }
         });
-        let modifiers = named_children(item).into_iter().find(|child| child.kind() == "function_modifiers");
+        let modifiers = named_children(item)
+            .into_iter()
+            .find(|child| child.kind() == "function_modifiers");
         let function = Function {
             file: self.unit.relative.clone(),
-            line: item.child_by_field_name("name").map_or(0, |it| it.start_position().row + 1),
+            line: item
+                .child_by_field_name("name")
+                .map_or(0, |it| it.start_position().row + 1),
             name: name.clone(),
             exported: visibility(self.file, item).is_some(),
             params,
@@ -114,12 +141,22 @@ impl Reader<'_> {
         };
         let path = module.map(|module| format!("{module}::{name}"));
         let root = self.unit.root.clone();
-        self.items.functions.push(Declared { path, root, name, function });
+        self.items.functions.push(Declared {
+            path,
+            root,
+            name,
+            function,
+        });
     }
 
     fn variants(&mut self, item: Node, module: &str) {
-        let (Some(name), Some(body)) = (self.name(item), item.child_by_field_name("body")) else { return };
-        for variant in named_children(body).into_iter().filter(|it| it.kind() == "enum_variant") {
+        let (Some(name), Some(body)) = (self.name(item), item.child_by_field_name("body")) else {
+            return;
+        };
+        for variant in named_children(body)
+            .into_iter()
+            .filter(|it| it.kind() == "enum_variant")
+        {
             if let (Some(one), None) = (self.name(variant), variant.child_by_field_name("body")) {
                 self.items.variants.push(format!("{module}::{name}::{one}"));
             }
@@ -149,8 +186,9 @@ impl Reader<'_> {
                     }
                 }
                 "const_item" => {
-                    let value =
-                        item.child_by_field_name("value").and_then(|value| super::values::literal(self.file, value));
+                    let value = item
+                        .child_by_field_name("value")
+                        .and_then(|value| super::values::literal(self.file, value));
                     if let (Some(module), Some(name)) = (module, self.name(item)) {
                         self.items.constants.push((format!("{module}::{name}"), value));
                     }
@@ -167,7 +205,12 @@ impl Reader<'_> {
 }
 
 pub fn of(request: &Request, unit: &Unit, file: &SourceFile) -> Items {
-    let mut reader = Reader { request, unit, file, items: Items::default() };
+    let mut reader = Reader {
+        request,
+        unit,
+        file,
+        items: Items::default(),
+    };
     let root = file.tree.root_node();
     reader.holder(root, unit.module.as_deref());
     let mut items = reader.items;
@@ -181,7 +224,9 @@ pub fn of(request: &Request, unit: &Unit, file: &SourceFile) -> Items {
             let (path, alias) = (node.child_by_field_name("path"), node.child_by_field_name("alias"));
             if let (Some(path), Some(alias)) = (path, alias) {
                 let original = file.text_of(path).rsplit("::").next().unwrap_or_default();
-                items.aliases.push((original.to_string(), file.text_of(alias).to_string()));
+                items
+                    .aliases
+                    .push((original.to_string(), file.text_of(alias).to_string()));
             }
         }
         "type_identifier" => items.types.push(file.text_of(node).to_string()),

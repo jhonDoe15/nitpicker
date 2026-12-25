@@ -13,12 +13,22 @@ use std::rc::Rc;
 fn file(text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
     let (names, lone_returns) = (Default::default(), Vec::new());
-    SourceFile { path: "src/a.rs".into(), text: text.to_string(), tree, names, lone_returns, above: Default::default(), patterns: Default::default() }
+    SourceFile {
+        path: "src/a.rs".into(),
+        text: text.to_string(),
+        tree,
+        names,
+        lone_returns,
+        above: Default::default(),
+        patterns: Default::default(),
+    }
 }
 
 /// The nodes of a kind whose text starts with `text`, in document order.
 fn nodes(view: &View, kind: &str, text: &str) -> Vec<u32> {
-    view.all().filter(|at| view.kind(*at) == kind && view.text(*at).starts_with(text)).collect()
+    view.all()
+        .filter(|at| view.kind(*at) == kind && view.text(*at).starts_with(text))
+        .collect()
 }
 
 /// The first node of a kind whose text starts with `text`.
@@ -28,7 +38,12 @@ fn node(view: &View, kind: &str, text: &str) -> u32 {
 
 /// The `nth` binding named `name`, counted from 0.
 fn binding<'b>(facts: &'b Bindings, name: &str, nth: usize) -> &'b Binding {
-    facts.all().iter().filter(|binding| binding.name == name).nth(nth).expect(name)
+    facts
+        .all()
+        .iter()
+        .filter(|binding| binding.name == name)
+        .nth(nth)
+        .expect(name)
 }
 
 const SCOPES: &str = r#"
@@ -58,11 +73,22 @@ fn patterns_bind_their_names_and_reads_resolve_to_them() {
         assert_eq!(facts.resolve(*read).map(|binding| binding.node), Some(limit.node));
     }
     let found = nodes(&view, "identifier", "found");
-    assert_eq!(facts.resolve(found[1]).map(|binding| binding.name.as_str()), Some("found"));
+    assert_eq!(
+        facts.resolve(found[1]).map(|binding| binding.name.as_str()),
+        Some("found")
+    );
     assert!(facts.resolve(node(&view, "identifier", "use_it")).is_none());
-    assert_eq!(facts.declared(limit.node).map(|binding| binding.name.as_str()), Some("limit"));
+    assert_eq!(
+        facts.declared(limit.node).map(|binding| binding.name.as_str()),
+        Some("limit")
+    );
     assert!(facts.declared(reads[1]).is_none());
-    assert!(facts.all().iter().all(|binding| binding.live.is_none() || binding.name == "add"));
+    assert!(
+        facts
+            .all()
+            .iter()
+            .all(|binding| binding.live.is_none() || binding.name == "add")
+    );
 }
 
 #[test]

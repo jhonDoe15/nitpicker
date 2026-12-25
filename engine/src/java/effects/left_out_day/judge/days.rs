@@ -24,8 +24,18 @@ fn parameters(flow: &MethodFlow) -> Vec<&str> {
     descriptor::arguments(&flow.def().desc)
 }
 
-const UNCLEAR: Day = Day { picked: false, last: false, today: false, unclear: true };
-const PICKED: Day = Day { picked: true, last: false, today: false, unclear: false };
+const UNCLEAR: Day = Day {
+    picked: false,
+    last: false,
+    today: false,
+    unclear: true,
+};
+const PICKED: Day = Day {
+    picked: true,
+    last: false,
+    today: false,
+    unclear: false,
+};
 
 impl Day {
     fn and(self, other: Day) -> Day {
@@ -50,7 +60,14 @@ pub struct Days<'a> {
 impl<'a> Days<'a> {
     pub fn new(eval: &'a Eval<'a>, shared: bool) -> Days<'a> {
         let (known, fields) = Default::default();
-        Days { eval, shared, known, fields, depth: Cell::new(0), steps: Cell::new(0) }
+        Days {
+            eval,
+            shared,
+            known,
+            fields,
+            depth: Cell::new(0),
+            steps: Cell::new(0),
+        }
     }
 
     pub fn begin(&self) {
@@ -78,9 +95,17 @@ impl<'a> Days<'a> {
         let exprs = &self.eval.exprs;
         match exprs.get(day) {
             Expr::Nothing => Day::default(),
-            Expr::Today => Day { today: true, ..Day::default() },
-            Expr::LastDay(_) => Day { last: true, ..Day::default() },
-            Expr::Any(ways) => ways.iter().fold(Day::default(), |all, way| all.and(self.of(flow, *way))),
+            Expr::Today => Day {
+                today: true,
+                ..Day::default()
+            },
+            Expr::LastDay(_) => Day {
+                last: true,
+                ..Day::default()
+            },
+            Expr::Any(ways) => ways
+                .iter()
+                .fold(Day::default(), |all, way| all.and(self.of(flow, *way))),
             Expr::Step { name, of } if &*name == "parse" => {
                 let written = matches!(of.first().map(|text| exprs.get(*text)), Some(Expr::Text(_)) | None);
                 let named = exprs.find(day, &|_, expr| matches!(expr, Expr::LeftOut(_)));
@@ -107,10 +132,16 @@ impl<'a> Days<'a> {
     }
 
     pub fn given_from_outside(&self, flow: &Rc<MethodFlow>, slot: u32) -> Day {
-        let Some(at) = (0..parameters(flow).len()).find(|at| flow.parameter_slot(*at) == slot) else { return UNCLEAR };
+        let Some(at) = (0..parameters(flow).len()).find(|at| flow.parameter_slot(*at) == slot) else {
+            return UNCLEAR;
+        };
         let unseen = self.shared && self.eval.may_be_called_from_outside(flow);
         let named = super::names::says_left_out(flow.def(), at);
-        if parameters(flow)[at] != DAY || unseen || named { UNCLEAR } else { PICKED }
+        if parameters(flow)[at] != DAY || unseen || named {
+            UNCLEAR
+        } else {
+            PICKED
+        }
     }
 
     fn field(&self, class: &Arc<str>, name: &Arc<str>) -> Day {
@@ -134,6 +165,8 @@ impl<'a> Days<'a> {
         if writes.is_empty() {
             return PICKED;
         }
-        writes.iter().fold(Day::default(), |all, (flow, index)| all.and(self.of(flow, eval.written(flow, *index))))
+        writes.iter().fold(Day::default(), |all, (flow, index)| {
+            all.and(self.of(flow, eval.written(flow, *index)))
+        })
     }
 }

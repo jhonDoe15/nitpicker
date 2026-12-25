@@ -47,8 +47,21 @@ pub struct Row {
     pub returns: Option<String>,
 }
 
-const KEYED: KeyMode<'static> = KeyMode { bound: Bound::Number, values: true, parameters: None };
-const OPERATIONS: &[&str] = &["call", "new", "binary", "unary", "index", "conditional", "assign", "update"];
+const KEYED: KeyMode<'static> = KeyMode {
+    bound: Bound::Number,
+    values: true,
+    parameters: None,
+};
+const OPERATIONS: &[&str] = &[
+    "call",
+    "new",
+    "binary",
+    "unary",
+    "index",
+    "conditional",
+    "assign",
+    "update",
+];
 
 fn text_of(node: &TreeNode) -> Option<String> {
     node.value.clone().filter(|_| node.kind == "type")
@@ -65,7 +78,9 @@ fn bound_names(node: &TreeNode, found: &mut HashSet<String>) {
 
 fn parameter_name(parameter: &TreeNode) -> String {
     let target = parameter.children.get(1);
-    target.and_then(|name| name.text.clone().or_else(|| name.value.clone())).unwrap_or_default()
+    target
+        .and_then(|name| name.text.clone().or_else(|| name.value.clone()))
+        .unwrap_or_default()
 }
 
 fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
@@ -77,7 +92,11 @@ fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
         _ => None,
     };
     out.value = found.or_else(|| node.value.clone());
-    out.children = node.children.iter().map(|child| resolved(child, source, scope)).collect();
+    out.children = node
+        .children
+        .iter()
+        .map(|child| resolved(child, source, scope))
+        .collect();
     out
 }
 
@@ -91,7 +110,11 @@ fn shape(body: &Node) -> BodyShape {
     let [only] = body.children.as_slice() else {
         return BodyShape::Logic;
     };
-    let value = if only.is("return") || only.is("evaluate") { only.child(0) } else { only };
+    let value = if only.is("return") || only.is("evaluate") {
+        only.child(0)
+    } else {
+        only
+    };
     if value.is("literal") || value.is("name") {
         return BodyShape::Constant;
     }
@@ -123,9 +146,20 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
     let lines = text.iter().skip(start as usize - 1).take((end - start) as usize + 1);
     let written = lines.copied().collect::<Vec<_>>().join("\n");
     let fallback = names::fallback(source, &unit.name);
-    let body = tokens::body(&tokens::Scope { source, fallback, bound: &bound, parameters: &names }, &written);
-    let types: Vec<Option<String>> =
-        parameters.children.iter().map(|parameter| parameter.children.first().and_then(text_of)).collect();
+    let body = tokens::body(
+        &tokens::Scope {
+            source,
+            fallback,
+            bound: &bound,
+            parameters: &names,
+        },
+        &written,
+    );
+    let types: Vec<Option<String>> = parameters
+        .children
+        .iter()
+        .map(|parameter| parameter.children.first().and_then(text_of))
+        .collect();
     let mut nodes = Vec::new();
     pre_order(&tree, &mut nodes);
     let operations = nodes.iter().filter(|node| OPERATIONS.contains(&&*node.kind)).count();
@@ -137,8 +171,17 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
     let scope = names::fallback(source, &unit.name);
     let qualified = |written: &str| names::qualified(source, scope.as_deref(), written);
     let resolved: Vec<Option<String>> = types.iter().map(|one| one.as_deref().map(qualified)).collect();
-    let signature = format!("{resolved:?}|{:?}|{modifiers}|{}", body.origins, qualified(&declared.extra));
-    let returns = unit.tree.children.first().and_then(text_of).map(|written| qualified(&written));
+    let signature = format!(
+        "{resolved:?}|{:?}|{modifiers}|{}",
+        body.origins,
+        qualified(&declared.extra)
+    );
+    let returns = unit
+        .tree
+        .children
+        .first()
+        .and_then(text_of)
+        .map(|written| qualified(&written));
     let uses_this = inner.iter().any(|node| node.is("this"));
     let mut traits = declared.traits.clone();
     traits.instance |= uses_this;
@@ -169,8 +212,16 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
 
 pub fn rows(source: &Source) -> Vec<Row> {
     let mut starting: HashMap<u32, usize> = HashMap::new();
-    source.units.iter().for_each(|(_, declared)| *starting.entry(declared.line).or_default() += 1);
+    source
+        .units
+        .iter()
+        .for_each(|(_, declared)| *starting.entry(declared.line).or_default() += 1);
     let text: Vec<&str> = source.text.lines().collect();
-    let alone = source.units.iter().filter(|(_, declared)| starting[&declared.line] == 1);
-    alone.filter_map(|(unit, declared)| row(source, &text, unit, declared)).collect()
+    let alone = source
+        .units
+        .iter()
+        .filter(|(_, declared)| starting[&declared.line] == 1);
+    alone
+        .filter_map(|(unit, declared)| row(source, &text, unit, declared))
+        .collect()
 }

@@ -12,7 +12,10 @@ use std::collections::HashSet;
 const RESIZING_METHODS: [&str; 7] = ["shift", "pop", "splice", "push", "unshift", "next", "dequeue"];
 
 pub fn pass_nodes<'v>(repeated: Node<'v>) -> Vec<Node<'v>> {
-    pass_roots(repeated).into_iter().flat_map(|root| descendants(root, is_function)).collect()
+    pass_roots(repeated)
+        .into_iter()
+        .flat_map(|root| descendants(root, is_function))
+        .collect()
 }
 
 pub fn target_names(target: Option<Node>) -> Vec<String> {

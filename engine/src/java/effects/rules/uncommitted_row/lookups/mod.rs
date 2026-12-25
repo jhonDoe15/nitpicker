@@ -18,8 +18,8 @@ use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::reach;
 use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::races::repositories::Repositories;
-use std::cell::Cell;
 use slow::Slow;
+use std::cell::Cell;
 use std::rc::Rc;
 
 const DEPTH: usize = 5;
@@ -36,7 +36,12 @@ pub struct Search<'s, 'a> {
 
 impl<'s, 'a> Search<'s, 'a> {
     pub fn new(tracer: &'s Tracer<'a>, repositories: &'s Repositories<'a>, kinds: &'s Summaries) -> Search<'s, 'a> {
-        Search { tracer, repositories, slow: Slow::new(tracer, kinds), waited: Cell::new(false) }
+        Search {
+            tracer,
+            repositories,
+            slow: Slow::new(tracer, kinds),
+            waited: Cell::new(false),
+        }
     }
 
     pub fn find(&self, at: &Bound) -> Option<Path> {
@@ -57,7 +62,10 @@ impl<'s, 'a> Search<'s, 'a> {
         for index in (0..flow.len()).filter(|index| !failing[*index]) {
             let found = match flow.call(index) {
                 Some(call) => self.call(at, index, call, depth),
-                None => made.iter().filter(|made| made.index == index).find_map(|made| self.function(at, made, depth)),
+                None => made
+                    .iter()
+                    .filter(|made| made.index == index)
+                    .find_map(|made| self.function(at, made, depth)),
             };
             if found.is_some() || self.waited.get() {
                 return found;
@@ -74,12 +82,23 @@ impl<'s, 'a> Search<'s, 'a> {
             }
             let handed = |value: &&[u32]| matches!(self.tracer.value(at, Some(value), 1), Some(Given::Row | Given::Id));
             let asks = |then: usize| at.flow.call(then).is_some() && at.flow.operands(then).iter().any(handed);
-            self.waited.set(retries::again(self.tracer.program, &self.slow, &at.flow, index, &asks));
+            self.waited
+                .set(retries::again(self.tracer.program, &self.slow, &at.flow, index, &asks));
             return Some(vec![label()]);
         }
-        let site = Call { flow: at.flow.clone(), index, target: call.clone() };
-        let receiver = at.flow.receiver(index).and_then(|value| self.tracer.value(at, Some(value), 1));
-        let inner = self.tracer.bound(at, index, call, receiver, 1).and_then(|body| self.within(&body, depth + 1));
+        let site = Call {
+            flow: at.flow.clone(),
+            index,
+            target: call.clone(),
+        };
+        let receiver = at
+            .flow
+            .receiver(index)
+            .and_then(|value| self.tracer.value(at, Some(value), 1));
+        let inner = self
+            .tracer
+            .bound(at, index, call, receiver, 1)
+            .and_then(|body| self.within(&body, depth + 1));
         if inner.is_none() && self.slow.call(&site) {
             self.waited.set(true);
         }
@@ -101,7 +120,9 @@ impl<'s, 'a> Search<'s, 'a> {
         if consumer.is_some_and(follows) {
             return None;
         }
-        captured(self.tracer, at, made).iter().find_map(|body| self.within(body, depth + 1))
+        captured(self.tracer, at, made)
+            .iter()
+            .find_map(|body| self.within(body, depth + 1))
     }
 
     /// Whether the work goes on with the row it was handed when it finds none.
@@ -109,7 +130,11 @@ impl<'s, 'a> Search<'s, 'a> {
         let flow = &at.flow;
         let origins = Origins::new(flow);
         let kept = |call: usize| {
-            let found = origins.identity(flow.receiver(call)).terminals.items().contains(&(index as u32));
+            let found = origins
+                .identity(flow.receiver(call))
+                .terminals
+                .items()
+                .contains(&(index as u32));
             found && matches!(self.tracer.value(at, flow.argument(call, 0), 1), Some(Given::Row))
         };
         let falls = |call: &Member| &*call.owner == "java/util/Optional" && &*call.name == "orElse";
@@ -131,7 +156,9 @@ impl<'s, 'a> Search<'s, 'a> {
             let named = flow.argument(index, 0).is_some_and(|value| value.iter().any(class));
             return ["find", "getReference"].contains(&&*call.name) && named && is_id(1);
         }
-        let Some(repository) = self.repositories.receiver(flow, index) else { return false };
+        let Some(repository) = self.repositories.receiver(flow, index) else {
+            return false;
+        };
         let shift = usize::from(&*call.owner != repository && flow.receiver(index).is_none());
         let declared = program.declaration(&repository, &call.name, &call.desc);
         let method = declared.as_ref().map(|(owner, method)| owner.method(*method));
@@ -144,21 +171,33 @@ impl<'s, 'a> Search<'s, 'a> {
 /// The slot of a captured value in the body of a function object.
 pub fn slot(body: &MethodFlow, position: usize) -> u32 {
     let own = usize::from(body.def().access & ACC_STATIC == 0);
-    position.checked_sub(own).map_or(0, |parameter| body.parameter_slot(parameter))
+    position
+        .checked_sub(own)
+        .map_or(0, |parameter| body.parameter_slot(parameter))
 }
 
 /// The bodies of a function object, with what is known of the values it captures.
 pub fn captured(tracer: &Tracer<'_>, at: &Bound, made: &Use) -> Vec<Bound> {
     let values = at.flow.operands(made.index);
     let known = |body: &Rc<MethodFlow>| {
-        let given = |(position, value): (usize, &&[u32])| {
-            Some((slot(body, position), tracer.value(at, Some(value), 1)?))
-        };
-        Bound { flow: body.clone(), slots: values.iter().enumerate().filter_map(given).collect() }
+        let given =
+            |(position, value): (usize, &&[u32])| Some((slot(body, position), tracer.value(at, Some(value), 1)?));
+        Bound {
+            flow: body.clone(),
+            slots: values.iter().enumerate().filter_map(given).collect(),
+        }
     };
     if at.flow.dynamic(made.index).is_some() {
         return made.bodies.iter().map(known).collect();
     }
-    let Some(object) = tracer.value(at, Some(&[made.index as u32]), 1) else { return Vec::new() };
-    made.bodies.iter().map(|body| Bound { flow: body.clone(), slots: vec![(0, object.clone())] }).collect()
+    let Some(object) = tracer.value(at, Some(&[made.index as u32]), 1) else {
+        return Vec::new();
+    };
+    made.bodies
+        .iter()
+        .map(|body| Bound {
+            flow: body.clone(),
+            slots: vec![(0, object.clone())],
+        })
+        .collect()
 }

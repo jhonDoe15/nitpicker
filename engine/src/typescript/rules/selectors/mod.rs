@@ -11,16 +11,24 @@ use std::sync::LazyLock;
 const RULE: &str = "no-unescaped-css-selector";
 const ESCAPE_VALUE: &str = "A runtime value in a CSS selector can hold quotes, brackets, colons, dots or a leading digit and then throw or match the wrong elements. Write `#${CSS.escape(id)}` or `[data-name=\"${CSS.escape(name)}\"]`.";
 const HAND_ESCAPED: &str = "This value is escaped by hand for a CSS selector, which covers only the characters the `replace` names. Use `CSS.escape(value)` instead.";
-const DOM_METHODS: [&str; 5] = ["querySelector", "querySelectorAll", "closest", "matches", "webkitMatchesSelector"];
+const DOM_METHODS: [&str; 5] = [
+    "querySelector",
+    "querySelectorAll",
+    "closest",
+    "matches",
+    "webkitMatchesSelector",
+];
 const SAFE_PROPERTIES: [&str; 3] = ["length", "size", "index"];
 const REPLACERS: [&str; 2] = ["replace", "replaceAll"];
 const BACKSLASH_PREFIX: &str = "\\$";
 
-static NAME_POSITION: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r#"(?:[#.]|\[[^\]]*={SPACE}*["']?)$"#)).expect("pattern"));
+static NAME_POSITION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r#"(?:[#.]|\[[^\]]*={SPACE}*["']?)$"#)).expect("pattern"));
 static SAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]*$").expect("pattern"));
 static CLASS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)class|cls").expect("pattern"));
 static CONSTANT_ROOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]*$").expect("pattern"));
-static COUNT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:index|idx|count|month|year|num)$").expect("pattern"));
+static COUNT_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:index|idx|count|month|year|num)$").expect("pattern"));
 static ESCAPE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)escape").expect("pattern"));
 
 enum Part<'s> {
@@ -37,7 +45,13 @@ fn tool_methods(owner: &str) -> &'static [&'static str] {
 }
 
 fn is_selector_call(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     let method = member_name(callee).unwrap_or_default();
     let object = callee.node("object").filter(|object| object.is("Identifier"));
     let owner = object.and_then(|object| object.name()).unwrap_or_default();
@@ -81,14 +95,23 @@ fn parts_of(node: Node) -> Option<Vec<Part>> {
         }
         index += 1;
     }
-    Some(leaves.into_iter().flat_map(|leaf| leaf_parts(unwrapped(leaf)).unwrap_or_else(|| vec![Part::Value(leaf)])).collect())
+    Some(
+        leaves
+            .into_iter()
+            .flat_map(|leaf| leaf_parts(unwrapped(leaf)).unwrap_or_else(|| vec![Part::Value(leaf)]))
+            .collect(),
+    )
 }
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("MemberExpression") {
         return member_name(callee);
     }
-    if callee.is("Identifier") { callee.name().map(|name| name.into_owned()) } else { None }
+    if callee.is("Identifier") {
+        callee.name().map(|name| name.into_owned())
+    } else {
+        None
+    }
 }
 
 fn is_escape_call(node: Node) -> bool {
@@ -113,13 +136,22 @@ fn last_name(node: Node) -> String {
     if node.is("Identifier") {
         return node.name().map(|name| name.into_owned()).unwrap_or_default();
     }
-    if node.is("MemberExpression") { member_name(node).unwrap_or_default() } else { String::new() }
+    if node.is("MemberExpression") {
+        member_name(node).unwrap_or_default()
+    } else {
+        String::new()
+    }
 }
 
 fn is_hand_escaped(node: Node) -> bool {
     let plain = unwrapped(node);
-    let callee = plain.node("callee").filter(|_| plain.is("CallExpression")).map(unwrapped);
-    callee.is_some_and(|callee| callee.is("MemberExpression") && REPLACERS.contains(&member_name(callee).unwrap_or_default().as_str()))
+    let callee = plain
+        .node("callee")
+        .filter(|_| plain.is("CallExpression"))
+        .map(unwrapped);
+    callee.is_some_and(|callee| {
+        callee.is("MemberExpression") && REPLACERS.contains(&member_name(callee).unwrap_or_default().as_str())
+    })
 }
 
 fn is_backslash_escape(node: Node) -> bool {
@@ -143,7 +175,8 @@ fn root_name(node: Node) -> String {
 
 fn is_constant_or_count(node: Node) -> bool {
     let plain = unwrapped(node);
-    (plain.is("MemberExpression") && CONSTANT_ROOT.is_match(&root_name(plain))) || COUNT_NAME.is_match(&last_name(plain))
+    (plain.is("MemberExpression") && CONSTANT_ROOT.is_match(&root_name(plain)))
+        || COUNT_NAME.is_match(&last_name(plain))
 }
 
 fn is_checked_kind(node: Node) -> bool {
@@ -155,7 +188,9 @@ fn findings<'s>(scopes: &Scopes<'_, 's>, parts: &[Part<'s>]) -> Vec<(Node<'s>, b
     let mut found = Vec::new();
     for (index, part) in parts.iter().enumerate() {
         let Part::Value(node) = part else { continue };
-        let Some(Part::Text(before)) = index.checked_sub(1).and_then(|previous| parts.get(previous)) else { continue };
+        let Some(Part::Text(before)) = index.checked_sub(1).and_then(|previous| parts.get(previous)) else {
+            continue;
+        };
         let plain = unwrapped(*node);
         let call = plain.is("CallExpression");
         let backslash = call && is_backslash_escape(plain);

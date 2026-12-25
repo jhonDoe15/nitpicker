@@ -1,6 +1,6 @@
 //! The walks and shapes the handler rules share: ESLint's `inside`, `chainOf` and named members.
-pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::security_values::defs;
+pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -35,7 +35,9 @@ pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<N
 /// A member written `object.name`: its name.
 pub fn named_member(node: Node) -> Option<String> {
     let property = node.node("property").filter(|property| property.is("Identifier"))?;
-    (node.is("MemberExpression") && !node.flag("computed")).then(|| property.name().map(|name| name.into_owned())).flatten()
+    (node.is("MemberExpression") && !node.flag("computed"))
+        .then(|| property.name().map(|name| name.into_owned()))
+        .flatten()
 }
 
 /// `findVariable(getScope(identifier), identifier)?.defs[0]`.

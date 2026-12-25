@@ -1,10 +1,16 @@
 //! The syntax questions of `no-falsy-default`: the operands of a `||` chain, member reads, the literal a
 //! default falls back to, and whether the expression is a condition.
-use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::view::{Node, Value};
 
 const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
-const TEST_PARENTS: &[&str] = &["IfStatement", "WhileStatement", "DoWhileStatement", "ForStatement", "ConditionalExpression"];
+const TEST_PARENTS: &[&str] = &[
+    "IfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "ForStatement",
+    "ConditionalExpression",
+];
 const TRANSPARENT: &[&str] = &["LogicalExpression", "TSNonNullExpression"];
 
 pub const STRING_CLASS: &str = "string";
@@ -29,7 +35,8 @@ pub fn or_operands(root: Node) -> Vec<Node> {
     while index < pending.len() {
         let node = pending[index];
         index += 1;
-        let join = (node.is("LogicalExpression") || node.is("BinaryExpression")) && node.text("operator").as_deref() == Some("||");
+        let join = (node.is("LogicalExpression") || node.is("BinaryExpression"))
+            && node.text("operator").as_deref() == Some("||");
         match (join, node.node("left"), node.node("right")) {
             (true, Some(left), Some(right)) => pending.extend([left, right]),
             _ => operands.push(node),
@@ -41,7 +48,9 @@ pub fn or_operands(root: Node) -> Vec<Node> {
 
 /// Whether the chain is not the left operand of an enclosing `||`.
 pub fn is_outer_chain(node: Node) -> bool {
-    !node.parent().is_some_and(|parent| is_logical(parent, "||") && parent.node("left") == Some(node))
+    !node
+        .parent()
+        .is_some_and(|parent| is_logical(parent, "||") && parent.node("left") == Some(node))
 }
 
 pub fn is_computed_member(node: Node) -> bool {
@@ -97,7 +106,10 @@ fn is_truth_test(parent: Node, child: Node) -> bool {
     if TEST_PARENTS.contains(&parent.kind()) {
         return parent.node("test") == Some(child);
     }
-    parent.is("CallExpression") && parent.node("callee").is_some_and(|callee| is_identifier_named(callee, "Boolean"))
+    parent.is("CallExpression")
+        && parent
+            .node("callee")
+            .is_some_and(|callee| is_identifier_named(callee, "Boolean"))
 }
 
 /// `isCondition`: the expression, through `||` chains and non-null assertions, is tested for truth.

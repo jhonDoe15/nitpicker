@@ -37,8 +37,8 @@ mod marks;
 mod must;
 mod paths;
 mod priority;
-mod ways;
 pub(super) mod redundant;
+mod ways;
 
 use super::{Context, names};
 use crate::engine::source::{children, parent};
@@ -72,11 +72,9 @@ struct MemberUnit<'a> {
 }
 
 fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| {
-        children(class)
-            .into_iter()
-            .find(|part| part.kind() == "class_body")
-    })
+    class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
 }
 
 fn members(class: Node) -> Vec<Node> {
@@ -104,18 +102,13 @@ impl<'a> Labels<'_, 'a> {
         let inner = self.class.kind() == "class_declaration"
             && !has_modifier(self.class, "static")
             && parent(self.class).is_some_and(|holder| holder.kind() == "class_body");
-        let nest =
-            crate::java::types::scope::enclosing_types(self.context.resolver.scope, self.class);
+        let nest = crate::java::types::scope::enclosing_types(self.context.resolver.scope, self.class);
         nest.get(1).filter(|_| inner).cloned()
     }
 
     fn fixed(&self) -> String {
         let owner = names::binary(self.context, self.own);
-        let simple = owner
-            .rsplit(['.', '$'])
-            .next()
-            .unwrap_or_default()
-            .to_string();
+        let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
         format!("{owner}.<static initializer for {simple}>()")
     }
 
@@ -210,11 +203,7 @@ impl<'a> Labels<'_, 'a> {
                 let is_final = member.kind() == "constant_declaration"
                     || has_modifier(member, "final")
                     || self.class.kind() == "interface_declaration";
-                let label = if fixed {
-                    self.fixed()
-                } else {
-                    self.constructor()
-                };
+                let label = if fixed { self.fixed() } else { self.constructor() };
                 children(member)
                     .into_iter()
                     .filter(|part| part.kind() == "variable_declarator")
@@ -246,11 +235,11 @@ impl<'a> Labels<'_, 'a> {
 fn line(context: &Context, site: &Site) -> usize {
     let of = strip(site.of);
     match site.how {
-        How::Parameter if site.at.kind() == "object_creation_expression" => super::compare::lines::line(context, site.at),
-        How::Call | How::Parameter | How::Return => context.line(site.at),
-        How::Other if of.kind() == "method_invocation" => {
-            context.line(of.child_by_field_name("name").unwrap_or(of))
+        How::Parameter if site.at.kind() == "object_creation_expression" => {
+            super::compare::lines::line(context, site.at)
         }
+        How::Call | How::Parameter | How::Return => context.line(site.at),
+        How::Other if of.kind() == "method_invocation" => context.line(of.child_by_field_name("name").unwrap_or(of)),
         How::Other => context.line_at(of.end_byte().saturating_sub(1)),
     }
 }
@@ -303,21 +292,37 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: 
                     let called = origin.name.as_deref().unwrap_or("?");
                     let package = names::package_of(&reader);
                     let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
-                    let shown = if package.is_empty() { shown } else { shown.strip_prefix(&format!("{package}.")).unwrap_or(shown) };
+                    let shown = if package.is_empty() {
+                        shown
+                    } else {
+                        shown.strip_prefix(&format!("{package}.")).unwrap_or(shown)
+                    };
                     format!("{}|{package}@{shown}", super::place::function(called))
                 }
             };
             let message = format!("Possible null pointer dereference in {label} due to return value of called method");
             // SpotBugs gives a result dereferenced whichever way the flow goes the high priority.
             let level = if sites.len() > 1 { 1 } else { 2 };
-            context.report_listed(FROM_RETURN, first.at, at, message, place, level, vec![label.to_string()]);
+            context.report_listed(
+                FROM_RETURN,
+                first.at,
+                at,
+                message,
+                place,
+                level,
+                vec![label.to_string()],
+            );
             continue;
         }
         // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
         // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
         // split is NP_GUARANTEED_DEREF, which is not reported here. Nothing that only may be null is reported when a
         // check call starts after the place it came from.
-        let checked = || checks.get_or_init(|| checked::Checks::of(context, unit.body)).after(origin.node, unit.body);
+        let checked = || {
+            checks
+                .get_or_init(|| checked::Checks::of(context, unit.body))
+                .after(origin.node, unit.body)
+        };
         if first.tag != NULL && (sites.len() > 1 || checked()) {
             continue;
         }
@@ -341,7 +346,8 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: 
             }
             let message = format!("Null pointer dereference of {name} in {label}");
             // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
-            let thrown = strip(first.at).kind() == "identifier" && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
+            let thrown = strip(first.at).kind() == "identifier"
+                && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
             context.report_listed(
                 ALWAYS,
                 first.at,
@@ -362,14 +368,30 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: 
             if first.exception {
                 // A null that came only by the way a `switch` takes when no case matches.
                 let message = format!("{message} on exception path");
-                context.report_listed(EXCEPTION_PATH, first.at, at, message, place, 2, vec![name, label.to_string()]);
+                context.report_listed(
+                    EXCEPTION_PATH,
+                    first.at,
+                    at,
+                    message,
+                    place,
+                    2,
+                    vec![name, label.to_string()],
+                );
                 continue;
             }
             if never || (super::hardened() && chain::excluded(context, first.at, &name)) {
                 continue;
             }
             let level = priority::of(unit, flow, first);
-            context.report_listed(SOME_PATH, first.at, at, message, place, level, vec![name, label.to_string()]);
+            context.report_listed(
+                SOME_PATH,
+                first.at,
+                at,
+                message,
+                place,
+                level,
+                vec![name, label.to_string()],
+            );
         }
     }
 }
@@ -385,7 +407,9 @@ fn copied(unit: &Unit, node: Node) -> bool {
     match above.kind() {
         "enhanced_for_statement" => matches!(kind, Some(crate::java::types::model::Type::Array(_))),
         "synchronized_statement" => true,
-        "switch_expression" => matches!(kind, Some(crate::java::types::model::Type::Class(name, _)) if name == "java.lang.String"),
+        "switch_expression" => {
+            matches!(kind, Some(crate::java::types::model::Type::Class(name, _)) if name == "java.lang.String")
+        }
         _ => false,
     }
 }
@@ -398,13 +422,7 @@ fn place_of(unit: &Unit, label: &str, name: &str) -> String {
     }
 }
 
-fn update_null_fields(
-    nulls: &mut HashMap<String, bool>,
-    unit: &Unit,
-    flow: &Flow,
-    body: Node,
-    init: &Initializer,
-) {
+fn update_null_fields(nulls: &mut HashMap<String, bool>, unit: &Unit, flow: &Flow, body: Node, init: &Initializer) {
     let Some(end) = flow.end_store.as_ref() else {
         nulls.clear();
         return;
@@ -439,11 +457,7 @@ fn update_null_fields(
 
 fn class<'a>(shared: &Shared<'_, 'a>, class: Node<'a>, own: &str) {
     let context = shared.context;
-    let labels = Labels {
-        context,
-        own,
-        class,
-    };
+    let labels = Labels { context, own, class };
     let mut instance_nulls: HashMap<String, bool> = HashMap::new();
     let mut static_nulls: HashMap<String, bool> = HashMap::new();
     for member in members(class) {
@@ -501,10 +515,7 @@ fn lambdas(body: Node) -> Vec<Node> {
 /// The body of a lambda is a method of its own: only the redundant tests and known-null reads are reported in it.
 fn lambda_body<'a>(shared: &Shared<'_, 'a>, own: &str, lambda: Node<'a>) {
     let context = shared.context;
-    let (Some(body), Some(label)) = (
-        lambda.child_by_field_name("body"),
-        names::lambda(context, lambda),
-    ) else {
+    let (Some(body), Some(label)) = (lambda.child_by_field_name("body"), names::lambda(context, lambda)) else {
         return;
     };
     let parameters = lambda
@@ -550,12 +561,7 @@ pub fn null_dereference<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
 /// and the rules measured for `equals` apply. With `locks` on, locking counts, as does a dereference in a
 /// `finally` or a `synchronized` block, but not one that a `catch` of `NullPointerException`, `RuntimeException` or
 /// `Exception` around it would see (the rules measured for parameters marked as nullable).
-pub fn dereferenced_parameters<'a>(
-    context: &Context<'a>,
-    own: &str,
-    declaration: Node<'a>,
-    locks: bool,
-) -> u64 {
+pub fn dereferenced_parameters<'a>(context: &Context<'a>, own: &str, declaration: Node<'a>, locks: bool) -> u64 {
     let Some(body) = declaration.child_by_field_name("body") else {
         return 0;
     };
@@ -582,10 +588,7 @@ pub fn dereferenced_parameters<'a>(
 /// `@CheckForNull` (or a nickname), JSR-305 or SpotBugs `@Nullable`, `@UnknownNullness` or
 /// `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`, on itself or on a method it overrides.
 pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> bool {
-    const NULLABLE: &[&str] = &[
-        "javax.annotation.Nullable",
-        "edu.umd.cs.findbugs.annotations.Nullable",
-    ];
+    const NULLABLE: &[&str] = &["javax.annotation.Nullable", "edu.umd.cs.findbugs.annotations.Nullable"];
     let resolver = context.resolver;
     let written = crate::java::helpers::annotation_names(context.file, declaration);
     if written.iter().any(|name| {
@@ -599,9 +602,7 @@ pub fn declared_nullable(context: &Context, own: &str, declaration: Node) -> boo
         .child_by_field_name("name")
         .map(|name| context.text(name))
         .unwrap_or_default();
-    let parameters = resolver
-        .parameters(declaration.child_by_field_name("parameters"))
-        .0;
+    let parameters = resolver.parameters(declaration.child_by_field_name("parameters")).0;
     let index = resolver.index;
     let found = index.get(own).and_then(|info| {
         info.methods
@@ -616,7 +617,8 @@ pub(super) fn shown(unit: &Unit, origin: &forward::Origin, first: &Site) -> Stri
     let variable = first.path.map(|path| unit.finder.all[path].shown.clone());
     let certain = first.tag == NULL && origin.kind == Kind::Unnamed;
     // A `null` stored in a variable and met by other values: SpotBugs names it by how its way ended.
-    let stored = first.tag != NULL && (origin.kind == Kind::Unnamed || origin.kind == Kind::Constant && origin.name.is_none());
+    let stored =
+        first.tag != NULL && (origin.kind == Kind::Unnamed || origin.kind == Kind::Constant && origin.name.is_none());
     match stored {
         true if first.tail => Some("null".to_string()),
         true => variable.clone(),

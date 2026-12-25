@@ -13,7 +13,10 @@ use tree_sitter::Node;
 
 pub const ID: &str = "HttpClientWithoutBootBuilder";
 
-const INSTRUMENTED: &[&str] = &["org.springframework.boot.actuate.endpoint.annotation.Endpoint", "io.micrometer.tracing.Tracer"];
+const INSTRUMENTED: &[&str] = &[
+    "org.springframework.boot.actuate.endpoint.annotation.Endpoint",
+    "io.micrometer.tracing.Tracer",
+];
 /// What shows that the application instruments or customizes its clients here.
 const HANDLED: &[&str] = &[
     "ObservationRegistry",
@@ -29,14 +32,28 @@ const HANDLED: &[&str] = &[
 ];
 /// Classes whose own calls are kept out of the application's metrics and traces on purpose.
 const OUTSIDE_TELEMETRY: &[&str] = &["Exporter", "Sender", "HealthIndicator"];
-const TYPE_DECLARATIONS: &[&str] = &["class_declaration", "record_declaration", "enum_declaration", "interface_declaration"];
+const TYPE_DECLARATIONS: &[&str] = &[
+    "class_declaration",
+    "record_declaration",
+    "enum_declaration",
+    "interface_declaration",
+];
 /// A reactive application has no auto-configured blocking builder.
 const REACTIVE: &str = "org.springframework.web.reactive.DispatcherHandler";
 const SERVLET: &str = "org.springframework.web.servlet.DispatcherServlet";
 /// Starters that instrument client beans after they are built.
-const INSTRUMENTS_BEANS: &[&str] =
-    &["org.springframework.cloud.sleuth.Tracer", "io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration"];
-const STEREOTYPES: &[&str] = &["Component", "Service", "Repository", "Controller", "RestController", "Configuration"];
+const INSTRUMENTS_BEANS: &[&str] = &[
+    "org.springframework.cloud.sleuth.Tracer",
+    "io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration",
+];
+const STEREOTYPES: &[&str] = &[
+    "Component",
+    "Service",
+    "Repository",
+    "Controller",
+    "RestController",
+    "Configuration",
+];
 
 struct Client {
     class: &'static str,
@@ -65,20 +82,26 @@ const CLIENTS: &[Client] = &[
     Client {
         class: "org.springframework.web.client.RestTemplate",
         builder: "RestTemplateBuilder",
-        configured: ["org.springframework.boot.web.client.RestTemplateBuilder", "org.springframework.boot.restclient.RestTemplateBuilder"],
+        configured: [
+            "org.springframework.boot.web.client.RestTemplateBuilder",
+            "org.springframework.boot.restclient.RestTemplateBuilder",
+        ],
     },
 ];
 
 pub struct HttpClientWithoutBootBuilder;
 
 fn annotated(file: &SourceFile, node: Node, names: &[&str]) -> bool {
-    annotation_names(file, node).iter().any(|found| names.contains(&found.rsplit('.').next().unwrap_or(found)))
+    annotation_names(file, node)
+        .iter()
+        .any(|found| names.contains(&found.rsplit('.').next().unwrap_or(found)))
 }
 
 fn outside_telemetry(file: &SourceFile, class: Node) -> bool {
-    ["interfaces", "superclass"].iter().filter_map(|part| class.child_by_field_name(part)).any(|part| {
-        OUTSIDE_TELEMETRY.iter().any(|name| file.text_of(part).contains(name))
-    })
+    ["interfaces", "superclass"]
+        .iter()
+        .filter_map(|part| class.child_by_field_name(part))
+        .any(|part| OUTSIDE_TELEMETRY.iter().any(|name| file.text_of(part).contains(name)))
 }
 
 /// Whether the node is set-up code of the application context: a `@Bean` method, or an instance field, initializer
@@ -89,7 +112,9 @@ fn set_up(file: &SourceFile, node: Node) -> bool {
     while let Some(at) = current {
         match at.kind() {
             "method_declaration" => {
-                let builder = at.child_by_field_name("type").is_some_and(|kind| file.text_of(kind).ends_with("Builder"));
+                let builder = at
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| file.text_of(kind).ends_with("Builder"));
                 if builder || !annotated(file, at, &["Bean"]) {
                     return false;
                 }
@@ -98,7 +123,9 @@ fn set_up(file: &SourceFile, node: Node) -> bool {
             "field_declaration" if has_modifier(at, "static") => return false,
             "static_initializer" | "object_creation_expression" => return false,
             kind if TYPE_DECLARATIONS.contains(&kind) => {
-                return kind == "class_declaration" && !outside_telemetry(file, at) && (bean || annotated(file, at, STEREOTYPES));
+                return kind == "class_declaration"
+                    && !outside_telemetry(file, at)
+                    && (bean || annotated(file, at, STEREOTYPES));
             }
             _ => {}
         }
@@ -110,8 +137,16 @@ fn set_up(file: &SourceFile, node: Node) -> bool {
 /// Whether a builder chain sets the request factory or connector, which is where timeouts go.
 fn sets_transport(file: &SourceFile, node: Node) -> bool {
     let mut at = node;
-    while let Some(up) = parent(at).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == at.id())) {
-        let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    while let Some(up) = parent(at).filter(|up| {
+        up.kind() == "method_invocation"
+            && up
+                .child_by_field_name("object")
+                .is_some_and(|object| object.id() == at.id())
+    }) {
+        let name = up
+            .child_by_field_name("name")
+            .map(|name| file.text_of(name))
+            .unwrap_or_default();
         if matches!(name, "requestFactory" | "clientConnector") {
             return true;
         }
@@ -121,13 +156,23 @@ fn sets_transport(file: &SourceFile, node: Node) -> bool {
 }
 
 /// The client that the node builds by hand with its own timeouts, with the call as written.
-fn built<'f>(file: &'f SourceFile, resolver: &Resolver, index: &TypeIndex, node: Node) -> Option<(&'static Client, &'f str)> {
+fn built<'f>(
+    file: &'f SourceFile,
+    resolver: &Resolver,
+    index: &TypeIndex,
+    node: Node,
+) -> Option<(&'static Client, &'f str)> {
     let arguments = node.child_by_field_name("arguments")?;
-    let given: Vec<Node> = children(arguments).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect();
+    let given: Vec<Node> = children(arguments)
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        .collect();
     let class = match node.kind() {
         "object_creation_expression" => {
             let written = node.child_by_field_name("type")?;
-            let class = resolver.class_name(node, file.text_of(written)).filter(|class| class.ends_with(".RestTemplate"))?;
+            let class = resolver
+                .class_name(node, file.text_of(written))
+                .filter(|class| class.ends_with(".RestTemplate"))?;
             let factory_given = given.len() == 1 && file.text_of(given[0]).to_ascii_lowercase().contains("factory");
             if !(factory_given || given.is_empty() && file.text.contains(".setRequestFactory(")) {
                 return None;
@@ -136,7 +181,9 @@ fn built<'f>(file: &'f SourceFile, resolver: &Resolver, index: &TypeIndex, node:
         }
         "method_invocation" => {
             let name = file.text_of(node.child_by_field_name("name")?);
-            let Receiver::Static(class) = resolver.receiver(node.child_by_field_name("object")?)? else { return None };
+            let Receiver::Static(class) = resolver.receiver(node.child_by_field_name("object")?)? else {
+                return None;
+            };
             if name != "builder" || !given.is_empty() || !sets_transport(file, node) {
                 return None;
             }
@@ -161,9 +208,13 @@ impl FileRule for HttpClientWithoutBootBuilder {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         if !super::in_main(project, &file.path)
-            || !["RestClient", "WebClient", "RestTemplate"].iter().any(|name| file.text.contains(name))
+            || !["RestClient", "WebClient", "RestTemplate"]
+                .iter()
+                .any(|name| file.text.contains(name))
             || !INSTRUMENTED.iter().any(|name| project.index.seen(name))
             || INSTRUMENTS_BEANS.iter().any(|name| project.index.seen(name))
             || HANDLED.iter().any(|word| file.text.contains(word))
@@ -176,7 +227,9 @@ impl FileRule for HttpClientWithoutBootBuilder {
             if !matches!(node.kind(), "method_invocation" | "object_creation_expression") {
                 return;
             }
-            let Some((client, written)) = built(file, &resolver, &project.index, node) else { return };
+            let Some((client, written)) = built(file, &resolver, &project.index, node) else {
+                return;
+            };
             if set_up(file, node) {
                 let message = format!(
                     "`{written}` builds a client that Spring Boot does not instrument or customize, so its calls are missing from \

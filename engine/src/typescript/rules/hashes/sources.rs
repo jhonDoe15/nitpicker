@@ -7,10 +7,29 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const OTP_KEYS: [&str; 7] = ["digits", "period", "step", "counter", "window", "secret", "issuer"];
-const WEAK_PACKAGES: [&str; 10] =
-    ["md5", "md5.js", "js-md5", "blueimp-md5", "spark-md5", "ts-md5", "sha1", "js-sha1", "crypto-js/md5", "crypto-js/sha1"];
+const WEAK_PACKAGES: [&str; 10] = [
+    "md5",
+    "md5.js",
+    "js-md5",
+    "blueimp-md5",
+    "spark-md5",
+    "ts-md5",
+    "sha1",
+    "js-sha1",
+    "crypto-js/md5",
+    "crypto-js/sha1",
+];
 const NOBLE_WEAK: &[&str] = &["md5", "sha1", "ripemd160"];
-const HASH_WASM_WEAK: &[&str] = &["md4", "md5", "sha1", "ripemd160", "createMD4", "createMD5", "createSHA1", "createRIPEMD160"];
+const HASH_WASM_WEAK: &[&str] = &[
+    "md4",
+    "md5",
+    "sha1",
+    "ripemd160",
+    "createMD4",
+    "createMD5",
+    "createSHA1",
+    "createRIPEMD160",
+];
 
 static WEAK_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:(?:rsa|dsa|ecdsa)-(?:with-)?)?(?:md[245]|sha-?1|ripemd-?160|rmd-?160)(?:-?with-?(?:rsa|dsa)?-?encryption|-?with-?rsa)?$")
@@ -43,7 +62,11 @@ pub fn is_message_digest(text: &str) -> bool {
 
 pub fn weak_named_imports(source: &str) -> Option<&'static [&'static str]> {
     match source {
-        "@noble/hashes/legacy" | "@noble/hashes/legacy.js" | "@noble/hashes/sha1" | "@noble/hashes/sha1.js" | "@noble/hashes/ripemd160"
+        "@noble/hashes/legacy"
+        | "@noble/hashes/legacy.js"
+        | "@noble/hashes/sha1"
+        | "@noble/hashes/sha1.js"
+        | "@noble/hashes/ripemd160"
         | "@noble/hashes/ripemd160.js" => Some(NOBLE_WEAK),
         "hash-wasm" => Some(HASH_WASM_WEAK),
         _ => None,
@@ -53,10 +76,17 @@ pub fn weak_named_imports(source: &str) -> Option<&'static [&'static str]> {
 /// `packageSource`: the module an import declaration or a `require` call names.
 pub fn package_source(node: Node) -> Option<String> {
     if node.is("ImportDeclaration") {
-        return node.node("source").and_then(|source| source.text("value")).map(|value| value.into_owned());
+        return node
+            .node("source")
+            .and_then(|source| source.text("value"))
+            .map(|value| value.into_owned());
     }
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("Identifier"))?;
-    (callee.name().as_deref() == Some("require")).then(|| string_value(node.list("arguments").first().copied().flatten())).flatten()
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("Identifier"))?;
+    (callee.name().as_deref() == Some("require"))
+        .then(|| string_value(node.list("arguments").first().copied().flatten()))
+        .flatten()
 }
 
 pub fn is_hmac_call(call: Node) -> bool {
@@ -69,7 +99,9 @@ fn includes(call: Node, node: Node) -> bool {
 
 /// `isHmacArgument`: a name passed to an HMAC call, or called to make a value passed to one.
 pub fn is_hmac_argument(identifier: Node) -> bool {
-    let Some(owner) = identifier.parent().filter(|owner| owner.is("CallExpression")) else { return false };
+    let Some(owner) = identifier.parent().filter(|owner| owner.is("CallExpression")) else {
+        return false;
+    };
     if includes(owner, identifier) {
         return is_hmac_call(owner);
     }
@@ -79,7 +111,10 @@ pub fn is_hmac_argument(identifier: Node) -> bool {
 
 /// `isHmacOptions`: an object with a one-time-password option, or `name: "HMAC"`.
 pub fn is_hmac_options(object: Option<Node>) -> bool {
-    let entries = object.filter(|object| object.is("ObjectExpression")).map(|object| object.nodes("properties")).unwrap_or_default();
+    let entries = object
+        .filter(|object| object.is("ObjectExpression"))
+        .map(|object| object.nodes("properties"))
+        .unwrap_or_default();
     entries.into_iter().any(|entry| {
         let key = static_key(entry);
         key.as_deref().is_some_and(|key| OTP_KEYS.contains(&key))

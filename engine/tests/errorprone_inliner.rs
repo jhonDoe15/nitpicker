@@ -10,7 +10,11 @@ use std::process::Command;
 type Row = (String, u64, u64, String);
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-inliner").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone-inliner")
+        .join(name)
 }
 
 fn unique(case: &str) -> PathBuf {
@@ -24,11 +28,23 @@ fn library(case: &str, options: &[&str]) -> PathBuf {
     while let Some(folder) = pending.pop() {
         for entry in std::fs::read_dir(folder).expect("library").flatten() {
             let path = entry.path();
-            if path.is_dir() { pending.push(path) } else { sources.push(path) }
+            if path.is_dir() {
+                pending.push(path)
+            } else {
+                sources.push(path)
+            }
         }
     }
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-    let compiled = Command::new(javac).args(options).arg("-d").arg(&classes).args(&sources).env_remove("JAVA_TOOL_OPTIONS").status();
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
+    let compiled = Command::new(javac)
+        .args(options)
+        .arg("-d")
+        .arg(&classes)
+        .args(&sources)
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status();
     assert!(compiled.expect("javac runs").success());
     classes
 }
@@ -42,26 +58,50 @@ fn run(dir: &Path, classes: &Path, case: &str) -> (Vec<Row>, Vec<String>) {
         .arg(&out)
         .arg("--classpath")
         .arg(classes)
-        .arg("--errorprone-only").arg("InlineMeInliner")
+        .arg("--errorprone-only")
+        .arg("InlineMeInliner")
         .status();
     assert!(status.expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", dir.display());
-    let file = |finding: &serde_json::Value| finding["file"].as_str().expect("file").trim_start_matches(&prefix).to_string();
+    let file = |finding: &serde_json::Value| {
+        finding["file"]
+            .as_str()
+            .expect("file")
+            .trim_start_matches(&prefix)
+            .to_string()
+    };
     let findings = report["findings"].as_array().expect("findings");
     let mut rows: Vec<Row> = findings
         .iter()
         .filter(|finding| finding["rule"] == "InlineMeInliner")
-        .map(|finding| (file(finding), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"), finding["message"].as_str().expect("message").to_string()))
+        .map(|finding| {
+            (
+                file(finding),
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     rows.sort();
-    let handed: BTreeSet<String> = handed::handed_back(&report, &prefix).into_iter().map(|(file, _)| file).collect();
+    let handed: BTreeSet<String> = handed::handed_back(&report, &prefix)
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
     (rows, handed.into_iter().collect())
 }
 
 fn expected(key: &str) -> Vec<Row> {
-    let listed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("errorprone-inliner-classpath.json")).expect("expected");
+    let listed = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("expected")
+            .join("errorprone-inliner-classpath.json"),
+    )
+    .expect("expected");
     let all: serde_json::Value = serde_json::from_str(&listed).expect("json");
     serde_json::from_value(all[key].clone()).expect("rows")
 }
@@ -99,13 +139,22 @@ fn inliner_hands_back_a_use_with_the_name_that_does_not_resolve() {
 fn inliner_imports_a_class_that_a_local_name_hides_as_error_prone_does() {
     let classes = library("shadowed", &["-g"]);
     let dir = unique("shadowed-sources");
-    let shared = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone").join("e").join("inliner");
+    let shared = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone")
+        .join("e")
+        .join("inliner");
     for (folder, file) in [("inla", "Api.java"), ("inlb", "Helper.java")] {
         std::fs::create_dir_all(dir.join(folder)).expect("folder");
         std::fs::copy(shared.join(folder).join(file), dir.join(folder).join(file)).expect("copy");
     }
     std::fs::create_dir_all(dir.join("q")).expect("folder");
-    std::fs::copy(fixture("shadowed").join("q").join("L.java"), dir.join("q").join("L.java")).expect("copy");
+    std::fs::copy(
+        fixture("shadowed").join("q").join("L.java"),
+        dir.join("q").join("L.java"),
+    )
+    .expect("copy");
     let (rows, handed) = run(&dir, &classes, "shadowed-run");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&classes);

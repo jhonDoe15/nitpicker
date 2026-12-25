@@ -48,7 +48,10 @@ const DTO: (&str, &str) = (
 );
 
 fn class(name: &str, body: &str) -> (String, String) {
-    (format!("p/{name}.java"), format!("package p;\nclass {name} {{\n  {body}\n}}\n"))
+    (
+        format!("p/{name}.java"),
+        format!("package p;\nclass {name} {{\n  {body}\n}}\n"),
+    )
 }
 
 const BUILD: &str = "return new Dto(user.getId(), user.getName(), user.getMail());";
@@ -60,7 +63,10 @@ fn mapper(body: &str) -> (String, String) {
 
 fn files(name: &str, converter: &str, site: &str) -> Vec<String> {
     let (a, b) = (mapper(converter), class("Site", site));
-    run(name, &[USER, DTO, (&a.0, &a.1), (&b.0, &b.1)]).into_iter().map(|(file, _)| file).collect()
+    run(name, &[USER, DTO, (&a.0, &a.1), (&b.0, &b.1)])
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect()
 }
 
 #[test]
@@ -82,7 +88,11 @@ fn another_mapping_or_a_part_of_it_stays_silent() {
     .iter()
     .enumerate()
     {
-        assert_eq!(files(&format!("differs-{index}"), BUILD, site), Vec::<String>::new(), "{site}");
+        assert_eq!(
+            files(&format!("differs-{index}"), BUILD, site),
+            Vec::<String>::new(),
+            "{site}"
+        );
     }
     let lost = "void send(User u) { var d = new Dto(); d.setId(u.getId()); d.setName(u.getName()); }";
     assert_eq!(files("part", SET, lost), Vec::<String>::new());
@@ -97,10 +107,16 @@ fn a_method_that_does_more_than_build_is_not_a_converter() {
 
 #[test]
 fn two_converters_are_told_to_become_one() {
-    let (a, b) = (mapper(BUILD), class("Other", &format!("private Dto map(User user) {{\n    {BUILD}\n  }}")));
+    let (a, b) = (
+        mapper(BUILD),
+        class("Other", &format!("private Dto map(User user) {{\n    {BUILD}\n  }}")),
+    );
     let found = run("two", &[USER, DTO, (&a.0, &a.1), (&b.0, &b.1)]);
     assert_eq!(found.len(), 2);
-    assert!(found.iter().all(|(_, message)| message.contains("second converter")), "{found:?}");
+    assert!(
+        found.iter().all(|(_, message)| message.contains("second converter")),
+        "{found:?}"
+    );
 }
 
 const RICH: (&str, &str) = (
@@ -142,7 +158,11 @@ fn a_converter_the_advice_cannot_stand_for_is_ignored() {
     .iter()
     .enumerate()
     {
-        assert_eq!(findings(&format!("ignored-{index}"), converter, PLAIN_SITE), [], "{converter}");
+        assert_eq!(
+            findings(&format!("ignored-{index}"), converter, PLAIN_SITE),
+            [],
+            "{converter}"
+        );
     }
     let converter = format!("static Dto toDto(User user) {{ return {body}; }}");
     let anonymous = "void send(User u) { consume(new Dto(u.getId(), u.getName(), u.getMail()) {}); }";
@@ -153,8 +173,11 @@ fn a_converter_the_advice_cannot_stand_for_is_ignored() {
 fn the_call_is_advised_only_for_a_static_method_the_site_can_reach() {
     let body = "return new Dto(user.getId(), user.getName(), user.getMail());";
     for (index, modifiers, called) in [(0, "static", true), (1, "", false), (2, "private static", false)] {
-        let found =
-            findings(&format!("reach-{index}"), &format!("{modifiers} Dto toDto(User user) {{ {body} }}"), PLAIN_SITE);
+        let found = findings(
+            &format!("reach-{index}"),
+            &format!("{modifiers} Dto toDto(User user) {{ {body} }}"),
+            PLAIN_SITE,
+        );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].1.contains("call it with `u`"), called, "{}", found[0].1);
     }
@@ -169,6 +192,9 @@ fn another_module_is_not_told_to_call_a_method_it_may_not_see() {
     let (path, text) = class("Site", PLAIN_SITE);
     for (index, root) in ["b/src/main/java/", "a/src/jmh/java/"].iter().enumerate() {
         let moved = format!("{root}{path}");
-        assert_eq!(run(&format!("module-{index}"), &[USER, DTO, converter, (&moved, &text)]), []);
+        assert_eq!(
+            run(&format!("module-{index}"), &[USER, DTO, converter, (&moved, &text)]),
+            []
+        );
     }
 }

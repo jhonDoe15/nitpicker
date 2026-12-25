@@ -20,7 +20,12 @@ struct QueryFilter<'a> {
 
 /// Runs the rule and gives the call sites it reported (`key#node`), which `DeletedItemInMemory` leaves alone.
 pub fn run(program: &Program, soft: &SoftDelete, report: &mut Report) -> HashSet<String> {
-    let mut rule = QueryFilter { program, soft, report, reported: HashSet::new() };
+    let mut rule = QueryFilter {
+        program,
+        soft,
+        report,
+        reported: HashSet::new(),
+    };
     let source = QueryReads::new(program, soft);
     let mut all = source.declared();
     all.extend(source.inline());
@@ -45,7 +50,10 @@ pub fn run(program: &Program, soft: &SoftDelete, report: &mut Report) -> HashSet
 
 impl QueryFilter<'_> {
     fn filtered(&self, read: &Read) -> bool {
-        self.soft.of(&read.entity).iter().any(|flag| flag.mentioned_in(&read.text))
+        self.soft
+            .of(&read.entity)
+            .iter()
+            .any(|flag| flag.mentioned_in(&read.text))
     }
 
     fn calls_of(&mut self, read: &Read, count: (usize, usize)) {
@@ -64,9 +72,14 @@ impl QueryFilter<'_> {
     }
 
     fn add(&mut self, read: &Read, (total, filtered): (usize, usize), flow: &MethodFlow, index: usize) {
-        let Some(flag) = self.soft.of(&read.entity).first() else { return };
+        let Some(flag) = self.soft.of(&read.entity).first() else {
+            return;
+        };
         let def = flow.def();
-        self.reported.insert(format!("{}#{index}", program::key(flow.owner_name(), &def.name, &def.desc)));
+        self.reported.insert(format!(
+            "{}#{index}",
+            program::key(flow.owner_name(), &def.name, &def.desc)
+        ));
         let entity = simple(&read.entity);
         let detail = format!("{}|{entity}|{}", flow.name, read.label);
         let extra = vec![

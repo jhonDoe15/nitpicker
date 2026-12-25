@@ -13,14 +13,25 @@ pub const LOCK: &str = "RemoteCallUnderLock";
 pub fn run(program: &Program, summaries: &Summaries, scopes: &Scopes<'_>, report: &mut Report) {
     let path = |site: &Call, kind: &str| summaries.at(program, site).get(kind).cloned();
     for scope in scopes.transactions() {
-        let sites: Vec<Call> = scopes.sites(&scope).into_iter().filter(|site| !scopes.suspends(site)).collect();
+        let sites: Vec<Call> = scopes
+            .sites(&scope)
+            .into_iter()
+            .filter(|site| !scopes.suspends(site))
+            .collect();
         if sites.iter().any(|site| path(site, DATABASE).is_some()) {
             add(program, &path, TRANSACTION, &scope, &sites, report);
         }
     }
-    for scope in scopes.locks().into_iter().filter(|scope| !scopes.memoized_loader(scope)) {
-        let sites: Vec<Call> =
-            scopes.sites(&scope).into_iter().filter(|site| !scopes.fill_once(&scope, site)).collect();
+    for scope in scopes
+        .locks()
+        .into_iter()
+        .filter(|scope| !scopes.memoized_loader(scope))
+    {
+        let sites: Vec<Call> = scopes
+            .sites(&scope)
+            .into_iter()
+            .filter(|site| !scopes.fill_once(&scope, site))
+            .collect();
         add(program, &path, LOCK, &scope, &sites, report);
     }
 }

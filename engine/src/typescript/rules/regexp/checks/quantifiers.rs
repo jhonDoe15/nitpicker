@@ -39,18 +39,29 @@ pub fn quant_text(quant: Quant) -> String {
     } else {
         format!("{{{},{}}}", number(quant.min), number(quant.max))
     };
-    if quant.greedy == Some(false) { format!("{value}?") } else { value }
+    if quant.greedy == Some(false) {
+        format!("{value}?")
+    } else {
+        value
+    }
 }
 
 /// `getQuantifierOffsets`: the quantifier's own text, after its element and before a lazy `?`.
 pub fn quant_offsets(run: &Run, id: Id) -> (u32, u32) {
     let node = run.pattern.node(id);
     let element = run.pattern.node(run.pattern.element(id));
-    (element.end - node.start, node.end - node.start - u32::from(!node.greedy))
+    (
+        element.end - node.start,
+        node.end - node.start - u32::from(!node.greedy),
+    )
 }
 
 fn quant_of(node: &Node) -> Quant {
-    Quant { min: node.min, max: node.max, greedy: Some(node.greedy) }
+    Quant {
+        min: node.min,
+        max: node.max,
+        greedy: Some(node.greedy),
+    }
 }
 
 pub fn check(run: &mut Run) {
@@ -62,7 +73,10 @@ pub fn check(run: &mut Run) {
         let element = run.pattern.element(id);
         let (low, high) = quant_offsets(run, id);
         if node.min > 0.0 && run.wants(CONFUSING) && is_potentially_empty(run.pattern, element, run.flags) {
-            let proposal = quant_text(Quant { min: 0.0, ..quant_of(&node) });
+            let proposal = quant_text(Quant {
+                min: 0.0,
+                ..quant_of(&node)
+            });
             let message = format!(
                 "This quantifier is confusing because its minimum is {} but it can match the empty string. Maybe replace it with `{proposal}` to reflect that it can match the empty string?",
                 number(node.min)
@@ -73,7 +87,11 @@ pub fn check(run: &mut Run) {
         if node.min == node.max && run.wants(TWO_NUMBERS) {
             let text = run.text(node.start + low, node.start + high);
             if is_two_numbers(&text) {
-                run.report(TWO_NUMBERS, (node.start + low, node.start + high), format!("Unexpected quantifier '{text}'."));
+                run.report(
+                    TWO_NUMBERS,
+                    (node.start + low, node.start + high),
+                    format!("Unexpected quantifier '{text}'."),
+                );
             }
         }
         if node.max == 0.0 {
@@ -90,9 +108,15 @@ pub fn check(run: &mut Run) {
 
 /// `^\{\d+,\d+\}$`.
 fn is_two_numbers(text: &str) -> bool {
-    let Some(inner) = text.strip_prefix('{').and_then(|rest| rest.strip_suffix('}')) else { return false };
-    let Some((low, high)) = inner.split_once(',') else { return false };
-    [low, high].iter().all(|digits| !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit()))
+    let Some(inner) = text.strip_prefix('{').and_then(|rest| rest.strip_suffix('}')) else {
+        return false;
+    };
+    let Some((low, high)) = inner.split_once(',') else {
+        return false;
+    };
+    [low, high]
+        .iter()
+        .all(|digits| !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit()))
 }
 
 fn useless(run: &mut Run, id: Id, node: &Node, element: Id) {
@@ -103,7 +127,8 @@ fn useless(run: &mut Run, id: Id, node: &Node, element: Id) {
         "Unexpected useless quantifier."
     } else if is_empty(run.pattern, element, run.flags) {
         "Unexpected useless quantifier. The quantified element doesn't consume or assert characters."
-    } else if node.min == 0.0 && node.max == 1.0 && node.greedy && is_potentially_empty(run.pattern, element, run.flags) {
+    } else if node.min == 0.0 && node.max == 1.0 && node.greedy && is_potentially_empty(run.pattern, element, run.flags)
+    {
         "Unexpected useless quantifier. The quantified element can already accept the empty string, so this quantifier is redundant."
     } else if node.min >= 1.0 && is_zero_length(run.pattern, element, run.flags) {
         "Unexpected useless quantifier. The quantified element doesn't consume characters."
@@ -123,8 +148,16 @@ fn combined(parent: &Node, child: &Node) -> Option<Quant> {
         return None;
     }
     let (a, b, c, d) = (child.min, child.max, parent.min, parent.max);
-    let fits = if b.is_infinite() && c == 0.0 { a <= 1.0 } else { c == d || b * c + 1.0 >= a * (c + 1.0) };
-    fits.then_some(Quant { min: a * c, max: b * d, greedy: Some(parent.greedy) })
+    let fits = if b.is_infinite() && c == 0.0 {
+        a <= 1.0
+    } else {
+        c == d || b * c + 1.0 >= a * (c + 1.0)
+    };
+    fits.then_some(Quant {
+        min: a * c,
+        max: b * d,
+        greedy: Some(parent.greedy),
+    })
 }
 
 /// `getSimplifiedChildQuant`.
@@ -140,7 +173,11 @@ fn simplified(parent: &Node, child: &Node) -> Option<Quant> {
     if parent.max.is_infinite() && (min == 0.0 || min == 1.0) && max > 1.0 {
         max = 1.0;
     }
-    Some(Quant { min, max, greedy: Some(child.greedy) })
+    Some(Quant {
+        min,
+        max,
+        greedy: Some(child.greedy),
+    })
 }
 
 /// no-trivially-nested-quantifier.
@@ -150,25 +187,35 @@ fn nested(run: &mut Run, id: Id, node: &Node, element: Id) {
     }
     let alternatives = run.pattern.children(element).to_vec();
     for alternative in &alternatives {
-        let [single] = run.pattern.children(*alternative) else { continue };
+        let [single] = run.pattern.children(*alternative) else {
+            continue;
+        };
         let child = run.pattern.node(*single).clone();
         if child.kind != Kind::Quantifier || is_trivial(&child) {
             continue;
         }
         if alternatives.len() == 1 {
             let Some(quant) = combined(node, &child) else { continue };
-            let message = format!("These two quantifiers are trivially nested and can be replaced with '{}'.", quant_text(quant));
+            let message = format!(
+                "These two quantifiers are trivially nested and can be replaced with '{}'.",
+                quant_text(quant)
+            );
             run.report_node(NESTED, id, message);
             continue;
         }
-        let Some(quant) = simplified(node, &child) else { continue };
+        let Some(quant) = simplified(node, &child) else {
+            continue;
+        };
         if quant.min == child.min && quant.max == child.max {
             continue;
         }
         let message = if quant.min == 1.0 && quant.max == 1.0 {
             "This nested quantifier can be removed.".to_string()
         } else {
-            format!("This nested quantifier can be simplified to '{}'.", quant_text(Quant { greedy: None, ..quant }))
+            format!(
+                "This nested quantifier can be simplified to '{}'.",
+                quant_text(Quant { greedy: None, ..quant })
+            )
         };
         run.report_node(NESTED, *single, message);
     }

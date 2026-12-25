@@ -8,9 +8,13 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d+)\.(\d+)").
 
 /// `isAtLeast`: the version's major and minor number are at least these.
 pub fn is_at_least(version: Option<&str>, major: u64, minor: u64) -> bool {
-    let Some(found) = VERSION.captures(version.unwrap_or_default()) else { return false };
+    let Some(found) = VERSION.captures(version.unwrap_or_default()) else {
+        return false;
+    };
     let number = |at: usize| found.get(at).and_then(|part| part.as_str().parse::<u64>().ok());
-    let (Some(found_major), Some(found_minor)) = (number(1), number(2)) else { return false };
+    let (Some(found_major), Some(found_minor)) = (number(1), number(2)) else {
+        return false;
+    };
     found_major > major || (found_major == major && found_minor >= minor)
 }
 
@@ -19,7 +23,12 @@ pub fn is_modern_typeorm(version: Option<&str>) -> bool {
     is_at_least(version, 0, TYPEORM_MINOR)
 }
 
-const DEPENDENCY_SECTIONS: [&str; 4] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+const DEPENDENCY_SECTIONS: [&str; 4] = [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+];
 
 enum Manifest {
     Unreadable,
@@ -29,11 +38,17 @@ enum Manifest {
 fn manifest_at(directory: &Path) -> Option<Manifest> {
     let file = directory.join("package.json");
     let text = crate::engine::encoding::read_typescript(&file).ok()?;
-    let Ok(serde_json::Value::Object(value)) = serde_json::from_str::<serde_json::Value>(&text) else { return Some(Manifest::Unreadable) };
+    let Ok(serde_json::Value::Object(value)) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Some(Manifest::Unreadable);
+    };
     if !DEPENDENCY_SECTIONS.iter().any(|section| value.contains_key(*section)) {
         return None;
     }
-    let names = DEPENDENCY_SECTIONS.iter().filter_map(|section| value.get(*section).and_then(|entries| entries.as_object())).flat_map(|entries| entries.keys().cloned()).collect();
+    let names = DEPENDENCY_SECTIONS
+        .iter()
+        .filter_map(|section| value.get(*section).and_then(|entries| entries.as_object()))
+        .flat_map(|entries| entries.keys().cloned())
+        .collect();
     Some(Manifest::Found(file, names))
 }
 
@@ -47,7 +62,9 @@ pub fn project_dependencies(file: &str) -> std::collections::HashSet<String> {
     let absolute = std::path::absolute(file).unwrap_or_else(|_| PathBuf::from(file));
     let mut pending = absolute.parent().map(Path::to_path_buf);
     while let Some(directory) = pending.take() {
-        let Some(Manifest::Found(manifest, found)) = nearest_manifest(&directory) else { break };
+        let Some(Manifest::Found(manifest, found)) = nearest_manifest(&directory) else {
+            break;
+        };
         names.extend(found);
         let folder = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
         pending = folder.parent().map(Path::to_path_buf);

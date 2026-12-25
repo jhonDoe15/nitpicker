@@ -17,7 +17,9 @@ pub(super) fn settled(program: &Program, method: &Arc<Member>) -> bool {
         if owner.starts_with("java/util/function/") || RUNNERS.contains(&owner) {
             return false;
         }
-        let Some((declaring, at)) = program.declaration(owner, name, desc) else { continue };
+        let Some((declaring, at)) = program.declaration(owner, name, desc) else {
+            continue;
+        };
         if program.kinds.direct(owner, name, desc).is_some() {
             continue;
         }

@@ -2,12 +2,22 @@ use std::cmp::Ordering;
 
 #[inline(always)]
 unsafe fn halves(at: *const u8) -> (u64, u64) {
-    unsafe { (at.cast::<u64>().read_unaligned().to_be(), at.add(8).cast::<u64>().read_unaligned().to_be()) }
+    unsafe {
+        (
+            at.cast::<u64>().read_unaligned().to_be(),
+            at.add(8).cast::<u64>().read_unaligned().to_be(),
+        )
+    }
 }
 
 #[inline(always)]
 unsafe fn ends<T: Copy>(at: *const u8, count: usize) -> (T, T) {
-    unsafe { (at.cast::<T>().read_unaligned(), at.add(count - size_of::<T>()).cast::<T>().read_unaligned()) }
+    unsafe {
+        (
+            at.cast::<T>().read_unaligned(),
+            at.add(count - size_of::<T>()).cast::<T>().read_unaligned(),
+        )
+    }
 }
 
 #[inline(always)]
@@ -22,7 +32,10 @@ pub unsafe fn order(left: *const u8, right: *const u8, count: usize) -> i32 {
             let last = count - 16;
             let mut at = 0;
             loop {
-                let (a, b) = (left.add(at).cast::<u128>().read_unaligned(), right.add(at).cast::<u128>().read_unaligned());
+                let (a, b) = (
+                    left.add(at).cast::<u128>().read_unaligned(),
+                    right.add(at).cast::<u128>().read_unaligned(),
+                );
                 if a != b {
                     return sign(halves(left.add(at)).cmp(&halves(right.add(at))));
                 }
@@ -67,7 +80,9 @@ mod tests {
             for at in 0..count {
                 let mut other = base.clone();
                 other[at] = other[at].wrapping_add(128);
-                other[at + 1..].iter_mut().for_each(|byte| *byte = byte.wrapping_add(77));
+                other[at + 1..]
+                    .iter_mut()
+                    .for_each(|byte| *byte = byte.wrapping_add(77));
                 assert_eq!(compared(&base, &other), base.cmp(&other), "{count} bytes, byte {at}");
                 assert_eq!(compared(&other, &base), other.cmp(&base), "{count} bytes, byte {at}");
             }

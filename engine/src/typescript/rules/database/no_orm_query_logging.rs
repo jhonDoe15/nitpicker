@@ -3,8 +3,8 @@
 use super::fixes;
 use super::modules::{Family, ModuleScope, callee_label, constructed_name};
 use super::options::{
-    array_texts, factory_call, has_key, has_opaque_spread, is_condition, is_env_read, is_orm_options, is_switched_on, is_unconditional_function, object_of,
-    property_key, text_of,
+    array_texts, factory_call, has_key, has_opaque_spread, is_condition, is_env_read, is_orm_options, is_switched_on,
+    is_unconditional_function, object_of, property_key, text_of,
 };
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::leaves::leaf_values;
@@ -34,14 +34,19 @@ fn is_console_method(leaf: Node) -> bool {
 
 fn is_string_like<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let leaves = leaf_values(scopes, node);
-    !leaves.is_empty() && leaves.into_iter().all(|leaf| matches!(leaf.kind(), "Literal" | "TemplateLiteral") || is_env_read(leaf))
+    !leaves.is_empty()
+        && leaves
+            .into_iter()
+            .all(|leaf| matches!(leaf.kind(), "Literal" | "TemplateLiteral") || is_env_read(leaf))
 }
 
 fn prisma_entry_logs<'s>(scopes: &Scopes<'_, 's>, element: Node<'s>) -> bool {
     if string_value(resolved_value(scopes, Some(element))).as_deref() == Some(QUERY_LEVEL) {
         return true;
     }
-    let Some(entry) = object_of(scopes, Some(element)) else { return false };
+    let Some(entry) = object_of(scopes, Some(element)) else {
+        return false;
+    };
     if text_of(scopes, entry, "level").as_deref() != Some(QUERY_LEVEL) {
         return false;
     }
@@ -49,7 +54,9 @@ fn prisma_entry_logs<'s>(scopes: &Scopes<'_, 's>, element: Node<'s>) -> bool {
 }
 
 fn is_class_extending(node: Node, name: &str) -> bool {
-    let owner = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "ClassDeclaration" | "ClassExpression"));
+    let owner = node
+        .ancestors()
+        .find(|ancestor| matches!(ancestor.kind(), "ClassDeclaration" | "ClassExpression"));
     let superclass = owner.and_then(|owner| owner.node("superClass"));
     superclass.is_some_and(|superclass| superclass.is("Identifier") && superclass.name().as_deref() == Some(name))
 }
@@ -61,13 +68,20 @@ fn is_prisma_options(object: Node) -> bool {
         return call_name(call).as_deref() == Some("PrismaClient");
     }
     let callee = call.node("callee");
-    call.is("CallExpression") && callee.is_some_and(|callee| callee.is("Super")) && first && is_class_extending(call, "PrismaClient")
+    call.is("CallExpression")
+        && callee.is_some_and(|callee| callee.is("Super"))
+        && first
+        && is_class_extending(call, "PrismaClient")
 }
 
 fn is_drizzle_options(scope: &ModuleScope, object: Node) -> bool {
-    let Some(call) = object.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = object.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let names = scope.orm_locals("drizzle");
-    scope.has(Family::Drizzle) && call.nodes("arguments").contains(&object) && constructed_name(call).is_some_and(|name| names.contains(&name))
+    scope.has(Family::Drizzle)
+        && call.nodes("arguments").contains(&object)
+        && constructed_name(call).is_some_and(|name| names.contains(&name))
 }
 
 fn logging_on<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> bool {
@@ -82,19 +96,29 @@ fn logging_on<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> bool {
 }
 
 fn debug_on<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> bool {
-    is_switched_on(scopes, value) || leaf_values(scopes, value).into_iter().any(|leaf| any_text(array_texts(scopes, leaf), &DEBUG_LEVELS))
+    is_switched_on(scopes, value)
+        || leaf_values(scopes, value)
+            .into_iter()
+            .any(|leaf| any_text(array_texts(scopes, leaf), &DEBUG_LEVELS))
 }
 
 fn prisma_logs_queries<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> bool {
     leaf_values(scopes, value).into_iter().any(|leaf| {
         let array = resolved_value(scopes, Some(leaf)).filter(|array| array.is("ArrayExpression"));
-        array.is_some_and(|array| array.nodes("elements").into_iter().any(|element| prisma_entry_logs(scopes, element)))
+        array.is_some_and(|array| {
+            array
+                .nodes("elements")
+                .into_iter()
+                .any(|element| prisma_entry_logs(scopes, element))
+        })
     })
 }
 
 fn drizzle_logs<'s>(scopes: &Scopes<'_, 's>, value: Option<Node<'s>>) -> bool {
     is_switched_on(scopes, value)
-        || leaf_values(scopes, value).into_iter().any(|leaf| leaf.is("NewExpression") && constructed_name(leaf).as_deref() == Some("DefaultLogger"))
+        || leaf_values(scopes, value)
+            .into_iter()
+            .any(|leaf| leaf.is("NewExpression") && constructed_name(leaf).as_deref() == Some("DefaultLogger"))
 }
 
 fn property_logs<'s>(scope: &ModuleScope<'_, '_, 's>, key: &str, object: Node<'s>, value: Option<Node<'s>>) -> bool {
@@ -135,10 +159,12 @@ fn constructs_logging<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
 fn construction_form<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option<String> {
     let form = if node.is("NewExpression") {
         let names = scope.orm_locals("Sequelize");
-        let sequelize = scope.has(Family::Sequelize) && constructed_name(node).is_some_and(|name| names.contains(&name));
+        let sequelize =
+            scope.has(Family::Sequelize) && constructed_name(node).is_some_and(|name| names.contains(&name));
         sequelize.then_some("new Sequelize(...)")?
     } else {
-        (callee_label(node).as_deref() == Some(NEST_ROOT) && node.list("arguments").len() == 1).then_some("SequelizeModule.forRoot(...)")?
+        (callee_label(node).as_deref() == Some(NEST_ROOT) && node.list("arguments").len() == 1)
+            .then_some("SequelizeModule.forRoot(...)")?
     };
     constructs_logging(scope.scopes, node).then(|| format!("{form}{WITHOUT_LOGGING_OFF}"))
 }

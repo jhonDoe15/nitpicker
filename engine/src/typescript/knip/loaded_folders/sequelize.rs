@@ -17,7 +17,11 @@ pub fn loaded(root: &Path) -> Vec<(String, Tail)> {
     let Some(text) = crate::engine::source::read_text(&file) else {
         return Vec::new();
     };
-    let text = if text.trim_start().starts_with('{') { format!("({text})") } else { text };
+    let text = if text.trim_start().starts_with('{') {
+        format!("({text})")
+    } else {
+        text
+    };
     let script = format!("{}.js", file.to_string_lossy());
     let found = with_side_parsed(&script, &text, |parsed| {
         let module = Module::of(parsed, &file);
@@ -34,10 +38,18 @@ pub fn loaded(root: &Path) -> Vec<(String, Tail)> {
             if !is_folder && name != CONFIG {
                 continue;
             }
-            for text in reader.texts(&property.value).into_iter().filter(|text| text.tail == Tail::None) {
+            for text in reader
+                .texts(&property.value)
+                .into_iter()
+                .filter(|text| text.tail == Tail::None)
+            {
                 let whole = Text::process_folder(root).joined(text, true).fixed;
                 let whole = paths::normalize(&whole).trim_end_matches('/').to_string();
-                found.push(if is_folder { (format!("{whole}/"), Tail::Name) } else { (whole, Tail::None) });
+                found.push(if is_folder {
+                    (format!("{whole}/"), Tail::Name)
+                } else {
+                    (whole, Tail::None)
+                });
             }
         }
         found

@@ -58,7 +58,12 @@ impl<'s> Work<'s, '_> {
             self.invalid(state);
             return;
         }
-        let keys: Vec<Option<Node<'s>>> = rooted.chain.iter().filter(|step| step.flag("computed")).map(|step| step.node("property")).collect();
+        let keys: Vec<Option<Node<'s>>> = rooted
+            .chain
+            .iter()
+            .filter(|step| step.flag("computed"))
+            .map(|step| step.node("property"))
+            .collect();
         self.queue(keys, state);
         if !rooted.root.is("Identifier") {
             self.queue([Some(rooted.root)], state);
@@ -73,9 +78,15 @@ impl<'s> Work<'s, '_> {
     }
 
     fn call(&mut self, node: Node<'s>, state: usize) {
-        let member = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
+        let member = node
+            .node("callee")
+            .map(unwrapped)
+            .filter(|callee| callee.is("MemberExpression"));
         let method = member.and_then(member_name);
-        let field = member.filter(|_| method.is_some()).and_then(|member| member.node("object")).is_some_and(|object| is_field(object, self.bound));
+        let field = member
+            .filter(|_| method.is_some())
+            .and_then(|member| member.node("object"))
+            .is_some_and(|object| is_field(object, self.bound));
         let named = |names: &[&str]| method.as_deref().is_some_and(|method| names.contains(&method));
         if field && named(&FIELD_METHODS) {
             self.field(state);
@@ -99,16 +110,24 @@ impl<'s> Work<'s, '_> {
     }
 
     fn visit(&mut self, node: Option<Node<'s>>, state: usize) {
-        let Some(target) = node.map(unwrapped) else { return self.invalid(state) };
+        let Some(target) = node.map(unwrapped) else {
+            return self.invalid(state);
+        };
         match target.kind() {
             "Literal" | "ThisExpression" => {}
             "Identifier" => self.identifier(target, state),
             "MemberExpression" => self.member(target, state),
             "CallExpression" => self.call(target, state),
             "BinaryExpression" | "LogicalExpression" => self.queue([target.node("left"), target.node("right")], state),
-            "ConditionalExpression" => self.queue([target.node("test"), target.node("consequent"), target.node("alternate")], state),
+            "ConditionalExpression" => self.queue(
+                [target.node("test"), target.node("consequent"), target.node("alternate")],
+                state,
+            ),
             "UnaryExpression" => {
-                if target.text("operator").is_some_and(|operator| SIDE_EFFECTS.contains(&operator.as_ref())) {
+                if target
+                    .text("operator")
+                    .is_some_and(|operator| SIDE_EFFECTS.contains(&operator.as_ref()))
+                {
                     self.invalid(state);
                 }
                 self.queue([target.node("argument")], state);
@@ -136,8 +155,12 @@ fn bind_pattern(pattern: Node, bound: &mut Bound) -> bool {
     }
     pattern.nodes("properties").into_iter().all(|property| {
         let key = static_key(property);
-        let value = property.node("value").filter(|value| property.is("Property") && value.is("Identifier"));
-        let (Some(_), Some(value)) = (key, value) else { return false };
+        let value = property
+            .node("value")
+            .filter(|value| property.is("Property") && value.is("Identifier"));
+        let (Some(_), Some(value)) = (key, value) else {
+            return false;
+        };
         bound.destructured.extend(value.name().map(|name| name.into_owned()));
         true
     })
@@ -151,24 +174,41 @@ pub fn returned_expression(function: Node) -> Option<Node> {
     }
     let statements = body.nodes("body");
     let [only] = statements.as_slice() else { return None };
-    if only.is("ReturnStatement") { only.node("argument") } else { None }
+    if only.is("ReturnStatement") {
+        only.node("argument")
+    } else {
+        None
+    }
 }
 
 /// `readsOnlyFields`.
 pub fn reads_only_fields(node: Option<Node>, options: ReadOptions) -> bool {
-    let Some(function) = node.map(unwrapped).filter(|function| function.is("ArrowFunctionExpression") || function.is("FunctionExpression")) else { return false };
+    let Some(function) = node
+        .map(unwrapped)
+        .filter(|function| function.is("ArrowFunctionExpression") || function.is("FunctionExpression"))
+    else {
+        return false;
+    };
     if function.flag("async") || function.flag("generator") {
         return false;
     }
     let params = function.nodes("params");
     let leading = usize::from(options.accumulator);
     let mut bound = Bound::default();
-    let rows_bound = params.len() == leading + options.rows && params[leading..].iter().all(|param| bind_pattern(*param, &mut bound));
-    let Some(body) = returned_expression(function).filter(|_| rows_bound) else { return false };
+    let rows_bound = params.len() == leading + options.rows
+        && params[leading..].iter().all(|param| bind_pattern(*param, &mut bound));
+    let Some(body) = returned_expression(function).filter(|_| rows_bound) else {
+        return false;
+    };
     if options.accumulator && !params.first().is_some_and(|first| first.is("Identifier")) {
         return false;
     }
-    let mut work = Work { bound: &bound, states: vec![State { fields: 0, valid: true }], entries: vec![(Some(body), 0)], probes: Vec::new() };
+    let mut work = Work {
+        bound: &bound,
+        states: vec![State { fields: 0, valid: true }],
+        entries: vec![(Some(body), 0)],
+        probes: Vec::new(),
+    };
     let mut index = 0;
     while index < work.entries.len() {
         let (node, state) = work.entries[index];

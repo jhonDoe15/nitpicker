@@ -20,5 +20,8 @@ pub struct Said {
 pub type Findings = BTreeMap<(PathBuf, (usize, usize)), Said>;
 
 fn say(findings: &mut Findings, file: PathBuf, place: (usize, usize), subject: &str, message: String) {
-    findings.entry((file, place)).or_insert_with(|| Said { message, subject: subject.to_string() });
+    findings.entry((file, place)).or_insert_with(|| Said {
+        message,
+        subject: subject.to_string(),
+    });
 }

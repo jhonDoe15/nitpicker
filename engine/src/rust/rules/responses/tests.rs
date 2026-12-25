@@ -39,8 +39,21 @@ pub struct Client { inner: reqwest::Client }
 
 fn found(name: &str, dependencies: &str, body: &str) -> Vec<usize> {
     let source = format!("use crate::types::*;\n{body}");
-    let sources = [("src/lib.rs", "mod a;\nmod types;\nmod other;\n"), ("src/other.rs", OTHER), ("src/types.rs", TYPES), ("src/a.rs", source.as_str())];
-    run(&UncheckedResponseJson, &format!("responses-{name}"), dependencies, &sources).into_iter().map(|(_, line)| line - 1).collect()
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod types;\nmod other;\n"),
+        ("src/other.rs", OTHER),
+        ("src/types.rs", TYPES),
+        ("src/a.rs", source.as_str()),
+    ];
+    run(
+        &UncheckedResponseJson,
+        &format!("responses-{name}"),
+        dependencies,
+        &sources,
+    )
+    .into_iter()
+    .map(|(_, line)| line - 1)
+    .collect()
 }
 
 fn lines(name: &str, body: &str) -> Vec<usize> {
@@ -102,26 +115,44 @@ async fn g(c: &reqwest::Client) -> R<String> { return Ok(c.get(U).send().await?.
 
 #[test]
 fn accepts_a_response_whose_status_may_be_read() {
-    silent("status", &[
-        "async fn a(c: &reqwest::Client) -> R<()> { let u: User = c.get(U).send().await?.error_for_status()?.json().await?; }",
-        "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; if !r.status().is_success() { bail!(E) } let u: User = r.json().await?; }",
-        "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; check(&r)?; let u: User = r.json().await?; }",
-        "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; info!(\"{r:?}\"); let u: User = r.json().await?; }",
-        "async fn a(c: &reqwest::Client) -> R<()> { let r = checked(c.get(U).send().await?)?; let u: User = r.json().await?; }",
-        "async fn a(r: reqwest::Response) -> R<()> { let u: User = r.json().await?; }",
-        "async fn a(c: &reqwest::Client) -> R<User> { match c.get(U).send().await { Ok(r) if r.status() == 200 => r.json::<User>().await, Ok(r) => Err(r.json::<User>().await?), Err(e) => Err(e) } }",
-        "async fn a(c: &reqwest::Client) -> R<()> { match c.get(U).send().await { Ok(r) if !r.status().is_success() => fail(), other => { let u: User = other?.json().await?; } } }",
-    ]);
+    silent(
+        "status",
+        &[
+            "async fn a(c: &reqwest::Client) -> R<()> { let u: User = c.get(U).send().await?.error_for_status()?.json().await?; }",
+            "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; if !r.status().is_success() { bail!(E) } let u: User = r.json().await?; }",
+            "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; check(&r)?; let u: User = r.json().await?; }",
+            "async fn a(c: &reqwest::Client) -> R<()> { let r = c.get(U).send().await?; info!(\"{r:?}\"); let u: User = r.json().await?; }",
+            "async fn a(c: &reqwest::Client) -> R<()> { let r = checked(c.get(U).send().await?)?; let u: User = r.json().await?; }",
+            "async fn a(r: reqwest::Response) -> R<()> { let u: User = r.json().await?; }",
+            "async fn a(c: &reqwest::Client) -> R<User> { match c.get(U).send().await { Ok(r) if r.status() == 200 => r.json::<User>().await, Ok(r) => Err(r.json::<User>().await?), Err(e) => Err(e) } }",
+            "async fn a(c: &reqwest::Client) -> R<()> { match c.get(U).send().await { Ok(r) if !r.status().is_success() => fail(), other => { let u: User = other?.json().await?; } } }",
+        ],
+    );
 }
 
 #[test]
 fn accepts_a_type_that_can_hold_an_error() {
     let one = |target: &str| {
-        format!("async fn a(c: &reqwest::Client) -> R<()> {{ let u: {target} = c.get(U).send().await?.json().await?; }}")
+        format!(
+            "async fn a(c: &reqwest::Client) -> R<()> {{ let u: {target} = c.get(U).send().await?.json().await?; }}"
+        )
     };
     let targets = [
-        "Reply", "Rpc", "Login", "Either", "Renamed", "Flat", "Custom", "Deep", "Alias", "Missing", "serde_json::Value",
-        "HashMap<String, serde_json::Value>", "HashMap<String, String>", "_", "(User, User)",
+        "Reply",
+        "Rpc",
+        "Login",
+        "Either",
+        "Renamed",
+        "Flat",
+        "Custom",
+        "Deep",
+        "Alias",
+        "Missing",
+        "serde_json::Value",
+        "HashMap<String, serde_json::Value>",
+        "HashMap<String, String>",
+        "_",
+        "(User, User)",
     ];
     let bodies: Vec<String> = targets.iter().map(|target| one(target)).collect();
     silent("envelope", &bodies.iter().map(String::as_str).collect::<Vec<_>>());
@@ -129,22 +160,28 @@ fn accepts_a_type_that_can_hold_an_error() {
 
 #[test]
 fn accepts_a_decode_error_that_is_dropped() {
-    silent("dropped", &[
-        "async fn a(c: &reqwest::Client) -> R<()> { if let Ok(u) = c.get(U).send().await?.json::<User>().await { show(u) } }",
-        "async fn a(c: &reqwest::Client) -> Option<User> { c.get(U).send().await.ok()?.json::<User>().await.ok() }",
-        "async fn a(c: &reqwest::Client) -> R<()> { let u = c.get(U).send().await?.json::<Page>().await.unwrap_or_default(); }",
-    ]);
+    silent(
+        "dropped",
+        &[
+            "async fn a(c: &reqwest::Client) -> R<()> { if let Ok(u) = c.get(U).send().await?.json::<User>().await { show(u) } }",
+            "async fn a(c: &reqwest::Client) -> Option<User> { c.get(U).send().await.ok()?.json::<User>().await.ok() }",
+            "async fn a(c: &reqwest::Client) -> R<()> { let u = c.get(U).send().await?.json::<Page>().await.unwrap_or_default(); }",
+        ],
+    );
 }
 
 #[test]
 fn accepts_other_clients_and_test_code() {
-    silent("others", &[
-        "async fn a(c: &crate::api::Api) -> R<()> { let u: User = c.get(U).send().await?.json().await?; }",
-        "use crate::other::Client;\nasync fn a(c: &Client) -> R<()> { let u: User = c.get(U).send().await?.json().await?; }",
-        "use crate::other::Client;\nstruct S { http: Client }\nimpl S { async fn a(&self) -> R<()> { let u: User = self.http.get(U).send().await?.json().await?; } }",
-        "async fn a() -> R<()> { let u: User = gloo_net::http::Request::get(U).send().await?.json().await?; }",
-        "#[cfg(test)]\nmod tests { async fn a(c: &reqwest::Client) { let u: User = c.get(U).send().await.unwrap().json().await.unwrap(); } }",
-    ]);
+    silent(
+        "others",
+        &[
+            "async fn a(c: &crate::api::Api) -> R<()> { let u: User = c.get(U).send().await?.json().await?; }",
+            "use crate::other::Client;\nasync fn a(c: &Client) -> R<()> { let u: User = c.get(U).send().await?.json().await?; }",
+            "use crate::other::Client;\nstruct S { http: Client }\nimpl S { async fn a(&self) -> R<()> { let u: User = self.http.get(U).send().await?.json().await?; } }",
+            "async fn a() -> R<()> { let u: User = gloo_net::http::Request::get(U).send().await?.json().await?; }",
+            "#[cfg(test)]\nmod tests { async fn a(c: &reqwest::Client) { let u: User = c.get(U).send().await.unwrap().json().await.unwrap(); } }",
+        ],
+    );
     let source = "async fn a(&self) -> R<()> { let u: User = self.client.get(U).send().await?.json().await?; }";
     assert_eq!(lines("plain", source), vec![1]);
     let layered = format!("{REQWEST}reqwest-middleware = \"0.4\"\n");
@@ -155,12 +192,30 @@ fn accepts_other_clients_and_test_code() {
 #[test]
 fn reads_the_keys_taken_from_a_json_value() {
     let one = |rest: &str| {
-        format!("use serde_json::Value;\nasync fn a(c: &reqwest::Client) -> R<()> {{ let v: Value = c.get(U).send().await?.json().await?; {rest} }}")
+        format!(
+            "use serde_json::Value;\nasync fn a(c: &reqwest::Client) -> R<()> {{ let v: Value = c.get(U).send().await?.json().await?; {rest} }}"
+        )
     };
-    for (at, rest) in ["show(v[\"token\"].as_str());", "let t = v.get(\"token\")?; show(v.pointer(\"/a/0\"));"].iter().enumerate() {
+    for (at, rest) in [
+        "show(v[\"token\"].as_str());",
+        "let t = v.get(\"token\")?; show(v.pointer(\"/a/0\"));",
+    ]
+    .iter()
+    .enumerate()
+    {
         assert_eq!(lines(&format!("keys-{at}"), &one(rest)), vec![2], "{rest}");
     }
-    let quiet = ["", "show(&v);", "Ok(v)", "show(v[\"token\"].as_str(), v[\"error\"].as_str());", "show(v.pointer(\"/error/message\"));", "show(v[name]);", "show(v[\"data\"][\"errors\"].as_array());", "let d = v.get(\"data\")?; show(d.get(\"error\"));", "show(v[\"result\"].as_str());"];
+    let quiet = [
+        "",
+        "show(&v);",
+        "Ok(v)",
+        "show(v[\"token\"].as_str(), v[\"error\"].as_str());",
+        "show(v.pointer(\"/error/message\"));",
+        "show(v[name]);",
+        "show(v[\"data\"][\"errors\"].as_array());",
+        "let d = v.get(\"data\")?; show(d.get(\"error\"));",
+        "show(v[\"result\"].as_str());",
+    ];
     let bodies: Vec<String> = quiet.iter().map(|rest| one(rest)).collect();
     silent("loose", &bodies.iter().map(String::as_str).collect::<Vec<_>>());
 }

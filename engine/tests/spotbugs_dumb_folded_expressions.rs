@@ -10,12 +10,27 @@ fn found(source: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), source).expect("write source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
-    let mut rows: Vec<(u64, String)> =
-        report["findings"].as_array().expect("findings").iter().map(|finding| (finding["line"].as_u64().expect("line"), finding["rule"].as_str().unwrap_or_default().to_string())).collect();
+    let mut rows: Vec<(u64, String)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["rule"].as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
     rows.sort();
     rows
 }
@@ -43,6 +58,9 @@ public class A {
         (9, "DMI_CONSTANT_DB_PASSWORD"),
         (10, "DMI_CONSTANT_DB_PASSWORD"),
     ] {
-        assert!(rows.contains(&(line, rule.to_string())), "missing {rule} on line {line}: {rows:?}");
+        assert!(
+            rows.contains(&(line, rule.to_string())),
+            "missing {rule} on line {line}: {rows:?}"
+        );
     }
 }

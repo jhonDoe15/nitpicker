@@ -23,10 +23,14 @@ pub fn is_array(facts: Facts, node: Node) -> bool {
 
 fn has_full_elements(facts: Facts, node: Node) -> bool {
     let mut types = facts.types.borrow_mut();
-    let Some(kinds) = arrays(&mut types, node) else { return false };
+    let Some(kinds) = arrays(&mut types, node) else {
+        return false;
+    };
     let elements: Vec<Type> = kinds.iter().flat_map(|kind| types.type_arguments(kind)).collect();
     !elements.is_empty()
-        && elements.iter().all(|element| types.parts(element).iter().all(|part| part.flags & EMPTY == 0))
+        && elements
+            .iter()
+            .all(|element| types.parts(element).iter().all(|part| part.flags & EMPTY == 0))
 }
 
 pub fn is_dense<'a>(facts: Facts<'a>, node: Node<'a>) -> bool {
@@ -35,7 +39,11 @@ pub fn is_dense<'a>(facts: Facts<'a>, node: Node<'a>) -> bool {
 
 fn is_literal_list(node: Node) -> bool {
     let value = unwrapped(node);
-    value.is("ArrayExpression") && !value.nodes("elements").iter().any(|element| element.is("SpreadElement"))
+    value.is("ArrayExpression")
+        && !value
+            .nodes("elements")
+            .iter()
+            .any(|element| element.is("SpreadElement"))
 }
 
 /// A list whose elements are written out in the code, so short that its form does not matter. A list that starts empty
@@ -48,6 +56,8 @@ pub fn is_written_out(facts: Facts, node: Node) -> bool {
     let definition = first_def(facts.scopes, list).filter(|definition| {
         list.is("Identifier") && definition.kind == DefKind::Variable && is_const_declarator(definition.node)
     });
-    let init = definition.and_then(|definition| definition.node.node("init")).filter(|init| !is_function(*init));
+    let init = definition
+        .and_then(|definition| definition.node.node("init"))
+        .filter(|init| !is_function(*init));
     init.is_some_and(|init| is_literal_list(init) && !unwrapped(init).list("elements").is_empty())
 }

@@ -22,7 +22,11 @@ pub fn capitals(node: Option<Node>) -> bool {
 }
 
 fn operands_of(node: Node) -> Option<(Option<Node>, Option<Node>)> {
-    if node.is("BinaryExpression") && node.text("operator").is_some_and(|operator| EQUALITY.contains(&operator.as_ref())) {
+    if node.is("BinaryExpression")
+        && node
+            .text("operator")
+            .is_some_and(|operator| EQUALITY.contains(&operator.as_ref()))
+    {
         let (left, right) = (node.node("left"), node.node("right"));
         return Some(if capitals(right) { (left, right) } else { (right, left) });
     }
@@ -30,7 +34,11 @@ fn operands_of(node: Node) -> Option<(Option<Node>, Option<Node>)> {
         return None;
     }
     let callee = unwrapped(node.node("callee")?);
-    let text_method = callee.is("MemberExpression") && matches!(name_of(Some(callee)).as_deref(), Some("startsWith" | "endsWith" | "includes"));
+    let text_method = callee.is("MemberExpression")
+        && matches!(
+            name_of(Some(callee)).as_deref(),
+            Some("startsWith" | "endsWith" | "includes")
+        );
     text_method.then(|| (callee.node("object"), node.list("arguments").first().copied().flatten()))
 }
 

@@ -16,7 +16,11 @@ impl<'s> Index<'s> {
 
     pub fn acts(&self, name: &str) -> Kinds {
         let checks = self.functions.get(name)?;
-        union(checks.iter().map(|function| self.function(*function, 1, Asked::Acts, 0)))
+        union(
+            checks
+                .iter()
+                .map(|function| self.function(*function, 1, Asked::Acts, 0)),
+        )
     }
 
     fn function(&self, function: Function<'s>, position: usize, asked: Asked, depth: u8) -> Kinds {
@@ -24,14 +28,27 @@ impl<'s> Index<'s> {
             return None;
         }
         let parameters = function.node.child_by_field_name("parameters")?;
-        let parameter = named_children(parameters).into_iter().filter(|part| part.kind() == "parameter").nth(position)?;
+        let parameter = named_children(parameters)
+            .into_iter()
+            .filter(|part| part.kind() == "parameter")
+            .nth(position)?;
         let name = &function.text[parameter.child_by_field_name("pattern")?.byte_range()];
-        let reader = Reader { index: self, text: function.text, node: name, depth };
+        let reader = Reader {
+            index: self,
+            text: function.text,
+            node: name,
+            depth,
+        };
         let body = function.node.child_by_field_name("body")?;
-        let skipped = |part: &Node| part.kind().ends_with("comment") || part.kind() == "attribute_item" || reader.inert(*part);
+        let skipped =
+            |part: &Node| part.kind().ends_with("comment") || part.kind() == "attribute_item" || reader.inert(*part);
         let statements: Vec<Node<'s>> = named_children(body).into_iter().filter(|part| !skipped(part)).collect();
         let first = *statements.first()?;
-        let first = if first.kind() == "expression_statement" { first.named_child(0)? } else { first };
+        let first = if first.kind() == "expression_statement" {
+            first.named_child(0)?
+        } else {
+            first
+        };
         match asked {
             Asked::Acts => reader.acting(first, statements.len() == 1),
             Asked::Holds => reader.answering(first, statements.len() == 1),
@@ -64,7 +81,9 @@ impl<'s> Reader<'_, 's> {
     fn inert(&self, statement: Node) -> bool {
         match statement.kind() {
             "use_declaration" | "const_item" => true,
-            "let_declaration" => statement.child_by_field_name("value").is_some_and(|value| value.kind().ends_with("_literal")),
+            "let_declaration" => statement
+                .child_by_field_name("value")
+                .is_some_and(|value| value.kind().ends_with("_literal")),
             _ => false,
         }
     }
@@ -85,7 +104,9 @@ impl<'s> Reader<'_, 's> {
             "let_declaration" => {
                 let value = first.child_by_field_name("value")?;
                 let Some(otherwise) = first.child_by_field_name("alternative") else {
-                    return (value.kind() == "match_expression" && self.gives_up(value)).then(|| self.matched(value)).flatten();
+                    return (value.kind() == "match_expression" && self.gives_up(value))
+                        .then(|| self.matched(value))
+                        .flatten();
                 };
                 if !self.leaves(otherwise) {
                     return None;
@@ -103,12 +124,25 @@ impl<'s> Reader<'_, 's> {
     fn answering(&self, first: Node<'s>, alone: bool) -> Kinds {
         if first.kind() == "if_expression" && first.child_by_field_name("alternative").is_none() {
             let consequence = first.child_by_field_name("consequence")?;
-            return self.leaves(consequence).then(|| self.rejected(first.child_by_field_name("condition")?)).flatten();
+            return self
+                .leaves(consequence)
+                .then(|| self.rejected(first.child_by_field_name("condition")?))
+                .flatten();
         }
         if first.kind() == "let_declaration" {
             let value = first.child_by_field_name("value")?;
-            let leaves = first.child_by_field_name("alternative").is_some_and(|block| self.leaves(block));
-            return leaves.then(|| if value.kind() == "call_expression" { self.called(value, Asked::Holds) } else { None }).flatten();
+            let leaves = first
+                .child_by_field_name("alternative")
+                .is_some_and(|block| self.leaves(block));
+            return leaves
+                .then(|| {
+                    if value.kind() == "call_expression" {
+                        self.called(value, Asked::Holds)
+                    } else {
+                        None
+                    }
+                })
+                .flatten();
         }
         alone.then(|| self.held(first)).flatten()
     }
@@ -116,13 +150,21 @@ impl<'s> Reader<'_, 's> {
     fn leaves(&self, block: Node) -> bool {
         let text: String = self.text_of(block).split_whitespace().collect();
         let text = text.trim_start_matches('{').trim_end_matches('}').trim_end_matches(';');
-        matches!(text, "" | "()" | "return" | "returnfalse" | "returnNone" | "false" | "None")
+        matches!(
+            text,
+            "" | "()" | "return" | "returnfalse" | "returnNone" | "false" | "None"
+        )
     }
 
     fn gives_up(&self, expression: Node) -> bool {
-        let arms = expression.child_by_field_name("body").map(named_children).unwrap_or_default();
+        let arms = expression
+            .child_by_field_name("body")
+            .map(named_children)
+            .unwrap_or_default();
         arms.iter().any(|arm| {
-            let wildcard = arm.child_by_field_name("pattern").is_some_and(|pattern| self.text_of(pattern) == "_");
+            let wildcard = arm
+                .child_by_field_name("pattern")
+                .is_some_and(|pattern| self.text_of(pattern) == "_");
             let value = arm.child_by_field_name("value").map(|value| self.text_of(value));
             wildcard && value.is_some_and(|value| matches!(value, "return" | "{ return }" | "{ return; }"))
         })
@@ -161,7 +203,10 @@ impl<'s> Reader<'_, 's> {
         let function = guard.child_by_field_name("function")?;
         let list = function.child_by_field_name("value")?;
         (self.text_of(function.child_by_field_name("field")?) == "contains").then_some(())?;
-        self.index.constants.get(self.text_of(list).rsplit("::").next()?).cloned()
+        self.index
+            .constants
+            .get(self.text_of(list).rsplit("::").next()?)
+            .cloned()
     }
 
     fn patterns(&self, pattern: Node) -> Kinds {
@@ -220,7 +265,9 @@ impl<'s> Reader<'_, 's> {
         let value: String = value.split_whitespace().collect();
         (value == format!("{}.tag()", self.node) || value == format!("{}.kind()", self.node)).then_some(())?;
         let patterns = patterns.trim().trim_end_matches(',').split('|').map(str::trim);
-        patterns.map(|one| Some(one.strip_prefix('"')?.strip_suffix('"')?.to_string())).collect()
+        patterns
+            .map(|one| Some(one.strip_prefix('"')?.strip_suffix('"')?.to_string()))
+            .collect()
     }
 
     fn called(&self, call: Node<'s>, asked: Asked) -> Kinds {
@@ -229,16 +276,34 @@ impl<'s> Reader<'_, 's> {
         if function.kind() == "field_expression" {
             let list = function.child_by_field_name("value")?;
             let contains = self.text_of(function.child_by_field_name("field")?) == "contains";
-            let ours = arguments.first().is_some_and(|argument| self.is_kind_reference(*argument));
-            return (contains && ours).then(|| self.index.constants.get(self.text_of(list).rsplit("::").next()?).cloned()).flatten();
+            let ours = arguments
+                .first()
+                .is_some_and(|argument| self.is_kind_reference(*argument));
+            return (contains && ours)
+                .then(|| {
+                    self.index
+                        .constants
+                        .get(self.text_of(list).rsplit("::").next()?)
+                        .cloned()
+                })
+                .flatten();
         }
-        let position = arguments.iter().position(|argument| self.text_of(*argument) == self.node)?;
+        let position = arguments
+            .iter()
+            .position(|argument| self.text_of(*argument) == self.node)?;
         let name = self.text_of(function).rsplit("::").next()?;
         let callees = self.index.functions.get(name)?;
-        union(callees.iter().map(|callee| self.index.function(*callee, position, asked, self.depth + 1)))
+        union(
+            callees
+                .iter()
+                .map(|callee| self.index.function(*callee, position, asked, self.depth + 1)),
+        )
     }
 
     fn is_kind_reference(&self, argument: Node) -> bool {
-        argument.kind() == "reference_expression" && argument.child_by_field_name("value").is_some_and(|value| self.is_kind(value))
+        argument.kind() == "reference_expression"
+            && argument
+                .child_by_field_name("value")
+                .is_some_and(|value| self.is_kind(value))
     }
 }

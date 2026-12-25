@@ -5,8 +5,11 @@ use super::super::super::analysis::chars::tables::{Folding, UNICODE, UTF16};
 use super::super::super::analysis::chars::{CharSet, env, print};
 use std::sync::LazyLock;
 
-static UTF16_NON_ASCII_VARYING: LazyLock<CharSet> =
-    LazyLock::new(|| UTF16.varying.without(&CharSet::of(0xffff, [(0x41, 0x5a), (0x61, 0x7a)])));
+static UTF16_NON_ASCII_VARYING: LazyLock<CharSet> = LazyLock::new(|| {
+    UTF16
+        .varying
+        .without(&CharSet::of(0xffff, [(0x41, 0x5a), (0x61, 0x7a)]))
+});
 
 /// What refa's `getIgnoreCaseFlag` makes of one class.
 #[derive(PartialEq)]
@@ -32,13 +35,21 @@ pub fn ignore_case_choice(set: &CharSet, unicode: bool) -> Choice {
             return Choice::DontCare;
         }
     }
-    if *set == folding.with_variants(set) { Choice::Beneficial } else { Choice::Forbidden }
+    if *set == folding.with_variants(set) {
+        Choice::Beneficial
+    } else {
+        Choice::Forbidden
+    }
 }
 
 /// The source of the literal for the set.
 pub fn char_literal(set: &CharSet) -> String {
     let unicode = set.max == 0x10ffff;
     let ignore_case = ignore_case_choice(set, unicode) == Choice::Beneficial;
-    let flags = Flags { ignore_case, unicode, ..Flags::default() };
+    let flags = Flags {
+        ignore_case,
+        unicode,
+        ..Flags::default()
+    };
     print::source(set, flags)
 }

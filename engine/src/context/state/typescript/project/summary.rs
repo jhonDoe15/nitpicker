@@ -33,9 +33,17 @@ pub fn class_name(class: Node) -> Option<String> {
 }
 
 pub fn parameter_properties(class: Node) -> Vec<Node> {
-    let constructor = members(class).into_iter().find(|it| it.text("kind").is_some_and(|it| it == "constructor"));
-    let parameters = constructor.and_then(|it| it.node("value")).map(|it| it.nodes("params")).unwrap_or_default();
-    parameters.into_iter().filter(|it| it.is("TSParameterProperty")).collect()
+    let constructor = members(class)
+        .into_iter()
+        .find(|it| it.text("kind").is_some_and(|it| it == "constructor"));
+    let parameters = constructor
+        .and_then(|it| it.node("value"))
+        .map(|it| it.nodes("params"))
+        .unwrap_or_default();
+    parameters
+        .into_iter()
+        .filter(|it| it.is("TSParameterProperty"))
+        .collect()
 }
 
 pub fn binding(property: Node) -> Option<Node> {
@@ -45,8 +53,16 @@ pub fn binding(property: Node) -> Option<Node> {
 
 fn class(file: usize, node: Node) -> Class {
     let name = class_name(node).unwrap_or_default();
-    let mut found = Class { file, name, extends: None, fields: HashSet::new(), nominal: false };
-    found.extends = node.node("superClass").map(|it| it.text("name").map_or_else(String::new, |it| it.into_owned()));
+    let mut found = Class {
+        file,
+        name,
+        extends: None,
+        fields: HashSet::new(),
+        nominal: false,
+    };
+    found.extends = node
+        .node("superClass")
+        .map(|it| it.text("name").map_or_else(String::new, |it| it.into_owned()));
     for member in members(node) {
         let instance = !member.flag("static") && !member.text("kind").is_some_and(|it| it == "constructor");
         let closed = hidden(member) || member.text("accessibility").is_some_and(|it| it == "protected");
@@ -58,16 +74,22 @@ fn class(file: usize, node: Node) -> Class {
     for property in parameter_properties(node) {
         found.nominal |=
             property.has("accessibility") && property.text("accessibility").is_some_and(|it| it != "public");
-        let name = binding(property).and_then(|it| it.text("name")).filter(|_| !hidden(property));
+        let name = binding(property)
+            .and_then(|it| it.text("name"))
+            .filter(|_| !hidden(property));
         found.fields.extend(name.map(|it| it.into_owned()));
     }
     found
 }
 
 fn import(node: Node, into: &mut Summary) {
-    let Some(source) = node.node("source").and_then(|it| it.text("value")) else { return };
+    let Some(source) = node.node("source").and_then(|it| it.text("value")) else {
+        return;
+    };
     for specifier in node.nodes("specifiers") {
-        let Some(local) = text(specifier, "local") else { continue };
+        let Some(local) = text(specifier, "local") else {
+            continue;
+        };
         let imported = match specifier.kind() {
             "ImportDefaultSpecifier" => Some("default".to_string()),
             "ImportSpecifier" => text(specifier, "imported"),
@@ -87,8 +109,12 @@ fn export(node: Node, into: &mut Summary) {
         return;
     }
     if let Some(declared) = declared {
-        let names = declared.nodes("declarations").into_iter().filter_map(|it| text(it, "id"));
-        into.exports.extend(names.chain(text(declared, "id")).map(|name| (name.clone(), name)));
+        let names = declared
+            .nodes("declarations")
+            .into_iter()
+            .filter_map(|it| text(it, "id"));
+        into.exports
+            .extend(names.chain(text(declared, "id")).map(|name| (name.clone(), name)));
     }
     if node.node("source").is_some() {
         return;

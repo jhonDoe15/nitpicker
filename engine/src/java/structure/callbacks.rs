@@ -4,8 +4,23 @@ use super::{SourceFile, lambda_of, named_parts};
 use tree_sitter::Node;
 
 const LIST_CALLS: [&str; 17] = [
-    "forEach", "forEachOrdered", "map", "mapToInt", "mapToLong", "mapToDouble", "mapToObj", "flatMap", "filter",
-    "peek", "anyMatch", "allMatch", "noneMatch", "removeIf", "replaceAll", "ifPresent", "ifPresentOrElse",
+    "forEach",
+    "forEachOrdered",
+    "map",
+    "mapToInt",
+    "mapToLong",
+    "mapToDouble",
+    "mapToObj",
+    "flatMap",
+    "filter",
+    "peek",
+    "anyMatch",
+    "allMatch",
+    "noneMatch",
+    "removeIf",
+    "replaceAll",
+    "ifPresent",
+    "ifPresentOrElse",
 ];
 
 pub fn list_callbacks<'t>(file: &SourceFile, node: Node<'t>) -> Vec<Node<'t>> {
@@ -16,7 +31,10 @@ pub fn list_callbacks<'t>(file: &SourceFile, node: Node<'t>) -> Vec<Node<'t>> {
     if !name.is_some_and(|name| LIST_CALLS.contains(&name)) {
         return Vec::new();
     }
-    let arguments = node.child_by_field_name("arguments").map(named_parts).unwrap_or_default();
+    let arguments = node
+        .child_by_field_name("arguments")
+        .map(named_parts)
+        .unwrap_or_default();
     arguments.into_iter().filter_map(lambda_of).collect()
 }
 
@@ -26,7 +44,9 @@ pub fn is_list_callback(file: &SourceFile, lambda: Node) -> bool {
         match parent.kind() {
             "parenthesized_expression" | "cast_expression" => at = parent,
             "argument_list" => {
-                return parent.parent().is_some_and(|call| list_callbacks(file, call).contains(&lambda));
+                return parent
+                    .parent()
+                    .is_some_and(|call| list_callbacks(file, call).contains(&lambda));
             }
             _ => return false,
         }

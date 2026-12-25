@@ -7,20 +7,33 @@ fn name_is(node: Option<Node>, expected: &str) -> bool {
 }
 
 pub fn is_promise_caught(node: Node) -> bool {
-    let Some(handler) = node.ancestors().find(|ancestor| is_function(*ancestor)) else { return false };
-    let Some(then) = handler.parent().filter(|then| then.is("CallExpression")) else { return false };
+    let Some(handler) = node.ancestors().find(|ancestor| is_function(*ancestor)) else {
+        return false;
+    };
+    let Some(then) = handler.parent().filter(|then| then.is("CallExpression")) else {
+        return false;
+    };
     let arguments = then.list("arguments");
     if arguments.first().copied().flatten() != Some(handler) {
         return false;
     }
-    let Some(callee) = then.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = then.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
     name_is(callee.node("property"), "then")
-        && (arguments.len() > 1 || then.parent().is_some_and(|parent| parent.is("MemberExpression") && name_is(parent.node("property"), "catch")))
+        && (arguments.len() > 1
+            || then
+                .parent()
+                .is_some_and(|parent| parent.is("MemberExpression") && name_is(parent.node("property"), "catch")))
 }
 
 pub fn is_percent_test(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-    let Some(object) = callee.node("object").filter(|object| object.is("Literal")) else { return false };
+    let Some(callee) = node.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
+    let Some(object) = callee.node("object").filter(|object| object.is("Literal")) else {
+        return false;
+    };
     let pattern = match object.get("regex") {
         Value::Node(index) => object.view.at(index).text("pattern"),
         _ => None,
@@ -29,5 +42,6 @@ pub fn is_percent_test(node: Node) -> bool {
 }
 
 pub fn function_of(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor) || ancestor.is("Program"))
+    node.ancestors()
+        .find(|ancestor| is_function(*ancestor) || ancestor.is("Program"))
 }

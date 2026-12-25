@@ -38,7 +38,11 @@ pub fn is_always_reached(found: &LoopCall) -> bool {
     if !found.body.is("BlockStatement") {
         return true;
     }
-    let before = found.body.nodes("body").into_iter().take_while(|statement| *statement != found.statement);
+    let before = found
+        .body
+        .nodes("body")
+        .into_iter()
+        .take_while(|statement| *statement != found.statement);
     !before.into_iter().any(|statement| {
         descendants_within(statement, is_function)
             .into_iter()

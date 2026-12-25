@@ -44,8 +44,14 @@ fn state_setters_are_writes_grouped_by_path() {
     );
     let groups = found.groups("Panel", "load");
     assert!(groups.contains(&"suspend: loading=true".to_string()), "{groups:?}");
-    assert!(groups.contains(&"return: failed=false loading=false".to_string()), "{groups:?}");
-    assert!(groups.contains(&"return: failed=true loading=false".to_string()), "{groups:?}");
+    assert!(
+        groups.contains(&"return: failed=false loading=false".to_string()),
+        "{groups:?}"
+    );
+    assert!(
+        groups.contains(&"return: failed=true loading=false".to_string()),
+        "{groups:?}"
+    );
     assert_eq!(found.field("Panel", "loading")["open"], json!(null));
     assert_eq!(found.field("Panel", "loading")["initial"], json!({"class": "false"}));
 }
@@ -80,13 +86,19 @@ fn values_checks_and_changes_in_place_are_recorded() {
     );
     let next = json!({"origin": "name", "name": "next"});
     let writes = found.writes("A", "items");
-    assert_eq!(writes[1]["value"], json!({"class": "derived", "from": next, "how": {"as": "copy"}}));
+    assert_eq!(
+        writes[1]["value"],
+        json!({"class": "derived", "from": next, "how": {"as": "copy"}})
+    );
     assert_eq!(writes[2]["value"], json!({"class": "changed", "by": "push"}));
     assert_eq!(found.writes("A", "count")[1]["value"]["how"], json!({"as": "length"}));
     let paid = &found.writes("A", "status")[1];
     assert_eq!(paid["value"], json!({"class": "constant", "text": "Status.Paid"}));
     assert_eq!(paid["checks"][0]["operator"], "==");
-    assert_eq!(paid["checks"][0]["other"], json!({"class": "constant", "text": "Status.Pending"}));
+    assert_eq!(
+        paid["checks"][0]["other"],
+        json!({"class": "constant", "text": "Status.Pending"})
+    );
 }
 
 #[test]

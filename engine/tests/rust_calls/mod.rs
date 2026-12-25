@@ -15,7 +15,11 @@ pub fn facts_with(files: &[(&str, &str)], options: &[(&str, &str)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(path, text).expect("source");
     }
-    let names: Vec<&str> = files.iter().map(|(file, _)| *file).filter(|file| file.ends_with(".rs")).collect();
+    let names: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| *file)
+        .filter(|file| file.ends_with(".rs"))
+        .collect();
     let list = work.join("files.txt");
     std::fs::write(&list, names.join("\n")).expect("file list");
     let out = work.join("calls.json");
@@ -38,12 +42,19 @@ pub fn facts(source: &str) -> Value {
 }
 
 pub fn function<'v>(facts: &'v Value, name: &str) -> &'v Value {
-    let found = facts["functions"].as_array().expect("functions").iter().find(|found| found["name"] == name);
+    let found = facts["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .find(|found| found["name"] == name);
     found.unwrap_or_else(|| panic!("no function {name}: {facts:#}"))
 }
 
 pub fn reason(facts: &Value, name: &str) -> String {
-    function(facts, name)["incomplete"].as_str().unwrap_or("complete").to_string()
+    function(facts, name)["incomplete"]
+        .as_str()
+        .unwrap_or("complete")
+        .to_string()
 }
 
 pub fn each(facts: &Value, name: &str, key: &str) -> Vec<Value> {

@@ -33,7 +33,15 @@ const AT_THE_START: &[&str] = &[
     "org/springframework/batch/item/ItemProcessor",
     "org/springframework/batch/item/ItemWriter",
 ];
-const ONCE: &[&str] = &["PostConstruct", "PreDestroy", "Test", "BeforeEach", "BeforeAll", "ParameterizedTest", "Bean"];
+const ONCE: &[&str] = &[
+    "PostConstruct",
+    "PreDestroy",
+    "Test",
+    "BeforeEach",
+    "BeforeAll",
+    "ParameterizedTest",
+    "Bean",
+];
 const ONCE_BY_NAME: &[&str] = &[
     "seed",
     "seeder",
@@ -48,7 +56,11 @@ const ONCE_BY_NAME: &[&str] = &[
     "importer",
 ];
 const LEVELS: &[&str] = &["setIsolationLevel", "setIsolationLevelName"];
-const POOL_LEVELS: &[&str] = &["setTransactionIsolation", "setDefaultTransactionIsolation", "setConnectionInitSql"];
+const POOL_LEVELS: &[&str] = &[
+    "setTransactionIsolation",
+    "setDefaultTransactionIsolation",
+    "setConnectionInitSql",
+];
 
 pub struct Root {
     pub flow: Rc<MethodFlow>,
@@ -66,7 +78,9 @@ fn runs_once(program: &Program, flow: &MethodFlow, carried: &[String]) -> bool {
     let ready = flow.def().annotations().any(|one| {
         let text = format!("{:?}", one.values);
         one.desc.ends_with("/EventListener;")
-            && ["ReadyEvent", "StartedEvent", "RefreshedEvent"].iter().any(|end| text.contains(end))
+            && ["ReadyEvent", "StartedEvent", "RefreshedEvent"]
+                .iter()
+                .any(|end| text.contains(end))
     });
     let listener = &*flow.def().name == "main" || has(carried, ONCE);
     by_name || start || ready || listener || program.index.is_subtype_of_any(&class.name, AT_THE_START)
@@ -108,7 +122,9 @@ fn builds_a_pool(flow: &MethodFlow) -> bool {
             _ => false,
         };
         made || flow.calls_one_of(index, POOL_LEVELS)
-            || flow.call(index).is_some_and(|call| call.owner.ends_with("/DataSourceBuilder"))
+            || flow
+                .call(index)
+                .is_some_and(|call| call.owner.ends_with("/DataSourceBuilder"))
     })
 }
 
@@ -119,7 +135,11 @@ pub fn world<'a>(program: &'a Program, roots: &[String]) -> World<'a> {
     let woven = index.project_classes().iter().any(|loaded| mode(&loaded.class));
     World {
         program,
-        tables: Tables { index, ids: Default::default(), lineages: Default::default() },
+        tables: Tables {
+            index,
+            ids: Default::default(),
+            lineages: Default::default(),
+        },
         repositories: Repositories::new(program),
         settings: Settings::read(index, roots, flows.iter().any(|flow| builds_a_pool(flow))),
         levels_in_code: flows.iter().any(|flow| sets_a_level(flow)),

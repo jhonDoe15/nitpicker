@@ -36,6 +36,10 @@ impl Types {
     pub fn is_runtime_string_at(&mut self, start: u32, end: u32) -> Option<bool> {
         let kind = self.type_at(start, end)?;
         let kind = self.base_constraint(&kind).unwrap_or(kind);
-        Some(self.union_members(&kind).iter().any(|member| member.flags & RUNTIME_STRING != 0))
+        Some(
+            self.union_members(&kind)
+                .iter()
+                .any(|member| member.flags & RUNTIME_STRING != 0),
+        )
     }
 }

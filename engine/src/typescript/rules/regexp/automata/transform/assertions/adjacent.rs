@@ -9,9 +9,12 @@ use crate::typescript::rules::regexp::automata::tree::{Concat, Element};
 /// The characters of a negated one-character assertion of the given kind.
 fn negated_char(element: &Element, behind: bool) -> Option<CharSet> {
     match element {
-        Element::Assertion { alternatives, behind: kind, negate: true, .. } if *kind == behind => {
-            single_character(alternatives).cloned()
-        }
+        Element::Assertion {
+            alternatives,
+            behind: kind,
+            negate: true,
+            ..
+        } if *kind == behind => single_character(alternatives).cloned(),
         _ => None,
     }
 }

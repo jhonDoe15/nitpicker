@@ -34,7 +34,11 @@ struct Reader<'t> {
 
 impl Reader<'_> {
     fn space(&mut self) {
-        while self.bytes.get(self.at).is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) {
+        while self
+            .bytes
+            .get(self.at)
+            .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r'))
+        {
             self.at += 1;
         }
     }
@@ -80,7 +84,9 @@ impl Reader<'_> {
     fn hex(&mut self) -> Option<u16> {
         let text = std::str::from_utf8(self.bytes.get(self.at..self.at + 4)?).ok()?;
         self.at += 4;
-        u16::from_str_radix(text, 16).ok().filter(|_| text.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        u16::from_str_radix(text, 16)
+            .ok()
+            .filter(|_| text.bytes().all(|byte| byte.is_ascii_hexdigit()))
     }
 
     fn string(&mut self) -> Option<String> {
@@ -186,7 +192,11 @@ impl Reader<'_> {
 
 /// `JSON.parse(text)`, `None` where it throws.
 pub fn parse(text: &str) -> Option<Json> {
-    let mut reader = Reader { text, bytes: text.as_bytes(), at: 0 };
+    let mut reader = Reader {
+        text,
+        bytes: text.as_bytes(),
+        at: 0,
+    };
     let value = reader.value()?;
     reader.space();
     (reader.at == text.len()).then_some(value)

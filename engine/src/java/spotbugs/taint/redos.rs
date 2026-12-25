@@ -22,10 +22,10 @@ use super::alike::read_alike;
 use super::capped::capped;
 use super::shape;
 use crate::engine::source::walk;
-use crate::java::spotbugs::hardened;
-use crate::typescript::rules::regexp::super_linear;
 use crate::java::spotbugs::crypto::values::{Held, held};
+use crate::java::spotbugs::hardened;
 use crate::java::spotbugs::{Context, place};
+use crate::typescript::rules::regexp::super_linear;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -44,7 +44,11 @@ pub fn vulnerable(text: &str) -> bool {
         match char {
             '(' | '[' => levels.push(false),
             ')' | ']' => {
-                let repeated = if levels.len() > 1 { levels.pop().unwrap_or_default() } else { levels[0] };
+                let repeated = if levels.len() > 1 {
+                    levels.pop().unwrap_or_default()
+                } else {
+                    levels[0]
+                };
                 if quantified && repeated {
                     return true;
                 }
@@ -67,7 +71,8 @@ fn backtracks(text: &str) -> Option<bool> {
 /// holds. `matched` says the site is a `String.matches` call, anchored at both ends.
 pub fn reported(text: &str, matched: bool) -> bool {
     let anchored = matched || shape::anchored(text);
-    let linear = read_alike(text) && anchored && shape::unambiguous(text) == Some(true) && backtracks(text) == Some(false);
+    let linear =
+        read_alike(text) && anchored && shape::unambiguous(text) == Some(true) && backtracks(text) == Some(false);
     vulnerable(text) && !(hardened() && linear)
 }
 
@@ -91,12 +96,25 @@ fn compiles(context: &Context, node: Node) -> Option<bool> {
 /// The message and priority: FindSecBugs' when exact; hardened, what the backtracking costs and what bounds it.
 fn said(pattern: &str, cap: Option<i64>) -> (String, u8) {
     if !hardened() {
-        return (format!("The regular expression \"{pattern}\" is vulnerable to a denial of service attack (ReDOS)"), 2);
+        return (
+            format!("The regular expression \"{pattern}\" is vulnerable to a denial of service attack (ReDOS)"),
+            2,
+        );
     }
-    let backtracks = format!("The regular expression \"{pattern}\" backtracks on crafted input: the time grows at least polynomially with the input length");
+    let backtracks = format!(
+        "The regular expression \"{pattern}\" backtracks on crafted input: the time grows at least polynomially with the input length"
+    );
     match cap {
-        Some(cap) => (format!("{backtracks}; the input is capped at {cap} characters before the match, so the worst case stays small (ReDOS)"), 3),
-        None => (format!("{backtracks}: cap the input length before the match (ReDOS)"), 2),
+        Some(cap) => (
+            format!(
+                "{backtracks}; the input is capped at {cap} characters before the match, so the worst case stays small (ReDOS)"
+            ),
+            3,
+        ),
+        None => (
+            format!("{backtracks}: cap the input length before the match (ReDOS)"),
+            2,
+        ),
     }
 }
 
@@ -109,9 +127,20 @@ pub fn redos(context: &Context) {
     let mut kept: Vec<(Node, usize, String, String, u8, String)> = Vec::new();
     let mut at: HashMap<(usize, String), usize> = HashMap::new();
     walk(context.file.tree.root_node(), |node| {
-        let Some(matched) = (node.kind() == "method_invocation").then(|| compiles(context, node)).flatten() else { return };
-        let argument = node.child_by_field_name("arguments").and_then(|arguments| arguments.named_children(&mut arguments.walk()).find(|part| !part.kind().ends_with("comment")));
-        let Some(Held::Text(text)) = argument.map(|argument| held(context, argument)) else { return };
+        let Some(matched) = (node.kind() == "method_invocation")
+            .then(|| compiles(context, node))
+            .flatten()
+        else {
+            return;
+        };
+        let argument = node.child_by_field_name("arguments").and_then(|arguments| {
+            arguments
+                .named_children(&mut arguments.walk())
+                .find(|part| !part.kind().ends_with("comment"))
+        });
+        let Some(Held::Text(text)) = argument.map(|argument| held(context, argument)) else {
+            return;
+        };
         if !reported(&text, matched) {
             return;
         }
@@ -133,7 +162,15 @@ pub fn redos(context: &Context) {
         }
     });
     for (node, line, label, message, priority, listed) in kept {
-        context.report_listed("REDOS", node, line, message, place::function(&label), priority, vec![listed]);
+        context.report_listed(
+            "REDOS",
+            node,
+            line,
+            message,
+            place::function(&label),
+            priority,
+            vec![listed],
+        );
     }
 }
 
@@ -143,10 +180,20 @@ mod tests {
 
     #[test]
     fn the_backtracking_check_clears_repetitions_split_by_a_separator_only() {
-        for clear in ["^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$", "^[A-F]+(?::[A-F]+)*$", "(x[a]+)+", "([a]+)?"] {
+        for clear in [
+            "^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$",
+            "^[A-F]+(?::[A-F]+)*$",
+            "(x[a]+)+",
+            "([a]+)?",
+        ] {
             assert_eq!(backtracks(clear), Some(false), "{clear}");
         }
-        for ambiguous in [r"^([a-z.]+\.)+[a-z]+$", "^(q[0-9a-z]*)+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
+        for ambiguous in [
+            r"^([a-z.]+\.)+[a-z]+$",
+            "^(q[0-9a-z]*)+$",
+            "([a]+)+",
+            "^(([a-z])+.)+[A-Z]([a-z])+$",
+        ] {
             assert_eq!(backtracks(ambiguous), Some(true), "{ambiguous}");
         }
         assert_eq!(backtracks("[a]+)+"), None);

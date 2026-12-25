@@ -44,7 +44,16 @@ const READING: &[&str] = &[
     "concat",
 ];
 const ELEMENT: &[&str] = &["get", "find", "at", "values", "entries"];
-const HARMLESS: &[&str] = &["includes", "indexOf", "has", "trim", "startsWith", "endsWith", "slice", "join"];
+const HARMLESS: &[&str] = &[
+    "includes",
+    "indexOf",
+    "has",
+    "trim",
+    "startsWith",
+    "endsWith",
+    "slice",
+    "join",
+];
 
 impl Lower<'_> {
     pub(super) fn escapes(&self, node: Node) -> bool {
@@ -65,7 +74,10 @@ impl Lower<'_> {
             "PropertyDefinition" => holder.node("value") == Some(node),
             "YieldExpression" => true,
             "MemberExpression" if holder.node("object") == Some(node) => {
-                let name = holder.node("property").and_then(|it| it.text("name")).unwrap_or_default();
+                let name = holder
+                    .node("property")
+                    .and_then(|it| it.text("name"))
+                    .unwrap_or_default();
                 let called = holder.parent().is_some_and(|call| call.is("CallExpression"));
                 let element = |call| ELEMENT.contains(&name.as_ref()) && (self.escapes(call) || written(call));
                 let kept = !READING.contains(&name.as_ref()) && !ELEMENT.contains(&name.as_ref());
@@ -85,11 +97,19 @@ impl Lower<'_> {
 
     fn write(&mut self, node: Node, field: String, value: Value, other_instance: bool, out: &mut Vec<Step>) {
         self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.line(node), value, other_instance });
+        out.push(Step::Write {
+            field,
+            line: self.line(node),
+            value,
+            other_instance,
+        });
     }
 
     fn assign(&mut self, node: Node, target: Node, value: Option<Node>, out: &mut Vec<Step>) {
-        if let Some(name) = target.text("name").filter(|name| target.is("Identifier") && self.local(name)) {
+        if let Some(name) = target
+            .text("name")
+            .filter(|name| target.is("Identifier") && self.local(name))
+        {
             out.push(Step::Forget(name.into_owned()));
         }
         let field = self.field_of(target);
@@ -142,9 +162,16 @@ impl Lower<'_> {
         let Some(callee) = node.node("callee") else { return };
         let arguments = node.nodes("arguments");
         let name = callee.text("name").map(|name| name.into_owned());
-        if let Some(field) = name.as_ref().filter(|it| !self.local(it)).and_then(|it| self.setters.get(it)).cloned() {
+        if let Some(field) = name
+            .as_ref()
+            .filter(|it| !self.local(it))
+            .and_then(|it| self.setters.get(it))
+            .cloned()
+        {
             let value = arguments.first().map_or(Value::Null, |first| self.value(*first));
-            let updater = arguments.first().is_some_and(|it| it.kind().ends_with("FunctionExpression"));
+            let updater = arguments
+                .first()
+                .is_some_and(|it| it.kind().ends_with("FunctionExpression"));
             arguments.iter().for_each(|argument| self.expression(*argument, out));
             let value = if updater { Value::Opaque } else { value };
             self.write(node, field, value, false, out);
@@ -153,7 +180,10 @@ impl Lower<'_> {
         self.expression(callee, out);
         arguments.iter().for_each(|argument| self.expression(*argument, out));
         let object = callee.node("object");
-        let property = callee.node("property").and_then(|it| it.text("name")).map(|it| it.into_owned());
+        let property = callee
+            .node("property")
+            .and_then(|it| it.text("name"))
+            .map(|it| it.into_owned());
         let on_this = object.is_some_and(|it| it.is("ThisExpression"));
         if object.is_some_and(|it| self.source(it) == "Object") && property.as_deref() == Some("assign") {
             self.reflective |= arguments.first().is_some_and(|it| it.is("ThisExpression"));
@@ -164,10 +194,14 @@ impl Lower<'_> {
         } else if on_this && !self.foreign {
             property.as_ref().map(|it| format!("{it}/{arity}"))
         } else {
-            name.filter(|it| self.functions.contains(it)).map(|it| format!("{it}/{arity}"))
+            name.filter(|it| self.functions.contains(it))
+                .map(|it| format!("{it}/{arity}"))
         };
         let harmless = property.as_deref().is_some_and(|it| HARMLESS.contains(&it));
-        out.push(Step::Call { may_throw: own.is_some() || !harmless, own });
+        out.push(Step::Call {
+            may_throw: own.is_some() || !harmless,
+            own,
+        });
         let mutated = object.and_then(|object| self.field_of(object));
         if let Some(object) = object.filter(|_| mutated.is_some()) {
             self.accounted.insert(object.index);
@@ -195,7 +229,9 @@ impl Lower<'_> {
                 _ => {
                     node.node("object").into_iter().for_each(|it| self.expression(it, out));
                     if node.flag("computed") {
-                        node.node("property").into_iter().for_each(|it| self.expression(it, out));
+                        node.node("property")
+                            .into_iter()
+                            .for_each(|it| self.expression(it, out));
                     }
                 }
             },
@@ -219,16 +255,22 @@ impl Lower<'_> {
             "LogicalExpression" => {
                 node.node("left").into_iter().for_each(|it| self.expression(it, out));
                 let mut skipped = Vec::new();
-                node.node("right").into_iter().for_each(|it| self.expression(it, &mut skipped));
+                node.node("right")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, &mut skipped));
                 out.push(Step::Branch(skipped, Vec::new()));
             }
             "NewExpression" => {
-                node.nodes("arguments").into_iter().for_each(|it| self.expression(it, out));
+                node.nodes("arguments")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
                 let may_throw = !node.nodes("arguments").is_empty();
                 out.push(Step::Call { own: None, may_throw });
             }
             "AwaitExpression" | "YieldExpression" => {
-                node.node("argument").into_iter().for_each(|it| self.expression(it, out));
+                node.node("argument")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
                 out.push(Step::Suspend);
             }
             "ArrowFunctionExpression" | "FunctionExpression" => self.later(node, None),
@@ -244,7 +286,9 @@ impl Lower<'_> {
                 }
             }
             kind if kind.starts_with("TS") => {
-                node.node("expression").into_iter().for_each(|it| self.expression(it, out));
+                node.node("expression")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
             }
             "ClassExpression" => {}
             _ => ordered(node).into_iter().for_each(|child| self.expression(child, out)),

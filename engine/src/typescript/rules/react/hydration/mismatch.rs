@@ -2,9 +2,9 @@
 use super::browser_hooks::Hooks;
 use super::browser_tests::Browser;
 use super::initial_state::{browser_initial_value, in_component_render, suppressed};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::react::{name_of, own_nodes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 
 const RULE: &str = "react-no-hydration-mismatch";
 const SERVER_RENDERED: &str = "server-rendered";
@@ -29,10 +29,17 @@ fn initial_message(name: &str) -> String {
 /// `branchTest`: the test and the rendered branches of a conditional or an `&&`.
 fn branch_test(node: Node) -> Option<(Node, Vec<Node>)> {
     if node.is("ConditionalExpression") {
-        return Some((node.node("test")?, vec![node.node("consequent")?, node.node("alternate")?]));
+        return Some((
+            node.node("test")?,
+            vec![node.node("consequent")?, node.node("alternate")?],
+        ));
     }
     let and = node.is("LogicalExpression") && node.text("operator").as_deref() == Some("&&");
-    if and { Some((node.node("left")?, vec![node.node("right")?])) } else { None }
+    if and {
+        Some((node.node("left")?, vec![node.node("right")?]))
+    } else {
+        None
+    }
 }
 
 fn renders_nothing(branches: &[Node]) -> bool {
@@ -60,7 +67,9 @@ fn renders_portal(branches: &[Node]) -> bool {
 fn rendered_position(node: Node) -> bool {
     let Some(parent) = node.parent() else { return false };
     if parent.is("JSXExpressionContainer") {
-        return parent.parent().is_some_and(|holder| holder.is("JSXElement") || holder.is("JSXFragment"));
+        return parent
+            .parent()
+            .is_some_and(|holder| holder.is("JSXElement") || holder.is("JSXFragment"));
     }
     parent.is("ReturnStatement") || (parent.is("ArrowFunctionExpression") && parent.node("body") == Some(node))
 }
@@ -68,13 +77,20 @@ fn rendered_position(node: Node) -> bool {
 fn inside_other_branch(node: Node) -> bool {
     node.ancestors().any(|ancestor| {
         ancestor.is("JSXExpressionContainer")
-            && ancestor.node("expression").is_some_and(|expression| expression != node && branch_test(expression).is_some())
+            && ancestor
+                .node("expression")
+                .is_some_and(|expression| expression != node && branch_test(expression).is_some())
     })
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let browser = Browser { scopes, path: context.file.path, program: context.file.program, hooks: Hooks::default() };
+    let browser = Browser {
+        scopes,
+        path: context.file.path,
+        program: context.file.program,
+        hooks: Hooks::default(),
+    };
     let mut found: Vec<(Node, String)> = Vec::new();
     for node in view.nodes() {
         match node.kind() {
@@ -84,7 +100,9 @@ pub fn check(context: &mut Context) {
                 }
             }
             "ConditionalExpression" | "LogicalExpression" => {
-                let Some((test, branches)) = branch_test(node) else { continue };
+                let Some((test, branches)) = branch_test(node) else {
+                    continue;
+                };
                 let flagged = rendered_position(node)
                     && in_component_render(node)
                     && browser.tests_browser(test)

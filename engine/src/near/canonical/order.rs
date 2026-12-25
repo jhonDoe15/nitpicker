@@ -54,12 +54,18 @@ fn waiting_counts(statements: &[Tree], movable_items: &[bool]) -> (Vec<usize>, V
 }
 
 pub fn canonical_order(statements: Vec<Tree>, context: &OrderContext) -> Vec<Tree> {
-    let movable_items: Vec<bool> = statements.iter().map(|statement| movable(statement, &context.escaping)).collect();
+    let movable_items: Vec<bool> = statements
+        .iter()
+        .map(|statement| movable(statement, &context.escaping))
+        .collect();
     if statements.len() < 2 || !movable_items.contains(&true) {
         return statements;
     }
     let (mut waiting, after) = waiting_counts(&statements, &movable_items);
-    let keys: Vec<String> = statements.iter().map(|statement| key_of(statement, &context.mode)).collect();
+    let keys: Vec<String> = statements
+        .iter()
+        .map(|statement| key_of(statement, &context.mode))
+        .collect();
     let mut order: Vec<usize> = (0..statements.len()).collect();
     order.sort_by(|left, right| compare_text(&keys[*left], &keys[*right]).then(left.cmp(right)));
     let mut rank = vec![0; statements.len()];
@@ -69,7 +75,9 @@ pub fn canonical_order(statements: Vec<Tree>, context: &OrderContext) -> Vec<Tre
     let mut ready: Vec<usize> = (0..statements.len()).filter(|index| waiting[*index] == 0).collect();
     let mut placed = Vec::with_capacity(statements.len());
     for _ in 0..statements.len() {
-        let at = (0..ready.len()).min_by_key(|at| rank[ready[*at]]).expect("near-duplicate order: nothing ready");
+        let at = (0..ready.len())
+            .min_by_key(|at| rank[ready[*at]])
+            .expect("near-duplicate order: nothing ready");
         let next = ready.remove(at);
         for later in &after[next] {
             waiting[*later] -= 1;

@@ -33,7 +33,10 @@ pub fn run(program: &Program, entities: &Entities, scopes: &Scopes, report: &mut
     if program.index.library(MODIFYING).is_none() {
         return;
     }
-    let rule = Stale { program, finder: Finder::new(program, Bulks { program, entities }) };
+    let rule = Stale {
+        program,
+        finder: Finder::new(program, Bulks { program, entities }),
+    };
     for scope in scopes.transactions() {
         let flow = &scope.flow;
         let whole = scope.label == "@Transactional" && events::opens(program, &flow.owner.class, flow.def());
@@ -45,9 +48,14 @@ pub fn run(program: &Program, entities: &Entities, scopes: &Scopes, report: &mut
 
 /// The identifier in one form: that of the load an entity came from, when a getter reads it from the entity.
 fn plain(finder: &Finder, events: &Events, key: &Key) -> Key {
-    let Key::Getter(inner, getter) = key else { return key.clone() };
+    let Key::Getter(inner, getter) = key else {
+        return key.clone();
+    };
     let Key::Made(made) = &**inner else { return key.clone() };
-    let load = events.loads.iter().find(|load| load.at == *made && finder.is_id(&load.entity, getter));
+    let load = events
+        .loads
+        .iter()
+        .find(|load| load.at == *made && finder.is_id(&load.entity, getter));
     match load {
         Some(Load { id: Some(id), .. }) if id != key => plain(finder, events, id),
         _ => key.clone(),
@@ -77,7 +85,12 @@ impl Stale<'_> {
             let Some((bulk, found)) = earlier.first() else { continue };
             told.extend(earlier.iter().map(|(bulk, _)| bulk.at));
             let detail = format!("{}|{}|{}", flow.name, bulk.label, again.label);
-            let entity = again.entity.rsplit('/').next().unwrap_or(&again.entity).replace('$', ".");
+            let entity = again
+                .entity
+                .rsplit('/')
+                .next()
+                .unwrap_or(&again.entity)
+                .replace('$', ".");
             let extra = vec![
                 ("form", bulk.form.text().into()),
                 ("entity", entity.into()),
@@ -101,7 +114,11 @@ impl Stale<'_> {
         let of_row = |load: &&Load| {
             let own = matches!(&row, Key::Getter(inner, getter)
                 if **inner == Key::Made(load.at) && self.finder.is_id(&load.entity, getter));
-            let named = own || load.id.as_ref().is_some_and(|id| plain(&self.finder, events, id) == row);
+            let named = own
+                || load
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| plain(&self.finder, events, id) == row);
             named && self.same_entity(&load.entity, &again.entity)
         };
         let property = self.old_value(&bulk.update.sets, again, events.loads.iter().filter(of_row))?;
@@ -124,7 +141,9 @@ impl Stale<'_> {
             old.retain(|set| !load.seen.rewritten && !load.seen.writes.contains(*set));
         }
         let seen = &again.seen;
-        let used = old.iter().find(|set| seen.reads.contains(**set) || seen.carries.contains(**set));
+        let used = old
+            .iter()
+            .find(|set| seen.reads.contains(**set) || seen.carries.contains(**set));
         let written_back = !seen.writes.is_empty() && !self.program.index.annotated(&again.entity, DYNAMIC_UPDATE);
         let whole = seen.escapes || seen.returned || written_back;
         used.or_else(|| old.first().filter(|_| whole)).map(ToString::to_string)

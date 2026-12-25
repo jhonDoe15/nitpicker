@@ -70,24 +70,53 @@ impl<'w> World<'w> {
         if let Some(name) = start.name() {
             if let Value::Parameter { .. } = self.value(start) {
                 let given = Some(self.value(start));
-                return Some(Work { site: start, body: None, kept: None, is_followed, given });
+                return Some(Work {
+                    site: start,
+                    body: None,
+                    kept: None,
+                    is_followed,
+                    given,
+                });
             }
             let declared = name.declaration();
-            let AstKind::VariableDeclarator(it) = declared.kind() else { return None };
-            let init = it.init.as_ref().map(|init| declared.to(init)).filter(|_| !name.is_mutated())?;
+            let AstKind::VariableDeclarator(it) = declared.kind() else {
+                return None;
+            };
+            let init = it
+                .init
+                .as_ref()
+                .map(|init| declared.to(init))
+                .filter(|_| !name.is_mutated())?;
             let found = self.work(init)?;
-            return Some(Work { kept: Some(name), is_followed: found.is_followed || is_followed, ..found });
+            return Some(Work {
+                kept: Some(name),
+                is_followed: found.is_followed || is_followed,
+                ..found
+            });
         }
-        let is_call = matches!(start.kind(), AstKind::CallExpression(_) | AstKind::TaggedTemplateExpression(_));
+        let is_call = matches!(
+            start.kind(),
+            AstKind::CallExpression(_) | AstKind::TaggedTemplateExpression(_)
+        );
         if !is_call || !self.step(1) {
             return None;
         }
-        let plain = Work { site: start, body: None, kept: None, is_followed, given: None };
+        let plain = Work {
+            site: start,
+            body: None,
+            kept: None,
+            is_followed,
+            given: None,
+        };
         match self.callee(start) {
-            Callee::Parameter { parameter, path } => {
-                Some(Work { given: Some(Value::Parameter { parameter, path }), ..plain })
-            }
-            Callee::Own(function) if self.is_beside(function, start) => Some(Work { body: Some(function), ..plain }),
+            Callee::Parameter { parameter, path } => Some(Work {
+                given: Some(Value::Parameter { parameter, path }),
+                ..plain
+            }),
+            Callee::Own(function) if self.is_beside(function, start) => Some(Work {
+                body: Some(function),
+                ..plain
+            }),
             _ => Some(plain),
         }
     }
@@ -102,8 +131,12 @@ impl<'w> World<'w> {
     fn started(&self, function: At<'w>) -> Option<Work<'w>> {
         let mut calls = self.returned(function).into_iter().map(At::awaited);
         let (only, more) = (calls.next(), calls.next());
-        let is_single =
-            more.is_none() && function.own().filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_))).count() < 2;
+        let is_single = more.is_none()
+            && function
+                .own()
+                .filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)))
+                .count()
+                < 2;
         let written = function.body().is_some_and(|body| match body.kind() {
             AstKind::FunctionBody(it) => it.statements.len() == 1,
             _ => true,
@@ -111,7 +144,13 @@ impl<'w> World<'w> {
         if let Some(work) = only.filter(|_| is_single && written).and_then(|only| self.work(only)) {
             return Some(work);
         }
-        Some(Work { site: function, body: Some(function), kept: None, is_followed: false, given: None })
+        Some(Work {
+            site: function,
+            body: Some(function),
+            kept: None,
+            is_followed: false,
+            given: None,
+        })
     }
 
     /// The wait that an expression is, if it is one.
@@ -139,11 +178,24 @@ impl<'w> World<'w> {
         let limit = shown.map_or(Some(options), |shown| self.property(shown, "milliseconds"));
         let is_quiet = |shown: At<'w>| {
             self.property(shown, "fallback").is_some()
-                || self.property(shown, "message").is_some_and(|message| message.text() == "false")
+                || self
+                    .property(shown, "message")
+                    .is_some_and(|message| message.text() == "false")
         };
-        let state = if shown.is_some_and(is_quiet) { State::Gives(None) } else { State::Throws };
+        let state = if shown.is_some_and(is_quiet) {
+            State::Gives(None)
+        } else {
+            State::Throws
+        };
         let works = vec![self.work(at.argument(0)?)?];
-        Some(Wait { at, works, limit, state, regions: Vec::new(), is_repeated: false })
+        Some(Wait {
+            at,
+            works,
+            limit,
+            state,
+            regions: Vec::new(),
+            is_repeated: false,
+        })
     }
 }
 

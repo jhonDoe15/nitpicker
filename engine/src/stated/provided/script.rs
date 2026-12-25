@@ -37,7 +37,10 @@ fn closes_last(written: &str) -> bool {
 }
 
 fn fits(written: &str, wanted: Parameter) -> bool {
-    let list = ["Array<", "ReadonlyArray<"].iter().any(|start| written.starts_with(start)) && closes_last(written);
+    let list = ["Array<", "ReadonlyArray<"]
+        .iter()
+        .any(|start| written.starts_with(start))
+        && closes_last(written);
     match wanted {
         Parameter::Text => written == "string",
         Parameter::Size => written == "number",
@@ -52,16 +55,23 @@ impl<'a> Reader<'_, 'a> {
 
     fn parameters(&self, parameters: &FormalParameters) -> Option<Vec<(String, String)>> {
         let plain = |parameter: &oxc_ast::ast::FormalParameter| {
-            let BindingPattern::BindingIdentifier(name) = &parameter.pattern else { return None };
+            let BindingPattern::BindingIdentifier(name) = &parameter.pattern else {
+                return None;
+            };
             let written = parameter.type_annotation.as_ref()?.type_annotation.span();
             let simple = !parameter.optional && parameter.initializer.is_none();
             simple.then(|| (name.name.to_string(), self.text(written).to_string()))
         };
-        parameters.rest.is_none().then(|| parameters.items.iter().map(plain).collect())?
+        parameters
+            .rest
+            .is_none()
+            .then(|| parameters.items.iter().map(plain).collect())?
     }
 
     fn used_soundly(&self, entry: &Entry, callable: &Callable) -> bool {
-        let Some(at) = entry.parameters.iter().position(|one| *one == Parameter::Size) else { return true };
+        let Some(at) = entry.parameters.iter().position(|one| *one == Parameter::Size) else {
+            return true;
+        };
         match callable {
             Callable::Function(Some(symbol)) => !self.exported && self.sizes.function(*symbol, at),
             Callable::Function(None) => false,
@@ -73,21 +83,39 @@ impl<'a> Reader<'_, 'a> {
         if body.len() > LONGEST {
             return;
         }
-        let mut hinted = CATALOGUE.script.iter().enumerate().filter(|(_, entry)| entry.hinted(&body)).peekable();
+        let mut hinted = CATALOGUE
+            .script
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.hinted(&body))
+            .peekable();
         if hinted.peek().is_none() {
             return;
         }
-        let Some(written) = self.parameters(parameters) else { return };
+        let Some(written) = self.parameters(parameters) else {
+            return;
+        };
         let names: Vec<&str> = written.iter().map(|(name, _)| name.as_str()).collect();
-        let Some(key) = script_key(&format!("({}) => {body}", names.join(", "))) else { return };
+        let Some(key) = script_key(&format!("({}) => {body}", names.join(", "))) else {
+            return;
+        };
         let typed = |entry: &Entry| {
             entry.parameters.len() == written.len()
-                && entry.parameters.iter().zip(&written).all(|(wanted, (_, kind))| fits(kind, *wanted))
+                && entry
+                    .parameters
+                    .iter()
+                    .zip(&written)
+                    .all(|(wanted, (_, kind))| fits(kind, *wanted))
         };
         let found = hinted.find(|(_, entry)| entry.matches(&key) && typed(entry));
         if let Some((entry, _)) = found.filter(|(_, entry)| self.used_soundly(entry, callable)) {
             let (line, column) = (self.place)(start);
-            self.copies.push(Copy { entry, name: name.to_string(), line, column });
+            self.copies.push(Copy {
+                entry,
+                name: name.to_string(),
+                line,
+                column,
+            });
         }
     }
 
@@ -174,9 +202,18 @@ pub fn read(path: &str, source: &str, place: &dyn Fn(u32) -> (usize, usize), cop
         return;
     }
     crate::typescript::with_tokens(path, source, |file| {
-        let semantic = SemanticBuilder::new().with_build_nodes(true).build(file.program).semantic;
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(file.program)
+            .semantic;
         let sizes = Sizes::of(&semantic, file.program);
-        let mut reader = Reader { file, sizes, place, exported: false, copies };
+        let mut reader = Reader {
+            file,
+            sizes,
+            place,
+            exported: false,
+            copies,
+        };
         reader.visit_program(file.program);
     });
 }

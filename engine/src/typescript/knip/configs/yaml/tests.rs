@@ -17,7 +17,10 @@ fn reads_workflows_like_the_yaml_package() {
             r#"[{"uses":"a@v1","with":{"path":"x"}},{"run":"npm ci\nnpm test\n"}]}}}"#
         )
     );
-    assert_eq!(read("- - a\n  - b\n- c: d\n  e: f\n"), r#"[["a","b"],{"c":"d","e":"f"}]"#);
+    assert_eq!(
+        read("- - a\n  - b\n- c: d\n  e: f\n"),
+        r#"[["a","b"],{"c":"d","e":"f"}]"#
+    );
     assert_eq!(read("needs:\n  [\n    a,\n    b,\n  ]\n"), r#"{"needs":["a","b"]}"#);
 }
 
@@ -27,7 +30,10 @@ fn folds_plain_and_block_scalars_and_resolves_the_core_schema() {
         read("if: a ==\n  b &&\n\n  c # end\nn: 3.10\nb: TRUE\nz: ~\n"),
         r#"{"if":"a == b &&\nc","n":3.1,"b":true,"z":null}"#
     );
-    assert_eq!(read("f: >-\n  one\n  two\n\n  three\n    four\n"), r#"{"f":"one two\nthree\n  four"}"#);
+    assert_eq!(
+        read("f: >-\n  one\n  two\n\n  three\n    four\n"),
+        r#"{"f":"one two\nthree\n  four"}"#
+    );
     assert_eq!(read("2: b\n1: a\nx: c\n"), "refused");
     assert_eq!(read("\"2\": b\n\"1\": a\nx: c\n"), r#"{"1":"a","2":"b","x":"c"}"#);
     assert_eq!(read("# only a comment\n"), "null");

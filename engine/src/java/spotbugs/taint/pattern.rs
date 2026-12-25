@@ -10,7 +10,10 @@ pub struct Chars {
 
 impl Chars {
     fn of(char: char) -> Chars {
-        Chars { ascii: 1u128.checked_shl(char as u32).unwrap_or(0), beyond: !char.is_ascii() }
+        Chars {
+            ascii: 1u128.checked_shl(char as u32).unwrap_or(0),
+            beyond: !char.is_ascii(),
+        }
     }
 
     fn range(from: char, to: char) -> Chars {
@@ -22,11 +25,17 @@ impl Chars {
     }
 
     pub fn union(self, other: Chars) -> Chars {
-        Chars { ascii: self.ascii | other.ascii, beyond: self.beyond || other.beyond }
+        Chars {
+            ascii: self.ascii | other.ascii,
+            beyond: self.beyond || other.beyond,
+        }
     }
 
     fn negated(self) -> Chars {
-        Chars { ascii: !self.ascii, beyond: true }
+        Chars {
+            ascii: !self.ascii,
+            beyond: true,
+        }
     }
 
     pub fn disjoint(self, other: Chars) -> bool {
@@ -87,7 +96,10 @@ impl Parser {
 
     fn group(&mut self) -> Option<Node> {
         let opening: String = self.chars[self.at..].iter().take(3).collect();
-        let look = opening.starts_with("?=") || opening.starts_with("?!") || opening.starts_with("?<=") || opening.starts_with("?<!");
+        let look = opening.starts_with("?=")
+            || opening.starts_with("?!")
+            || opening.starts_with("?<=")
+            || opening.starts_with("?<!");
         if opening.starts_with("?:") {
             self.at += 2;
         } else if opening.starts_with("?<") && !look {
@@ -155,7 +167,10 @@ impl Parser {
     /// `\d \D \w \W` after the backslash, consumed.
     fn class_escape(&mut self) -> Option<Chars> {
         let digit = Chars::range('0', '9');
-        let word = digit.union(Chars::range('a', 'z')).union(Chars::range('A', 'Z')).union(Chars::named("_"));
+        let word = digit
+            .union(Chars::range('a', 'z'))
+            .union(Chars::range('A', 'Z'))
+            .union(Chars::named("_"));
         let found = match self.peek(0)? {
             'd' => digit,
             'D' => digit.negated(),
@@ -192,7 +207,10 @@ impl Parser {
 
 /// The alternatives of a pattern text in the syntax `alike.rs` allows; `None` when it does not parse.
 pub fn parse(text: &str) -> Option<Vec<Vec<Item>>> {
-    let mut parser = Parser { chars: text.chars().collect(), at: 0 };
+    let mut parser = Parser {
+        chars: text.chars().collect(),
+        at: 0,
+    };
     let top = parser.alternation()?;
     (parser.at == parser.chars.len()).then_some(top)
 }

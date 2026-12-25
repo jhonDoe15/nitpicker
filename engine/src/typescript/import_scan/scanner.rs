@@ -46,7 +46,10 @@ pub fn is_line_break(ch: i32) -> bool {
 }
 
 pub fn is_white_space_single_line(ch: i32) -> bool {
-    matches!(ch, 32 | 9 | 11 | 12 | 160 | 133 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279)
+    matches!(
+        ch,
+        32 | 9 | 11 | 12 | 160 | 133 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279
+    )
 }
 
 pub fn is_digit(ch: i32) -> bool {
@@ -71,7 +74,16 @@ pub fn char_size(ch: i32) -> usize {
 
 impl<'t> Scanner<'t> {
     pub fn new(text: &'t [u16]) -> Scanner<'t> {
-        Scanner { text, end: text.len(), state: State { pos: 0, token_start: 0, token: UNKNOWN, value: Vec::new() } }
+        Scanner {
+            text,
+            end: text.len(),
+            state: State {
+                pos: 0,
+                token_start: 0,
+                token: UNKNOWN,
+                value: Vec::new(),
+            },
+        }
     }
 
     pub fn at(&self, pos: usize) -> i32 {
@@ -116,9 +128,17 @@ impl<'t> Scanner<'t> {
     fn doubled(&mut self, ch: i32, kinds: [Kind; 4]) -> Kind {
         let pos = self.state.pos;
         if self.at(pos + 1) == ch {
-            return if self.at(pos + 2) == 61 { self.punctuation(3, kinds[0]) } else { self.punctuation(2, kinds[1]) };
+            return if self.at(pos + 2) == 61 {
+                self.punctuation(3, kinds[0])
+            } else {
+                self.punctuation(2, kinds[1])
+            };
         }
-        if self.at(pos + 1) == 61 { self.punctuation(2, kinds[2]) } else { self.punctuation(1, kinds[3]) }
+        if self.at(pos + 1) == 61 {
+            self.punctuation(2, kinds[2])
+        } else {
+            self.punctuation(1, kinds[3])
+        }
     }
 
     pub fn scan(&mut self) -> Kind {
@@ -160,7 +180,13 @@ impl<'t> Scanner<'t> {
                 STRING_LITERAL
             }
             96 => self.scan_template(false),
-            37 => if next == 61 { self.punctuation(2, 70) } else { self.punctuation(1, 45) },
+            37 => {
+                if next == 61 {
+                    self.punctuation(2, 70)
+                } else {
+                    self.punctuation(1, 45)
+                }
+            }
             38 => self.doubled(38, [77, 56, 74, 51]),
             40 => self.punctuation(1, OPEN_PAREN),
             41 => self.punctuation(1, 22),
@@ -211,7 +237,13 @@ impl<'t> Scanner<'t> {
             },
             91 => self.punctuation(1, OPEN_BRACKET),
             93 => self.punctuation(1, CLOSE_BRACKET),
-            94 => if next == 61 { self.punctuation(2, 79) } else { self.punctuation(1, 53) },
+            94 => {
+                if next == 61 {
+                    self.punctuation(2, 79)
+                } else {
+                    self.punctuation(1, 53)
+                }
+            }
             123 => self.punctuation(1, OPEN_BRACE),
             124 => self.doubled(124, [76, 57, 75, 52]),
             125 => self.punctuation(1, CLOSE_BRACE),
@@ -232,7 +264,9 @@ impl<'t> Scanner<'t> {
         let pos = self.state.pos;
         match self.at(pos + 1) {
             47 => {
-                self.state.pos = (pos + 2..self.end).find(|&at| is_line_break(self.at(at))).unwrap_or(self.end);
+                self.state.pos = (pos + 2..self.end)
+                    .find(|&at| is_line_break(self.at(at)))
+                    .unwrap_or(self.end);
                 None
             }
             42 => {
@@ -253,7 +287,11 @@ impl<'t> Scanner<'t> {
             return Some(kind);
         }
         self.state.pos += char_size(ch);
-        if is_white_space_single_line(ch) || is_line_break(ch) { None } else { Some(UNKNOWN) }
+        if is_white_space_single_line(ch) || is_line_break(ch) {
+            None
+        } else {
+            Some(UNKNOWN)
+        }
     }
 
     fn is_conflict_marker(&self, pos: usize) -> bool {

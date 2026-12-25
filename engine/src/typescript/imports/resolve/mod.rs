@@ -57,7 +57,12 @@ pub(super) enum Answer {
 
 impl Resolver {
     pub(super) fn new(extensions: Vec<String>, mapping: Option<Vec<Mapping>>) -> Self {
-        Resolver { extensions, mapping, descriptions: Mutex::default(), answers: Mutex::default() }
+        Resolver {
+            extensions,
+            mapping,
+            descriptions: Mutex::default(),
+            answers: Mutex::default(),
+        }
     }
 
     /// What enhanced-resolve finds for `specifier` from `dir`.
@@ -130,6 +135,6 @@ fn with_extension(path: &Path, extension: &str) -> PathBuf {
 }
 
 #[cfg(test)]
-mod relative_tests;
-#[cfg(test)]
 mod module_tests;
+#[cfg(test)]
+mod relative_tests;

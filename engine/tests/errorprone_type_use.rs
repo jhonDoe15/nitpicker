@@ -10,7 +10,10 @@ use std::process::Command;
 type Row = (String, String, u64, u64, String);
 
 fn run() -> (Vec<Row>, Vec<(String, String)>) {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-type-use");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone-type-use");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-type-use-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
@@ -20,7 +23,8 @@ fn run() -> (Vec<Row>, Vec<(String, String)>) {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let mut found: Vec<Row> = report["findings"]
@@ -45,11 +49,26 @@ fn run() -> (Vec<Row>, Vec<(String, String)>) {
 #[test]
 fn messages_print_type_use_annotations_as_error_prone_does() {
     let (found, handed) = run();
-    let handed: Vec<(&str, &str)> = handed.iter().map(|(file, check)| (file.as_str(), check.as_str())).collect();
-    assert_eq!(handed, [("tu/Escapes.java", "ImmutableEnumChecker"), ("tu/Spread.java", "InconsistentOverloads")]);
+    let handed: Vec<(&str, &str)> = handed
+        .iter()
+        .map(|(file, check)| (file.as_str(), check.as_str()))
+        .collect();
+    assert_eq!(
+        handed,
+        [
+            ("tu/Escapes.java", "ImmutableEnumChecker"),
+            ("tu/Spread.java", "InconsistentOverloads")
+        ]
+    );
     let kept = |row: &&Row| !matches!(row.0.as_str(), "tu/Spread.java" | "tu/Escapes.java");
     let found: Vec<Row> = found.iter().filter(kept).cloned().collect();
-    let listed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("errorprone-type-use.json")).expect("expected");
+    let listed = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("expected")
+            .join("errorprone-type-use.json"),
+    )
+    .expect("expected");
     let mut expected: Vec<Row> = serde_json::from_str(&listed).expect("rows");
     expected.sort();
     let expected: Vec<Row> = expected.iter().filter(kept).cloned().collect();

@@ -56,11 +56,17 @@ impl<'m, 'b> Eval<'m, 'b> {
         };
         let of = |wanted: bool| {
             let matching = answers.iter().zip(&truths).filter(move |(_, truth)| **truth == wanted);
-            matching.flat_map(|(answer, _)| answer.causes.clone()).collect::<Vec<_>>()
+            matching
+                .flat_map(|(answer, _)| answer.causes.clone())
+                .collect::<Vec<_>>()
         };
         Ok(match method {
             "filter" => {
-                let kept = entries.iter().zip(&truths).filter(|(_, truth)| **truth).map(|(entry, _)| entry.clone());
+                let kept = entries
+                    .iter()
+                    .zip(&truths)
+                    .filter(|(_, truth)| **truth)
+                    .map(|(entry, _)| entry.clone());
                 Val::of(State::List(kept.collect())).because(&of(true))
             }
             "some" => Val::truthy(truths.contains(&true)).because(&of(truths.contains(&true))),
@@ -81,8 +87,12 @@ impl<'m, 'b> Eval<'m, 'b> {
     /// `missing.push(name)`: from here on the list surely has entries, for want of what led here. What other code adds
     /// or not makes no difference to that.
     pub(in super::super) fn grow(&mut self, list: &Expression<'b>) {
-        let Expression::Identifier(name) = list.get_inner_expression() else { return };
-        let Some(known) = self.module.symbol(name).and_then(|symbol| self.grown.get_mut(&symbol)) else { return };
+        let Expression::Identifier(name) = list.get_inner_expression() else {
+            return;
+        };
+        let Some(known) = self.module.symbol(name).and_then(|symbol| self.grown.get_mut(&symbol)) else {
+            return;
+        };
         let is_filled_anyway = known.state == State::Growing(true) && known.causes.is_empty();
         if self.conditions.is_empty() {
             known.causes.clear();
@@ -94,7 +104,12 @@ impl<'m, 'b> Eval<'m, 'b> {
 
     pub(in super::super) fn cause(&self, name: &str, source: Source, at: &impl GetSpan) -> Cause {
         let file = self.module.parsed.path.to_string();
-        Cause { name: name.to_string(), file, place: self.module.place(at.span()), source }
+        Cause {
+            name: name.to_string(),
+            file,
+            place: self.module.place(at.span()),
+            source,
+        }
     }
 }
 

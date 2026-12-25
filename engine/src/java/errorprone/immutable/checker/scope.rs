@@ -16,8 +16,16 @@ pub fn immutable_supertype(context: &Context, class: &str) -> Option<Type> {
     if !any_marked(context, class) {
         return None;
     }
-    let above = closure(index, class).into_iter().find(|above| annotated(context, above))?;
-    let own = Type::Class(info.name.clone(), info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect());
+    let above = closure(index, class)
+        .into_iter()
+        .find(|above| annotated(context, above))?;
+    let own = Type::Class(
+        info.name.clone(),
+        info.type_parameters
+            .iter()
+            .map(|(name, _)| Type::Variable(name.clone()))
+            .collect(),
+    );
     let given = index.arguments_as(&own, &above).unwrap_or_default();
     Some(Type::Class(above, given))
 }
@@ -29,7 +37,14 @@ pub fn unsure_arguments(context: &Context, kind: Node) -> bool {
     while let Some(part) = pending.pop() {
         match part.kind() {
             "wildcard" => return true,
-            "type_identifier" if matches!(super::super::written::written(context, part), Some(super::super::written::Written::Variable(..)) | None) => return true,
+            "type_identifier"
+                if matches!(
+                    super::super::written::written(context, part),
+                    Some(super::super::written::Written::Variable(..)) | None
+                ) =>
+            {
+                return true;
+            }
             _ => pending.extend(crate::engine::source::named_children(part)),
         }
     }
@@ -49,7 +64,12 @@ pub fn shown(context: &Context, kind: &Type, scope: &str) -> String {
 /// javac's full name of a class: a local class starts its own (`Outer.1Local.Inner` is `Local.Inner`).
 pub fn javac_name(name: &str) -> String {
     let parts: Vec<&str> = name.split('.').collect();
-    let Some(at) = parts.iter().rposition(|part| part.starts_with(|first: char| first.is_ascii_digit())) else { return name.to_string() };
+    let Some(at) = parts
+        .iter()
+        .rposition(|part| part.starts_with(|first: char| first.is_ascii_digit()))
+    else {
+        return name.to_string();
+    };
     let mut kept = vec![parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())];
     kept.extend(&parts[at + 1..]);
     kept.join(".")
@@ -61,8 +81,12 @@ fn static_class(context: &Context, info: &ClassInfo) -> bool {
     if info.flags & flag::STATIC != 0 {
         return true;
     }
-    let Some((outer, last)) = info.name.rsplit_once('.') else { return false };
-    let Some(holder) = context.resolver.index.get(outer) else { return false };
+    let Some((outer, last)) = info.name.rsplit_once('.') else {
+        return false;
+    };
+    let Some(holder) = context.resolver.index.get(outer) else {
+        return false;
+    };
     let local = last.starts_with(|first: char| first.is_ascii_digit());
     let implicit = info.is_interface || info.flags & (flag::ENUM | flag::RECORD | flag::ANNOTATION) != 0;
     implicit || (!local && holder.is_interface)
@@ -86,7 +110,10 @@ pub fn container_parameters(context: &Context, start: &str) -> Vec<String> {
                 break;
             }
         }
-        current = name.rsplit_once('.').map(|(outer, _)| outer.to_string()).filter(|outer| index.has(outer));
+        current = name
+            .rsplit_once('.')
+            .map(|(outer, _)| outer.to_string())
+            .filter(|outer| index.has(outer));
     }
     found
 }
@@ -97,7 +124,12 @@ pub fn local(class: Node) -> bool {
     while let Some(node) = current {
         match node.kind() {
             "block" | "constructor_body" | "lambda_expression" | "switch_block" | "static_initializer" => return true,
-            "class_body" if parent(node).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) => return true,
+            "class_body"
+                if parent(node)
+                    .is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) =>
+            {
+                return true;
+            }
             _ => {}
         }
         current = parent(node);

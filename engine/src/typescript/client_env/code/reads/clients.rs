@@ -37,9 +37,11 @@ fn is_client(module: &Module, callee: &Expression) -> bool {
     let Some((source, _)) = module.symbol(identifier).and_then(|symbol| module.imported(symbol)) else {
         return false;
     };
-    CLIENTS
-        .iter()
-        .any(|client| source.strip_prefix(client).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+    CLIENTS.iter().any(|client| {
+        source
+            .strip_prefix(client)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
 }
 
 /// The node is the address a request client is given.

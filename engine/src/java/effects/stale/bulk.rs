@@ -56,7 +56,9 @@ pub fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
         let end = at + separator.len();
         let here = !quoted
             && depth == 0
-            && bytes.get(at..end).is_some_and(|found| found.eq_ignore_ascii_case(separator.as_bytes()));
+            && bytes
+                .get(at..end)
+                .is_some_and(|found| found.eq_ignore_ascii_case(separator.as_bytes()));
         let whole = separator == "," || !(word(at.checked_sub(1).and_then(|at| bytes.get(at))) || word(bytes.get(end)));
         if here && whole {
             parts.push(&text[from..at]);
@@ -89,12 +91,22 @@ pub fn position(method: &Method, parameter: &str) -> Option<usize> {
         return number.parse::<usize>().ok()?.checked_sub(1);
     }
     let name = parameter.strip_prefix(':')?;
-    let lists = [&method.visible_parameter_annotations, &method.invisible_parameter_annotations];
+    let lists = [
+        &method.visible_parameter_annotations,
+        &method.invisible_parameter_annotations,
+    ];
     let named = |at: usize| {
-        let found = lists.iter().find_map(|list| list.get(at).and_then(|own| find(PARAM, own, &[])));
+        let found = lists
+            .iter()
+            .find_map(|list| list.get(at).and_then(|own| find(PARAM, own, &[])));
         annotations::strings(found, "value").first().cloned()
     };
-    let declared = |at: usize| method.parameters.get(at).and_then(|(name, _)| name.as_ref().map(ToString::to_string));
+    let declared = |at: usize| {
+        method
+            .parameters
+            .get(at)
+            .and_then(|(name, _)| name.as_ref().map(ToString::to_string))
+    };
     (0..descriptor::argument_count(&method.desc))
         .find(|at| named(*at).or_else(|| declared(*at)).as_deref() == Some(name))
 }
@@ -152,10 +164,21 @@ impl Bulks<'_> {
         }
         let argument = conditions.iter().find_map(|condition| {
             let (written, name, parameter) = comparison(condition)?;
-            let property = if native { self.property(&entity, name, true)? } else { name.to_string() };
-            (known(written) && self.is_id(&entity, &property)).then(|| position(method, parameter)).flatten()
+            let property = if native {
+                self.property(&entity, name, true)?
+            } else {
+                name.to_string()
+            };
+            (known(written) && self.is_id(&entity, &property))
+                .then(|| position(method, parameter))
+                .flatten()
         })?;
-        Some(Update { entity, sets, argument, clears: clearing(method) })
+        Some(Update {
+            entity,
+            sets,
+            argument,
+            clears: clearing(method),
+        })
     }
 
     /// Whether a property is the whole identifier; `id` names it in JPQL whatever its real name is.
@@ -165,7 +188,9 @@ impl Bulks<'_> {
             return false;
         }
         let mut letters = property.chars();
-        let getter = letters.next().map(|first| format!("get{}{}", first.to_uppercase(), letters.as_str()));
+        let getter = letters
+            .next()
+            .map(|first| format!("get{}{}", first.to_uppercase(), letters.as_str()));
         getter.is_some_and(|getter| self.entities.identifier(entity, &getter))
             || property == "id" && !fields.iter().any(|field| field.name == "id")
     }
@@ -174,10 +199,18 @@ impl Bulks<'_> {
     fn named(&self, written: &str, entity: &str, native: bool) -> Option<String> {
         let class = &self.program.index.node(entity)?.class;
         let bare = written.trim_matches(['"', '`']).rsplit('.').next().unwrap_or(written);
-        let given = |descs: &[&str]| annotations::strings(class.any_annotation(descs), "name").into_iter().next();
-        let name = given(ENTITY).filter(|name| !name.is_empty()).unwrap_or_else(|| simple(entity));
+        let given = |descs: &[&str]| {
+            annotations::strings(class.any_annotation(descs), "name")
+                .into_iter()
+                .next()
+        };
+        let name = given(ENTITY)
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| simple(entity));
         let same = if native {
-            let table = given(TABLE).filter(|name| !name.is_empty()).unwrap_or_else(|| snake(&name));
+            let table = given(TABLE)
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| snake(&name));
             table.eq_ignore_ascii_case(bare)
         } else {
             written == "#{#entityName}" || bare == name || written.replace('.', "/") == entity
@@ -190,11 +223,19 @@ impl Bulks<'_> {
         let ancestors = self.program.index.ancestors(entity);
         let mut found = Vec::new();
         for kind in std::iter::once(entity).chain(ancestors.order.iter().map(|name| &**name)) {
-            let Some(header) = self.program.index.library(kind) else { continue };
+            let Some(header) = self.program.index.library(kind) else {
+                continue;
+            };
             for field in header.class().map_or(&[][..], |class| &class.fields) {
-                let column = annotations::strings(field.any_annotation(COLUMN), "name").into_iter().next();
+                let column = annotations::strings(field.any_annotation(COLUMN), "name")
+                    .into_iter()
+                    .next();
                 let id = field.any_annotation(ID).is_some();
-                found.push(Column { name: field.name.to_string(), column: column.filter(|name| !name.is_empty()), id });
+                found.push(Column {
+                    name: field.name.to_string(),
+                    column: column.filter(|name| !name.is_empty()),
+                    id,
+                });
             }
         }
         found
@@ -218,7 +259,10 @@ mod tests {
 
     #[test]
     fn conditions_outside_parentheses_and_quotes() {
-        assert_eq!(split("a.id = :id AND (a.x = 1 or a.y = 2)", "and"), ["a.id = :id ", " (a.x = 1 or a.y = 2)"]);
+        assert_eq!(
+            split("a.id = :id AND (a.x = 1 or a.y = 2)", "and"),
+            ["a.id = :id ", " (a.x = 1 or a.y = 2)"]
+        );
         assert_eq!(split("a.id = :id and a.name = 'x or y'", "or").len(), 1);
         assert_eq!(split("a.brand = :orbit", "or").len(), 1);
         assert_eq!(split("a.id = :id or a.open = true", "or").len(), 2);
@@ -236,14 +280,21 @@ mod tests {
     fn updates_with_and_without_an_alias() {
         let parts = |text| {
             let found = UPDATE.captures(text).expect("update");
-            (found.get(2).map(|alias| alias.as_str().to_string()), found[3].to_string(), found[4].to_string())
+            (
+                found.get(2).map(|alias| alias.as_str().to_string()),
+                found[3].to_string(),
+                found[4].to_string(),
+            )
         };
         let alias = |name: &str| Some(name.to_string());
         assert_eq!(
             parts("UPDATE Note n\n SET n.a = 1\n WHERE n.id = :id;"),
             (alias("n"), "n.a = 1".into(), "n.id = :id".into())
         );
-        assert_eq!(parts("update notes set a = 1 where id = ?1"), (None, "a = 1".into(), "id = ?1".into()));
+        assert_eq!(
+            parts("update notes set a = 1 where id = ?1"),
+            (None, "a = 1".into(), "id = ?1".into())
+        );
         assert_eq!(parts("update Note as n set n.a = 1 where n.id = ?1").0, alias("n"));
     }
 }

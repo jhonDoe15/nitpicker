@@ -7,19 +7,49 @@ fn one_name_in_a_fixed_folder_loads_its_files_and_the_index_of_its_folders() {
     let cases = [
         ("template", "await import(`./jobs/${name}.ts`);"),
         ("no extension", "const load = () => import(`./jobs/${name}`);"),
-        ("parameter", "export const load = (name) => import(`./jobs/${name}.ts`);"),
+        (
+            "parameter",
+            "export const load = (name) => import(`./jobs/${name}.ts`);",
+        ),
         ("sum in the middle", "await import('./jobs/' + name + '.js');"),
-        ("folder in a constant", "const JOBS = './jobs'; await import(`${JOBS}/${name}`);"),
-        ("folder in an object", "const AT = { jobs: './jobs/' }; await import(AT.jobs + name);"),
-        ("file URL", "await import(new URL(`./jobs/${name}.ts`, import.meta.url).href);"),
-        ("path of the file", "await import(path.join(path.dirname(fileURLToPath(import.meta.url)), 'jobs', name));"),
-        ("text before a URL", "await import(`file://${path.join(import.meta.dirname, 'jobs', name)}`);"),
-        ("function of path", "await import(pathToFileURL(path.resolve(import.meta.dirname, 'jobs', name)).href);"),
-        ("working folder", "await import(path.join(process.cwd(), 'src/jobs', name));"),
+        (
+            "folder in a constant",
+            "const JOBS = './jobs'; await import(`${JOBS}/${name}`);",
+        ),
+        (
+            "folder in an object",
+            "const AT = { jobs: './jobs/' }; await import(AT.jobs + name);",
+        ),
+        (
+            "file URL",
+            "await import(new URL(`./jobs/${name}.ts`, import.meta.url).href);",
+        ),
+        (
+            "path of the file",
+            "await import(path.join(path.dirname(fileURLToPath(import.meta.url)), 'jobs', name));",
+        ),
+        (
+            "text before a URL",
+            "await import(`file://${path.join(import.meta.dirname, 'jobs', name)}`);",
+        ),
+        (
+            "function of path",
+            "await import(pathToFileURL(path.resolve(import.meta.dirname, 'jobs', name)).href);",
+        ),
+        (
+            "working folder",
+            "await import(path.join(process.cwd(), 'src/jobs', name));",
+        ),
         ("relative resolve", "await import(path.resolve('src', 'jobs', name));"),
-        ("assigned later", "let at; if (flag) { at = other(); } else { at = './jobs/'; } await import(at + name);"),
+        (
+            "assigned later",
+            "let at; if (flag) { at = other(); } else { at = './jobs/'; } await import(at + name);",
+        ),
         ("choice of two", "await import((flag ? './jobs/' : './none/') + name);"),
-        ("createRequire", "const load = createRequire(import.meta.url); load(`./jobs/${name}`);"),
+        (
+            "createRequire",
+            "const load = createRequire(import.meta.url); load(`./jobs/${name}`);",
+        ),
     ];
     check(&cases, NODE, "src/main.ts", &DIRECT);
 }
@@ -28,39 +58,78 @@ fn one_name_in_a_fixed_folder_loads_its_files_and_the_index_of_its_folders() {
 fn a_name_that_starts_in_the_fixed_part_or_holds_folders_loads_deeper_files_too() {
     let deeper = [
         ("two names", "await import(`./jobs/${group}/${name}.ts`);"),
-        ("walk", "for (const f of fs.readdirSync(D, { recursive: true })) await import(path.join(D, f));"),
-        ("deep glob", "for (const f of globSync('src/jobs/**/*.ts')) await import(path.resolve(f));"),
+        (
+            "walk",
+            "for (const f of fs.readdirSync(D, { recursive: true })) await import(path.join(D, f));",
+        ),
+        (
+            "deep glob",
+            "for (const f of globSync('src/jobs/**/*.ts')) await import(path.resolve(f));",
+        ),
     ];
     let head = format!("import {{ globSync }} from 'glob';\n{NODE}const D = path.join(import.meta.dirname, 'jobs');\n");
     check(&deeper, &head, "src/main.ts", &DEEP);
     let started = [("prefix", "await import(`./jobs/re${name}.ts`);")];
-    let report = ["src/jobs/report/deep/inner.ts", "src/jobs/report/index.ts", "src/jobs/report/part.ts"];
+    let report = [
+        "src/jobs/report/deep/inner.ts",
+        "src/jobs/report/index.ts",
+        "src/jobs/report/part.ts",
+    ];
     check(&started, "", "src/main.ts", &report);
 }
 
 #[test]
 fn names_that_the_code_reads_from_a_folder_load_it() {
     let cases = [
-        ("forEach", "fs.readdirSync(D).forEach((file) => { require(path.join(D, file)); });"),
-        ("function callback", "fs.readdirSync(D).filter(ok).map(function (file) { return require(D + '/' + file); });"),
+        (
+            "forEach",
+            "fs.readdirSync(D).forEach((file) => { require(path.join(D, file)); });",
+        ),
+        (
+            "function callback",
+            "fs.readdirSync(D).filter(ok).map(function (file) { return require(D + '/' + file); });",
+        ),
         (
             "callback of readdir",
             "fs.readdir(D, (error, files) => files.forEach((file) => require(path.join(D, file))));",
         ),
-        ("entries", "for (const e of fs.readdirSync(D, { withFileTypes: true })) require(path.join(D, e.name));"),
-        ("mapped first", "fs.readdirSync(D).map((file) => path.join(D, file)).forEach((file) => require(file));"),
-        ("require handed on", "fs.readdirSync(D).map((file) => path.join(D, file)).forEach(require);"),
-        ("glob", "require('fast-glob').sync('*.js', { cwd: D, absolute: true }).map((file) => require(file));"),
-        ("glob text", "require('glob').sync(path.join(D, '*.js')).forEach((file) => { require(file); });"),
+        (
+            "entries",
+            "for (const e of fs.readdirSync(D, { withFileTypes: true })) require(path.join(D, e.name));",
+        ),
+        (
+            "mapped first",
+            "fs.readdirSync(D).map((file) => path.join(D, file)).forEach((file) => require(file));",
+        ),
+        (
+            "require handed on",
+            "fs.readdirSync(D).map((file) => path.join(D, file)).forEach(require);",
+        ),
+        (
+            "glob",
+            "require('fast-glob').sync('*.js', { cwd: D, absolute: true }).map((file) => require(file));",
+        ),
+        (
+            "glob text",
+            "require('glob').sync(path.join(D, '*.js')).forEach((file) => { require(file); });",
+        ),
     ];
-    check(&cases, &format!("{COMMON}const D = path.join(__dirname, 'jobs');\n"), "src/main.js", &DIRECT);
+    check(
+        &cases,
+        &format!("{COMMON}const D = path.join(__dirname, 'jobs');\n"),
+        "src/main.js",
+        &DIRECT,
+    );
 }
 
 #[test]
 fn a_module_that_loads_its_own_folder_does_not_load_itself() {
     let index = format!("{COMMON}fs.readdirSync(__dirname).forEach((f) => require(path.join(__dirname, f)));\n");
     let found = loaded(&[("src/jobs/index.js", &index)]);
-    assert_eq!(found, [("src/jobs/index.js".to_string(), DIRECT.map(String::from).to_vec())]);
+    assert_eq!(
+        found,
+        [("src/jobs/index.js".to_string(), DIRECT.map(String::from).to_vec())]
+    );
 }
 
 #[test]
@@ -110,7 +179,10 @@ fn a_function_of_the_project_loads_the_folder_that_each_call_gives_it() {
         ),
     ];
     for (form, helper, main) in &cases {
-        let files = [("src/load.ts", &*format!("{NODE}{helper}\n")), ("src/main.ts", &*format!("{NODE}{main}\n"))];
+        let files = [
+            ("src/load.ts", &*format!("{NODE}{helper}\n")),
+            ("src/main.ts", &*format!("{NODE}{main}\n")),
+        ];
         assert_eq!(by_main(&files), DIRECT, "{form}");
     }
 }
@@ -122,7 +194,10 @@ fn a_folder_is_followed_through_several_functions_modules_and_a_walk() {
         format!("{NODE}import {{ start }} from './lib/index.ts';\nstart(path.join(import.meta.dirname, 'jobs'));\n");
     let files = [
         ("src/lib/load.ts", load.as_str()),
-        ("src/lib/start.ts", "import { load } from './load.ts';\nexport const start = (folder) => load(folder);\n"),
+        (
+            "src/lib/start.ts",
+            "import { load } from './load.ts';\nexport const start = (folder) => load(folder);\n",
+        ),
         ("src/lib/index.ts", "export * from './start.ts';\n"),
         ("src/main.ts", main.as_str()),
     ];
@@ -144,7 +219,10 @@ fn a_folder_is_followed_through_several_functions_modules_and_a_walk() {
 #[test]
 fn a_path_alias_of_the_project_names_the_folder() {
     let config = r#"{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}"#;
-    let files = [("tsconfig.json", config), ("src/main.ts", "await import(`@/jobs/${name}`);\n")];
+    let files = [
+        ("tsconfig.json", config),
+        ("src/main.ts", "await import(`@/jobs/${name}`);\n"),
+    ];
     assert_eq!(by_main(&files), DIRECT);
 }
 
@@ -156,9 +234,15 @@ fn a_folder_that_the_code_does_not_name_or_import_is_not_loaded() {
         ("package", "await import(`@acme/jobs/${name}`);"),
         ("fixed file", "await import('./jobs/clean.ts');"),
         ("data files", "await import(`./jobs/${name}.json`);"),
-        ("only read", "for (const f of fs.readdirSync('src/jobs')) fs.readFileSync(path.join('src/jobs', f));"),
+        (
+            "only read",
+            "for (const f of fs.readdirSync('src/jobs')) fs.readFileSync(path.join('src/jobs', f));",
+        ),
         ("working folder itself", "await import(path.join(process.cwd(), name));"),
-        ("changed later", "let at = './jobs/'; at += other(); await import(at + name);"),
+        (
+            "changed later",
+            "let at = './jobs/'; at += other(); await import(at + name);",
+        ),
         ("own require", "const run = (require) => require(`./jobs/${name}`);"),
         ("comment", "// await import(`./jobs/${name}`);"),
     ];
@@ -171,7 +255,10 @@ fn the_folders_and_the_config_of_sequelizerc_are_loaded() {
                   'migrations-path': path.resolve(__dirname, 'src', 'jobs'),\n 'models-path': './src/none',\n};\n";
     let mut expected: Vec<String> = DIRECT.map(String::from).to_vec();
     expected.push("src/other/lost.ts".to_string());
-    assert_eq!(loaded(&[(".sequelizerc", config)]), [(".sequelizerc".to_string(), expected)]);
+    assert_eq!(
+        loaded(&[(".sequelizerc", config)]),
+        [(".sequelizerc".to_string(), expected)]
+    );
     let found = loaded(&[(".sequelizerc", r#"{ "seeders-path": "src/jobs", "url": "src/other" }"#)]);
     assert_eq!(found, [(".sequelizerc".to_string(), DIRECT.map(String::from).to_vec())]);
     assert_eq!(loaded(&[(".sequelizerc", "module.exports = {")]), []);

@@ -32,7 +32,9 @@ fn pattern_names(pattern: Node) -> Vec<Node> {
 /// Whether the condition itself says that the response is gone: `res.headersSent`.
 fn says_answered(file: &File, test: Node, holds: bool) -> bool {
     let test = bare(test);
-    match test.node("argument").filter(|_| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"))
+    match test
+        .node("argument")
+        .filter(|_| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"))
     {
         Some(inner) => says_answered(file, inner, !holds),
         None => holds && is_open_check(file, test),
@@ -80,19 +82,34 @@ impl<'s> Run<'_, '_, 's> {
         let shown = |node: &Node<'s>| node.name().map(|name| name.into_owned());
         if let Some(function) = self.file.parameter_of(error) {
             let params = function.nodes("params");
-            let is_first = params.first().is_some_and(|first| first.is("Identifier") && first.name() == error.name());
-            let call =
-                function.parent().filter(|parent| parent.is("CallExpression")).and_then(|call| call.node("callee"));
+            let is_first = params
+                .first()
+                .is_some_and(|first| first.is("Identifier") && first.name() == error.name());
+            let call = function
+                .parent()
+                .filter(|parent| parent.is("CallExpression"))
+                .and_then(|call| call.node("callee"));
             let called = call.and_then(|callee| named_member(callee).or_else(|| shown(&callee)));
             let has_text = called.is_some_and(|name| WITH_TEXT_ON_FAILURE.contains(&name.as_str()));
-            return if is_first && !has_text { params[1..].iter().filter_map(shown).collect() } else { Vec::new() };
+            return if is_first && !has_text {
+                params[1..].iter().filter_map(shown).collect()
+            } else {
+                Vec::new()
+            };
         }
-        let declared = self.file.definition(error).filter(|definition| definition.kind == DefKind::Variable);
+        let declared = self
+            .file
+            .definition(error)
+            .filter(|definition| definition.kind == DefKind::Variable);
         let pattern = declared
             .and_then(|definition| definition.node.node("id"))
             .filter(|id| id.is("ObjectPattern") || id.is("ArrayPattern"));
         let others = pattern.map(pattern_names).unwrap_or_default();
-        others.iter().filter(|name| name.name() != error.name()).filter_map(shown).collect()
+        others
+            .iter()
+            .filter(|name| name.name() != error.name())
+            .filter_map(shown)
+            .collect()
     }
 
     /// Ends the jumps that a loop or a `switch` catches; they go on after it.
@@ -105,9 +122,13 @@ impl<'s> Run<'_, '_, 's> {
     }
 
     pub fn after_label(&self, statement: Node<'s>, mut flow: Flow<'s>) -> Flow<'s> {
-        let label = statement.node("label").and_then(|label| label.name()).map(|name| name.into_owned());
-        let (caught, left): (Vec<Jump>, Vec<Jump>) =
-            std::mem::take(&mut flow.jumps).into_iter().partition(|jump| jump.label == label);
+        let label = statement
+            .node("label")
+            .and_then(|label| label.name())
+            .map(|name| name.into_owned());
+        let (caught, left): (Vec<Jump>, Vec<Jump>) = std::mem::take(&mut flow.jumps)
+            .into_iter()
+            .partition(|jump| jump.label == label);
         flow.jumps = left;
         flow.next.extend(caught.into_iter().map(|jump| jump.state));
         flow
@@ -116,9 +137,9 @@ impl<'s> Run<'_, '_, 's> {
     fn never_ends(statement: Node<'s>, text: &str) -> bool {
         match statement.kind() {
             "ForStatement" => statement.node("test").is_none(),
-            "WhileStatement" | "DoWhileStatement" => {
-                statement.node("test").is_some_and(|test| plain_text(text, test) == "true")
-            }
+            "WhileStatement" | "DoWhileStatement" => statement
+                .node("test")
+                .is_some_and(|test| plain_text(text, test) == "true"),
             _ => false,
         }
     }
@@ -156,14 +177,22 @@ impl<'s> Run<'_, '_, 's> {
         if let Some(over) = statement.node("right").filter(|_| !statement.is("ForStatement")) {
             states = self.evaluate(statement, over, states);
         }
-        let (idle, mut states): (Vec<State>, Vec<State>) =
-            states.into_iter().partition(|state| empty::has_no_rounds(self.file, statement, state));
+        let (idle, mut states): (Vec<State>, Vec<State>) = states
+            .into_iter()
+            .partition(|state| empty::has_no_rounds(self.file, statement, state));
         let written = self.file.written(statement);
         states.iter_mut().for_each(|state| state.forget(&written));
         let tested = statement.node("test").filter(|_| !statement.is("DoWhileStatement"));
         let (entered, skipped) = match tested {
             Some(test) => self.split(statement, test, &states),
-            None => (states.clone(), if statement.is("DoWhileStatement") { Vec::new() } else { states }),
+            None => (
+                states.clone(),
+                if statement.is("DoWhileStatement") {
+                    Vec::new()
+                } else {
+                    states
+                },
+            ),
         };
         let mut flow = Flow::default();
         let mut ended = self.arm(statement.node("body"), entered, &mut flow);
@@ -178,7 +207,9 @@ impl<'s> Run<'_, '_, 's> {
         let cases = statement.nodes("cases");
         let mut entries: Vec<Vec<State>> = cases.iter().map(|_| Vec::new()).collect();
         let mut left = Vec::new();
-        let Some(over) = statement.node("discriminant") else { return (entries, states.to_vec()) };
+        let Some(over) = statement.node("discriminant") else {
+            return (entries, states.to_vec());
+        };
         let conditions = self.conditions();
         for state in states {
             let mut rest = Some(state.clone());
@@ -233,6 +264,8 @@ impl<'s> Run<'_, '_, 's> {
     pub fn into_case(&self, statement: Node<'s>, case: Node<'s>, states: &[State]) -> Vec<State> {
         let (mut entries, _) = self.case_entries(statement, states);
         let place = statement.nodes("cases").iter().position(|other| *other == case);
-        place.map(|place| std::mem::take(&mut entries[place])).unwrap_or_default()
+        place
+            .map(|place| std::mem::take(&mut entries[place]))
+            .unwrap_or_default()
     }
 }

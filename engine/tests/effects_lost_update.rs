@@ -13,13 +13,24 @@ const POSTGRES: &str = "spring.datasource.url=jdbc:postgresql://db/shop";
 
 fn run(command: &mut Command) {
     let done = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
-    assert!(done.status.success(), "{command:?}\n{}", String::from_utf8_lossy(&done.stderr));
+    assert!(
+        done.status.success(),
+        "{command:?}\n{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
 }
 
 fn sources(folder: &str) -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lost_update").join(folder);
-    let files = walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
-    files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect()
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/lost_update")
+        .join(folder);
+    let files = walkdir::WalkDir::new(root)
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path);
+    files
+        .filter(|file| file.extension().is_some_and(|extension| extension == "java"))
+        .collect()
 }
 
 /// The compiled classes: a folder for the stubs, for each driver and for each package of the cases.
@@ -31,11 +42,18 @@ fn classes() -> &'static Path {
         std::fs::create_dir_all(&root).expect("work folder");
         let stubs = root.join("stubs");
         for folder in ["stubs", "drivers/postgres", "drivers/mysql", "drivers/mariadb"] {
-            run(Command::new("javac").args(["-proc:none", "-d"]).arg(root.join(folder)).args(sources(folder)));
+            run(Command::new("javac")
+                .args(["-proc:none", "-d"])
+                .arg(root.join(folder))
+                .args(sources(folder)));
         }
         for folder in ["cases/shop", "cases/market", "cases/transfer"] {
             let mut javac = Command::new("javac");
-            javac.args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(root.join(folder));
+            javac
+                .args(["-g", "-proc:none", "-cp"])
+                .arg(&stubs)
+                .arg("-d")
+                .arg(root.join(folder));
             run(javac.args(sources(folder)));
         }
         root
@@ -51,14 +69,22 @@ fn report(name: &str, package: &str, settings: &[(&str, &str)], drivers: &[&str]
         std::fs::write(resources.join(file), text).expect("settings");
     }
     let mut text = format!("main {}\n", classes().join("cases").join(package).display());
-    text += &format!("classpath {}\nresources {}\n", classes().join("stubs").display(), resources.display());
+    text += &format!(
+        "classpath {}\nresources {}\n",
+        classes().join("stubs").display(),
+        resources.display()
+    );
     for driver in drivers {
         text += &format!("classpath {}\n", classes().join("drivers").join(driver).display());
     }
     let (input, output) = (root.join("input.txt"), root.join("effects.json"));
     std::fs::write(&input, text).expect("input");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    run(engine.args(["effects", "--input"]).arg(&input).arg("--output").arg(&output));
+    run(engine
+        .args(["effects", "--input"])
+        .arg(&input)
+        .arg("--output")
+        .arg(&output));
     let report: Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report")).expect("json");
     let violations = report["violations"].as_array().expect("rows").iter();
     violations.filter(|row| row["rule"] == "LostUpdate").cloned().collect()
@@ -76,9 +102,16 @@ fn shop() -> &'static [Value] {
 /// The lines of one file that are marked and the lines that are reported have to be the same.
 fn compare(rows: &[Value], package: &str, class: &str) {
     let file = format!("{class}.java");
-    let source = sources(&format!("cases/{package}")).into_iter().find(|path| path.ends_with(&file)).expect("class");
+    let source = sources(&format!("cases/{package}"))
+        .into_iter()
+        .find(|path| path.ends_with(&file))
+        .expect("class");
     let text = std::fs::read_to_string(source).expect("case");
-    let marked = text.lines().zip(1..).filter(|(line, _)| line.ends_with(REPORTED)).map(|(_, at)| at);
+    let marked = text
+        .lines()
+        .zip(1..)
+        .filter(|(line, _)| line.ends_with(REPORTED))
+        .map(|(_, at)| at);
     let expected: Vec<u64> = marked.collect();
     let of_file = rows.iter().filter(|row| row["fileName"] == file.as_str());
     let mut found: Vec<u64> = of_file.map(|row| row["line"].as_u64().unwrap_or(0)).collect();
@@ -228,15 +261,25 @@ fn facts(method: &str) -> Value {
 
 fn facts_of(rows: &[Value], method: &str) -> Value {
     let found: Vec<&Value> = rows.iter().filter(|row| row["method"] == method).collect();
-    let [row] = found[..] else { panic!("{method}: {found:?}") };
+    let [row] = found[..] else {
+        panic!("{method}: {found:?}")
+    };
     let named = ["value", "library", "reason", "level", "database", "outer"].map(|key| (key.to_string(), &row[key]));
-    json!(named.into_iter().filter(|(_, fact)| !fact.is_null()).collect::<std::collections::BTreeMap<_, _>>())
+    json!(
+        named
+            .into_iter()
+            .filter(|(_, fact)| !fact.is_null())
+            .collect::<std::collections::BTreeMap<_, _>>()
+    )
 }
 
 #[test]
 fn a_row_names_the_number_and_the_library() {
     let plain = |value: &str, library: &str| json!({ "value": value, "library": library, "reason": "none" });
-    assert_eq!(facts("Reported.savedWithoutTransaction"), plain("Account.credits", "jpa"));
+    assert_eq!(
+        facts("Reported.savedWithoutTransaction"),
+        plain("Account.credits", "jpa")
+    );
     assert_eq!(facts("Reported.methodOfTheEntity"), plain("Account.credits", "jpa"));
     assert_eq!(facts("ReportedWrites.plainSql"), plain("account.credits", "jdbc"));
     assert_eq!(facts("ReportedWrites.rowOfAMapper"), plain("Quota.credits", "mybatis"));
@@ -264,7 +307,10 @@ fn the_level_of_the_pool_is_not_called_the_default() {
 fn a_row_says_why_the_transaction_lock_or_version_does_not_help() {
     let why = |method: &str, value: &str, library: &str, reason: Value| {
         let mut expected = json!({ "value": value, "library": library });
-        expected.as_object_mut().expect("facts").extend(reason.as_object().expect("reason").clone());
+        expected
+            .as_object_mut()
+            .expect("facts")
+            .extend(reason.as_object().expect("reason").clone());
         assert_eq!(facts(method), expected, "{method}");
     };
     let of_account = |name: &str, reason: Value| {
@@ -277,20 +323,48 @@ fn a_row_says_why_the_transaction_lock_or_version_does_not_help() {
     of_account("readCommitted", level);
     of_account("lockAfterTheRead", json!({ "reason": "lateLock" }));
     of_account("lockedCopyAfterTheRead", json!({ "reason": "lateLock" }));
-    of_account("nativeLockWithoutTransaction", json!({ "reason": "lockWithoutTransaction" }));
+    of_account(
+        "nativeLockWithoutTransaction",
+        json!({ "reason": "lockWithoutTransaction" }),
+    );
     let unlocked = json!({ "reason": "lockWithoutTransaction" });
-    why("WeakProtection.sqlLockWithoutTransaction", "account.credits", "jdbc", unlocked);
+    why(
+        "WeakProtection.sqlLockWithoutTransaction",
+        "account.credits",
+        "jdbc",
+        unlocked,
+    );
     let proxy = json!({ "reason": "ownCall", "level": "SERIALIZABLE" });
     of_account("serializableButCalledFromInside", proxy);
     let outer = "WeakProtection.serializableJoinsTheOuterTransaction";
     let joined = json!({ "reason": "joined", "level": "SERIALIZABLE", "outer": outer });
     why("Strict.joined", "Account.credits", "jpa", joined);
     let skipped = json!({ "reason": "queryIgnoresVersion" });
-    why("WeakProtection.updateQuerySkipsTheVersion", "Ticket.credits", "jpa", skipped);
+    why(
+        "WeakProtection.updateQuerySkipsTheVersion",
+        "Ticket.credits",
+        "jpa",
+        skipped,
+    );
     let excluded = json!({ "reason": "columnIgnoresVersion" });
-    why("WeakProtection.versionLeavesTheColumnOut", "Meter.credits", "jpa", excluded);
+    why(
+        "WeakProtection.versionLeavesTheColumnOut",
+        "Meter.credits",
+        "jpa",
+        excluded,
+    );
     let compared = json!({ "reason": "readAgainOnSave" });
-    why("WeakProtection.comparedColumnsWithoutTransaction", "Seat.credits", "jpa", compared);
+    why(
+        "WeakProtection.comparedColumnsWithoutTransaction",
+        "Seat.credits",
+        "jpa",
+        compared,
+    );
     let limit = json!({ "reason": "limitOnly" });
-    why("ReportedWrites.updateQueryThatOnlyChecksTheLimit", "Account.credits", "jpa", limit);
+    why(
+        "ReportedWrites.updateQueryThatOnlyChecksTheLimit",
+        "Account.credits",
+        "jpa",
+        limit,
+    );
 }

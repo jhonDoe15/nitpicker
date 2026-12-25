@@ -57,19 +57,27 @@ impl Walk<'_, '_> {
         let view = self.view;
         match view.kind(branch) {
             "block" => view.children(branch).iter().any(|child| self.always_exits(*child)),
-            "expression_statement" | "else_clause" | "unsafe_block" => {
-                view.children(branch).last().is_some_and(|inner| self.always_exits(*inner))
-            }
+            "expression_statement" | "else_clause" | "unsafe_block" => view
+                .children(branch)
+                .last()
+                .is_some_and(|inner| self.always_exits(*inner)),
             "return_expression" | "break_expression" | "continue_expression" => true,
             "macro_invocation" => methods::ENDS.contains(&macro_name(view, branch)),
             "if_expression" => {
                 let sides = ["consequence", "alternative"].map(|side| view.field(branch, side));
-                sides.into_iter().all(|side| side.is_some_and(|side| self.always_exits(side)))
+                sides
+                    .into_iter()
+                    .all(|side| side.is_some_and(|side| self.always_exits(side)))
             }
             "match_expression" => {
-                let arms = view.field(branch, "body").map(|body| view.children(body)).unwrap_or_default();
+                let arms = view
+                    .field(branch, "body")
+                    .map(|body| view.children(body))
+                    .unwrap_or_default();
                 let values = arms.iter().map(|arm| view.field(*arm, "value"));
-                values.into_iter().all(|value| value.is_some_and(|value| self.always_exits(value)))
+                values
+                    .into_iter()
+                    .all(|value| value.is_some_and(|value| self.always_exits(value)))
             }
             _ => false,
         }
@@ -110,7 +118,10 @@ impl Walk<'_, '_> {
         };
         let is_due = because != before && because.is_some();
         self.state.because = before;
-        Value { due: value.due || is_due && value.what != What::Other, ..value }
+        Value {
+            due: value.due || is_due && value.what != What::Other,
+            ..value
+        }
     }
 
     fn fork(&mut self, sides: Vec<(Option<u32>, Option<u32>, Vec<(String, Value)>)>, is_answer: bool) -> Value {
@@ -129,7 +140,13 @@ impl Walk<'_, '_> {
                     let value = match (held.is_over, state.is_over) {
                         (true, _) => value,
                         (_, true) => known,
-                        _ if held.is_hit != state.is_hit => if held.is_hit { known } else { value },
+                        _ if held.is_hit != state.is_hit => {
+                            if held.is_hit {
+                                known
+                            } else {
+                                value
+                            }
+                        }
                         _ => known.merged(value),
                     };
                     (held.joined(state), value)
@@ -145,7 +162,8 @@ impl Walk<'_, '_> {
         let view = self.view;
         match view.kind(condition) {
             "let_condition" => {
-                let Some((pattern, value)) = view.field(condition, "pattern").zip(view.field(condition, "value")) else {
+                let Some((pattern, value)) = view.field(condition, "pattern").zip(view.field(condition, "value"))
+                else {
                     return OTHER;
                 };
                 let value = self.eval(value);
@@ -161,7 +179,9 @@ impl Walk<'_, '_> {
                     }
                     self.drops(pattern, true);
                 }
-                given(view, pattern, value).into_iter().for_each(|(name, value)| self.state.bind(name, value));
+                given(view, pattern, value)
+                    .into_iter()
+                    .for_each(|(name, value)| self.state.bind(name, value));
                 match found {
                     _ if !value.due => OTHER,
                     Fits::Yes => Value::due(What::Full),
@@ -181,7 +201,9 @@ impl Walk<'_, '_> {
     fn of_if(&mut self, node: u32, is_answer: bool) -> Value {
         let view = self.view;
         let depth = self.state.depth();
-        let found = view.field(node, "condition").map_or(OTHER, |condition| self.decide(condition));
+        let found = view
+            .field(node, "condition")
+            .map_or(OTHER, |condition| self.decide(condition));
         if self.state.is_over {
             return OTHER;
         }
@@ -205,7 +227,10 @@ impl Walk<'_, '_> {
             }
             None => {
                 let first = if found.is(What::Unsure) { Some(node) } else { because };
-                self.fork(vec![(consequence, first, Vec::new()), (alternative, because, Vec::new())], is_answer)
+                self.fork(
+                    vec![(consequence, first, Vec::new()), (alternative, because, Vec::new())],
+                    is_answer,
+                )
             }
         };
         self.state.leave(depth);

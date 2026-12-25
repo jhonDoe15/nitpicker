@@ -36,7 +36,10 @@ impl Path {
     }
 
     fn throwing(&self) -> Path {
-        Path { flow: Flow::Throw, ..self.clone() }
+        Path {
+            flow: Flow::Throw,
+            ..self.clone()
+        }
     }
 }
 
@@ -71,7 +74,15 @@ impl Walk {
         if index == next {
             let (field, value) = (field.to_string(), value.clone());
             let (method, checks, later_checks) = (self.method, Vec::new(), Vec::new());
-            self.writes.push(Write { field, method, line, value, other_instance, checks, later_checks });
+            self.writes.push(Write {
+                field,
+                method,
+                line,
+                value,
+                other_instance,
+                checks,
+                later_checks,
+            });
         }
         index
     }
@@ -116,7 +127,12 @@ impl Walk {
             return paths;
         }
         match step {
-            Step::Write { field, line, value, other_instance } => {
+            Step::Write {
+                field,
+                line,
+                value,
+                other_instance,
+            } => {
                 let index = self.write(field, *line, value, *other_instance);
                 for path in &mut paths {
                     let held = self.before.entry(index).or_insert_with(|| path.checks.clone());
@@ -138,7 +154,8 @@ impl Walk {
                     let mut stale: Vec<&String> = changed.iter().collect();
                     stale.extend(self.callees.get(own).into_iter().flatten());
                     for path in &mut paths {
-                        path.checks.retain(|check| !stale.iter().any(|field| check.mentions(field)));
+                        path.checks
+                            .retain(|check| !stale.iter().any(|field| check.mentions(field)));
                     }
                 }
                 if *may_throw {
@@ -153,13 +170,18 @@ impl Walk {
                 for path in &mut paths {
                     self.leave(path, Leave::Suspend);
                     path.segment.clear();
-                    path.checks.retain(|check| !self.fields.iter().any(|field| check.mentions(field)));
+                    path.checks
+                        .retain(|check| !self.fields.iter().any(|field| check.mentions(field)));
                 }
                 let rejected: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
                 paths.extend(rejected);
             }
-            Step::Forget(name) => paths.iter_mut().for_each(|path| path.checks.retain(|check| !check.mentions(name))),
-            Step::Assume(checks) => paths.iter_mut().for_each(|path| path.checks.extend(checks.iter().cloned())),
+            Step::Forget(name) => paths
+                .iter_mut()
+                .for_each(|path| path.checks.retain(|check| !check.mentions(name))),
+            Step::Assume(checks) => paths
+                .iter_mut()
+                .for_each(|path| path.checks.extend(checks.iter().cloned())),
             Step::Branch(then, otherwise) => {
                 let mut out = self.all(then, paths.clone());
                 out.extend(self.all(otherwise, paths));

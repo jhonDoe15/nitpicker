@@ -42,10 +42,16 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
             ids.into_iter().map(|id| input("deferResolve", id)).collect()
         }
         "pnpm" => {
-            let extensions = config.get("pnpm").and_then(|pnpm| pnpm.get("packageExtensions")).filter(|v| truthy(v));
+            let extensions = config
+                .get("pnpm")
+                .and_then(|pnpm| pnpm.get("packageExtensions"))
+                .filter(|v| truthy(v));
             Some(
-                [entries(options.entry), package_extensions(extensions.or_else(|| config.get("packageExtensions")))?]
-                    .concat(),
+                [
+                    entries(options.entry),
+                    package_extensions(extensions.or_else(|| config.get("packageExtensions")))?,
+                ]
+                .concat(),
             )
         }
         "yarn" => yarn(config, options.entry),
@@ -85,7 +91,11 @@ fn commitlint(config: &Value) -> Option<Vec<Value>> {
     for id in flat_truthy(config.get("extends"))? {
         let id = id.as_str()?;
         let full = id.starts_with('@') || id.starts_with("commitlint-config-");
-        ids.push(if full { id.to_string() } else { format!("commitlint-config-{id}") });
+        ids.push(if full {
+            id.to_string()
+        } else {
+            format!("commitlint-config-{id}")
+        });
     }
     for id in flat_truthy(config.get("plugins"))? {
         if let Value::String(id) = id {
@@ -132,7 +142,9 @@ fn mdxlint(config: &Value) -> Option<Vec<Value>> {
 }
 
 fn entries(ids: &[String]) -> Vec<Value> {
-    ids.iter().map(|id| json!({ "type": "entry", "specifier": id })).collect()
+    ids.iter()
+        .map(|id| json!({ "type": "entry", "specifier": id }))
+        .collect()
 }
 
 fn yarn(config: &Value, entry: &[String]) -> Option<Vec<Value>> {
@@ -160,10 +172,14 @@ fn yarn(config: &Value, entry: &[String]) -> Option<Vec<Value>> {
 /// The peer dependencies `packageExtensions` adds (optional where the meta says so).
 fn package_extensions(extensions: Option<&Value>) -> Option<Vec<Value>> {
     let mut inputs = Vec::new();
-    let Some(extensions) = extensions.filter(|value| truthy(value)) else { return Some(inputs) };
+    let Some(extensions) = extensions.filter(|value| truthy(value)) else {
+        return Some(inputs);
+    };
     for extension in extensions.as_object()?.values() {
         let extension = extension.as_object()?;
-        let Some(peers) = extension.get("peerDependencies").filter(|value| truthy(value)) else { continue };
+        let Some(peers) = extension.get("peerDependencies").filter(|value| truthy(value)) else {
+            continue;
+        };
         let meta = match extension.get("peerDependenciesMeta") {
             None | Some(Value::Null) => None,
             Some(Value::Object(meta)) => Some(meta),
@@ -252,12 +268,18 @@ fn svgr(config: &Value) -> Option<Vec<Value>> {
         None => return Some(Vec::new()),
         Some(plugins) => plugins.as_array()?,
     };
-    plugins.iter().filter(|plugin| plugin.is_string()).map(|id| input("dependency", id)).collect()
+    plugins
+        .iter()
+        .filter(|plugin| plugin.is_string())
+        .map(|id| input("dependency", id))
+        .collect()
 }
 
 fn swc(config: &Value) -> Option<Vec<Value>> {
     let jsc = config.get("jsc").filter(|value| !value.is_null());
-    let experimental = jsc.and_then(|jsc| jsc.get("experimental")).filter(|value| !value.is_null());
+    let experimental = jsc
+        .and_then(|jsc| jsc.get("experimental"))
+        .filter(|value| !value.is_null());
     let mut ids: Vec<&Value> = Vec::new();
     for plugin in list(experimental.and_then(|experimental| experimental.get("plugins")))? {
         ids.push(plugin.as_array()?.first()?);
@@ -272,5 +294,8 @@ fn swc(config: &Value) -> Option<Vec<Value>> {
             seen.push(id);
         }
     }
-    seen.into_iter().filter(|id| truthy(id)).map(|id| input("dependency", id)).collect()
+    seen.into_iter()
+        .filter(|id| truthy(id))
+        .map(|id| input("dependency", id))
+        .collect()
 }

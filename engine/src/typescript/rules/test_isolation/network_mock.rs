@@ -19,8 +19,9 @@ pub fn check(context: &mut Context) {
         .nodes()
         .filter(|node| node.is("CallExpression"))
         .filter_map(|call| {
-            let callee =
-                call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+            let callee = call
+                .node("callee")
+                .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
             let server = callee.node("object").filter(|object| object.is("Identifier"))?;
             let listens = callee.node("property")?.name().as_deref() == Some("listen");
             (listens && unhandled_choice(call).passes() && is_server(scopes, server, path))

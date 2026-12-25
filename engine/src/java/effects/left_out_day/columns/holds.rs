@@ -44,7 +44,9 @@ impl Holds {
             return *known;
         }
         self.columns.borrow_mut().insert(key.clone(), Seen::default());
-        let Some(mut seen) = eval.ask_field(class, name, declared) else { return Seen::default() };
+        let Some(mut seen) = eval.ask_field(class, name, declared) else {
+            return Seen::default();
+        };
         for (flow, index) in eval.writes(class, name) {
             if seen.day {
                 break;
@@ -74,16 +76,26 @@ impl Holds {
     }
 
     fn found(&self, eval: &Eval, flow: &Rc<MethodFlow>, value: Id) -> Seen {
-        let all = |ways: &[Id]| ways.iter().fold(Seen::default(), |seen, way| seen.and(self.value(eval, flow, *way)));
+        let all = |ways: &[Id]| {
+            ways.iter()
+                .fold(Seen::default(), |seen, way| seen.and(self.value(eval, flow, *way)))
+        };
         match eval.exprs.get(value) {
-            Expr::Now => Seen { moment: true, day: false },
-            Expr::Midnight { .. } => Seen { moment: false, day: true },
+            Expr::Now => Seen {
+                moment: true,
+                day: false,
+            },
+            Expr::Midnight { .. } => Seen {
+                moment: false,
+                day: true,
+            },
             Expr::Any(ways) => all(&ways),
             Expr::LeftOut(inner) => all(&[inner]),
             Expr::Step { name, of } if SMALL_STEPS.contains(&&*name) => all(&of[..1]),
-            Expr::Step { name, of } if &*name == "withHour" && eval.exprs.get(of[1]) == Expr::Int(0) => {
-                Seen { moment: false, day: true }
-            }
+            Expr::Step { name, of } if &*name == "withHour" && eval.exprs.get(of[1]) == Expr::Int(0) => Seen {
+                moment: false,
+                day: true,
+            },
             Expr::Step { .. } => {
                 let moved = eval.exprs.moved(value).map_or(Seen::default(), |from| all(&[from]));
                 Seen { day: false, ..moved }

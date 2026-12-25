@@ -46,18 +46,36 @@ fn can_hold_undefined(types: &mut Types, node: Node, key: &str) -> bool {
     }
     let mut flags = Vec::new();
     for value in &values {
-        flags.push(value.as_ref().map(|value| members(types, value).iter().map(|part| part.flags & UNDEFINED != 0).collect::<Vec<_>>()));
+        flags.push(value.as_ref().map(|value| {
+            members(types, value)
+                .iter()
+                .map(|part| part.flags & UNDEFINED != 0)
+                .collect::<Vec<_>>()
+        }));
     }
     !flags.is_empty()
-        && flags.iter().all(|parts| parts.as_ref().is_some_and(|parts| !parts.iter().all(|has| *has)))
-        && flags.iter().any(|parts| parts.as_ref().is_some_and(|parts| parts.iter().any(|has| *has)))
+        && flags
+            .iter()
+            .all(|parts| parts.as_ref().is_some_and(|parts| !parts.iter().all(|has| *has)))
+        && flags
+            .iter()
+            .any(|parts| parts.as_ref().is_some_and(|parts| parts.iter().any(|has| *has)))
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let facts = Facts { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let facts = Facts {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("in")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("in"))
+    {
         let Some(key) = key_of(node) else { continue };
         let Some(root) = condition_root(node) else { continue };
         if facts.is_value_handled(&InCheck { node, root, key: &key }) {
@@ -72,7 +90,10 @@ pub fn check(context: &mut Context) {
         }
     }
     for (node, key) in found {
-        let object = node.node("right").map(|right| facts.plain_text(right)).unwrap_or_default();
+        let object = node
+            .node("right")
+            .map(|right| facts.plain_text(right))
+            .unwrap_or_default();
         context.report_range(RULE, node.start(), Some(node.end()), message(&key, &object));
     }
 }

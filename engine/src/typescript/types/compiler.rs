@@ -18,14 +18,20 @@ pub fn supported_version(executable: &Path) -> Result<String, String> {
     if SUPPORTED.contains(&version) {
         Ok(version.to_string())
     } else {
-        Err(format!("TypeScript {version} is not supported by this engine (supported: {})", SUPPORTED.join(", ")))
+        Err(format!(
+            "TypeScript {version} is not supported by this engine (supported: {})",
+            SUPPORTED.join(", ")
+        ))
     }
 }
 
 /// The TypeScript version a `--version` line names. tsrs prints the TypeScript version it pins first, then
 /// its own release in brackets ("Version 7.1.1-rc (tsrs 7.1.0-rc.3, ...)"), and answers like that version.
 fn version_in(text: &str) -> Option<&str> {
-    let line = text.lines().find_map(|line| line.trim().strip_prefix("Version "))?.trim();
+    let line = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Version "))?
+        .trim();
     match line.split_once(" (") {
         Some((version, port)) if port.starts_with("tsrs ") && port.ends_with(')') => Some(version.trim()),
         Some(_) => None,

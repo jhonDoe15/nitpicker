@@ -21,13 +21,32 @@ const COPIES: &[(&str, &[&str])] = &[
     ("java/util/Arrays", &["copyOf"]),
     ("java/util/stream/Stream", &["concat"]),
     ("com/google/common/collect/Lists", &["newArrayList", "newLinkedList"]),
-    ("com/google/common/collect/Sets", &["newHashSet", "newLinkedHashSet", "newTreeSet"]),
-    ("com/google/common/collect/Maps", &["newHashMap", "newLinkedHashMap", "newTreeMap"]),
+    (
+        "com/google/common/collect/Sets",
+        &["newHashSet", "newLinkedHashSet", "newTreeSet"],
+    ),
+    (
+        "com/google/common/collect/Maps",
+        &["newHashMap", "newLinkedHashMap", "newTreeMap"],
+    ),
     (
         "kotlin/collections/CollectionsKt",
-        &["plus", "plusElement", "minus", "minusElement", "toMutableList", "toList", "union", "toSet", "toMutableSet"],
+        &[
+            "plus",
+            "plusElement",
+            "minus",
+            "minusElement",
+            "toMutableList",
+            "toList",
+            "union",
+            "toSet",
+            "toMutableSet",
+        ],
     ),
-    ("kotlin/collections/SetsKt", &["plus", "minus", "plusElement", "minusElement"]),
+    (
+        "kotlin/collections/SetsKt",
+        &["plus", "minus", "plusElement", "minusElement"],
+    ),
     ("kotlin/collections/MapsKt", &["plus", "minus", "toMutableMap", "toMap"]),
     ("kotlin/collections/ArraysKt", &["plus", "plusElement", "copyOf"]),
 ];
@@ -47,7 +66,9 @@ pub fn run(program: &Program, report: &mut Report) {
         for found in program.loops(&flow).iter() {
             let mut reported: HashSet<u32> = HashSet::new();
             for index in found.start..=found.end {
-                let Some(slot) = flow.var(index).filter(|_| flow.is(index, ASTORE) && !guarded(&flow, found, index))
+                let Some(slot) = flow
+                    .var(index)
+                    .filter(|_| flow.is(index, ASTORE) && !guarded(&flow, found, index))
                 else {
                     continue;
                 };
@@ -77,13 +98,18 @@ fn carried(flow: &MethodFlow, found: &Loop, store: usize, slot: u32) -> bool {
 /// Whether a condition earlier in the loop can jump past the store, staying in the loop.
 fn guarded(flow: &MethodFlow, found: &Loop, store: usize) -> bool {
     let skips = |index: usize| {
-        !flow.is(index, GOTO) && flow.jump(index).is_some_and(|target| target > store && target <= found.end)
+        !flow.is(index, GOTO)
+            && flow
+                .jump(index)
+                .is_some_and(|target| target > store && target <= found.end)
     };
     (found.start..store).any(skips)
 }
 
 fn reduce_lambda(program: &Program, report: &mut Report, flow: &MethodFlow, lambda: &Use) {
-    let (Some(consumer), [body]) = (lambda.consumer, &lambda.bodies[..]) else { return };
+    let (Some(consumer), [body]) = (lambda.consumer, &lambda.bodies[..]) else {
+        return;
+    };
     let Some(call) = flow.call(consumer) else { return };
     let arguments = descriptor::argument_count(&call.desc);
     let accumulator = lambda.argument as i64 == if arguments == 3 { 1 } else { arguments as i64 - 1 };
@@ -112,7 +138,11 @@ fn record(report: &mut Report, flow: &MethodFlow, index: usize, slots: &[u32], f
         let better = |candidate: &&str| name.is_none_or(|name| name.contains('$') && !candidate.contains('$'));
         name = flow.local_name(*slot, index).filter(better).or(name);
     }
-    let name = name.map_or("accumulator", |name| name.find('$').map_or(name, |dollar| &name[..dollar])).to_string();
+    let name = name
+        .map_or("accumulator", |name| {
+            name.find('$').map_or(name, |dollar| &name[..dollar])
+        })
+        .to_string();
     let extra = vec![("variable", name.clone().into()), ("form", form.into())];
     report.add(RULE, flow, index, format!("{}|{name}", flow.name), extra);
 }
@@ -135,7 +165,11 @@ fn copied(flow: &MethodFlow, value: Option<Sources<'_>>, accumulator: impl Fn(&I
             for source in &operands[offset..] {
                 let identity = follow_receivers(flow, &origins, source);
                 if accumulator(&identity) {
-                    let slots = if identity.slots.is_empty() { identity.parameters } else { identity.slots };
+                    let slots = if identity.slots.is_empty() {
+                        identity.parameters
+                    } else {
+                        identity.slots
+                    };
                     return Some(Copy { index: copy, slots });
                 }
             }
@@ -174,7 +208,9 @@ fn copy_call(flow: &MethodFlow, index: usize) -> Option<usize> {
     let call = flow.call(index)?;
     let immutable = call.owner.starts_with(IMMUTABLE);
     let builder = immutable && call.owner.contains("$Builder") && ["addAll", "putAll"].contains(&&*call.name);
-    let listed = COPIES.iter().any(|(owner, names)| *owner == &*call.owner && names.contains(&&*call.name));
+    let listed = COPIES
+        .iter()
+        .any(|(owner, names)| *owner == &*call.owner && names.contains(&&*call.name));
     (builder || (immutable && &*call.name == "copyOf") || listed).then_some(index)
 }
 

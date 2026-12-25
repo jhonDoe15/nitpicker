@@ -47,6 +47,8 @@ fn is_found(dir: &Path, target: &str) -> bool {
         .iter()
         .find_map(|(ending, declaration)| target.strip_suffix(ending).map(|stem| format!("{stem}{declaration}")));
     let file = renamed.unwrap_or_else(|| target.to_string());
-    let is_declaration = [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| file.ends_with(ending));
+    let is_declaration = [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|ending| file.ends_with(ending));
     is_declaration && dir.join(file).is_file()
 }

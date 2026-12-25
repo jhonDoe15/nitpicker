@@ -16,7 +16,10 @@ fn gives_the_constants_and_derived_values_each_call_passes() {
     );
     let constant = |value: &str| json!({ "kind": "constant", "value": value });
     let args = each(&facts, "offset", "args");
-    assert_eq!(args[0], json!([constant("0"), constant("\"x\""), constant("Mode::Fast")]));
+    assert_eq!(
+        args[0],
+        json!([constant("0"), constant("\"x\""), constant("Mode::Fast")])
+    );
     assert_eq!(args[1][0], constant("-5"));
     assert_eq!(args[1][1], json!({ "kind": "opaque" }));
     assert_eq!(each(&facts, "offset", "caller"), [json!("run"), json!("run")]);
@@ -108,7 +111,10 @@ fn refuses_functions_whose_callers_cannot_all_be_seen() {
 fn lists_library_functions_called_and_leaves_unread_files_unknown() {
     let facts = facts_with(
         &[
-            ("src/lib.rs", "mod broken;\nfn f() {}\npub fn api() {}\nfn run() { std::fs::read(\"a\"); }\n"),
+            (
+                "src/lib.rs",
+                "mod broken;\nfn f() {}\npub fn api() {}\nfn run() { std::fs::read(\"a\"); }\n",
+            ),
             ("src/broken.rs", "fn g( { f(); }"),
         ],
         &[("--published", "src/lib.rs")],
@@ -117,5 +123,8 @@ fn lists_library_functions_called_and_leaves_unread_files_unknown() {
     assert_eq!(reason(&facts, "api"), "published");
     assert_eq!(facts["handBacks"][0]["file"], "src/broken.rs");
     let library = &facts["library"][0];
-    assert_eq!((&library["package"], &library["member"]), (&json!("std"), &json!("fs::read")));
+    assert_eq!(
+        (&library["package"], &library["member"]),
+        (&json!("std"), &json!("fs::read"))
+    );
 }

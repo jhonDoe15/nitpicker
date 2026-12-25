@@ -70,7 +70,9 @@ impl Resolver {
             if serde_json::from_str::<Value>(&plain).is_err() {
                 return hand("tsconfig that is not JSON with comments");
             }
-            let Some(found) = mapped_paths(&tsconfig) else { return hand("tsconfig unreadable") };
+            let Some(found) = mapped_paths(&tsconfig) else {
+                return hand("tsconfig unreadable");
+            };
             mappings = found.into_iter().map(|(key, values)| mapping(&key, values)).collect();
             let src = paths::join(cwd, "src");
             sources = Some(if Path::new(&src).is_dir() { src } else { cwd.to_string() });
@@ -92,7 +94,10 @@ impl Resolver {
         if is_builtin(raw) {
             return Found::Builtin;
         }
-        let key = (containing.parent().map(Path::to_path_buf).unwrap_or_default(), raw.to_string());
+        let key = (
+            containing.parent().map(Path::to_path_buf).unwrap_or_default(),
+            raw.to_string(),
+        );
         if let Some(found) = self.known.borrow().get(&key) {
             return found.clone();
         }
@@ -109,7 +114,11 @@ impl Resolver {
         if let Some(path) = handle::resolve(specifier, containing).or_else(|| self.mapped(specifier, containing)) {
             let path = self.source_of(&path).unwrap_or(path);
             let is_package = path.contains("node_modules");
-            return if is_package { Found::Package(path.into()) } else { Found::File(path.into()) };
+            return if is_package {
+                Found::Package(path.into())
+            } else {
+                Found::File(path.into())
+            };
         }
         let is_own = package_name(specifier).is_some_and(|name| self.name.as_deref() == Some(name));
         if (is_own && self.has_exports) || (specifier.starts_with('#') && self.has_imports) {
@@ -119,11 +128,18 @@ impl Resolver {
             true => specifier.to_string(),
             false => paths::join(&paths::dirname(containing), specifier),
         };
-        if Path::new(&candidate).exists() { Found::File(candidate.into()) } else { Found::Nothing }
+        if Path::new(&candidate).exists() {
+            Found::File(candidate.into())
+        } else {
+            Found::Nothing
+        }
     }
 
     fn mapped(&self, specifier: &str, containing: &str) -> Option<String> {
-        if !containing.strip_prefix(&self.cwd).is_some_and(|rest| rest.starts_with('/')) {
+        if !containing
+            .strip_prefix(&self.cwd)
+            .is_some_and(|rest| rest.starts_with('/'))
+        {
             return None;
         }
         self.mappings.iter().find_map(|mapping| {
@@ -132,7 +148,10 @@ impl Resolver {
                 "" => "",
                 _ => return None,
             };
-            mapping.values.iter().find_map(|value| handle::resolve(&value.replacen('*', captured, 1), containing))
+            mapping
+                .values
+                .iter()
+                .find_map(|value| handle::resolve(&value.replacen('*', captured, 1), containing))
         })
     }
 
@@ -140,17 +159,26 @@ impl Resolver {
     /// JavaScript first, stands for a file that is no TypeScript source.
     fn source_of(&self, path: &str) -> Option<String> {
         let sources = self.sources.as_deref()?;
-        let is_declaration = [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| path.ends_with(ending));
-        let is_typescript = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx"].iter().any(|end| path.ends_with(end));
+        let is_declaration = [".d.ts", ".d.mts", ".d.cts"]
+            .iter()
+            .any(|ending| path.ends_with(ending));
+        let is_typescript = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx"]
+            .iter()
+            .any(|end| path.ends_with(end));
         if path.contains("node_modules") || (is_typescript && !is_declaration) {
             return None;
         }
         let within = path.strip_prefix(&self.cwd).filter(|rest| rest.starts_with('/'))?;
         let whole = format!("{sources}{}", after_units(within, sources.len() - self.cwd.len()));
-        let base = [".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"].iter().find_map(|ending| whole.strip_suffix(ending));
+        let base = [".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]
+            .iter()
+            .find_map(|ending| whole.strip_suffix(ending));
         let base = base.map_or(whole.as_str(), |base| base.strip_suffix(".d").unwrap_or(base));
         let candidates = EXTENSIONS.iter().map(|extension| format!("{base}.{extension}"));
-        candidates.into_iter().find(|file| Path::new(file).exists()).filter(|file| file != path)
+        candidates
+            .into_iter()
+            .find(|file| Path::new(file).exists())
+            .filter(|file| file != path)
     }
 }
 
@@ -167,8 +195,16 @@ fn after_units(text: &str, units: usize) -> &str {
 
 fn mapping(key: &str, values: Vec<String>) -> Mapping {
     match key.split_once('*') {
-        Some((prefix, _)) => Mapping { prefix: prefix.to_string(), wildcard: true, values },
-        None => Mapping { prefix: key.to_string(), wildcard: false, values },
+        Some((prefix, _)) => Mapping {
+            prefix: prefix.to_string(),
+            wildcard: true,
+            values,
+        },
+        None => Mapping {
+            prefix: key.to_string(),
+            wildcard: false,
+            values,
+        },
     }
 }
 

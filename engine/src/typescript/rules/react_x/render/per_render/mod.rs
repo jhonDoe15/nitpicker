@@ -17,7 +17,10 @@ pub fn resolve_origin<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Opti
     let definition = defs_of(scopes, symbol).into_iter().next()?;
     match definition.kind {
         DefKind::FunctionName | DefKind::ClassName | DefKind::ImportBinding => Some(definition.node),
-        DefKind::Variable => definition.node.node("init").filter(|init| !init.is("VariableDeclaration")),
+        DefKind::Variable => definition
+            .node
+            .node("init")
+            .filter(|init| !init.is("VariableDeclaration")),
         DefKind::Parameter => Some(definition.node).filter(|function| is_function(*function)),
         DefKind::Other if definition.node.is("TSEnumDeclaration") => Some(definition.node),
         DefKind::Other if definition.node.is("TSEnumMember") => definition.node.node("initializer"),

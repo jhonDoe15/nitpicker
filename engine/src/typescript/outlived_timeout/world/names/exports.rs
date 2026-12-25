@@ -21,25 +21,31 @@ impl<'w> World<'w> {
         let whole = self.whole(file);
         let body = &file.parsed.program.body;
         let listed = |specifiers: &'w [ExportSpecifier<'w>]| {
-            specifiers.iter().find(|specifier| exported(&specifier.exported) == name).map(|specifier| &specifier.local)
+            specifiers
+                .iter()
+                .find(|specifier| exported(&specifier.exported) == name)
+                .map(|specifier| &specifier.local)
         };
-        let named = body.iter().filter(|_| self.step(1)).find_map(|statement| match statement {
-            Statement::ExportDeclaration(it) => self.declared(whole, &it.declaration, name),
-            Statement::ExportNamedDeclaration(it) => match listed(&it.specifiers)? {
-                ModuleExportName::IdentifierReference(local) => Some(self.value(whole.to(local))),
+        let named = body
+            .iter()
+            .filter(|_| self.step(1))
+            .find_map(|statement| match statement {
+                Statement::ExportDeclaration(it) => self.declared(whole, &it.declaration, name),
+                Statement::ExportNamedDeclaration(it) => match listed(&it.specifiers)? {
+                    ModuleExportName::IdentifierReference(local) => Some(self.value(whole.to(local))),
+                    _ => None,
+                },
+                Statement::ExportFromDeclaration(it) => {
+                    let local = listed(&it.specifiers)?;
+                    Some(self.imported(file, it.source.value.as_str()?, exported(local)))
+                }
+                Statement::ExportDefaultDeclaration(it) if name == "default" => match &it.declaration {
+                    ExportDefaultDeclarationKind::FunctionDeclaration(it) => Some(Value::Code(whole.to(&**it))),
+                    ExportDefaultDeclarationKind::ClassDeclaration(it) => Some(Value::Code(whole.to(&**it))),
+                    other => other.as_expression().map(|value| self.value(whole.to(value))),
+                },
                 _ => None,
-            },
-            Statement::ExportFromDeclaration(it) => {
-                let local = listed(&it.specifiers)?;
-                Some(self.imported(file, it.source.value.as_str()?, exported(local)))
-            }
-            Statement::ExportDefaultDeclaration(it) if name == "default" => match &it.declaration {
-                ExportDefaultDeclarationKind::FunctionDeclaration(it) => Some(Value::Code(whole.to(&**it))),
-                ExportDefaultDeclarationKind::ClassDeclaration(it) => Some(Value::Code(whole.to(&**it))),
-                other => other.as_expression().map(|value| self.value(whole.to(value))),
-            },
-            _ => None,
-        });
+            });
         named.or_else(|| self.common(whole, name)).or_else(|| {
             body.iter().find_map(|statement| match statement {
                 Statement::ExportAllDeclaration(it) if it.exported.is_none() && name != "default" => {
@@ -60,9 +66,11 @@ impl<'w> World<'w> {
 
     fn declared(&self, whole: At<'w>, declaration: &'w Declaration<'w>, name: &str) -> Option<Value<'w>> {
         let local = match declaration {
-            Declaration::VariableDeclaration(it) => {
-                it.declarations.iter().flat_map(|one| one.id.get_binding_identifiers()).find(|id| id.name == name)
-            }
+            Declaration::VariableDeclaration(it) => it
+                .declarations
+                .iter()
+                .flat_map(|one| one.id.get_binding_identifiers())
+                .find(|id| id.name == name),
             Declaration::FunctionDeclaration(it) => it.id.as_ref().filter(|id| id.name == name),
             Declaration::ClassDeclaration(it) => it.id.as_ref().filter(|id| id.name == name),
             _ => None,
@@ -73,9 +81,13 @@ impl<'w> World<'w> {
     /// `exports.name = ..`, `module.exports.name = ..` and `module.exports = { name }`.
     fn common(&self, whole: At<'w>, name: &str) -> Option<Value<'w>> {
         whole.file.parsed.program.body.iter().find_map(|statement| {
-            let Statement::ExpressionStatement(statement) = statement else { return None };
+            let Statement::ExpressionStatement(statement) = statement else {
+                return None;
+            };
             let set = whole.to(&statement.expression).bare();
-            let AstKind::AssignmentExpression(it) = set.kind() else { return None };
+            let AstKind::AssignmentExpression(it) = set.kind() else {
+                return None;
+            };
             let (object, member) = set.to(&it.left).member()?;
             match (object.text(), member) {
                 ("exports" | "module.exports", member) if member == name => Some(self.value(set.to(&it.right))),

@@ -2,7 +2,7 @@
 //! that a call can use what its callee returns. A callee that is being analysed further up (recursion), or one
 //! more than 128 calls deep, counts as unknown for that caller.
 use super::super::super::bytecode::analysis;
-use super::super::super::bytecode::class::{ClassFile, Method, Options, ACC_ABSTRACT, ACC_NATIVE, ACC_STATIC};
+use super::super::super::bytecode::class::{ACC_ABSTRACT, ACC_NATIVE, ACC_STATIC, ClassFile, Method, Options};
 use super::super::super::bytecode::descriptor;
 use super::super::Classes;
 use super::flow::MethodFlow;
@@ -37,15 +37,29 @@ pub struct Flows<'a> {
 }
 
 /// The run's classes by internal name, the classes they extend or implement among them, and their method bodies.
-fn read(classes: &Classes) -> (Vec<(String, ClassFile)>, HashMap<String, String>, HashMap<String, Vec<String>>) {
+fn read(
+    classes: &Classes,
+) -> (
+    Vec<(String, ClassFile)>,
+    HashMap<String, String>,
+    HashMap<String, Vec<String>>,
+) {
     let mut files = Vec::new();
     for directory in &classes.main_dirs {
         super::super::web::class_files(directory, &mut files);
     }
-    let options = Options { skip_frames: true, ..Options::default() };
+    let options = Options {
+        skip_frames: true,
+        ..Options::default()
+    };
     let mut read = BTreeMap::new();
     for file in files {
-        let Some(class) = std::fs::read(&file).ok().and_then(|bytes| ClassFile::read(&bytes, options).ok()) else { continue };
+        let Some(class) = std::fs::read(&file)
+            .ok()
+            .and_then(|bytes| ClassFile::read(&bytes, options).ok())
+        else {
+            continue;
+        };
         if classes.main.contains_key(&class.name.replace('/', ".")) {
             read.entry(class.name.to_string()).or_insert(class);
         }
@@ -55,13 +69,19 @@ fn read(classes: &Classes) -> (Vec<(String, ClassFile)>, HashMap<String, String>
     for (name, class) in &classes.main {
         let internal = name.replace('.', "/");
         if let Some(parent) = class.superclass.as_ref().map(|parent| parent.replace('.', "/")) {
-            if classes.main.contains_key(class.superclass.as_deref().unwrap_or_default()) {
+            if classes
+                .main
+                .contains_key(class.superclass.as_deref().unwrap_or_default())
+            {
                 superclass.insert(internal.clone(), parent.clone());
             }
             children.entry(parent).or_default().insert(internal.clone());
         }
         for parent in &class.interfaces {
-            children.entry(parent.replace('.', "/")).or_default().insert(internal.clone());
+            children
+                .entry(parent.replace('.', "/"))
+                .or_default()
+                .insert(internal.clone());
         }
     }
     let mut subclasses = HashMap::new();
@@ -90,7 +110,13 @@ impl<'a> Flows<'a> {
                 if !declared.contains_key(&key) {
                     keys.push(key.clone());
                 }
-                declared.insert(key, Declared { owner: owner.clone(), method: Rc::new(method) });
+                declared.insert(
+                    key,
+                    Declared {
+                        owner: owner.clone(),
+                        method: Rc::new(method),
+                    },
+                );
             }
         }
         Flows {
@@ -125,7 +151,10 @@ impl<'a> Flows<'a> {
     /// `targets`: the analysed methods a call can run, with the class that declares each.
     pub fn targets(&mut self, owner: &str, name: &str, desc: &str, dispatch: bool) -> Vec<(String, Rc<MethodFlow>)> {
         let declarations = self.declarations(owner, name, desc, dispatch);
-        declarations.into_iter().filter_map(|(key, declaring)| self.of(&key).map(|flow| (declaring, flow))).collect()
+        declarations
+            .into_iter()
+            .filter_map(|(key, declaring)| self.of(&key).map(|flow| (declaring, flow)))
+            .collect()
     }
 
     fn declarations(&mut self, owner: &str, name: &str, desc: &str, dispatch: bool) -> Vec<(String, String)> {
@@ -173,7 +202,10 @@ impl<'a> Flows<'a> {
     }
 
     pub fn is_enum(&self, internal: &str) -> bool {
-        self.classes.main.get(&internal.replace('/', ".")).is_some_and(|class| class.access & ACC_ENUM != 0)
+        self.classes
+            .main
+            .get(&internal.replace('/', "."))
+            .is_some_and(|class| class.access & ACC_ENUM != 0)
     }
 
     pub fn is_continuation(&self, internal: &str) -> bool {
@@ -209,7 +241,10 @@ fn names(method: &Method) -> Vec<String> {
     }
     let locals = method.code.as_ref().map_or(&[][..], |code| code.locals.as_slice());
     for argument in descriptor::arguments(&method.desc) {
-        let named = locals.iter().find(|variable| usize::from(variable.index) == slot).map(|variable| variable.name.to_string());
+        let named = locals
+            .iter()
+            .find(|variable| usize::from(variable.index) == slot)
+            .map(|variable| variable.name.to_string());
         names.push(named.unwrap_or_else(|| format!("argument {}", names.len())));
         slot += usize::from(descriptor::size(argument));
     }

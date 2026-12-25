@@ -83,5 +83,9 @@ pub struct Facts {
 }
 
 pub fn shown(called: &Called) -> String {
-    if called.is_query() { "this query".to_string() } else { called.shown() }
+    if called.is_query() {
+        "this query".to_string()
+    } else {
+        called.shown()
+    }
 }

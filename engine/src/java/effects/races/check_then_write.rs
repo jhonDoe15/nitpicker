@@ -18,8 +18,12 @@ use crate::java::effects::scopes::{TRANSACTIONAL, word};
 use std::sync::Arc;
 
 pub const RULE: &str = "CheckThenWriteWithoutLock";
-const WRITES: &[&str] = &["save", "persist", "delete", "remove", "insert", "update", "upsert", "store"];
-const READS: &[&str] = &["find", "get", "read", "query", "search", "exists", "count", "is", "has", "load", "fetch"];
+const WRITES: &[&str] = &[
+    "save", "persist", "delete", "remove", "insert", "update", "upsert", "store",
+];
+const READS: &[&str] = &[
+    "find", "get", "read", "query", "search", "exists", "count", "is", "has", "load", "fetch",
+];
 const OPERATORS: &[&str] = &[
     "org/springframework/transaction/support/TransactionOperations",
     "org/springframework/transaction/reactive/TransactionalOperator",
@@ -32,7 +36,9 @@ struct Site {
 }
 
 fn prefixed(name: &str, prefixes: &[&str]) -> bool {
-    prefixes.iter().any(|prefix| name.strip_prefix(prefix).is_some_and(word))
+    prefixes
+        .iter()
+        .any(|prefix| name.strip_prefix(prefix).is_some_and(word))
 }
 
 /// `CheckThenWrite.WRITE`: a name that writes rows.
@@ -47,7 +53,11 @@ struct CheckThenWrite<'a> {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    let mut rule = CheckThenWrite { program, repositories: Repositories::new(program), report };
+    let mut rule = CheckThenWrite {
+        program,
+        repositories: Repositories::new(program),
+        report,
+    };
     for flow in program.entries() {
         let access = flow.def().access;
         let visible = access & ACC_PUBLIC != 0 && access & (ACC_STATIC | ACC_SYNCHRONIZED) == 0;
@@ -64,8 +74,10 @@ impl CheckThenWrite<'_> {
         if isolation == Some("SERIALIZABLE") || isolation == Some("REPEATABLE_READ") {
             return true;
         }
-        let operator =
-            |at: usize| flow.call(at).is_some_and(|call| self.program.index.is_subtype_of_any(&call.owner, OPERATORS));
+        let operator = |at: usize| {
+            flow.call(at)
+                .is_some_and(|call| self.program.index.is_subtype_of_any(&call.owner, OPERATORS))
+        };
         (0..flow.len()).any(|at| flow.is(at, MONITORENTER) || operator(at))
     }
 
@@ -76,8 +88,14 @@ impl CheckThenWrite<'_> {
             if self.program.kinds.direct(&call.owner, &call.name, &call.desc) != Some(DATABASE) {
                 continue;
             }
-            let Some(repository) = self.repositories.receiver(flow, index) else { continue };
-            let site = Site { index, call: call.clone(), repository };
+            let Some(repository) = self.repositories.receiver(flow, index) else {
+                continue;
+            };
+            let site = Site {
+                index,
+                call: call.clone(),
+                repository,
+            };
             if writes(&call.name) {
                 written.push(site);
             } else if prefixed(&call.name, READS) {
@@ -103,8 +121,12 @@ impl CheckThenWrite<'_> {
         let jumps = self.deciding_jumps(flow, origins, read.index, write.index);
         let from_read = |operand: &&[u32]| origins.depends_on(Some(operand), |source| source == read.index);
         let derived = flow.operands(write.index).iter().any(from_read);
-        let versioned = self.repositories.versioned(self.repositories.entity(&write.repository).as_deref());
-        jumps.iter().any(|jump| !derived || (!versioned && !self.absence(flow, origins, *jump, read.index)))
+        let versioned = self
+            .repositories
+            .versioned(self.repositories.entity(&write.repository).as_deref());
+        jumps
+            .iter()
+            .any(|jump| !derived || (!versioned && !self.absence(flow, origins, *jump, read.index)))
     }
 
     fn deciding_jumps(&self, flow: &MethodFlow, origins: &Origins<'_>, read: usize, write: usize) -> Vec<usize> {
@@ -114,7 +136,9 @@ impl CheckThenWrite<'_> {
                 || flow.is(index, LOOKUPSWITCH)
         };
         let from_read = |operand: &&[u32]| origins.depends_on(Some(operand), |source| source == read);
-        (read + 1..write).filter(|index| branch(*index) && flow.operands(*index).iter().any(from_read)).collect()
+        (read + 1..write)
+            .filter(|index| branch(*index) && flow.operands(*index).iter().any(from_read))
+            .collect()
     }
 
     fn absence(&self, flow: &MethodFlow, origins: &Origins<'_>, jump: usize, read: usize) -> bool {
@@ -148,9 +172,18 @@ impl CheckThenWrite<'_> {
             return !flag_test && !size_test;
         }
         let Some(call) = flow.call(terminal) else { return false };
-        let of_read = || origins.identity(flow.receiver(terminal)).terminals.contains(read as u32);
+        let of_read = || {
+            origins
+                .identity(flow.receiver(terminal))
+                .terminals
+                .contains(read as u32)
+        };
         if self.program.index.is_subtype(&call.owner, "java/util/Collection") {
-            let counted = if flag_test { &*call.name == "isEmpty" } else { size_test && &*call.name == "size" };
+            let counted = if flag_test {
+                &*call.name == "isEmpty"
+            } else {
+                size_test && &*call.name == "size"
+            };
             if counted {
                 return of_read();
             }
@@ -165,7 +198,9 @@ impl CheckThenWrite<'_> {
 
     fn lazy_writes(&mut self, flow: &MethodFlow, origins: &Origins<'_>, read: &Site) {
         for lambda in self.program.lambdas(flow).iter() {
-            let Some(consumer) = lambda.consumer.filter(|consumer| *consumer > read.index) else { continue };
+            let Some(consumer) = lambda.consumer.filter(|consumer| *consumer > read.index) else {
+                continue;
+            };
             let Some(call) = flow.call(consumer) else { continue };
             if &*call.name != "orElseGet" || !origins.depends_on(flow.receiver(consumer), |source| source == read.index)
             {

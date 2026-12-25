@@ -4,7 +4,15 @@ use super::Eval;
 use oxc_ast::ast::{BinaryExpression, Expression, UnaryExpression};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
 
-const BROWSER_VALUES: [&str; 7] = ["window", "document", "navigator", "location", "localStorage", "self", "globalThis"];
+const BROWSER_VALUES: [&str; 7] = [
+    "window",
+    "document",
+    "navigator",
+    "location",
+    "localStorage",
+    "self",
+    "globalThis",
+];
 const GLOBAL_OBJECTS: [&str; 3] = ["window", "self", "globalThis"];
 
 /// Whether the two are strictly equal, when that is certain.

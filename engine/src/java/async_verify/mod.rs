@@ -25,13 +25,37 @@ const AT_ONCE: [&str; 6] = ["times(", "never(", "atLeast(", "atLeastOnce(", "atM
 
 /// Words of a method name that may wait for other threads.
 const WAITS: [&str; 18] = [
-    "await", "wait", "waits", "sleep", "join", "latch", "until", "eventually", "poll", "flush", "drain", "sync",
-    "synchronize", "complete", "terminate", "timeout", "acquire", "take",
+    "await",
+    "wait",
+    "waits",
+    "sleep",
+    "join",
+    "latch",
+    "until",
+    "eventually",
+    "poll",
+    "flush",
+    "drain",
+    "sync",
+    "synchronize",
+    "complete",
+    "terminate",
+    "timeout",
+    "acquire",
+    "take",
 ];
 
 /// Text in a test file or its base classes that shows it waits, or stubs the mock to signal when it is called.
-const SIGNALS: [&str; 8] =
-    ["Awaitility", "CountDownLatch", "Semaphore", "BlockingQueue", "doAnswer", "willAnswer", "thenAnswer", "sleep("];
+const SIGNALS: [&str; 8] = [
+    "Awaitility",
+    "CountDownLatch",
+    "Semaphore",
+    "BlockingQueue",
+    "doAnswer",
+    "willAnswer",
+    "thenAnswer",
+    "sleep(",
+];
 
 const TESTS: [&str; 3] = ["Test", "ParameterizedTest", "RepeatedTest"];
 
@@ -48,17 +72,24 @@ struct Read {
 }
 
 fn may_replace_executor(text: &str) -> bool {
-    let declares = ["@Bean", "@MockitoBean", "@MockBean"].iter().any(|mark| text.contains(mark));
+    let declares = ["@Bean", "@MockitoBean", "@MockBean"]
+        .iter()
+        .any(|mark| text.contains(mark));
     let context = text.contains("SpringBootTest") || text.contains("TestConfiguration");
     let inline = context && calls::INLINE.iter().any(|mark| text.contains(mark));
     (declares && text.contains("Executor")) || inline || text.contains("AsyncConfigurer")
 }
 
 fn read(project: &JavaProject, is_test: &dyn Fn(&str) -> bool) -> Read {
-    let replaced = project.sources.values().filter(|path| is_test(path)).any(|path| {
-        std::fs::read_to_string(path).is_ok_and(|text| may_replace_executor(&text))
-    });
-    Read { sites: calls::sites(project, is_test), replaced }
+    let replaced = project
+        .sources
+        .values()
+        .filter(|path| is_test(path))
+        .any(|path| std::fs::read_to_string(path).is_ok_and(|text| may_replace_executor(&text)));
+    Read {
+        sites: calls::sites(project, is_test),
+        replaced,
+    }
 }
 
 fn ancestor<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
@@ -66,27 +97,40 @@ fn ancestor<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
 }
 
 fn annotated(file: &SourceFile, declaration: Node, wanted: &[&str]) -> bool {
-    annotation_names(file, declaration).iter().any(|name| wanted.contains(&name.rsplit('.').next().unwrap_or(name)))
+    annotation_names(file, declaration)
+        .iter()
+        .any(|name| wanted.contains(&name.rsplit('.').next().unwrap_or(name)))
 }
 
 /// Whether the node sits in a class that starts the whole application context.
 fn in_context_test(file: &SourceFile, node: Node) -> bool {
     std::iter::successors(node.up(), |outer| outer.up())
         .filter(|outer| outer.kind() == "class_declaration" && annotated(file, *outer, &["SpringBootTest"]))
-        .any(|class| !class.field("body").is_some_and(|body| {
-            file.text[class.start_byte()..body.start_byte()].contains("classes")
-        }))
+        .any(|class| {
+            !class
+                .field("body")
+                .is_some_and(|body| file.text[class.start_byte()..body.start_byte()].contains("classes"))
+        })
 }
 
 /// Whether a base class of the test may hold a wait: a library one, or a source that shows one.
 fn base_may_wait(project: &JavaProject, resolver: &Resolver, test: Node) -> bool {
-    let Some(class) = ancestor(test, "class_declaration") else { return true };
-    let Some(written) = class.field("superclass").and_then(|parent| parent.named_child(0)) else { return false };
+    let Some(class) = ancestor(test, "class_declaration") else {
+        return true;
+    };
+    let Some(written) = class.field("superclass").and_then(|parent| parent.named_child(0)) else {
+        return false;
+    };
     let mut parent = resolver.class_name(class, resolver.file.text_of(written));
     while let Some(name) = parent.filter(|name| name != "java.lang.Object") {
-        let Some(path) = project.sources.get(&name) else { return true };
+        let Some(path) = project.sources.get(&name) else {
+            return true;
+        };
         let waits = std::fs::read_to_string(path).map_or(true, |text| {
-            SIGNALS.iter().chain(&["await", ".join(", "timeout("]).any(|mark| text.contains(mark))
+            SIGNALS
+                .iter()
+                .chain(&["await", ".join(", "timeout("])
+                .any(|mark| text.contains(mark))
         });
         if waits {
             return true;
@@ -115,7 +159,9 @@ fn mocks(resolver: &Resolver) -> HashMap<String, String> {
 
 /// Whether the call reads a future: `get()` without arguments on one, or on a value of an unknown type.
 fn reads_future(resolver: &Resolver, call: Node) -> bool {
-    let bare = call.field("arguments").is_some_and(|list| list.named_child_count() == 0);
+    let bare = call
+        .field("arguments")
+        .is_some_and(|list| list.named_child_count() == 0);
     let kind = call.field("object").and_then(|object| resolver.type_of(object));
     bare && kind.is_none_or(|kind| kind.name().ends_with("Future") || kind.name().ends_with("Task"))
 }
@@ -135,8 +181,12 @@ fn waits(name: &str) -> bool {
 
 /// Whether the call is the verification itself, whose method name says nothing about waiting.
 fn verifies(file: &SourceFile, call: Node) -> bool {
-    let object = call.field("object").filter(|object| object.kind() == "method_invocation");
-    object.and_then(|object| object.field("name")).is_some_and(|name| file.text_of(name) == "verify")
+    let object = call
+        .field("object")
+        .filter(|object| object.kind() == "method_invocation");
+    object
+        .and_then(|object| object.field("name"))
+        .is_some_and(|name| file.text_of(name) == "verify")
 }
 
 /// The methods the file declares, by name.
@@ -155,7 +205,10 @@ fn declared<'t>(file: &'t SourceFile) -> HashMap<&'t str, Vec<Node<'t>>> {
 /// Whether the test, the set-up methods of its file or a method of the file either one calls may wait.
 fn may_wait<'t>(resolver: &Resolver, methods: &HashMap<&str, Vec<Node<'t>>>, test: Node<'t>) -> bool {
     let file = resolver.file;
-    let set_up = methods.values().flatten().filter(|method| annotated(file, **method, &["BeforeEach", "Before"]));
+    let set_up = methods
+        .values()
+        .flatten()
+        .filter(|method| annotated(file, **method, &["BeforeEach", "Before"]));
     let mut pending: Vec<Node> = set_up.copied().chain([test]).collect();
     let mut seen = HashSet::new();
     let mut found = false;
@@ -164,7 +217,10 @@ fn may_wait<'t>(resolver: &Resolver, methods: &HashMap<&str, Vec<Node<'t>>>, tes
             continue;
         }
         walk(method, |node| {
-            let Some(name) = (node.kind() == "method_invocation").then(|| node.field("name")).flatten() else {
+            let Some(name) = (node.kind() == "method_invocation")
+                .then(|| node.field("name"))
+                .flatten()
+            else {
                 return;
             };
             let name = file.text_of(name);
@@ -181,7 +237,9 @@ fn may_wait<'t>(resolver: &Resolver, methods: &HashMap<&str, Vec<Node<'t>>>, tes
 /// The mock's field and the method, when the call is `verify(field[, mode]).method(..)` with a mode that does not
 /// wait.
 fn verification<'f>(file: &'f SourceFile, call: Node) -> Option<(&'f str, &'f str)> {
-    let verify = call.field("object").filter(|object| object.kind() == "method_invocation")?;
+    let verify = call
+        .field("object")
+        .filter(|object| object.kind() == "method_invocation")?;
     if file.text_of(verify.field("name")?) != "verify" {
         return None;
     }
@@ -201,19 +259,31 @@ fn verification<'f>(file: &'f SourceFile, call: Node) -> Option<(&'f str, &'f st
 
 /// Whether a library supertype declares the method too, so that a library may call it on the calling thread.
 fn from_library(project: &JavaProject, class: &str, method: &str) -> bool {
-    let Some(info) = project.index.get(class) else { return true };
+    let Some(info) = project.index.get(class) else {
+        return true;
+    };
     let library = !project.sources.contains_key(class) && class != "java.lang.Object";
     if library && info.methods.iter().any(|own| own.name == method) {
         return true;
     }
-    info.superclass.iter().chain(&info.interfaces).any(|parent| from_library(project, parent, method))
+    info.superclass
+        .iter()
+        .chain(&info.interfaces)
+        .any(|parent| from_library(project, parent, method))
 }
 
 /// Whether every call of the method the main sources may make on this class runs apart, and there is one.
 fn only_apart(project: &JavaProject, sites: &Sites, class: &str, method: &str) -> bool {
-    let declares = project.index.get(class).is_some_and(|info| info.methods.iter().any(|own| own.name == method));
+    let declares = project
+        .index
+        .get(class)
+        .is_some_and(|info| info.methods.iter().any(|own| own.name == method));
     let related = |owner: &str| project.index.is_subtype(owner, class) || project.index.is_subtype(class, owner);
-    let mut calls = sites.by_name.get(method).into_iter().flatten()
+    let mut calls = sites
+        .by_name
+        .get(method)
+        .into_iter()
+        .flatten()
         .filter(|site| site.owner.as_deref().is_none_or(related))
         .peekable();
     let own = declares && project.sources.contains_key(class) && !from_library(project, class, method);
@@ -224,7 +294,11 @@ impl UnawaitedAsyncVerificationInTest {
     fn check_file(&self, file: &SourceFile, project: &JavaProject, out: &mut Vec<Finding>) {
         let roots = project.request.paths("--main-roots");
         let is_test = |path: &str| {
-            if roots.is_empty() { is_test_source(path) } else { !super::helpers::under_any(path, &roots) }
+            if roots.is_empty() {
+                is_test_source(path)
+            } else {
+                !super::helpers::under_any(path, &roots)
+            }
         };
         let signals = SIGNALS.iter().any(|mark| file.text.contains(mark));
         if signals || !is_test(&file.path) || !file.text.contains("verify(") || !file.text.contains("SpringBootTest") {
@@ -241,9 +315,13 @@ impl UnawaitedAsyncVerificationInTest {
             if call.kind() != "method_invocation" {
                 return;
             }
-            let Some((field, method)) = verification(file, call) else { return };
+            let Some((field, method)) = verification(file, call) else {
+                return;
+            };
             let Some(class) = mocks.get(field) else { return };
-            let Some(test) = ancestor(call, "method_declaration") else { return };
+            let Some(test) = ancestor(call, "method_declaration") else {
+                return;
+            };
             let runs = annotated(file, test, &TESTS) && in_context_test(file, call);
             if !runs || may_wait(&resolver, &methods, test) || base_may_wait(project, &resolver, test) {
                 return;

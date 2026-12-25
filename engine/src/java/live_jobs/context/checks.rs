@@ -66,7 +66,9 @@ fn equal_to<'f>(file: &'f SourceFile, subject: Node, expected: Node) -> Option<C
     if count(file, expected).is_some_and(|count| count > 0) {
         return Some(Claim::Some);
     }
-    state(file, expected).filter(|_| READS_STATE.is_match(file.text_of(subject))).map(Claim::State)
+    state(file, expected)
+        .filter(|_| READS_STATE.is_match(file.text_of(subject)))
+        .map(Claim::State)
 }
 
 /// `assertThat(subject).isEqualTo(1)`: the first thing the chain says after a description.
@@ -78,7 +80,11 @@ fn fluent<'t, 'f>(file: &'f SourceFile, base: Node<'t>) -> Option<Check<'t, 'f>>
     }
     let given = arguments(verb);
     let first = given.first().copied();
-    let at_least = |least: u64| first.and_then(|first| count(file, first)).is_some_and(|count| count >= least);
+    let at_least = |least: u64| {
+        first
+            .and_then(|first| count(file, first))
+            .is_some_and(|count| count >= least)
+    };
     let claim = match call_name(file, verb) {
         "isEqualTo" | "isSameAs" => equal_to(file, subject, first?)?,
         "isPositive" | "isOne" | "isNotZero" | "isNotEmpty" => Claim::Some,

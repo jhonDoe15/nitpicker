@@ -33,15 +33,33 @@ fn structure_matches_the_jvm_program() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let out = scratch("java-structure");
     let (structure, classes) = (out.join("structure.json"), out.join("classes.json"));
-    let run = engine(&tests.join("fixtures/java-structure"), &structure, &classes, &["src/main/java"]);
+    let run = engine(
+        &tests.join("fixtures/java-structure"),
+        &structure,
+        &classes,
+        &["src/main/java"],
+    );
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let (structure, classes) = (json(&structure), json(&classes));
     for output in [&structure, &classes] {
-        assert_eq!((&output["schemaVersion"], &output["command"], &output["handBacks"]), (&Value::from(1), &Value::from("java-structure"), &Value::Array(Vec::new())));
+        assert_eq!(
+            (&output["schemaVersion"], &output["command"], &output["handBacks"]),
+            (
+                &Value::from(1),
+                &Value::from("java-structure"),
+                &Value::Array(Vec::new())
+            )
+        );
     }
-    assert_eq!(structure["functions"], json(&tests.join("expected/java-structure.json")));
+    assert_eq!(
+        structure["functions"],
+        json(&tests.join("expected/java-structure.json"))
+    );
     let expected_classes = json(&tests.join("expected/java-structure-classes.json"));
-    assert_eq!((&classes["files"], &classes["classes"]), (&expected_classes["files"], &expected_classes["classes"]));
+    assert_eq!(
+        (&classes["files"], &classes["classes"]),
+        (&expected_classes["files"], &expected_classes["classes"])
+    );
     let _ = std::fs::remove_dir_all(out);
 }
 
@@ -71,7 +89,12 @@ fn a_root_can_be_a_single_file() {
     let (structure, classes) = (project.join("structure.json"), project.join("classes.json"));
     let run = engine(&project, &structure, &classes, &["Main.java", "demo", "gone"]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-    let functions = json(&structure)["functions"].as_array().expect("functions").iter().map(|entry| entry["file"].clone()).collect::<Vec<_>>();
+    let functions = json(&structure)["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .map(|entry| entry["file"].clone())
+        .collect::<Vec<_>>();
     assert_eq!(functions, ["Main.java", "demo/Orders.java"]);
     let _ = std::fs::remove_dir_all(project);
 }

@@ -11,7 +11,9 @@ pub fn alternatives(pattern: &str) -> Vec<String> {
     let mut done = Vec::new();
     let mut waiting = vec![pattern.to_string()];
     while let Some(next) = waiting.pop() {
-        let choices = (done.len() + waiting.len() < MAX_ALTERNATIVES).then(|| split(&next)).flatten();
+        let choices = (done.len() + waiting.len() < MAX_ALTERNATIVES)
+            .then(|| split(&next))
+            .flatten();
         match choices {
             Some(choices) => waiting.extend(choices),
             None => done.push(next),
@@ -47,20 +49,37 @@ fn of_expression(expression: &Expression) -> Vec<String> {
     let Expression::RegExpLiteral(literal) = expression.get_inner_expression() else {
         return Vec::new();
     };
-    let Some((_, names)) =
-        literal.regex.pattern.text.as_str().strip_suffix('$').and_then(|text| text.rsplit_once("\\."))
+    let Some((_, names)) = literal
+        .regex
+        .pattern
+        .text
+        .as_str()
+        .strip_suffix('$')
+        .and_then(|text| text.rsplit_once("\\."))
     else {
         return Vec::new();
     };
-    let names = names.strip_prefix('(').and_then(|names| names.strip_suffix(')')).unwrap_or(names);
+    let names = names
+        .strip_prefix('(')
+        .and_then(|names| names.strip_suffix(')'))
+        .unwrap_or(names);
     let names: Vec<&str> = names.trim_start_matches("?:").split('|').collect();
-    let is_plain = names.iter().all(|name| !name.is_empty() && name.chars().all(|letter| letter.is_alphanumeric()));
-    names.iter().filter(|_| is_plain).map(|name| format!(".{name}")).collect()
+    let is_plain = names
+        .iter()
+        .all(|name| !name.is_empty() && name.chars().all(|letter| letter.is_alphanumeric()));
+    names
+        .iter()
+        .filter(|_| is_plain)
+        .map(|name| format!(".{name}"))
+        .collect()
 }
 
 /// What stays of several endings: one of them when all are of files without code.
 fn sole(endings: &[String]) -> Option<String> {
-    endings.first().filter(|_| endings.iter().all(|ending| is_data(ending))).cloned()
+    endings
+        .first()
+        .filter(|_| endings.iter().all(|ending| is_data(ending)))
+        .cloned()
 }
 
 /// The ending of files without code that a regular expression asks for.
@@ -90,7 +109,11 @@ fn asked(condition: &Expression) -> Vec<String> {
                 },
                 _ => false,
             };
-            let text = if is_extension(&same.left) { &same.right } else { &same.left };
+            let text = if is_extension(&same.left) {
+                &same.right
+            } else {
+                &same.left
+            };
             let is_asked = is_extension(&same.left) || is_extension(&same.right);
             super::module::literal(text).filter(|_| is_asked).into_iter().collect()
         }

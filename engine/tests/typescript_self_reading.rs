@@ -36,17 +36,32 @@ fn ends(case: &str, file: &str, source: &str) {
 
 /// 40 constants, each made by `step` from two uses of the one before, which `step` writes `$`.
 fn doubled(seed: &str, step: &str) -> String {
-    let steps: String = (1..=40).map(|at| format!("const a{at} = {};\n", step.replace('$', &format!("a{}", at - 1)))).collect();
+    let steps: String = (1..=40)
+        .map(|at| format!("const a{at} = {};\n", step.replace('$', &format!("a{}", at - 1))))
+        .collect();
     format!("const a0 = {seed};\n{steps}export const found = new RegExp(a40);\n")
 }
 
 #[test]
 fn a_pattern_built_from_a_variable_that_reads_itself_ends() {
-    let added = "export function f(xs: string[]) {\n  for (const y of xs) {\n    var p = p + y;\n    new RegExp(p);\n  }\n}\n";
+    let added =
+        "export function f(xs: string[]) {\n  for (const y of xs) {\n    var p = p + y;\n    new RegExp(p);\n  }\n}\n";
     ends("added", "a.ts", added);
-    ends("template", "b.ts", "export function f() { var x = `${x}a`; return new RegExp(x); }\n");
-    ends("alone", "c.ts", "export function g() { var x = x; return new RegExp(x); }\n");
-    ends("pair", "d.ts", "export function h() { var x = y + \"a\"; var y = x + \"b\"; return new RegExp(x); }\n");
+    ends(
+        "template",
+        "b.ts",
+        "export function f() { var x = `${x}a`; return new RegExp(x); }\n",
+    );
+    ends(
+        "alone",
+        "c.ts",
+        "export function g() { var x = x; return new RegExp(x); }\n",
+    );
+    ends(
+        "pair",
+        "d.ts",
+        "export function h() { var x = y + \"a\"; var y = x + \"b\"; return new RegExp(x); }\n",
+    );
 }
 
 #[test]

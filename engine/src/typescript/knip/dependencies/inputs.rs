@@ -33,7 +33,9 @@ fn handle_input(
     deputy: &mut Deputy,
     issues: &mut Issues,
 ) -> Result<(), Hand> {
-    let Some(containing) = input["containingFile"].as_str() else { return Ok(()) };
+    let Some(containing) = input["containingFile"].as_str() else {
+        return Ok(());
+    };
     let containing = text_join(&analysed.cwd, containing);
     let kind = input["type"].as_str().unwrap_or_default();
     let specifier = input["specifier"].as_str().unwrap_or_default();
@@ -53,7 +55,14 @@ fn handle_input(
     let package = handle::package_name(specifier);
     if let Some(package) = package.filter(|_| kind != "deferResolveEntry") {
         let type_only = input["isTypeOnly"] == true;
-        let listed = deputy.is_listed(package, &Reference { specifier, type_only, resolved: true });
+        let listed = deputy.is_listed(
+            package,
+            &Reference {
+                specifier,
+                type_only,
+                resolved: true,
+            },
+        );
         if kind == "dependency" && !listed && !optional {
             issues.add(Issue::of_input(Kind::Unlisted, &containing, package))?;
         }
@@ -71,7 +80,11 @@ fn handle_input(
         return Ok(());
     }
     if aliased {
-        issues.add(Issue::of_input(Kind::Unlisted, &containing, package.unwrap_or(specifier)))
+        issues.add(Issue::of_input(
+            Kind::Unlisted,
+            &containing,
+            package.unwrap_or(specifier),
+        ))
     } else if kind == "deferResolve" && !known(analysed.globber.is_ignored(&path), "gitignore")? {
         issues.add(Issue::of_input(Kind::Unresolved, &containing, specifier))
     } else {

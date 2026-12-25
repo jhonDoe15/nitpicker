@@ -25,11 +25,23 @@ pub const INFINITY: u64 = u64::MAX;
 impl<'g> Paths<'g> {
     pub fn new(graph: &'g Graph, ends: &Ends) -> Paths<'g> {
         let thrown = ends.thrown.iter().copied().collect();
-        Paths { graph, thrown, at: ends.at, from_start: HashMap::new(), to_end: HashMap::new(), shortest: HashMap::new(), cyclic: HashSet::new(), too_deep: false }
+        Paths {
+            graph,
+            thrown,
+            at: ends.at,
+            from_start: HashMap::new(),
+            to_end: HashMap::new(),
+            shortest: HashMap::new(),
+            cyclic: HashSet::new(),
+            too_deep: false,
+        }
     }
 
     fn mark_cycle(&mut self, history: &[SegmentId], segment: SegmentId) {
-        let at = history.iter().position(|seen| *seen == segment).expect("segment in history");
+        let at = history
+            .iter()
+            .position(|seen| *seen == segment)
+            .expect("segment in history");
         self.cyclic.extend(history[at + 1..].iter().copied());
     }
 

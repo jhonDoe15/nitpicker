@@ -10,17 +10,42 @@ const RULE: &str = "no-repeated-string-literal";
 const SHOWN_LENGTH: usize = 30;
 const MODULE_MOCKS: [&str; 6] = ["mock", "doMock", "unmock", "requireActual", "importActual", "resolve"];
 const MOCK_OBJECTS: [&str; 3] = ["vi", "jest", "require"];
-const EVENT_CALLS: [&str; 8] = ["on", "once", "off", "addListener", "removeListener", "emit", "addEventListener", "removeEventListener"];
+const EVENT_CALLS: [&str; 8] = [
+    "on",
+    "once",
+    "off",
+    "addListener",
+    "removeListener",
+    "emit",
+    "addEventListener",
+    "removeEventListener",
+];
 const CLASS_HELPERS: [&str; 4] = ["cn", "clsx", "classnames", "twMerge"];
 const CLASS_ATTRIBUTES: [&str; 2] = ["className", "class"];
-const KEYED: [&str; 4] = ["Property", "PropertyDefinition", "MethodDefinition", "TSPropertySignature"];
+const KEYED: [&str; 4] = [
+    "Property",
+    "PropertyDefinition",
+    "MethodDefinition",
+    "TSPropertySignature",
+];
 const PARENT_TYPES: [&str; 11] = [
-    "ImportDeclaration", "ExportAllDeclaration", "ExportNamedDeclaration", "ImportAttribute", "ExpressionStatement", "JSXAttribute", "SwitchCase",
-    "TSModuleDeclaration", "TSExternalModuleReference", "TSImportType", "TSLiteralType",
+    "ImportDeclaration",
+    "ExportAllDeclaration",
+    "ExportNamedDeclaration",
+    "ImportAttribute",
+    "ExpressionStatement",
+    "JSXAttribute",
+    "SwitchCase",
+    "TSModuleDeclaration",
+    "TSExternalModuleReference",
+    "TSImportType",
+    "TSLiteralType",
 ];
 
 fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name()).map(|name| name.into_owned()).unwrap_or_default()
+    node.and_then(|node| node.name())
+        .map(|name| name.into_owned())
+        .unwrap_or_default()
 }
 
 fn first_argument(call: Node) -> Option<Node> {
@@ -28,9 +53,18 @@ fn first_argument(call: Node) -> Option<Node> {
 }
 
 fn translation_name(call: Node) -> String {
-    let Some(callee) = call.node("callee") else { return String::new() };
-    let named = if callee.is("MemberExpression") && !callee.flag("computed") { callee.node("property") } else { Some(callee) };
-    named.filter(|named| named.is("Identifier")).map(|named| name(Some(named))).unwrap_or_default()
+    let Some(callee) = call.node("callee") else {
+        return String::new();
+    };
+    let named = if callee.is("MemberExpression") && !callee.flag("computed") {
+        callee.node("property")
+    } else {
+        Some(callee)
+    };
+    named
+        .filter(|named| named.is("Identifier"))
+        .map(|named| name(Some(named)))
+        .unwrap_or_default()
 }
 
 fn is_key_of(node: Node, parent: Node) -> bool {
@@ -41,26 +75,41 @@ fn is_discriminant_value(node: Node, parent: Node) -> bool {
     parent.is("Property")
         && parent.node("value") == Some(node)
         && !parent.flag("computed")
-        && parent.node("key").is_some_and(|key| key.is("Identifier") && DISCRIMINANT_KEYS.contains(&name(Some(key)).as_str()))
+        && parent
+            .node("key")
+            .is_some_and(|key| key.is("Identifier") && DISCRIMINANT_KEYS.contains(&name(Some(key)).as_str()))
 }
 
 fn is_called_with_first(node: Node, parent: Node, names: &[&str]) -> bool {
-    parent.is("CallExpression") && first_argument(parent) == Some(node) && names.contains(&translation_name(parent).as_str())
+    parent.is("CallExpression")
+        && first_argument(parent) == Some(node)
+        && names.contains(&translation_name(parent).as_str())
 }
 
 fn is_mock_callee(call: Node) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-    callee.node("object").is_some_and(|object| object.is("Identifier") && MOCK_OBJECTS.contains(&name(Some(object)).as_str()))
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
+    callee
+        .node("object")
+        .is_some_and(|object| object.is("Identifier") && MOCK_OBJECTS.contains(&name(Some(object)).as_str()))
         && MODULE_MOCKS.contains(&name(callee.node("property")).as_str())
 }
 
 fn is_module_specifier(node: Node, parent: Node) -> bool {
-    let loader = || parent.node("callee").is_some_and(|callee| callee.is("Identifier") && matches!(name(Some(callee)).as_str(), "require" | "import"));
-    parent.is("ImportExpression") || (parent.is("CallExpression") && first_argument(parent) == Some(node) && (loader() || is_mock_callee(parent)))
+    let loader = || {
+        parent.node("callee").is_some_and(|callee| {
+            callee.is("Identifier") && matches!(name(Some(callee)).as_str(), "require" | "import")
+        })
+    };
+    parent.is("ImportExpression")
+        || (parent.is("CallExpression") && first_argument(parent) == Some(node) && (loader() || is_mock_callee(parent)))
 }
 
 fn is_named_declaration(node: Node, parent: Node) -> bool {
-    let constant = parent.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+    let constant = parent
+        .parent()
+        .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
     (parent.is("VariableDeclarator") && parent.node("init") == Some(node) && constant)
         || (parent.is("TSEnumMember") && (parent.node("initializer") == Some(node) || parent.node("id") == Some(node)))
 }
@@ -68,7 +117,8 @@ fn is_named_declaration(node: Node, parent: Node) -> bool {
 fn is_typeof_operand(node: Node, parent: Node) -> bool {
     parent.is("BinaryExpression")
         && is_equality(parent)
-        && other_side(node, parent).is_some_and(|other| other.is("UnaryExpression") && other.text("operator").as_deref() == Some("typeof"))
+        && other_side(node, parent)
+            .is_some_and(|other| other.is("UnaryExpression") && other.text("operator").as_deref() == Some("typeof"))
 }
 
 fn is_style_or_decorator(ancestor: Node) -> bool {
@@ -91,7 +141,9 @@ fn is_exempt(node: Node) -> bool {
         || is_called_with_first(node, parent, &TRANSLATION_CALLS)
         || is_module_specifier(node, parent)
         || is_called_with_first(node, parent, &EVENT_CALLS)
-        || (parent.is("BinaryExpression") && parent.text("operator").as_deref() == Some("in") && parent.node("left") == Some(node))
+        || (parent.is("BinaryExpression")
+            && parent.text("operator").as_deref() == Some("in")
+            && parent.node("left") == Some(node))
         || is_named_declaration(node, parent)
 }
 
@@ -101,7 +153,9 @@ fn counted_text(node: Node) -> Option<Vec<u16>> {
         let plain = !node.has("bigint") && !node.has("regex");
         return plain.then(|| node.view.utf16(node.get("value"))).flatten();
     }
-    let parent_tagged = node.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression"));
+    let parent_tagged = node
+        .parent()
+        .is_some_and(|parent| parent.is("TaggedTemplateExpression"));
     let quasis = node.nodes("quasis");
     if !node.is("TemplateLiteral") || quasis.len() != 1 || parent_tagged {
         return None;
@@ -114,7 +168,10 @@ fn counted_text(node: Node) -> Option<Vec<u16>> {
 
 fn is_countable(node: Node, text: &[u16]) -> bool {
     let decoded = String::from_utf16_lossy(text);
-    text.len() >= MINIMUM_LENGTH && decoded.chars().any(|character| character.is_ascii_alphanumeric()) && !is_idiomatic_text(&decoded) && !is_exempt(node)
+    text.len() >= MINIMUM_LENGTH
+        && decoded.chars().any(|character| character.is_ascii_alphanumeric())
+        && !is_idiomatic_text(&decoded)
+        && !is_exempt(node)
 }
 
 /// `\s` of a JavaScript pattern: every white space character is one UTF-16 unit.
@@ -152,12 +209,13 @@ fn shown(text: &[u16]) -> String {
             flat.push(0x20);
         }
     }
-    let end: Option<usize> = char::decode_utf16(flat.iter().copied()).scan(0, |start, point| {
-        let at = *start;
-        *start += point.map_or(1, char::len_utf16);
-        Some(at)
-    })
-    .nth(SHOWN_LENGTH);
+    let end: Option<usize> = char::decode_utf16(flat.iter().copied())
+        .scan(0, |start, point| {
+            let at = *start;
+            *start += point.map_or(1, char::len_utf16);
+            Some(at)
+        })
+        .nth(SHOWN_LENGTH);
     if let Some(end) = end {
         flat.truncate(end);
         flat.extend("...".encode_utf16());
@@ -169,14 +227,22 @@ pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut uses: HashMap<Vec<u16>, usize> = HashMap::new();
     let mut found = Vec::new();
-    let mut nodes: Vec<Node> = view.nodes().filter(|node| node.is("Literal") || node.is("TemplateLiteral")).collect();
+    let mut nodes: Vec<Node> = view
+        .nodes()
+        .filter(|node| node.is("Literal") || node.is("TemplateLiteral"))
+        .collect();
     nodes.sort_by_key(|node| node.start());
     for node in nodes {
-        let Some(text) = counted_text(node).filter(|text| is_countable(node, text)) else { continue };
+        let Some(text) = counted_text(node).filter(|text| is_countable(node, text)) else {
+            continue;
+        };
         let count = uses.entry(text.clone()).or_insert(0);
         *count += 1;
         if *count > MAXIMUM_USES {
-            let message = format!("The string {} is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.", shown(&text));
+            let message = format!(
+                "The string {} is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+                shown(&text)
+            );
             found.push((node.start(), node.end(), message));
         }
     }

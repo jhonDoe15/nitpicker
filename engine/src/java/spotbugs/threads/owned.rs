@@ -16,19 +16,27 @@ use tree_sitter::Node;
 fn receiver_of(node: Node<'_>) -> Option<Node<'_>> {
     parent(node).filter(|holder| {
         matches!(holder.kind(), "field_access" | "method_invocation")
-            && holder.child_by_field_name("object").is_some_and(|object| object.id() == node.id())
+            && holder
+                .child_by_field_name("object")
+                .is_some_and(|object| object.id() == node.id())
     })
 }
 
 /// Whether a call runs a method the class itself declares.
 fn declared_here(context: &Context, own: &str, call: Node) -> bool {
-    context.resolver.resolve_call(call).is_some_and(|call| call.declaring == own)
+    context
+        .resolver
+        .resolve_call(call)
+        .is_some_and(|call| call.declaring == own)
 }
 
 /// Whether an unqualified, `this` or `super` call is sure not to hand the object on: the class's own method, or a
 /// static one, which gets no object it is not passed.
 fn keeps_itself(context: &Context, own: &str, call: Node) -> bool {
-    context.resolver.resolve_call(call).is_some_and(|call| call.declaring == own || call.method.flags & flag::STATIC != 0)
+    context
+        .resolver
+        .resolve_call(call)
+        .is_some_and(|call| call.declaring == own || call.method.flags & flag::STATIC != 0)
 }
 
 /// Whether the class can hand an instance of itself to other code.
@@ -39,9 +47,14 @@ fn lets_out(context: &Context, own: &str, body: Node) -> bool {
     let mut out = false;
     walk(body, |node| {
         out |= match node.kind() {
-            "this" => receiver_of(node).is_none() && parent(node).is_none_or(|holder| holder.kind() != "explicit_constructor_invocation"),
+            "this" => {
+                receiver_of(node).is_none()
+                    && parent(node).is_none_or(|holder| holder.kind() != "explicit_constructor_invocation")
+            }
             "method_invocation" => {
-                let on_itself = node.child_by_field_name("object").is_none_or(|object| matches!(object.kind(), "this" | "super"));
+                let on_itself = node
+                    .child_by_field_name("object")
+                    .is_none_or(|object| matches!(object.kind(), "this" | "super"));
                 on_itself && !keeps_itself(context, own, node)
             }
             "class_declaration" => !has_modifier(node, "static"),
@@ -53,29 +66,40 @@ fn lets_out(context: &Context, own: &str, body: Node) -> bool {
 
 /// The name of a local declared as `new` of the class itself.
 fn made_here<'a>(context: &Context<'a>, own: &str, declarator: Node<'a>) -> Option<&'a str> {
-    let value = declarator.child_by_field_name("value").filter(|value| value.kind() == "object_creation_expression")?;
+    let value = declarator
+        .child_by_field_name("value")
+        .filter(|value| value.kind() == "object_creation_expression")?;
     let made = context.resolver.type_node(value.child_by_field_name("type")?)?;
     let name = declarator.child_by_field_name("name")?;
-    matches!(made.erased(), crate::java::types::model::Type::Class(class, _) if class == own).then(|| context.file.text_of(name))
+    matches!(made.erased(), crate::java::types::model::Type::Class(class, _) if class == own)
+        .then(|| context.file.text_of(name))
 }
 
 /// Whether the field accessed is a `static` one, which every instance shares.
 fn shared_by_all(context: &Context, own: &str, access: Node) -> bool {
     let field = access.child_by_field_name("field").map(|field| context.text(field));
-    field.and_then(|field| context.resolver.index.field(own, field)).is_some_and(|(_, field)| field.flags & flag::STATIC != 0)
+    field
+        .and_then(|field| context.resolver.index.field(own, field))
+        .is_some_and(|(_, field)| field.flags & flag::STATIC != 0)
 }
 
 /// The reads of instance fields through the local `name` in its scope, or nothing when the object is used for
 /// anything else there.
 fn kept<'a>(context: &Context<'a>, own: &str, declarator: Node<'a>, name: &str) -> Vec<usize> {
     let mut reads = Vec::new();
-    let Some(scope) = parent(declarator).and_then(parent) else { return reads };
+    let Some(scope) = parent(declarator).and_then(parent) else {
+        return reads;
+    };
     let mut escapes = false;
     walk(scope, |node| {
         if node.kind() != "identifier" || node.start_byte() < declarator.start_byte() || context.text(node) != name {
             return;
         }
-        let part_of = |holder: Node, field: &str| holder.child_by_field_name(field).is_some_and(|child| child.id() == node.id());
+        let part_of = |holder: Node, field: &str| {
+            holder
+                .child_by_field_name(field)
+                .is_some_and(|child| child.id() == node.id())
+        };
         if parent(node).is_some_and(|holder| {
             (holder.id() == declarator.id() && part_of(holder, "name"))
                 || (holder.kind() == "field_access" && part_of(holder, "field"))

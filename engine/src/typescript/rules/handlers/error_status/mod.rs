@@ -16,7 +16,9 @@ fn defaults_to_success(answer: &Answer, around: impl Fn() -> bool) -> bool {
 }
 
 fn answers_by_protocol(text: &str) -> bool {
-    text.as_bytes().windows(7).any(|window| window.eq_ignore_ascii_case(b"graphql"))
+    text.as_bytes()
+        .windows(7)
+        .any(|window| window.eq_ignore_ascii_case(b"graphql"))
 }
 
 pub fn check(context: &mut Context) {
@@ -27,7 +29,9 @@ pub fn check(context: &mut Context) {
     let program = view.program();
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(answer) = answer_of(scopes, program, node).filter(|answer| is_error_body(answer.body)) else { continue };
+        let Some(answer) = answer_of(scopes, program, node).filter(|answer| is_error_body(answer.body)) else {
+            continue;
+        };
         let Some(clause) = catch_around(node) else { continue };
         let name = answer.root.name().map(|name| name.into_owned()).unwrap_or_default();
         if defaults_to_success(&answer, || status_set_around(clause, &name)) {

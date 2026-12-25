@@ -17,7 +17,11 @@ static DISPOSABLE_LIB: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^lib\.esnext(\.full|\.disposable)?\.d\.ts$").expect("pattern"));
 fn lib_matches(options: &Value, pattern: &Regex) -> Option<bool> {
     let libs = options["lib"].as_array()?;
-    Some(libs.iter().filter_map(Value::as_str).any(|lib| pattern.is_match(lib.rsplit('/').next().unwrap_or(lib))))
+    Some(
+        libs.iter()
+            .filter_map(Value::as_str)
+            .any(|lib| pattern.is_match(lib.rsplit('/').next().unwrap_or(lib))),
+    )
 }
 
 /// A file whose `using` the compiler would check. Declaration files are left out: `using` is an error in them, and
@@ -26,14 +30,20 @@ pub(super) fn holds_source(file: &str) -> bool {
     if file.starts_with("bundled:") || [".d.ts", ".d.mts", ".d.cts"].iter().any(|end| file.ends_with(end)) {
         return false;
     }
-    let extension = Path::new(file).extension().and_then(|extension| extension.to_str()).unwrap_or_default();
+    let extension = Path::new(file)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default();
     matches!(extension, "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs")
 }
 
 /// The text as the compiler reads it: UTF-16 by its byte order mark, else UTF-8.
 pub(super) fn decoded(bytes: &[u8]) -> String {
     let units = |order: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|pair| order([pair[0], pair[1]])).collect();
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|pair| order([pair[0], pair[1]]))
+            .collect();
         String::from_utf16_lossy(&units)
     };
     match bytes {
@@ -77,7 +87,11 @@ pub(super) fn needed(options: &Value, files: &[String]) -> bool {
         return true;
     }
     let disposables = lib_matches(options, &DISPOSABLE_LIB).unwrap_or(target == Some(ES_NEXT));
-    !disposables && files.iter().filter(|file| holds_source(file)).any(|file| declares_using(file))
+    !disposables
+        && files
+            .iter()
+            .filter(|file| holds_source(file))
+            .any(|file| declares_using(file))
 }
 
 #[cfg(test)]

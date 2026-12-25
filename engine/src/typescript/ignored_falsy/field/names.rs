@@ -3,8 +3,23 @@ use crate::typescript::support::words::words;
 const FLAG_FIRST: [&str; 4] = ["is", "has", "can", "should"];
 const WHEN: [&str; 2] = ["last", "date"];
 const FLAGS: [&str; 17] = [
-    "completed", "published", "active", "enabled", "disabled", "archived", "visible", "featured", "pinned",
-    "available", "reached", "anonymous", "blocked", "public", "done", "hidden", "verified",
+    "completed",
+    "published",
+    "active",
+    "enabled",
+    "disabled",
+    "archived",
+    "visible",
+    "featured",
+    "pinned",
+    "available",
+    "reached",
+    "anonymous",
+    "blocked",
+    "public",
+    "done",
+    "hidden",
+    "verified",
 ];
 const AMOUNTS: [&str; 5] = ["price", "discount", "stock", "quantity", "position"];
 const REQUIRED_AMOUNTS: [&str; 2] = ["discount", "stock"];
@@ -23,7 +38,9 @@ fn any(words: &[String], known: &[&str]) -> bool {
 
 pub fn is_flag(name: &str) -> bool {
     let words = words(name);
-    let first = words.first().is_some_and(|first| words.len() > 1 && FLAG_FIRST.contains(&first.as_str()));
+    let first = words
+        .first()
+        .is_some_and(|first| words.len() > 1 && FLAG_FIRST.contains(&first.as_str()));
     let when = words.first().is_some_and(|first| WHEN.contains(&first.as_str()));
     first || !when && words.last().is_some_and(|last| FLAGS.contains(&last.as_str()))
 }

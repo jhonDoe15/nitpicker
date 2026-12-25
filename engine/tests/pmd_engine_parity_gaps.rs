@@ -26,8 +26,13 @@ fn write(dir: &Path, files: &[(&str, &str)]) {
 
 fn coded_rules(names: &[&str]) -> serde_json::Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rules/coded.json");
-    let all: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).expect("rules")).expect("json");
-    serde_json::Value::Array(all.into_iter().filter(|rule| names.contains(&rule["name"].as_str().unwrap_or_default())).collect())
+    let all: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("rules")).expect("json");
+    serde_json::Value::Array(
+        all.into_iter()
+            .filter(|rule| names.contains(&rule["name"].as_str().unwrap_or_default()))
+            .collect(),
+    )
 }
 
 /// Runs the engine on `sources` with a rule list; the report, or the exit status when the run fails.
@@ -57,7 +62,12 @@ fn rows(report: &serde_json::Value, sources: &Path) -> Vec<Row> {
         .map(|f| {
             let file = f["file"].as_str().expect("file");
             let message = f["message"].as_str().unwrap_or_default().to_string();
-            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), f["rule"].as_str().expect("rule").to_string(), f["line"].as_u64().expect("line"), message)
+            (
+                file.strip_prefix(&prefix).unwrap_or(file).to_string(),
+                f["rule"].as_str().expect("rule").to_string(),
+                f["line"].as_u64().expect("line"),
+                message,
+            )
         })
         .collect();
     rows.sort();
@@ -82,7 +92,15 @@ fn row(file: &str, rule: &str, line: u64, message: &str) -> Row {
 fn field_with_unresolved_type_before_a_dot_is_a_variable() {
     let source = "package p;\n\npublic class Foo {\n    private Person p;\n\n    public void set(String name) {\n        p = new Person();\n        p.name = name;\n    }\n}\n";
     let found = coded(&[("p/Foo.java", source)], &["SingularField"]);
-    assert_eq!(found, vec![row("p/Foo.java", "SingularField", 4, "Perhaps 'p' could be replaced by a local variable.")]);
+    assert_eq!(
+        found,
+        vec![row(
+            "p/Foo.java",
+            "SingularField",
+            4,
+            "Perhaps 'p' could be replaced by a local variable."
+        )]
+    );
 }
 
 #[test]
@@ -100,15 +118,22 @@ fn record_component_with_unresolved_type_before_a_dot_is_a_variable() {
 fn lowercase_class_after_a_package_is_a_type() {
     let source = "package threads;\n\npublic class FQNTest {\n    public static void main(String[] args) {\n        int i = threads.length.foo;\n    }\n}\n\nclass length {\n    static int foo;\n}\n";
     let found = coded(&[("threads/FQNTest.java", source)], &["UnnecessaryFullyQualifiedName"]);
-    let message = "Unnecessary qualifier 'threads': 'length' is already in scope because it is declared in the same package";
-    assert_eq!(found, vec![row("threads/FQNTest.java", "UnnecessaryFullyQualifiedName", 5, message)]);
+    let message =
+        "Unnecessary qualifier 'threads': 'length' is already in scope because it is declared in the same package";
+    assert_eq!(
+        found,
+        vec![row("threads/FQNTest.java", "UnnecessaryFullyQualifiedName", 5, message)]
+    );
 }
 
 fn nodes(files: &[(&str, &str)], xpath: &str) -> Vec<Row> {
     let dir = temp_dir();
     write(&dir.join("src"), files);
     let rules = serde_json::json!([{ "name": "Nodes", "xpath": xpath, "message": "{0}" }]);
-    let found = rows(&run(&dir, &dir.join("src"), &rules).expect("engine run"), &dir.join("src"));
+    let found = rows(
+        &run(&dir, &dir.join("src"), &rules).expect("engine run"),
+        &dir.join("src"),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     found
 }
@@ -117,13 +142,19 @@ fn nodes(files: &[(&str, &str)], xpath: &str) -> Vec<Row> {
 fn untyped_field_wins_over_a_class_of_the_same_name() {
     let source = "package p;\nclass B {\n    Unk Math;\n    Unk java;\n    int m() { return Math.max; }\n    Object n() { return java.lang.String.CASE_INSENSITIVE_ORDER; }\n}\n";
     let found = nodes(&[("p/B.java", source)], "//VariableAccess | //TypeExpression");
-    assert_eq!(found, vec![row("p/B.java", "Nodes", 5, "Math"), row("p/B.java", "Nodes", 6, "java")]);
+    assert_eq!(
+        found,
+        vec![row("p/B.java", "Nodes", 5, "Math"), row("p/B.java", "Nodes", 6, "java")]
+    );
 }
 
 #[test]
 fn fields_after_a_lowercase_class_after_a_package() {
     let source = "package threads;\nclass T {\n    int c = threads.length.y.z;\n}\nclass length {\n    static Q y;\n}\nclass Q { int z; }\n";
-    let found = nodes(&[("threads/T.java", source)], "//FieldAccess/TypeExpression/ClassType | //AmbiguousName");
+    let found = nodes(
+        &[("threads/T.java", source)],
+        "//FieldAccess/TypeExpression/ClassType | //AmbiguousName",
+    );
     assert_eq!(found, vec![row("threads/T.java", "Nodes", 3, "length")]);
 }
 
@@ -147,7 +178,15 @@ class Local {
 }
 "#;
     let found = coded(&[("p/Local.java", source)], &["CloseResource"]);
-    assert_eq!(found, vec![row("p/Local.java", "CloseResource", 13, "Ensure that resources like this CustomReader object are closed after use")]);
+    assert_eq!(
+        found,
+        vec![row(
+            "p/Local.java",
+            "CloseResource",
+            13,
+            "Ensure that resources like this CustomReader object are closed after use"
+        )]
+    );
 }
 
 fn naming(pattern: &str) -> serde_json::Value {
@@ -163,23 +202,40 @@ fn named(pattern: &str) -> Vec<(u64, String)> {
     write(&dir.join("src"), &[("N.java", NAMES)]);
     let report = run(&dir, &dir.join("src"), &naming(pattern)).expect("engine run");
     let _ = std::fs::remove_dir_all(&dir);
-    rows(&report, &dir.join("src")).into_iter().map(|(_, _, line, message)| (line, message)).collect()
+    rows(&report, &dir.join("src"))
+        .into_iter()
+        .map(|(_, _, line, message)| (line, message))
+        .collect()
 }
 
 fn reported(pattern: &str, lines: &[(u64, &str)]) -> Vec<(u64, String)> {
-    lines.iter().map(|(line, name)| (*line, format!("The local variable name '{name}' doesn't match '{pattern}'"))).collect()
+    lines
+        .iter()
+        .map(|(line, name)| {
+            (
+                *line,
+                format!("The local variable name '{name}' doesn't match '{pattern}'"),
+            )
+        })
+        .collect()
 }
 
 #[test]
 fn case_insensitive_pattern_folds_ascii_only() {
     let pattern = "(?i)[a-z]+";
-    assert_eq!(named(pattern), reported(pattern, &[(3, "\u{e9}"), (6, "\u{212a}"), (7, "a_b"), (8, "x9")]));
+    assert_eq!(
+        named(pattern),
+        reported(pattern, &[(3, "\u{e9}"), (6, "\u{212a}"), (7, "a_b"), (8, "x9")])
+    );
 }
 
 #[test]
 fn java_only_classes_are_translated() {
     let pattern = "[\\p{Punct}\\p{Lower}]+";
-    assert_eq!(named(pattern), reported(pattern, &[(3, "\u{e9}"), (5, "ABC"), (6, "\u{212a}"), (8, "x9")]));
+    assert_eq!(
+        named(pattern),
+        reported(pattern, &[(3, "\u{e9}"), (5, "ABC"), (6, "\u{212a}"), (8, "x9")])
+    );
     let pattern = "\\p{IsAlphabetic}+";
     assert_eq!(named(pattern), reported(pattern, &[(7, "a_b"), (8, "x9")]));
 }
@@ -197,10 +253,21 @@ fn pattern_the_engine_cannot_match_as_java_leaves_the_run_to_pmd() {
 fn escaped_line_break_in_line_comment_hands_the_file_back() {
     let dir = temp_dir();
     let escape = format!("{}u000a", '\\');
-    write(&dir.join("src"), &[("A.java", &format!("class A {{ void f(){{ // c {escape} g(); }} }}\n")), ("B.java", "class B { void f() { g(); } }\n")]);
+    write(
+        &dir.join("src"),
+        &[
+            ("A.java", &format!("class A {{ void f(){{ // c {escape} g(); }} }}\n")),
+            ("B.java", "class B { void f() { g(); } }\n"),
+        ],
+    );
     let rules = serde_json::json!([{ "name": "Calls", "xpath": "//MethodCall", "message": "call" }]);
     let report = run(&dir, &dir.join("src"), &rules).expect("engine run");
-    let handed: Vec<&str> = report["handBacks"].as_array().expect("hand backs").iter().filter_map(|back| back["file"].as_str()).collect();
+    let handed: Vec<&str> = report["handBacks"]
+        .as_array()
+        .expect("hand backs")
+        .iter()
+        .filter_map(|back| back["file"].as_str())
+        .collect();
     assert_eq!(handed, vec![dir.join("src/A.java").display().to_string()]);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -210,12 +277,27 @@ fn escaped_line_break_in_line_comment_hands_the_file_back() {
 fn linked_source_folder_is_walked() {
     let dir = temp_dir();
     let sources = dir.join("src/main/java");
-    write(&sources, &[("demo/Left.java", "package demo;\nclass Left { void f() { g(); } }\n")]);
-    write(&dir, &[("shared/more/Right.java", "package demo.more;\nclass Right { void f() { g(); } }\n")]);
+    write(
+        &sources,
+        &[("demo/Left.java", "package demo;\nclass Left { void f() { g(); } }\n")],
+    );
+    write(
+        &dir,
+        &[(
+            "shared/more/Right.java",
+            "package demo.more;\nclass Right { void f() { g(); } }\n",
+        )],
+    );
     std::os::unix::fs::symlink("../../../../shared/more", sources.join("demo/more")).expect("link");
     let rules = serde_json::json!([{ "name": "Calls", "xpath": "//MethodCall", "message": "call" }]);
     let found = rows(&run(&dir, &sources, &rules).expect("engine run"), &sources);
-    assert_eq!(found, vec![row("demo/Left.java", "Calls", 2, "call"), row("demo/more/Right.java", "Calls", 2, "call")]);
+    assert_eq!(
+        found,
+        vec![
+            row("demo/Left.java", "Calls", 2, "call"),
+            row("demo/more/Right.java", "Calls", 2, "call")
+        ]
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -226,10 +308,15 @@ fn annotation_values_do_not_count_toward_duplicate_literals() {
     @Names(value = {"owner", "periodDays", "periodDays"}) String b;
     String[] keys = {"owner", "owner", "owner", "owner"};
 }"#;
-    assert_eq!(coded(&[("Bindings.java", source)], &["AvoidDuplicateLiterals"]), vec![
-        row("Bindings.java", "AvoidDuplicateLiterals", 4,
-         "The String literal \"owner\" appears 4 times in this file; the first occurrence is on line 4"),
-    ]);
+    assert_eq!(
+        coded(&[("Bindings.java", source)], &["AvoidDuplicateLiterals"]),
+        vec![row(
+            "Bindings.java",
+            "AvoidDuplicateLiterals",
+            4,
+            "The String literal \"owner\" appears 4 times in this file; the first occurrence is on line 4"
+        ),]
+    );
 }
 
 #[test]
@@ -242,10 +329,15 @@ fn enum_arguments_do_not_count_toward_duplicate_literals() {
     String key = "box";
     String[] keys() { return new String[]{"box", "box"}; }
 }"#;
-    assert_eq!(coded(&[("Kind.java", source)], &["AvoidDuplicateLiterals"]), vec![
-        row("Kind.java", "AvoidDuplicateLiterals", 3,
-            "The String literal \"box\" appears 4 times in this file; the first occurrence is on line 3"),
-    ]);
+    assert_eq!(
+        coded(&[("Kind.java", source)], &["AvoidDuplicateLiterals"]),
+        vec![row(
+            "Kind.java",
+            "AvoidDuplicateLiterals",
+            3,
+            "The String literal \"box\" appears 4 times in this file; the first occurrence is on line 3"
+        ),]
+    );
 }
 
 #[test]
@@ -266,8 +358,13 @@ fn only_message_fragments_are_excluded_from_duplicate_literals() {
 }"#;
     let logger = "package org.slf4j; public interface Logger { void info(String s, Object... args); void warn(String s, Object... args); }";
     let files = [("Export.java", source), ("org/slf4j/Logger.java", logger)];
-    assert_eq!(coded(&files, &["AvoidDuplicateLiterals"]), vec![
-        row("Export.java", "AvoidDuplicateLiterals", 3,
-            "The String literal \"data\" appears 4 times in this file; the first occurrence is on line 3"),
-    ]);
+    assert_eq!(
+        coded(&files, &["AvoidDuplicateLiterals"]),
+        vec![row(
+            "Export.java",
+            "AvoidDuplicateLiterals",
+            3,
+            "The String literal \"data\" appears 4 times in this file; the first occurrence is on line 3"
+        ),]
+    );
 }

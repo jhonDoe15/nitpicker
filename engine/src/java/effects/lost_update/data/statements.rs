@@ -89,7 +89,10 @@ pub fn numbered(text: &str) -> String {
 }
 
 pub fn parameters(text: &str) -> Vec<String> {
-    MYBATIS.captures_iter(text).map(|found| format!(":{}", &found[1])).collect()
+    MYBATIS
+        .captures_iter(text)
+        .map(|found| format!(":{}", &found[1]))
+        .collect()
 }
 
 fn written(text: &str) -> Written {
@@ -97,7 +100,11 @@ fn written(text: &str) -> Written {
     if PARAMETER.is_match(text) {
         return Written::Parameter(text.to_string());
     }
-    if LITERAL.is_match(&text.to_ascii_lowercase()) { Written::Literal(text.to_string()) } else { Written::Other }
+    if LITERAL.is_match(&text.to_ascii_lowercase()) {
+        Written::Literal(text.to_string())
+    } else {
+        Written::Other
+    }
 }
 
 fn condition(text: &str) -> Condition {
@@ -105,8 +112,15 @@ fn condition(text: &str) -> Condition {
     while let Some(inner) = bare.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) {
         bare = inner.trim();
     }
-    let other = || Condition { column: None, test: Test::Other, value: Written::Other, text: bare.to_string() };
-    let Some(found) = COMPARED.captures(bare) else { return other() };
+    let other = || Condition {
+        column: None,
+        test: Test::Other,
+        value: Written::Other,
+        text: bare.to_string(),
+    };
+    let Some(found) = COMPARED.captures(bare) else {
+        return other();
+    };
     let test = if &found[2] == "=" { Test::Equal } else { Test::Limit };
     let is_column = |text: &str| COLUMN.is_match(text) && written(text) == Written::Other;
     let (left, right) = (&found[1], &found[3]);
@@ -115,7 +129,12 @@ fn condition(text: &str) -> Condition {
         (false, true) => (right, left),
         _ => return other(),
     };
-    Condition { column: Some(plain(column)), test, value: written(value), text: bare.to_string() }
+    Condition {
+        column: Some(plain(column)),
+        test,
+        value: written(value),
+        text: bare.to_string(),
+    }
 }
 
 fn conditions(text: Option<&str>, statement: &mut Statement) {
@@ -132,11 +151,24 @@ impl Statement {
     pub fn update(text: &str) -> Option<Statement> {
         let text = numbered(text);
         let found = UPDATE.captures(&text)?;
-        let mut statement = Statement { table: found[1].to_string(), unclear: dynamic(&text), ..Statement::default() };
+        let mut statement = Statement {
+            table: found[1].to_string(),
+            unclear: dynamic(&text),
+            ..Statement::default()
+        };
         for part in split(&found[3], ",") {
             let set = SET.captures(part.trim())?;
-            let name = set[1].rsplit('.').next().unwrap_or_default().trim_matches(['"', '`']).to_string();
-            statement.sets.push(Set { column: plain(&set[1]), name, value: written(&set[2]) });
+            let name = set[1]
+                .rsplit('.')
+                .next()
+                .unwrap_or_default()
+                .trim_matches(['"', '`'])
+                .to_string();
+            statement.sets.push(Set {
+                column: plain(&set[1]),
+                name,
+                value: written(&set[2]),
+            });
         }
         conditions(found.get(4).map(|text| text.as_str()), &mut statement);
         Some(statement)
@@ -146,7 +178,11 @@ impl Statement {
         let text = numbered(text);
         let text = TAIL.replace(&text, "");
         let found = SELECT.captures(&text)?;
-        let mut statement = Statement { table: found[2].to_string(), unclear: dynamic(&text), ..Statement::default() };
+        let mut statement = Statement {
+            table: found[2].to_string(),
+            unclear: dynamic(&text),
+            ..Statement::default()
+        };
         let column = found[1].trim();
         let own = column != found.get(3).map_or("", |alias| alias.as_str());
         statement.column = (own && COLUMN.is_match(column)).then(|| plain(column));
@@ -157,10 +193,21 @@ impl Statement {
 
 impl Statement {
     pub fn limit(&self, column: &str) -> Option<bool> {
-        let of =
-            |name: &str| self.conditions.iter().filter(|one| one.names(name)).map(|one| one.test).collect::<Vec<_>>();
-        let compared = self.conditions.iter().any(|one| one.column.as_deref().is_none_or(versions_a_row));
-        let claimed = self.sets.iter().any(|set| set.column != column && !of(&set.column).is_empty());
+        let of = |name: &str| {
+            self.conditions
+                .iter()
+                .filter(|one| one.names(name))
+                .map(|one| one.test)
+                .collect::<Vec<_>>()
+        };
+        let compared = self
+            .conditions
+            .iter()
+            .any(|one| one.column.as_deref().is_none_or(versions_a_row));
+        let claimed = self
+            .sets
+            .iter()
+            .any(|set| set.column != column && !of(&set.column).is_empty());
         let tests = of(column);
         let only_limits = tests.iter().all(|test| *test == Test::Limit);
         (!compared && !claimed && only_limits).then_some(!tests.is_empty())
@@ -186,10 +233,17 @@ mod tests {
         let text = "update Account a set a.credits = :credits, a.name = 'x' where a.id = :id and a.credits >= :amount";
         let found = Statement::update(text).expect("update");
         assert_eq!((found.table.as_str(), found.unclear), ("Account", false));
-        assert_eq!((found.sets[0].column.as_str(), found.sets[0].name.as_str()), ("credits", "credits"));
+        assert_eq!(
+            (found.sets[0].column.as_str(), found.sets[0].name.as_str()),
+            ("credits", "credits")
+        );
         assert_eq!(found.sets[0].value, Written::Parameter(":credits".into()));
         assert_eq!(found.sets[1].value, Written::Literal("'x'".into()));
-        let tests: Vec<_> = found.conditions.iter().map(|one| (one.column.as_deref(), one.test)).collect();
+        let tests: Vec<_> = found
+            .conditions
+            .iter()
+            .map(|one| (one.column.as_deref(), one.test))
+            .collect();
         assert_eq!(tests, [(Some("id"), Test::Equal), (Some("credits"), Test::Limit)]);
     }
 
@@ -207,18 +261,39 @@ mod tests {
     #[test]
     fn a_select_of_one_number() {
         let found = Statement::select("select a.credits from Account a where a.id = :id").expect("select");
-        assert_eq!((found.table.as_str(), found.column.as_deref()), ("Account", Some("credits")));
+        assert_eq!(
+            (found.table.as_str(), found.column.as_deref()),
+            ("Account", Some("credits"))
+        );
         assert_eq!(found.conditions[0].column.as_deref(), Some("id"));
         let locked = Statement::select("select credits from account where id = ? for update").expect("select");
         assert_eq!(locked.conditions.len(), 1);
-        assert_eq!(Statement::select("select a from Account a where a.id = :id").expect("select").column, None);
-        assert_eq!(Statement::select("select sum(credits) from account").expect("select").column, None);
+        assert_eq!(
+            Statement::select("select a from Account a where a.id = :id")
+                .expect("select")
+                .column,
+            None
+        );
+        assert_eq!(
+            Statement::select("select sum(credits) from account")
+                .expect("select")
+                .column,
+            None
+        );
     }
 
     #[test]
     fn statements_that_do_not_show_their_row() {
-        assert!(Statement::update("update a set x = ? where id = ? or y = 1").expect("update").unclear);
-        assert!(Statement::update("update a set x = ? where ${row}").expect("update").unclear);
+        assert!(
+            Statement::update("update a set x = ? where id = ? or y = 1")
+                .expect("update")
+                .unclear
+        );
+        assert!(
+            Statement::update("update a set x = ? where ${row}")
+                .expect("update")
+                .unclear
+        );
         assert!(locks_rows("select * from a where id = ? FOR UPDATE") && !locks_rows("select for_update from a"));
         assert!(locks_otherwise("select pg_advisory_xact_lock(?)"));
     }

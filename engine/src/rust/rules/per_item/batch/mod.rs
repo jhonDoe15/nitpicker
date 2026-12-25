@@ -54,7 +54,9 @@ pub fn text_differs_in(view: &View, scope: u32, call: u32, library: Library) -> 
 }
 
 pub fn inputs(view: &View, call: u32, library: Library) -> Vec<u32> {
-    let mut nodes = receiver(view, call).map(|on| behind_locals(view, on)).unwrap_or_default();
+    let mut nodes = receiver(view, call)
+        .map(|on| behind_locals(view, on))
+        .unwrap_or_default();
     if library == Library::Postgres {
         nodes = arguments(view, call).split_off(1);
     }
@@ -68,11 +70,13 @@ pub fn within(view: &View, outer: u32, inner: u32) -> bool {
 }
 
 pub fn varies(view: &View, around: u32, node: u32) -> bool {
-    view.below(node).filter(|inner| view.kind(*inner) == "identifier").any(|name| {
-        declaration(view, name, view.text(name)).is_some_and(|held| within(view, around, held))
-    })
+    view.below(node)
+        .filter(|inner| view.kind(*inner) == "identifier")
+        .any(|name| declaration(view, name, view.text(name)).is_some_and(|held| within(view, around, held)))
 }
 
 pub fn depends_on_item(view: &View, around: u32, call: u32, library: Library) -> bool {
-    inputs(view, call, library).into_iter().any(|name| varies(view, around, name))
+    inputs(view, call, library)
+        .into_iter()
+        .any(|name| varies(view, around, name))
 }

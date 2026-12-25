@@ -25,16 +25,26 @@ fn is_zod(scope: &QueryScope, root: Node) -> bool {
 
 fn own_field<'s>(object: Option<Node<'s>>, name: &str) -> Option<Node<'s>> {
     let target = object.map(unwrapped).filter(|target| target.is("ObjectExpression"))?;
-    let found = target.nodes("properties").into_iter().rfind(|property| static_key(*property).as_deref() == Some(name))?;
+    let found = target
+        .nodes("properties")
+        .into_iter()
+        .rfind(|property| static_key(*property).as_deref() == Some(name))?;
     found.node("value")
 }
 
 /// `keepsSize`: a `transform` whose callback gives as many items as it got, or fewer.
 fn keeps_size(step: &Step) -> bool {
-    let callback = step.call.nodes("arguments").first().copied().filter(|callback| named(step, &["transform"]) && is_function_node(*callback));
+    let callback = step
+        .call
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|callback| named(step, &["transform"]) && is_function_node(*callback));
     let Some(callback) = callback else { return false };
     let given = callback.nodes("params").first().and_then(|given| given.name());
-    let Some(mut value) = returned_expression(callback).map(unwrapped) else { return false };
+    let Some(mut value) = returned_expression(callback).map(unwrapped) else {
+        return false;
+    };
     for _ in 1..MAX_PARTS {
         let flattened = value.is("CallExpression") && call_name(value).as_deref() == Some("flatMap");
         match same_size_source(value).filter(|_| !flattened) {
@@ -50,11 +60,20 @@ fn schema_steps<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>) -> Vec<Ste
     let mut steps: Vec<Step> = Vec::new();
     let mut part = schema;
     for _ in 0..MAX_PARTS {
-        let Some(target) = resolve_constant(scope.module.scopes, Some(part)) else { break };
+        let Some(target) = resolve_constant(scope.module.scopes, Some(part)) else {
+            break;
+        };
         let shape = chain_steps(target);
         steps.splice(0..0, shape.steps);
         if is_zod(scope, shape.root) {
-            return if steps.iter().any(|step| named(step, &NEW_VALUE_STEPS) && !keeps_size(step)) { Vec::new() } else { steps };
+            return if steps
+                .iter()
+                .any(|step| named(step, &NEW_VALUE_STEPS) && !keeps_size(step))
+            {
+                Vec::new()
+            } else {
+                steps
+            };
         }
         if !shape.root.is("Identifier") {
             break;
@@ -65,8 +84,16 @@ fn schema_steps<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>) -> Vec<Ste
 }
 
 fn field_schema<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>, name: &str) -> Option<Node<'s>> {
-    let steps = schema_steps(scope, schema).into_iter().rev().filter(|step| named(step, &OBJECT_STEPS));
-    let mut fields = steps.map(|step| own_field(resolve_constant(scope.module.scopes, step.call.nodes("arguments").first().copied()), name));
+    let steps = schema_steps(scope, schema)
+        .into_iter()
+        .rev()
+        .filter(|step| named(step, &OBJECT_STEPS));
+    let mut fields = steps.map(|step| {
+        own_field(
+            resolve_constant(scope.module.scopes, step.call.nodes("arguments").first().copied()),
+            name,
+        )
+    });
     fields.find_map(|field| field)
 }
 
@@ -78,7 +105,9 @@ fn is_limited_schema<'s>(scope: &QueryScope<'_, '_, 's>, schema: Node<'s>) -> bo
 
 /// `parsesLimitedList`: whether `call` parses a value with a zod schema that limits the size of the array under `path`.
 pub fn parses_limited_list<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, path: &[String]) -> bool {
-    let Some(step) = chain_steps(call).steps.pop() else { return false };
+    let Some(step) = chain_steps(call).steps.pop() else {
+        return false;
+    };
     let safe = named(&step, &SAFE_PARSERS);
     if !safe && !named(&step, &PARSERS) {
         return false;
@@ -88,6 +117,8 @@ pub fn parses_limited_list<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, p
         _ if safe => return false,
         _ => path,
     };
-    let schema = fields.iter().try_fold(step.object, |current, name| field_schema(scope, current, name));
+    let schema = fields
+        .iter()
+        .try_fold(step.object, |current, name| field_schema(scope, current, name));
     schema.is_some_and(|schema| is_limited_schema(scope, schema))
 }

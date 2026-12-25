@@ -5,7 +5,12 @@ use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
-const TYPE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const TYPE_WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 
 pub struct Env<'a, 's> {
     pub scopes: &'s Scopes<'a, 's>,
@@ -29,7 +34,12 @@ pub fn single_def<'a, 's>(env: Env<'a, 's>, identifier: Node<'s>) -> Option<Def<
 
 fn is_const(definition: &Def) -> bool {
     definition.kind == DefKind::Variable
-        && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const")
 }
 
 /// The initializer of a `const` with a plain identifier as its name.
@@ -98,7 +108,11 @@ fn operand_nodes<'s>(node: Option<Node<'s>>) -> Vec<Node<'s>> {
 
 pub fn constant_number<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>) -> Option<f64> {
     let entry = |node: Option<Node<'s>>, depth: usize, parent: Option<usize>| Entry {
-        node: if depth > MAX_RESOLVE_DEPTH { None } else { resolve_constant(env, node, 0) },
+        node: if depth > MAX_RESOLVE_DEPTH {
+            None
+        } else {
+            resolve_constant(env, node, 0)
+        },
         depth,
         parent,
     };
@@ -113,7 +127,10 @@ pub fn constant_number<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>) -> Opti
     }
     let mut values: Vec<Option<f64>> = vec![None; entries.len()];
     for at in (0..entries.len()).rev() {
-        let children = entries.iter().enumerate().filter(|(_, candidate)| candidate.parent == Some(at));
+        let children = entries
+            .iter()
+            .enumerate()
+            .filter(|(_, candidate)| candidate.parent == Some(at));
         let operands: Vec<Option<f64>> = children.map(|(index, _)| values[index]).collect();
         values[at] = numeric_value(entries[at].node, &operands);
     }

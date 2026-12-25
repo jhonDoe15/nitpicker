@@ -1,6 +1,8 @@
 //! Rules on alternatives, groups and backreferences: no-empty-alternative, no-empty-group,
 //! no-empty-capturing-group, no-useless-backreference, no-potentially-useless-backreference.
-use crate::typescript::rules::regexp::analysis::{closest_ancestor, is_empty_backreference, is_strict_backreference, is_zero_length, matches_backward};
+use crate::typescript::rules::regexp::analysis::{
+    closest_ancestor, is_empty_backreference, is_strict_backreference, is_zero_length, matches_backward,
+};
 use crate::typescript::rules::regexp::ast::{Id, Kind};
 use crate::typescript::rules::regexp::run::{Run, mention};
 
@@ -16,7 +18,14 @@ pub fn check(run: &mut Run) {
         match kind {
             Kind::Pattern | Kind::Group | Kind::CapturingGroup | Kind::ClassStringDisjunction => {
                 empty_alternative(run, id);
-                if kind != Kind::Pattern && kind != Kind::ClassStringDisjunction && run.pattern.children(id).iter().all(|alternative| run.pattern.children(*alternative).is_empty()) {
+                if kind != Kind::Pattern
+                    && kind != Kind::ClassStringDisjunction
+                    && run
+                        .pattern
+                        .children(id)
+                        .iter()
+                        .all(|alternative| run.pattern.children(*alternative).is_empty())
+                {
                     run.report_node(EMPTY_GROUP, id, "Unexpected empty group.".to_string());
                 }
                 if kind == Kind::CapturingGroup && is_zero_length(run.pattern, id, run.flags) {
@@ -25,7 +34,10 @@ pub fn check(run: &mut Run) {
             }
             Kind::Backreference => {
                 useless_backreference(run, id);
-                if run.wants(POTENTIALLY_USELESS) && !is_empty_backreference(run.pattern, id, run.flags) && !is_strict_backreference(run.pattern, id) {
+                if run.wants(POTENTIALLY_USELESS)
+                    && !is_empty_backreference(run.pattern, id, run.flags)
+                    && !is_strict_backreference(run.pattern, id)
+                {
                     let message = "Some paths leading to the backreference do not go through the referenced capturing group or the captured text might be reset before reaching the backreference.";
                     run.report_node(POTENTIALLY_USELESS, id, message.to_string());
                 }
@@ -41,10 +53,24 @@ fn empty_alternative(run: &mut Run, id: Id) {
     if alternatives.len() < 2 {
         return;
     }
-    let Some((index, alternative)) = alternatives.iter().enumerate().find(|(_, alternative)| run.pattern.children(**alternative).is_empty()) else { return };
+    let Some((index, alternative)) = alternatives
+        .iter()
+        .enumerate()
+        .find(|(_, alternative)| run.pattern.children(**alternative).is_empty())
+    else {
+        return;
+    };
     let at = run.pattern.node(*alternative).start;
-    let range = if index == alternatives.len() - 1 { (at - 1, at) } else { (at, at + 1) };
-    run.report(EMPTY_ALTERNATIVE, range, "This empty alternative might be a mistake. If not, use a quantifier instead.".to_string());
+    let range = if index == alternatives.len() - 1 {
+        (at - 1, at)
+    } else {
+        (at, at + 1)
+    };
+    run.report(
+        EMPTY_ALTERNATIVE,
+        range,
+        "This empty alternative might be a mistake. If not, use a quantifier instead.".to_string(),
+    );
 }
 
 /// `getUselessMessageId`: why a backreference to `group` can never see its capture.
@@ -57,7 +83,10 @@ fn useless_reason(run: &Run, reference: Id, group: Id) -> Option<&'static str> {
     if pattern.node(closest).kind != Kind::Alternative {
         return Some("disjunctive");
     }
-    let negated_between = pattern.ancestors(group).take_while(|ancestor| *ancestor != closest).any(|ancestor| pattern.node(ancestor).is_lookaround() && pattern.node(ancestor).negate);
+    let negated_between = pattern
+        .ancestors(group)
+        .take_while(|ancestor| *ancestor != closest)
+        .any(|ancestor| pattern.node(ancestor).is_lookaround() && pattern.node(ancestor).negate);
     if negated_between {
         return Some("intoNegativeLookaround");
     }
@@ -78,10 +107,16 @@ fn useless_backreference(run: &mut Run, id: Id) {
     }
     let mut problems = Vec::new();
     for group in run.pattern.node(id).resolved.clone() {
-        let Some(reason) = useless_reason(run, id, group) else { return };
+        let Some(reason) = useless_reason(run, id, group) else {
+            return;
+        };
         problems.push((reason, group));
     }
-    let same: Vec<(&str, Id)> = problems.iter().copied().filter(|(reason, _)| *reason != "disjunctive").collect();
+    let same: Vec<(&str, Id)> = problems
+        .iter()
+        .copied()
+        .filter(|(reason, _)| *reason != "disjunctive")
+        .collect();
     let chosen = if same.is_empty() { problems } else { same };
     let Some(&(reason, group)) = chosen.first() else { return };
     let others = match chosen.len() - 1 {

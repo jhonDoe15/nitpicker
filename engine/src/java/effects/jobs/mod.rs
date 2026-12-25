@@ -18,11 +18,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub const RULE: &str = "JobLoopWithoutItemIsolation";
-const SCHEDULED: &[&str] =
-    &["Lorg/springframework/scheduling/annotation/Scheduled;", "Lorg/springframework/scheduling/annotation/Schedules;"];
+const SCHEDULED: &[&str] = &[
+    "Lorg/springframework/scheduling/annotation/Scheduled;",
+    "Lorg/springframework/scheduling/annotation/Schedules;",
+];
 const KAFKA: &[&str] = &["Lorg/springframework/kafka/annotation/KafkaListener;"];
 const SQS: &[&str] = &["Lio/awspring/cloud/sqs/annotation/SqsListener;"];
-const BATCHES: &[&str] = &["java/util/Collection", "org/apache/kafka/clients/consumer/ConsumerRecords"];
+const BATCHES: &[&str] = &[
+    "java/util/Collection",
+    "org/apache/kafka/clients/consumer/ConsumerRecords",
+];
 const HELPERS: usize = 12;
 
 struct JobLoops<'a> {
@@ -42,13 +47,19 @@ struct Check<'r, 'a> {
 impl Visitor for Check<'_, '_> {
     fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, ctx: Ctx) {
         if !self.reported && ctx.element && !ctx.concurrent && !ctx.later {
-            self.reported = self.rule.unprotected(self.entry, flow, index, call, self.job, self.report);
+            self.reported = self
+                .rule
+                .unprotected(self.entry, flow, index, call, self.job, self.report);
         }
     }
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let rule = JobLoops { program, summaries, isolation: Isolation::new(program, summaries) };
+    let rule = JobLoops {
+        program,
+        summaries,
+        isolation: Isolation::new(program, summaries),
+    };
     let walker = Walker::new(program, true);
     for entry in program.entries() {
         let Some(job) = rule.job(&entry) else { continue };
@@ -56,7 +67,13 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
             if !flow.analyzed() {
                 break;
             }
-            let mut check = Check { rule: &rule, entry: &entry, job, report, reported: false };
+            let mut check = Check {
+                rule: &rule,
+                entry: &entry,
+                job,
+                report,
+                reported: false,
+            };
             walker.walk(&flow, Ctx::NONE, &mut check);
             if check.reported {
                 break;
@@ -78,7 +95,14 @@ impl JobLoops<'_> {
         if *call.owner == *at.owner_name() && self.program.anonymous(&call.owner) {
             return false;
         }
-        let kinds = self.summaries.at(self.program, &Call { flow: at.clone(), index, target: call.clone() });
+        let kinds = self.summaries.at(
+            self.program,
+            &Call {
+                flow: at.clone(),
+                index,
+                target: call.clone(),
+            },
+        );
         let kind = [DATABASE, REMOTE].into_iter().find(|kind| kinds.contains(kind));
         let helper = self.program.kinds.direct(&call.owner, &call.name, &call.desc).is_none();
         let swallowed = helper && self.isolation.swallows(&call.owner, &call.name, &call.desc);
@@ -112,7 +136,9 @@ impl JobLoops<'_> {
 
     fn batch(&self, method: &Method) -> bool {
         let batch = |kind: &str| self.program.index.is_subtype_of_any(kind, BATCHES);
-        descriptor::arguments(&method.desc).iter().any(|argument| descriptor::object_name(argument).is_some_and(batch))
+        descriptor::arguments(&method.desc)
+            .iter()
+            .any(|argument| descriptor::object_name(argument).is_some_and(batch))
     }
 
     /// The entry and the non-public methods of its class it calls, breadth first, up to a dozen.

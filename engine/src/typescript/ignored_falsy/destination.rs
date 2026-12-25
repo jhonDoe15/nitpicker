@@ -6,11 +6,26 @@ use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference, Ob
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
 
-const STORED: [&str; 7] =
-    ["findById", "findByPk", "findOne", "findOneBy", "findOneByOrFail", "findUnique", "findUniqueOrThrow"];
+const STORED: [&str; 7] = [
+    "findById",
+    "findByPk",
+    "findOne",
+    "findOneBy",
+    "findOneByOrFail",
+    "findUnique",
+    "findUniqueOrThrow",
+];
 const SEARCHES: [&str; 6] = ["find", "findMany", "findAll", "count", "findAndCount", "findFirst"];
 const CHANGES: [&str; 9] = [
-    "update", "updateOne", "updateMany", "findByIdAndUpdate", "findOneAndUpdate", "upsert", "set", "save", "patch",
+    "update",
+    "updateOne",
+    "updateMany",
+    "findByIdAndUpdate",
+    "findOneAndUpdate",
+    "upsert",
+    "set",
+    "save",
+    "patch",
 ];
 const CREATES: [&str; 4] = ["create", "insert", "insertOne", "insertMany"];
 
@@ -74,9 +89,14 @@ pub fn of_object<'f>(nodes: &Nodes, fields: &'f Lazy<'_>, id: NodeId, depth: usi
         let here = nodes.semantic.nodes().kind(at).span();
         let (above_id, above) = nodes.above(at);
         match above {
-            AstKind::ObjectProperty(property) if property.key.static_name().is_some_and(|key| {
-                matches!(key.as_str(), Some("$push" | "$addToSet"))
-            }) => return None,
+            AstKind::ObjectProperty(property)
+                if property
+                    .key
+                    .static_name()
+                    .is_some_and(|key| matches!(key.as_str(), Some("$push" | "$addToSet"))) =>
+            {
+                return None;
+            }
             AstKind::CallExpression(call) if call.callee.span() != here && is_assign(&call.callee) => {
                 let record = call.arguments.first().and_then(Argument::as_expression);
                 if let Some(Expression::Identifier(record)) = record.filter(|record| record.span() != here) {
@@ -89,15 +109,26 @@ pub fn of_object<'f>(nodes: &Nodes, fields: &'f Lazy<'_>, id: NodeId, depth: usi
                     && (store::is_store(nodes, object) || model_of(fields, object).is_some())
                 {
                     let new = new || builds(nodes, name, call, id);
-                    return Some(Target { usage, new, shape: model_of(fields, object) });
+                    return Some(Target {
+                        usage,
+                        new,
+                        shape: model_of(fields, object),
+                    });
                 }
             }
             AstKind::NewExpression(made) => {
-                let target = Target { usage: Use::Change, new: true, shape: model_of(fields, &made.callee) };
+                let target = Target {
+                    usage: Use::Change,
+                    new: true,
+                    shape: model_of(fields, &made.callee),
+                };
                 return store::is_store(nodes, &made.callee).then_some(target);
             }
             AstKind::VariableDeclarator(declarator) => {
-                let symbol = declarator.id.get_binding_identifier().and_then(|name| name.symbol_id.get())?;
+                let symbol = declarator
+                    .id
+                    .get_binding_identifier()
+                    .and_then(|name| name.symbol_id.get())?;
                 return of_symbol(nodes, fields, symbol, depth + 1);
             }
             AstKind::Function(_) | AstKind::Program(_) | AstKind::ExpressionStatement(_) => return None,
@@ -137,10 +168,18 @@ pub fn of_record<'f>(
         Expression::CallExpression(call) => {
             let (name, object) = method(&call.callee)?;
             let stored = STORED.contains(&name);
-            stored.then(|| Target { usage: Use::Change, new: false, shape: model_of(fields, object) })
+            stored.then(|| Target {
+                usage: Use::Change,
+                new: false,
+                shape: model_of(fields, object),
+            })
         }
         Expression::NewExpression(made) => {
-            let target = Target { usage: Use::Change, new: true, shape: model_of(fields, &made.callee) };
+            let target = Target {
+                usage: Use::Change,
+                new: true,
+                shape: model_of(fields, &made.callee),
+            };
             store::is_store(nodes, &made.callee).then_some(target)
         }
         Expression::ObjectExpression(_) => of_symbol(nodes, fields, symbol, depth),

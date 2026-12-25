@@ -29,7 +29,13 @@ impl Lexer<'_> {
         let end_line = self.line + token.matches('\n').count() as u32;
         let written = hash(token);
         let folded = (written ^ (written >> 32)) as u32;
-        self.found.push(Copied { hash: folded, from: self.at as u32, line: self.line, end_line, code });
+        self.found.push(Copied {
+            hash: folded,
+            from: self.at as u32,
+            line: self.line,
+            end_line,
+            code,
+        });
         (self.at, self.line) = (self.at + length, end_line);
     }
 
@@ -85,15 +91,26 @@ fn run(rest: &str, held: impl Fn(char) -> bool) -> usize {
 fn number(rest: &str) -> usize {
     let digits = |text: &str| run(text, |character| character.is_ascii_digit());
     let whole = digits(rest);
-    if rest[whole..].starts_with('.') { whole + 1 + digits(cut(rest, whole + 1..rest.len())) } else { whole }
+    if rest[whole..].starts_with('.') {
+        whole + 1 + digits(cut(rest, whole + 1..rest.len()))
+    } else {
+        whole
+    }
 }
 
 pub fn java(text: &str) -> Vec<Copied> {
-    let mut lexer = Lexer { text, at: 0, line: 1, found: Vec::new() };
+    let mut lexer = Lexer {
+        text,
+        at: 0,
+        line: 1,
+        found: Vec::new(),
+    };
     loop {
         lexer.blank();
         let rest = cut(text, lexer.at..text.len());
-        let Some(first) = rest.chars().next() else { return lexer.done() };
+        let Some(first) = rest.chars().next() else {
+            return lexer.done();
+        };
         if let Some(length) = rest.strip_prefix("/*").and_then(|comment| comment.find("*/")) {
             lexer.comment(lexer.at + "/*".len() + length + "*/".len());
             continue;
@@ -112,7 +129,12 @@ pub fn java(text: &str) -> Vec<Copied> {
 }
 
 pub fn script(file: &ParsedFile) -> Vec<Copied> {
-    let mut lexer = Lexer { text: file.text, at: 0, line: 1, found: Vec::with_capacity(file.tokens.len()) };
+    let mut lexer = Lexer {
+        text: file.text,
+        at: 0,
+        line: 1,
+        found: Vec::with_capacity(file.tokens.len()),
+    };
     for token in lexed(file) {
         let (from, to) = (token.start() as usize, token.end() as usize);
         lexer.line += cut(file.text, lexer.at..from).matches('\n').count() as u32;
@@ -139,7 +161,13 @@ impl Surroundings {
         let end = copied.len().min(last + LONGEST_SIDE);
         let (tokens, block) = (copied[start..end].to_vec(), first - start..last - start);
         let code = block.clone().filter(|at| tokens[*at].code).collect();
-        Surroundings { file, span, tokens, block, code }
+        Surroundings {
+            file,
+            span,
+            tokens,
+            block,
+            code,
+        }
     }
 
     fn before(&self) -> impl Iterator<Item = u32> + '_ {

@@ -28,14 +28,19 @@ impl Whole {
 
     pub fn has(&self, owner: Option<&str>, field: &str) -> bool {
         self.fields.contains(field)
-            || self.columns.iter().any(|(table, column)| {
-                column == field && owner.is_none_or(|owner| singular(owner) == *table)
-            }) && owner.is_some()
+            || self
+                .columns
+                .iter()
+                .any(|(table, column)| column == field && owner.is_none_or(|owner| singular(owner) == *table))
+                && owner.is_some()
     }
 }
 
 pub fn whole(nodes: &Nodes) -> Whole {
-    let mut whole = Whole { fields: listed(nodes), ..Whole::default() };
+    let mut whole = Whole {
+        fields: listed(nodes),
+        ..Whole::default()
+    };
     for node in nodes.semantic.nodes().iter() {
         match node.kind() {
             AstKind::ObjectProperty(property) => {
@@ -55,7 +60,9 @@ pub fn whole(nodes: &Nodes) -> Whole {
                 }
             }
             AstKind::CallExpression(call) => {
-                let Expression::Identifier(table) = &call.callee else { continue };
+                let Expression::Identifier(table) = &call.callee else {
+                    continue;
+                };
                 if !table.name.ends_with("Table") {
                     continue;
                 }
@@ -70,7 +77,9 @@ pub fn whole(nodes: &Nodes) -> Whole {
 fn listed(nodes: &Nodes) -> HashSet<String> {
     let mut written: HashMap<String, (usize, bool)> = HashMap::new();
     for node in nodes.semantic.nodes().iter() {
-        let AstKind::ObjectProperty(property) = node.kind() else { continue };
+        let AstKind::ObjectProperty(property) = node.kind() else {
+            continue;
+        };
         let Some(name) = key_name(&property.key) else { continue };
         let (literals, other) = written.entry(name.clone()).or_default();
         match property.value.without_parentheses() {
@@ -79,7 +88,11 @@ fn listed(nodes: &Nodes) -> HashSet<String> {
             _ => *other = true,
         }
     }
-    written.into_iter().filter(|(_, (literals, other))| *literals > 1 && !other).map(|(name, _)| name).collect()
+    written
+        .into_iter()
+        .filter(|(_, (literals, other))| *literals > 1 && !other)
+        .map(|(name, _)| name)
+        .collect()
 }
 
 fn columns(nodes: &Nodes, arguments: &[Argument], whole: &mut Whole) {
@@ -95,7 +108,10 @@ fn columns(nodes: &Nodes, arguments: &[Argument], whole: &mut Whole) {
             && let Some(name) = key_name(&property.key)
         {
             let kind = nodes.text(property.value.span());
-            if ["integer(", "int(", "serial(", "smallint(", "bigint("].iter().any(|start| kind.starts_with(start)) {
+            if ["integer(", "int(", "serial(", "smallint(", "bigint("]
+                .iter()
+                .any(|start| kind.starts_with(start))
+            {
                 whole.columns.insert((table.clone(), name));
             }
         }
@@ -103,18 +119,31 @@ fn columns(nodes: &Nodes, arguments: &[Argument], whole: &mut Whole) {
 }
 
 fn is_integer_type(text: &str) -> bool {
-    ["'int'", "'integer'", "'bigint'", "'smallint'", "\"int\"", "\"integer\""].iter().any(|kind| text.contains(kind))
+    ["'int'", "'integer'", "'bigint'", "'smallint'", "\"int\"", "\"integer\""]
+        .iter()
+        .any(|kind| text.contains(kind))
 }
 
 fn is_integer_schema(text: &str) -> bool {
-    let schema = ["z.", "yup.", "v.", "Joi.", "zod."].iter().any(|start| text.starts_with(start));
-    schema && [".int()", "z.int(", ".integer()", "v.integer()"].iter().any(|sign| text.contains(sign))
+    let schema = ["z.", "yup.", "v.", "Joi.", "zod."]
+        .iter()
+        .any(|start| text.starts_with(start));
+    schema
+        && [".int()", "z.int(", ".integer()", "v.integer()"]
+            .iter()
+            .any(|sign| text.contains(sign))
 }
 
 pub fn prisma(file: &Path) -> Whole {
     let mut whole = Whole::default();
-    let schema = file.ancestors().skip(1).map(|folder| folder.join("prisma/schema.prisma")).find(|path| path.is_file());
-    let Some(text) = schema.and_then(|path| crate::engine::encoding::read_typescript(path).ok()) else { return whole };
+    let schema = file
+        .ancestors()
+        .skip(1)
+        .map(|folder| folder.join("prisma/schema.prisma"))
+        .find(|path| path.is_file());
+    let Some(text) = schema.and_then(|path| crate::engine::encoding::read_typescript(path).ok()) else {
+        return whole;
+    };
     let mut model = String::new();
     for line in text.lines() {
         let mut parts = line.split_whitespace();

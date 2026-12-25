@@ -81,7 +81,8 @@ impl Case {
         text.push_str(code.trim_end());
         text.push('\n');
         if !marked.is_empty() {
-            self.expected.push(format!("{file}:{} {}", text.lines().count(), marked.trim()));
+            self.expected
+                .push(format!("{file}:{} {}", text.lines().count(), marked.trim()));
         }
     }
 }
@@ -91,8 +92,13 @@ impl Case {
 /// Every case also holds the files of `COMMON` that it does not bring itself.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     for (file, text) in COMMON {
         if case.files.iter().all(|(own, _)| own != file) {
@@ -103,7 +109,10 @@ fn read(cases: &str, wanted: &str) -> Case {
 }
 
 fn is_script(file: &str) -> bool {
-    Path::new(file).extension().and_then(|ending| ending.to_str()).is_some_and(|ending| SCRIPTS.contains(&ending))
+    Path::new(file)
+        .extension()
+        .and_then(|ending| ending.to_str())
+        .is_some_and(|ending| SCRIPTS.contains(&ending))
 }
 
 fn answered(files: &[(String, String)]) -> Value {
@@ -115,7 +124,11 @@ fn answered(files: &[(String, String)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let listed: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(|file| is_script(file)).collect();
+    let listed: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .filter(|file| is_script(file))
+        .collect();
     std::fs::write(root.join("files.txt"), listed.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args([COMMAND, "--project"])
@@ -142,7 +155,13 @@ pub fn findings(cases: &str, name: &str) -> Vec<Value> {
 fn place(finding: &Value) -> String {
     let text = |value: &Value| value.as_str().expect("text").to_string();
     let data = &finding["data"];
-    format!("{}:{} {} {}", text(&finding["file"]), finding["line"], text(&data["harm"]), text(&data["subject"]))
+    format!(
+        "{}:{} {} {}",
+        text(&finding["file"]),
+        finding["line"],
+        text(&data["harm"]),
+        text(&data["subject"])
+    )
 }
 
 /// Reports exactly the marked lines, each once.

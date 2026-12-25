@@ -57,7 +57,10 @@ pub(super) fn grouped<T>(items: impl IntoIterator<Item = T>, origin: impl Fn(&T)
     for item in items {
         match origin(&item) {
             found @ Origin::Archive(..) => {
-                archives.entry(archive_key(found).unwrap_or_default()).or_default().push(item);
+                archives
+                    .entry(archive_key(found).unwrap_or_default())
+                    .or_default()
+                    .push(item);
             }
             _ => loose.push(item),
         }
@@ -78,7 +81,13 @@ pub(super) fn off_pool<T: Send>(work: impl FnOnce() -> T + Send) -> Option<T> {
     let threads = rayon::current_num_threads();
     let stack = crate::engine::guard::STACK;
     std::thread::scope(|scope| {
-        let pool = || rayon::ThreadPoolBuilder::new().num_threads(threads).stack_size(stack).build().ok();
+        let pool = || {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .stack_size(stack)
+                .build()
+                .ok()
+        };
         let builder = std::thread::Builder::new().stack_size(stack);
         let reader = builder.spawn_scoped(scope, move || Some(pool()?.install(work)));
         reader.ok()?.join().ok().flatten()
@@ -86,7 +95,13 @@ pub(super) fn off_pool<T: Send>(work: impl FnOnce() -> T + Send) -> Option<T> {
 }
 
 fn add_guarded(class: &ClassInfo, found: &mut HashSet<String>) {
-    found.extend(class.fields.iter().filter(|field| !field.guards.is_empty()).map(|field| field.name.clone()));
+    found.extend(
+        class
+            .fields
+            .iter()
+            .filter(|field| !field.guards.is_empty())
+            .map(|field| field.name.clone()),
+    );
     let methods = class.methods.iter().filter(|method| !method.detail.guards.is_empty());
     found.extend(methods.map(|method| method.name.clone()));
 }
@@ -95,17 +110,25 @@ fn add_guarded(class: &ClassInfo, found: &mut HashSet<String>) {
 /// answers several requests reads each class file of an entry once for all of them; see `entries`.
 fn visit<'a>(entry: &Entry<'a>, wildcards: bool, found: &mut Found<'a>) {
     let stored = entry.stored;
-    let known = (stored.mentions.get().is_some() || !(entry.marks || entry.guards)) && (stored.placed.get().is_some() || !wildcards);
+    let known = (stored.mentions.get().is_some() || !(entry.marks || entry.guards))
+        && (stored.placed.get().is_some() || !wildcards);
     let bytes = if known { None } else { read_bytes(&stored.origin) };
     if !known && bytes.is_none() {
         return;
     }
     if wildcards {
-        let placed = stored.placed.get_or_init(|| bytes.as_deref().map(super_wildcards::class_file_placed).unwrap_or_default());
+        let placed = stored.placed.get_or_init(|| {
+            bytes
+                .as_deref()
+                .map(super_wildcards::class_file_placed)
+                .unwrap_or_default()
+        });
         found.placed.extend(placed.iter().cloned());
     }
     let (mentions_marks, mentions_guard) = match bytes.as_deref() {
-        Some(bytes) if entry.marks || entry.guards => *stored.mentions.get_or_init(|| (mentions_marks(bytes), mentions_guard(bytes))),
+        Some(bytes) if entry.marks || entry.guards => *stored
+            .mentions
+            .get_or_init(|| (mentions_marks(bytes), mentions_guard(bytes))),
         _ => stored.mentions.get().copied().unwrap_or_default(),
     };
     let marks = entry.marks && mentions_marks;
@@ -135,7 +158,10 @@ impl TypeIndex {
     /// Whether `UnsafeWildcard` can ask for the class files' names: the run's Error Prone checks hold it, the manifests
     /// leave it open, and the sources either leave it open or have their own names.
     pub(super) fn wildcards_wanted(&self) -> bool {
-        let selected = self.errorprone_checks.as_ref().is_none_or(|names| names.iter().any(|name| name == UNSAFE_WILDCARD));
+        let selected = self
+            .errorprone_checks
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|name| name == UNSAFE_WILDCARD));
         selected && !self.manifest_paths && (!self.source_super_wildcards || self.source_wildcard_names.is_some())
     }
 
@@ -145,7 +171,11 @@ impl TypeIndex {
         self.scan.get_or_init(|| {
             let started = std::time::Instant::now();
             let scan = off_pool(|| self.scan_now(true)).unwrap_or_else(|| self.scan_now(false));
-            eprintln!("class scan: {} class files in {:.0} ms", scan.read, started.elapsed().as_secs_f64() * 1e3);
+            eprintln!(
+                "class scan: {} class files in {:.0} ms",
+                scan.read,
+                started.elapsed().as_secs_f64() * 1e3
+            );
             scan
         })
     }
@@ -173,7 +203,11 @@ impl TypeIndex {
                 }
             }
         }
-        entries.extend(self.versioned.iter().map(|stored| Entry { stored, marks: true, guards: false }));
+        entries.extend(self.versioned.iter().map(|stored| Entry {
+            stored,
+            marks: true,
+            guards: false,
+        }));
         scan.read = entries.len();
         let groups = grouped(entries, |entry| &entry.stored.origin);
         let read = |group: &Vec<Entry<'a>>| read_group(group, wildcards);

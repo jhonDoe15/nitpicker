@@ -29,14 +29,26 @@ use std::path::{Path, PathBuf};
 const SUPPRESS_ANNOTATIONS: [&str; 1] = ["de.thetaphi.forbiddenapis.SuppressForbidden"];
 
 fn hand_back(why: &str) -> ! {
-    crate::engine::stop::stop(crate::cli::args::HANDED_BACK, &format!("nitpicker-engine: forbidden-apis: {why}"))
+    crate::engine::stop::stop(
+        crate::cli::args::HANDED_BACK,
+        &format!("nitpicker-engine: forbidden-apis: {why}"),
+    )
 }
 
 fn class_files(folders: &[PathBuf]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for folder in folders {
-        let walked = walkdir::WalkDir::new(folder).follow_links(true).into_iter().filter_map(Result::ok);
-        found.extend(walked.filter(|entry| entry.file_type().is_file() && entry.path().extension().is_some_and(|kind| kind == "class")).map(|entry| entry.into_path()));
+        let walked = walkdir::WalkDir::new(folder)
+            .follow_links(true)
+            .into_iter()
+            .filter_map(Result::ok);
+        found.extend(
+            walked
+                .filter(|entry| {
+                    entry.file_type().is_file() && entry.path().extension().is_some_and(|kind| kind == "class")
+                })
+                .map(|entry| entry.into_path()),
+        );
     }
     found
 }
@@ -47,15 +59,29 @@ struct Checked {
     violations: Vec<report::Violation>,
 }
 
-fn check(path: &Path, classes: &Classes, signatures: &signatures::Signatures, suppress: &[String]) -> Result<Checked, String> {
+fn check(
+    path: &Path,
+    classes: &Classes,
+    signatures: &signatures::Signatures,
+    suppress: &[String],
+) -> Result<Checked, String> {
     let bytes = std::fs::read(path).map_err(|problem| format!("cannot read {}: {problem}", path.display()))?;
-    let options = Options { skip_frames: true, ..Options::default() };
-    let broken = |why: crate::java::bytecode::pool::Malformed| format!("cannot read the class file {}: {}", path.display(), why.0);
+    let options = Options {
+        skip_frames: true,
+        ..Options::default()
+    };
+    let broken = |why: crate::java::bytecode::pool::Malformed| {
+        format!("cannot read the class file {}: {}", path.display(), why.0)
+    };
     let class = ClassFile::read(&bytes, options).map_err(broken)?;
     let more = extras::read(&bytes).map_err(broken)?;
     let checker = Checker::new(classes, signatures);
     let violations = Scan::new(&checker, &class, &more, suppress).run();
-    Ok(Checked { name: class.name.replace('/', "."), source: class.source_file.as_ref().map(|name| name.to_string()), violations })
+    Ok(Checked {
+        name: class.name.replace('/', "."),
+        source: class.source_file.as_ref().map(|name| name.to_string()),
+        violations,
+    })
 }
 
 pub fn run(args: &[String]) {
@@ -72,7 +98,11 @@ pub fn run(args: &[String]) {
     let signatures_file = arguments.required(signatures_file, "--signatures");
     let out = arguments.required(out, "--out");
     let text = crate::cli::args::read(&signatures_file);
-    let entries: Vec<String> = class_path.iter().chain(&folders).map(|entry| entry.to_string_lossy().into_owned()).collect();
+    let entries: Vec<String> = class_path
+        .iter()
+        .chain(&folders)
+        .map(|entry| entry.to_string_lossy().into_owned())
+        .collect();
     let classes = Classes::new(&entries);
     let signatures = signatures::parse(&text, &classes).unwrap_or_else(|why| hand_back(&why));
     if signatures.is_empty() {
@@ -83,7 +113,10 @@ pub fn run(args: &[String]) {
         hand_back("no class files in the folders");
     }
     let suppress: Vec<String> = SUPPRESS_ANNOTATIONS.iter().map(|name| name.to_string()).collect();
-    let checked: Result<Vec<Checked>, String> = files.par_iter().map(|path| check(path, &classes, &signatures, &suppress)).collect();
+    let checked: Result<Vec<Checked>, String> = files
+        .par_iter()
+        .map(|path| check(path, &classes, &signatures, &suppress))
+        .collect();
     let mut checked = checked.unwrap_or_else(|why| hand_back(&why));
     checked.sort_by(|first, second| first.name.cmp(&second.name));
     checked.dedup_by(|later, earlier| later.name == earlier.name);
@@ -95,6 +128,9 @@ pub fn run(args: &[String]) {
         }
     }
     let prefix = if errors > 0 { "ERROR: " } else { "" };
-    text.push_str(&format!("{prefix}Scanned {} class file(s) for forbidden API invocations, {errors} error(s).\n", checked.len()));
+    text.push_str(&format!(
+        "{prefix}Scanned {} class file(s) for forbidden API invocations, {errors} error(s).\n",
+        checked.len()
+    ));
     crate::cli::args::write(&out, &text);
 }

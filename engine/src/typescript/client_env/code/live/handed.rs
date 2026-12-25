@@ -16,7 +16,9 @@ impl<'m, 'b> Live<'m, 'b> {
     fn wanted_keys(&self, id: NodeId) -> Vec<String> {
         let text = self.module.parsed.text;
         let nodes = self.module.semantic.nodes();
-        let call = nodes.ancestors(id).find(|above| matches!(above.kind(), AstKind::CallExpression(_)));
+        let call = nodes
+            .ancestors(id)
+            .find(|above| matches!(above.kind(), AstKind::CallExpression(_)));
         let around = call.map_or(self.module.span(id), |call| call.kind().span());
         let named = self.module.within(around).filter_map(|(_, kind)| match kind {
             AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
@@ -28,7 +30,11 @@ impl<'m, 'b> Live<'m, 'b> {
                 return None;
             };
             let name = key_text(&property.key).filter(|name| self.app.is_public(name))?;
-            let reads = [format!("env.{name}"), format!("env['{name}']"), format!("env[\"{name}\"]")];
+            let reads = [
+                format!("env.{name}"),
+                format!("env['{name}']"),
+                format!("env[\"{name}\"]"),
+            ];
             (!reads.iter().any(|read| text.contains(read))).then_some(name)
         });
         names.collect()
@@ -93,7 +99,15 @@ impl<'m, 'b> Live<'m, 'b> {
 
     fn handed_to(&mut self, call: &'b CallExpression<'b>, argument: usize, place: (usize, usize), own: Vec<String>) {
         let file = self.module.parsed.path.to_string();
-        let want = |handed| Want { asked: Some(Asked { file, place, argument, handed }), ..Want::default() };
+        let want = |handed| Want {
+            asked: Some(Asked {
+                file,
+                place,
+                argument,
+                handed,
+            }),
+            ..Want::default()
+        };
         if let Some(schema) = parser(&call.callee) {
             return self.schema(schema, &want(Handed::Schema(own)));
         }
@@ -110,10 +124,18 @@ impl<'m, 'b> Live<'m, 'b> {
             return;
         };
         if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern {
-            let names = pattern.properties.iter().filter_map(|property| key_text(&property.key)).collect();
+            let names = pattern
+                .properties
+                .iter()
+                .filter_map(|property| key_text(&property.key))
+                .collect();
             return self.report_environment(names, own, &asked.file, asked.place);
         }
-        let Some(symbol) = parameter.pattern.get_binding_identifier().and_then(|id| id.symbol_id.get()) else {
+        let Some(symbol) = parameter
+            .pattern
+            .get_binding_identifier()
+            .and_then(|id| id.symbol_id.get())
+        else {
             return;
         };
         let names = names_read(self.module, symbol);
@@ -129,8 +151,17 @@ impl<'m, 'b> Live<'m, 'b> {
                 continue;
             };
             if let (Some(argument), Some(callee)) = (argument, module.symbol(callee)) {
-                let asked = Some(Asked { argument, ..asked.clone() });
-                self.symbol(callee, &Want { asked, ..Want::default() });
+                let asked = Some(Asked {
+                    argument,
+                    ..asked.clone()
+                });
+                self.symbol(
+                    callee,
+                    &Want {
+                        asked,
+                        ..Want::default()
+                    },
+                );
             }
         }
     }
@@ -141,7 +172,10 @@ impl<'m, 'b> Live<'m, 'b> {
             let Some(initial) = &parameter.initializer else {
                 continue;
             };
-            let symbol = parameter.pattern.get_binding_identifier().and_then(|id| id.symbol_id.get());
+            let symbol = parameter
+                .pattern
+                .get_binding_identifier()
+                .and_then(|id| id.symbol_id.get());
             if let (Some(_), Some(symbol)) = (self.module.written(initial), symbol) {
                 let names = names_read(self.module, symbol);
                 let place = self.module.place(initial.span());

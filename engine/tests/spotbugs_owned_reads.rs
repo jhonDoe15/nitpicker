@@ -21,7 +21,8 @@ fn lines(files: &[(&str, &str)], flags: &[&str]) -> Vec<(String, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(String, u64)> = report["findings"]
         .as_array()
@@ -29,7 +30,12 @@ fn lines(files: &[(&str, &str)], flags: &[&str]) -> Vec<(String, u64)> {
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|name| name.starts_with("AT_")))
         .map(|finding| {
-            let file = finding["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default();
+            let file = finding["file"]
+                .as_str()
+                .unwrap_or_default()
+                .rsplit('/')
+                .next()
+                .unwrap_or_default();
             (file.to_string(), finding["line"].as_u64().expect("line"))
         })
         .collect();
@@ -67,8 +73,14 @@ fn edited(file: (String, String), from: &str, to: &str) -> (String, String) {
 }
 
 fn reported(files: &[(String, String)], flags: &[&str]) -> Vec<String> {
-    let borrowed: Vec<(&str, &str)> = files.iter().map(|(name, source)| (name.as_str(), source.as_str())).collect();
-    lines(&borrowed, flags).into_iter().map(|(file, _)| file.trim_end_matches(".java").to_string()).collect()
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(name, source)| (name.as_str(), source.as_str()))
+        .collect();
+    lines(&borrowed, flags)
+        .into_iter()
+        .map(|(file, _)| file.trim_end_matches(".java").to_string())
+        .collect()
 }
 
 #[test]
@@ -83,13 +95,28 @@ fn an_object_that_can_reach_another_thread_is_still_reported() {
     let files = [
         runner("Handed", "", "new Thread(copy).start();"),
         runner("Kept", "", "seen = copy;"),
-        runner("Returned", "  static Object make() {\n    Returned made = new Returned();\n    return made.done ? made : null;\n  }\n", ""),
+        runner(
+            "Returned",
+            "  static Object make() {\n    Returned made = new Returned();\n    return made.done ? made : null;\n  }\n",
+            "",
+        ),
         runner("Shared", "  boolean peek() {\n    return done;\n  }\n", ""),
         runner("Leaking", "  void publish() {\n    seen = this;\n  }\n", ""),
         runner("Deferred", "  Runnable later() {\n    return () -> run();\n  }\n", ""),
         runner("Inherited", "  void spin() {\n    notifyAll();\n  }\n", ""),
     ];
-    assert_eq!(reported(&files, &[]), ["Deferred", "Handed", "Inherited", "Kept", "Leaking", "Returned", "Shared"]);
+    assert_eq!(
+        reported(&files, &[]),
+        [
+            "Deferred",
+            "Handed",
+            "Inherited",
+            "Kept",
+            "Leaking",
+            "Returned",
+            "Shared"
+        ]
+    );
 }
 
 const JOB: &str = "package play.jobs;
@@ -130,7 +157,10 @@ fn a_flag_one_play_job_writes_and_reads_is_not_reported() {
 fn a_flag_a_play_job_with_a_result_reads_is_not_reported() {
     let result = SYNC.replace("public void doJob()", "public void doJobWithResult()");
     let job = JOB.replace("public void doJob()", "public void doJobWithResult()");
-    assert_eq!(lines(&[("play/jobs/Job.java", &job), ("e/SyncJob.java", &result)], &[]), []);
+    assert_eq!(
+        lines(&[("play/jobs/Job.java", &job), ("e/SyncJob.java", &result)], &[]),
+        []
+    );
 }
 
 /// A static field, a field the local's name shadows elsewhere in the method, and an inner class that writes through
@@ -160,16 +190,34 @@ class Shadow implements Runnable {
     let files = [
         ("e/Shadow.java".to_string(), shadowed.to_string()),
         edited(runner("Fixed", "", ""), "boolean done;", "static boolean done;"),
-        runner("Member", "  class Poke {\n    void poke() {\n      run();\n    }\n  }\n", ""),
+        runner(
+            "Member",
+            "  class Poke {\n    void poke() {\n      run();\n    }\n  }\n",
+            "",
+        ),
     ];
     assert_eq!(reported(&files, &[]), ["Fixed", "Member", "Shadow"]);
-    let chained = runner("Chained", "  Chained() {\n    this(1);\n  }\n\n  Chained(int n) {\n    String.valueOf(n);\n  }\n", "");
-    let helped = runner("Helped", "  static void note() {}\n\n  void tidy() {\n    note();\n  }\n", "");
+    let chained = runner(
+        "Chained",
+        "  Chained() {\n    this(1);\n  }\n\n  Chained(int n) {\n    String.valueOf(n);\n  }\n",
+        "",
+    );
+    let helped = runner(
+        "Helped",
+        "  static void note() {}\n\n  void tidy() {\n    note();\n  }\n",
+        "",
+    );
     assert_eq!(reported(&[chained, helped], &[]), Vec::<String>::new());
 }
 
 #[test]
 fn a_play_job_flag_another_method_reads_is_still_reported() {
-    let polled = SYNC.replace("  private void imbibe", "  public boolean isDone() {\n    return done;\n  }\n\n  private void imbibe");
-    assert_eq!(lines(&[("play/jobs/Job.java", JOB), ("e/SyncJob.java", &polled)], &[]), [("SyncJob.java".to_string(), 12)]);
+    let polled = SYNC.replace(
+        "  private void imbibe",
+        "  public boolean isDone() {\n    return done;\n  }\n\n  private void imbibe",
+    );
+    assert_eq!(
+        lines(&[("play/jobs/Job.java", JOB), ("e/SyncJob.java", &polled)], &[]),
+        [("SyncJob.java".to_string(), 12)]
+    );
 }

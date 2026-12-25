@@ -7,14 +7,23 @@ use crate::typescript::structure::reuse::FileFacts;
 use std::collections::HashSet;
 
 const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-const ERASED: &[&str] = &["import-type-only", "export-type-only", "type-import", "tsd-file", "tsd-type", "tsd-amd"];
+const ERASED: &[&str] = &[
+    "import-type-only",
+    "export-type-only",
+    "type-import",
+    "tsd-file",
+    "tsd-type",
+    "tsd-amd",
+];
 
 fn relative(specifier: &str) -> bool {
     specifier == "." || specifier == ".." || specifier.starts_with("./") || specifier.starts_with("../")
 }
 
 fn target(listing: &Listing, from: &str, specifier: &str) -> String {
-    let resolved = relative(specifier).then(|| resolve::resolve(listing, from, specifier)).flatten();
+    let resolved = relative(specifier)
+        .then(|| resolve::resolve(listing, from, specifier))
+        .flatten();
     resolved.unwrap_or_else(|| specifier.to_string())
 }
 
@@ -24,8 +33,12 @@ fn edges(listing: &Listing, file: &ParsedFile, source: &mut Source) {
         return;
     };
     for dependency in dependencies {
-        let (Some(specifier), Some(kind)) = (dependency[0].as_str(), dependency[1].as_str()) else { continue };
-        let found = relative(specifier).then(|| resolve::resolve(listing, &source.file, specifier)).flatten();
+        let (Some(specifier), Some(kind)) = (dependency[0].as_str(), dependency[1].as_str()) else {
+            continue;
+        };
+        let found = relative(specifier)
+            .then(|| resolve::resolve(listing, &source.file, specifier))
+            .flatten();
         if found.is_some() {
             let written = specifier.rsplit('/').next().unwrap_or_default();
             let suffix = written.rsplit_once('.').map(|(_, suffix)| suffix);
@@ -59,11 +72,24 @@ pub fn link(listing: &Listing, file: &ParsedFile, source: &mut Source, facts: &F
             source.origins.insert(local.clone(), format!("{from}#{imported}"));
         }
     }
-    for local in facts.exports.locals.iter().filter(|local| !erased.contains(&local.exported)) {
-        let imported = source.origins.get(&local.local).and_then(|origin| origin.split_once('#'));
-        let Some((from, imported)) = imported.filter(|(from, _)| *from != name) else { continue };
+    for local in facts
+        .exports
+        .locals
+        .iter()
+        .filter(|local| !erased.contains(&local.exported))
+    {
+        let imported = source
+            .origins
+            .get(&local.local)
+            .and_then(|origin| origin.split_once('#'));
+        let Some((from, imported)) = imported.filter(|(from, _)| *from != name) else {
+            continue;
+        };
         let names = Some(vec![(imported.to_string(), local.exported.clone())]);
-        source.reexports.push(Reexport { target: from.to_string(), names });
+        source.reexports.push(Reexport {
+            target: from.to_string(),
+            names,
+        });
     }
     for reexport in &facts.exports.reexports {
         let found = target(listing, &name, &reexport.specifier);

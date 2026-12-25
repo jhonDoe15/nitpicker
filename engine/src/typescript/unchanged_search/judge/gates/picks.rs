@@ -47,7 +47,9 @@ impl Judge<'_> {
             if taken {
                 return true;
             }
-            let Some(value) = self.meant(at, turn) else { return false };
+            let Some(value) = self.meant(at, turn) else {
+                return false;
+            };
             at = value;
         }
         false
@@ -89,16 +91,25 @@ impl Judge<'_> {
             Kind::Name(_) => !outcome && self.is_position(test, turn),
             Kind::Not(inner) => self.pinned(*inner, !outcome, turn, known),
             Kind::Logic { joint, left, right } => {
-                let (left, right) =
-                    (self.pinned(*left, outcome, turn, known), self.pinned(*right, outcome, turn, known));
-                if (*joint == Joint::And) == outcome { left || right } else { left && right }
+                let (left, right) = (
+                    self.pinned(*left, outcome, turn, known),
+                    self.pinned(*right, outcome, turn, known),
+                );
+                if (*joint == Joint::And) == outcome {
+                    left || right
+                } else {
+                    left && right
+                }
             }
             Kind::Binary { operator, left, right } => match operator {
                 Operator::Same if outcome => self.picks_one(*left, *right, turn),
                 Operator::Different if !outcome => self.picks_one(*left, *right, turn),
                 Operator::Less | Operator::More => {
-                    let (small, large) =
-                        if (*operator == Operator::Less) == outcome { (*left, *right) } else { (*right, *left) };
+                    let (small, large) = if (*operator == Operator::Less) == outcome {
+                        (*left, *right)
+                    } else {
+                        (*right, *left)
+                    };
                     self.is_position(small, turn) && self.world().is_small_number(0, large)
                 }
                 _ => false,
@@ -124,7 +135,9 @@ impl Judge<'_> {
 
     /// The place of the element in the list.
     fn is_position(&self, id: Id, turn: &Turn) -> bool {
-        let Kind::Name(symbol) = self.code.kind(id) else { return false };
+        let Kind::Name(symbol) = self.code.kind(id) else {
+            return false;
+        };
         let named = &self.code.symbols[*symbol];
         named.sources.iter().any(|source| match source.from {
             From::Parameter(function, 1) => self.code.function(function).node == turn.node,

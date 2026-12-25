@@ -10,7 +10,16 @@ use std::sync::LazyLock;
 use tree_sitter::Node;
 
 /// Calls on an environment that leave the inherited variables in it.
-const KEEPING: &[&str] = &["containsKey", "forEach", "get", "getOrDefault", "isEmpty", "put", "putAll", "putIfAbsent"];
+const KEEPING: &[&str] = &[
+    "containsKey",
+    "forEach",
+    "get",
+    "getOrDefault",
+    "isEmpty",
+    "put",
+    "putAll",
+    "putIfAbsent",
+];
 
 /// A folder below the current one, or next to it.
 static NAMED_FOLDER: LazyLock<Regex> =
@@ -27,14 +36,23 @@ pub fn is_current_folder(text: &str) -> bool {
 /// Whether the file may take variables out of a builder's environment: any use of `environment()` other than reading
 /// and adding variables.
 pub fn changes_an_environment(commands: &Commands) -> bool {
-    commands.calls.get("environment").into_iter().flatten().any(|call| !keeps(commands, *call))
+    commands
+        .calls
+        .get("environment")
+        .into_iter()
+        .flatten()
+        .any(|call| !keeps(commands, *call))
 }
 
 fn keeps<'t>(commands: &Commands<'_, 't>, environment: Node<'t>) -> bool {
-    let Some(holder) = parent(environment) else { return false };
+    let Some(holder) = parent(environment) else {
+        return false;
+    };
     match holder.kind() {
         "method_invocation" => keeps_variables(commands, holder),
-        "variable_declarator" => holder.child_by_field_name("name").is_some_and(|name| only_added_to(commands, name)),
+        "variable_declarator" => holder
+            .child_by_field_name("name")
+            .is_some_and(|name| only_added_to(commands, name)),
         "expression_statement" => true,
         _ => false,
     }
@@ -127,7 +145,9 @@ pub fn built<'t>(commands: &Commands<'_, 't>, creation: Node<'t>) -> Option<Buil
         let holder = parent(end)?;
         let name = match holder.kind() {
             "variable_declarator" => holder.child_by_field_name("name"),
-            "assignment_expression" => holder.child_by_field_name("left").filter(|left| left.kind() == "identifier"),
+            "assignment_expression" => holder
+                .child_by_field_name("left")
+                .filter(|left| left.kind() == "identifier"),
             _ => None,
         };
         match name {
@@ -144,7 +164,10 @@ pub fn built<'t>(commands: &Commands<'_, 't>, creation: Node<'t>) -> Option<Buil
         }
     }
     let moved = settings.folders.iter().any(|folder| is_elsewhere(commands, *folder));
-    Some(Built { command: settings.command.unwrap_or(creation), moved })
+    Some(Built {
+        command: settings.command.unwrap_or(creation),
+        moved,
+    })
 }
 
 /// Whether a builder handed on here only reaches code of this file, where nothing changes an environment.
@@ -162,7 +185,11 @@ fn stays<'t>(commands: &Commands<'_, 't>, builder: Node<'t>) -> bool {
 
 /// Whether a folder is not the project's own.
 pub fn is_elsewhere<'t>(commands: &Commands<'_, 't>, folder: Node<'t>) -> bool {
-    let named = (folder.kind() == "identifier").then(|| commands.declarator(folder)).flatten();
-    let value = named.and_then(|declared| declared.child_by_field_name("value")).map_or(folder, unwrap);
+    let named = (folder.kind() == "identifier")
+        .then(|| commands.declarator(folder))
+        .flatten();
+    let value = named
+        .and_then(|declared| declared.child_by_field_name("value"))
+        .map_or(folder, unwrap);
     !CURRENT_FOLDER.is_match(commands.file.text_of(value))
 }

@@ -36,7 +36,10 @@ fn jumps_out_of(statement: Node) -> bool {
         let target = |jump: Node| jump_target(jump).map(|target| (jump.index, target.index));
         Leaps(view.nodes().filter(|node| is_jump(*node)).filter_map(target).collect())
     });
-    leaps.0.iter().any(|(jump, target)| statement.contains(view.at(*jump)) && !statement.contains(view.at(*target)))
+    leaps
+        .0
+        .iter()
+        .any(|(jump, target)| statement.contains(view.at(*jump)) && !statement.contains(view.at(*target)))
 }
 
 fn ends_function(statement: Option<Node>) -> bool {
@@ -76,13 +79,18 @@ fn from_here(node: Node) -> Vec<Node> {
 }
 
 fn exit_after<'v>(node: Node<'v>, lp: Node<'v>) -> Option<Exit<'v>> {
-    std::iter::once(node).chain(node.ancestors()).take_while(|step| *step != lp).find_map(|step| exit_among(&from_here(step)))
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .take_while(|step| *step != lp)
+        .find_map(|step| exit_among(&from_here(step)))
 }
 
 /// `isCaughtInLoop`: the `catch` of a `try` that itself runs in a loop gets the error, and the loop may go on.
 fn is_caught_in_loop(node: Node) -> bool {
     let catches = |ancestor: Node| {
-        let handler = ancestor.node("handler").filter(|_| ancestor.is("TryStatement") && ancestor.node("block").is_some_and(|block| block.contains(node)));
+        let handler = ancestor.node("handler").filter(|_| {
+            ancestor.is("TryStatement") && ancestor.node("block").is_some_and(|block| block.contains(node))
+        });
         handler.is_some_and(|handler| !ends_function(handler.node("body")))
     };
     let mut caught = false;
@@ -100,7 +108,9 @@ fn runs_once(node: Node, types: &RefCell<Types>) -> Option<bool> {
     if enclosing_loop(node, types)?.is_some() {
         return Some(false);
     }
-    node.ancestors().find(|ancestor| is_function(*ancestor)).map_or(Some(true), |around| runs_once(around, types))
+    node.ancestors()
+        .find(|ancestor| is_function(*ancestor))
+        .map_or(Some(true), |around| runs_once(around, types))
 }
 
 fn outermost_loop<'v>(lp: Node<'v>, types: &RefCell<Types>) -> Option<Node<'v>> {
@@ -111,15 +121,23 @@ fn outermost_loop<'v>(lp: Node<'v>, types: &RefCell<Types>) -> Option<Node<'v>> 
 }
 
 fn leaves(node: Node, types: &RefCell<Types>) -> Option<bool> {
-    let Some(Site::Loop(lp)) = enclosing_loop(node, types)? else { return runs_once(node, types) };
+    let Some(Site::Loop(lp)) = enclosing_loop(node, types)? else {
+        return runs_once(node, types);
+    };
     match exit_after(node, lp) {
         Some(Exit::Function) => runs_once(outermost_loop(lp, types)?, types),
-        Some(Exit::Jump(jump)) if jump.is("BreakStatement") => jump_target(jump).map_or(Some(false), |target| leaves(target, types)),
+        Some(Exit::Jump(jump)) if jump.is("BreakStatement") => {
+            jump_target(jump).map_or(Some(false), |target| leaves(target, types))
+        }
         _ => Some(false),
     }
 }
 
 /// `leavesItsLoops`; `None` when the compiler refused.
 pub fn leaves_its_loops(node: Node, types: &RefCell<Types>) -> Option<bool> {
-    if is_caught_in_loop(node) { Some(false) } else { leaves(node, types) }
+    if is_caught_in_loop(node) {
+        Some(false)
+    } else {
+        leaves(node, types)
+    }
 }

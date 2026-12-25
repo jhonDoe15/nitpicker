@@ -26,7 +26,11 @@ impl Budget {
     pub fn begin(seconds: i64) -> Budget {
         let nanoseconds = (if seconds > 0 { seconds } else { 240 }).wrapping_mul(1_000_000_000);
         let limit = u64::try_from(nanoseconds).ok().map(Duration::from_nanos);
-        Budget { start: Instant::now(), limit, oversized: Cell::new(0) }
+        Budget {
+            start: Instant::now(),
+            limit,
+            oversized: Cell::new(0),
+        }
     }
 
     pub fn expired(&self) -> bool {
@@ -63,8 +67,23 @@ impl MethodFlow {
         external: bool,
         budget: Rc<Budget>,
     ) -> MethodFlow {
-        let file = owner.lines().file().or(owner.class.source_file.as_deref()).unwrap_or("").to_string();
-        MethodFlow { id, owner, method, file, name, external, budget, asked: OnceCell::new(), loops: OnceCell::new() }
+        let file = owner
+            .lines()
+            .file()
+            .or(owner.class.source_file.as_deref())
+            .unwrap_or("")
+            .to_string();
+        MethodFlow {
+            id,
+            owner,
+            method,
+            file,
+            name,
+            external,
+            budget,
+            asked: OnceCell::new(),
+            loops: OnceCell::new(),
+        }
     }
 
     pub fn def(&self) -> &Method {
@@ -197,12 +216,16 @@ impl MethodFlow {
 
     /// The values the instruction takes from the stack, first pushed first.
     pub fn operands(&self, index: usize) -> Vec<Sources<'_>> {
-        let (Some(frames), Some(insn)) = (self.frames(), self.insn(index)) else { return Vec::new() };
+        let (Some(frames), Some(insn)) = (self.frames(), self.insn(index)) else {
+            return Vec::new();
+        };
         let (count, size) = (consumed(insn), frames.stack_size(index));
         if !frames.reached(index) || count > size {
             return Vec::new();
         }
-        (size - count..size).map(|position| frames.stack(index, position)).collect()
+        (size - count..size)
+            .map(|position| frames.stack(index, position))
+            .collect()
     }
 
     pub fn argument(&self, call: usize, argument: usize) -> Option<Sources<'_>> {

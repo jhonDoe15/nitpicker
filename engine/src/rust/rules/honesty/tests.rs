@@ -294,5 +294,8 @@ fn a_value_is_read_before_the_next_wait() {
 fn a_wait_that_cannot_be_too_short_is_left_alone() {
     let found = lines(&SleepBeforeAssertion, "src/a.rs", NOT_TOO_SHORT);
     assert!(found.is_empty(), "{found:?}");
-    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41, 51, 53, 55, 64, 72, 79, 85, 87]);
+    assert_eq!(
+        lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT),
+        [9, 16, 22, 29, 35, 41, 51, 53, 55, 64, 72, 79, 85, 87]
+    );
 }

@@ -16,12 +16,16 @@ pub enum Empty {
 }
 
 /// Members that make an object a result that tells a failure from nothing.
-const TELLING: &[&str] = &["ok", "success", "loaded", "valid", "error", "errors", "failed", "isError", "hasError"];
+const TELLING: &[&str] = &[
+    "ok", "success", "loaded", "valid", "error", "errors", "failed", "isError", "hasError",
+];
 
 fn object(object: &ObjectExpression) -> Option<Empty> {
     let mut members = Vec::new();
     for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            return None;
+        };
         let name = property.key.static_name()?.as_str()?.to_string();
         if TELLING.contains(&name.as_str()) {
             return None;
@@ -66,11 +70,17 @@ pub enum Ending {
 }
 
 fn set_empty(statement: &Statement) -> Option<(u32, Empty)> {
-    let Statement::ExpressionStatement(line) = statement else { return None };
-    let Expression::AssignmentExpression(set) = line.expression.get_inner_expression() else { return None };
+    let Statement::ExpressionStatement(line) = statement else {
+        return None;
+    };
+    let Expression::AssignmentExpression(set) = line.expression.get_inner_expression() else {
+        return None;
+    };
     let is_plain = set.operator.is_assign() && matches!(set.left, AssignmentTarget::AssignmentTargetIdentifier(_));
     let value = set.right.get_inner_expression();
-    empty(value).filter(|_| is_plain).map(|empty| (value.span().start, empty))
+    empty(value)
+        .filter(|_| is_plain)
+        .map(|empty| (value.span().start, empty))
 }
 
 pub fn ending(statements: &[Statement]) -> Option<Ending> {
@@ -79,10 +89,15 @@ pub fn ending(statements: &[Statement]) -> Option<Ending> {
         let value = last.argument.as_ref().map(Expression::get_inner_expression);
         let empty = value.map_or(Some(Empty::Undefined), empty)?;
         let start = value.map_or(last.span.start, |value| value.span().start);
-        return before.iter().all(only_logs).then_some(Ending::Returns(Dropped { start, empty, told }));
+        return before
+            .iter()
+            .all(only_logs)
+            .then_some(Ending::Returns(Dropped { start, empty, told }));
     }
     let set: Vec<(u32, Empty)> = statements.iter().filter_map(set_empty).collect();
-    let all_log = statements.iter().all(|statement| set_empty(statement).is_some() || only_logs(statement));
+    let all_log = statements
+        .iter()
+        .all(|statement| set_empty(statement).is_some() || only_logs(statement));
     match set.into_iter().next() {
         _ if !all_log => None,
         Some((start, empty)) => Some(Ending::Sets(Dropped { start, empty, told })),
@@ -93,7 +108,11 @@ pub fn ending(statements: &[Statement]) -> Option<Ending> {
 fn of_block(body: &FunctionBody) -> Option<Dropped> {
     match ending(&body.statements)? {
         Ending::Returns(dropped) => Some(dropped),
-        Ending::Leaves { told } => Some(Dropped { start: body.span.start, empty: Empty::Undefined, told }),
+        Ending::Leaves { told } => Some(Dropped {
+            start: body.span.start,
+            empty: Empty::Undefined,
+            told,
+        }),
         Ending::Sets(_) => None,
     }
 }
@@ -108,8 +127,16 @@ pub fn handler(handler: &Expression) -> Option<Dropped> {
                 let value = body.as_expression()?.get_inner_expression();
                 let start = value.span().start;
                 match empty(value) {
-                    Some(empty) => Some(Dropped { start, empty, told: None }),
-                    None => told(value).map(|told| Dropped { start, empty: Empty::Undefined, told: Some(told) }),
+                    Some(empty) => Some(Dropped {
+                        start,
+                        empty,
+                        told: None,
+                    }),
+                    None => told(value).map(|told| Dropped {
+                        start,
+                        empty: Empty::Undefined,
+                        told: Some(told),
+                    }),
                 }
             }
         },

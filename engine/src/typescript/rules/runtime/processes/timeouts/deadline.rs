@@ -1,7 +1,7 @@
 //! `process-timeout-options.mts`: the options argument of a process call and whether they give it a deadline.
 use super::keys::{is_null_literal, property_key_name};
 use super::mutations::options_may_change;
-use crate::typescript::rules::fan_out::resolve::{is_function_node, Env};
+use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::support::view::Node;
 
@@ -29,7 +29,9 @@ pub fn resolved_through<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Opt
 }
 
 fn is_undefined(env: Env<'_, '_, '_>, node: Option<Node>) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some("undefined") && env.undeclared(node, "undefined"))
+    node.is_some_and(|node| {
+        node.is("Identifier") && node.name().as_deref() == Some("undefined") && env.undeclared(node, "undefined")
+    })
 }
 
 fn is_nothing(env: Env<'_, '_, '_>, node: Option<Node>) -> bool {
@@ -41,7 +43,11 @@ fn property_value<'v>(property: Node<'v>, previous: OptionValue<'v>, key: &str) 
     if name.as_deref() == Some(key) {
         return property.node("value").map_or(OptionValue::Missing, OptionValue::Node);
     }
-    if property.flag("computed") && name.is_none() { OptionValue::Unknown } else { previous }
+    if property.flag("computed") && name.is_none() {
+        OptionValue::Unknown
+    } else {
+        previous
+    }
 }
 
 fn expand_options<'v>(env: Env<'_, '_, 'v>, entry: &Entry<'v>, call: Node<'v>) -> (bool, Vec<Entry<'v>>) {
@@ -55,7 +61,10 @@ fn expand_options<'v>(env: Env<'_, '_, 'v>, entry: &Entry<'v>, call: Node<'v>) -
     }
     if let Some(object) = value.filter(|value| value.is("ObjectExpression") && !entry.ancestors.contains(value)) {
         let ancestors: Vec<Node> = entry.ancestors.iter().copied().chain(std::iter::once(object)).collect();
-        let properties = object.nodes("properties").into_iter().map(|property| Entry { node: Some(property), ancestors: ancestors.clone() });
+        let properties = object.nodes("properties").into_iter().map(|property| Entry {
+            node: Some(property),
+            ancestors: ancestors.clone(),
+        });
         return (false, properties.collect());
     }
     let unknown = value.is_some_and(|value| !is_undefined(env, Some(value)) && !is_null_literal(value));
@@ -63,7 +72,10 @@ fn expand_options<'v>(env: Env<'_, '_, 'v>, entry: &Entry<'v>, call: Node<'v>) -
 }
 
 fn read_option<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, options: Option<Node<'v>>, key: &str) -> OptionValue<'v> {
-    let mut pending = vec![Entry { node: options, ancestors: Vec::new() }];
+    let mut pending = vec![Entry {
+        node: options,
+        ancestors: Vec::new(),
+    }];
     let mut value = OptionValue::Missing;
     let mut index = 0;
     while index < pending.len() {
@@ -101,7 +113,8 @@ pub fn options_argument<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, command_only: 
     } else {
         argument(1)
     };
-    let callback = resolved_through(env, options).is_some_and(is_function_node) || env.resolve_function(options).is_some();
+    let callback =
+        resolved_through(env, options).is_some_and(is_function_node) || env.resolve_function(options).is_some();
     if callback { None } else { options }
 }
 
@@ -111,7 +124,8 @@ fn timeout_missing<'v>(env: Env<'_, '_, 'v>, timeout: Option<Node<'v>>) -> bool 
     if is_undefined(env, value) {
         return true;
     }
-    env.constant_number(value).is_some_and(|number| !number.is_finite() || number <= 0.0)
+    env.constant_number(value)
+        .is_some_and(|number| !number.is_finite() || number <= 0.0)
 }
 
 fn signal_missing<'v>(env: Env<'_, '_, 'v>, signal: OptionValue<'v>) -> bool {
@@ -123,8 +137,18 @@ fn signal_missing<'v>(env: Env<'_, '_, 'v>, signal: OptionValue<'v>) -> bool {
 }
 
 /// `lacksDeadline`: a call whose options give no positive timeout and none of the signal options.
-pub fn lacks_deadline<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, options: Option<Node<'v>>, signal_keys: &[&str]) -> bool {
-    if call.list("arguments").into_iter().flatten().any(|argument| argument.is("SpreadElement")) {
+pub fn lacks_deadline<'v>(
+    env: Env<'_, '_, 'v>,
+    call: Node<'v>,
+    options: Option<Node<'v>>,
+    signal_keys: &[&str],
+) -> bool {
+    if call
+        .list("arguments")
+        .into_iter()
+        .flatten()
+        .any(|argument| argument.is("SpreadElement"))
+    {
         return false;
     }
     let timeout = match read_option(env, call, options, "timeout") {
@@ -135,5 +159,7 @@ pub fn lacks_deadline<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, options: Option<
     if !timeout_missing(env, timeout) {
         return false;
     }
-    signal_keys.iter().all(|key| signal_missing(env, read_option(env, call, options, key)))
+    signal_keys
+        .iter()
+        .all(|key| signal_missing(env, read_option(env, call, options, key)))
 }

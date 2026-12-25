@@ -48,7 +48,11 @@ impl<'a> Eval<'a> {
         Eval {
             program,
             exprs: Exprs::default(),
-            flows: program.all().into_iter().filter(|flow| !callers::is_made_by_the_compiler(flow.def())).collect(),
+            flows: program
+                .all()
+                .into_iter()
+                .filter(|flow| !callers::is_made_by_the_compiler(flow.def()))
+                .collect(),
             nodes: RefCell::default(),
             returned: RefCell::default(),
             given: RefCell::default(),
@@ -59,11 +63,15 @@ impl<'a> Eval<'a> {
     }
 
     pub fn value(&self, flow: &Rc<MethodFlow>, sources: Sources<'_>) -> Id {
-        self.exprs.any(sources.iter().map(|source| self.node(flow, *source as usize)))
+        self.exprs
+            .any(sources.iter().map(|source| self.node(flow, *source as usize)))
     }
 
     pub fn operands(&self, flow: &Rc<MethodFlow>, index: usize) -> Vec<Id> {
-        flow.operands(index).iter().map(|sources| self.value(flow, sources)).collect()
+        flow.operands(index)
+            .iter()
+            .map(|sources| self.value(flow, sources))
+            .collect()
     }
 
     fn top(&self, flow: &Rc<MethodFlow>, index: usize) -> Id {
@@ -88,7 +96,10 @@ impl<'a> Eval<'a> {
 
     fn made(&self, flow: &Rc<MethodFlow>, index: usize) -> Id {
         let Some(insn) = flow.insn(index) else { return UNKNOWN };
-        let call = |of: &[Id]| Expr::Call { place: Place { flow: flow.id, index }, of: of.into() };
+        let call = |of: &[Id]| Expr::Call {
+            place: Place { flow: flow.id, index },
+            of: of.into(),
+        };
         let expr = match &insn.operand {
             Operand::Var(slot) if is_load(flow, index) => return self.local(flow, index, u32::from(*slot)),
             Operand::Var(_) => return self.top(flow, index),
@@ -101,7 +112,11 @@ impl<'a> Eval<'a> {
             }
             Operand::Field(member) if insn.opcode == GETFIELD => {
                 let class = self.declaring(&member.owner, &member.name);
-                let field = Expr::Field { of: self.top(flow, index), class, name: member.name.clone() };
+                let field = Expr::Field {
+                    of: self.top(flow, index),
+                    class,
+                    name: member.name.clone(),
+                };
                 return self.named(self.exprs.add(field), &member.name);
             }
             Operand::Method(_) if self.is_changed_later(flow, index) => call(&self.operands(flow, index)),
@@ -120,18 +135,29 @@ impl<'a> Eval<'a> {
     }
 
     fn named(&self, value: Id, name: &str) -> Id {
-        if names::left_out(name) { self.exprs.add(Expr::LeftOut(value)) } else { value }
+        if names::left_out(name) {
+            self.exprs.add(Expr::LeftOut(value))
+        } else {
+            value
+        }
     }
 
     fn local(&self, flow: &Rc<MethodFlow>, index: usize, slot: u32) -> Id {
-        let Some(sources) = flow.local(index) else { return UNKNOWN };
+        let Some(sources) = flow.local(index) else {
+            return UNKNOWN;
+        };
         let mut ways: Vec<Id> = sources.iter().map(|source| self.node(flow, *source as usize)).collect();
         if slot < flow.parameter_slot(usize::MAX) && self.is_given(flow, index, slot) {
             let changed = self.changes_parameter(flow, slot, 0);
-            ways.push(if changed { UNKNOWN } else { self.exprs.add(Expr::Parameter(slot)) });
+            ways.push(if changed {
+                UNKNOWN
+            } else {
+                self.exprs.add(Expr::Parameter(slot))
+            });
         }
         let value = self.exprs.any(ways);
-        flow.local_name(slot, index).map_or(value, |name| self.named(value, name))
+        flow.local_name(slot, index)
+            .map_or(value, |name| self.named(value, name))
     }
 
     fn is_given(&self, flow: &MethodFlow, index: usize, slot: u32) -> bool {

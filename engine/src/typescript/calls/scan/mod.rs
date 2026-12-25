@@ -44,8 +44,16 @@ fn is_unnamed_default(export: &Export) -> bool {
 }
 
 pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
-    let semantic = oxc_semantic::SemanticBuilder::new().with_build_nodes(true).build(file.program).semantic;
-    let site = Site { file, semantic: &semantic, relative, test };
+    let semantic = oxc_semantic::SemanticBuilder::new()
+        .with_build_nodes(true)
+        .build(file.program)
+        .semantic;
+    let site = Site {
+        file,
+        semantic: &semantic,
+        relative,
+        test,
+    };
     let exports = module::of(file, relative).exports;
     let scoping = semantic.scoping();
     let mut scanned = Scanned {
@@ -74,14 +82,20 @@ pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
                 {
                     let local = local.name.to_string();
                     scanned.exports.retain(|export| !is_unnamed_default(export));
-                    scanned.exports.push(Export::Local { exported: "default".to_string(), local });
+                    scanned.exports.push(Export::Local {
+                        exported: "default".to_string(),
+                        local,
+                    });
                 }
             }
             AstKind::TSEnumDeclaration(listed) => {
                 let name = listed.id.name.to_string();
                 if matches!(site.kind(semantic.nodes().parent_id(id)), AstKind::ExportDeclaration(_)) {
                     scanned.script = false;
-                    scanned.exports.push(Export::Local { exported: name.clone(), local: name.clone() });
+                    scanned.exports.push(Export::Local {
+                        exported: name.clone(),
+                        local: name.clone(),
+                    });
                 }
                 if root(listed.id.symbol_id.get()) {
                     scanned.enums.push(name);
@@ -107,8 +121,12 @@ pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
                         Specifier::ImportDefaultSpecifier(_) => Some("default".to_string()),
                         Specifier::ImportNamespaceSpecifier(_) => None,
                     };
-                    let Some(symbol) = specifier.local().symbol_id.get() else { continue };
-                    let Some(source) = import.source.value.as_str() else { continue };
+                    let Some(symbol) = specifier.local().symbol_id.get() else {
+                        continue;
+                    };
+                    let Some(source) = import.source.value.as_str() else {
+                        continue;
+                    };
                     scanned.imports.push(imported(&site, source, name, symbol));
                 }
             }

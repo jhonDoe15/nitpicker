@@ -18,7 +18,9 @@ fn tested(context: &Context, mut node: Node) -> bool {
             }
             "unary_expression" => return up.child(0).is_some_and(|op| op.kind() == "!"),
             "binary_expression" => {
-                let Some(op) = up.child_by_field_name("operator") else { return false };
+                let Some(op) = up.child_by_field_name("operator") else {
+                    return false;
+                };
                 return match context.text(op) {
                     "&&" | "||" => true,
                     "==" | "!=" if up.child_by_field_name("left") == Some(node) => {
@@ -37,8 +39,12 @@ fn tested(context: &Context, mut node: Node) -> bool {
 }
 
 fn literal_assignment(context: &Context, node: Node) -> bool {
-    let Some(left) = node.child_by_field_name("left").map(unwrap) else { return false };
-    let Some(right) = node.child_by_field_name("right") else { return false };
+    let Some(left) = node.child_by_field_name("left").map(unwrap) else {
+        return false;
+    };
+    let Some(right) = node.child_by_field_name("right") else {
+        return false;
+    };
     left.kind() == "identifier"
         && node.child_by_field_name("operator").is_some_and(|op| op.kind() == "=")
         && matches!(
@@ -61,8 +67,9 @@ fn adjacent_condition(mut node: Node) -> Option<Node> {
         match up.kind() {
             "parenthesized_expression" | "unary_expression" => node = up,
             "if_statement" | "do_statement" if up.child_by_field_name("condition") == Some(node) => {
-                let next = || std::iter::successors(up.next_named_sibling(), |s| s.next_named_sibling())
-                    .find(|s| !s.is_extra());
+                let next = || {
+                    std::iter::successors(up.next_named_sibling(), |s| s.next_named_sibling()).find(|s| !s.is_extra())
+                };
                 let statement = if up.kind() == "do_statement" {
                     next()?
                 } else {
@@ -88,7 +95,11 @@ pub fn check(context: &Context, methods: &[Compiled]) {
     for method in methods {
         let mut seen = HashSet::new();
         let mut adjacent = HashSet::new();
-        for &node in method.nodes.iter().filter(|node| node.kind() == "assignment_expression") {
+        for &node in method
+            .nodes
+            .iter()
+            .filter(|node| node.kind() == "assignment_expression")
+        {
             if adjacent.contains(&node.id()) || !tested(context, node) || !literal_assignment(context, node) {
                 continue;
             }
@@ -99,7 +110,15 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             if seen.insert(line) {
                 let label = &method.label;
                 let message = format!("{label} assigns boolean literal in boolean expression");
-                context.report_listed(RULE, node, line, message, place::function(label), 1, vec![label.clone()]);
+                context.report_listed(
+                    RULE,
+                    node,
+                    line,
+                    message,
+                    place::function(label),
+                    1,
+                    vec![label.clone()],
+                );
             }
         }
     }

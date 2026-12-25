@@ -4,9 +4,9 @@ mod child;
 mod parent;
 
 use crate::typescript::ParsedFile;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::row_fetches::declared_names;
 use crate::typescript::row_fetches::find::{Body, Callable, Module, default_function, function_named};
+use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use parent::{Known, Stale};
@@ -22,7 +22,11 @@ fn considered(relative: &str) -> bool {
 
 fn listed(copies: &[String]) -> String {
     let named: Vec<String> = copies.iter().take(NAMED).map(|name| format!("`{name}`")).collect();
-    let more = if copies.len() > NAMED { format!(" and {} more", copies.len() - NAMED) } else { String::new() };
+    let more = if copies.len() > NAMED {
+        format!(" and {} more", copies.len() - NAMED)
+    } else {
+        String::new()
+    };
     named.join(", ") + &more
 }
 
@@ -73,5 +77,13 @@ fn sites(parsed: &ParsedFile) -> BTreeMap<u32, String> {
 }
 
 pub fn run(args: &[String]) {
-    each_file(COMMAND, args, Check { considered, concerned: |text| text.contains("useState"), found: |parsed| Some(sites(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned: |text| text.contains("useState"),
+            found: |parsed| Some(sites(parsed)),
+        },
+    );
 }

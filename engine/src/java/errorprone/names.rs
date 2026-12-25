@@ -1,7 +1,7 @@
 //! Checks on how things are named and imported.
-use crate::engine::nodes::java_kinds::Tag;
 use super::fixes::Fix;
 use super::{Context, namefixes, typevars};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
 use tree_sitter::Node;
 
@@ -11,12 +11,21 @@ pub fn lowercase_terms(name: &str) -> Vec<String> {
         return vec![name.to_string()];
     }
     let letters: Vec<char> = name.chars().collect();
-    let digits_from = letters.len() - letters.iter().rev().take_while(|letter| letter.is_ascii_digit()).count();
+    let digits_from = letters.len()
+        - letters
+            .iter()
+            .rev()
+            .take_while(|letter| letter.is_ascii_digit())
+            .count();
     let mut terms = vec![String::new()];
     for (at, letter) in letters.iter().enumerate() {
         let before = at.checked_sub(1).map(|index| letters[index]);
-        let step = before.is_some_and(|before| (before.is_ascii_lowercase() || before.is_ascii_digit()) && letter.is_ascii_uppercase());
-        let digits = at == digits_from && at < letters.len() && before.is_some_and(|before| !before.is_ascii_digit() && before != '_');
+        let step = before.is_some_and(|before| {
+            (before.is_ascii_lowercase() || before.is_ascii_digit()) && letter.is_ascii_uppercase()
+        });
+        let digits = at == digits_from
+            && at < letters.len()
+            && before.is_some_and(|before| !before.is_ascii_digit() && before != '_');
         if *letter == '_' || step || digits {
             terms.push(String::new());
         }
@@ -32,22 +41,45 @@ pub fn type_parameter_naming(context: &Context, node: Node) {
     if node.tag() != "type_parameter" {
         return;
     }
-    let Some(name_node) = children(node).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")) else { return };
+    let Some(name_node) = children(node)
+        .into_iter()
+        .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
+    else {
+        return;
+    };
     let name = context.text(name_node);
     if typevars::valid_name(name) {
         return;
     }
     let message = if name.ends_with('T') {
-        format!("Type Parameters should be an UpperCamelCase name followed by the letter 'T'. {name} ends in T, but is not a valid UpperCamelCase name")
+        format!(
+            "Type Parameters should be an UpperCamelCase name followed by the letter 'T'. {name} ends in T, but is not a valid UpperCamelCase name"
+        )
     } else {
-        format!("Type Parameter {name} must be a single letter with an optional numeric suffix, or an UpperCamelCase name followed by the letter 'T'.")
+        format!(
+            "Type Parameter {name} must be a single letter with an optional numeric suffix, or an UpperCamelCase name followed by the letter 'T'."
+        )
     };
-    let Some(owner) = crate::engine::source::parent(node).and_then(crate::engine::source::parent) else { return };
+    let Some(owner) = crate::engine::source::parent(node).and_then(crate::engine::source::parent) else {
+        return;
+    };
     let mut fixes = Vec::new();
     if !typevars::non_class_name_with_t(name) {
-        fixes.push(typevars::rename(context, owner, node, name, &typevars::followed_with_t(name)));
+        fixes.push(typevars::rename(
+            context,
+            owner,
+            node,
+            name,
+            &typevars::followed_with_t(name),
+        ));
     }
-    fixes.push(typevars::rename(context, owner, node, name, &typevars::single_letter(context, owner, name)));
+    fixes.push(typevars::rename(
+        context,
+        owner,
+        node,
+        name,
+        &typevars::single_letter(context, owner, name),
+    ));
     context.report_fixed("TypeParameterNaming", node, name_node.start_byte(), &message, &fixes);
 }
 
@@ -55,25 +87,36 @@ pub fn wildcard_import(context: &Context, node: Node) {
     if node.tag() != "program" {
         return;
     }
-    let first = children(node)
-        .into_iter()
-        .find(|part| part.kind() == "import_declaration" && children(*part).iter().any(|inner| inner.kind() == "asterisk"));
+    let first = children(node).into_iter().find(|part| {
+        part.kind() == "import_declaration" && children(*part).iter().any(|inner| inner.kind() == "asterisk")
+    });
     if let Some(first) = first {
-        context.report("WildcardImport", first, first.start_byte(), "Wildcard imports, static or otherwise, should not be used");
+        context.report(
+            "WildcardImport",
+            first,
+            first.start_byte(),
+            "Wildcard imports, static or otherwise, should not be used",
+        );
     }
 }
 
-const UNEXPLAINED: &str = "Use of @SuppressWarnings should be accompanied by a comment describing why the warning is safe to ignore.";
+const UNEXPLAINED: &str =
+    "Use of @SuppressWarnings should be accompanied by a comment describing why the warning is safe to ignore.";
 
 pub fn suppress_warnings_without_explanation(context: &Context, node: Node) {
     if node.tag() != "annotation" {
         return;
     }
-    let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let name = node
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default();
     if !matches!(name, "SuppressWarnings" | "java.lang.SuppressWarnings") {
         return;
     }
-    let Some(arguments) = node.child_by_field_name("arguments") else { return };
+    let Some(arguments) = node.child_by_field_name("arguments") else {
+        return;
+    };
     let mut named = false;
     crate::engine::source::walk(arguments, |part| {
         if part.kind() == "string_literal" {
@@ -81,17 +124,30 @@ pub fn suppress_warnings_without_explanation(context: &Context, node: Node) {
             named |= matches!(value.as_str(), "deprecation" | "rawtypes" | "unchecked");
         }
     });
-    let Some(holder) = crate::engine::source::parent(node).filter(|_| named) else { return };
-    let (first, last) = (context.line_of(holder.start_byte()), context.line_of(holder.end_byte().saturating_sub(1)));
+    let Some(holder) = crate::engine::source::parent(node).filter(|_| named) else {
+        return;
+    };
+    let (first, last) = (
+        context.line_of(holder.start_byte()),
+        context.line_of(holder.end_byte().saturating_sub(1)),
+    );
     let mut explained = false;
     crate::engine::source::walk(context.file.tree.root_node(), |part| {
         if part.kind().ends_with("comment") {
-            let (from, to) = (context.line_of(part.start_byte()), context.line_of(part.end_byte().saturating_sub(1)));
+            let (from, to) = (
+                context.line_of(part.start_byte()),
+                context.line_of(part.end_byte().saturating_sub(1)),
+            );
             explained |= from <= last + 1 && to + 1 >= first;
         }
     });
     if !explained {
-        context.report("SuppressWarningsWithoutExplanation", node, node.start_byte(), UNEXPLAINED);
+        context.report(
+            "SuppressWarningsWithoutExplanation",
+            node,
+            node.start_byte(),
+            UNEXPLAINED,
+        );
     }
 }
 
@@ -112,18 +168,24 @@ fn mentions(context: &Context, kind: Node, wanted: &str, own: &[(String, Node)],
             }
         }
     });
-    found || next.into_iter().any(|parameter| {
-        children(parameter).into_iter().filter(|part| part.kind() == "type_bound").any(|bound| mentions(context, bound, wanted, own, seen))
-    })
+    found
+        || next.into_iter().any(|parameter| {
+            children(parameter)
+                .into_iter()
+                .filter(|part| part.kind() == "type_bound")
+                .any(|bound| mentions(context, bound, wanted, own, seen))
+        })
 }
 
 pub fn type_parameter_unused_in_formals(context: &Context, node: Node) {
     if node.tag() != "method_declaration" {
         return;
     }
-    let (Some(list), Some(returns), Some(name)) =
-        (node.child_by_field_name("type_parameters"), node.child_by_field_name("type"), node.child_by_field_name("name"))
-    else {
+    let (Some(list), Some(returns), Some(name)) = (
+        node.child_by_field_name("type_parameters"),
+        node.child_by_field_name("type"),
+        node.child_by_field_name("name"),
+    ) else {
         return;
     };
     let returned = match returns.kind() {
@@ -141,30 +203,55 @@ pub fn type_parameter_unused_in_formals(context: &Context, node: Node) {
         .into_iter()
         .filter(|part| part.kind() == "type_parameter")
         .filter_map(|part| {
-            let name = children(part).into_iter().find(|inner| matches!(inner.kind(), "type_identifier" | "identifier"))?;
+            let name = children(part)
+                .into_iter()
+                .find(|inner| matches!(inner.kind(), "type_identifier" | "identifier"))?;
             Some((context.text(name).to_string(), part))
         })
         .collect();
     let wanted = context.text(returned);
-    let Some((_, parameter)) = own.iter().find(|(other, _)| other == wanted) else { return };
+    let Some((_, parameter)) = own.iter().find(|(other, _)| other == wanted) else {
+        return;
+    };
     let bounded = children(*parameter)
         .into_iter()
         .filter(|part| part.kind() == "type_bound")
         .any(|bound| mentions(context, bound, wanted, &own, &mut vec![wanted.to_string()]));
-    let used = node.child_by_field_name("parameters").is_some_and(|formals| mentions(context, formals, wanted, &own, &mut Vec::new()));
+    let used = node
+        .child_by_field_name("parameters")
+        .is_some_and(|formals| mentions(context, formals, wanted, &own, &mut Vec::new()));
     if !bounded && !used {
-        context.report("TypeParameterUnusedInFormals", node, name.start_byte(), UNUSED_IN_FORMALS);
+        context.report(
+            "TypeParameterUnusedInFormals",
+            node,
+            name.start_byte(),
+            UNUSED_IN_FORMALS,
+        );
     }
 }
 
 const CHAINS: &[&str] = &["scoped_type_identifier", "scoped_identifier", "field_access"];
-const BAD_NESTED: &[&str] = &["Builder", "BuilderFactory", "Callback", "Class", "Enum", "Factory", "Type", "Key", "Id", "Provider"];
+const BAD_NESTED: &[&str] = &[
+    "Builder",
+    "BuilderFactory",
+    "Callback",
+    "Class",
+    "Enum",
+    "Factory",
+    "Type",
+    "Key",
+    "Id",
+    "Provider",
+];
 
 /// The dotted text of a name, leaving out type-use annotations such as the one in `java.util.@Nullable List`.
 fn without_annotations(context: &Context, node: Node) -> String {
     let mut text = String::new();
     let mut at = node.start_byte();
-    for part in children(node).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")) {
+    for part in children(node)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+    {
         text.push_str(&context.file.text[at..part.start_byte()]);
         at = part.end_byte();
     }
@@ -174,11 +261,24 @@ fn without_annotations(context: &Context, node: Node) -> String {
 
 fn dotted(context: &Context, node: Node) -> Option<String> {
     let text: String = if node.kind() == "scoped_type_identifier" {
-        without_annotations(context, node).chars().filter(|letter| !letter.is_whitespace()).collect()
+        without_annotations(context, node)
+            .chars()
+            .filter(|letter| !letter.is_whitespace())
+            .collect()
     } else {
-        context.text(node).chars().filter(|letter| !letter.is_whitespace()).collect()
+        context
+            .text(node)
+            .chars()
+            .filter(|letter| !letter.is_whitespace())
+            .collect()
     };
-    let plain = !text.is_empty() && text.split('.').all(|part| !part.is_empty() && part.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '$')));
+    let plain = !text.is_empty()
+        && text.split('.').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|letter| letter.is_alphanumeric() || matches!(letter, '_' | '$'))
+        });
     plain.then_some(text)
 }
 
@@ -213,21 +313,29 @@ fn qualified_class(context: &Context, node: Node, name: &str) -> Option<String> 
     let top = (1..=parts.len()).find(|count| index.has(&parts[..*count].join(".")))?;
     let mut class = parts[..top].join(".");
     for part in &parts[top..] {
-        class = index.lineage(&class).iter().map(|above| format!("{above}.{part}")).find(|candidate| index.has(candidate))?;
+        class = index
+            .lineage(&class)
+            .iter()
+            .map(|above| format!("{above}.{part}"))
+            .find(|candidate| index.has(candidate))?;
     }
     Some(class)
 }
 
 /// What a simple name means where the node stands: a variable hides a class; a resource is not seen in its own declaration.
 fn meaning(context: &Context, at: Node, name: &str) -> Option<String> {
-    let seen_from = crate::engine::source::ancestor(at, &["resource", "block"]).filter(|holder| holder.kind() == "resource").unwrap_or(at);
+    let seen_from = crate::engine::source::ancestor(at, &["resource", "block"])
+        .filter(|holder| holder.kind() == "resource")
+        .unwrap_or(at);
     if context.resolver.is_variable(seen_from, name) {
         return Some(String::new());
     }
     let class = context.resolver.class_name(at, name)?;
     let scope = context.resolver.scope;
     let starred = !scope.single.contains_key(name)
-        && class.strip_suffix(name).is_some_and(|package| scope.on_demand.iter().any(|other| format!("{other}.") == package))
+        && class
+            .strip_suffix(name)
+            .is_some_and(|package| scope.on_demand.iter().any(|other| format!("{other}.") == package))
         && class != format!("java.lang.{name}")
         && context.resolver.index.has(&format!("java.lang.{name}"));
     Some(if starred { String::new() } else { class })
@@ -252,34 +360,58 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         if part.tag() == "spread_parameter" {
             // The annotations before `...` are masked in the parsed text, so they are read from the file's text.
             for mark in super::nullness_placement::spread_marks(context, part) {
-                let name: String = context.file.text[mark.name.0..mark.name.1].chars().filter(|letter| !letter.is_whitespace()).collect();
+                let name: String = context.file.text[mark.name.0..mark.name.1]
+                    .chars()
+                    .filter(|letter| !letter.is_whitespace())
+                    .collect();
                 let last = name.rsplit('.').next().unwrap_or_default();
-                let Some(dot) = context.file.text[mark.name.0..mark.name.1].rfind('.') else { continue };
+                let Some(dot) = context.file.text[mark.name.0..mark.name.1].rfind('.') else {
+                    continue;
+                };
                 if BAD_NESTED.contains(&last) || context.suppressed("UnnecessarilyFullyQualified", part) {
                     continue;
                 }
-                let Some(class) = qualified_class(context, part, &name) else { continue };
+                let Some(class) = qualified_class(context, part, &name) else {
+                    continue;
+                };
                 let simple = class.rsplit('.').next().unwrap_or_default().to_string();
                 if !found.contains_key(&simple) {
                     order.push(simple.clone());
                 }
                 for _ in 0..visits(part) {
-                    found.entry(simple.clone()).or_default().push((class.clone(), part, Span { start: mark.name.0, end: mark.name.1, dot: mark.name.0 + dot }));
+                    found.entry(simple.clone()).or_default().push((
+                        class.clone(),
+                        part,
+                        Span {
+                            start: mark.name.0,
+                            end: mark.name.1,
+                            dot: mark.name.0 + dot,
+                        },
+                    ));
                 }
             }
             return;
         }
         if matches!(part.tag(), "identifier" | "type_identifier") {
-            let inside = holder.is_some_and(|holder| CHAINS.contains(&holder.kind()) && holder.named_child(0) != Some(part));
+            let inside =
+                holder.is_some_and(|holder| CHAINS.contains(&holder.kind()) && holder.named_child(0) != Some(part));
             if !inside {
-                seen.push((part, holder.is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("name") == Some(part))));
+                seen.push((
+                    part,
+                    holder.is_some_and(|holder| {
+                        holder.kind() == "method_invocation" && holder.child_by_field_name("name") == Some(part)
+                    }),
+                ));
             }
             return;
         }
-        if !CHAINS.contains(&part.tag()) || crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some() {
+        if !CHAINS.contains(&part.tag())
+            || crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some()
+        {
             return;
         }
-        let ignored = holder.is_some_and(|holder| holder.named_child(0) == Some(part) && chain_class(context, holder).is_some());
+        let ignored =
+            holder.is_some_and(|holder| holder.named_child(0) == Some(part) && chain_class(context, holder).is_some());
         if ignored {
             return;
         }
@@ -287,7 +419,9 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         loop {
             let Some(text) = dotted(context, at) else { return };
             let last = text.rsplit('.').next().unwrap_or_default();
-            if BAD_NESTED.contains(&last) && chain_class(context, at).is_some() || BAD_NESTED.contains(&last) && at.kind() == "field_access" {
+            if BAD_NESTED.contains(&last) && chain_class(context, at).is_some()
+                || BAD_NESTED.contains(&last) && at.kind() == "field_access"
+            {
                 match at.named_child(0).filter(|inner| CHAINS.contains(&inner.kind())) {
                     Some(inner) => at = inner,
                     None => return,
@@ -305,15 +439,30 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
             order.push(simple.clone());
         }
         for _ in 0..visits(at) {
-            let dot = children(at).into_iter().filter(|part| part.kind() == ".").next_back().map_or(at.start_byte(), |dot| dot.start_byte());
-            found.entry(simple.clone()).or_default().push((class.clone(), at, Span { start: at.start_byte(), end: at.end_byte(), dot }));
+            let dot = children(at)
+                .into_iter()
+                .filter(|part| part.kind() == ".")
+                .next_back()
+                .map_or(at.start_byte(), |dot| dot.start_byte());
+            found.entry(simple.clone()).or_default().push((
+                class.clone(),
+                at,
+                Span {
+                    start: at.start_byte(),
+                    end: at.end_byte(),
+                    dot,
+                },
+            ));
         }
     });
     let mut reported = Vec::new();
     for simple in order {
         let uses = &found[&simple];
         let class = &uses[0].0;
-        if uses.iter().any(|(other, _, _)| other != class) || simple.starts_with(|first: char| first.is_ascii_lowercase()) || simple == "Annotation" {
+        if uses.iter().any(|(other, _, _)| other != class)
+            || simple.starts_with(|first: char| first.is_ascii_lowercase())
+            || simple == "Annotation"
+        {
             continue;
         }
         let clash = seen.iter().filter(|(other, _)| context.text(*other) == simple).any(|(other, call)| {
@@ -325,22 +474,39 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
                 _ => context.resolver.class_name(*other, &simple).is_some_and(|name| &name != class),
             }
         });
-        if clash || uses.iter().any(|(_, at, _)| meaning(context, *at, &simple).is_some_and(|name| &name != class)) {
+        if clash
+            || uses
+                .iter()
+                .any(|(_, at, _)| meaning(context, *at, &simple).is_some_and(|name| &name != class))
+        {
             continue;
         }
-        let message = format!("The fully qualified name '{class}' is unambiguous to the compiler if imported, prefer using the name '{simple}'.");
-        let mut fix = uses.iter().fold(Fix::new(), |fix, (_, _, span)| fix.and(span.start, span.end, simple.as_str()));
+        let message = format!(
+            "The fully qualified name '{class}' is unambiguous to the compiler if imported, prefer using the name '{simple}'."
+        );
+        let mut fix = uses.iter().fold(Fix::new(), |fix, (_, _, span)| {
+            fix.and(span.start, span.end, simple.as_str())
+        });
         if uses.iter().any(|(_, at, _)| meaning(context, *at, &simple).is_none()) {
             fix = fix.with_imports();
         }
-        reported.extend(uses.iter().map(|(_, at, span)| (*at, span.dot, message.clone(), fix.clone())));
+        reported.extend(
+            uses.iter()
+                .map(|(_, at, span)| (*at, span.dot, message.clone(), fix.clone())),
+        );
     }
     if let Some((at, ..)) = reported.iter().find(|(at, ..)| copied_by_lombok(context, *at)) {
         context.hand_back("UnnecessarilyFullyQualified", *at);
         return;
     }
     for (at, dot, message, fix) in reported {
-        context.report_fixed("UnnecessarilyFullyQualified", at, dot, &message, std::slice::from_ref(&fix));
+        context.report_fixed(
+            "UnnecessarilyFullyQualified",
+            at,
+            dot,
+            &message,
+            std::slice::from_ref(&fix),
+        );
     }
 }
 
@@ -354,21 +520,57 @@ fn copied_by_lombok(context: &Context, at: Node) -> bool {
     if !context.resolver.index.lombok_shares_annotations {
         return false;
     }
-    let Some(annotation) = ancestor(at, &["marker_annotation", "annotation"]) else { return false };
-    let written = annotation.child_by_field_name("name").map_or("", |name| context.text(name));
-    let own = written.starts_with("lombok.") || context.resolver.scope.single.get(written).is_some_and(|imported| imported.starts_with("lombok."));
+    let Some(annotation) = ancestor(at, &["marker_annotation", "annotation"]) else {
+        return false;
+    };
+    let written = annotation
+        .child_by_field_name("name")
+        .map_or("", |name| context.text(name));
+    let own = written.starts_with("lombok.")
+        || context
+            .resolver
+            .scope
+            .single
+            .get(written)
+            .is_some_and(|imported| imported.starts_with("lombok."));
     if own && !context.resolver.lombok_name(written, "NonNull") {
         return false;
     }
-    let declaration = ancestor(annotation, &["field_declaration", "formal_parameter", "spread_parameter", "method_declaration", "constructor_declaration", "class_declaration", "record_declaration", "class_body", "lambda_expression", "block"]);
+    let declaration = ancestor(
+        annotation,
+        &[
+            "field_declaration",
+            "formal_parameter",
+            "spread_parameter",
+            "method_declaration",
+            "constructor_declaration",
+            "class_declaration",
+            "record_declaration",
+            "class_body",
+            "lambda_expression",
+            "block",
+        ],
+    );
     declaration.is_some_and(|declaration| match declaration.kind() {
         "field_declaration" => true,
-        "formal_parameter" | "spread_parameter" => parent(declaration).and_then(parent).is_some_and(|holder| match holder.kind() {
-            "record_declaration" => true,
-            "method_declaration" | "constructor_declaration" => context.resolver.annotation_names(holder).iter().any(|name| context.resolver.lombok_name(name, "Builder")),
-            _ => false,
-        }),
-        "class_declaration" | "record_declaration" => context.resolver.annotation_names(declaration).iter().any(|name| name == "lombok.extern.jackson.Jacksonized"),
+        "formal_parameter" | "spread_parameter" => {
+            parent(declaration)
+                .and_then(parent)
+                .is_some_and(|holder| match holder.kind() {
+                    "record_declaration" => true,
+                    "method_declaration" | "constructor_declaration" => context
+                        .resolver
+                        .annotation_names(holder)
+                        .iter()
+                        .any(|name| context.resolver.lombok_name(name, "Builder")),
+                    _ => false,
+                })
+        }
+        "class_declaration" | "record_declaration" => context
+            .resolver
+            .annotation_names(declaration)
+            .iter()
+            .any(|name| name == "lombok.extern.jackson.Jacksonized"),
         _ => false,
     })
 }
@@ -376,17 +578,34 @@ fn copied_by_lombok(context: &Context, at: Node) -> bool {
 /// How often javac's tree holds this type: declarators of one declaration share their type, and a record with a
 /// compact constructor gives each component's type to the field and to the parameter.
 fn visits(at: Node) -> usize {
-    let component = crate::engine::source::ancestor(at, &["record_declaration", "block", "class_body"]).is_some_and(|holder| {
-        holder.kind() == "record_declaration"
-            && holder.child_by_field_name("parameters").is_some_and(|list| list.end_byte() >= at.end_byte())
-            && holder.child_by_field_name("body").is_some_and(|body| children(body).iter().any(|member| member.kind() == "compact_constructor_declaration"))
-    });
+    let component =
+        crate::engine::source::ancestor(at, &["record_declaration", "block", "class_body"]).is_some_and(|holder| {
+            holder.kind() == "record_declaration"
+                && holder
+                    .child_by_field_name("parameters")
+                    .is_some_and(|list| list.end_byte() >= at.end_byte())
+                && holder.child_by_field_name("body").is_some_and(|body| {
+                    children(body)
+                        .iter()
+                        .any(|member| member.kind() == "compact_constructor_declaration")
+                })
+        });
     if component {
         return 2;
     }
     crate::engine::source::ancestor(at, &["field_declaration", "local_variable_declaration"])
-        .filter(|holder| holder.child_by_field_name("type").is_some_and(|kind| kind.start_byte() <= at.start_byte() && at.end_byte() <= kind.end_byte()))
-        .map_or(1, |holder| children(holder).into_iter().filter(|part| part.kind() == "variable_declarator").count().max(1))
+        .filter(|holder| {
+            holder
+                .child_by_field_name("type")
+                .is_some_and(|kind| kind.start_byte() <= at.start_byte() && at.end_byte() <= kind.end_byte())
+        })
+        .map_or(1, |holder| {
+            children(holder)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+                .count()
+                .max(1)
+        })
 }
 
 /// The class a name or a dotted chain stands for, with the name as written.
@@ -419,7 +638,11 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
         return None;
     }
     for part in rest {
-        class = index.lineage(&class).iter().map(|above| format!("{above}.{part}")).find(|candidate| index.has(candidate))?;
+        class = index
+            .lineage(&class)
+            .iter()
+            .map(|above| format!("{above}.{part}"))
+            .find(|candidate| index.has(candidate))?;
     }
     Some((written, class))
 }
@@ -428,8 +651,15 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
 /// class's simple name.
 fn javac_qualified_name(class: &str) -> String {
     let parts: Vec<&str> = class.split('.').collect();
-    match parts.iter().rposition(|part| part.starts_with(|first: char| first.is_ascii_digit())) {
-        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())).chain(parts[at + 1..].iter().copied()).filter(|part| !part.is_empty()).collect::<Vec<_>>().join("."),
+    match parts
+        .iter()
+        .rposition(|part| part.starts_with(|first: char| first.is_ascii_digit()))
+    {
+        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit()))
+            .chain(parts[at + 1..].iter().copied())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("."),
         None => class.to_string(),
     }
 }
@@ -440,14 +670,23 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
     if CHAINS.contains(&at.kind()) {
         return true;
     }
-    const CLASSES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+    const CLASSES: &[&str] = &[
+        "class_declaration",
+        "interface_declaration",
+        "enum_declaration",
+        "record_declaration",
+        "annotation_type_declaration",
+    ];
     let mut holder = crate::engine::source::parent(at);
     let body = loop {
         let Some(node) = holder else { return false };
         if CLASSES.contains(&node.kind()) {
             break node.child_by_field_name("body");
         }
-        if node.kind() == "class_body" && crate::engine::source::parent(node).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) {
+        if node.kind() == "class_body"
+            && crate::engine::source::parent(node)
+                .is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant"))
+        {
             break Some(node);
         }
         holder = crate::engine::source::parent(node);
@@ -456,14 +695,26 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
     let resolver = context.resolver;
     let found = |body: Node| {
         let brace = children(body).into_iter().next()?;
-        let class = resolver.class_name(brace, written).filter(|class| resolver.index.has(class));
+        let class = resolver
+            .class_name(brace, written)
+            .filter(|class| resolver.index.has(class));
         Some((class, resolver.is_variable(brace, written)))
     };
-    let own = body.parent().and_then(|class| resolver.scope.names.get(&class.id())).cloned().unwrap_or_default();
+    let own = body
+        .parent()
+        .and_then(|class| resolver.scope.names.get(&class.id()))
+        .cloned()
+        .unwrap_or_default();
     match found(body) {
         Some((_, true)) => true,
-        Some((Some(class), _)) if javac_qualified_name(&class) == class || class == own || class.starts_with(&format!("{own}.")) => true,
-        Some((Some(_), _)) => outer_body(context, body).and_then(found).is_some_and(|(class, variable)| class.is_some() || variable),
+        Some((Some(class), _))
+            if javac_qualified_name(&class) == class || class == own || class.starts_with(&format!("{own}.")) =>
+        {
+            true
+        }
+        Some((Some(_), _)) => outer_body(context, body)
+            .and_then(found)
+            .is_some_and(|(class, variable)| class.is_some() || variable),
         _ => false,
     }
 }
@@ -474,7 +725,8 @@ fn outer_body<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
     let mut at = body.parent()?.parent();
     while let Some(node) = at {
         let named = context.resolver.scope.names.get(&node.id());
-        if node.kind() != "object_creation_expression" && named.is_some_and(|name| javac_qualified_name(name) == *name) {
+        if node.kind() != "object_creation_expression" && named.is_some_and(|name| javac_qualified_name(name) == *name)
+        {
             return node.child_by_field_name("body");
         }
         at = node.parent();
@@ -496,19 +748,32 @@ pub fn same_name_but_different(context: &Context, node: Node) {
         if crate::engine::source::ancestor(part, &["import_declaration", "package_declaration"]).is_some() {
             return;
         }
-        let Some(holder) = crate::engine::source::parent(part) else { return };
-        if CHAINS.contains(&holder.kind()) && (holder.named_child(0) != Some(part) || named_class(context, holder).is_some()) {
+        let Some(holder) = crate::engine::source::parent(part) else {
+            return;
+        };
+        if CHAINS.contains(&holder.kind())
+            && (holder.named_child(0) != Some(part) || named_class(context, holder).is_some())
+        {
             return;
         }
         let referenced = holder.kind() == "method_reference" && holder.named_child(0) == Some(part);
-        if part.tag() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.tag(), "annotation" | "marker_annotation") {
+        if part.tag() == "identifier"
+            && !referenced
+            && !super::values::value_name(part)
+            && !matches!(holder.tag(), "annotation" | "marker_annotation")
+        {
             return;
         }
         if !chain && context.text(part) == "Builder" {
             return;
         }
-        let Some((written, class)) = named_class(context, part) else { return };
-        if !chain && crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, part).as_deref() == Some(class.as_str()) {
+        let Some((written, class)) = named_class(context, part) else {
+            return;
+        };
+        if !chain
+            && crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, part).as_deref()
+                == Some(class.as_str())
+        {
             return;
         }
         if context.suppressed("SameNameButDifferent", part) {
@@ -525,11 +790,14 @@ pub fn same_name_but_different(context: &Context, node: Node) {
                 row.len() - 1
             }
         };
-        let anonymous = crate::engine::source::ancestor(part, &["object_creation_expression", "block", "class_body"]).is_some_and(|holder| {
-            holder.kind() == "object_creation_expression"
-                && children(holder).iter().any(|child| child.kind() == "class_body")
-                && holder.child_by_field_name("type").is_some_and(|kind| kind.start_byte() <= part.start_byte() && part.end_byte() <= kind.end_byte())
-        });
+        let anonymous = crate::engine::source::ancestor(part, &["object_creation_expression", "block", "class_body"])
+            .is_some_and(|holder| {
+                holder.kind() == "object_creation_expression"
+                    && children(holder).iter().any(|child| child.kind() == "class_body")
+                    && holder.child_by_field_name("type").is_some_and(|kind| {
+                        kind.start_byte() <= part.start_byte() && part.end_byte() <= kind.end_byte()
+                    })
+            });
         for _ in 0..visits(part) * if anonymous { 2 } else { 1 } {
             row[cell].1.push(part);
         }
@@ -538,7 +806,10 @@ pub fn same_name_but_different(context: &Context, node: Node) {
         if table[&written].len() < 2 {
             continue;
         }
-        let row: Vec<&(String, Vec<Node>)> = table[&written].iter().filter(|(_, uses)| uses.iter().any(|at| shadows(context, *at, &written))).collect();
+        let row: Vec<&(String, Vec<Node>)> = table[&written]
+            .iter()
+            .filter(|(_, uses)| uses.iter().any(|at| shadows(context, *at, &written)))
+            .collect();
         if row.len() < 2 {
             continue;
         }
@@ -560,22 +831,36 @@ pub fn same_name_but_different(context: &Context, node: Node) {
         for (_, uses) in row {
             for at in uses {
                 let offset = if CHAINS.contains(&at.kind()) {
-                    children(*at).into_iter().filter(|part| part.kind() == ".").next_back().map_or(at.start_byte(), |dot| dot.start_byte())
+                    children(*at)
+                        .into_iter()
+                        .filter(|part| part.kind() == ".")
+                        .next_back()
+                        .map_or(at.start_byte(), |dot| dot.start_byte())
                 } else {
                     at.start_byte()
                 };
-                context.report_fixed("SameNameButDifferent", *at, offset, &message, std::slice::from_ref(&fix));
+                context.report_fixed(
+                    "SameNameButDifferent",
+                    *at,
+                    offset,
+                    &message,
+                    std::slice::from_ref(&fix),
+                );
             }
         }
     }
 }
 
 fn anonymous_type(part: Node) -> bool {
-    crate::engine::source::ancestor(part, &["object_creation_expression", "block", "class_body"]).is_some_and(|holder| {
-        holder.kind() == "object_creation_expression"
-            && children(holder).iter().any(|child| child.kind() == "class_body")
-            && holder.child_by_field_name("type").is_some_and(|kind| kind.start_byte() <= part.start_byte() && part.end_byte() <= kind.end_byte())
-    })
+    crate::engine::source::ancestor(part, &["object_creation_expression", "block", "class_body"]).is_some_and(
+        |holder| {
+            holder.kind() == "object_creation_expression"
+                && children(holder).iter().any(|child| child.kind() == "class_body")
+                && holder
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| kind.start_byte() <= part.start_byte() && part.end_byte() <= kind.end_byte())
+        },
+    )
 }
 
 const DIFFERENT_NAME: &str = "This type is referred to in different ways within this file, which may be confusing.";
@@ -592,16 +877,29 @@ pub fn different_name_but_same(context: &Context, node: Node) {
         if !chain && !matches!(part.tag(), "identifier" | "type_identifier") {
             return;
         }
-        let outside = ["import_declaration", "package_declaration", "switch_block_statement_group", "switch_rule"];
+        let outside = [
+            "import_declaration",
+            "package_declaration",
+            "switch_block_statement_group",
+            "switch_rule",
+        ];
         if crate::engine::source::ancestor(part, &outside).is_some() {
             return;
         }
-        let Some(holder) = crate::engine::source::parent(part) else { return };
-        if CHAINS.contains(&holder.kind()) && (holder.named_child(0) != Some(part) || (chain && named_class(context, holder).is_some())) {
+        let Some(holder) = crate::engine::source::parent(part) else {
+            return;
+        };
+        if CHAINS.contains(&holder.kind())
+            && (holder.named_child(0) != Some(part) || (chain && named_class(context, holder).is_some()))
+        {
             return;
         }
         let referenced = holder.kind() == "method_reference" && holder.named_child(0) == Some(part);
-        if part.tag() == "identifier" && !referenced && !super::values::value_name(part) && !matches!(holder.tag(), "annotation" | "marker_annotation") {
+        if part.tag() == "identifier"
+            && !referenced
+            && !super::values::value_name(part)
+            && !matches!(holder.tag(), "annotation" | "marker_annotation")
+        {
             return;
         }
         let inner_creation = holder.kind() == "object_creation_expression"
@@ -610,7 +908,9 @@ pub fn different_name_but_same(context: &Context, node: Node) {
         if inner_creation {
             return;
         }
-        let Some((written, class)) = named_class(context, part) else { return };
+        let Some((written, class)) = named_class(context, part) else {
+            return;
+        };
         if !table.contains_key(&class) {
             order.push(class.clone());
         }
@@ -633,15 +933,31 @@ pub fn different_name_but_same(context: &Context, node: Node) {
     for class in order {
         let row = &table[&class];
         let parts: Vec<&str> = class.split('.').collect();
-        let generic = (1..=parts.len()).any(|count| index.get(&parts[..count].join(".")).is_some_and(|info| !info.type_parameters.is_empty()));
-        let here = own.iter().any(|top| class == *top || class.starts_with(&format!("{top}.")));
-        if generic || here || row.len() < 2 || row.iter().any(|(name, _)| name.starts_with(|first: char| first.is_ascii_lowercase())) {
+        let generic = (1..=parts.len()).any(|count| {
+            index
+                .get(&parts[..count].join("."))
+                .is_some_and(|info| !info.type_parameters.is_empty())
+        });
+        let here = own
+            .iter()
+            .any(|top| class == *top || class.starts_with(&format!("{top}.")));
+        if generic
+            || here
+            || row.len() < 2
+            || row
+                .iter()
+                .any(|(name, _)| name.starts_with(|first: char| first.is_ascii_lowercase()))
+        {
             continue;
         }
         let mut names: Vec<&str> = row.iter().map(|(name, _)| name.as_str()).collect();
         names.sort_by(|a, b| a.len().cmp(&b.len()).then(a.cmp(b)));
         for name in names {
-            let sites: Vec<Node> = row.iter().filter(|(other, _)| other != name).flat_map(|(_, sites)| sites.iter().copied()).collect();
+            let sites: Vec<Node> = row
+                .iter()
+                .filter(|(other, _)| other != name)
+                .flat_map(|(_, sites)| sites.iter().copied())
+                .collect();
             let first = name.split('.').next().unwrap_or(name);
             let mut meanings: Vec<String> = Vec::new();
             let visible = sites.iter().all(|site| {
@@ -661,14 +977,23 @@ pub fn different_name_but_same(context: &Context, node: Node) {
             if !visible || meanings.len() != 1 || BAD_NESTED.contains(&name) {
                 continue;
             }
-            let fix = sites.iter().fold(Fix::new(), |fix, site| namefixes::rename_site(context, fix, *site, name));
+            let fix = sites.iter().fold(Fix::new(), |fix, site| {
+                namefixes::rename_site(context, fix, *site, name)
+            });
             for at in sites {
                 let offset = if CHAINS.contains(&at.kind()) {
-                    children(at).into_iter().filter(|part| part.kind() == ".").next_back().map_or(at.start_byte(), |dot| dot.start_byte())
+                    children(at)
+                        .into_iter()
+                        .filter(|part| part.kind() == ".")
+                        .next_back()
+                        .map_or(at.start_byte(), |dot| dot.start_byte())
                 } else {
                     at.start_byte()
                 };
-                let message = format!("{DIFFERENT_NAME}{}", super::fixes::sentence(&context.file.text, std::slice::from_ref(&fix)));
+                let message = format!(
+                    "{DIFFERENT_NAME}{}",
+                    super::fixes::sentence(&context.file.text, std::slice::from_ref(&fix))
+                );
                 context.report_always("DifferentNameButSame", offset, &message);
             }
             break;

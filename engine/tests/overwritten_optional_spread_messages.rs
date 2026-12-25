@@ -50,7 +50,10 @@ fn it_points_at_the_key_that_is_lost() {
 
 #[test]
 fn a_message_stays_the_same_when_the_code_moves() {
-    let moved = REPORTED.replace("--- src/orders.ts\n", "--- src/orders.ts\nconst first = 1;\nconst second = 2;\n");
+    let moved = REPORTED.replace(
+        "--- src/orders.ts\n",
+        "--- src/orders.ts\nconst first = 1;\nconst second = 2;\n",
+    );
     let (before, after) = (only(COMMAND, REPORTED, DATES), only(COMMAND, &moved, DATES));
     assert_eq!(after["line"].as_u64(), Some(7));
     assert_eq!(after["message"], before["message"]);

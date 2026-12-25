@@ -62,14 +62,24 @@ pub fn all<'b>(nodes: &Nodes<'b>, values: &Values<'_, 'b>) -> Vec<Product<'b>> {
                 factors(&binary.left, &mut both);
                 factors(&binary.right, &mut both);
                 if let Some(factors) = without_hundred(values, both) {
-                    found.push(Product { id, span, factors, in_place: None });
+                    found.push(Product {
+                        id,
+                        span,
+                        factors,
+                        in_place: None,
+                    });
                 }
             }
             AstKind::AssignmentExpression(assignment)
                 if assignment.operator == AssignmentOperator::Multiplication
                     && values.is_hundred(&assignment.right) =>
             {
-                found.push(Product { id, span, factors: Vec::new(), in_place: Some(&assignment.left) });
+                found.push(Product {
+                    id,
+                    span,
+                    factors: Vec::new(),
+                    in_place: Some(&assignment.left),
+                });
             }
             _ => {}
         }

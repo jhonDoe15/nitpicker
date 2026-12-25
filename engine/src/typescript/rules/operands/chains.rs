@@ -1,14 +1,19 @@
 //! `operand-chains.mts`: the repeated operands and the contradicting or redundant comparisons of one `&&`/`||`
 //! chain, one report per problem.
-use super::comparisons::{comparison_verdict, constant_comparison, Verdict};
+use super::comparisons::{Verdict, comparison_verdict, constant_comparison};
 use super::terms::{is_effect_free, is_stable, normal_term};
 use crate::typescript::rules::logic_terms::estree::text_of;
 use crate::typescript::rules::logic_terms::print::print;
-use crate::typescript::rules::logic_terms::{key, Term};
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::logic_terms::{Term, key};
 use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::view::Node;
 
-const ASSERTION_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression"];
+const ASSERTION_WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+];
 
 struct Operand {
     term: Term,
@@ -60,12 +65,20 @@ fn operands_of(chain: Node, operator: &str, source: &str, boolean_context: bool)
     for node in nodes {
         let term = normal_term(node, source, boolean_context);
         if !term.is_logical(operator) {
-            operands.push(Operand { key: key(&term), text: text_of(source, node).to_string(), term });
+            operands.push(Operand {
+                key: key(&term),
+                text: text_of(source, node).to_string(),
+                term,
+            });
             continue;
         }
         let mut parts = Vec::new();
         term_operands(&term, operator, &mut parts);
-        operands.extend(parts.into_iter().map(|part| Operand { term: part.clone(), key: key(part), text: print(part) }));
+        operands.extend(parts.into_iter().map(|part| Operand {
+            term: part.clone(),
+            key: key(part),
+            text: print(part),
+        }));
     }
     operands
 }
@@ -88,32 +101,47 @@ fn repeated(run: &[Operand], found: &mut Vec<Slip>) {
     let mut seen = std::collections::HashSet::new();
     for operand in run.iter().filter(|operand| is_stable(&operand.term)) {
         if !seen.insert(operand.key.as_str()) {
-            found.push(Slip::Repeated { operand: operand.text.clone() });
+            found.push(Slip::Repeated {
+                operand: operand.text.clone(),
+            });
         }
     }
 }
 
 fn comparison_pairs(operator: &str, run: &[Operand], found: &mut Vec<Slip>) {
-    let compared: Vec<(&Operand, _)> = run.iter().filter_map(|operand| constant_comparison(&operand.term).map(|comparison| (operand, comparison))).collect();
+    let compared: Vec<(&Operand, _)> = run
+        .iter()
+        .filter_map(|operand| constant_comparison(&operand.term).map(|comparison| (operand, comparison)))
+        .collect();
     for (index, (first, first_comparison)) in compared.iter().enumerate() {
-        for (second, second_comparison) in compared.iter().skip(index + 1).filter(|(second, _)| second.key != first.key) {
+        for (second, second_comparison) in compared
+            .iter()
+            .skip(index + 1)
+            .filter(|(second, _)| second.key != first.key)
+        {
             let decided = |first_redundant: bool| {
-                let (redundant, deciding) = if first_redundant { (first, second) } else { (second, first) };
+                let (redundant, deciding) = if first_redundant {
+                    (first, second)
+                } else {
+                    (second, first)
+                };
                 (redundant.text.clone(), deciding.text.clone())
             };
-            found.push(match comparison_verdict(operator, first_comparison, second_comparison) {
-                None => continue,
-                Some(Verdict::Impossible) => Slip::Impossible,
-                Some(Verdict::Always) => Slip::Always,
-                Some(Verdict::Implied { first_redundant }) => {
-                    let (redundant, deciding) = decided(first_redundant);
-                    Slip::Implied { redundant, deciding }
-                }
-                Some(Verdict::Covered { first_redundant }) => {
-                    let (redundant, deciding) = decided(first_redundant);
-                    Slip::Covered { redundant, deciding }
-                }
-            });
+            found.push(
+                match comparison_verdict(operator, first_comparison, second_comparison) {
+                    None => continue,
+                    Some(Verdict::Impossible) => Slip::Impossible,
+                    Some(Verdict::Always) => Slip::Always,
+                    Some(Verdict::Implied { first_redundant }) => {
+                        let (redundant, deciding) = decided(first_redundant);
+                        Slip::Implied { redundant, deciding }
+                    }
+                    Some(Verdict::Covered { first_redundant }) => {
+                        let (redundant, deciding) = decided(first_redundant);
+                        Slip::Covered { redundant, deciding }
+                    }
+                },
+            );
         }
     }
 }

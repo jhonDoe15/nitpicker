@@ -28,7 +28,10 @@ fn counts(value: &Value, sink: &Sink) -> bool {
 }
 
 pub fn chosen<'s>(product: &Product, value: &Value, sinks: &'s [Sink]) -> Option<(u32, &'s Sink)> {
-    let sink = sinks.iter().filter(|sink| counts(value, sink)).min_by_key(|sink| rank(&sink.way))?;
+    let sink = sinks
+        .iter()
+        .filter(|sink| counts(value, sink))
+        .min_by_key(|sink| rank(&sink.way))?;
     let place = match sink.way {
         Way::Down | Way::Up | Way::Big => sink.span,
         _ => product.span,
@@ -55,9 +58,9 @@ pub fn message(nodes: &Nodes, product: &Product, sink: &Sink) -> String {
     };
     let marked = nodes.text(place);
     match &sink.way {
-        Way::Down => format!(
-            "`{marked}` makes some prices one cent lower: {EXAMPLE}, which becomes 1998. Round it: `{fix}`."
-        ),
+        Way::Down => {
+            format!("`{marked}` makes some prices one cent lower: {EXAMPLE}, which becomes 1998. Round it: `{fix}`.")
+        }
         Way::Up => format!(
             "`{marked}` makes some prices one cent higher: `1.1 * 100` is `110.00000000000001`, which becomes 111. \
              Round it: `{fix}`."

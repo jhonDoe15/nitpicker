@@ -22,14 +22,20 @@ fn load_one(app: &App, memo: &Memo, file: &Path, process: bool, parsed: &ParsedF
         false => HashSet::new(),
     };
     let crashes = load::throws(&module, app, memo, file, &server);
-    (crashes.into_iter().filter_map(Crash::of).collect(), load::imports(&module, &server))
+    (
+        crashes.into_iter().filter_map(Crash::of).collect(),
+        load::imports(&module, &server),
+    )
 }
 
 impl Walk<'_> {
     /// Loads what the used modules load, and gives the modules that are imported only for what they do.
     pub(super) fn loads(&mut self) -> Vec<Step> {
-        let mut queue: BTreeSet<(PathBuf, PathBuf, bool)> =
-            self.used.iter().map(|(file, (origin, process))| (origin.clone(), file.clone(), *process)).collect();
+        let mut queue: BTreeSet<(PathBuf, PathBuf, bool)> = self
+            .used
+            .iter()
+            .map(|(file, (origin, process))| (origin.clone(), file.clone(), *process))
+            .collect();
         let mut bare = Vec::new();
         while !queue.is_empty() {
             let level: Vec<_> = std::mem::take(&mut queue)
@@ -43,7 +49,8 @@ impl Walk<'_> {
                 .collect();
             for ((origin, file, process), ((crashes, sources), lost)) in level.into_iter().zip(answers) {
                 self.unread.extend(lost);
-                self.crashes.extend(crashes.into_iter().map(|crash| (origin.clone(), crash)));
+                self.crashes
+                    .extend(crashes.into_iter().map(|crash| (origin.clone(), crash)));
                 for Loaded { source, is_bare } in sources {
                     let Some(target) = Modules::shared().followed(&source, &file) else {
                         continue;
@@ -52,14 +59,26 @@ impl Walk<'_> {
                         continue;
                     }
                     if is_bare {
-                        let want = Want { is_effect: true, ..Want::default() };
-                        bare.push(Step { file: target.clone(), want, origin: origin.clone(), process });
+                        let want = Want {
+                            is_effect: true,
+                            ..Want::default()
+                        };
+                        bare.push(Step {
+                            file: target.clone(),
+                            want,
+                            origin: origin.clone(),
+                            process,
+                        });
                     }
                     queue.insert((origin.clone(), target, process));
                 }
             }
         }
-        bare.retain(|step| !self.asked.contains(&(step.file.clone(), step.want.clone(), step.process)));
+        bare.retain(|step| {
+            !self
+                .asked
+                .contains(&(step.file.clone(), step.want.clone(), step.process))
+        });
         bare
     }
 }

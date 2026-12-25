@@ -13,11 +13,21 @@ impl Walk<'_> {
         let same = read.transaction.is_some() && read.transaction == self.context.transaction;
         let version = self.version(target, same)?;
         let transaction = self.level_reason(read.transaction, target.library)?;
-        let limit = target.query.is_some_and(|query| query.limited).then_some(Reason::LimitOnly);
+        let limit = target
+            .query
+            .is_some_and(|query| query.limited)
+            .then_some(Reason::LimitOnly);
         let late = (read.late || self.locked_later(number)).then_some(Reason::LateLock);
         let unlocked = read.lock_without_transaction.then_some(Reason::LockWithoutTransaction);
         let ignored = || read.ignored.clone().filter(|reason| self.would_help(reason));
-        Some(version.or(limit).or(late).or(unlocked).or_else(ignored).unwrap_or(transaction))
+        Some(
+            version
+                .or(limit)
+                .or(late)
+                .or(unlocked)
+                .or_else(ignored)
+                .unwrap_or(transaction),
+        )
     }
 
     fn version(&self, target: &Target, same: bool) -> Option<Option<Reason>> {
@@ -42,7 +52,9 @@ impl Walk<'_> {
         if library == Library::Mongo {
             return (read_in.is_none() && now.is_none()).then_some(Reason::None);
         }
-        let Some(number) = read_in.filter(|number| self.transactions[*number].open) else { return Some(Reason::None) };
+        let Some(number) = read_in.filter(|number| self.transactions[*number].open) else {
+            return Some(Reason::None);
+        };
         let transaction = &self.transactions[number];
         if now != Some(number) || transaction.read_only {
             return None;

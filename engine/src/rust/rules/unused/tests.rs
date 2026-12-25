@@ -34,13 +34,16 @@ impl Repository {
                 text,
                 names: Default::default(),
                 lone_returns: Vec::new(),
-                above: Default::default(), patterns: Default::default(),
+                above: Default::default(),
+                patterns: Default::default(),
             };
             rule.check(&file, &mut out);
         }
         rule.finish(&(), &mut out);
         assert!(out.iter().all(|found| found.rule == ID));
-        out.iter().map(|found| found.message.split('`').nth(1).unwrap_or_default().to_string()).collect()
+        out.iter()
+            .map(|found| found.message.split('`').nth(1).unwrap_or_default().to_string())
+            .collect()
     }
 }
 
@@ -101,7 +104,10 @@ fn any_mention_in_the_repository_is_a_use() {
         ("app/src/main.rs", "#[serde(default = \"kit::lone_helper\")] struct A;"),
         ("app/build.rs", "fn main() { write(\"\\nlone_helper();\"); }"),
         ("kit/tests/all.rs", "#[test] fn t() { kit::lone_helper(); }"),
-        ("kit/src/other.rs", "/// ```\n/// kit::lone_helper();\n/// ```\npub fn used() {}"),
+        (
+            "kit/src/other.rs",
+            "/// ```\n/// kit::lone_helper();\n/// ```\npub fn used() {}",
+        ),
         ("app/templates/page.html", "{{ lone_helper() }}"),
         ("README.md", "Call `lone_helper`."),
     ] {
@@ -151,11 +157,17 @@ fn only_a_library_that_is_not_published_is_checked() {
     let shared = "[package]\nname = \"kit\"\npublish.workspace = true\n";
     let members = "[workspace]\nmembers = [\"kit\"]\n[workspace.package]\npublish = ";
     assert_eq!(of(PRIVATE, "", library), ["lone_helper"]);
-    assert_eq!(of("[package]\nname = \"kit\"\npublish = []\n", "", library), ["lone_helper"]);
+    assert_eq!(
+        of("[package]\nname = \"kit\"\npublish = []\n", "", library),
+        ["lone_helper"]
+    );
     assert_eq!(of(shared, &format!("{members}false\n"), library), ["lone_helper"]);
     assert_eq!(of(shared, &format!("{members}true\n"), library), NONE);
     assert_eq!(of("[package]\nname = \"kit\"\n", "", library), NONE);
-    assert_eq!(of("[package]\nname = \"kit\"\npublish = [\"own\"]\n", "", library), NONE);
+    assert_eq!(
+        of("[package]\nname = \"kit\"\npublish = [\"own\"]\n", "", library),
+        NONE
+    );
     assert_eq!(of(PRIVATE, "", "kit/src/main.rs"), NONE);
 }
 
@@ -167,7 +179,11 @@ fn a_vendored_copy_is_left_alone() {
 
 #[test]
 fn a_file_no_module_declares_is_left_alone() {
-    let files = [("kit/Cargo.toml", PRIVATE), ("kit/src/lib.rs", ""), ("kit/src/fixture.rs", LONE)];
+    let files = [
+        ("kit/Cargo.toml", PRIVATE),
+        ("kit/src/lib.rs", ""),
+        ("kit/src/fixture.rs", LONE),
+    ];
     assert_eq!(Repository::of(&files).reported(&["kit/src/fixture.rs"]), NONE);
 }
 
@@ -175,7 +191,10 @@ fn a_file_no_module_declares_is_left_alone() {
 fn a_missing_submodule_keeps_the_rule_silent() {
     let modules = "[submodule \"app\"]\n\tpath = app\n";
     assert_eq!(reported(LONE, &[(".gitmodules", modules)]), NONE);
-    assert_eq!(reported(LONE, &[(".gitmodules", modules), ("app/a.txt", "")]), ["lone_helper"]);
+    assert_eq!(
+        reported(LONE, &[(".gitmodules", modules), ("app/a.txt", "")]),
+        ["lone_helper"]
+    );
 }
 
 #[test]
@@ -194,7 +213,10 @@ fn a_name_built_in_another_way_is_a_use() {
         ("pub struct ParseError;", "paste! { [<$n Error>] }"),
         ("pub struct LoneWidget;", "paste! { [<Lone $n>] }"),
         ("pub fn load_config() {}", "paste! { [<$n:snake>]() } reg!(LoadConfig);"),
-        ("pub fn handle_login() {}", "quote::format_ident!(\n    \"handle_{}\",\n    x\n)"),
+        (
+            "pub fn handle_login() {}",
+            "quote::format_ident!(\n    \"handle_{}\",\n    x\n)",
+        ),
         ("pub fn lone_target() {}", "paste! { [<\n    lone_ $n\n>] }"),
         ("pub fn get_thing() {}", "Ident::new(&format!(\"get_{what}\"), span)"),
         ("pub fn lone_helper() {}", "concat_idents!(lone_, what)"),
@@ -202,7 +224,11 @@ fn a_name_built_in_another_way_is_a_use() {
         let code = format!("fn main() {{ {code} }}");
         assert_eq!(reported(library, &[("app/src/main.rs", &code)]), NONE, "{code}");
     }
-    for code in ["[<T as Kind>::LONE, 1]", "paste! { [<$n Other>] }", "format_ident!(\"{}\", lone)"] {
+    for code in [
+        "[<T as Kind>::LONE, 1]",
+        "paste! { [<$n Other>] }",
+        "format_ident!(\"{}\", lone)",
+    ] {
         let code = format!("fn main() {{ {code} }}");
         assert_eq!(reported(LONE, &[("app/src/main.rs", &code)]), ["lone_helper"], "{code}");
     }
@@ -212,12 +238,22 @@ fn a_name_built_in_another_way_is_a_use() {
 fn another_language_may_write_the_name_in_its_own_style() {
     for (library, path, text) in [
         ("pub fn greet_user() {}", "app/lib.dart", "api.greetUser()"),
-        ("pub const SPACING_LARGE: u8 = 1;", "tokens.json", "{\"spacing-large\": 1}"),
+        (
+            "pub const SPACING_LARGE: u8 = 1;",
+            "tokens.json",
+            "{\"spacing-large\": 1}",
+        ),
     ] {
         assert_eq!(reported(library, &[(path, text)]), NONE, "{text}");
     }
-    assert_eq!(reported("pub struct Parser;", &[("README.md", "A parser.")]), ["Parser"]);
-    assert_eq!(reported(LONE, &[("app/src/main.rs", "struct LoneHelper;")]), ["lone_helper"]);
+    assert_eq!(
+        reported("pub struct Parser;", &[("README.md", "A parser.")]),
+        ["Parser"]
+    );
+    assert_eq!(
+        reported(LONE, &[("app/src/main.rs", "struct LoneHelper;")]),
+        ["lone_helper"]
+    );
 }
 
 #[test]
@@ -235,7 +271,13 @@ fn dead_code_allowed_around_the_file_is_left_alone() {
     };
     let level = "[lints.rust]\ndead_code = { level = \"allow\", priority = 1 }\n";
     assert_eq!(of("", "pub mod api;"), ["lone_helper"]);
-    assert_eq!(of("[lints.rust]\ndead_code = \"warn\"\n", "#[path = \"api.rs\"] pub mod api;"), ["lone_helper"]);
+    assert_eq!(
+        of(
+            "[lints.rust]\ndead_code = \"warn\"\n",
+            "#[path = \"api.rs\"] pub mod api;"
+        ),
+        ["lone_helper"]
+    );
     assert_eq!(of("[lints]\nworkspace = true\n", "pub mod api;"), NONE);
     assert_eq!(of(level, "pub mod api;"), NONE);
     assert_eq!(of("", "#![allow(dead_code)]\npub mod api;"), NONE);
@@ -256,14 +298,20 @@ fn methods_and_functions_another_crate_calls_by_convention_are_left_alone() {
     let hooked = "#[derive(ext::Hooked)] pub struct Wide;\nimpl Wide { pub fn after_load(&self) {} }";
     assert_eq!(reported(hooked, &[]), NONE);
     assert_eq!(
-        reported("pub mod as_text { pub fn serialize() {} pub fn deserialize() {} }", &[("a.rs", "as_text")]),
+        reported(
+            "pub mod as_text { pub fn serialize() {} pub fn deserialize() {} }",
+            &[("a.rs", "as_text")]
+        ),
         NONE
     );
 }
 
 #[test]
 fn any_kind_of_doc_example_is_a_use() {
-    for example in ["/// ~~~\n/// lone_helper();\n/// ~~~", "/// Example:\n///\n///     lone_helper();"] {
+    for example in [
+        "/// ~~~\n/// lone_helper();\n/// ~~~",
+        "/// Example:\n///\n///     lone_helper();",
+    ] {
         assert_eq!(reported(&format!("{example}\n{LONE}"), &[]), NONE, "{example}");
     }
 }
@@ -271,9 +319,15 @@ fn any_kind_of_doc_example_is_a_use() {
 #[test]
 fn a_report_of_nitpicker_is_no_use() {
     for (path, text) in [
-        ("reports/quality/snapshot/report.json", "{\"message\": \"`lone_helper` is long\"}"),
+        (
+            "reports/quality/snapshot/report.json",
+            "{\"message\": \"`lone_helper` is long\"}",
+        ),
         ("out/report.txt", "no-unused-public-item `lone_helper`"),
-        ("nitpicker.config.json", "{\"rule\": \"rust-rules/no-unused-public-item\", \"reason\": \"lone_helper\"}"),
+        (
+            "nitpicker.config.json",
+            "{\"rule\": \"rust-rules/no-unused-public-item\", \"reason\": \"lone_helper\"}",
+        ),
     ] {
         assert_eq!(reported(LONE, &[(path, text)]), ["lone_helper"], "{path}");
     }
@@ -295,11 +349,21 @@ fn a_member_crate_in_a_folder_named_like_build_output_is_read() {
     let root = ("Cargo.toml", "[workspace]\nmembers = [\"kit\", \"dist\"]\n");
     let main = ("dist/src/main.rs", "fn main() { kit::lone_helper(); }");
     assert_eq!(reported(LONE, &[root, main]), ["lone_helper"]);
-    assert_eq!(reported(LONE, &[root, main, ("dist/Cargo.toml", "[package]\nname = \"dist\"\n")]), NONE);
+    assert_eq!(
+        reported(LONE, &[root, main, ("dist/Cargo.toml", "[package]\nname = \"dist\"\n")]),
+        NONE
+    );
 }
 
 #[test]
 fn a_checkout_inside_a_vendor_folder_is_still_checked() {
-    let files = [("vendor/own/.git/HEAD", ""), ("vendor/own/Cargo.toml", PRIVATE), ("vendor/own/src/lib.rs", LONE)];
-    assert_eq!(Repository::of(&files).reported(&["vendor/own/src/lib.rs"]), ["lone_helper"]);
+    let files = [
+        ("vendor/own/.git/HEAD", ""),
+        ("vendor/own/Cargo.toml", PRIVATE),
+        ("vendor/own/src/lib.rs", LONE),
+    ];
+    assert_eq!(
+        Repository::of(&files).reported(&["vendor/own/src/lib.rs"]),
+        ["lone_helper"]
+    );
 }

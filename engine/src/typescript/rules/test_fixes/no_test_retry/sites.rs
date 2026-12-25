@@ -10,8 +10,22 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const MOCHA_REGISTRATIONS: [&str; 16] = [
-    "it", "test", "describe", "suite", "context", "specify", "before", "after", "beforeEach", "afterEach", "beforeAll", "afterAll",
-    "suiteSetup", "suiteTeardown", "setup", "teardown",
+    "it",
+    "test",
+    "describe",
+    "suite",
+    "context",
+    "specify",
+    "before",
+    "after",
+    "beforeEach",
+    "afterEach",
+    "beforeAll",
+    "afterAll",
+    "suiteSetup",
+    "suiteTeardown",
+    "setup",
+    "teardown",
 ];
 const TEST_FUNCTIONS: [&str; 4] = ["it", "test", "describe", "suite"];
 const TEST_FACTORY_MEMBERS: [&str; 5] = ["each", "for", "runIf", "skipIf", "extend"];
@@ -24,18 +38,42 @@ fn canonical(bindings: &ModuleBindings, name: Option<String>) -> Option<String> 
 }
 
 fn member_path(callee: Node, bindings: &ModuleBindings) -> String {
-    let links = chain_of(Some(callee), |link| if link.is("MemberExpression") && member_name(link).is_some() { link.node("object") } else { None });
-    let Some(root) = links.last().filter(|root| root.is("Identifier")) else { return String::new() };
-    let mut parts: Vec<String> = canonical(bindings, root.name().map(|name| name.into_owned())).into_iter().collect();
-    parts.extend(links[..links.len() - 1].iter().rev().map(|link| member_name(*link).unwrap_or_default()));
+    let links = chain_of(Some(callee), |link| {
+        if link.is("MemberExpression") && member_name(link).is_some() {
+            link.node("object")
+        } else {
+            None
+        }
+    });
+    let Some(root) = links.last().filter(|root| root.is("Identifier")) else {
+        return String::new();
+    };
+    let mut parts: Vec<String> = canonical(bindings, root.name().map(|name| name.into_owned()))
+        .into_iter()
+        .collect();
+    parts.extend(
+        links[..links.len() - 1]
+            .iter()
+            .rev()
+            .map(|link| member_name(*link).unwrap_or_default()),
+    );
     parts.join(".")
 }
 
 fn is_mocha_function_call(call: Node, bindings: &ModuleBindings) -> bool {
-    let holder = call.ancestors().find(|ancestor| ancestor.is("FunctionExpression") || ancestor.is("FunctionDeclaration"));
-    let Some(holder) = holder.filter(|holder| holder.is("FunctionExpression")) else { return false };
-    let Some(registration) = holder.parent().filter(|parent| parent.is("CallExpression")) else { return false };
-    let root = registration.node("callee").and_then(root_name).filter(|root| root != "this");
+    let holder = call
+        .ancestors()
+        .find(|ancestor| ancestor.is("FunctionExpression") || ancestor.is("FunctionDeclaration"));
+    let Some(holder) = holder.filter(|holder| holder.is("FunctionExpression")) else {
+        return false;
+    };
+    let Some(registration) = holder.parent().filter(|parent| parent.is("CallExpression")) else {
+        return false;
+    };
+    let root = registration
+        .node("callee")
+        .and_then(root_name)
+        .filter(|root| root != "this");
     registration.nodes("arguments").contains(&holder)
         && canonical(bindings, root).is_some_and(|root| MOCHA_REGISTRATIONS.contains(&root.as_str()))
 }
@@ -50,11 +88,14 @@ fn is_test_registration(callee: Node, bindings: &ModuleBindings) -> bool {
     if !canonical(bindings, root).is_some_and(|root| TEST_FUNCTIONS.contains(&root.as_str())) {
         return false;
     }
-    !(callee.is("MemberExpression") && member_name(callee).is_some_and(|name| TEST_FACTORY_MEMBERS.contains(&name.as_str())))
+    !(callee.is("MemberExpression")
+        && member_name(callee).is_some_and(|name| TEST_FACTORY_MEMBERS.contains(&name.as_str())))
 }
 
 pub fn retry_nodes<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>, bindings: &ModuleBindings) -> Vec<Node<'s>> {
-    let Some(callee) = call.node("callee") else { return Vec::new() };
+    let Some(callee) = call.node("callee") else {
+        return Vec::new();
+    };
     let arguments = call.nodes("arguments");
     let path = member_path(callee, bindings);
     if path == "vi.setConfig" || CONFIGURE_PATH.is_match(&path) {
@@ -64,11 +105,20 @@ pub fn retry_nodes<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>, bindings: &Modul
         return arguments.into_iter().take(1).collect();
     }
     if is_this_retries(callee) {
-        return if is_mocha_function_call(call, bindings) { arguments.into_iter().take(1).collect() } else { Vec::new() };
+        return if is_mocha_function_call(call, bindings) {
+            arguments.into_iter().take(1).collect()
+        } else {
+            Vec::new()
+        };
     }
     if !is_test_registration(callee, bindings) {
         return Vec::new();
     }
-    let options = arguments.into_iter().skip(1).filter(|argument| !is_function_node(*argument));
-    options.flat_map(|argument| retry_values(scopes, Some(argument))).collect()
+    let options = arguments
+        .into_iter()
+        .skip(1)
+        .filter(|argument| !is_function_node(*argument));
+    options
+        .flat_map(|argument| retry_values(scopes, Some(argument)))
+        .collect()
 }

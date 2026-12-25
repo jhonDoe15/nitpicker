@@ -13,7 +13,16 @@ pub struct Site<'v> {
     pub operator: String,
 }
 
-const PRISMA_METHODS: [&str; 8] = ["findMany", "findFirst", "findFirstOrThrow", "count", "deleteMany", "updateMany", "aggregate", "groupBy"];
+const PRISMA_METHODS: [&str; 8] = [
+    "findMany",
+    "findFirst",
+    "findFirstOrThrow",
+    "count",
+    "deleteMany",
+    "updateMany",
+    "aggregate",
+    "groupBy",
+];
 const PRISMA_OPERATORS: [&str; 3] = ["contains", "startsWith", "endsWith"];
 const EXACT_OPERATORS: [&str; 2] = ["equals", "not"];
 const LIKE_KEYS: [&str; 5] = ["$like", "$ilike", "$notLike", "$notILike", "$regex"];
@@ -26,7 +35,8 @@ const LIKE_COMPARATORS: [&str; 4] = ["like", "ilike", "not like", "not ilike"];
 const SQL_TAGS: [&str; 3] = ["sql", "$queryRaw", "$executeRaw"];
 const MAX_LEVELS: usize = 8;
 const SPACE: &str = r"\t\n\x0B\x0C\r\p{Z}\x{FEFF}";
-static LIKE_OPERAND: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("^(?i)(?:not[{SPACE}]+)?i?like[{SPACE}]*$")).expect("pattern"));
+static LIKE_OPERAND: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!("^(?i)(?:not[{SPACE}]+)?i?like[{SPACE}]*$")).expect("pattern"));
 
 fn key_of(node: Node) -> Option<String> {
     if !node.is("Property") {
@@ -34,7 +44,8 @@ fn key_of(node: Node) -> Option<String> {
     }
     let key = node.node("key")?;
     if node.flag("computed") && key.is("MemberExpression") {
-        key.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Op"))?;
+        key.node("object")
+            .filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Op"))?;
         let property = key.node("property").filter(|property| property.is("Identifier"))?;
         return Some(format!("Op.{}", property.name()?));
     }
@@ -58,7 +69,9 @@ fn prisma_call_above(node: Node) -> bool {
 
 fn is_insensitive(object: Node) -> bool {
     object.nodes("properties").into_iter().any(|property| {
-        key_of(property).as_deref() == Some("mode") && property.has("value") && string_value(property.node("value")).as_deref() == Some("insensitive")
+        key_of(property).as_deref() == Some("mode")
+            && property.has("value")
+            && string_value(property.node("value")).as_deref() == Some("insensitive")
     })
 }
 
@@ -66,10 +79,21 @@ fn is_insensitive(object: Node) -> bool {
 pub fn property_site(property: Node) -> Option<Site> {
     let key = key_of(property)?;
     let owner = property.parent().filter(|owner| owner.is("ObjectExpression"))?;
-    let operator = PRISMA_OPERATORS.contains(&key.as_str()) || (EXACT_OPERATORS.contains(&key.as_str()) && is_insensitive(owner));
+    let operator =
+        PRISMA_OPERATORS.contains(&key.as_str()) || (EXACT_OPERATORS.contains(&key.as_str()) && is_insensitive(owner));
     let prisma = operator && prisma_call_above(owner);
-    let named = LIKE_KEYS.contains(&key.as_str()) || key.strip_prefix("Op.").is_some_and(|rest| SEQUELIZE_OPERATORS.contains(&rest));
-    if prisma || named { Some(Site { value: property.node("value")?, operator: key }) } else { None }
+    let named = LIKE_KEYS.contains(&key.as_str())
+        || key
+            .strip_prefix("Op.")
+            .is_some_and(|rest| SEQUELIZE_OPERATORS.contains(&rest));
+    if prisma || named {
+        Some(Site {
+            value: property.node("value")?,
+            operator: key,
+        })
+    } else {
+        None
+    }
 }
 
 /// `LIKE_OPERAND`, with `\b` as `u` and `i` together define it.
@@ -88,17 +112,34 @@ fn is_like_operand(text: &str) -> bool {
 /// `templateSites`: the placeholders of a SQL tagged template that follow `LIKE`.
 pub fn template_sites(node: Node) -> Vec<Site> {
     let tag = node.node("tag").and_then(callee_name_of).unwrap_or_default();
-    let Some(quasi) = node.node("quasi").filter(|_| SQL_TAGS.contains(&tag.as_str())) else { return Vec::new() };
+    let Some(quasi) = node.node("quasi").filter(|_| SQL_TAGS.contains(&tag.as_str())) else {
+        return Vec::new();
+    };
     let operand = |index: usize| is_like_operand(&quasi_text(quasi, index));
-    quasi.nodes("expressions").into_iter().enumerate().filter(|(index, _)| operand(*index)).map(|(_, value)| Site { value, operator: "LIKE".to_string() }).collect()
+    quasi
+        .nodes("expressions")
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| operand(*index))
+        .map(|(_, value)| Site {
+            value,
+            operator: "LIKE".to_string(),
+        })
+        .collect()
 }
 
 /// `callSites`: a LIKE filter written as a call.
 pub fn call_sites<'v>(node: Node<'v>) -> Vec<Site<'v>> {
-    let Some(callee) = node.node("callee") else { return Vec::new() };
+    let Some(callee) = node.node("callee") else {
+        return Vec::new();
+    };
     let name = callee_name_of(callee).unwrap_or_default();
     let arguments = node.nodes("arguments");
-    let (first, second, third) = (arguments.first().copied(), arguments.get(1).copied(), arguments.get(2).copied());
+    let (first, second, third) = (
+        arguments.first().copied(),
+        arguments.get(1).copied(),
+        arguments.get(2).copied(),
+    );
     let member = callee.is("MemberExpression");
     let site = |value: Node<'v>, operator: String| vec![Site { value, operator }];
     match (member, second, third) {
@@ -110,8 +151,12 @@ pub fn call_sites<'v>(node: Node<'v>) -> Vec<Site<'v>> {
                 None => Vec::new(),
             }
         }
-        (false, Some(second), _) if LIKE_FUNCTIONS.contains(&name.as_str()) && arguments.len() == 2 => site(second, name),
-        (false, _, _) if LIKE_WRAPPERS.contains(&name.as_str()) && arguments.len() == 1 => first.map_or_else(Vec::new, |first| site(first, name)),
+        (false, Some(second), _) if LIKE_FUNCTIONS.contains(&name.as_str()) && arguments.len() == 2 => {
+            site(second, name)
+        }
+        (false, _, _) if LIKE_WRAPPERS.contains(&name.as_str()) && arguments.len() == 1 => {
+            first.map_or_else(Vec::new, |first| site(first, name))
+        }
         _ => Vec::new(),
     }
 }

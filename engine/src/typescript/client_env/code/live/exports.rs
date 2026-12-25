@@ -37,7 +37,10 @@ impl<'m, 'b> Live<'m, 'b> {
                     };
                 }
                 Statement::ExportNamedDeclaration(export) => {
-                    let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                    let found = export
+                        .specifiers
+                        .iter()
+                        .find(|each| export_name(&each.exported) == Some(name));
                     if let Some(local) = found.and_then(|found| export_name(&found.local)) {
                         if let Some(symbol) = self.module.semantic.scoping().get_binding(root, local.into()) {
                             self.is_used |= !self.module.is_import(symbol);
@@ -47,11 +50,18 @@ impl<'m, 'b> Live<'m, 'b> {
                     }
                 }
                 Statement::ExportFromDeclaration(export) => {
-                    let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
-                    if let (Some(local), Some(source)) =
-                        (found.and_then(|found| export_name(&found.local)), export.source.value.as_str())
-                    {
-                        let want = Want { name: Some(local.to_string()), ..want.clone() };
+                    let found = export
+                        .specifiers
+                        .iter()
+                        .find(|each| export_name(&each.exported) == Some(name));
+                    if let (Some(local), Some(source)) = (
+                        found.and_then(|found| export_name(&found.local)),
+                        export.source.value.as_str(),
+                    ) {
+                        let want = Want {
+                            name: Some(local.to_string()),
+                            ..want.clone()
+                        };
                         return self.next.push((source.to_string(), want));
                     }
                 }
@@ -62,7 +72,8 @@ impl<'m, 'b> Live<'m, 'b> {
             }
         }
         if name != "default" {
-            self.next.extend(stars.into_iter().map(|source| (source.to_string(), want.clone())));
+            self.next
+                .extend(stars.into_iter().map(|source| (source.to_string(), want.clone())));
         }
     }
 
@@ -90,9 +101,10 @@ fn declares(declaration: &Declaration, name: &str) -> bool {
     match declaration {
         Declaration::ClassDeclaration(class) => class.id.as_ref().is_some_and(|id| id.name == name),
         Declaration::FunctionDeclaration(function) => function.id.as_ref().is_some_and(|id| id.name == name),
-        Declaration::VariableDeclaration(variables) => {
-            variables.declarations.iter().any(|each| each.id.get_binding_identifiers().iter().any(|id| id.name == name))
-        }
+        Declaration::VariableDeclaration(variables) => variables
+            .declarations
+            .iter()
+            .any(|each| each.id.get_binding_identifiers().iter().any(|id| id.name == name)),
         _ => false,
     }
 }

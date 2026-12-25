@@ -1,14 +1,19 @@
 use crate::java::pmd::tree::{PNode, Value};
 
-const TYPE_DECLARATIONS: &[&str] =
-    &["ClassDeclaration", "EnumDeclaration", "RecordDeclaration", "AnnotationTypeDeclaration"];
+const TYPE_DECLARATIONS: &[&str] = &[
+    "ClassDeclaration",
+    "EnumDeclaration",
+    "RecordDeclaration",
+    "AnnotationTypeDeclaration",
+];
 
 pub fn fill(nodes: &mut [PNode]) {
     for node in nodes {
         match node.name {
             "ClassType" => {
                 add(node, "PackageQualifier", text(""));
-                let qualified = matches!(get(node, "PackageQualifier"), Some(Value::Text(written)) if !written.is_empty());
+                let qualified =
+                    matches!(get(node, "PackageQualifier"), Some(Value::Text(written)) if !written.is_empty());
                 add(node, "FullyQualified", Value::Flag(qualified));
             }
             "VariableId" => add(node, "EnumConstant", Value::Flag(false)),
@@ -26,7 +31,10 @@ fn text(written: &str) -> Value {
 }
 
 fn get<'n>(node: &'n PNode, key: &str) -> Option<&'n Value> {
-    node.attributes.iter().find(|(known, _)| *known == key).map(|(_, value)| value)
+    node.attributes
+        .iter()
+        .find(|(known, _)| *known == key)
+        .map(|(_, value)| value)
 }
 
 fn add(node: &mut PNode, key: &'static str, value: Value) {

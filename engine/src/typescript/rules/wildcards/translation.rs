@@ -11,23 +11,44 @@ const RULE: &str = "no-unescaped-pattern-translation";
 const REGEX_TRANSLATION: &str = "This chain of `replace` calls turns a glob or pattern into a regex without escaping the regex metacharacters first, so a `.`, `+`, `(` or `$` in the value changes what matches. Escape first (`escapeRegExp(value)`) and restore the wildcards from their escaped form (`\\*\\*` to `.*`), or tokenise the pattern and map each token, or use a glob library.";
 const LIKE_TRANSLATION: &str = "This chain of `replace` calls builds a SQL `LIKE` pattern without escaping `%`, `_` and the escape character first, so those characters in the value act as wildcards. Escape them (`replace(/[\\\\%_]/g, '\\\\$&')`) before mapping the wildcards, add `ESCAPE '\\\\'`, or tokenise the pattern and map each token.";
 const REGEX_TOKENS: [&str; 15] = [
-    ".*", ".+", ".", ".?", "(.*)", "(.+)", "[^/]*", "[^/]+", "[^/]", "([^/]*)", "([^/]+)", "[^\\/]*", "[^\\/]+", "[\\s\\S]*",
+    ".*",
+    ".+",
+    ".",
+    ".?",
+    "(.*)",
+    "(.+)",
+    "[^/]*",
+    "[^/]+",
+    "[^/]",
+    "([^/]*)",
+    "([^/]+)",
+    "[^\\/]*",
+    "[^\\/]+",
+    "[\\s\\S]*",
     "[\\s\\S]+",
 ];
 
 fn is_constant_root(scopes: &Scopes, root: Node) -> bool {
-    let Some(resolved) = resolve_constant(scopes, Some(root)).map(unwrapped) else { return false };
+    let Some(resolved) = resolve_constant(scopes, Some(root)).map(unwrapped) else {
+        return false;
+    };
     let text = resolved.is("Literal") && matches!(resolved.get("value"), Value::Text(..));
     text || (resolved.is("TemplateLiteral") && resolved.nodes("expressions").is_empty())
 }
 
 fn translation(replacements: &[Option<String>]) -> Option<&'static str> {
-    let texts: Vec<&str> = replacements.iter().map(|replacement| replacement.as_deref().unwrap_or("")).collect();
+    let texts: Vec<&str> = replacements
+        .iter()
+        .map(|replacement| replacement.as_deref().unwrap_or(""))
+        .collect();
     let likes: Vec<&&str> = texts.iter().filter(|text| **text == "%" || **text == "_").collect();
     if likes.iter().any(|text| ***text == *"%") && likes.len() >= 2 {
         return Some(LIKE_TRANSLATION);
     }
-    texts.iter().any(|text| REGEX_TOKENS.contains(text)).then_some(REGEX_TRANSLATION)
+    texts
+        .iter()
+        .any(|text| REGEX_TOKENS.contains(text))
+        .then_some(REGEX_TRANSLATION)
 }
 
 fn is_reported(scopes: &Scopes, node: Node) -> Option<&'static str> {
@@ -39,7 +60,10 @@ fn is_reported(scopes: &Scopes, node: Node) -> Option<&'static str> {
         return None;
     }
     let kind = translation(&chain.replacements)?;
-    let escaped = chain.replacements.iter().any(|replacement| is_escaping_replacement(replacement.as_deref()));
+    let escaped = chain
+        .replacements
+        .iter()
+        .any(|replacement| is_escaping_replacement(replacement.as_deref()));
     if escaped || is_escaped_root(chain.root) || is_constant_root(scopes, chain.root) {
         return None;
     }
@@ -48,8 +72,11 @@ fn is_reported(scopes: &Scopes, node: Node) -> Option<&'static str> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let found: Vec<(Node, &str)> =
-        view.nodes().filter(|node| node.is("CallExpression")).filter_map(|node| is_reported(scopes, node).map(|kind| (node, kind))).collect();
+    let found: Vec<(Node, &str)> = view
+        .nodes()
+        .filter(|node| node.is("CallExpression"))
+        .filter_map(|node| is_reported(scopes, node).map(|kind| (node, kind)))
+        .collect();
     for (node, message) in found {
         context.report_range(RULE, node.start(), Some(node.end()), message.to_string());
     }

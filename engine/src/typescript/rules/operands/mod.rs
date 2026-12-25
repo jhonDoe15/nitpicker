@@ -5,12 +5,12 @@ mod chains;
 mod comparisons;
 mod terms;
 
-use self::chains::{chain_slips, Slip};
+use self::chains::{Slip, chain_slips};
 use self::terms::{in_boolean_context, is_stable, normal_term};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::logic_terms::key;
 use crate::typescript::rules::logic_terms::print::print;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 
 const RULE: &str = "no-operand-slip";
 const FIX_COPY: &str = " One side was probably copied: fix the operand that was meant to differ.";
@@ -25,7 +25,9 @@ fn same_operand(node: Node, operator: &str, source: &str) -> Option<String> {
     }
     let operand = print(&left);
     if NAN_TESTS.contains(&operator) && matches!(left.kind, "name" | "member" | "index") {
-        return Some(format!("`{operand}` is compared with itself. To test for NaN, write `Number.isNaN({operand})`.{FIX_COPY}"));
+        return Some(format!(
+            "`{operand}` is compared with itself. To test for NaN, write `Number.isNaN({operand})`.{FIX_COPY}"
+        ));
     }
     Some(format!("`{operand}` is on both sides of `{operator}`.{FIX_COPY}"))
 }
@@ -33,7 +35,11 @@ fn same_operand(node: Node, operator: &str, source: &str) -> Option<String> {
 fn binary_message(node: Node, source: &str) -> Option<String> {
     let operator = node.text("operator")?;
     let is_self_operator = SELF_OPERATORS.contains(&operator.as_ref()) || NAN_TESTS.contains(&operator.as_ref());
-    let same = if is_self_operator { same_operand(node, &operator, source) } else { None };
+    let same = if is_self_operator {
+        same_operand(node, &operator, source)
+    } else {
+        None
+    };
     same.or_else(|| {
         arithmetic::erasing(node, source).map(|(operand, operator)| {
             format!("`{operator} 0` erases `{operand}`: the result is 0 whatever it holds (or -0 or NaN with `*`). Write the value meant, or fix the operand.")
@@ -60,15 +66,22 @@ fn slip_message(slip: Slip, operator: &str) -> String {
 }
 
 fn is_chain_head(node: Node, operator: &str) -> bool {
-    !node.parent().is_some_and(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() == Some(operator))
+    !node
+        .parent()
+        .is_some_and(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() == Some(operator))
 }
 
 fn chain_messages(node: Node, source: &str) -> Vec<String> {
-    let Some(operator) = node.text("operator").filter(|operator| operator != "??") else { return Vec::new() };
+    let Some(operator) = node.text("operator").filter(|operator| operator != "??") else {
+        return Vec::new();
+    };
     if !is_chain_head(node, &operator) {
         return Vec::new();
     }
-    chain_slips(node, &operator, source, in_boolean_context(node)).into_iter().map(|slip| slip_message(slip, &operator)).collect()
+    chain_slips(node, &operator, source, in_boolean_context(node))
+        .into_iter()
+        .map(|slip| slip_message(slip, &operator))
+        .collect()
 }
 
 /// Operator expressions nested this deep never come from a person. Every chain head and operand is normalized from
@@ -77,11 +90,19 @@ fn chain_messages(node: Node, source: &str) -> Vec<String> {
 const MAX_NESTING: usize = 200;
 
 fn is_operator_expression(node: Node) -> bool {
-    matches!(node.kind(), "BinaryExpression" | "LogicalExpression" | "AssignmentExpression")
+    matches!(
+        node.kind(),
+        "BinaryExpression" | "LogicalExpression" | "AssignmentExpression"
+    )
 }
 
 pub(crate) fn nested_too_deep(node: Node) -> bool {
-    is_operator_expression(node) && node.ancestors().filter(|ancestor| is_operator_expression(*ancestor)).nth(MAX_NESTING).is_some()
+    is_operator_expression(node)
+        && node
+            .ancestors()
+            .filter(|ancestor| is_operator_expression(*ancestor))
+            .nth(MAX_NESTING)
+            .is_some()
 }
 
 pub fn check(context: &mut Context) {

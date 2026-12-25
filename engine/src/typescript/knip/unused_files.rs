@@ -89,7 +89,11 @@ pub(super) fn unused(analysed: &Analysed, config: &Value) -> Result<Vec<String>,
     }
     let hidden = ignore_matchers(&analysed.cwd, config, &["ignore", "ignoreFiles"])?;
     let mut unused = Vec::new();
-    for file in analysed.project.iter().filter(|file| !analysed.reached.contains(Path::new(file.as_str()))) {
+    for file in analysed
+        .project
+        .iter()
+        .filter(|file| !analysed.reached.contains(Path::new(file.as_str())))
+    {
         if !is_ignored(&hidden, file)? {
             unused.push(paths::relative(&analysed.cwd, file));
         }
@@ -120,12 +124,20 @@ pub(super) fn analysed(dir: &Path, config: &Value) -> Result<Analysed, Hand> {
     incomplete(&plugins)?;
     let manifest = manifest_of(dir);
     unsupported(dir, config, &manifest, &plugins)?;
-    let Ok(real) = std::fs::canonicalize(dir) else { return hand("workspace folder") };
+    let Ok(real) = std::fs::canonicalize(dir) else {
+        return hand("workspace folder");
+    };
     let cwd = real.to_string_lossy().into_owned();
-    let Some(globber) = Globber::new(&cwd) else { return hand("gitignore") };
+    let Some(globber) = Globber::new(&cwd) else {
+        return hand("gitignore");
+    };
     let resolver = Resolver::new(&cwd, &manifest)?;
     let tree = Tree { cwd, globber };
-    let sorted = sort_inputs(&tree, &manifest, plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice))?;
+    let sorted = sort_inputs(
+        &tree,
+        &manifest,
+        plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice),
+    )?;
     let enabled = names(&plugins["enabled"]);
     let (plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
     let mut entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
@@ -143,14 +155,27 @@ pub(super) fn analysed(dir: &Path, config: &Value) -> Result<Analysed, Hand> {
         skip_exports: &skip_exports,
         knex: enabled.iter().any(|name| name == "knex"),
         resolver: &resolver,
-        entry_exports: config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false),
+        entry_exports: config
+            .get("includeEntryExports")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     };
     let walked = walk(&tree, &manifest, &start)?;
     entries.extend(walked.added.iter().cloned());
     project.extend(walked.added);
     let (reached, facts, unsettled) = (walked.reached, walked.facts, walked.unsettled);
     let Tree { cwd, globber } = tree;
-    Ok(Analysed { cwd, entries, project, reached, facts, unsettled, globber, plugins, resolver })
+    Ok(Analysed {
+        cwd,
+        entries,
+        project,
+        reached,
+        facts,
+        unsettled,
+        globber,
+        plugins,
+        resolver,
+    })
 }
 
 /// The workspace folder as the globs see it, and its gitignore files.
@@ -162,17 +187,28 @@ struct Tree {
 impl Tree {
     /// knip's `_glob` for the workspace: absolute paths, sorted.
     fn glob(&self, patterns: &[String], gitignore: bool) -> Result<Vec<String>, Hand> {
-        self.globber.glob(&self.cwd, patterns, gitignore).ok_or_else(|| vec!["glob".to_string()])
+        self.globber
+            .glob(&self.cwd, patterns, gitignore)
+            .ok_or_else(|| vec!["glob".to_string()])
     }
 }
 
 fn manifest_of(dir: &Path) -> Value {
     let text = crate::engine::encoding::read_typescript(dir.join("package.json")).unwrap_or_default();
-    serde_json::from_str(&text).ok().filter(Value::is_object).unwrap_or(json!({}))
+    serde_json::from_str(&text)
+        .ok()
+        .filter(Value::is_object)
+        .unwrap_or(json!({}))
 }
 
 fn names(value: &Value) -> Vec<String> {
-    value.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
 }
 
 /// Whether `workspace_plugins` answered completely: its workspace-wide `pending` and that of every plugin.
@@ -180,7 +216,11 @@ fn incomplete(plugins: &Value) -> Result<(), Hand> {
     let mut pending = names(&plugins["pending"]);
     for plugin in plugins["plugins"].as_array().into_iter().flatten() {
         let name = plugin["name"].as_str().unwrap_or_default();
-        pending.extend(names(&plugin["pending"]).into_iter().map(|reason| format!("{name}: {reason}")));
+        pending.extend(
+            names(&plugin["pending"])
+                .into_iter()
+                .map(|reason| format!("{name}: {reason}")),
+        );
     }
     if pending.is_empty() { Ok(()) } else { Err(pending) }
 }
@@ -196,17 +236,27 @@ fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) ->
             return hand(format!("config {key}"));
         }
     }
-    if config.get("ignoreIssues").and_then(Value::as_object).is_some_and(|issues| !issues.is_empty()) {
+    if config
+        .get("ignoreIssues")
+        .and_then(Value::as_object)
+        .is_some_and(|issues| !issues.is_empty())
+    {
         return hand("config ignoreIssues");
     }
     let code_configs = ["knip.ts", "knip.js", "knip.config.ts", "knip.config.js"];
     if let Some(file) = code_configs.iter().find(|file| is_file(dir, file)) {
         return hand(format!("knip config file {file}"));
     }
-    if let Some(name) = names(&plugins["enabled"]).iter().find(|name| COMPILER_PLUGINS.contains(&name.as_str())) {
+    if let Some(name) = names(&plugins["enabled"])
+        .iter()
+        .find(|name| COMPILER_PLUGINS.contains(&name.as_str()))
+    {
         return hand(format!("compilers of {name}"));
     }
-    if let Some(name) = names(&plugins["enabled"]).iter().find(|name| VISITOR_PLUGINS.contains(&name.as_str())) {
+    if let Some(name) = names(&plugins["enabled"])
+        .iter()
+        .find(|name| VISITOR_PLUGINS.contains(&name.as_str()))
+    {
         return hand(format!("visitors of {name}"));
     }
     if let Some(name) = dependency_names(manifest).find(|name| COMPILER_DEPENDENCIES.contains(&name.as_str())) {
@@ -270,14 +320,20 @@ fn sort_inputs(tree: &Tree, manifest: &Value, inputs: &[Value]) -> Result<Sorted
 
 /// `toWorkspaceRelative` of `build`.
 fn workspace_relative(cwd: &str, specifier: &str) -> String {
-    if specifier.starts_with('/') { paths::relative(cwd, specifier) } else { specifier.to_string() }
+    if specifier.starts_with('/') {
+        paths::relative(cwd, specifier)
+    } else {
+        specifier.to_string()
+    }
 }
 
 /// `handleInput` (`util/create-input-handler.ts`) for an input that is no pattern: the file it resolves to, which
 /// `build` adds as an entry file. A package name that resolves to a file outside `node_modules`, a name the manifest
 /// does not list, an alias or a relative `dir` are left to knip.
 fn resolved_entry(tree: &Tree, manifest: &Value, input: &Value) -> Result<Option<String>, Hand> {
-    let Some(containing) = input["containingFile"].as_str() else { return Ok(None) };
+    let Some(containing) = input["containingFile"].as_str() else {
+        return Ok(None);
+    };
     let kind = input["type"].as_str().unwrap_or_default();
     let specifier = input["specifier"].as_str().unwrap_or_default();
     if handle::IGNORED_RUNTIME.contains(&specifier) {
@@ -291,11 +347,19 @@ fn resolved_entry(tree: &Tree, manifest: &Value, input: &Value) -> Result<Option
     match (kind, package) {
         ("dependency", Some(_)) => {
             let outside = handle::resolve(specifier, &containing).is_some_and(|file| !file.contains("node_modules"));
-            return if outside { hand("dependency that resolves outside node_modules") } else { Ok(None) };
+            return if outside {
+                hand("dependency that resolves outside node_modules")
+            } else {
+                Ok(None)
+            };
         }
         ("dependency", None) => return hand("dependency that is no package name"),
         ("deferResolve", Some(name)) => {
-            return if handle::is_listed(manifest, name) { Ok(None) } else { hand("deferResolve of an unlisted name") };
+            return if handle::is_listed(manifest, name) {
+                Ok(None)
+            } else {
+                hand("deferResolve of an unlisted name")
+            };
         }
         ("deferResolveEntry", Some(_)) if specifier.contains("node_modules") => {
             return hand("deferResolveEntry in node_modules");
@@ -338,12 +402,19 @@ fn plugin_patterns(config: &Value, enabled: &[String]) -> Result<(Vec<String>, V
             return hand(format!("{}: project patterns in the knip config", plugin.name));
         }
         let own = setting.and_then(override_of);
-        let patterns = own.as_ref().and_then(|own| own.config.clone()).unwrap_or_else(|| plugin.config.clone());
+        let patterns = own
+            .as_ref()
+            .and_then(|own| own.config.clone())
+            .unwrap_or_else(|| plugin.config.clone());
         if patterns.iter().any(|pattern| pattern == FUNCTION) {
             return hand(format!("{}: config patterns from a function", plugin.name));
         }
         configs.extend(patterns);
-        projects.extend(own.and_then(|own| own.entry).or_else(|| plugin.project.clone()).unwrap_or_default());
+        projects.extend(
+            own.and_then(|own| own.entry)
+                .or_else(|| plugin.project.clone())
+                .unwrap_or_default(),
+        );
     }
     Ok((configs, projects))
 }
@@ -361,7 +432,10 @@ pub(super) fn listed(config: &Value, key: &str, default: Vec<String>) -> Vec<Str
 fn defaults() -> (Vec<String>, Vec<String>) {
     let extensions = EXTENSIONS.join(",");
     let base = "{index,cli,main}";
-    let entry = vec![format!("{base}.{{{extensions}}}!"), format!("src/{base}.{{{extensions}}}!")];
+    let entry = vec![
+        format!("{base}.{{{extensions}}}!"),
+        format!("src/{base}.{{{extensions}}}!"),
+    ];
     (entry, vec![format!("**/*.{{{extensions}}}!")])
 }
 
@@ -372,7 +446,10 @@ fn outside_production(pattern: &str) -> bool {
 
 /// `getEntryFilePatterns`.
 fn user_entry(config: &Value) -> Vec<String> {
-    listed(config, "entry", defaults().0).into_iter().filter(|pattern| outside_production(pattern)).collect()
+    listed(config, "entry", defaults().0)
+        .into_iter()
+        .filter(|pattern| outside_production(pattern))
+        .collect()
 }
 
 /// `getProjectFilePatterns` with what `build` hands it: the production patterns of the plugins that skip the exports
@@ -382,7 +459,10 @@ fn project_patterns(config: &Value, sorted: &Sorted, plugin_project: Vec<String>
     if project.is_empty() {
         return Vec::new();
     }
-    let mut patterns: Vec<String> = project.into_iter().filter(|pattern| outside_production(pattern)).collect();
+    let mut patterns: Vec<String> = project
+        .into_iter()
+        .filter(|pattern| outside_production(pattern))
+        .collect();
     patterns.extend(sorted.production_skipped.iter().cloned());
     patterns.extend(sorted.project.iter().cloned());
     patterns.extend(plugin_project);
@@ -429,7 +509,12 @@ fn manifest_patterns(cwd: &str, manifest: &Value) -> Vec<String> {
 /// `getEntrySpecifiersFromManifest` of `util/package-json.ts`.
 fn manifest_specifiers(manifest: &Value) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
-    let text = |value: Option<&Value>| value.and_then(Value::as_str).filter(|text| !text.is_empty()).map(String::from);
+    let text = |value: Option<&Value>| {
+        value
+            .and_then(Value::as_str)
+            .filter(|text| !text.is_empty())
+            .map(String::from)
+    };
     for key in ["main", "module", "browser", "bin", "types", "typings"] {
         found.extend(text(manifest.get(key)));
     }
@@ -444,9 +529,17 @@ fn manifest_specifiers(manifest: &Value) -> BTreeSet<String> {
         }
     }
     if let Some(imports) = manifest.get("imports").and_then(Value::as_object) {
-        for value in imports.iter().filter(|(key, _)| key.starts_with('#')).map(|(_, value)| value) {
+        for value in imports
+            .iter()
+            .filter(|(key, _)| key.starts_with('#'))
+            .map(|(_, value)| value)
+        {
             let items = export_targets(value);
-            found.extend(items.into_iter().filter(|item| item.starts_with('.') && !item.contains('*')));
+            found.extend(
+                items
+                    .into_iter()
+                    .filter(|item| item.starts_with('.') && !item.contains('*')),
+            );
         }
     }
     found
@@ -459,7 +552,10 @@ pub(super) fn export_targets(value: &Value) -> Vec<String> {
         Value::String(text) => targets.push(text.clone()),
         Value::Object(map) => map.iter().for_each(|(prop, item)| add_target(prop, item, &mut targets)),
         Value::Array(items) => {
-            items.iter().enumerate().for_each(|(index, item)| add_target(&index.to_string(), item, &mut targets));
+            items
+                .iter()
+                .enumerate()
+                .for_each(|(index, item)| add_target(&index.to_string(), item, &mut targets));
         }
         _ => {}
     }
@@ -492,7 +588,9 @@ pub(super) fn accepted(path: &str) -> bool {
 }
 
 pub(super) fn is_declaration(path: &str) -> bool {
-    [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| path.ends_with(ending))
+    [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|ending| path.ends_with(ending))
 }
 
 /// Declaration files are entries when the tsconfig includes them (`definitionPaths` in `build`), and ambient ones
@@ -514,7 +612,12 @@ fn declarations(tree: &Tree, dir: &Path, project: &BTreeSet<String>) -> Result<(
 /// `more_reads` of the file, or that it imports `module` and has the word `register`.
 fn reads_more(file: &Path) -> Option<&'static str> {
     let text = crate::engine::encoding::read_typescript(file).ok()?;
-    let names_module = || Modules::shared().sources(file).iter().any(|name| name == "module" || name == "node:module");
+    let names_module = || {
+        Modules::shared()
+            .sources(file)
+            .iter()
+            .any(|name| name == "module" || name == "node:module")
+    };
     let joined: String = text.split_whitespace().collect();
     more_reads(&joined).or_else(|| (text.contains("register") && names_module()).then_some("module register"))
 }
@@ -539,7 +642,10 @@ fn more_reads(text: &str) -> Option<&'static str> {
     if let Some((_, reason)) = plain.iter().find(|(needle, _)| text.contains(needle)) {
         return Some(reason);
     }
-    let both = [("newURL(", "import.meta.url", "URL entry"), ("Worker(", "worker_threads", "worker entry")];
+    let both = [
+        ("newURL(", "import.meta.url", "URL entry"),
+        ("Worker(", "worker_threads", "worker entry"),
+    ];
     let names = |(call, module, _): &&(&str, &str, &'static str)| text.contains(call) && text.contains(module);
     both.iter().find(names).map(|(_, _, reason)| *reason)
 }
@@ -549,10 +655,12 @@ fn more_reads(text: &str) -> Option<&'static str> {
 pub(super) fn ignore_matchers(cwd: &str, config: &Value, keys: &[&str]) -> Result<Vec<GlobSet>, Hand> {
     let mut matchers = Vec::new();
     for key in keys {
-        let patterns = listed(config, key, Vec::new()).into_iter().map(|pattern| match pattern.strip_prefix('!') {
-            Some(rest) => format!("!{}", paths::join(cwd, rest)),
-            None => paths::join(cwd, &pattern),
-        });
+        let patterns = listed(config, key, Vec::new())
+            .into_iter()
+            .map(|pattern| match pattern.strip_prefix('!') {
+                Some(rest) => format!("!{}", paths::join(cwd, rest)),
+                None => paths::join(cwd, &pattern),
+            });
         matchers.extend(matcher(patterns.collect())?);
     }
     Ok(matchers)

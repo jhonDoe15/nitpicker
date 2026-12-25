@@ -2,7 +2,8 @@
 //! are not kept.
 use std::sync::LazyLock;
 
-static NAMED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"\$(?:\$\$)?([A-Z_][A-Z0-9_]*)").expect("regex"));
+static NAMED: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"\$(?:\$\$)?([A-Z_][A-Z0-9_]*)").expect("regex"));
 
 pub fn pattern() -> &'static regex::Regex {
     &NAMED
@@ -22,13 +23,19 @@ pub fn captured(snippet: &str) -> Vec<String> {
 
 /// The metavariables a text uses, with the byte offset of each.
 pub fn used(text: &str) -> Vec<(usize, String)> {
-    NAMED.captures_iter(text).filter(|found| &found[1] != "_").map(|found| (found.get(0).map_or(0, |all| all.start()), found[1].to_string())).collect()
+    NAMED
+        .captures_iter(text)
+        .filter(|found| &found[1] != "_")
+        .map(|found| (found.get(0).map_or(0, |all| all.start()), found[1].to_string()))
+        .collect()
 }
 
 /// The name in a `where` key or a `report` value, written `$NAME`.
 pub fn name(written: &str) -> Option<&str> {
     let name = written.strip_prefix("$$$").or_else(|| written.strip_prefix('$'))?;
     let valid = name.starts_with(|first: char| first.is_ascii_uppercase() || first == '_')
-        && name.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+        && name
+            .chars()
+            .all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
     (valid && name != "_").then_some(name)
 }

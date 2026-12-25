@@ -2,7 +2,14 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
 
-const ITERABLES: [&str; 6] = ["Set", "Map", "ReadonlySet", "ReadonlyMap", "Iterable", "IterableIterator"];
+const ITERABLES: [&str; 6] = [
+    "Set",
+    "Map",
+    "ReadonlySet",
+    "ReadonlyMap",
+    "Iterable",
+    "IterableIterator",
+];
 
 impl Types {
     /// `typedCollection` of `rxjs-calls.mts`: `None` when the node's type is `any` or `unknown`, otherwise whether
@@ -15,7 +22,16 @@ impl Types {
         if kind.flags & type_flags::ANY_OR_UNKNOWN != 0 {
             return None;
         }
-        let parts = if kind.flags & type_flags::UNION != 0 { self.parts(&kind).to_vec() } else { vec![kind] };
-        Some(parts.iter().any(|part| self.is_array_like(part) || self.symbol(part).is_some_and(|symbol| ITERABLES.contains(&symbol.name.as_str()))))
+        let parts = if kind.flags & type_flags::UNION != 0 {
+            self.parts(&kind).to_vec()
+        } else {
+            vec![kind]
+        };
+        Some(parts.iter().any(|part| {
+            self.is_array_like(part)
+                || self
+                    .symbol(part)
+                    .is_some_and(|symbol| ITERABLES.contains(&symbol.name.as_str()))
+        }))
     }
 }

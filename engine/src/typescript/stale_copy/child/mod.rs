@@ -5,8 +5,8 @@ mod uses;
 
 pub use cover::is_cover;
 
-use crate::typescript::support::nodes::Nodes;
 use crate::typescript::row_fetches::find::{Body, Callable, Module};
+use crate::typescript::support::nodes::Nodes;
 use crate::typescript::support::words::words;
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
 use oxc_semantic::SymbolId;
@@ -18,8 +18,29 @@ use uses::Uses;
 const SEEDS: [&str; 6] = ["initial", "default", "seed", "starting", "preset", "prefill"];
 /// Last words of a name that says how the component looks, not what it holds.
 const LOOKS: [&str; 24] = [
-    "open", "opened", "expanded", "collapsed", "shown", "visible", "active", "tab", "mode", "browsing", "step", "steps",
-    "hovered", "loading", "page", "hidden", "editing", "focus", "focused", "preview", "optimistic", "previous", "prev",
+    "open",
+    "opened",
+    "expanded",
+    "collapsed",
+    "shown",
+    "visible",
+    "active",
+    "tab",
+    "mode",
+    "browsing",
+    "step",
+    "steps",
+    "hovered",
+    "loading",
+    "page",
+    "hidden",
+    "editing",
+    "focus",
+    "focused",
+    "preview",
+    "optimistic",
+    "previous",
+    "prev",
     "tick",
 ];
 
@@ -65,8 +86,17 @@ pub fn hook_call<'b>(declarator: &'b VariableDeclarator<'b>, hook: &str) -> Opti
 /// `[value, setValue]` of a `useState` call.
 pub fn state_pair(declarator: &VariableDeclarator) -> Option<(SymbolId, SymbolId)> {
     hook_call(declarator, "useState")?;
-    let BindingPattern::ArrayPattern(pair) = &declarator.id else { return None };
-    let symbol = |at: usize| pair.elements.get(at)?.as_ref()?.get_binding_identifier()?.symbol_id.get();
+    let BindingPattern::ArrayPattern(pair) = &declarator.id else {
+        return None;
+    };
+    let symbol = |at: usize| {
+        pair.elements
+            .get(at)?
+            .as_ref()?
+            .get_binding_identifier()?
+            .symbol_id
+            .get()
+    };
     Some((symbol(0)?, symbol(1)?))
 }
 
@@ -86,13 +116,18 @@ fn expression_of<'b>(argument: &'b Argument<'b>) -> Option<&'b Expression<'b>> {
 }
 
 pub fn read(module: Module, callable: Callable) -> Child {
-    let Body::Block(body) = callable.body else { return Child::default() };
+    let Body::Block(body) = callable.body else {
+        return Child::default();
+    };
     if !body.span.source_text(module.text).contains("useState") {
         return Child::default();
     }
     let nodes = Nodes::of(module.program);
     let copies = copies(&nodes, callable, &body.statements, body.span).unwrap_or_default();
-    Child { covers: !copies.is_empty() && cover::covers(module, &nodes, body.span, 0), copies }
+    Child {
+        covers: !copies.is_empty() && cover::covers(module, &nodes, body.span, 0),
+        copies,
+    }
 }
 
 fn copies<'b>(
@@ -102,12 +137,23 @@ fn copies<'b>(
     body: Span,
 ) -> Option<Vec<Copy>> {
     let props = Props::of(nodes, callable, statements)?;
-    let uses = Uses { nodes, props, body, component: nodes.owner(body)? };
+    let uses = Uses {
+        nodes,
+        props,
+        body,
+        component: nodes.owner(body)?,
+    };
     let mut copies = Vec::new();
     for declarator in declarators(statements) {
-        let Some((value, setter)) = state_pair(declarator) else { continue };
-        let init = hook_call(declarator, "useState").and_then(|call| call.arguments.first()).and_then(expression_of);
-        let Some(prop) = init.and_then(|init| uses.props.copied(init)) else { continue };
+        let Some((value, setter)) = state_pair(declarator) else {
+            continue;
+        };
+        let init = hook_call(declarator, "useState")
+            .and_then(|call| call.arguments.first())
+            .and_then(expression_of);
+        let Some(prop) = init.and_then(|init| uses.props.copied(init)) else {
+            continue;
+        };
         let state = nodes.semantic.scoping().symbol_name(value).to_string();
         let kept = is_seed(&prop) || is_look(&prop) || is_look(&state) || uses.is_kept(setter, &prop);
         if !kept && uses.is_shown(value) && !uses.is_second(value, &prop) {

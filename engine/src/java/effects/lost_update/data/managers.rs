@@ -29,7 +29,11 @@ impl Walk<'_> {
     }
 
     fn unseen_sql(&mut self, arguments: &[Value]) {
-        let texts: Vec<&Value> = arguments.iter().skip(1).filter(|value| matches!(value, Value::Text(_))).collect();
+        let texts: Vec<&Value> = arguments
+            .iter()
+            .skip(1)
+            .filter(|value| matches!(value, Value::Text(_)))
+            .collect();
         let plain = |value: &&Value| {
             let Value::Text(text) = value else { return false };
             let text = text.trim_start().to_ascii_lowercase();
@@ -103,7 +107,13 @@ impl Walk<'_> {
         match lock {
             Lock::Jpa => {
                 let (transaction, after) = (self.context.transaction, self.reads.len());
-                self.holds.push(Hold { transaction, row: Some(*number), keys, locks: true, after });
+                self.holds.push(Hold {
+                    transaction,
+                    row: Some(*number),
+                    keys,
+                    locks: true,
+                    after,
+                });
             }
             Lock::None => {}
             _ => self.reads[*number].hidden = true,
@@ -126,13 +136,27 @@ impl Walk<'_> {
             self.locked |= !member.name.starts_with("get") && !member.name.starts_with("set");
             return None;
         };
-        let given = arguments.iter().skip(2).find_map(|value| self.contents(value)).cloned().unwrap_or_default();
+        let given = arguments
+            .iter()
+            .skip(2)
+            .find_map(|value| self.contents(value))
+            .cloned()
+            .unwrap_or_default();
         let bind = |name: &str| {
             let place = name.strip_prefix('?').and_then(|place| place.parse::<usize>().ok());
-            place.and_then(|place| given.get(place.checked_sub(1)?)).cloned().unwrap_or(Value::Unknown)
+            place
+                .and_then(|place| given.get(place.checked_sub(1)?))
+                .cloned()
+                .unwrap_or(Value::Unknown)
         };
-        let source =
-            Source { library: Library::Jdbc, entity: None, table: "", parts: false, lock: Lock::None, native: true };
+        let source = Source {
+            library: Library::Jdbc,
+            entity: None,
+            table: "",
+            parts: false,
+            lock: Lock::None,
+            native: true,
+        };
         if text.trim_start().to_ascii_lowercase().starts_with("select") {
             let number = arguments.iter().any(|value| match value {
                 Value::Class(class) => entities::number(&format!("L{class};")),
@@ -150,9 +174,17 @@ impl Walk<'_> {
     fn document_call(&mut self, at: Site, member: &Member, arguments: &[Value]) -> Option<Value> {
         match (&*member.name, arguments.get(1), arguments.get(2)) {
             ("findById", Some(key), Some(Value::Class(class))) => {
-                self.world.tables.library(class).filter(|library| *library == Library::Mongo)?;
+                self.world
+                    .tables
+                    .library(class)
+                    .filter(|library| *library == Library::Mongo)?;
                 let id = self.world.tables.id(class).unwrap_or_else(|| "id".to_string());
-                let read = self.read(Library::Mongo, Some(class), class, vec![(names::plain(&id), key.clone())]);
+                let read = self.read(
+                    Library::Mongo,
+                    Some(class),
+                    class,
+                    vec![(names::plain(&id), key.clone())],
+                );
                 Some(self.add_read(read, Lock::None))
             }
             ("save", Some(saved), _) => {

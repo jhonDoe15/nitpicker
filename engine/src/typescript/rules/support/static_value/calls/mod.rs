@@ -5,9 +5,9 @@ mod methods;
 
 use super::coerce::{primitive, string_of};
 use super::{Found, Js, elements, evaluate, property_key};
-use methods::{array_method, from_char_code, from_code_point, string_method};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use methods::{array_method, from_char_code, from_code_point, string_method};
 use std::cell::Cell;
 
 thread_local! {
@@ -41,8 +41,23 @@ pub fn joined(left: String, right: &str) -> Option<String> {
 }
 
 const CALLABLE: [&str; 17] = [
-    "BigInt", "Date", "Map", "Object", "RegExp", "Set", "decodeURI", "decodeURIComponent", "encodeURI",
-    "encodeURIComponent", "escape", "isFinite", "isNaN", "isPrototypeOf", "parseFloat", "parseInt", "unescape",
+    "BigInt",
+    "Date",
+    "Map",
+    "Object",
+    "RegExp",
+    "Set",
+    "decodeURI",
+    "decodeURIComponent",
+    "encodeURI",
+    "encodeURIComponent",
+    "escape",
+    "isFinite",
+    "isNaN",
+    "isPrototypeOf",
+    "parseFloat",
+    "parseInt",
+    "unescape",
 ];
 
 fn callable_member(name: &str, member: &str) -> bool {
@@ -51,7 +66,19 @@ fn callable_member(name: &str, member: &str) -> bool {
         "Array" => matches!(member, "isArray" | "of"),
         "Date" => member == "parse",
         "Number" => matches!(member, "isFinite" | "isNaN" | "parseFloat" | "parseInt"),
-        "Object" => matches!(member, "entries" | "is" | "isExtensible" | "isFrozen" | "isSealed" | "keys" | "values" | "freeze" | "preventExtensions" | "seal"),
+        "Object" => matches!(
+            member,
+            "entries"
+                | "is"
+                | "isExtensible"
+                | "isFrozen"
+                | "isSealed"
+                | "keys"
+                | "values"
+                | "freeze"
+                | "preventExtensions"
+                | "seal"
+        ),
         "String" => matches!(member, "fromCharCode" | "fromCodePoint" | "raw"),
         "Symbol" => matches!(member, "for" | "keyFor"),
         _ => false,
@@ -62,16 +89,24 @@ fn callable_member(name: &str, member: &str) -> bool {
 /// expression around it uses it; a call of a method it does not allow, such as `Math.random()`, has none there either.
 pub(super) fn builtin(node: Node, name: &str) -> Option<Js> {
     let Some(parent) = node.parent() else { return unsure() };
-    let callee = |call: Node, of: Node| matches!(call.kind(), "CallExpression" | "NewExpression") && call.node("callee") == Some(of);
+    let callee = |call: Node, of: Node| {
+        matches!(call.kind(), "CallExpression" | "NewExpression") && call.node("callee") == Some(of)
+    };
     if callee(parent, node) {
         return if CALLABLE.contains(&name) { unsure() } else { None };
     }
     let member = parent.is("MemberExpression") && parent.node("object") == Some(node) && !parent.flag("computed");
-    let called = parent.parent().filter(|call| call.is("CallExpression") && callee(*call, parent));
+    let called = parent
+        .parent()
+        .filter(|call| call.is("CallExpression") && callee(*call, parent));
     match (member, called) {
         (true, Some(_)) => {
             let key = parent.node("property").and_then(|property| property.name());
-            if key.is_some_and(|key| callable_member(name, &key)) { unsure() } else { None }
+            if key.is_some_and(|key| callable_member(name, &key)) {
+                unsure()
+            } else {
+                None
+            }
         }
         _ => unsure(),
     }
@@ -82,13 +117,25 @@ pub(super) fn other(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> 
     match node.kind() {
         "NewExpression" => {
             let callee = evaluate(scopes, node.node("callee")?, depth + 1);
-            let arguments = elements(scopes, &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(), depth);
-            if callee.is_some() && arguments.is_some() { unsure() } else { None }
+            let arguments = elements(
+                scopes,
+                &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(),
+                depth,
+            );
+            if callee.is_some() && arguments.is_some() {
+                unsure()
+            } else {
+                None
+            }
         }
         "TaggedTemplateExpression" => {
             let (tag, _) = evaluate(scopes, node.node("tag")?, depth + 1)?;
             let quasi = node.node("quasi")?;
-            let expressions = elements(scopes, &quasi.nodes("expressions").into_iter().map(Some).collect::<Vec<_>>(), depth)?;
+            let expressions = elements(
+                scopes,
+                &quasi.nodes("expressions").into_iter().map(Some).collect::<Vec<_>>(),
+                depth,
+            )?;
             if tag != Js::Function("raw") {
                 return None;
             }
@@ -113,15 +160,19 @@ pub(super) fn other(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> 
 /// A property `property_of` has no value for: the `String` functions, the `RegExp` getters, else unsure.
 pub(super) fn property(object: &Js, key: &str) -> Option<Js> {
     match (object, key) {
-        (Js::Function("String"), "fromCharCode" | "fromCodePoint" | "raw") => {
-            Some(Js::Function(["fromCharCode", "fromCodePoint", "raw"].into_iter().find(|name| *name == key)?))
-        }
+        (Js::Function("String"), "fromCharCode" | "fromCodePoint" | "raw") => Some(Js::Function(
+            ["fromCharCode", "fromCodePoint", "raw"]
+                .into_iter()
+                .find(|name| *name == key)?,
+        )),
         (Js::Regex(raw), _) => {
             let (source, flags) = raw.strip_prefix('/')?.rsplit_once('/')?;
             let flag = |letter: char| Some(Js::Bool(flags.contains(letter)));
             match key {
                 "source" => Some(Js::Str(source.to_string())),
-                "flags" => Some(Js::Str("dgimsuvy".chars().filter(|letter| flags.contains(*letter)).collect())),
+                "flags" => Some(Js::Str(
+                    "dgimsuvy".chars().filter(|letter| flags.contains(*letter)).collect(),
+                )),
                 "dotAll" => flag('s'),
                 "global" => flag('g'),
                 "hasIndices" => flag('d'),

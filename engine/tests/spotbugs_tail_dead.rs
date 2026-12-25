@@ -27,11 +27,7 @@ fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64, Str
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| {
-            finding["rule"]
-                .as_str()
-                .is_some_and(|rule| rules.contains(&rule))
-        })
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rules.contains(&rule)))
         .map(|finding| {
             (
                 finding["rule"].as_str().expect("rule").to_string(),
@@ -52,10 +48,7 @@ public class V {
     let found = run_spotbugs(
         "issue_2774",
         java,
-        &[
-            "IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN",
-            "SA_LOCAL_DOUBLE_ASSIGNMENT",
-        ],
+        &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN", "SA_LOCAL_DOUBLE_ASSIGNMENT"],
     );
     assert!(
         found.contains(&(
@@ -85,11 +78,7 @@ public class V {
     int expr(int v) { v = (v = 3) + 1; return v; }
 }
 "#;
-    let found = run_spotbugs(
-        "nested_chained",
-        java,
-        &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"],
-    );
+    let found = run_spotbugs("nested_chained", java, &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"]);
     assert_eq!(
         found,
         vec![

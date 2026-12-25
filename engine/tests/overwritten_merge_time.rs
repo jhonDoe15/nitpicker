@@ -22,12 +22,18 @@ fn doubled(step: impl Fn(usize) -> String) -> String {
 
 #[test]
 fn a_long_chain_of_objects_that_spread_the_one_before_twice() {
-    answers_in_time("spread-twice", doubled(|i| format!("const a{i} = {{ ...a{0}, ...a{0} }};\n", i - 1)));
+    answers_in_time(
+        "spread-twice",
+        doubled(|i| format!("const a{i} = {{ ...a{0}, ...a{0} }};\n", i - 1)),
+    );
 }
 
 #[test]
 fn a_long_chain_of_choices_between_the_one_before_and_a_list_of_it() {
-    answers_in_time("choices", doubled(|i| format!("const a{i} = z.b ? a{0} : [a{0}];\n", i - 1)));
+    answers_in_time(
+        "choices",
+        doubled(|i| format!("const a{i} = z.b ? a{0} : [a{0}];\n", i - 1)),
+    );
 }
 
 #[test]
@@ -35,7 +41,10 @@ fn variables_that_are_all_set_from_each_other() {
     let names: Vec<String> = (0..12).map(|i| format!("v{i}")).collect();
     let mut body = format!("let {};\n", names.join(", "));
     for name in &names {
-        names.iter().filter(|other| *other != name).for_each(|other| body += &format!("{name} = {other} || 1;\n"));
+        names
+            .iter()
+            .filter(|other| *other != name)
+            .for_each(|other| body += &format!("{name} = {other} || 1;\n"));
     }
     answers_in_time("each-other", body + "const last = v0;\n");
 }

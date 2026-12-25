@@ -1,6 +1,6 @@
 //! `repetition.mts`: whether a search runs more than once.
-use super::super::runs::{repeated_role, Role};
-use super::fixed::{only_fixed_repeats, repeats, LOOPS};
+use super::super::runs::{Role, repeated_role};
+use super::fixed::{LOOPS, only_fixed_repeats, repeats};
 use crate::typescript::rules::repeated_runs::{is_function, some_node};
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
@@ -24,20 +24,32 @@ fn leaves_every_repeat(exit: Node, repeating: &[Node], between: &[Node]) -> bool
     match exit.kind() {
         "ThrowStatement" => !between.iter().any(|node| node.is("TryStatement")),
         "ReturnStatement" => repeating.iter().all(|node| LOOPS.contains(&node.kind())),
-        _ => matches!(repeating, [only] if LOOPS.contains(&only.kind())) && !between.iter().any(|node| node.is("SwitchStatement")),
+        _ => {
+            matches!(repeating, [only] if LOOPS.contains(&only.kind()))
+                && !between.iter().any(|node| node.is("SwitchStatement"))
+        }
     }
 }
 
 pub fn runs_once(node: Node, boundary: Node) -> bool {
     let ancestors: Vec<Node> = node.ancestors().collect();
-    let repeating: Vec<Node> = ancestors.iter().copied().filter(|ancestor| !ancestor.contains(boundary) && repeats(*ancestor)).collect();
+    let repeating: Vec<Node> = ancestors
+        .iter()
+        .copied()
+        .filter(|ancestor| !ancestor.contains(boundary) && repeats(*ancestor))
+        .collect();
     let Some(nearest) = repeating.first() else { return false };
-    let end = ancestors.iter().position(|ancestor| ancestor == nearest).unwrap_or(ancestors.len());
+    let end = ancestors
+        .iter()
+        .position(|ancestor| ancestor == nearest)
+        .unwrap_or(ancestors.len());
     let between = &ancestors[..end];
     if between.iter().any(|ancestor| is_function(*ancestor)) {
         return false;
     }
-    between.iter().any(|ancestor| exit_of(*ancestor).is_some_and(|exit| leaves_every_repeat(exit, &repeating, between)))
+    between
+        .iter()
+        .any(|ancestor| exit_of(*ancestor).is_some_and(|exit| leaves_every_repeat(exit, &repeating, between)))
 }
 
 /// `isRepeated`.
@@ -49,5 +61,7 @@ pub fn is_repeated<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>, boundary: No
 
 /// `repeatsAround`.
 pub fn repeats_around(node: Node) -> Vec<Node> {
-    node.ancestors().filter(|ancestor| !is_function(*ancestor) && repeats(*ancestor)).collect()
+    node.ancestors()
+        .filter(|ancestor| !is_function(*ancestor) && repeats(*ancestor))
+        .collect()
 }

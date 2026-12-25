@@ -33,11 +33,16 @@ impl Summaries {
         let key = program::key(&target.owner, &target.name, &target.desc);
         let known = self.replaced.below.borrow().get(&key).cloned();
         let below = known.unwrap_or_else(|| {
-            let found: Rc<[Arc<str>]> = self.replaced.find(program, &target.owner, &target.name, &target.desc).into();
+            let found: Rc<[Arc<str>]> = self
+                .replaced
+                .find(program, &target.owner, &target.name, &target.desc)
+                .into();
             self.replaced.below.borrow_mut().insert(key, found.clone());
             found
         });
-        let mut sums = below.iter().map(|class| self.of(program, class, &target.name, &target.desc));
+        let mut sums = below
+            .iter()
+            .map(|class| self.of(program, class, &target.name, &target.desc));
         let Some(first) = sums.next() else { return own };
         let shared = sums.fold(first, |mut shared, sum| {
             shared.0.retain(|(kind, _)| sum.contains(kind));
@@ -53,30 +58,48 @@ impl Summaries {
 impl Replaced {
     fn find(&self, program: &Program, owner: &str, name: &str, desc: &str) -> Vec<Arc<str>> {
         let index = &program.index;
-        let Some(class) = index.node(owner).map(|loaded| &loaded.class) else { return Vec::new() };
-        let Some((declaring, method)) = program.declaration(owner, name, desc) else { return Vec::new() };
+        let Some(class) = index.node(owner).map(|loaded| &loaded.class) else {
+            return Vec::new();
+        };
+        let Some((declaring, method)) = program.declaration(owner, name, desc) else {
+            return Vec::new();
+        };
         let method = declaring.method(method);
         let fixed = method.access & (ACC_STATIC | ACC_PRIVATE | ACC_FINAL) != 0 || name.starts_with('<');
         if fixed || program::is_abstract(method) || class.access & (ACC_FINAL | ACC_INTERFACE) != 0 {
             return Vec::new();
         }
-        let below: Vec<Arc<str>> = index.implementations(owner).iter().map(|class| class.class.name.clone()).collect();
-        let made = || {
-            class.annotations().next().is_some() || self.made.get_or_init(|| made(index)).contains(&class.name)
-        };
-        if !program.replaced(owner, name, desc) || made() { Vec::new() } else { below }
+        let below: Vec<Arc<str>> = index
+            .implementations(owner)
+            .iter()
+            .map(|class| class.class.name.clone())
+            .collect();
+        let made =
+            || class.annotations().next().is_some() || self.made.get_or_init(|| made(index)).contains(&class.name);
+        if !program.replaced(owner, name, desc) || made() {
+            Vec::new()
+        } else {
+            below
+        }
     }
 }
 
 /// The classes the code of the view makes or names as a class literal.
 fn made(index: &ClassIndex) -> HashSet<Arc<str>> {
     let mut found = HashSet::new();
-    index.project_classes().iter().for_each(|loaded| made_in(&loaded.class, &mut found));
+    index
+        .project_classes()
+        .iter()
+        .for_each(|loaded| made_in(&loaded.class, &mut found));
     found
 }
 
 fn made_in(class: &ClassFile, found: &mut HashSet<Arc<str>>) {
-    let nodes = class.methods.iter().filter_map(|method| method.code.as_ref()).flat_map(|code| &code.nodes);
+    let nodes = class
+        .methods
+        .iter()
+        .filter_map(|method| method.code.as_ref())
+        .flat_map(|code| &code.nodes);
     for insn in nodes.filter_map(|node| node.insn()) {
         match &insn.operand {
             Operand::Type(name) if insn.opcode == NEW => {

@@ -12,10 +12,18 @@ pub fn tested_not_null(context: &Context, read: Node) -> bool {
     while let Some(holder) = parent(value).filter(|holder| holder.kind() == "parenthesized_expression") {
         value = holder;
     }
-    let Some(compare) = parent(value).filter(|holder| holder.kind() == "binary_expression") else { return false };
-    let left = compare.child_by_field_name("left").is_some_and(|left| left.id() == value.id());
-    let null = compare.child_by_field_name("right").is_some_and(|right| crate::java::types::expr::unwrap(right).kind() == "null_literal");
-    let operator = compare.child_by_field_name("operator").map(|operator| context.text(operator));
+    let Some(compare) = parent(value).filter(|holder| holder.kind() == "binary_expression") else {
+        return false;
+    };
+    let left = compare
+        .child_by_field_name("left")
+        .is_some_and(|left| left.id() == value.id());
+    let null = compare
+        .child_by_field_name("right")
+        .is_some_and(|right| crate::java::types::expr::unwrap(right).kind() == "null_literal");
+    let operator = compare
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator));
     if !left || !null || !matches!(operator, Some("==" | "!=")) {
         return false;
     }
@@ -28,10 +36,20 @@ fn side(context: &Context, condition: Node) -> bool {
     let Some(holder) = parent(condition) else { return false };
     match holder.kind() {
         "parenthesized_expression" => side(context, holder),
-        "unary_expression" if holder.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "!") => !side(context, holder),
+        "unary_expression"
+            if holder
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "!") =>
+        {
+            !side(context, holder)
+        }
         "binary_expression" => {
-            let operator = holder.child_by_field_name("operator").map(|operator| context.text(operator));
-            let left = holder.child_by_field_name("left").is_some_and(|left| left.id() == condition.id());
+            let operator = holder
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator));
+            let left = holder
+                .child_by_field_name("left")
+                .is_some_and(|left| left.id() == condition.id());
             match operator {
                 Some("&&") if left => false,
                 Some("||") if left => true,

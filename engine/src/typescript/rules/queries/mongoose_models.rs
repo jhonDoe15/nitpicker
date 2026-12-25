@@ -11,17 +11,25 @@ const OPTIONS_INDEX: usize = 2;
 
 fn creates_model(module: &ModuleScope, node: Node) -> bool {
     let call = unwrapped(node);
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|_| call.is("CallExpression")) else { return false };
+    let Some(callee) = call.node("callee").map(unwrapped).filter(|_| call.is("CallExpression")) else {
+        return false;
+    };
     if callee.is("Identifier") {
         let binding = root_name(callee).and_then(|name| module.binding(&name));
-        return binding.is_some_and(|binding| binding.source == MONGOOSE && binding.imported.as_deref() == Some("model"));
+        return binding
+            .is_some_and(|binding| binding.source == MONGOOSE && binding.imported.as_deref() == Some("model"));
     }
     call_name(call).as_deref() == Some("model") && module.sources().any(|source| source == MONGOOSE)
 }
 
 fn is_model<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> bool {
-    let Some(init) = module.initializer_of(node) else { return false };
-    ["||", "??"].into_iter().flat_map(|operator| operands_of(init, operator)).any(|operand| creates_model(module, operand))
+    let Some(init) = module.initializer_of(node) else {
+        return false;
+    };
+    ["||", "??"]
+        .into_iter()
+        .flat_map(|operator| operands_of(init, operator))
+        .any(|operand| creates_model(module, operand))
 }
 
 fn is_find(name: Option<&str>) -> bool {
@@ -40,13 +48,24 @@ pub fn unsorted_model_page<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>)
     if !finds || ORDERING_STEPS.into_iter().any(has) {
         return None;
     }
-    chain.steps.into_iter().find(|step| step.name.as_deref() == Some("skip"))
+    chain
+        .steps
+        .into_iter()
+        .find(|step| step.name.as_deref() == Some("skip"))
 }
 
 /// `unsortedModelOption`.
 pub fn unsorted_model_option<'s>(module: &ModuleScope<'_, '_, 's>, call: Node<'s>) -> Option<Node<'s>> {
-    let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"))?;
-    let options = call.nodes("arguments").get(OPTIONS_INDEX).copied().map(unwrapped).filter(|options| options.is("ObjectExpression"))?;
+    let callee = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))?;
+    let options = call
+        .nodes("arguments")
+        .get(OPTIONS_INDEX)
+        .copied()
+        .map(unwrapped)
+        .filter(|options| options.is("ObjectExpression"))?;
     if !is_find(member_name(callee).as_deref()) || !is_model(module, unwrapped(callee.node("object")?)) {
         return None;
     }

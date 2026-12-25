@@ -1,9 +1,9 @@
 //! `react-no-unstable-selector-result`: a store selector that returns a new object or array on every call.
 use super::connect_props::connected_props;
 use super::fresh_values::function_of;
-use crate::typescript::rules::react::memo_props::fallbacks::fresh_selected;
 use super::hooks::{StoreHook, store_hook_of};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::react::memo_props::fallbacks::fresh_selected;
 use crate::typescript::rules::react::module_values::facts_of;
 
 const RULE: &str = "react-no-unstable-selector-result";
@@ -47,15 +47,31 @@ pub fn check(context: &mut Context) {
         for connected in connected_props(scopes, call) {
             if !reported.contains(&connected.value) {
                 reported.push(connected.value);
-                found.push((connected.value.start(), connected.value.end(), connect_message(&connected.prop, &connected.what)));
+                found.push((
+                    connected.value.start(),
+                    connected.value.end(),
+                    connect_message(&connected.prop, &connected.what),
+                ));
             }
         }
         let arguments = call.list("arguments");
-        let Some(selector) = arguments.last().copied().flatten() else { continue };
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("Identifier")) else { continue };
-        let Some(what) = function_of(scopes, selector).and_then(|written| fresh_selected(scopes, written)) else { continue };
-        let own = || facts.get_or_init(|| std::sync::Arc::new(facts_of(path, program))).clone();
-        let Some(hook) = store_hook_of(scopes, own, callee) else { continue };
+        let Some(selector) = arguments.last().copied().flatten() else {
+            continue;
+        };
+        let Some(callee) = call.node("callee").filter(|callee| callee.is("Identifier")) else {
+            continue;
+        };
+        let Some(what) = function_of(scopes, selector).and_then(|written| fresh_selected(scopes, written)) else {
+            continue;
+        };
+        let own = || {
+            facts
+                .get_or_init(|| std::sync::Arc::new(facts_of(path, program)))
+                .clone()
+        };
+        let Some(hook) = store_hook_of(scopes, own, callee) else {
+            continue;
+        };
         if arguments.len() == selector_position(hook) + 1 {
             found.push((selector.start(), selector.end(), message(hook, &what)));
         }

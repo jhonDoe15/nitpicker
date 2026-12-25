@@ -67,7 +67,8 @@ impl Exported<'_> {
         if outside || (within && self.modules.iter().any(|module| last(module) == name)) {
             return Origin::Schema;
         }
-        let known = specifier.starts_with("$env/") || repository.is_own(specifier) || repository.is_dependency(specifier);
+        let known =
+            specifier.starts_with("$env/") || repository.is_own(specifier) || repository.is_dependency(specifier);
         if known { Origin::Elsewhere } else { Origin::Unresolved }
     }
 
@@ -95,9 +96,8 @@ impl Exported<'_> {
     }
 
     fn statement(&self, repository: &Repository, file: &File, statement: &Statement, flow: &mut Flow) -> bool {
-        let origin = |source: &StringLiteral| {
-            self.origin(repository, &file.path, source.value.as_str().unwrap_or_default())
-        };
+        let origin =
+            |source: &StringLiteral| self.origin(repository, &file.path, source.value.as_str().unwrap_or_default());
         match statement {
             Statement::ImportDeclaration(import) => match origin(&import.source) {
                 Origin::Elsewhere => {}
@@ -122,9 +122,15 @@ impl Exported<'_> {
     fn script(&self, repository: &Repository, file: &File) -> Uses {
         crate::typescript::with_parsed(&file.path, &file.text, |parsed| {
             if parsed.panicked || !parsed.errors.is_empty() {
-                return Uses { handed_on: true, ..Uses::default() };
+                return Uses {
+                    handed_on: true,
+                    ..Uses::default()
+                };
             }
-            let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
+            let semantic = SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(parsed.program)
+                .semantic;
             let mut flow = Flow::new(&semantic);
             let mut passes_on = false;
             for statement in &parsed.program.body {
@@ -136,14 +142,21 @@ impl Exported<'_> {
                     AstKind::CallExpression(call) if loads(call) => call.arguments[0].as_expression(),
                     _ => None,
                 };
-                let Some(Expression::StringLiteral(source)) = source else { continue };
+                let Some(Expression::StringLiteral(source)) = source else {
+                    continue;
+                };
                 let specifier = source.value.as_str().unwrap_or_default();
                 if self.origin(repository, &file.path, specifier) == Origin::Schema {
                     flow.loaded(node.id(), &self.names);
                 }
             }
             passes_on |= !flow.names.is_empty();
-            Uses { handed_on: flow.handed_on, names: flow.names, passed: flow.passed, passes_on }
+            Uses {
+                handed_on: flow.handed_on,
+                names: flow.names,
+                passed: flow.passed,
+                passes_on,
+            }
         })
     }
 
@@ -154,9 +167,16 @@ impl Exported<'_> {
             let source = line.rsplit(['"', '\'']).nth(1).unwrap_or_default();
             if self.modules.iter().any(|found| last(found) == last(module(source))) {
                 imports = true;
-                locals.extend(named.get(1).filter(|_| self.names.contains(DEFAULT)).map(|name| (*name).to_string()));
+                locals.extend(
+                    named
+                        .get(1)
+                        .filter(|_| self.names.contains(DEFAULT))
+                        .map(|name| (*name).to_string()),
+                );
             }
-            let renamed = named.windows(3).filter(|it| it[1] == "as" && self.names.contains(it[0]));
+            let renamed = named
+                .windows(3)
+                .filter(|it| it[1] == "as" && self.names.contains(it[0]));
             locals.extend(renamed.map(|it| it[2].to_string()));
         }
         (imports || !file.path.ends_with(".mdx"))
@@ -164,7 +184,11 @@ impl Exported<'_> {
                 let rest = &file.text[at + word.len()..];
                 locals.contains(word)
                     && !rest.starts_with(['.', '?', '!'])
-                    && !file.text[..at].rsplit('\n').next().unwrap_or_default().contains("import")
+                    && !file.text[..at]
+                        .rsplit('\n')
+                        .next()
+                        .unwrap_or_default()
+                        .contains("import")
             })
     }
 
@@ -177,9 +201,10 @@ impl Exported<'_> {
     }
 
     fn mentions(&self, file: &File) -> bool {
-        self.names.iter().any(|name| {
-            name == DEFAULT || file.text.match_indices(name.as_str()).next().is_some()
-        }) || self.modules.iter().any(|module| file.text.contains(last(module)))
+        self.names
+            .iter()
+            .any(|name| name == DEFAULT || file.text.match_indices(name.as_str()).next().is_some())
+            || self.modules.iter().any(|module| file.text.contains(last(module)))
     }
 }
 
@@ -188,8 +213,11 @@ pub fn handed_on(repository: &Repository, schema: &Schema) -> bool {
         return true;
     }
     let mut passed = schema.passed.clone();
-    let mut exported =
-        Exported { schema, names: schema.names.clone(), modules: BTreeSet::from([module(&schema.file).to_string()]) };
+    let mut exported = Exported {
+        schema,
+        names: schema.names.clone(),
+        modules: BTreeSet::from([module(&schema.file).to_string()]),
+    };
     let is_reader = |file: &&File| file.path != schema.file && !is_test_or_story(&file.path);
     let readers = || repository.files.par_iter().filter(is_reader);
     let shown = |file: &&File| is_script(&file.path) && exported.lists_shape(file);
@@ -201,7 +229,10 @@ pub fn handed_on(repository: &Repository, schema: &Schema) -> bool {
             .filter(|file| exported.mentions(file))
             .map(|file| {
                 let found = match () {
-                    () if is_component(&file.path) => Uses { handed_on: exported.component(file), ..Uses::default() },
+                    () if is_component(&file.path) => Uses {
+                        handed_on: exported.component(file),
+                        ..Uses::default()
+                    },
                     () if is_script(&file.path) => exported.script(repository, file),
                     () => Uses::default(),
                 };

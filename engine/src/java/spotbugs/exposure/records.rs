@@ -1,11 +1,11 @@
 //! A record component whose canonical constructor keeps the object it is given (#4126) is reported once, at the
 //! constructor, and only when some construction in the run may hand it an object the caller still holds, or when the
 //! run never constructs the record.
-use crate::java::helpers::arguments;
 use super::super::Context;
 use super::fresh::fresh;
 use crate::engine::finding::Finding;
 use crate::engine::source::walk;
+use crate::java::helpers::arguments;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
 use std::collections::HashMap;
@@ -27,7 +27,13 @@ pub fn defer(context: &Context, component: Component, finding: Finding) {
 }
 
 fn components(context: &Context, record: &str) -> Option<usize> {
-    context.resolver.index.get(record)?.record_components.as_ref().map(Vec::len)
+    context
+        .resolver
+        .index
+        .get(record)?
+        .record_components
+        .as_ref()
+        .map(Vec::len)
 }
 
 fn variadic(context: &Context, record: &str) -> bool {
@@ -41,13 +47,19 @@ fn built(context: &Context, node: Node) -> Option<String> {
     match node.kind() {
         "object_creation_expression" => Some(context.resolver.type_node(node.child_by_field_name("type")?)?.name()),
         "explicit_constructor_invocation" => {
-            node.child_by_field_name("constructor").filter(|called| called.kind() == "this")?;
+            node.child_by_field_name("constructor")
+                .filter(|called| called.kind() == "this")?;
             enclosing_types(context.resolver.scope, node).into_iter().next()
         }
         "method_reference" => {
             let constructs = context.text(node).ends_with("new");
             let named = node.named_child(0).filter(|_| constructs)?;
-            Some(context.resolver.type_node(named).map_or_else(|| context.text(named).to_string(), |kind| kind.name()))
+            Some(
+                context
+                    .resolver
+                    .type_node(named)
+                    .map_or_else(|| context.text(named).to_string(), |kind| kind.name()),
+            )
         }
         _ => None,
     }
@@ -61,7 +73,9 @@ pub fn gather(context: &Context) -> Vec<(Component, bool)> {
     }
     walk(context.file.tree.root_node(), |node| {
         let Some(record) = built(context, node) else { return };
-        let Some(count) = components(context, &record) else { return };
+        let Some(count) = components(context, &record) else {
+            return;
+        };
         if node.kind() == "method_reference" {
             found.extend((0..count).map(|place| ((record.clone(), place), true)));
             return;
@@ -71,7 +85,13 @@ pub fn gather(context: &Context) -> Vec<(Component, bool)> {
         let spread = given.len() != count && given.len() + 1 >= count && variadic(context, &record);
         if given.len() == count || spread {
             let judged = if spread { count - 1 } else { count };
-            found.extend(given.into_iter().take(judged).enumerate().map(|(place, value)| ((record.clone(), place), !fresh(context, value, node))));
+            found.extend(
+                given
+                    .into_iter()
+                    .take(judged)
+                    .enumerate()
+                    .map(|(place, value)| ((record.clone(), place), !fresh(context, value, node))),
+            );
             found.extend((judged..count).map(|place| ((record.clone(), place), false)));
         }
     });
@@ -94,6 +114,11 @@ impl Records {
     pub fn settle(&self, out: &mut Vec<Finding>) {
         let sites = self.sites.lock().expect("sites");
         let waiting = self.waiting.lock().expect("waiting").drain(..).collect::<Vec<_>>();
-        out.extend(waiting.into_iter().filter(|(component, _)| sites.get(component).copied().unwrap_or(true)).map(|(_, finding)| finding));
+        out.extend(
+            waiting
+                .into_iter()
+                .filter(|(component, _)| sites.get(component).copied().unwrap_or(true))
+                .map(|(_, finding)| finding),
+        );
     }
 }

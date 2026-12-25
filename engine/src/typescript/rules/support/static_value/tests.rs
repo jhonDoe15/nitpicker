@@ -9,7 +9,13 @@ fn value_of(text: &str) -> Option<Js> {
         let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
         let view = View::of(file.program, file.halves);
         let scopes = Scopes::of(&built.semantic, &view);
-        let declarator = view.nodes().filter(|node| node.is("VariableDeclarator") && node.node("id").and_then(|id| id.name()).as_deref() == Some("value")).last().expect("value");
+        let declarator = view
+            .nodes()
+            .filter(|node| {
+                node.is("VariableDeclarator") && node.node("id").and_then(|id| id.name()).as_deref() == Some("value")
+            })
+            .last()
+            .expect("value");
         static_value(&scopes, declarator.node("init").expect("init"))
     })
 }
@@ -27,7 +33,10 @@ fn strings_join_through_operators_templates_and_constants() {
     assert_eq!(value_of("let n = 'Na'; n += 'N'; const value = n;"), None);
     assert_eq!(value_of("const value = String(NaN);"), text("NaN"));
     assert_eq!(value_of("const value = 0 / 0 + '';"), text("NaN"));
-    assert_eq!(value_of("const value = `${[1, [2, null]]}|${{}}|${undefined}|${1e21}|${-0}`;"), text("1,2,|[object Object]|undefined|1e+21|0"));
+    assert_eq!(
+        value_of("const value = `${[1, [2, null]]}|${{}}|${undefined}|${1e21}|${-0}`;"),
+        text("1,2,|[object Object]|undefined|1e+21|0")
+    );
     assert_eq!(value_of("const value = ('ab' as string)!.length;"), Some(Js::Num(2.0)));
     assert_eq!(value_of("const xs = ['a']; xs.push('b'); const value = xs[0];"), None);
     assert_eq!(value_of("const value = /a/ + '';"), text("/a/"));
@@ -38,7 +47,10 @@ fn strings_join_through_operators_templates_and_constants() {
 fn numbers_follow_the_javascript_coercions() {
     assert_eq!(value_of("const value = '0x10' * 1;"), Some(Js::Num(16.0)));
     assert_eq!(value_of("const value = ' 12 ' - 2;"), Some(Js::Num(10.0)));
-    assert_eq!(value_of("const value = +'1_0';").map(|found| matches!(found, Js::Num(number) if number.is_nan())), Some(true));
+    assert_eq!(
+        value_of("const value = +'1_0';").map(|found| matches!(found, Js::Num(number) if number.is_nan())),
+        Some(true)
+    );
     assert_eq!(value_of("const value = '2' > '10';"), Some(Js::Bool(true)));
     assert_eq!(value_of("const value = 2 > '10';"), Some(Js::Bool(false)));
     assert_eq!(value_of("const value = null == undefined;"), Some(Js::Bool(true)));
@@ -51,15 +63,39 @@ fn numbers_follow_the_javascript_coercions() {
 
 #[test]
 fn allowed_calls_give_what_javascript_gives() {
-    assert_eq!(value_of("const value = ['a', null, ['b', 1]].join('|');"), text("a||b,1"));
-    assert_eq!(value_of("const value = String.fromCharCode(97, 65633) + String.fromCodePoint(128512);"), text("aa😀"));
+    assert_eq!(
+        value_of("const value = ['a', null, ['b', 1]].join('|');"),
+        text("a||b,1")
+    );
+    assert_eq!(
+        value_of("const value = String.fromCharCode(97, 65633) + String.fromCodePoint(128512);"),
+        text("aa😀")
+    );
     assert_eq!(value_of(r"const value = String.raw`\d+${1}\n`;"), text(r"\d+1\n"));
-    assert_eq!(value_of("const value = '😀ab'.slice(-2) + 'abc'.substr(-2, 1) + 'abc'.substring(2, 0);"), text("abbab"));
-    assert_eq!(value_of("const value = 'abca'.lastIndexOf('a', 2) + 'abc'.indexOf('') + '😀'.codePointAt(0);"), Some(Js::Num(128512.0)));
-    assert_eq!(value_of("const value = ' \\u00a0x\\ufeff'.trim().padStart(3, 'yz').toUpperCase();"), text("YZX"));
-    assert_eq!(value_of("const value = [1, 2].concat(3, [4]).slice(1).includes(4) && /a/gi.flags;"), text("gi"));
-    assert_eq!(value_of("const value = 'x'.charCodeAt(5);").map(|found| matches!(found, Js::Num(number) if number.is_nan())), Some(true));
-    assert_eq!(value_of("const value = 'a'.at(-1) + 'ab'.endsWith('a', 1) + [NaN].includes(NaN) + [NaN].indexOf(NaN);"), text("atruetrue-1"));
+    assert_eq!(
+        value_of("const value = '😀ab'.slice(-2) + 'abc'.substr(-2, 1) + 'abc'.substring(2, 0);"),
+        text("abbab")
+    );
+    assert_eq!(
+        value_of("const value = 'abca'.lastIndexOf('a', 2) + 'abc'.indexOf('') + '😀'.codePointAt(0);"),
+        Some(Js::Num(128512.0))
+    );
+    assert_eq!(
+        value_of("const value = ' \\u00a0x\\ufeff'.trim().padStart(3, 'yz').toUpperCase();"),
+        text("YZX")
+    );
+    assert_eq!(
+        value_of("const value = [1, 2].concat(3, [4]).slice(1).includes(4) && /a/gi.flags;"),
+        text("gi")
+    );
+    assert_eq!(
+        value_of("const value = 'x'.charCodeAt(5);").map(|found| matches!(found, Js::Num(number) if number.is_nan())),
+        Some(true)
+    );
+    assert_eq!(
+        value_of("const value = 'a'.at(-1) + 'ab'.endsWith('a', 1) + [NaN].includes(NaN) + [NaN].indexOf(NaN);"),
+        text("atruetrue-1")
+    );
 }
 
 #[test]
@@ -80,6 +116,12 @@ fn values_eslint_utils_finds_and_the_engine_does_not_are_marked() {
 /// so it gives 2 for the first text, where JavaScript gives 1.
 #[test]
 fn names_in_an_initializer_are_read_where_it_stands() {
-    assert_eq!(value_of("const x = 1; const a = x; { const x = 2; const value = a; }"), Some(Js::Num(1.0)));
-    assert_eq!(value_of("const x = 1; { const x = 2; const a = x; { const x = 3; const value = a + x; } }"), Some(Js::Num(5.0)));
+    assert_eq!(
+        value_of("const x = 1; const a = x; { const x = 2; const value = a; }"),
+        Some(Js::Num(1.0))
+    );
+    assert_eq!(
+        value_of("const x = 1; { const x = 2; const a = x; { const x = 3; const value = a + x; } }"),
+        Some(Js::Num(5.0))
+    );
 }

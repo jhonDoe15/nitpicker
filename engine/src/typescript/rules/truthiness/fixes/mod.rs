@@ -30,24 +30,50 @@ fn offers(problem: Problem, negated: bool, array_length: bool) -> Vec<Offer> {
     match (problem, negated) {
         (Problem::Any, _) => vec![CAST],
         (Problem::NullableBoolean, true) => {
-            vec![("conditionFixDefaultFalse", Condition, "{} ?? false"), ("conditionFixCompareFalse", Negation, "{} === false")]
+            vec![
+                ("conditionFixDefaultFalse", Condition, "{} ?? false"),
+                ("conditionFixCompareFalse", Negation, "{} === false"),
+            ]
         }
         (Problem::NullableBoolean, false) => {
-            vec![("conditionFixDefaultFalse", Condition, "{} ?? false"), ("conditionFixCompareTrue", Condition, "{} === true")]
+            vec![
+                ("conditionFixDefaultFalse", Condition, "{} ?? false"),
+                ("conditionFixCompareTrue", Condition, "{} === true"),
+            ]
         }
         (Problem::NullableEnum | Problem::NullableObject, true) => vec![IS_NULLISH],
         (Problem::NullableEnum | Problem::NullableObject, false) => vec![NOT_NULLISH],
-        (Problem::NullableNumber, true) => vec![IS_NULLISH, ("conditionFixDefaultZero", Condition, "{} ?? 0"), NOT_CAST],
+        (Problem::NullableNumber, true) => {
+            vec![IS_NULLISH, ("conditionFixDefaultZero", Condition, "{} ?? 0"), NOT_CAST]
+        }
         (Problem::NullableNumber, false) => vec![NOT_NULLISH, ("conditionFixDefaultZero", Condition, "{} ?? 0"), CAST],
-        (Problem::NullableString, true) => vec![IS_NULLISH, ("conditionFixDefaultEmptyString", Condition, "{} ?? \"\""), NOT_CAST],
-        (Problem::NullableString, false) => vec![NOT_NULLISH, ("conditionFixDefaultEmptyString", Condition, "{} ?? \"\""), CAST],
+        (Problem::NullableString, true) => vec![
+            IS_NULLISH,
+            ("conditionFixDefaultEmptyString", Condition, "{} ?? \"\""),
+            NOT_CAST,
+        ],
+        (Problem::NullableString, false) => vec![
+            NOT_NULLISH,
+            ("conditionFixDefaultEmptyString", Condition, "{} ?? \"\""),
+            CAST,
+        ],
         (Problem::Number, true) if array_length => vec![("conditionFixCompareArrayLengthZero", Negation, "{} === 0")],
-        (Problem::Number, false) if array_length => vec![("conditionFixCompareArrayLengthNonzero", Condition, "{} > 0")],
+        (Problem::Number, false) if array_length => {
+            vec![("conditionFixCompareArrayLengthNonzero", Condition, "{} > 0")]
+        }
         (Problem::Number, true) => {
-            vec![("conditionFixCompareZero", Negation, "{} === 0"), ("conditionFixCompareNaN", Negation, "Number.isNaN({})"), NOT_CAST]
+            vec![
+                ("conditionFixCompareZero", Negation, "{} === 0"),
+                ("conditionFixCompareNaN", Negation, "Number.isNaN({})"),
+                NOT_CAST,
+            ]
         }
         (Problem::Number, false) => {
-            vec![("conditionFixCompareZero", Condition, "{} !== 0"), ("conditionFixCompareNaN", Condition, "!Number.isNaN({})"), CAST]
+            vec![
+                ("conditionFixCompareZero", Condition, "{} !== 0"),
+                ("conditionFixCompareNaN", Condition, "!Number.isNaN({})"),
+                CAST,
+            ]
         }
         (Problem::String, true) => vec![
             ("conditionFixCompareStringLength", Negation, "{}.length === 0"),
@@ -64,13 +90,20 @@ fn offers(problem: Problem, negated: bool, array_length: bool) -> Vec<Offer> {
 }
 
 fn negation(node: Node) -> Option<Node> {
-    node.parent().filter(|parent| parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!"))
+    node.parent()
+        .filter(|parent| parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!"))
 }
 
 /// `isArrayLengthExpression`: `.length` of a value whose type, its constraint taken, is an array or a union of them.
 fn is_array_length(types: &mut Types, node: Node) -> bool {
-    let named = node.node("property").and_then(|property| property.name()).is_some_and(|name| name == "length");
-    let Some(object) = node.node("object").filter(|_| node.is("MemberExpression") && !node.flag("computed") && named) else {
+    let named = node
+        .node("property")
+        .and_then(|property| property.name())
+        .is_some_and(|name| name == "length");
+    let Some(object) = node
+        .node("object")
+        .filter(|_| node.is("MemberExpression") && !node.flag("computed") && named)
+    else {
         return false;
     };
     let Some(found) = super::calls::constrained(types, object) else {
@@ -92,7 +125,11 @@ pub fn suggestions(context: &Context, types: &mut Types, node: Node, problem: Pr
                 Around::Condition => node,
             };
             let edit = wrapping(context, outer, node, |code| template.replace("{}", code));
-            Suggestion { message_id: message_id.to_string(), data: None, edits: vec![edit] }
+            Suggestion {
+                message_id: message_id.to_string(),
+                data: None,
+                edits: vec![edit],
+            }
         })
         .collect()
 }

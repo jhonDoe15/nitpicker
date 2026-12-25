@@ -1,7 +1,7 @@
 //! TypeScript's side of the shared rule concepts (`crate::context::concepts`): `no-host-port-colon-split` and
 //! `no-newline-only-line-split`, with their answers over the ESTree view and their API names.
 use super::{plain_member, regex_of, scope_text, source, unchained};
-use crate::context::concepts::{host_port, newline_split, Call, Syntax};
+use crate::context::concepts::{Call, Syntax, host_port, newline_split};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::queries::js_patterns::js_pattern;
 use crate::typescript::rules::security_values::{member_name, resolve_constant};
@@ -18,7 +18,8 @@ const NEWLINE_MESSAGE: &str = "Split on every line terminator: `text.split(/\\r\
 const FILE_READERS: [&str; 4] = ["readFile", "readFileSync", "readTextFile", "readTextFileSync"];
 const TEXT_STEPS: [&str; 4] = ["toString", "trim", "trimEnd", "trimStart"];
 
-static HOST_PORT_AWARE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"isIPv6|ipv6|IPv6|['"`]\[['"`]|['"`]\]['"`]"#).expect("pattern"));
+static HOST_PORT_AWARE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"isIPv6|ipv6|IPv6|['"`]\[['"`]|['"`]\]['"`]"#).expect("pattern"));
 static NEWLINE_AWARE: LazyLock<Regex> = LazyLock::new(|| js_pattern(r"\\r|\\u2028|EOL|splitlines|\blines\(", false));
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)comment").expect("pattern"));
 
@@ -49,15 +50,30 @@ fn callee_name(call: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && property.is("Identifier"))?;
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && property.is("Identifier"))?;
     property.name().map(|name| name.into_owned())
 }
 
 fn is_bun_file_text(call: Node) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-    let text = callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("text"));
-    let Some(file) = callee.node("object").map(unchained).filter(|file| text && file.is("CallExpression")) else { return false };
-    let owner = file.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
+    let text = callee
+        .node("property")
+        .is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("text"));
+    let Some(file) = callee
+        .node("object")
+        .map(unchained)
+        .filter(|file| text && file.is("CallExpression"))
+    else {
+        return false;
+    };
+    let owner = file
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression"))
+        .and_then(|callee| callee.node("object"));
     owner.is_some_and(|owner| owner.is("Identifier") && matches!(owner.name().as_deref(), Some("Bun" | "Deno")))
 }
 
@@ -69,20 +85,32 @@ impl<'v> Syntax for TypeScript<'_, '_, '_, '_, 'v> {
     }
 
     fn call(&self, node: Node<'v>) -> Option<Call<Node<'v>>> {
-        let (receiver, method) = node.node("callee").filter(|_| node.is("CallExpression")).and_then(plain_member)?;
-        Some(Call { node, receiver, method, arguments: node.nodes("arguments") })
+        let (receiver, method) = node
+            .node("callee")
+            .filter(|_| node.is("CallExpression"))
+            .and_then(plain_member)?;
+        Some(Call {
+            node,
+            receiver,
+            method,
+            arguments: node.nodes("arguments"),
+        })
     }
 
     fn variable(&self, node: Node<'v>) -> Option<String> {
-        node.is("Identifier").then(|| node.name().unwrap_or_default().into_owned())
+        node.is("Identifier")
+            .then(|| node.name().unwrap_or_default().into_owned())
     }
 
     fn getter(&self, node: Node<'v>) -> Option<String> {
-        self.call(node).filter(|call| call.arguments.is_empty()).map(|call| call.method)
+        self.call(node)
+            .filter(|call| call.arguments.is_empty())
+            .map(|call| call.method)
     }
 
     fn member(&self, node: Node<'v>) -> Option<(Option<Node<'v>>, String)> {
-        node.is("MemberExpression").then(|| (node.node("object"), member_name(node).unwrap_or_default()))
+        node.is("MemberExpression")
+            .then(|| (node.node("object"), member_name(node).unwrap_or_default()))
     }
 
     fn property(&self, node: Node<'v>) -> Option<(Node<'v>, String)> {
@@ -142,9 +170,14 @@ impl<'v> Syntax for TypeScript<'_, '_, '_, '_, 'v> {
         if node.is("AwaitExpression") {
             return node.node("argument");
         }
-        let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+        let callee = node
+            .node("callee")
+            .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
         let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-        TEXT_STEPS.contains(&property.name()?.as_ref()).then(|| callee.node("object")).flatten()
+        TEXT_STEPS
+            .contains(&property.name()?.as_ref())
+            .then(|| callee.node("object"))
+            .flatten()
     }
 
     fn unit_mentions(&self, node: Node<'v>, aware: &Regex) -> bool {
@@ -156,17 +189,23 @@ type Find = for<'c, 'a, 'r, 's, 'v> fn(&TypeScript<'c, 'a, 'r, 's, 'v>) -> Vec<N
 
 fn report(context: &mut Context, rule: &'static str, message: &str, find: Find) {
     let Some((view, scopes)) = context.estree else { return };
-    let found: Vec<(u32, u32)> =
-        find(&TypeScript { context, view, scopes }).into_iter().map(|node| (node.start(), node.end())).collect();
+    let found: Vec<(u32, u32)> = find(&TypeScript { context, view, scopes })
+        .into_iter()
+        .map(|node| (node.start(), node.end()))
+        .collect();
     for (start, end) in found {
         context.report_range(rule, start, Some(end), message.to_string());
     }
 }
 
 pub fn host_port_split(context: &mut Context) {
-    report(context, HOST_PORT_RULE, HOST_PORT_MESSAGE, |syntax| host_port::find(syntax, &HOST_PORT));
+    report(context, HOST_PORT_RULE, HOST_PORT_MESSAGE, |syntax| {
+        host_port::find(syntax, &HOST_PORT)
+    });
 }
 
 pub fn newline_only_split(context: &mut Context) {
-    report(context, NEWLINE_RULE, NEWLINE_MESSAGE, |syntax| newline_split::find(syntax, &NEWLINE_SPLIT));
+    report(context, NEWLINE_RULE, NEWLINE_MESSAGE, |syntax| {
+        newline_split::find(syntax, &NEWLINE_SPLIT)
+    });
 }

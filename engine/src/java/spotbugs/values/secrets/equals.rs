@@ -30,9 +30,21 @@ fn folded(context: &Context, node: Node, depth: usize) -> Option<String> {
         return Some(text);
     }
     match node.kind() {
-        "decimal_integer_literal" => context.text(node).trim_end_matches(['l', 'L']).replace('_', "").parse::<i64>().ok().map(|number| number.to_string()),
+        "decimal_integer_literal" => context
+            .text(node)
+            .trim_end_matches(['l', 'L'])
+            .replace('_', "")
+            .parse::<i64>()
+            .ok()
+            .map(|number| number.to_string()),
         "true" | "false" => Some(context.text(node).to_string()),
-        "binary_expression" if depth < DEPTH && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") && string(context, node) => {
+        "binary_expression"
+            if depth < DEPTH
+                && node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "+")
+                && string(context, node) =>
+        {
             let left = folded(context, node.child_by_field_name("left")?, depth + 1)?;
             let right = folded(context, node.child_by_field_name("right")?, depth + 1)?;
             crate::java::types::constant::joined(&left, &right)
@@ -47,13 +59,18 @@ pub fn compares(context: &Context, node: Node, declaring: &str, parameters: &[&s
         return false;
     }
     let given = arguments(node);
-    let (Some(object), [argument]) = (node.child_by_field_name("object"), given.as_slice()) else { return false };
+    let (Some(object), [argument]) = (node.child_by_field_name("object"), given.as_slice()) else {
+        return false;
+    };
     let argument = *argument;
     (filled(context, argument) && named(context, object, 0)) || (filled(context, object) && named(context, argument, 0))
 }
 
 fn string(context: &Context, node: Node) -> bool {
-    context.resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.String")
+    context
+        .resolver
+        .type_of(node)
+        .is_some_and(|kind| kind.name() == "java.lang.String")
 }
 
 fn password_name(name: &str) -> bool {
@@ -71,43 +88,73 @@ fn named(context: &Context, node: Node, depth: usize) -> bool {
         "identifier" => match context.resolver.binding(node, context.text(node)) {
             Some(Binding::Local(_)) => {
                 password_name(context.text(node))
-                    || observed::local_values(context, node, context.text(node)).into_iter().any(|value| named(context, value, depth + 1))
+                    || observed::local_values(context, node, context.text(node))
+                        .into_iter()
+                        .any(|value| named(context, value, depth + 1))
             }
             _ => false,
         },
         "method_invocation" | "object_creation_expression" => passes(context, node, depth),
-        "array_access" => node.child_by_field_name("array").is_some_and(|array| named(context, array, depth + 1)),
+        "array_access" => node
+            .child_by_field_name("array")
+            .is_some_and(|array| named(context, array, depth + 1)),
         "binary_expression" => {
-            let plus = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+");
-            plus && string(context, node) && context.resolver.index.source_level < 9
+            let plus = node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "+");
+            plus && string(context, node)
+                && context.resolver.index.source_level < 9
                 && ["left", "right"].iter().any(|side| {
-                    node.child_by_field_name(side).is_some_and(|side| !primitive(context, side) && named(context, side, depth + 1))
+                    node.child_by_field_name(side)
+                        .is_some_and(|side| !primitive(context, side) && named(context, side, depth + 1))
                 })
         }
-        "cast_expression" => node.child_by_field_name("value").is_some_and(|value| named(context, value, depth + 1)),
+        "cast_expression" => node
+            .child_by_field_name("value")
+            .is_some_and(|value| named(context, value, depth + 1)),
         _ => false,
     }
 }
 
 fn primitive(context: &Context, node: Node) -> bool {
-    context.resolver.type_of(node).is_none_or(|kind| matches!(kind, crate::java::types::model::Type::Primitive(_)))
+    context
+        .resolver
+        .type_of(node)
+        .is_none_or(|kind| matches!(kind, crate::java::types::model::Type::Primitive(_)))
 }
 
 /// Whether a JDK call hands on a named value: the taint table says which of the receiver and the arguments its
 /// result comes from; a method without a row hands on nothing.
 fn passes(context: &Context, node: Node, depth: usize) -> bool {
     let creation = node.kind() == "object_creation_expression";
-    let call = if creation { context.resolver.resolve_constructor(node) } else { context.resolver.resolve_call(node) };
+    let call = if creation {
+        context.resolver.resolve_constructor(node)
+    } else {
+        context.resolver.resolve_call(node)
+    };
     let Some(call) = call else { return false };
     let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
-    let (on, name) = if creation { (call.declaring.clone(), "<init>") } else { (returns::made_on(context, &call), call.method.name.as_str()) };
-    let Some(row) = jdk::row(&context.resolver.index, &on, name, &listed.join(",")) else { return false };
+    let (on, name) = if creation {
+        (call.declaring.clone(), "<init>")
+    } else {
+        (returns::made_on(context, &call), call.method.name.as_str())
+    };
+    let Some(row) = jdk::row(&context.resolver.index, &on, name, &listed.join(",")) else {
+        return false;
+    };
     let bits = row.result.params;
-    let receiver = bits & THIS != 0 && node.child_by_field_name("object").is_some_and(|object| named(context, object, depth + 1));
+    let receiver = bits & THIS != 0
+        && node
+            .child_by_field_name("object")
+            .is_some_and(|object| named(context, object, depth + 1));
     let last = listed.len().saturating_sub(1);
     receiver
         || arguments(node).into_iter().enumerate().any(|(at, argument)| {
-            let position = if listed.get(last).is_some_and(|kind| kind.ends_with("[]")) { at.min(last) } else { at };
+            let position = if listed.get(last).is_some_and(|kind| kind.ends_with("[]")) {
+                at.min(last)
+            } else {
+                at
+            };
             position < 63 && bits & (1 << position) != 0 && named(context, argument, depth + 1)
         })
 }
@@ -115,7 +162,9 @@ fn passes(context: &Context, node: Node, depth: usize) -> bool {
 /// Whether a JSch `addIdentity` call is handed a hard-coded passphrase.
 pub fn jsch(context: &Context, node: Node, parameters: &[&str]) -> bool {
     let given = arguments(node);
-    let (Some(last), Some(kind)) = (given.last(), parameters.last()) else { return false };
+    let (Some(last), Some(kind)) = (given.last(), parameters.last()) else {
+        return false;
+    };
     if parameters.len() < 2 || parameters.len() != given.len() {
         return false;
     }
@@ -134,10 +183,21 @@ fn bytes(context: &Context, node: Node, depth: usize) -> bool {
     }
     match node.kind() {
         "method_invocation" => {
-            let plain = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getBytes") && arguments(node).is_empty();
-            plain && node.child_by_field_name("object").is_some_and(|object| constant(context, object, 0).is_some())
+            let plain = node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "getBytes")
+                && arguments(node).is_empty();
+            plain
+                && node
+                    .child_by_field_name("object")
+                    .is_some_and(|object| constant(context, object, 0).is_some())
         }
-        "identifier" if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) => {
+        "identifier"
+            if matches!(
+                context.resolver.binding(node, context.text(node)),
+                Some(Binding::Local(_))
+            ) =>
+        {
             let given = observed::local_values(context, node, context.text(node));
             !given.is_empty() && given.into_iter().all(|value| bytes(context, value, depth + 1))
         }

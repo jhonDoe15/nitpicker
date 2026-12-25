@@ -27,7 +27,9 @@ pub struct Entry {
 
 static PAIRS: LazyLock<Vec<Pair<Condition>>> = LazyLock::new(|| read(TYPESCRIPT).expect("typescript.json is valid"));
 static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
-    let forms = PAIRS.iter().flat_map(|pair| pair.forms.iter().map(move |form| (pair, form)));
+    let forms = PAIRS
+        .iter()
+        .flat_map(|pair| pair.forms.iter().map(move |form| (pair, form)));
     forms
         .map(|(pair, form)| {
             Entry::of(pair, &form.slow, &form.fast).unwrap_or_else(|problem| panic!("{}: {problem}", pair.id))
@@ -69,9 +71,19 @@ impl Entry {
         let root = slow.0.at(slow.1);
         let last = last_method(root).ok_or("the slower form must end in a method call")?;
         let globals = globals(root);
-        let calls = fast.at(fast_root).descendants().into_iter().filter(|node| node.is("CallExpression"));
+        let calls = fast
+            .at(fast_root)
+            .descendants()
+            .into_iter()
+            .filter(|node| node.is("CallExpression"));
         let needs = calls.filter_map(needed).collect();
-        Ok(Entry { pair, last, slow, globals, needs })
+        Ok(Entry {
+            pair,
+            last,
+            slow,
+            globals,
+            needs,
+        })
     }
 
     /// The parts of the node that fill the holes, when the node is written in the slower form.
@@ -83,7 +95,10 @@ impl Entry {
         }
         let shadowed = node.subtree().any(|name| {
             name.is("Identifier")
-                && self.globals.iter().any(|global| name.name().as_deref() == Some(global.as_str()))
+                && self
+                    .globals
+                    .iter()
+                    .any(|global| name.name().as_deref() == Some(global.as_str()))
                 && !is_global(scopes, name)
         });
         (!shadowed).then_some(env)
@@ -92,7 +107,9 @@ impl Entry {
 
 pub fn entries_of<'n>(rule: &'n str, node: Node<'n>) -> impl Iterator<Item = &'static Entry> + 'n {
     let last = last_method(node);
-    ENTRIES.iter().filter(move |entry| entry.pair.rule == rule && last.as_deref() == Some(entry.last.as_str()))
+    ENTRIES
+        .iter()
+        .filter(move |entry| entry.pair.rule == rule && last.as_deref() == Some(entry.last.as_str()))
 }
 
 #[cfg(test)]

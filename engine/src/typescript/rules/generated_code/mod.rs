@@ -31,9 +31,11 @@ static SOURCE_TEXT: LazyLock<Regex> = LazyLock::new(|| {
 static SPECIFIER_POSITION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"(?:{B}from|{B}import|{B}import\(|{B}require\(|\.default\(|\[|{B}(?:const|let|var){S}+[A-Za-z0-9_$]+{S}*=){S}*$")).expect("pattern")
 });
-static FIXED_SOURCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"__dirname|require\.resolve|JSON\.stringify").expect("pattern"));
+static FIXED_SOURCE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"__dirname|require\.resolve|JSON\.stringify").expect("pattern"));
 static SAFE_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)stringify|escape|quote").expect("pattern"));
-static SAFE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:i|j|n|index|count|length|size|line|column|col|port|id)$").expect("pattern"));
+static SAFE_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(?:i|j|n|index|count|length|size|line|column|col|port|id)$").expect("pattern"));
 static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]+$").expect("pattern"));
 static UNSAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"["'\\\n\r`$]"#).expect("pattern"));
 static ERROR_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Error$").expect("pattern"));
@@ -55,13 +57,18 @@ pub fn plain_name(node: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let property = callee
+        .node("property")
+        .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
     property.name().map(|name| name.into_owned())
 }
 
 fn cooked(quasi: Option<Node>) -> String {
     match quasi.map(|quasi| quasi.get("value")) {
-        Some(Value::Node(index)) => quasi.and_then(|quasi| quasi.view.at(index).text("cooked")).map(|text| text.into_owned()).unwrap_or_default(),
+        Some(Value::Node(index)) => quasi
+            .and_then(|quasi| quasi.view.at(index).text("cooked"))
+            .map(|text| text.into_owned())
+            .unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -72,12 +79,23 @@ fn resolve_function<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<
         return None;
     }
     let definitions = defs(scopes, node);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     if definition.kind == DefKind::FunctionName {
         return Some(definition.node);
     }
-    let constant = definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
-    definition.node.node("init").filter(|init| constant && FUNCTIONS.contains(&init.kind()))
+    let constant = definition.kind == DefKind::Variable
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const");
+    definition
+        .node
+        .node("init")
+        .filter(|init| constant && FUNCTIONS.contains(&init.kind()))
 }
 
 struct Check<'c, 'a, 's> {
@@ -91,14 +109,24 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn safe_constant(&self, node: Node<'s>) -> Safety {
-        let Some(constant) = resolve_constant(self.scopes, Some(node)) else { return Safety::Unknown };
+        let Some(constant) = resolve_constant(self.scopes, Some(node)) else {
+            return Safety::Unknown;
+        };
         if constant.is("CallExpression") {
-            return if FIXED_SOURCE.is_match(self.source(constant)) { Safety::Safe } else { Safety::Unknown };
+            return if FIXED_SOURCE.is_match(self.source(constant)) {
+                Safety::Safe
+            } else {
+                Safety::Unknown
+            };
         }
         if let Some(text) = string_value(Some(constant)) {
             return safety(!UNSAFE_TEXT.is_match(&text));
         }
-        if constant.is("Literal") { safety(matches!(constant.get("value"), Value::Number(_))) } else { Safety::Unknown }
+        if constant.is("Literal") {
+            safety(matches!(constant.get("value"), Value::Number(_)))
+        } else {
+            Safety::Unknown
+        }
     }
 
     fn safe_value(&self, node: Node<'s>) -> bool {
@@ -109,15 +137,21 @@ impl<'s> Check<'_, '_, 's> {
             Safety::Unknown => {}
         }
         if plain.is("CallExpression") {
-            let Some(callee) = plain.node("callee") else { return false };
+            let Some(callee) = plain.node("callee") else {
+                return false;
+            };
             let name = plain_name(callee).unwrap_or_default();
-            let builds = resolve_function(self.scopes, unwrapped(callee)).is_some_and(|target| self.source(target).contains("JSON.stringify"));
+            let builds = resolve_function(self.scopes, unwrapped(callee))
+                .is_some_and(|target| self.source(target).contains("JSON.stringify"));
             return SAFE_CALL.is_match(&name) || name == "Number" || name == "parseInt" || builds;
         }
         if plain.is("MemberExpression") {
             return member_name(plain).is_some_and(|name| SAFE_PROPERTIES.contains(&name.as_str()));
         }
-        plain.is("Identifier") && plain.name().is_some_and(|name| SAFE_NAME.is_match(&name) || CONSTANT_NAME.is_match(&name))
+        plain.is("Identifier")
+            && plain
+                .name()
+                .is_some_and(|name| SAFE_NAME.is_match(&name) || CONSTANT_NAME.is_match(&name))
     }
 }
 
@@ -125,7 +159,9 @@ fn quoted_between(quasis: &[Option<Node>], index: usize) -> bool {
     let before = cooked(quasis.get(index).copied().flatten());
     let after = cooked(quasis.get(index + 1).copied().flatten());
     ['"', '\''].iter().any(|quote| {
-        before.ends_with(*quote) && after.starts_with(*quote) && SPECIFIER_POSITION.is_match(&before[..before.len() - 1])
+        before.ends_with(*quote)
+            && after.starts_with(*quote)
+            && SPECIFIER_POSITION.is_match(&before[..before.len() - 1])
     })
 }
 
@@ -137,17 +173,31 @@ fn is_message_text(node: Node) -> bool {
     if !parent.is("NewExpression") && !parent.is("CallExpression") {
         return false;
     }
-    let Some(callee) = parent.node("callee").map(unwrapped) else { return false };
-    let owner = if callee.is("MemberExpression") { callee.node("object").and_then(plain_name) } else { None };
-    ERROR_NAME.is_match(&plain_name(callee).unwrap_or_default()) || owner.is_some_and(|owner| MESSAGE_OWNERS.contains(&owner.as_str()))
+    let Some(callee) = parent.node("callee").map(unwrapped) else {
+        return false;
+    };
+    let owner = if callee.is("MemberExpression") {
+        callee.node("object").and_then(plain_name)
+    } else {
+        None
+    };
+    ERROR_NAME.is_match(&plain_name(callee).unwrap_or_default())
+        || owner.is_some_and(|owner| MESSAGE_OWNERS.contains(&owner.as_str()))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let check = Check { scopes, text: context.file.text };
+    let check = Check {
+        scopes,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("TemplateLiteral")) {
-        if node.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression")) || is_message_text(node) {
+        if node
+            .parent()
+            .is_some_and(|parent| parent.is("TaggedTemplateExpression"))
+            || is_message_text(node)
+        {
             continue;
         }
         let quasis = node.list("quasis");

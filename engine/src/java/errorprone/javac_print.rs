@@ -3,12 +3,12 @@
 //! the adjacent string literals of a `+` chain folded the way javac's parser folds them. Written from javac's output on
 //! Error Prone's own sources and on probes (`parity/errorprone/PrettyDump.java`). Block bodies are exact on their
 //! first line only, which is what messages are compared by.
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{SourceFile, children, parent};
 use crate::java::types::constant::{char_value, literal};
 use crate::java::types::expr::literal_text;
 use std::collections::HashMap;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 pub fn printed(file: &SourceFile, node: Node) -> String {
     let mut out = String::new();
@@ -20,7 +20,11 @@ pub fn printed(file: &SourceFile, node: Node) -> String {
 /// `a -> b` and `(A a, B b) -> c`, and each identifier in `qualified` (by node id) after its qualifier and a dot.
 pub fn printed_google(file: &SourceFile, node: Node, qualified: &HashMap<usize, String>) -> String {
     let mut out = String::new();
-    Printer { file, google: Some(qualified) }.expression(node, &mut out);
+    Printer {
+        file,
+        google: Some(qualified),
+    }
+    .expression(node, &mut out);
     out
 }
 
@@ -37,7 +41,10 @@ struct Printer<'a> {
 }
 
 fn parts(node: Node) -> Vec<Node> {
-    children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+    children(node)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// A string as javac quotes it: the usual escapes, printable ASCII as is, every other UTF-16 unit as `\uXXXX`.
@@ -62,7 +69,16 @@ pub fn quoted(text: &str) -> String {
 
 /// `Double.toString` and `Float.toString` as their documentation specifies them, from the shortest decimal.
 fn java_real(shortest: String, two: String, two_fits: bool) -> String {
-    let pick = if two_fits && shortest.split('e').next().is_some_and(|mantissa| !mantissa.contains('.')) { two } else { shortest };
+    let pick = if two_fits
+        && shortest
+            .split('e')
+            .next()
+            .is_some_and(|mantissa| !mantissa.contains('.'))
+    {
+        two
+    } else {
+        shortest
+    };
     let (mantissa, exponent) = pick.split_once('e').unwrap_or((&pick, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
@@ -90,12 +106,20 @@ fn real(image: &str) -> String {
     let body = lower.trim_end_matches(['f', 'd']);
     let hex = body.starts_with("0x");
     if float {
-        let value = if hex { literal(image, false).real as f32 } else { body.parse::<f32>().unwrap_or(0.0) };
+        let value = if hex {
+            literal(image, false).real as f32
+        } else {
+            body.parse::<f32>().unwrap_or(0.0)
+        };
         let two = format!("{value:.1e}");
         let fits = two.parse::<f32>().is_ok_and(|back| back == value);
         return format!("{}F", java_real(format!("{value:e}"), two, fits));
     }
-    let value = if hex { literal(image, false).real } else { body.parse::<f64>().unwrap_or(0.0) };
+    let value = if hex {
+        literal(image, false).real
+    } else {
+        body.parse::<f64>().unwrap_or(0.0)
+    };
     let two = format!("{value:.1e}");
     let fits = two.parse::<f64>().is_ok_and(|back| back == value);
     java_real(format!("{value:e}"), two, fits)
@@ -103,7 +127,11 @@ fn real(image: &str) -> String {
 
 fn integer(image: &str) -> String {
     let value = literal(image, true);
-    if value.long { format!("{}L", value.whole) } else { (value.whole as i32).to_string() }
+    if value.long {
+        format!("{}L", value.whole)
+    } else {
+        (value.whole as i32).to_string()
+    }
 }
 
 /// `-` before a decimal integer literal, which javac's parser reads as one negative literal.
@@ -121,7 +149,11 @@ fn character(image: &str) -> String {
     };
     let unit = value.unwrap_or(0);
     let text = char::from_u32(unit).map(String::from).unwrap_or_default();
-    let shown = if text.is_empty() { format!("\\u{unit:04x}") } else { quoted(&text) };
+    let shown = if text.is_empty() {
+        format!("\\u{unit:04x}")
+    } else {
+        quoted(&text)
+    };
     format!("'{shown}'")
 }
 
@@ -155,7 +187,12 @@ impl Printer<'_> {
 
     fn block(&self, node: Node, out: &mut String) {
         out.push_str("{\n");
-        let inner = self.text(node).trim().trim_start_matches('{').trim_end_matches('}').trim();
+        let inner = self
+            .text(node)
+            .trim()
+            .trim_start_matches('{')
+            .trim_end_matches('}')
+            .trim();
         for line in inner.lines().filter(|line| !line.trim().is_empty()) {
             out.push_str("    ");
             out.push_str(line.trim());
@@ -206,7 +243,11 @@ impl Printer<'_> {
                 return;
             }
         }
-        let (Some(left), Some(op), Some(right)) = (node.child_by_field_name("left"), operator(node), node.child_by_field_name("right")) else {
+        let (Some(left), Some(op), Some(right)) = (
+            node.child_by_field_name("left"),
+            operator(node),
+            node.child_by_field_name("right"),
+        ) else {
             return self.fallback(node, out);
         };
         self.expression(left, out);
@@ -243,7 +284,11 @@ impl Printer<'_> {
 
     /// The declared type of a lambda parameter, of a variable arity one too.
     fn declared_type(parameter: Node) -> Option<Node> {
-        parameter.child_by_field_name("type").or_else(|| code_children(parameter).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")))
+        parameter.child_by_field_name("type").or_else(|| {
+            code_children(parameter)
+                .into_iter()
+                .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))
+        })
     }
 
     /// `GooglePrinter.visitLambda`: explicit parameters printed in parentheses, implicit ones by name, in
@@ -251,7 +296,10 @@ impl Printer<'_> {
     fn google_lambda(&self, node: Node, out: &mut String) {
         let parameters = node.child_by_field_name("parameters");
         let explicit = parameters.is_some_and(|list| {
-            list.kind() == "formal_parameters" && code_children(list).first().is_some_and(|first| Self::declared_type(*first).is_some_and(|kind| self.text(kind) != "var"))
+            list.kind() == "formal_parameters"
+                && code_children(list)
+                    .first()
+                    .is_some_and(|first| Self::declared_type(*first).is_some_and(|kind| self.text(kind) != "var"))
         });
         let listed: Vec<Node> = match parameters {
             Some(list) if list.kind() == "identifier" => vec![list],
@@ -267,17 +315,28 @@ impl Printer<'_> {
                 out.push_str(", ");
             }
             let name = parameter.child_by_field_name("name").or_else(|| {
-                code_children(*parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|declarator| declarator.child_by_field_name("name"))
+                code_children(*parameter)
+                    .into_iter()
+                    .find(|part| part.kind() == "variable_declarator")
+                    .and_then(|declarator| declarator.child_by_field_name("name"))
             });
             match (explicit, name) {
                 (true, Some(name)) => {
                     let dimensions: usize = code_children(*parameter)
                         .into_iter()
-                        .chain(code_children(*parameter).into_iter().filter(|part| part.kind() == "variable_declarator").flat_map(code_children))
+                        .chain(
+                            code_children(*parameter)
+                                .into_iter()
+                                .filter(|part| part.kind() == "variable_declarator")
+                                .flat_map(code_children),
+                        )
                         .filter(|part| part.kind() == "dimensions")
                         .map(|part| self.text(part).matches('[').count())
                         .sum();
-                    if let Some(holder) = code_children(*parameter).into_iter().find(|part| part.kind() == "modifiers") {
+                    if let Some(holder) = code_children(*parameter)
+                        .into_iter()
+                        .find(|part| part.kind() == "modifiers")
+                    {
                         for modifier in parts(holder) {
                             match modifier.kind() {
                                 "marker_annotation" | "annotation" => {
@@ -295,7 +354,11 @@ impl Printer<'_> {
                         self.expression(kind, out);
                     }
                     out.push_str(&"[]".repeat(dimensions));
-                    out.push_str(if parameter.kind() == "spread_parameter" { "... " } else { " " });
+                    out.push_str(if parameter.kind() == "spread_parameter" {
+                        "... "
+                    } else {
+                        " "
+                    });
                     out.push_str(self.text(name));
                 }
                 (_, Some(name)) => out.push_str(self.text(name)),
@@ -352,7 +415,11 @@ impl Printer<'_> {
             self.expression(kind, out);
         }
         out.push('(');
-        let components: Vec<Node> = parts(node).into_iter().filter(|part| part.kind() == "record_pattern_body").flat_map(code_children).collect();
+        let components: Vec<Node> = parts(node)
+            .into_iter()
+            .filter(|part| part.kind() == "record_pattern_body")
+            .flat_map(code_children)
+            .collect();
         for (at, component) in components.into_iter().enumerate() {
             if at > 0 {
                 out.push_str(", ");
@@ -390,7 +457,10 @@ impl Printer<'_> {
         if let Some(name) = node.child_by_field_name("name") {
             self.expression(name, out);
         }
-        let arguments = node.child_by_field_name("arguments").map(code_children).unwrap_or_default();
+        let arguments = node
+            .child_by_field_name("arguments")
+            .map(code_children)
+            .unwrap_or_default();
         if !arguments.is_empty() {
             out.push('(');
             self.joined(&arguments, ", ", out);
@@ -404,14 +474,32 @@ impl Printer<'_> {
 
     fn expression(&self, node: Node, out: &mut String) {
         match node.kind() {
-            "identifier" | "type_identifier" if self.google.is_some_and(|qualified| qualified.contains_key(&node.id())) => {
-                out.push_str(self.google.and_then(|qualified| qualified.get(&node.id())).map_or("", String::as_str));
+            "identifier" | "type_identifier"
+                if self.google.is_some_and(|qualified| qualified.contains_key(&node.id())) =>
+            {
+                out.push_str(
+                    self.google
+                        .and_then(|qualified| qualified.get(&node.id()))
+                        .map_or("", String::as_str),
+                );
                 out.push('.');
                 out.push_str(self.text(node));
             }
-            "identifier" | "type_identifier" | "this" | "super" | "integral_type" | "floating_point_type" | "boolean_type"
-            | "void_type" | "true" | "false" | "null_literal" | "new" => out.push_str(self.text(node)),
-            "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => out.push_str(&integer(self.text(node))),
+            "identifier"
+            | "type_identifier"
+            | "this"
+            | "super"
+            | "integral_type"
+            | "floating_point_type"
+            | "boolean_type"
+            | "void_type"
+            | "true"
+            | "false"
+            | "null_literal"
+            | "new" => out.push_str(self.text(node)),
+            "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
+                out.push_str(&integer(self.text(node)))
+            }
             "decimal_floating_point_literal" | "hex_floating_point_literal" => out.push_str(&real(self.text(node))),
             "character_literal" => out.push_str(&character(self.text(node))),
             "string_literal" => {
@@ -419,7 +507,12 @@ impl Printer<'_> {
                 out.push_str(&quoted(&literal_text(self.file, node).unwrap_or_default()));
                 out.push('"');
             }
-            "field_access" | "scoped_type_identifier" | "scoped_identifier" | "method_invocation" | "method_reference" | "generic_type" => {
+            "field_access"
+            | "scoped_type_identifier"
+            | "scoped_identifier"
+            | "method_invocation"
+            | "method_reference"
+            | "generic_type" => {
                 for part in parts(node) {
                     match part.kind() {
                         "." | "::" => out.push_str(part.kind()),
@@ -491,7 +584,10 @@ impl Printer<'_> {
                 out.push('}');
             }
             "array_access" => {
-                let (Some(array), Some(index)) = (node.child_by_field_name("array"), node.child_by_field_name("index")) else { return self.fallback(node, out) };
+                let (Some(array), Some(index)) = (node.child_by_field_name("array"), node.child_by_field_name("index"))
+                else {
+                    return self.fallback(node, out);
+                };
                 self.expression(array, out);
                 out.push('[');
                 self.expression(index, out);
@@ -504,7 +600,10 @@ impl Printer<'_> {
             }
             "cast_expression" => {
                 let value = node.child_by_field_name("value");
-                let kinds: Vec<Node> = code_children(node).into_iter().filter(|part| Some(*part) != value).collect();
+                let kinds: Vec<Node> = code_children(node)
+                    .into_iter()
+                    .filter(|part| Some(*part) != value)
+                    .collect();
                 out.push('(');
                 self.joined(&kinds, " & ", out);
                 out.push(')');
@@ -516,10 +615,16 @@ impl Printer<'_> {
                 }
             }
             "unary_expression" if negative(node) => {
-                let operand = node.child_by_field_name("operand").map_or("", |operand| self.text(operand));
+                let operand = node
+                    .child_by_field_name("operand")
+                    .map_or("", |operand| self.text(operand));
                 let value = literal(operand, true);
                 let whole = value.whole.wrapping_neg();
-                out.push_str(&if value.long { format!("{whole}L") } else { (whole as i32).to_string() });
+                out.push_str(&if value.long {
+                    format!("{whole}L")
+                } else {
+                    (whole as i32).to_string()
+                });
             }
             "unary_expression" | "update_expression" => {
                 for part in parts(node) {
@@ -532,7 +637,11 @@ impl Printer<'_> {
             "binary_expression" => self.binary(node, out),
             "ternary_expression" => {
                 let field = |name| node.child_by_field_name(name);
-                let (Some(condition), Some(yes), Some(no)) = (field("condition"), field("consequence"), field("alternative")) else { return self.fallback(node, out) };
+                let (Some(condition), Some(yes), Some(no)) =
+                    (field("condition"), field("consequence"), field("alternative"))
+                else {
+                    return self.fallback(node, out);
+                };
                 self.expression(condition, out);
                 out.push_str(" ? ");
                 self.expression(yes, out);
@@ -540,7 +649,13 @@ impl Printer<'_> {
                 self.expression(no, out);
             }
             "assignment_expression" => {
-                let (Some(left), Some(op), Some(right)) = (node.child_by_field_name("left"), operator(node), node.child_by_field_name("right")) else { return self.fallback(node, out) };
+                let (Some(left), Some(op), Some(right)) = (
+                    node.child_by_field_name("left"),
+                    operator(node),
+                    node.child_by_field_name("right"),
+                ) else {
+                    return self.fallback(node, out);
+                };
                 self.expression(left, out);
                 out.push(' ');
                 out.push_str(op.kind());
@@ -586,7 +701,14 @@ impl Printer<'_> {
                 }
             }
             "class_literal" => {
-                self.joined(&code_children(node).into_iter().filter(|part| !matches!(part.kind(), "marker_annotation" | "annotation")).collect::<Vec<_>>(), "", out);
+                self.joined(
+                    &code_children(node)
+                        .into_iter()
+                        .filter(|part| !matches!(part.kind(), "marker_annotation" | "annotation"))
+                        .collect::<Vec<_>>(),
+                    "",
+                    out,
+                );
                 out.push_str(".class");
             }
             "array_type" => {
@@ -600,7 +722,10 @@ impl Printer<'_> {
             "wildcard" => {
                 out.push('?');
                 let lower = parts(node).iter().any(|part| part.kind() == "super");
-                if let Some(bound) = code_children(node).into_iter().rfind(|part| !matches!(part.kind(), "marker_annotation" | "annotation" | "super")) {
+                if let Some(bound) = code_children(node)
+                    .into_iter()
+                    .rfind(|part| !matches!(part.kind(), "marker_annotation" | "annotation" | "super"))
+                {
                     out.push_str(if lower { " super " } else { " extends " });
                     self.expression(bound, out);
                 }

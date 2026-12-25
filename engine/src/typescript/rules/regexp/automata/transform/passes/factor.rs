@@ -42,14 +42,19 @@ fn common_ends(alternatives: &mut Vec<Concat>, source: Span) -> bool {
     let elements = &alternatives[shortest].elements;
     let mut prefix = 0;
     while prefix < elements.len()
-        && alternatives.iter().all(|concat| equal(&elements[prefix], &concat.elements[prefix]))
+        && alternatives
+            .iter()
+            .all(|concat| equal(&elements[prefix], &concat.elements[prefix]))
     {
         prefix += 1;
     }
     let mut suffix = 0;
     while suffix < elements.len() - prefix
         && alternatives.iter().all(|concat| {
-            equal(&elements[elements.len() - 1 - suffix], &concat.elements[concat.elements.len() - 1 - suffix])
+            equal(
+                &elements[elements.len() - 1 - suffix],
+                &concat.elements[concat.elements.len() - 1 - suffix],
+            )
         })
     {
         suffix += 1;
@@ -66,9 +71,15 @@ fn common_ends(alternatives: &mut Vec<Concat>, source: Span) -> bool {
         concat.elements.drain(len - suffix..);
     }
     let mut joined = before;
-    joined.push(Element::Alternation { alternatives: rest, source });
+    joined.push(Element::Alternation {
+        alternatives: rest,
+        source,
+    });
     joined.extend(after);
-    alternatives.push(Concat { elements: joined, source });
+    alternatives.push(Concat {
+        elements: joined,
+        source,
+    });
     true
 }
 
@@ -87,12 +98,20 @@ fn concat_prefix(concat: &Concat, backward: bool) -> Option<Prefix> {
         return None;
     }
     match &concat.elements[first_at(concat, backward)] {
-        Element::Class { chars, .. } => Some(Prefix { char: chars.clone(), constant: 1.0, star: false }),
-        Element::Quantifier { alternatives, min, max, .. } => match alternatives.as_slice() {
+        Element::Class { chars, .. } => Some(Prefix {
+            char: chars.clone(),
+            constant: 1.0,
+            star: false,
+        }),
+        Element::Quantifier {
+            alternatives, min, max, ..
+        } => match alternatives.as_slice() {
             [single] => match single.elements.as_slice() {
-                [Element::Class { chars, .. }] => {
-                    Some(Prefix { char: chars.clone(), constant: *min, star: *max == f64::INFINITY })
-                }
+                [Element::Class { chars, .. }] => Some(Prefix {
+                    char: chars.clone(),
+                    constant: *min,
+                    star: *max == f64::INFINITY,
+                }),
                 _ => None,
             },
             _ => None,
@@ -108,11 +127,17 @@ fn joined(one: Option<Prefix>, other: Option<Prefix>) -> Option<Prefix> {
     }
     let constant = one.constant.min(other.constant);
     let star = one.star && other.star;
-    (star || constant > 0.0).then_some(Prefix { char: one.char, constant, star })
+    (star || constant > 0.0).then_some(Prefix {
+        char: one.char,
+        constant,
+        star,
+    })
 }
 
 fn quantified_character(alternatives: &mut Vec<Concat>, backward: bool) -> Result<bool, Fail> {
-    let Some((first, rest)) = alternatives.split_first() else { return Ok(false) };
+    let Some((first, rest)) = alternatives.split_first() else {
+        return Ok(false);
+    };
     let mut prefix = concat_prefix(first, backward);
     for concat in rest {
         if prefix.is_none() {
@@ -120,21 +145,41 @@ fn quantified_character(alternatives: &mut Vec<Concat>, backward: bool) -> Resul
         }
         prefix = joined(prefix, concat_prefix(concat, backward));
     }
-    let Some(prefix) = prefix.filter(|prefix| prefix.constant > 0.0 || prefix.star) else { return Ok(false) };
+    let Some(prefix) = prefix.filter(|prefix| prefix.constant > 0.0 || prefix.star) else {
+        return Ok(false);
+    };
     for concat in alternatives.iter_mut() {
         subtract(concat, &prefix, backward)?;
     }
-    let class = Element::Class { chars: prefix.char.clone(), source: (0, 0) };
+    let class = Element::Class {
+        chars: prefix.char.clone(),
+        source: (0, 0),
+    };
     let char = if prefix.star || prefix.constant != 1.0 {
         let max = if prefix.star { f64::INFINITY } else { prefix.constant };
-        let inner = vec![Concat { elements: vec![class], source: (0, 0) }];
-        Element::Quantifier { alternatives: inner, min: prefix.constant, max, lazy: false, source: (0, 0) }
+        let inner = vec![Concat {
+            elements: vec![class],
+            source: (0, 0),
+        }];
+        Element::Quantifier {
+            alternatives: inner,
+            min: prefix.constant,
+            max,
+            lazy: false,
+            source: (0, 0),
+        }
     } else {
         class
     };
-    let rest = Element::Alternation { alternatives: std::mem::take(alternatives), source: (0, 0) };
+    let rest = Element::Alternation {
+        alternatives: std::mem::take(alternatives),
+        source: (0, 0),
+    };
     let elements = if backward { vec![rest, char] } else { vec![char, rest] };
-    alternatives.push(Concat { elements, source: (0, 0) });
+    alternatives.push(Concat {
+        elements,
+        source: (0, 0),
+    });
     Ok(true)
 }
 
@@ -147,7 +192,9 @@ fn subtract(concat: &mut Concat, prefix: &Prefix, backward: bool) -> Result<(), 
             }
             concat.elements.remove(at);
         }
-        Element::Quantifier { alternatives, min, max, .. } => {
+        Element::Quantifier {
+            alternatives, min, max, ..
+        } => {
             if prefix.constant > *min || (prefix.star && *max != f64::INFINITY) {
                 return Err(Fail::Thrown);
             }
@@ -198,8 +245,15 @@ fn assertion(alternatives: &mut Vec<Concat>, backward: bool, ctx: &mut Ctx) {
             }
             let leading = taken.swap_remove(0);
             let old: Vec<Concat> = alternatives.splice(index..=index + same, std::iter::empty()).collect();
-            let prefix = Element::Alternation { alternatives: old, source };
-            let elements = if backward { vec![prefix, leading] } else { vec![leading, prefix] };
+            let prefix = Element::Alternation {
+                alternatives: old,
+                source,
+            };
+            let elements = if backward {
+                vec![prefix, leading]
+            } else {
+                vec![leading, prefix]
+            };
             alternatives.insert(index, Concat { elements, source });
         }
         index += 1;
@@ -216,7 +270,11 @@ fn group(alternatives: &mut Vec<Concat>, backward: bool, ctx: &mut Ctx) {
             continue;
         }
         let at = position(concat.elements.len(), first);
-        let Element::Alternation { alternatives: candidate, .. } = &concat.elements[at] else {
+        let Element::Alternation {
+            alternatives: candidate,
+            ..
+        } = &concat.elements[at]
+        else {
             index += 1;
             continue;
         };
@@ -226,7 +284,9 @@ fn group(alternatives: &mut Vec<Concat>, backward: bool, ctx: &mut Ctx) {
         }
         let mut matched: Vec<usize> = Vec::new();
         for inner in candidate {
-            let Some(found) = alternatives.iter().position(|other| equal_concat(inner, other)) else { break };
+            let Some(found) = alternatives.iter().position(|other| equal_concat(inner, other)) else {
+                break;
+            };
             if !matched.contains(&found) {
                 matched.push(found);
             }
@@ -255,7 +315,13 @@ fn group(alternatives: &mut Vec<Concat>, backward: bool, ctx: &mut Ctx) {
         let candidate = alt.elements.remove(at);
         let rest = std::mem::replace(&mut alt.elements, vec![candidate]);
         let inner = vec![Concat { elements: rest, source }];
-        let quantifier = Element::Quantifier { alternatives: inner, min: 0.0, max: 1.0, lazy: false, source };
+        let quantifier = Element::Quantifier {
+            alternatives: inner,
+            min: 0.0,
+            max: 1.0,
+            lazy: false,
+            source,
+        };
         if backward {
             alt.elements.insert(0, quantifier);
         } else {

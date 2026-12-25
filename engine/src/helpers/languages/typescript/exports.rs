@@ -39,12 +39,24 @@ pub fn names(file: &ParsedFile, facts: &FileFacts, erased: &HashSet<String>) -> 
             _ => Vec::new(),
         };
         for name in names {
-            let exported = if top.is_default { "default".to_string() } else { name.clone() };
+            let exported = if top.is_default {
+                "default".to_string()
+            } else {
+                name.clone()
+            };
             found.entry(name).or_default().push(exported);
         }
     }
-    for local in facts.exports.locals.iter().filter(|local| !erased.contains(&local.exported)) {
-        found.entry(local.local.clone()).or_default().push(local.exported.clone());
+    for local in facts
+        .exports
+        .locals
+        .iter()
+        .filter(|local| !erased.contains(&local.exported))
+    {
+        found
+            .entry(local.local.clone())
+            .or_default()
+            .push(local.exported.clone());
     }
     found
 }

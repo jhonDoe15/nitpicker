@@ -8,14 +8,23 @@ macro_rules! cases {
     ($name:ident, $file:literal) => {
         #[test]
         fn $name() {
-            assert_cases(stringify!($name), include_str!(concat!("failed_read/", $file, ".txt")));
+            assert_cases(
+                stringify!($name),
+                include_str!(concat!("failed_read/", $file, ".txt")),
+            );
         }
     };
 }
 
-cases!(work_that_an_empty_list_skips_and_that_later_code_relies_on, "reported/skipped_work");
+cases!(
+    work_that_an_empty_list_skips_and_that_later_code_relies_on,
+    "reported/skipped_work"
+);
 cases!(something_made_again_because_the_lookup_failed, "reported/made_again");
-cases!(a_stored_value_overwritten_with_what_was_built_on_the_default, "reported/written_back");
+cases!(
+    a_stored_value_overwritten_with_what_was_built_on_the_default,
+    "reported/written_back"
+);
 cases!(every_way_to_write_the_default_counts, "reported/forms");
 cases!(the_default_of_a_helper_is_followed_to_its_callers, "reported/helpers");
 
@@ -26,12 +35,18 @@ cases!(a_change_that_does_no_harm_is_silent, "silent/harmless_change");
 cases!(code_that_does_not_show_enough_is_silent, "silent/unclear");
 cases!(what_belongs_to_another_rule_or_to_no_rule_is_silent, "silent/elsewhere");
 
-cases!(right_and_wrong_routes_of_one_server_are_told_apart, "mixed/account_server");
+cases!(
+    right_and_wrong_routes_of_one_server_are_told_apart,
+    "mixed/account_server"
+);
 cases!(only_what_is_really_made_twice_is_reported, "real_code/made_again");
 cases!(stored_settings_and_lists_that_are_lost_are_reported, "real_code/lost");
 cases!(every_good_way_to_handle_the_failure_is_silent, "real_code/ways_out");
 cases!(a_store_that_refuses_a_second_one_under_its_name_is_silent, "kinds/keys");
-cases!(one_more_of_something_that_may_be_there_twice_is_silent, "kinds/one_more");
+cases!(
+    one_more_of_something_that_may_be_there_twice_is_silent,
+    "kinds/one_more"
+);
 cases!(calls_that_never_return_stop_the_work, "kinds/stops");
 cases!(an_answer_that_tells_of_the_failure_is_silent, "kinds/told");
 cases!(work_that_is_made_up_for_or_only_closes_down_is_silent, "kinds/work");
@@ -40,8 +55,14 @@ cases!(skipped_work_that_nothing_relies_on_is_silent, "near/skipped_work");
 cases!(a_second_one_that_does_no_harm_is_silent, "near/made_again");
 cases!(mistakes_that_look_like_the_silent_kinds_are_reported, "near/reported");
 cases!(closing_what_the_program_holds_is_silent, "near/closed_down");
-cases!(closing_a_stored_thing_held_by_a_client_is_reported, "near/closed_things");
-cases!(right_and_wrong_callers_of_one_repository_are_told_apart, "mixed/workspace_module");
+cases!(
+    closing_a_stored_thing_held_by_a_client_is_reported,
+    "near/closed_things"
+);
+cases!(
+    right_and_wrong_callers_of_one_repository_are_told_apart,
+    "mixed/workspace_module"
+);
 
 const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \
                       tells \"none\" from \"could not load\".";
@@ -108,7 +129,10 @@ export async function signOut(userId: string) {
         "When `db.session.findMany` fails, this default reads as \"nothing found\": `revokeSession` on line 4 of \
          `src/reset.ts` is skipped, and line 5 goes on as if it had run. {ADVICE}"
     );
-    assert_eq!(messages("caller", &[("src/reset.ts", reset), ("src/sessions.ts", sessions)]), [expected]);
+    assert_eq!(
+        messages("caller", &[("src/reset.ts", reset), ("src/sessions.ts", sessions)]),
+        [expected]
+    );
 }
 
 #[test]
@@ -232,6 +256,12 @@ fn only_a_call_that_sends_something_to_an_error_service_is_a_report() {
         "rollbar.configure({ enabled: true });",
         "console.error(error);",
     ];
-    assert_eq!(reports.iter().filter(|line| !is_report(line)).collect::<Vec<_>>(), Vec::<&&str>::new());
-    assert_eq!(logs.iter().filter(|line| is_report(line)).collect::<Vec<_>>(), Vec::<&&str>::new());
+    assert_eq!(
+        reports.iter().filter(|line| !is_report(line)).collect::<Vec<_>>(),
+        Vec::<&&str>::new()
+    );
+    assert_eq!(
+        logs.iter().filter(|line| is_report(line)).collect::<Vec<_>>(),
+        Vec::<&&str>::new()
+    );
 }

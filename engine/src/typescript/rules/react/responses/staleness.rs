@@ -26,13 +26,21 @@ pub fn test_of(node: Node) -> Option<Node> {
 /// An `if` that ends the function.
 pub fn leaves(node: Node) -> bool {
     let kept = node.node("consequent").filter(|_| node.is("IfStatement"));
-    kept.is_some_and(|kept| own_nodes(kept).iter().any(|each| each.is("ReturnStatement") || each.is("ThrowStatement")))
+    kept.is_some_and(|kept| {
+        own_nodes(kept)
+            .iter()
+            .any(|each| each.is("ReturnStatement") || each.is("ThrowStatement"))
+    })
 }
 
 /// Whether the condition asks if a request is running, by the names and texts in it.
 pub fn is_pending(test: Node) -> bool {
     test.descendants().into_iter().any(|node| {
-        let name = if node.is("Identifier") { node.name().map(|name| name.into_owned()) } else { string_of(node) };
+        let name = if node.is("Identifier") {
+            node.name().map(|name| name.into_owned())
+        } else {
+            string_of(node)
+        };
         name.is_some_and(|name| PENDING.is_match(&name))
     })
 }
@@ -51,8 +59,12 @@ pub fn is_held_back(scopes: &Scopes, run: &Run, at: Node) -> bool {
             return true;
         }
         let leaves = leaves(node);
-        let Some(test) = test_of(node).filter(|_| node.contains(at) || (is_before && leaves)) else { return false };
-        let asked = variables_in(scopes, test).into_iter().filter(|variable| !run.text.contains(variable));
+        let Some(test) = test_of(node).filter(|_| node.contains(at) || (is_before && leaves)) else {
+            return false;
+        };
+        let asked = variables_in(scopes, test)
+            .into_iter()
+            .filter(|variable| !run.text.contains(variable));
         let mut others = asked.filter(|each| is_reassigned(scopes, *each) || (leaves && is_inside(scopes, *each)));
         is_pending(test) || others.next().is_some()
     })
@@ -74,7 +86,9 @@ fn reads_kept(scopes: &Scopes, node: Node, answer: &Values) -> bool {
     if root == node {
         return false;
     }
-    let Some(name) = root.name().filter(|_| root.is("Identifier")) else { return root.is("ThisExpression") };
+    let Some(name) = root.name().filter(|_| root.is("Identifier")) else {
+        return root.is("ThisExpression");
+    };
     match variable_of(scopes, root).filter(|variable| !scopes.defs(*variable).is_empty()) {
         Some(variable) => !answer.contains(&variable),
         None => !PURE.contains(&&*name),
@@ -85,8 +99,10 @@ fn reads_kept(scopes: &Scopes, node: Node, answer: &Values) -> bool {
 /// cannot: only a variable assigned again or filled after the request, or a member or call of something else than
 /// the answer.
 pub fn may_have_changed(scopes: &Scopes, test: Node, answer: &Values, read: Node) -> bool {
-    let is_later =
-        variables_in(scopes, test).into_iter().filter(|variable| !answer.contains(variable)).any(|variable| {
+    let is_later = variables_in(scopes, test)
+        .into_iter()
+        .filter(|variable| !answer.contains(variable))
+        .any(|variable| {
             let is_late = |name: Node| name.start() > read.start() && !test.contains(name);
             is_reassigned(scopes, variable) || scopes.defs(variable).iter().any(|each| is_late(each.name))
         });

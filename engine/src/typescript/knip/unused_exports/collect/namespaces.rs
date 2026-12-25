@@ -22,7 +22,10 @@ pub(super) fn is_module(program: &Program, text: &str) -> Option<bool> {
         other => other.is_module_declaration(),
     };
     let is_open = |statement: &Statement| {
-        matches!(statement, Statement::TSExportAssignment(_) | Statement::TSNamespaceExportDeclaration(_))
+        matches!(
+            statement,
+            Statement::TSExportAssignment(_) | Statement::TSNamespaceExportDeclaration(_)
+        )
     };
     if program.body.iter().any(is_syntax) {
         return Some(true);
@@ -39,17 +42,25 @@ impl Collector<'_> {
     /// `declare module './x' { ... }` in a module imports the types it names but does not declare from `./x`.
     pub(super) fn augmentation(&mut self, declaration: &TSExternalModuleDeclaration) {
         self.spaces.push(declaration.span);
-        let names = declaration.body.as_ref().map_or_else(Vec::new, |body| augmentation_refs(body));
+        let names = declaration
+            .body
+            .as_ref()
+            .map_or_else(Vec::new, |body| augmentation_refs(body));
         if names.is_empty() {
             return;
         }
-        let Some(specifier) = declaration.id.value.as_str() else { return self.unsure("a module name") };
+        let Some(specifier) = declaration.id.value.as_str() else {
+            return self.unsure("a module name");
+        };
         match self.is_module {
             Some(true) => {}
             Some(false) => return,
             None => return self.unsure("a module declaration"),
         }
-        if !matches!(self.modules.resolve(specifier, self.file), Found::File(_) | Found::Unsure) {
+        if !matches!(
+            self.modules.resolve(specifier, self.file),
+            Found::File(_) | Found::Unsure
+        ) {
             return;
         }
         for name in names {
@@ -68,7 +79,12 @@ impl Collector<'_> {
                 let site = Site::new(import.id.span.start, false, Phase::Walk);
                 self.add_import(specifier, Some(DEFAULT), Some(name), None, How::Plain, site);
                 if let Some(target) = self.target(specifier) {
-                    let local = Local { imported: DEFAULT.to_string(), target, namespace: false, dynamic: false };
+                    let local = Local {
+                        imported: DEFAULT.to_string(),
+                        target,
+                        namespace: false,
+                        dynamic: false,
+                    };
                     self.locals.insert(name.to_string(), local);
                 }
             }
@@ -85,10 +101,14 @@ impl Collector<'_> {
 
     /// `extractNamespaceMembers`: the exports of a namespace, those of a nested one with its name in front.
     pub(super) fn namespace_members(&self, declaration: &TSNamespaceDeclaration, prefix: &str) -> Vec<Member> {
-        let TSNamespaceDeclarationBody::TSModuleBlock(body) = &declaration.body else { return Vec::new() };
+        let TSNamespaceDeclarationBody::TSModuleBlock(body) = &declaration.body else {
+            return Vec::new();
+        };
         let mut members: Vec<Member> = Vec::new();
         for statement in &body.body {
-            let Statement::ExportDeclaration(export) = statement else { continue };
+            let Statement::ExportDeclaration(export) = statement else {
+                continue;
+            };
             for (name, at) in declared_names(&export.declaration) {
                 let name = format!("{prefix}{name}");
                 let tags = self.tags.at(export.span.start);
@@ -96,7 +116,11 @@ impl Collector<'_> {
                     Some(existing) => existing.tags.extend(tags),
                     None => {
                         let spot = self.lines.spot(self.text, &name, at);
-                        members.push(Member { spot, tags, refs_in_file: false });
+                        members.push(Member {
+                            spot,
+                            tags,
+                            refs_in_file: false,
+                        });
                     }
                 }
             }
@@ -118,10 +142,13 @@ pub(super) fn is_plain(declaration: &TSNamespaceDeclaration) -> bool {
 /// The plain names a declaration declares, without those of a namespace.
 fn declared_names(declaration: &Declaration) -> Vec<(String, u32)> {
     if let Declaration::VariableDeclaration(variables) = declaration {
-        let ids = variables.declarations.iter().filter_map(|declarator| match &declarator.id {
-            BindingPattern::BindingIdentifier(id) => Some((id.name.to_string(), id.span.start)),
-            _ => None,
-        });
+        let ids = variables
+            .declarations
+            .iter()
+            .filter_map(|declarator| match &declarator.id {
+                BindingPattern::BindingIdentifier(id) => Some((id.name.to_string(), id.span.start)),
+                _ => None,
+            });
         return ids.collect();
     }
     let id = match declaration {
@@ -152,7 +179,10 @@ fn augmentation_refs(body: &TSModuleBlock) -> Vec<String> {
             declared.insert(namespace.id.name.to_string());
         }
     }
-    let mut refs = TypeNames { declared, found: Vec::new() };
+    let mut refs = TypeNames {
+        declared,
+        found: Vec::new(),
+    };
     body.body.iter().for_each(|statement| refs.visit_statement(statement));
     refs.found
 }

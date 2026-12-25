@@ -51,17 +51,25 @@ fn thrown_on(rest: &str) -> Option<&str> {
     let (test, then) = rest.split_once("){").map_or((rest, ""), |(test, then)| (test, then));
     match rest.split_once(")throw") {
         Some((short, _)) if short.len() < test.len() => Some(short),
-        _ => then.split('}').next().filter(|then| then.contains("throw")).map(|_| test),
+        _ => then
+            .split('}')
+            .next()
+            .filter(|then| then.contains("throw"))
+            .map(|_| test),
     }
 }
 
 /// The function throws when its first parameter is empty: `if (!list.length) throw ..`.
 pub fn refuses(text: &str, is_list: bool) -> bool {
     let text: String = text.split_whitespace().collect();
-    let Some((_, after)) = text.split_once('(') else { return false };
+    let Some((_, after)) = text.split_once('(') else {
+        return false;
+    };
     let name = after.split([',', ':', ')', '=', '?']).next().unwrap_or_default();
     let forms = asks_for_nothing(name, is_list);
-    let mut tests = text.match_indices("if(").filter_map(|(at, found)| thrown_on(&text[at + found.len()..]));
+    let mut tests = text
+        .match_indices("if(")
+        .filter_map(|(at, found)| thrown_on(&text[at + found.len()..]));
     !name.is_empty() && tests.any(|test| test.split("||").any(|part| forms.iter().any(|form| form == part)))
 }
 
@@ -77,7 +85,9 @@ fn is_never(annotation: Option<&TSTypeAnnotation>) -> bool {
 
 /// The last statement throws, and none before it can leave.
 fn only_throws(statements: &[Statement]) -> bool {
-    let Some((last, before)) = statements.split_last() else { return false };
+    let Some((last, before)) = statements.split_last() else {
+        return false;
+    };
     let ends = match last {
         Statement::ThrowStatement(_) => true,
         Statement::ExpressionStatement(line) => {
@@ -85,8 +95,12 @@ fn only_throws(statements: &[Statement]) -> bool {
         }
         _ => false,
     };
-    let is_plain =
-        |one: &Statement| matches!(one, Statement::ExpressionStatement(_) | Statement::VariableDeclaration(_));
+    let is_plain = |one: &Statement| {
+        matches!(
+            one,
+            Statement::ExpressionStatement(_) | Statement::VariableDeclaration(_)
+        )
+    };
     ends && before.iter().all(is_plain)
 }
 

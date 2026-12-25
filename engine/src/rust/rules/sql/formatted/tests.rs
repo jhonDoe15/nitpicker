@@ -6,7 +6,10 @@ const CRATES: &str = "sqlx = \"0.8\"\ntokio-postgres = \"0.7\"\nrusqlite = \"0.3
 fn lines(name: &str, dependencies: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
     let name = format!("sql-{name}");
-    run(&FormattedQuery, &name, dependencies, &sources).into_iter().map(|(_, line)| line).collect()
+    run(&FormattedQuery, &name, dependencies, &sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 fn silent(name: &str, source: &str) {

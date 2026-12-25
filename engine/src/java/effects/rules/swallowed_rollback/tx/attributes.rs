@@ -39,12 +39,18 @@ impl Propagation {
 
     /// Whether the method takes part in a transaction that is already open.
     pub fn joins(self) -> bool {
-        matches!(self, Propagation::Required | Propagation::Supports | Propagation::Mandatory)
+        matches!(
+            self,
+            Propagation::Required | Propagation::Supports | Propagation::Mandatory
+        )
     }
 
     /// Whether the method surely has a transaction while it runs.
     pub fn opens(self) -> bool {
-        !matches!(self, Propagation::Supports | Propagation::NotSupported | Propagation::Never)
+        !matches!(
+            self,
+            Propagation::Supports | Propagation::NotSupported | Propagation::Never
+        )
     }
 }
 
@@ -63,7 +69,9 @@ impl Attribute {
         let texts = |names: &[&str]| -> Vec<String> {
             let mut found = Vec::new();
             for name in names {
-                values.iter().for_each(|one| found.extend(annotations::strings(Some(*one), name)));
+                values
+                    .iter()
+                    .for_each(|one| found.extend(annotations::strings(Some(*one), name)));
             }
             found
         };
@@ -90,14 +98,22 @@ impl Attribute {
     /// Whether an exception of this kind that leaves the method rolls the transaction back: the closest rule wins,
     /// and without one the unchecked ones do.
     pub fn rolls_back(&self, index: &ClassIndex, kind: &str, open: bool) -> bool {
-        if open && self.keep.iter().any(|rule| rule != kind && index.is_subtype(rule, kind)) {
+        if open
+            && self
+                .keep
+                .iter()
+                .any(|rule| rule != kind && index.is_subtype(rule, kind))
+        {
             return false;
         }
         let ancestors = index.ancestors(kind);
         let lineage = std::iter::once(kind.to_string()).chain(ancestors.order.iter().map(|name| name.to_string()));
         for name in lineage {
             let matches = |rules: &[String], patterns: &[String]| {
-                rules.contains(&name) || patterns.iter().any(|part| name.replace('/', ".").contains(part.as_str()))
+                rules.contains(&name)
+                    || patterns
+                        .iter()
+                        .any(|part| name.replace('/', ".").contains(part.as_str()))
             };
             if matches(&self.keep, &self.keep_names) {
                 return false;
@@ -172,7 +188,10 @@ impl Reader<'_> {
         }
         let nothing = |found: Proxy| matches!(found, Proxy::Nothing);
         let found = !nothing(self.written(class.annotations()))
-            || class.methods.iter().any(|method| !nothing(self.written(method.annotations())));
+            || class
+                .methods
+                .iter()
+                .any(|method| !nothing(self.written(method.annotations())));
         self.library.written.borrow_mut().insert(class.name.to_string(), found);
         found
     }
@@ -185,7 +204,9 @@ impl Reader<'_> {
         let ancestors = self.index.ancestors(class);
         let mut lineage = std::iter::once(class).chain(ancestors.order.iter().map(|kind| &**kind));
         let found = lineage.any(|kind| {
-            self.index.library(kind).is_some_and(|header| header.class().is_some_and(|one| self.any_written(one)))
+            self.index
+                .library(kind)
+                .is_some_and(|header| header.class().is_some_and(|one| self.any_written(one)))
         });
         self.library.involved.borrow_mut().insert(class.to_string(), found);
         found
@@ -199,7 +220,9 @@ impl Reader<'_> {
             if !matches!(found, Proxy::Nothing) {
                 break;
             }
-            let Some(header) = next.take().and_then(|name| self.index.library(&name)) else { break };
+            let Some(header) = next.take().and_then(|name| self.index.library(&name)) else {
+                break;
+            };
             let Some(parent) = header.class() else { break };
             found = self.written(parent.annotations());
             next = parent.super_name.clone();
@@ -217,7 +240,13 @@ impl Reader<'_> {
                 Answer::Unknown => Proxy::Unclear,
             };
         }
-        found.or_else(|| if inherited { self.written(class.annotations()) } else { self.on_class(class) })
+        found.or_else(|| {
+            if inherited {
+                self.written(class.annotations())
+            } else {
+                self.on_class(class)
+            }
+        })
     }
 }
 
@@ -228,7 +257,9 @@ pub fn proxy(program: &Program, library: &Library, target: &str, name: &str, des
     if !reader.involved(target) {
         return Proxy::Nothing;
     }
-    let Some((mut owner, mut at)) = program.declaration(target, name, desc) else { return Proxy::Nothing };
+    let Some((mut owner, mut at)) = program.declaration(target, name, desc) else {
+        return Proxy::Nothing;
+    };
     // javac repeats a public method of a base class that is not public; the annotations are the base's.
     if owner.method(at).access & ACC_BRIDGE != 0
         && let Some(parent) = owner.class.super_name.clone()
@@ -247,7 +278,11 @@ pub fn proxy(program: &Program, library: &Library, target: &str, name: &str, des
         }
         let Some(header) = index.library(kind) else { continue };
         let Some(class) = header.class() else { continue };
-        if let Some(same) = class.methods.iter().find(|one| &*one.name == name && &*one.desc == desc) {
+        if let Some(same) = class
+            .methods
+            .iter()
+            .find(|one| &*one.name == name && &*one.desc == desc)
+        {
             found = reader.on_method(class, same, true);
         }
     }

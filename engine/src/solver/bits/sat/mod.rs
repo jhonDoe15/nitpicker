@@ -116,7 +116,10 @@ impl Sat {
 
     /// Adds a clause: one of its literals has to hold. Only before a search.
     pub fn require(&mut self, literals: &[Lit]) {
-        let open = literals.iter().copied().filter(|literal| self.value(*literal) != Some(false));
+        let open = literals
+            .iter()
+            .copied()
+            .filter(|literal| self.value(*literal) != Some(false));
         let mut kept: Vec<Lit> = open.collect();
         kept.sort_unstable();
         kept.dedup();
@@ -127,7 +130,10 @@ impl Sat {
             [] => self.contradicted = true,
             [single] => self.assign(*single, None),
             _ => {
-                self.attach(Clause { literals: kept, learned: false });
+                self.attach(Clause {
+                    literals: kept,
+                    learned: false,
+                });
             }
         }
     }
@@ -141,8 +147,14 @@ impl Sat {
 
     fn watch(&mut self, index: usize, clause: &Clause) {
         let (first, second) = (clause.literals[0], clause.literals[1]);
-        self.watches[first.slot()].push(Watch { clause: index, other: second });
-        self.watches[second.slot()].push(Watch { clause: index, other: first });
+        self.watches[first.slot()].push(Watch {
+            clause: index,
+            other: second,
+        });
+        self.watches[second.slot()].push(Watch {
+            clause: index,
+            other: first,
+        });
     }
 
     fn assign(&mut self, literal: Lit, reason: Option<usize>) {
@@ -207,7 +219,9 @@ impl Sat {
     }
 
     fn back_to(&mut self, level: usize) {
-        let Some(start) = self.starts.get(level).copied() else { return };
+        let Some(start) = self.starts.get(level).copied() else {
+            return;
+        };
         for literal in self.trail.split_off(start) {
             let variable = literal.variable();
             self.saved[variable] = literal.0 & 1 == 0;
@@ -222,7 +236,10 @@ impl Sat {
         let newest = lesson[0];
         let reason = (lesson.len() > 1).then(|| {
             self.learned += 1;
-            self.attach(Clause { literals: lesson, learned: true })
+            self.attach(Clause {
+                literals: lesson,
+                learned: true,
+            })
         });
         self.assign(newest, reason);
     }
@@ -234,11 +251,15 @@ impl Sat {
         let mut lengths: Vec<usize> = learned.map(|clause| clause.literals.len()).collect();
         lengths.sort_unstable();
         let longest = lengths[lengths.len() / 2].max(2);
-        self.clauses.retain(|clause| !clause.learned || clause.literals.len() <= longest);
+        self.clauses
+            .retain(|clause| !clause.learned || clause.literals.len() <= longest);
         self.learned = self.clauses.iter().filter(|clause| clause.learned).count();
         self.watches.iter_mut().for_each(Vec::clear);
         let clauses = std::mem::take(&mut self.clauses);
-        clauses.iter().enumerate().for_each(|(index, clause)| self.watch(index, clause));
+        clauses
+            .iter()
+            .enumerate()
+            .for_each(|(index, clause)| self.watch(index, clause));
         self.clauses = clauses;
         self.followed = 0;
     }

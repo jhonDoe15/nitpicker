@@ -13,16 +13,26 @@ fn a_nested_class_needs_both_decorators() {
         ("untyped-one", "@ValidateNested() line: Line;", "type"),
     ];
     for (case, text, expected) in cases {
-        assert_eq!(field(case, MAIN.1, text), [format!("src/order.ts:7 {expected}")], "{case}");
+        assert_eq!(
+            field(case, MAIN.1, text),
+            [format!("src/order.ts:7 {expected}")],
+            "{case}"
+        );
     }
 }
 
 #[test]
 fn a_field_checked_another_way_is_left_alone() {
     let cases = [
-        ("both", "@ValidateNested({ each: true }) @Type(() => Line) lines: Line[];"),
+        (
+            "both",
+            "@ValidateNested({ each: true }) @Type(() => Line) lines: Line[];",
+        ),
         ("own", "@Checked() lines: Line[];"),
-        ("transformed", "@IsArray() @Transform(({ value }) => value) lines: Line[];"),
+        (
+            "transformed",
+            "@IsArray() @Transform(({ value }) => value) lines: Line[];",
+        ),
         ("text", "@IsString() line: Line;"),
         ("record", "lines: Record<string, Line>;"),
         ("static", "static line: Line;"),
@@ -44,15 +54,30 @@ fn the_settings_of_the_pipe_count() {
     assert_eq!(field("implicit-list", &implicit, untyped_list), ["src/order.ts:7 type"]);
     assert_eq!(field("strict", &strict, untyped_list), none);
     assert_eq!(field("strips", &strips, "line: Line;"), none);
-    assert_eq!(field("strips-ruled", &strips, "@IsArray() lines: Line[];"), ["src/order.ts:7 nested and type"]);
+    assert_eq!(
+        field("strips-ruled", &strips, "@IsArray() lines: Line[];"),
+        ["src/order.ts:7 nested and type"]
+    );
 }
 
 #[test]
 fn a_list_parameter_loses_its_class() {
-    assert_eq!(parameter("bound-list", "@Body() lines: Line[]"), ["src/orders.controller.ts:7 list"]);
-    assert_eq!(parameter("bound-part", "@Body('lines') lines: Line[]"), ["src/orders.controller.ts:7 list"]);
+    assert_eq!(
+        parameter("bound-list", "@Body() lines: Line[]"),
+        ["src/orders.controller.ts:7 list"]
+    );
+    assert_eq!(
+        parameter("bound-part", "@Body('lines') lines: Line[]"),
+        ["src/orders.controller.ts:7 list"]
+    );
     let none = Vec::<String>::new();
-    assert_eq!(parameter("bound-piped", "@Body(new ParseArrayPipe({ items: Line })) lines: Line[]"), none);
+    assert_eq!(
+        parameter(
+            "bound-piped",
+            "@Body(new ParseArrayPipe({ items: Line })) lines: Line[]"
+        ),
+        none
+    );
     assert_eq!(parameter("bound-texts", "@Body() lines: string[]"), none);
     assert_eq!(parameter("bound-one", "@Body() line: Line"), none);
 }
@@ -63,8 +88,17 @@ fn a_handler_with_its_own_pipe_is_left_alone() {
     let piped = controller("@Body() order: Order").replace("@Post()", "@UsePipes(OrderPipe) @Post()");
     let given = controller("@Body(OrderPipe) order: Order");
     for (case, text) in [("method", &piped), ("parameter", &given)] {
-        let files = [MAIN, LINE, ("src/orders.controller.ts", text.as_str()), ("src/order.ts", order.as_str())];
-        assert_eq!(reported(&format!("own-pipe-{case}"), &files), Vec::<String>::new(), "{case}");
+        let files = [
+            MAIN,
+            LINE,
+            ("src/orders.controller.ts", text.as_str()),
+            ("src/order.ts", order.as_str()),
+        ];
+        assert_eq!(
+            reported(&format!("own-pipe-{case}"), &files),
+            Vec::<String>::new(),
+            "{case}"
+        );
     }
 }
 
@@ -78,14 +112,22 @@ async function bootstrap() {
     let controller = controller("@Body() line: Line").replace("UsePipes, ParseArrayPipe, ", "");
     let order = order("@IsString() name: string;");
     let with = |case: &str, extra: (&str, &str)| {
-        let files =
-            [("src/main.ts", main), LINE, ("src/orders.controller.ts", &controller), ("src/order.ts", &order), extra];
+        let files = [
+            ("src/main.ts", main),
+            LINE,
+            ("src/orders.controller.ts", &controller),
+            ("src/order.ts", &order),
+            extra,
+        ];
         reported(case, &files)
     };
     assert_eq!(with("no-pipe", ("src/a.ts", "")), ["src/main.ts:3 pipe"]);
     let others = [
         ("own", "export class Check implements PipeTransform {}"),
-        ("provided", "export const pipe = { provide: APP_PIPE, useClass: Check };"),
+        (
+            "provided",
+            "export const pipe = { provide: APP_PIPE, useClass: Check };",
+        ),
         ("by-hand", "import { validateOrReject } from 'class-validator';"),
         (
             "package",
@@ -93,7 +135,11 @@ async function bootstrap() {
         ),
     ];
     for (case, text) in others {
-        assert_eq!(with(&format!("no-pipe-{case}"), ("src/a.ts", text)), Vec::<String>::new(), "{case}");
+        assert_eq!(
+            with(&format!("no-pipe-{case}"), ("src/a.ts", text)),
+            Vec::<String>::new(),
+            "{case}"
+        );
     }
 }
 
@@ -127,7 +173,10 @@ export class OrderHead extends OmitType(Order, ['lines'] as const) {}
         )
     };
     assert_eq!(run("partial", controller), ["src/order.ts:7 nested and type"]);
-    assert_eq!(run("omitted", &controller.replace("order: UpdateOrder", "order: OrderHead")), Vec::<String>::new());
+    assert_eq!(
+        run("omitted", &controller.replace("order: UpdateOrder", "order: OrderHead")),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -143,7 +192,12 @@ export class Order extends Base {
 }
 ";
     let controller = controller("@Body() order: Order");
-    let files = [MAIN, LINE, ("src/orders.controller.ts", controller.as_str()), ("src/order.ts", order)];
+    let files = [
+        MAIN,
+        LINE,
+        ("src/orders.controller.ts", controller.as_str()),
+        ("src/order.ts", order),
+    ];
     assert_eq!(reported("again", &files), Vec::<String>::new());
 }
 
@@ -154,9 +208,17 @@ fn a_nested_class_that_is_not_sent_in_full_is_left_alone() {
     let lines = [
         ("stored", "@Entity() export class Line { @IsInt() amount: number; }", 0),
         ("unruled", "export class Line { amount: number; }", 0),
-        ("reference", "export class Line { @IsInt() id: number; @IsInt() amount: number; }", 0),
+        (
+            "reference",
+            "export class Line { @IsInt() id: number; @IsInt() amount: number; }",
+            0,
+        ),
         ("key-only", "export class Line { @IsInt() id: number; }", 1),
-        ("new-row", "export class Line { id?: number; @IsInt() amount: number; }", 1),
+        (
+            "new-row",
+            "export class Line { id?: number; @IsInt() amount: number; }",
+            1,
+        ),
     ];
     for (case, text, count) in lines {
         let text = format!("import {{ IsInt }} from 'class-validator';\nimport {{ Entity }} from 'typeorm';\n{text}\n");
@@ -191,7 +253,12 @@ export const check = (line: object) => validateOrReject(Object.assign(new Line()
 #[test]
 fn a_file_that_does_not_parse_is_handed_back() {
     let controller = controller("@Body() order: Order");
-    let files = [MAIN, LINE, ("src/orders.controller.ts", controller.as_str()), ("src/order.ts", "export class {{{")];
+    let files = [
+        MAIN,
+        LINE,
+        ("src/orders.controller.ts", controller.as_str()),
+        ("src/order.ts", "export class {{{"),
+    ];
     let output = answered("broken", &files);
     assert_eq!(output["handBacks"].as_array().expect("rows").len(), 1);
 }

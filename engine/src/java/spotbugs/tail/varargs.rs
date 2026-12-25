@@ -2,11 +2,11 @@ use super::super::catches::slots::Slots;
 use super::super::idioms::{Compiled, called};
 use super::super::taint::lines;
 use super::super::{Context, place};
+use crate::engine::nodes::sitter::code_children;
 use crate::java::javac::locals::{Found, Scopes, declaration};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 pub const RULE: &str = "VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG";
 
@@ -24,7 +24,9 @@ fn candidate<'a>(context: &Context, call: Node<'a>) -> Option<(Node<'a>, String,
     if local.kind() != "identifier" {
         return None;
     }
-    let Type::Array(element) = context.resolver.type_of(local)? else { return None };
+    let Type::Array(element) = context.resolver.type_of(local)? else {
+        return None;
+    };
     let Type::Primitive(kind) = *element else { return None };
     if kind == "boolean" {
         return None;
@@ -39,15 +41,24 @@ fn candidate<'a>(context: &Context, call: Node<'a>) -> Option<(Node<'a>, String,
             return None;
         }
     } else {
-        let Type::Array(component) = method.generic_parameters.last()? else { return None };
+        let Type::Array(component) = method.generic_parameters.last()? else {
+            return None;
+        };
         if !method.varargs || !matches!(component.as_ref(), Type::Variable(_)) {
             return None;
         }
-        if call.child_by_field_name("type_arguments").is_some_and(|types| !context.text(types).contains("[]")) {
+        if call
+            .child_by_field_name("type_arguments")
+            .is_some_and(|types| !context.text(types).contains("[]"))
+        {
             return None;
         }
     }
-    let priority = if found.declaring == "java.util.Arrays" && method.name == "asList" { 1 } else { 2 };
+    let priority = if found.declaring == "java.util.Arrays" && method.name == "asList" {
+        1
+    } else {
+        2
+    };
     let target = called(context, &found.declaring, &method.name, &method.parameters);
     Some((local, format!("{kind}[]"), target, priority))
 }
@@ -63,10 +74,11 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             if call.kind() != "method_invocation" {
                 continue;
             }
-            let Some((local, kind, target, priority)) = candidate(context, call) else { continue };
-            let (scopes, slots) = locals.get_or_insert_with(|| {
-                (Scopes::of(context.file, method.member), Slots::of(context, call))
-            });
+            let Some((local, kind, target, priority)) = candidate(context, call) else {
+                continue;
+            };
+            let (scopes, slots) =
+                locals.get_or_insert_with(|| (Scopes::of(context.file, method.member), Slots::of(context, call)));
             let found = declaration(context.resolver, scopes, local, context.text(local));
             let Some(Found::Local(declared)) = found else { continue };
             if slots.slot(declared) == Some(3) {

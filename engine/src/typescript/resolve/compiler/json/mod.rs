@@ -1,8 +1,8 @@
 //! JSON read as the TypeScript compiler reads a config file: comments and trailing commas are fine, a syntax error
 //! is noted and the parser goes on with what it can still read, and a value it cannot convert is `Undefined`.
 mod parser;
-mod skip;
 mod scan;
+mod skip;
 #[cfg(test)]
 mod tests;
 
@@ -32,10 +32,15 @@ impl Json {
     /// The keys in the order JavaScript gives them: array-index keys ascending first, then the rest as written.
     pub fn keys(&self) -> Vec<&str> {
         let Json::Object(entries) = self else { return Vec::new() };
-        let mut indexes: Vec<(u32, &str)> =
-            entries.iter().filter_map(|(key, _)| index_key(key).map(|index| (index, key.as_str()))).collect();
+        let mut indexes: Vec<(u32, &str)> = entries
+            .iter()
+            .filter_map(|(key, _)| index_key(key).map(|index| (index, key.as_str())))
+            .collect();
         indexes.sort_unstable();
-        let rest = entries.iter().map(|(key, _)| key.as_str()).filter(|key| index_key(key).is_none());
+        let rest = entries
+            .iter()
+            .map(|(key, _)| key.as_str())
+            .filter(|key| index_key(key).is_none());
         indexes.into_iter().map(|(_, key)| key).chain(rest).collect()
     }
 
@@ -58,7 +63,9 @@ impl Json {
 fn index_key(key: &str) -> Option<u32> {
     let canonical =
         key == "0" || (!key.starts_with('0') && !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()));
-    canonical.then(|| key.parse::<u32>().ok().filter(|index| *index < u32::MAX)).flatten()
+    canonical
+        .then(|| key.parse::<u32>().ok().filter(|index| *index < u32::MAX))
+        .flatten()
 }
 
 pub fn insert(entries: &mut Vec<(String, Json)>, key: String, value: Json) {
@@ -80,7 +87,11 @@ pub struct Read {
 pub fn read(text: &str) -> Read {
     let mut parser = parser::Parser::new(text);
     let value = parser.root();
-    Read { value, broken: parser.broken, unsure: parser.skipped }
+    Read {
+        value,
+        broken: parser.broken,
+        unsure: parser.skipped,
+    }
 }
 
 /// A `package.json` as the compiler reads it: strict JSON, else the lenient read when it has no syntax error.
@@ -89,5 +100,9 @@ pub fn package(text: &str) -> Json {
         return Json::Object(Vec::new());
     }
     let found = read(text);
-    if found.broken { Json::Object(Vec::new()) } else { found.value }
+    if found.broken {
+        Json::Object(Vec::new())
+    } else {
+        found.value
+    }
 }

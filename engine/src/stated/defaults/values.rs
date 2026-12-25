@@ -33,8 +33,10 @@ pub fn meaning(written: &str) -> String {
         _ => {}
     }
     let number = folded.replace('_', "").parse().ok();
-    let value =
-        number.or_else(|| amount(&folded, &TIME)).or_else(|| amount(&folded, &SIZE)).or_else(|| iso_duration(&folded));
+    let value = number
+        .or_else(|| amount(&folded, &TIME))
+        .or_else(|| amount(&folded, &SIZE))
+        .or_else(|| iso_duration(&folded));
     match value {
         Some(value) => value.to_string(),
         None => {

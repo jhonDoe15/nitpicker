@@ -64,7 +64,11 @@ pub struct Exprs(RefCell<Known>);
 
 impl Default for Exprs {
     fn default() -> Exprs {
-        let made = Exprs(RefCell::new(Known { exprs: Vec::new(), depths: Vec::new(), ids: FxHashMap::default() }));
+        let made = Exprs(RefCell::new(Known {
+            exprs: Vec::new(),
+            depths: Vec::new(),
+            ids: FxHashMap::default(),
+        }));
         for expr in [Expr::Unknown, Expr::Nothing, Expr::Now, Expr::Today] {
             made.add(expr);
         }
@@ -78,7 +82,12 @@ impl Exprs {
         if let Some(id) = known.ids.get(&expr) {
             return *id;
         }
-        let depth = expr.inner().iter().map(|id| known.depths[id.0 as usize] + 1).max().unwrap_or(0);
+        let depth = expr
+            .inner()
+            .iter()
+            .map(|id| known.depths[id.0 as usize] + 1)
+            .max()
+            .unwrap_or(0);
         if depth > DEEPEST {
             return UNKNOWN;
         }
@@ -106,11 +115,20 @@ impl Exprs {
     }
 
     pub fn ways(&self, id: Id) -> Vec<Id> {
-        if let Expr::Any(ways) = self.get(id) { ways.to_vec() } else { vec![id] }
+        if let Expr::Any(ways) = self.get(id) {
+            ways.to_vec()
+        } else {
+            vec![id]
+        }
     }
 
     pub fn step(&self, name: &str, of: &[Id]) -> Id {
-        self.last_day(name, of).unwrap_or_else(|| self.add(Expr::Step { name: Arc::from(name), of: of.into() }))
+        self.last_day(name, of).unwrap_or_else(|| {
+            self.add(Expr::Step {
+                name: Arc::from(name),
+                of: of.into(),
+            })
+        })
     }
 
     pub fn find(&self, id: Id, test: &dyn Fn(Id, &Expr) -> bool) -> bool {
@@ -137,7 +155,13 @@ impl Exprs {
     }
 
     pub fn days(&self, id: Id) -> Vec<Id> {
-        let day = |way| if let Expr::Midnight { day, .. } = self.get(way) { Some(day) } else { None };
+        let day = |way| {
+            if let Expr::Midnight { day, .. } = self.get(way) {
+                Some(day)
+            } else {
+                None
+            }
+        };
         self.ways(id).into_iter().filter_map(day).collect()
     }
 }

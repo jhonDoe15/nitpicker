@@ -65,7 +65,10 @@ pub fn compile(snippet: &str, typed: bool) -> Result<(View, u32), String> {
 fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: SourceType) -> Result<(View, u32), String> {
     let text = format!("{before}{snippet}{after}");
     let allocator = Allocator::default();
-    let options = ParseOptions { allow_return_outside_function: true, ..ParseOptions::default() };
+    let options = ParseOptions {
+        allow_return_outside_function: true,
+        ..ParseOptions::default()
+    };
     let parsed = Parser::new(&allocator, &text, source).with_options(options).parse();
     if let Some(error) = parsed.diagnostics.first() {
         return Err(error.message.to_string());
@@ -76,21 +79,31 @@ fn root(snippet: &str, (place, before, after): (Place, &str, &str), source: Sour
         return Err("a pattern is one expression, statement, declaration, class member or type".into());
     };
     let node = match place {
-        Place::Statement if statement.is("BlockStatement") || statement.is("LabeledStatement") => return Err("a block".into()),
+        Place::Statement if statement.is("BlockStatement") || statement.is("LabeledStatement") => {
+            return Err("a block".into());
+        }
         Place::Statement => match statement.get("expression") {
             Value::Node(index) if statement.is("ExpressionStatement") => view.at(index),
             _ => *statement,
         },
         Place::Expression => statement.node("expression").ok_or("no expression")?,
         Place::Member => {
-            let members = statement.node("body").map(|body| body.nodes("body")).unwrap_or_default();
-            let [member] = members.as_slice() else { return Err("not one class member".into()) };
+            let members = statement
+                .node("body")
+                .map(|body| body.nodes("body"))
+                .unwrap_or_default();
+            let [member] = members.as_slice() else {
+                return Err("not one class member".into());
+            };
             *member
         }
         Place::Type => statement.node("typeAnnotation").ok_or("no type")?,
     };
     let lead = snippet.len() - snippet.trim_start().len();
-    let (start, end) = (before.len() + lead, before.len() + snippet.trim_end().trim_end_matches(';').trim_end().len());
+    let (start, end) = (
+        before.len() + lead,
+        before.len() + snippet.trim_end().trim_end_matches(';').trim_end().len(),
+    );
     let whole = matches!(place, Place::Statement) || (node.start() as usize == start && node.end() as usize == end);
     if !whole {
         return Err("the snippet does not stand for one node".into());

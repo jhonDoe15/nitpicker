@@ -38,7 +38,9 @@ fn found(files: &[&str], entries: Option<Vec<PathBuf>>, folder: &Path) -> Vec<St
         .arg(&out)
         .args(files.iter().map(|file| fixtures.join(file)));
     if let Some(entries) = entries {
-        command.arg("--main-classpath").arg(std::env::join_paths(entries).expect("paths"));
+        command
+            .arg("--main-classpath")
+            .arg(std::env::join_paths(entries).expect("paths"));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&fs::read_to_string(&out).expect("report")).expect("json");
@@ -47,8 +49,17 @@ fn found(files: &[&str], entries: Option<Vec<PathBuf>>, folder: &Path) -> Vec<St
         .expect("findings")
         .iter()
         .map(|finding| {
-            let file = finding["file"].as_str().expect("file").rsplit(['/', '\\']).next().expect("name");
-            format!("{file}:{} {}", finding["line"], finding["message"].as_str().expect("message"))
+            let file = finding["file"]
+                .as_str()
+                .expect("file")
+                .rsplit(['/', '\\'])
+                .next()
+                .expect("name");
+            format!(
+                "{file}:{} {}",
+                finding["line"],
+                finding["message"].as_str().expect("message")
+            )
         })
         .collect()
 }
@@ -87,8 +98,14 @@ fn a_provider_counts_only_for_the_namespace_spring_reads() {
     assert_eq!(found.len(), 1, "{found:?}");
     let older = on(&ASKING, &[BOOT, JAKARTA]);
     assert_eq!(older.len(), 1, "{older:?}");
-    assert!(older[0].contains("`library` provides only `jakarta.validation`"), "{older:?}");
-    assert!(found[0].contains("`library` provides only `javax.validation`"), "{found:?}");
+    assert!(
+        older[0].contains("`library` provides only `jakarta.validation`"),
+        "{older:?}"
+    );
+    assert!(
+        found[0].contains("`library` provides only `javax.validation`"),
+        "{found:?}"
+    );
 }
 
 #[test]
@@ -102,7 +119,14 @@ fn every_entry_of_the_class_path_is_read() {
     assert!(found(&ASKING, Some(entries.clone()), &folder).is_empty());
     assert_eq!(found(&ASKING, Some(entries[..2].to_vec()), &folder).len(), 1);
     fs::write(folder.join("broken.jar"), "not a jar").expect("file");
-    assert!(found(&ASKING, Some(vec![entries[0].clone(), folder.join("broken.jar")]), &folder).is_empty());
+    assert!(
+        found(
+            &ASKING,
+            Some(vec![entries[0].clone(), folder.join("broken.jar")]),
+            &folder
+        )
+        .is_empty()
+    );
     assert!(found(&ASKING, None, &folder).is_empty());
     let _ = fs::remove_dir_all(folder);
 }
@@ -136,8 +160,20 @@ fn only_an_application_that_asks_for_a_constraint_is_reported() {
     let missing = [BOOT, SPRING_6];
     assert!(on(&ASKING, &[SPRING_6]).is_empty());
     assert!(on(&ASKING[1..], &missing).is_empty());
-    assert!(on(&["Application.java", "OrderController.java", "PlainRequest.java"], &missing).is_empty());
-    assert!(on(&["Application.java", "OrderRequest.java", "UncheckedService.java"], &missing).is_empty());
+    assert!(
+        on(
+            &["Application.java", "OrderController.java", "PlainRequest.java"],
+            &missing
+        )
+        .is_empty()
+    );
+    assert!(
+        on(
+            &["Application.java", "OrderRequest.java", "UncheckedService.java"],
+            &missing
+        )
+        .is_empty()
+    );
     assert_eq!(on(&["Application.java", "OrderService.java"], &missing).len(), 1);
     assert!(on(&["Application.java", "Settings.java"], &missing).is_empty());
 }

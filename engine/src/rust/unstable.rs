@@ -5,8 +5,14 @@ use crate::engine::source::{SourceFile, named_children, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
-const BINDERS: &[&str] =
-    &["let_declaration", "parameter", "for_expression", "let_condition", "match_arm", "closure_parameters"];
+const BINDERS: &[&str] = &[
+    "let_declaration",
+    "parameter",
+    "for_expression",
+    "let_condition",
+    "match_arm",
+    "closure_parameters",
+];
 const SHARED_WRITES: &[&str] = &["&mut", "*mut", "*const", "Cell<", "Atomic", "Mutex<", "RwLock<"];
 
 #[derive(Default)]
@@ -28,16 +34,26 @@ pub fn names(file: &SourceFile, function: Node) -> HashSet<String> {
         "reference_expression" if mutable(node) => write(file, node.child_by_field_name("value"), &mut found),
         _ => {}
     });
-    let repeated = found.bound.into_iter().filter(|(_, count)| *count > 1).map(|(name, _)| name);
+    let repeated = found
+        .bound
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(name, _)| name);
     found.written.into_iter().chain(repeated).collect()
 }
 
 fn mutable(node: Node) -> bool {
-    named_children(node).iter().any(|child| child.kind() == "mutable_specifier")
+    named_children(node)
+        .iter()
+        .any(|child| child.kind() == "mutable_specifier")
 }
 
 fn bind(file: &SourceFile, node: Node, found: &mut Found) {
-    let pattern = if node.kind() == "closure_parameters" { Some(node) } else { node.child_by_field_name("pattern") };
+    let pattern = if node.kind() == "closure_parameters" {
+        Some(node)
+    } else {
+        node.child_by_field_name("pattern")
+    };
     let Some(pattern) = pattern else { return };
     let guard = pattern.child_by_field_name("condition").map(|condition| condition.id());
     let typed = node.child_by_field_name("type").map(|written| file.text_of(written));

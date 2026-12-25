@@ -32,23 +32,34 @@ pub(super) mod slots;
 mod value;
 mod walk;
 
-use crate::java::helpers::{class_body, has_modifier};
 use super::{Context, names};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit};
+use crate::java::helpers::{class_body, has_modifier};
 use crate::java::types::model::flag;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
 fn members(class: Node) -> Vec<Node> {
-    let Some(body) = class_body(class) else { return Vec::new() };
+    let Some(body) = class_body(class) else {
+        return Vec::new();
+    };
     let mut found = children(body);
-    found.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    found.extend(
+        children(body)
+            .into_iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(children),
+    );
     found
 }
 
 fn parameters(list: Option<Node>) -> Vec<Node> {
-    list.map(named_children).unwrap_or_default().into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).collect()
+    list.map(named_children)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+        .collect()
 }
 
 /// Whether a class gets the object around it as a hidden first parameter of its constructors.
@@ -58,9 +69,26 @@ fn inner(class: Node) -> bool {
     }
     let Some(holder) = parent(class) else { return false };
     match holder.kind() {
-        "class_body" => parent(holder).is_some_and(|outer| matches!(outer.kind(), "class_declaration" | "enum_declaration" | "record_declaration" | "object_creation_expression" | "enum_constant")),
+        "class_body" => parent(holder).is_some_and(|outer| {
+            matches!(
+                outer.kind(),
+                "class_declaration"
+                    | "enum_declaration"
+                    | "record_declaration"
+                    | "object_creation_expression"
+                    | "enum_constant"
+            )
+        }),
         "block" | "constructor_body" => {
-            let method = crate::engine::source::ancestor(class, &["method_declaration", "constructor_declaration", "static_initializer", "lambda_expression"]);
+            let method = crate::engine::source::ancestor(
+                class,
+                &[
+                    "method_declaration",
+                    "constructor_declaration",
+                    "static_initializer",
+                    "lambda_expression",
+                ],
+            );
             method.is_some_and(|method| method.kind() != "static_initializer" && !has_modifier(method, "static"))
         }
         _ => false,
@@ -71,10 +99,19 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(report::PATTERNS) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
     let named = |fixed: bool| -> HashSet<String> {
         let info = context.resolver.index.get(own);
-        info.map(|info| info.fields.iter().filter(|field| (field.flags & flag::STATIC != 0) == fixed).map(|field| field.name.clone()).collect()).unwrap_or_default()
+        info.map(|info| {
+            info.fields
+                .iter()
+                .filter(|field| (field.flags & flag::STATIC != 0) == fixed)
+                .map(|field| field.name.clone())
+                .collect()
+        })
+        .unwrap_or_default()
     };
     let (fields, statics) = (named(false), named(true));
     let outer = || {
@@ -91,18 +128,46 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
         let unit = match member.kind() {
             "method_declaration" => {
                 let locked = super::lombok::annotated(context, member, "Synchronized");
-                Unit { listed, label: names::method(context, own, member, None), fixed: has_modifier(member, "static"), hidden: 0, compact: false, locked, runs_init: false }
+                Unit {
+                    listed,
+                    label: names::method(context, own, member, None),
+                    fixed: has_modifier(member, "static"),
+                    hidden: 0,
+                    compact: false,
+                    locked,
+                    runs_init: false,
+                }
             }
             "constructor_declaration" => {
                 has_constructor = true;
-                let hidden = if class.kind() == "enum_declaration" { 2 } else { inner(class) as u16 };
+                let hidden = if class.kind() == "enum_declaration" {
+                    2
+                } else {
+                    inner(class) as u16
+                };
                 let runs_init = body.is_some_and(|body| !delegates(body));
-                Unit { listed, label: names::method(context, own, member, outer().as_deref()), fixed: false, hidden, compact: false, locked: false, runs_init }
+                Unit {
+                    listed,
+                    label: names::method(context, own, member, outer().as_deref()),
+                    fixed: false,
+                    hidden,
+                    compact: false,
+                    locked: false,
+                    runs_init,
+                }
             }
             "compact_constructor_declaration" => {
                 has_constructor = true;
                 let listed = parameters(class.child_by_field_name("parameters"));
-                Unit { listed, label: names::method(context, own, class, None), fixed: false, hidden: 0, compact: true, locked: false, runs_init: true }
+                Unit {
+                    listed,
+                    label: names::method(context, own, class, None),
+                    fixed: false,
+                    hidden: 0,
+                    compact: true,
+                    locked: false,
+                    runs_init: true,
+                }
             }
             "static_initializer" => {
                 fixed_blocks.extend(children(member).into_iter().find(|part| part.kind() == "block"));
@@ -128,7 +193,12 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
         } else {
             let hidden = match class.kind() {
                 "enum_declaration" => 2,
-                "object_creation_expression" => context.compiled().anonymous_constructor(context.resolver, class).iter().map(|ty| if slots::wide(ty) { 2 } else { 1 }).sum(),
+                "object_creation_expression" => context
+                    .compiled()
+                    .anonymous_constructor(context.resolver, class)
+                    .iter()
+                    .map(|ty| if slots::wide(ty) { 2 } else { 1 })
+                    .sum(),
                 _ => inner(class) as u16,
             };
             let label = if class.kind() == "object_creation_expression" {
@@ -136,14 +206,36 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
             } else {
                 names::method(context, own, class, outer().as_deref())
             };
-            units.push((init_blocks, Unit { listed: Vec::new(), label, fixed: false, hidden, compact: false, locked: false, runs_init: false }));
+            units.push((
+                init_blocks,
+                Unit {
+                    listed: Vec::new(),
+                    label,
+                    fixed: false,
+                    hidden,
+                    compact: false,
+                    locked: false,
+                    runs_init: false,
+                },
+            ));
         }
     }
     if !fixed_blocks.is_empty() {
         let owner = names::binary(context, own);
         let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
         let label = format!("{owner}.<static initializer for {simple}>()");
-        units.push((fixed_blocks, Unit { listed: Vec::new(), label, fixed: true, hidden: 0, compact: false, locked: false, runs_init: false }));
+        units.push((
+            fixed_blocks,
+            Unit {
+                listed: Vec::new(),
+                label,
+                fixed: true,
+                hidden: 0,
+                compact: false,
+                locked: false,
+                runs_init: false,
+            },
+        ));
     }
     for (bodies, unit) in units {
         let layout = slots::layout(context, &bodies, &unit.listed, unit.fixed, unit.hidden, unit.locked);
@@ -152,16 +244,37 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
         let handlers = flow::handler_lines(context, &bodies);
         let fields = if unit.fixed { &statics } else { &fields };
         let last = *bodies.last().unwrap_or(&class);
-        let initializer = parent(last).is_some_and(|holder| matches!(holder.kind(), "static_initializer" | "class_body" | "enum_body_declarations"));
+        let initializer = parent(last).is_some_and(|holder| {
+            matches!(
+                holder.kind(),
+                "static_initializer" | "class_body" | "enum_body_declarations"
+            )
+        });
         let body = if initializer || unit.locked { class } else { last };
         let (label, compact) = (unit.label.as_str(), unit.compact);
-        report::report(&report::Method { context, layout: &layout, live: &live, label, body, fields, compact, handlers: &handlers });
+        report::report(&report::Method {
+            context,
+            layout: &layout,
+            live: &live,
+            label,
+            body,
+            fields,
+            compact,
+            handlers: &handlers,
+        });
     }
 }
 
 fn delegates(body: Node) -> bool {
-    let first = named_children(body).into_iter().find(|part| !part.kind().ends_with("comment"));
-    first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && first.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this"))
+    let first = named_children(body)
+        .into_iter()
+        .find(|part| !part.kind().ends_with("comment"));
+    first.is_some_and(|first| {
+        first.kind() == "explicit_constructor_invocation"
+            && first
+                .child_by_field_name("constructor")
+                .is_some_and(|called| called.kind() == "this")
+    })
 }
 
 /// A method as the compiled code has it: what javac and Lombok put before the written parameters and the body.
@@ -197,7 +310,11 @@ fn chained<'a>(context: &Context<'a>, bodies: &[Node<'a>]) -> Cfg<'a> {
                 }
                 Exit::Any(all) => all.iter_mut().for_each(moved),
             }
-            block.catches.iter_mut().flatten().for_each(|catch| moved(&mut catch.block));
+            block
+                .catches
+                .iter_mut()
+                .flatten()
+                .for_each(|catch| moved(&mut catch.block));
             all.blocks.push(block);
         }
         all.end = next.end + shift;

@@ -57,14 +57,20 @@ fn a_finding_points_at_the_start_of_the_read() {
 fn a_module_that_throws_on_load_says_that_the_importer_breaks() {
     let lib = "--- lib/db.ts\nif (!process.env.DATABASE_URL) throw new Error('no url');\nexport const size = 20;\n";
     let view = "--- app/view.tsx\n'use client';\nimport { size } from '../lib/db';\nexport const View = () => size;\n";
-    assert_says(&only(&format!("{lib}{view}")), &["`DATABASE_URL`", "throws", "`app/view.tsx`", "server"]);
+    assert_says(
+        &only(&format!("{lib}{view}")),
+        &["`DATABASE_URL`", "throws", "`app/view.tsx`", "server"],
+    );
 }
 
 #[test]
 fn a_private_name_handed_to_a_helper_is_told_to_stay_on_the_server_or_to_become_public() {
     let view = "const need = (name) => process.env[name];\nexport const View = () => need('API_URL');";
     let found = only(&format!("--- app/view.tsx\n'use client';\n{view}\n"));
-    assert_says(&found, &["`API_URL`", "on the server", "`process.env.NEXT_PUBLIC_API_URL`"]);
+    assert_says(
+        &found,
+        &["`API_URL`", "on the server", "`process.env.NEXT_PUBLIC_API_URL`"],
+    );
 }
 
 #[test]
@@ -87,7 +93,9 @@ fn a_vite_app_with_a_prefix_of_its_own_is_told_that_prefix() {
 #[test]
 fn a_create_react_app_is_told_its_prefix() {
     let manifest = "--- package.json\n{ \"dependencies\": { \"react-scripts\": \"5.0.1\" } }\n";
-    let found = only(&format!("{manifest}--- src/api.js\nexport const api = process.env.API_URL;\n"));
+    let found = only(&format!(
+        "{manifest}--- src/api.js\nexport const api = process.env.API_URL;\n"
+    ));
     assert_says(&found, &["`API_URL`", "Create React App", "`REACT_APP_API_URL`"]);
 }
 

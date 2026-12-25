@@ -10,18 +10,21 @@ const SOFT_ASSERTIONS: &[&str] = &[
 ];
 
 fn fail_statement(ctx: &Ctx, statement: u32) -> bool {
-    ctx.nth(statement, 0).is_some_and(|call| ctx.is(call, "MethodCall") && ctx.method_name(call) == "fail")
+    ctx.nth(statement, 0)
+        .is_some_and(|call| ctx.is(call, "MethodCall") && ctx.method_name(call) == "fail")
 }
 
 fn weird_try(ctx: &Ctx, statement: u32) -> bool {
-    let last = ctx.kid(statement, "Block").and_then(|body| ctx.kids(body).last().copied());
+    let last = ctx
+        .kid(statement, "Block")
+        .and_then(|body| ctx.kids(body).last().copied());
     let throws = last.is_some_and(|last| {
         ctx.is(last, "ThrowStatement") || (ctx.is(last, "ExpressionStatement") && fail_statement(ctx, last))
     });
     throws
-        && ctx.kids_named(statement, "CatchClause").any(|clause| {
-            ctx.kid(clause, "Block").is_some_and(|body| ctx.kids(body).is_empty())
-        })
+        && ctx
+            .kids_named(statement, "CatchClause")
+            .any(|clause| ctx.kid(clause, "Block").is_some_and(|body| ctx.kids(body).is_empty()))
 }
 
 pub fn junit_use_expected(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -40,7 +43,8 @@ pub fn junit_use_expected(ctx: &Ctx, out: &mut Vec<Hit>) {
 
 fn declared_in(ctx: &Ctx, call: u32, names: &[&str]) -> bool {
     let index = ctx.machine.resolver.index;
-    ctx.declaring(call).is_some_and(|declaring| names.iter().any(|name| index.is_subtype(&declaring, name)))
+    ctx.declaring(call)
+        .is_some_and(|declaring| names.iter().any(|name| index.is_subtype(&declaring, name)))
 }
 
 fn soft_assert(ctx: &Ctx, call: u32) -> bool {
@@ -56,7 +60,10 @@ fn probable_assert(ctx: &Ctx, call: u32) -> bool {
         || name.starts_with("verify")
         || name == "fail"
         || name == "failWith"
-        || (name == "expect" && ctx.qualifier(call).is_some_and(|on| ctx.type_is(on, EXPECTED_EXCEPTION)))
+        || (name == "expect"
+            && ctx
+                .qualifier(call)
+                .is_some_and(|on| ctx.type_is(on, EXPECTED_EXCEPTION)))
 }
 
 fn soft_extension(ctx: &Ctx, declaration: u32) -> bool {
@@ -67,30 +74,36 @@ fn soft_extension(ctx: &Ctx, declaration: u32) -> bool {
     else {
         return false;
     };
-    let Some(members) = ctx.kid(extend, "AnnotationMemberList") else { return false };
-    ctx.kids_named(members, "MemberValuePair").filter(|pair| ctx.text(*pair, "Name") == "value").any(|pair| {
-        let values: Vec<u32> = match ctx.nth(pair, 0) {
-            Some(array) if ctx.is(array, "MemberValueArrayInitializer") => ctx.kids(array).to_vec(),
-            Some(value) => vec![value],
-            None => Vec::new(),
-        };
-        values.into_iter().any(|value| {
-            ctx.is(value, "ClassLiteral")
-                && ctx.nth(value, 0).is_some_and(|written| {
-                    ctx.type_is(written, "org.assertj.core.api.junit.jupiter.SoftAssertionsExtension")
-                })
+    let Some(members) = ctx.kid(extend, "AnnotationMemberList") else {
+        return false;
+    };
+    ctx.kids_named(members, "MemberValuePair")
+        .filter(|pair| ctx.text(*pair, "Name") == "value")
+        .any(|pair| {
+            let values: Vec<u32> = match ctx.nth(pair, 0) {
+                Some(array) if ctx.is(array, "MemberValueArrayInitializer") => ctx.kids(array).to_vec(),
+                Some(value) => vec![value],
+                None => Vec::new(),
+            };
+            values.into_iter().any(|value| {
+                ctx.is(value, "ClassLiteral")
+                    && ctx.nth(value, 0).is_some_and(|written| {
+                        ctx.type_is(written, "org.assertj.core.api.junit.jupiter.SoftAssertionsExtension")
+                    })
+            })
         })
-    })
 }
 
 fn expect_annotated(ctx: &Ctx, method: u32) -> bool {
-    ctx.annotations(method).into_iter().filter(|annotation| ctx.type_is(*annotation, "org.junit.Test")).any(
-        |annotation| {
+    ctx.annotations(method)
+        .into_iter()
+        .filter(|annotation| ctx.type_is(*annotation, "org.junit.Test"))
+        .any(|annotation| {
             ctx.kid(annotation, "AnnotationMemberList").is_some_and(|members| {
-                ctx.kids_named(members, "MemberValuePair").any(|pair| ctx.text(pair, "Name") == "expected")
+                ctx.kids_named(members, "MemberValuePair")
+                    .any(|pair| ctx.text(pair, "Name") == "expected")
             })
-        },
-    )
+        })
 }
 
 pub fn unit_test_should_include_assert(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -100,7 +113,9 @@ pub fn unit_test_should_include_assert(ctx: &Ctx, out: &mut Vec<Hit>) {
         if !ctx.is_test_method(method) || expect_annotated(ctx, method) {
             continue;
         }
-        let soft = ctx.enclosing_type(method).is_some_and(|owner| soft_extension(ctx, owner));
+        let soft = ctx
+            .enclosing_type(method)
+            .is_some_and(|owner| soft_extension(ctx, owner));
         let asserts = ctx.descendants(body).into_iter().any(|call| {
             ctx.is(call, "MethodCall")
                 && (probable_assert(ctx, call)

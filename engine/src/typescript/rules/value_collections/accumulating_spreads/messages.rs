@@ -12,7 +12,8 @@ pub enum Kind {
 }
 
 const LEAD: &str = "Spreading the accumulator copies it on every step, which is quadratic";
-const NO_LOOPS: &str = "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops";
+const NO_LOOPS: &str =
+    "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops";
 const ENTRIES: &str = "Object.fromEntries(xs.map((x) => [x.key, x.value]))";
 const MERGED: &str = "Object.fromEntries(parts.flatMap((p) => Object.entries(p)))";
 const ARRAYS: &str = "xs.flatMap((x) => x.items), map or filter";
@@ -45,11 +46,26 @@ pub fn text_of(kind: Kind, path: &str) -> String {
         };
     }
     match kind {
-        Kind::Reduce => message(LEAD, &format!("build it with {WRAPPED}, or fill a const accumulator in a for...of loop")),
-        Kind::ReduceObject => message(LEAD, &format!("use {ENTRIES} or {MERGED}, or fill a const object in a for...of loop")),
-        Kind::ReduceArray => message(LEAD, &format!("use {ARRAYS}, or push onto a const array in a for...of loop")),
-        Kind::LoopObject => message(LEAD, &format!("use {ENTRIES} or {MERGED}, or declare the object const before the loop and set its keys")),
-        Kind::LoopArray => message(LEAD, &format!("use {ARRAYS}, or declare the array const before the loop and push onto it")),
+        Kind::Reduce => message(
+            LEAD,
+            &format!("build it with {WRAPPED}, or fill a const accumulator in a for...of loop"),
+        ),
+        Kind::ReduceObject => message(
+            LEAD,
+            &format!("use {ENTRIES} or {MERGED}, or fill a const object in a for...of loop"),
+        ),
+        Kind::ReduceArray => message(
+            LEAD,
+            &format!("use {ARRAYS}, or push onto a const array in a for...of loop"),
+        ),
+        Kind::LoopObject => message(
+            LEAD,
+            &format!("use {ENTRIES} or {MERGED}, or declare the object const before the loop and set its keys"),
+        ),
+        Kind::LoopArray => message(
+            LEAD,
+            &format!("use {ARRAYS}, or declare the array const before the loop and push onto it"),
+        ),
     }
 }
 

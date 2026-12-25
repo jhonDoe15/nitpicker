@@ -24,7 +24,8 @@ fn constant(flow: &MethodFlow, fixed: &Fixed, value: Option<Sources<'_>>) -> Opt
 }
 
 pub fn asks_if_active(flow: &MethodFlow, at: usize) -> bool {
-    flow.call(at).is_some_and(|call| &*call.owner == SYNCHRONIZATION && ACTIVE.contains(&&*call.name))
+    flow.call(at)
+        .is_some_and(|call| &*call.owner == SYNCHRONIZATION && ACTIVE.contains(&&*call.name))
 }
 
 /// What the call at the node fixes in the method it runs.
@@ -33,7 +34,10 @@ pub fn passed(flow: &MethodFlow, at: usize, body: &MethodFlow, fixed: &Fixed) ->
     let booleans = kinds.iter().enumerate().filter(|(_, kind)| **kind == "Z");
     booleans
         .filter_map(|(position, _)| {
-            Some((body.parameter_slot(position), constant(flow, fixed, flow.argument(at, position))?))
+            Some((
+                body.parameter_slot(position),
+                constant(flow, fixed, flow.argument(at, position))?,
+            ))
         })
         .collect()
 }

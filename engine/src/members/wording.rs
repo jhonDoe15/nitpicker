@@ -3,10 +3,19 @@ use super::compare::Finding;
 use super::model::Form;
 
 pub fn message(finding: &Finding) -> String {
-    let added = finding.added.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ");
+    let added = finding
+        .added
+        .iter()
+        .map(|name| format!("`{name}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let (name, java) = (&finding.added[0], finding.switch.file.ends_with(".java"));
     let reject = if java { "throw" } else { "call an `assertNever` helper" };
-    let rejects = if java { "throws" } else { "calls an `assertNever` helper" };
+    let rejects = if java {
+        "throws"
+    } else {
+        "calls an `assertNever` helper"
+    };
     let set = &finding.set;
     let place = match finding.switch.form {
         Form::Default => {

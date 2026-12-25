@@ -8,36 +8,57 @@ use std::sync::LazyLock;
 
 const RULE: &str = "file-name-casing";
 const PIN_EXAMPLE: &str = r#""conventions": { "typescript.fileNames": "camelCase" }"#;
-const RESERVED_BASES: [&str; 5] = ["not-found", "global-error", "opengraph-image", "twitter-image", "apple-icon"];
+const RESERVED_BASES: [&str; 5] = [
+    "not-found",
+    "global-error",
+    "opengraph-image",
+    "twitter-image",
+    "apple-icon",
+];
 
 static GENERATED_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(?:graphql|gql)\.[^/]+$").expect("pattern"));
-static FIXTURE_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|/)(?:fixtures|__fixtures__)/").expect("pattern"));
+static FIXTURE_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|/)(?:fixtures|__fixtures__)/").expect("pattern"));
 static PASCAL_CASE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Z][a-zA-Z0-9]*$").expect("pattern"));
-static LOCALE_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:[a-z]{2,3}[-_][A-Z]{2}|[a-z]{2}[-_][a-z]{2})$").expect("pattern"));
+static LOCALE_CODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("^(?:[a-z]{2,3}[-_][A-Z]{2}|[a-z]{2}[-_][a-z]{2})$").expect("pattern"));
 static KEBAB: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9]+(?:-[a-z0-9]+)*$").expect("pattern"));
 static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9][a-zA-Z0-9]*$").expect("pattern"));
 static SNAKE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9]+(?:_[a-z0-9]+)*$").expect("pattern"));
-static COMMENTS: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?s:/\\*.*?\\*/)|//[^\n\r\u{2028}\u{2029}]*").expect("pattern"));
+static COMMENTS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("(?s:/\\*.*?\\*/)|//[^\n\r\u{2028}\u{2029}]*").expect("pattern"));
 
 fn is_generated_segment(segment: &str) -> bool {
-    segment
-        .split(['-', '_'])
-        .any(|part| part.len() >= 8 && part.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit()) && part.bytes().any(|byte| byte.is_ascii_digit()))
+    segment.split(['-', '_']).any(|part| {
+        part.len() >= 8
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            && part.bytes().any(|byte| byte.is_ascii_digit())
+    })
 }
 
 fn exports_name(text: &str, name: &str) -> bool {
     let code = COMMENTS.replace_all(text, "");
     let name = regex::escape(name);
     let b = "(?-u:\\b)";
-    let declaration = format!(r"{b}export{SPACE}+(?:default{SPACE}+)?(?:(?:async{SPACE}+)?function{SPACE}*\*?{SPACE}*|(?:const|let|var){SPACE}+){name}{b}");
+    let declaration = format!(
+        r"{b}export{SPACE}+(?:default{SPACE}+)?(?:(?:async{SPACE}+)?function{SPACE}*\*?{SPACE}*|(?:const|let|var){SPACE}+){name}{b}"
+    );
     let listed = format!(r"{b}export{SPACE}*\{{[^}}]*{b}{name}{b}[^}}]*\}}");
     let defaulted = format!(r"{b}export{SPACE}+default{SPACE}+{name}{b}");
-    [declaration, listed, defaulted].iter().any(|pattern| Regex::new(pattern).is_ok_and(|pattern| pattern.is_match(&code)))
+    [declaration, listed, defaulted]
+        .iter()
+        .any(|pattern| Regex::new(pattern).is_ok_and(|pattern| pattern.is_match(&code)))
 }
 
 fn is_hook_file(base: &str, text: &str) -> bool {
     let mut characters = base.strip_prefix("use").unwrap_or("").chars();
-    characters.next().is_some_and(|character| character.is_ascii_uppercase()) && base.starts_with("use") && exports_name(text, base)
+    characters
+        .next()
+        .is_some_and(|character| character.is_ascii_uppercase())
+        && base.starts_with("use")
+        && exports_name(text, base)
 }
 
 fn is_exempt(file: &str, text: &str) -> bool {
@@ -83,9 +104,13 @@ pub fn check(context: &mut Context) {
         return;
     }
     let message = if folder {
-        format!("File name \"{name}\" is not {casing}, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate.")
+        format!(
+            "File name \"{name}\" is not {casing}, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate."
+        )
     } else {
-        format!("File name \"{name}\" is not {casing}, which this project uses for file names. Rename it, pin a different casing with {PIN_EXAMPLE} in nitpicker.config.json. An exception fits only when the name is deliberate.")
+        format!(
+            "File name \"{name}\" is not {casing}, which this project uses for file names. Rename it, pin a different casing with {PIN_EXAMPLE} in nitpicker.config.json. An exception fits only when the name is deliberate."
+        )
     };
     context.report_at(RULE, 0, message);
 }

@@ -4,13 +4,26 @@ use crate::typescript::rules::typed::types::{Types, is_string_literal};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const ARRAY_MUTATORS: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
+const ARRAY_MUTATORS: &[&str] = &[
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+];
 const TYPED_ARRAY_MUTATORS: &[&str] = &["set", "sort", "reverse", "fill", "copyWithin"];
 
-static TYPED_ARRAY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(Int8|Uint8|Uint8Clamped|Int16|Uint16|Int32|Uint32|Float16|Float32|Float64|BigInt64|BigUint64)Array$").expect("pattern"));
-static DATE_SETTER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^set(UTC)?(FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)$|^set(Time|Year)$").expect("pattern"));
+static TYPED_ARRAY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^(Int8|Uint8|Uint8Clamped|Int16|Uint16|Int32|Uint32|Float16|Float32|Float64|BigInt64|BigUint64)Array$")
+        .expect("pattern")
+});
+static DATE_SETTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("^set(UTC)?(FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)$|^set(Time|Year)$").expect("pattern")
+});
 static BUFFER_WRITER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(write|swap)").expect("pattern"));
 
 fn owner_mutators(owner: &str) -> &'static [&'static str] {
@@ -45,7 +58,10 @@ pub fn is_array_mutator(method: &str) -> bool {
 pub fn static_name(node: Node, types: &mut Types) -> Option<String> {
     let property = node.node("property")?;
     if !node.flag("computed") {
-        return property.is("Identifier").then(|| property.text("name").map(|name| name.into_owned())).flatten();
+        return property
+            .is("Identifier")
+            .then(|| property.text("name").map(|name| name.into_owned()))
+            .flatten();
     }
     let kind = types.type_at(property.start(), property.end())?;
     if !is_string_literal(&kind) {
@@ -63,7 +79,9 @@ pub fn mutated_owner(node: Node, method: &str, types: &mut Types) -> Option<Stri
     let mut owners = Vec::new();
     for part in parts.iter() {
         let Some(apparent) = types.apparent(part) else { continue };
-        let Some(property) = types.property(&apparent, method) else { continue };
+        let Some(property) = types.property(&apparent, method) else {
+            continue;
+        };
         for declaration in &property.declarations {
             owners.extend(types.owner_name(declaration).filter(|owner| mutates(owner, method)));
         }

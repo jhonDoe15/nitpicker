@@ -23,13 +23,28 @@ fn reports_small_reads_and_formats_that_work_byte_by_byte() {
 
 #[test]
 fn leaves_files_that_are_buffered_or_moved_in_large_blocks() {
-    check_silent(rule, DEPENDENCIES, "files-silent-writes", include_str!("cases/silent_writes.txt"));
-    check_silent(rule, DEPENDENCIES, "files-silent-reads", include_str!("cases/silent_reads.txt"));
+    check_silent(
+        rule,
+        DEPENDENCIES,
+        "files-silent-writes",
+        include_str!("cases/silent_writes.txt"),
+    );
+    check_silent(
+        rule,
+        DEPENDENCIES,
+        "files-silent-reads",
+        include_str!("cases/silent_reads.txt"),
+    );
 }
 
 #[test]
 fn tells_right_from_wrong_in_larger_files() {
-    check(rule, DEPENDENCIES, "files-realistic", include_str!("cases/realistic.txt"));
+    check(
+        rule,
+        DEPENDENCIES,
+        "files-realistic",
+        include_str!("cases/realistic.txt"),
+    );
 }
 
 #[test]
@@ -50,11 +65,20 @@ fn a_large_file_whose_fields_are_no_files_is_quick() {
     let source = format!("use std::io::Write;\n{}", (0..375).map(node).collect::<String>());
     let started = std::time::Instant::now();
     assert!(message("large", &source).is_empty());
-    assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(15),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {
-    messages(&UnbufferedFileIo::default(), name, DEPENDENCIES, &[("src/a.rs", source)])
+    messages(
+        &UnbufferedFileIo::default(),
+        name,
+        DEPENDENCIES,
+        &[("src/a.rs", source)],
+    )
 }
 
 #[test]
@@ -102,8 +126,14 @@ fn a_format_message_says_what_the_library_does() {
     let reads = "`serde_json::from_reader` reads a few bytes at a time, and this file has no buffer, so each \
         read is a system call. Wrap the file in `std::io::BufReader::new(..)`, or read it whole with \
         `std::fs::read` first.";
-    assert_eq!(message("message-to", &format!("{import}{write}")), vec![writes.to_string()]);
-    assert_eq!(message("message-from", &format!("{import}{read}")), vec![reads.to_string()]);
+    assert_eq!(
+        message("message-to", &format!("{import}{write}")),
+        vec![writes.to_string()]
+    );
+    assert_eq!(
+        message("message-from", &format!("{import}{read}")),
+        vec![reads.to_string()]
+    );
 }
 
 #[test]

@@ -9,8 +9,10 @@ use std::collections::HashSet;
 
 /// A callback that only the server renders with.
 fn is_server_callback(module: &Module, id: NodeId) -> bool {
-    matches!(module.semantic.nodes().kind(id), AstKind::ArrowFunctionExpression(_) | AstKind::Function(_))
-        && matches!(module.above(id).1, AstKind::CallExpression(call)
+    matches!(
+        module.semantic.nodes().kind(id),
+        AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+    ) && matches!(module.above(id).1, AstKind::CallExpression(call)
             if matches!(&call.callee, Expression::Identifier(name) if name.name == "useServerInsertedHTML"))
 }
 
@@ -19,21 +21,27 @@ fn local_name(module: &Module, function: NodeId) -> Option<SymbolId> {
     let (declared, symbol) = match module.semantic.nodes().kind(function) {
         AstKind::Function(found) if found.is_declaration() => (function, found.id.as_ref()?.symbol_id.get()?),
         _ => match module.above(function) {
-            (above, AstKind::VariableDeclarator(declarator)) => {
-                (module.above(above).0, declarator.id.get_binding_identifier()?.symbol_id.get()?)
-            }
+            (above, AstKind::VariableDeclarator(declarator)) => (
+                module.above(above).0,
+                declarator.id.get_binding_identifier()?.symbol_id.get()?,
+            ),
             _ => return None,
         },
     };
-    let exported =
-        matches!(module.above(declared).1, AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_));
+    let exported = matches!(
+        module.above(declared).1,
+        AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_)
+    );
     (!exported).then_some(symbol)
 }
 
 fn is_skipped(module: &Module, id: NodeId, seen: &mut HashSet<SymbolId>) -> bool {
     let nodes = module.semantic.nodes();
     let span = nodes.kind(id).span();
-    if nodes.ancestors(id).any(|above| only_on_server(module, above.kind(), span)) {
+    if nodes
+        .ancestors(id)
+        .any(|above| only_on_server(module, above.kind(), span))
+    {
         return true;
     }
     nodes.ancestor_ids(id).any(|above| {

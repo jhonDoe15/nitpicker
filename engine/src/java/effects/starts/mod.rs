@@ -56,19 +56,42 @@ pub struct Start {
     pub task: String,
 }
 
-const VIAS: &[&str] = &["async", "listener", "executor", "stage", "thread", "scheduler", "message"];
+const VIAS: &[&str] = &[
+    "async",
+    "listener",
+    "executor",
+    "stage",
+    "thread",
+    "scheduler",
+    "message",
+];
 
 impl Start {
     fn new(via: &'static str, executor: String, task: String) -> Start {
         let pool = Pool::default();
-        Start { via, executor, pool, returned: false, waited: false, task }
+        Start {
+            via,
+            executor,
+            pool,
+            returned: false,
+            waited: false,
+            task,
+        }
     }
 
     fn encode(&self) -> String {
         let returned = if self.returned { "returned" } else { "" };
         let waited = if self.waited { "waited" } else { "" };
         let size = self.pool.size.text();
-        let parts = [self.via, &self.executor, &self.pool.id, &size, returned, waited, &self.task];
+        let parts = [
+            self.via,
+            &self.executor,
+            &self.pool.id,
+            &size,
+            returned,
+            waited,
+            &self.task,
+        ];
         parts.join(&BETWEEN.to_string())
     }
 
@@ -76,16 +99,30 @@ impl Start {
         let mut parts = kind.split(BETWEEN);
         let via = parts.next().and_then(|via| VIAS.iter().find(|known| **known == via))?;
         let executor = parts.next()?.to_string();
-        let pool = Pool { id: parts.next()?.to_string(), size: Size::parse(parts.next()?) };
+        let pool = Pool {
+            id: parts.next()?.to_string(),
+            size: Size::parse(parts.next()?),
+        };
         let returned = parts.next()? == "returned";
         let waited = parts.next()? == "waited";
-        Some(Start { via, executor, pool, returned, waited, task: parts.next()?.to_string() })
+        Some(Start {
+            via,
+            executor,
+            pool,
+            returned,
+            waited,
+            task: parts.next()?.to_string(),
+        })
     }
 }
 
 /// The summaries of the starts, to be computed like any other.
 pub fn summaries(program: &Program) -> Summaries {
-    let known = Known { events: Events::new(program), messages: Messages::new(program), pools: Pools::new(program) };
+    let known = Known {
+        events: Events::new(program),
+        messages: Messages::new(program),
+        pools: Pools::new(program),
+    };
     let classify =
         move |program: &Program, summaries: &Summaries, call: &Call| direct(program, summaries, &known, call);
     Summaries::with(Which::Starts, Box::new(classify)).sparing()
@@ -106,7 +143,10 @@ pub struct Direct {
 
 impl Direct {
     pub fn new(program: &Program) -> Direct {
-        Direct { events: Events::new(program), pools: Pools::new(program) }
+        Direct {
+            events: Events::new(program),
+            pools: Pools::new(program),
+        }
     }
 
     /// What the call starts at once on another thread. Work of Spring's own proxies counts only when the classes of
@@ -119,9 +159,15 @@ impl Direct {
             return spring::listening(program, &self.pools, &self.events, call);
         }
         let task = tasks::direct(program, &self.pools, call);
-        let found = task.or_else(|| spring::detached(program, &self.pools, call)).unwrap_or_default();
+        let found = task
+            .or_else(|| spring::detached(program, &self.pools, call))
+            .unwrap_or_default();
         let enabled = || spring::async_enabled(program);
-        if found.iter().any(|start| start.via == "async") && !enabled() { Vec::new() } else { found }
+        if found.iter().any(|start| start.via == "async") && !enabled() {
+            Vec::new()
+        } else {
+            found
+        }
     }
 }
 
@@ -164,7 +210,10 @@ fn through(program: &Program, summaries: &Summaries, call: &Call, label: &str) -
     program.declaration(&target.owner, &target.name, &target.desc)?;
     let inner = summaries.of(program, &target.owner, &target.name, &target.desc);
     let holds = handles::holds(program, flow);
-    let handed = inner.0.iter().any(|(kind, _)| Start::decode(kind).is_some_and(|start| start.returned));
+    let handed = inner
+        .0
+        .iter()
+        .any(|(kind, _)| Start::decode(kind).is_some_and(|start| start.returned));
     if !holds && !handed {
         return None;
     }
@@ -188,8 +237,11 @@ fn through(program: &Program, summaries: &Summaries, call: &Call, label: &str) -
 /// What a call of an abstract method starts: the kinds of start every implementation makes, with all of theirs.
 pub fn common(implementations: Vec<Sum>) -> Sum {
     let via = |kind: &str| kind.split(BETWEEN).next().unwrap_or("").to_string();
-    let everywhere =
-        |kind: &str| implementations.iter().all(|sum| sum.0.iter().any(|(other, _)| via(other) == via(kind)));
+    let everywhere = |kind: &str| {
+        implementations
+            .iter()
+            .all(|sum| sum.0.iter().any(|(other, _)| via(other) == via(kind)))
+    };
     let mut found = Sum::default();
     for (kind, path) in implementations.iter().flat_map(|sum| &sum.0) {
         if everywhere(kind) && !found.contains(kind) {
@@ -216,7 +268,10 @@ pub fn report(program: &Program, summaries: &Summaries, report: &mut Report) {
                     continue;
                 };
                 let size = start.pool.size.text();
-                let detail = format!("{}|{}|{}|{}|{size}", call.flow.name, start.via, start.task, start.executor);
+                let detail = format!(
+                    "{}|{}|{}|{}|{size}",
+                    call.flow.name, start.via, start.task, start.executor
+                );
                 let extra = vec![
                     ("via", start.via.into()),
                     ("executor", start.executor.into()),

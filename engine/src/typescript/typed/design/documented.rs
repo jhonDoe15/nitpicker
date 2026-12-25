@@ -9,19 +9,37 @@ use std::collections::{HashMap, HashSet};
 
 /// Names the JavaScript compiler gives a meaning of its own in a documentation type (`Object` is `any`,
 /// `String` is `string`, `function` is `Function`, ...), which TypeScript 7 reads as plain references.
-const RENAMED: &[&str] = &["Object", "String", "Number", "BigInt", "Boolean", "Void", "Undefined", "Null", "Function", "function", "array", "promise"];
+const RENAMED: &[&str] = &[
+    "Object",
+    "String",
+    "Number",
+    "BigInt",
+    "Boolean",
+    "Void",
+    "Undefined",
+    "Null",
+    "Function",
+    "function",
+    "array",
+    "promise",
+];
 
 /// The types written in documentation tags, by tag kind and place: each type node with the node its comment
 /// belongs to.
 type Written = HashMap<(u32, u32, u32), Vec<(u32, u32)>>;
 
 fn is_function_like(kind: u32) -> bool {
-    matches!(kind, K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::METHOD_DECLARATION | K::GET_ACCESSOR)
+    matches!(
+        kind,
+        K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::METHOD_DECLARATION | K::GET_ACCESSOR
+    )
 }
 
 fn unparenthesized(t: T, mut node: u32) -> u32 {
     while matches!(t.kind(node), K::PARENTHESIZED_TYPE | K::PARENTHESIZED_EXPRESSION) {
-        let Some(inner) = t.children(node).next() else { return node };
+        let Some(inner) = t.children(node).next() else {
+            return node;
+        };
         node = inner;
     }
     node
@@ -30,23 +48,33 @@ fn unparenthesized(t: T, mut node: u32) -> u32 {
 /// Whether a comment on this node may stand for more than one declaration, as above `const a = 1, b = 2`: the
 /// Node check reads its tags for every declarator, TypeScript 7 only for the first.
 fn is_shared(t: T, host: u32) -> bool {
-    t.kind(host) == K::VARIABLE_STATEMENT && t.child(host, "declarationList").is_some_and(|list| t.listed(list, "declarations").len() > 1)
+    t.kind(host) == K::VARIABLE_STATEMENT
+        && t.child(host, "declarationList")
+            .is_some_and(|list| t.listed(list, "declarations").len() > 1)
 }
 
 /// The types written in `@param`, `@returns` and `@type` tags; `None` when a comment holding one is shared.
 fn written_types(t: T) -> Option<Written> {
     let mut written = Written::new();
     for tag in ROOT..t.count() {
-        if !matches!(t.kind(tag), K::JS_DOC_PARAMETER_TAG | K::JS_DOC_RETURN_TAG | K::JS_DOC_TYPE_TAG) {
+        if !matches!(
+            t.kind(tag),
+            K::JS_DOC_PARAMETER_TAG | K::JS_DOC_RETURN_TAG | K::JS_DOC_TYPE_TAG
+        ) {
             continue;
         }
         let host = t.parent(tag).and_then(|comment| t.parent(comment)).unwrap_or(ROOT);
-        let expression = t.children(tag).find(|child| t.kind(*child) == K::JS_DOC_TYPE_EXPRESSION);
+        let expression = t
+            .children(tag)
+            .find(|child| t.kind(*child) == K::JS_DOC_TYPE_EXPRESSION);
         if let Some(kind) = expression.and_then(|expression| t.children(expression).next()) {
             if is_shared(t, host) {
                 return None;
             }
-            written.entry((t.kind(tag), t.pos(kind), t.end(kind))).or_default().push((kind, host));
+            written
+                .entry((t.kind(tag), t.pos(kind), t.end(kind)))
+                .or_default()
+                .push((kind, host));
         }
     }
     Some(written)
@@ -58,7 +86,11 @@ fn reads_alike(t: T, node: u32) -> bool {
         return false;
     }
     if kind == K::TYPE_REFERENCE {
-        let renamed = t.child(node, "typeName").filter(|name| t.kind(*name) == K::IDENTIFIER).and_then(|name| t.text(name)).is_some_and(|name| RENAMED.contains(&&*name));
+        let renamed = t
+            .child(node, "typeName")
+            .filter(|name| t.kind(*name) == K::IDENTIFIER)
+            .and_then(|name| t.text(name))
+            .is_some_and(|name| RENAMED.contains(&&*name));
         if renamed {
             return false;
         }
@@ -68,7 +100,8 @@ fn reads_alike(t: T, node: u32) -> bool {
 
 /// The node and the nodes below it, by kind and place; `None` when the compiler made up any node below it.
 fn shape(t: T, node: u32) -> Option<Vec<(u32, u32, u32)>> {
-    let below = |index: &u32| std::iter::successors(t.parent(*index), |above| t.parent(*above)).any(|above| above == node);
+    let below =
+        |index: &u32| std::iter::successors(t.parent(*index), |above| t.parent(*above)).any(|above| above == node);
     std::iter::once(node)
         .chain((node + 1..t.count()).take_while(below))
         .filter(|index| t.kind(*index) != NODE_LIST)
@@ -80,11 +113,19 @@ fn shape(t: T, node: u32) -> Option<Vec<(u32, u32, u32)>> {
 fn written_in(written: &Written, t: T, node: u32, tag: u32, host: Option<u32>) -> Option<u32> {
     let copied = shape(t, node)?;
     let candidates = written.get(&(tag, t.pos(node), t.end(node)))?;
-    candidates.iter().find(|(kind, at)| host.is_none_or(|host| host == *at) && shape(t, *kind).as_ref() == Some(&copied)).map(|(kind, _)| *kind)
+    candidates
+        .iter()
+        .find(|(kind, at)| host.is_none_or(|host| host == *at) && shape(t, *kind).as_ref() == Some(&copied))
+        .map(|(kind, _)| *kind)
 }
 
 fn plain_value(t: T, declaration: u32) -> bool {
-    t.child(declaration, "initializer").is_none_or(|value| !matches!(t.kind(unparenthesized(t, value)), K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::CLASS_EXPRESSION))
+    t.child(declaration, "initializer").is_none_or(|value| {
+        !matches!(
+            t.kind(unparenthesized(t, value)),
+            K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::CLASS_EXPRESSION
+        )
+    })
 }
 
 /// The written type the Node check reads where the engine reads this reparsed node, when they read it alike.
@@ -94,10 +135,15 @@ fn read_alike_from(t: T, written: &Written, node: u32) -> Option<u32> {
         return None;
     }
     match t.kind(owner) {
-        K::PARAMETER => written_in(written, t, node, K::JS_DOC_PARAMETER_TAG, None).or_else(|| written_in(written, t, node, K::JS_DOC_TYPE_TAG, Some(owner))),
+        K::PARAMETER => written_in(written, t, node, K::JS_DOC_PARAMETER_TAG, None)
+            .or_else(|| written_in(written, t, node, K::JS_DOC_TYPE_TAG, Some(owner))),
         kind if is_function_like(kind) => written_in(written, t, node, K::JS_DOC_RETURN_TAG, None),
         K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION => {
-            let host = if t.kind(owner) == K::VARIABLE_DECLARATION { t.parent(owner).and_then(|list| t.parent(list)) } else { Some(owner) };
+            let host = if t.kind(owner) == K::VARIABLE_DECLARATION {
+                t.parent(owner).and_then(|list| t.parent(list))
+            } else {
+                Some(owner)
+            };
             let function = matches!(t.kind(unparenthesized(t, node)), K::FUNCTION_TYPE | K::CONSTRUCTOR_TYPE);
             let host = host.filter(|_| !function && plain_value(t, owner))?;
             written_in(written, t, node, K::JS_DOC_TYPE_TAG, Some(host))
@@ -124,11 +170,14 @@ pub fn reads_documented_types_alike(t: T) -> bool {
 }
 
 pub fn is_script(path: &str) -> bool {
-    [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| path.ends_with(extension))
+    [".js", ".jsx", ".mjs", ".cjs"]
+        .iter()
+        .any(|extension| path.ends_with(extension))
 }
 
 /// The type the Node check reads for a parameter or a function: the written annotation, or in a JavaScript
 /// file the type of its `@param`, `@type` or `@returns` tag.
 pub fn effective_type(t: T, node: u32, script: bool) -> Option<u32> {
-    t.child(node, "type").or_else(|| t.documented_child(node, "type").filter(|_| script))
+    t.child(node, "type")
+        .or_else(|| t.documented_child(node, "type").filter(|_| script))
 }

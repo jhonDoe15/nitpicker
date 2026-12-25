@@ -104,9 +104,19 @@ fn literal(file: &ParsedFile, kind: Kind, written: &str) -> String {
     if !matches!(kind, Kind::Str | Kind::NoSubstitutionTemplate | Kind::TemplateHead) {
         return written.to_string();
     }
-    let text = if kind == Kind::Str { format!("\"{}", &written[1..written.len() - 1]) } else { written.to_string() };
-    let relative = written.get(1..).is_some_and(|rest| rest.starts_with("./") || rest.starts_with("../"));
-    if relative { format!("{}|{text}", folder(file.path)) } else { text }
+    let text = if kind == Kind::Str {
+        format!("\"{}", &written[1..written.len() - 1])
+    } else {
+        written.to_string()
+    };
+    let relative = written
+        .get(1..)
+        .is_some_and(|rest| rest.starts_with("./") || rest.starts_with("../"));
+    if relative {
+        format!("{}|{text}", folder(file.path))
+    } else {
+        text
+    }
 }
 
 pub struct Names {
@@ -142,7 +152,13 @@ pub fn pieces(
         out.push(if own(symbol) {
             Piece::Own(symbol)
         } else {
-            Piece::Text(names.modules.get(&symbol).cloned().unwrap_or_else(|| written.to_string()))
+            Piece::Text(
+                names
+                    .modules
+                    .get(&symbol)
+                    .cloned()
+                    .unwrap_or_else(|| written.to_string()),
+            )
         });
     }
     out

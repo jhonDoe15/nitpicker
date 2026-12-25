@@ -22,14 +22,14 @@ pub mod stores;
 mod styling;
 pub mod variable_scope;
 
-pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use super::Rule;
+pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 
 use crate::typescript::rules::loop_repeats::names::pattern_names;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
-use oxc_semantic::SymbolId;
 use crate::typescript::rules::support::view::{Node, Value};
+use oxc_semantic::SymbolId;
 
 const EFFECT_HOOKS: [&str; 2] = ["useEffect", "useLayoutEffect"];
 const REACT_PACKAGE: &str = "react";
@@ -87,7 +87,11 @@ pub fn member_name(member: Node) -> Option<String> {
     }
     let property = member.node("property")?;
     if !member.flag("computed") {
-        return if property.is("Identifier") { name_of(Some(property)) } else { None };
+        return if property.is("Identifier") {
+            name_of(Some(property))
+        } else {
+            None
+        };
     }
     string_of(property)
 }
@@ -99,8 +103,13 @@ pub fn defs_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Vec<
 
 /// `importDefinition`: the first import binding of the variable, when it imports from `react`.
 fn react_import<'s>(definitions: &[Def<'s>]) -> Option<Node<'s>> {
-    let definition = definitions.iter().find(|definition| definition.kind == DefKind::ImportBinding)?;
-    let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"))?;
+    let definition = definitions
+        .iter()
+        .find(|definition| definition.kind == DefKind::ImportBinding)?;
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| parent.is("ImportDeclaration"))?;
     let source = declaration.node("source").and_then(string_of);
     (source.as_deref() == Some(REACT_PACKAGE)).then_some(definition.node)
 }
@@ -121,8 +130,14 @@ pub fn hook_name(scopes: &Scopes, callee: Node) -> Option<String> {
         let node = react_import(&definitions).filter(|node| node.is("ImportSpecifier"))?;
         return name_of(node.node("imported"));
     }
-    let object = callee.node("object").filter(|object| callee.is("MemberExpression") && object.is("Identifier"))?;
-    if is_namespace(scopes, object) { member_name(callee) } else { None }
+    let object = callee
+        .node("object")
+        .filter(|object| callee.is("MemberExpression") && object.is("Identifier"))?;
+    if is_namespace(scopes, object) {
+        member_name(callee)
+    } else {
+        None
+    }
 }
 
 /// `isEffectCallback`: a function passed first to `useEffect` or `useLayoutEffect`.
@@ -130,16 +145,24 @@ pub fn is_effect_callback(scopes: &Scopes, node: Node) -> bool {
     if !is_function(node) {
         return false;
     }
-    let Some(call) = node.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = node.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     if call.list("arguments").first().copied().flatten() != Some(node) {
         return false;
     }
-    call.node("callee").and_then(|callee| hook_name(scopes, callee)).is_some_and(|name| EFFECT_HOOKS.contains(&name.as_str()))
+    call.node("callee")
+        .and_then(|callee| hook_name(scopes, callee))
+        .is_some_and(|name| EFFECT_HOOKS.contains(&name.as_str()))
 }
 
 /// The second argument of a hook call is `[]`.
 pub fn runs_once(call: Node) -> bool {
-    call.list("arguments").get(1).copied().flatten().is_some_and(|dependencies| dependencies.is("ArrayExpression") && dependencies.list("elements").is_empty())
+    call.list("arguments")
+        .get(1)
+        .copied()
+        .flatten()
+        .is_some_and(|dependencies| dependencies.is("ArrayExpression") && dependencies.list("elements").is_empty())
 }
 
 /// `constFunctionOf`: the function a definition declares, by `function` or as the initializer of a `const` name.
@@ -147,7 +170,13 @@ pub fn const_function_of<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     if definition.kind == DefKind::FunctionName {
         return Some(definition.node).filter(|node| is_function(*node));
     }
-    let is_const = definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
+    let is_const = definition.kind == DefKind::Variable
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const");
     let init = definition.node.node("init").filter(|_| is_const)?;
     let named = definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     (named && is_function(init)).then_some(init)
@@ -169,9 +198,12 @@ pub fn own_nodes(root: Node) -> Vec<Node> {
 /// The `catch` clause whose parameter oxc merged the variable with (a `var` of the same name in the clause's body),
 /// when the node is in that clause's body: ESLint binds the name there to the parameter.
 pub fn catching_clause<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId, node: Node<'s>) -> Option<Node<'s>> {
-    scopes.defs(symbol).into_iter().filter(|definition| definition.kind == DefKind::CatchClause).map(|definition| definition.node).find(|clause| {
-        clause.is("CatchClause") && clause.node("body").is_some_and(|body| body.contains(node))
-    })
+    scopes
+        .defs(symbol)
+        .into_iter()
+        .filter(|definition| definition.kind == DefKind::CatchClause)
+        .map(|definition| definition.node)
+        .find(|clause| clause.is("CatchClause") && clause.node("body").is_some_and(|body| body.contains(node)))
 }
 
 /// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable too, and the uses inside a
@@ -181,15 +213,26 @@ pub fn references_of<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId) -> Vec<Refer
     scopes
         .references_with_types(symbol)
         .into_iter()
-        .filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none() && !in_shadowing_catch(scopes, symbol, &name, reference.identifier))
+        .filter(|reference| {
+            catching_clause(scopes, symbol, reference.identifier).is_none()
+                && !in_shadowing_catch(scopes, symbol, &name, reference.identifier)
+        })
         .collect()
 }
 
 /// The node is in the body of a `catch` clause whose parameter declares the name of a variable declared outside
 /// it: a `var` of that name there joins the outer variable in oxc, but ESLint binds it to the parameter.
 fn in_shadowing_catch(scopes: &Scopes, symbol: SymbolId, name: &str, node: Node) -> bool {
-    node.ancestors().filter(|ancestor| ancestor.is("CatchClause")).any(|clause| {
-        let Some(body) = clause.node("body").filter(|body| body.contains(node)) else { return false };
-        pattern_names(clause.node("param")).iter().any(|bound| bound == name) && scopes.defs(symbol).iter().any(|definition| !body.contains(definition.name))
-    })
+    node.ancestors()
+        .filter(|ancestor| ancestor.is("CatchClause"))
+        .any(|clause| {
+            let Some(body) = clause.node("body").filter(|body| body.contains(node)) else {
+                return false;
+            };
+            pattern_names(clause.node("param")).iter().any(|bound| bound == name)
+                && scopes
+                    .defs(symbol)
+                    .iter()
+                    .any(|definition| !body.contains(definition.name))
+        })
 }

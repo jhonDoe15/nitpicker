@@ -87,7 +87,12 @@ pub fn each<T: Send>(files: &[Listed], tests: &TestModules, work: impl Fn(&Opene
             }
             let _parents = ParentTable::of(root);
             let written = !is_test_file(&listed.shown) && !is_generated(&file.text);
-            let opened = Opened { file, shown: &listed.shown, model: Model::of(file), written };
+            let opened = Opened {
+                file,
+                shown: &listed.shown,
+                model: Model::of(file),
+                written,
+            };
             engine::guard::file(PASS, &listed.shown, || work(&opened)).ok()
         })
         .collect()
@@ -111,8 +116,12 @@ pub fn module_at(file: &SourceFile, node: Node) -> String {
 pub fn reach(file: &SourceFile, item: Node) -> Reach {
     let module = module_at(file, item);
     let root = module.split("::").next().unwrap_or_default().to_string();
-    let written = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier");
-    let text: String = written.map(|node| file.text_of(node).split_whitespace().collect()).unwrap_or_default();
+    let written = named_children(item)
+        .into_iter()
+        .find(|child| child.kind() == "visibility_modifier");
+    let text: String = written
+        .map(|node| file.text_of(node).split_whitespace().collect())
+        .unwrap_or_default();
     match (visibility(file, item), text.as_str()) {
         (Visibility::Exported, _) => Reach::Everywhere,
         (Visibility::Hidden, _) => Reach::Within(module),

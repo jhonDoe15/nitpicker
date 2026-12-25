@@ -1,7 +1,7 @@
 //! `constant-resolution.mts`, `security-values.mts` and the node views of the ESLint plugin, on the ESTree view.
+use super::Env;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_function, name_of, unwrap};
-use super::Env;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -12,7 +12,10 @@ pub fn unwrapped(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
 fn unwrap_types(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "TSTypeAssertion") {
+    while matches!(
+        node.kind(),
+        "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "TSTypeAssertion"
+    ) {
         match node.node("expression") {
             Some(inner) => node = inner,
             None => break,
@@ -29,7 +32,9 @@ pub fn is_call(node: Node) -> bool {
 pub fn member_name(member: Node) -> Option<String> {
     let property = member.node("property");
     if !member.flag("computed") {
-        return property.filter(|property| property.is("Identifier")).and_then(|property| name_of(Some(property)));
+        return property
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| name_of(Some(property)));
     }
     string_value(property)
 }
@@ -77,7 +82,9 @@ fn constant_initializer<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, depth: usize)
         return None;
     }
     let definitions = env.scopes.defs(env.scopes.variable_named(node)?);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let declaration = definition.node.parent()?;
     let constant = definition.kind == DefKind::Variable
         && declaration.text("kind").as_deref() == Some("const")
@@ -89,7 +96,9 @@ fn constant_initializer<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, depth: usize)
 pub fn resolve_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     let node = node.filter(|node| node.is("Identifier"))?;
     let definitions = env.scopes.defs(env.scopes.variable_named(node)?);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     match definition.kind {
         DefKind::FunctionName => Some(definition.node),
         DefKind::Variable if definition.node.parent()?.text("kind").as_deref() == Some("const") => {

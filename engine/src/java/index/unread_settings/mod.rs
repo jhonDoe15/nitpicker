@@ -36,7 +36,10 @@ pub fn unread_settings(view: &View) -> Vec<Value> {
     let mentioned = names::Mentioned::read(view);
     let shared = shapes.shared();
     found.retain(|(property, owner)| !escapes.escaped(*owner) && !mentioned.names(property));
-    let unread: BTreeSet<Bound> = found.iter().map(|(property, owner)| (*owner, property.field.as_str())).collect();
+    let unread: BTreeSet<Bound> = found
+        .iter()
+        .map(|(property, owner)| (*owner, property.field.as_str()))
+        .collect();
     let mut rows: Vec<Value> = found
         .into_iter()
         .filter(|(property, _)| !property.keys.iter().any(|key| shared.elsewhere(key, &unread)))
@@ -68,9 +71,11 @@ fn closed(view: &View, name: Symbol) -> bool {
 
 fn unread(view: &View, shape: &Shape, property: &Property) -> bool {
     let field = shape.class.fields.iter().find(|field| *field.name == *property.field);
-    let accessors = shape.class.methods.iter().filter(|method| {
-        is_getter(method, &property.field) || (*method.name == *setter(&property.field))
-    });
+    let accessors = shape
+        .class
+        .methods
+        .iter()
+        .filter(|method| is_getter(method, &property.field) || (*method.name == *setter(&property.field)));
     property.bound
         && !property.keys.is_empty()
         && field.is_some_and(plain_field)
@@ -80,12 +85,20 @@ fn unread(view: &View, shape: &Shape, property: &Property) -> bool {
 
 fn plain_field(field: &Field) -> bool {
     field.access & ACC_DEPRECATED == 0
-        && field.visible_annotations.iter().chain(&field.invisible_annotations).all(understood)
+        && field
+            .visible_annotations
+            .iter()
+            .chain(&field.invisible_annotations)
+            .all(understood)
 }
 
 fn plain_method(method: &Method) -> bool {
     method.access & ACC_DEPRECATED == 0
-        && method.visible_annotations.iter().chain(&method.invisible_annotations).all(understood)
+        && method
+            .visible_annotations
+            .iter()
+            .chain(&method.invisible_annotations)
+            .all(understood)
 }
 
 fn is_getter(method: &Method, field: &str) -> bool {
@@ -97,12 +110,23 @@ fn used(view: &View, shape: &Shape, field: &str) -> Option<bool> {
     let owner = &*shape.class.name;
     let declared = shape.class.fields.iter().find(|found| *found.name == *field)?;
     let field_symbol = names.find(&format!("{owner}#{field}:{}", declared.desc))?;
-    let Answer::Known(readers) = view.users(field_symbol) else { return None };
+    let Answer::Known(readers) = view.users(field_symbol) else {
+        return None;
+    };
     let split = |from: Symbol| names.text(from).split_once('#');
-    let own = |from: Symbol| split(from).filter(|(class, _)| *class == owner).map(|(_, method)| method);
+    let own = |from: Symbol| {
+        split(from)
+            .filter(|(class, _)| *class == owner)
+            .map(|(_, method)| method)
+    };
     let mut called: Vec<&Method> = Vec::new();
-    for reader in readers.iter().filter(|user| user.role != Role::Test && user.kind != Kind::Write) {
-        let Some(method) = own(reader.from) else { return Some(true) };
+    for reader in readers
+        .iter()
+        .filter(|user| user.role != Role::Test && user.kind != Kind::Write)
+    {
+        let Some(method) = own(reader.from) else {
+            return Some(true);
+        };
         if describes(&shape.class, method) {
             continue;
         }
@@ -114,7 +138,9 @@ fn used(view: &View, shape: &Shape, field: &str) -> Option<bool> {
     }
     for getter in called {
         let getter = names.find(&format!("{owner}#{}{}", getter.name, getter.desc))?;
-        let Answer::Known(users) = view.getter_users(getter) else { return None };
+        let Answer::Known(users) = view.getter_users(getter) else {
+            return None;
+        };
         let outside = |from: Symbol| own(from).is_none_or(|method| !describes(&shape.class, method));
         if users.iter().any(|user| user.role != Role::Test && outside(user.from)) {
             return Some(true);

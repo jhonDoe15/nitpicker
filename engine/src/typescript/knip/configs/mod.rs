@@ -57,8 +57,11 @@ fn resolve(
     }
     let cwd = absolute(workspace.dir);
     let config_file = text_join(&cwd, file);
-    let origin =
-        ScriptsOrigin { dir: workspace.dir, manifest: workspace.manifest, containing_file: config_file.clone() };
+    let origin = ScriptsOrigin {
+        dir: workspace.dir,
+        manifest: workspace.manifest,
+        containing_file: config_file.clone(),
+    };
     let options = plugins::Options {
         cwd: &cwd,
         is_manifest: manifest,

@@ -31,13 +31,22 @@ pub fn read(file: &SourceFile, display: &str) -> Read {
     for unit in &mut units {
         unit.converts = unit.start.and_then(|line| converting.remove(&line));
     }
-    Read { units, sites: reader.sites.take() }
+    Read {
+        units,
+        sites: reader.sites.take(),
+    }
 }
 
 fn settled(item: &mut Option<String>, first: &HashMap<String, String>) {
     if let Some(text) = item.as_mut().filter(|text| text.contains(MARK)) {
         let parts = text.split(MARK).enumerate();
-        let settled = parts.map(|(at, part)| if at % 2 == 1 { first.get(part).map_or(part, String::as_str) } else { part });
+        let settled = parts.map(|(at, part)| {
+            if at % 2 == 1 {
+                first.get(part).map_or(part, String::as_str)
+            } else {
+                part
+            }
+        });
         *text = settled.collect();
     }
 }

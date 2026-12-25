@@ -20,11 +20,20 @@ struct Transaction<'v> {
 
 fn transaction_of<'v>(held: &mut Held<'_, 'v>, node: Node<'v>, program: Node<'v>) -> Option<Transaction<'v>> {
     if let Some(function) = transaction_callback(node) {
-        return Some(Transaction { opener: function.parent()?, body: function.node("body")? });
+        return Some(Transaction {
+            opener: function.parent()?,
+            body: function.node("body")?,
+        });
     }
     let scope = held_scope(None, held, ScopeKind::Transaction, node, program)?;
-    let builder = scope.opener.parent().is_some_and(|parent| parent.is("MemberExpression"));
-    (scope.param.is_some() && !builder).then_some(Transaction { opener: scope.opener, body: scope.root })
+    let builder = scope
+        .opener
+        .parent()
+        .is_some_and(|parent| parent.is("MemberExpression"));
+    (scope.param.is_some() && !builder).then_some(Transaction {
+        opener: scope.opener,
+        body: scope.root,
+    })
 }
 
 fn cache_message(write: &str, opener: &str) -> String {
@@ -42,12 +51,19 @@ fn local_message(written: &str, write: &str, opener: &str) -> String {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
-    let clients = Clients { scopes, bindings: imported_bindings(program) };
+    let clients = Clients {
+        scopes,
+        bindings: imported_bindings(program),
+    };
     let mut held = Held::of(scopes);
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(kind) = cache_kind_of(&clients, call) else { continue };
-        let Some(transaction) = transaction_of(&mut held, call, program) else { continue };
+        let Some(kind) = cache_kind_of(&clients, call) else {
+            continue;
+        };
+        let Some(transaction) = transaction_of(&mut held, call, program) else {
+            continue;
+        };
         if in_after_commit_hook(call, transaction.body) {
             continue;
         }
@@ -57,9 +73,14 @@ pub fn check(context: &mut Context) {
             found.push((call.start(), call.end(), cache_message(&write, &opener)));
             continue;
         }
-        let written = written_value(scopes, &call.nodes("arguments"), transaction.body).filter(|written| written.is("CallExpression"));
+        let written = written_value(scopes, &call.nodes("arguments"), transaction.body)
+            .filter(|written| written.is("CallExpression"));
         if let Some(written) = written {
-            found.push((call.start(), call.end(), local_message(&label(written), &write, &opener)));
+            found.push((
+                call.start(),
+                call.end(),
+                local_message(&label(written), &write, &opener),
+            ));
         }
     }
     for (start, end, text) in found {

@@ -7,11 +7,43 @@ mod tests;
 use crate::rust::rules::support::{PER_ELEMENT, View, arguments, bound, callee, declaration, receiver};
 use deferred::spawned_here;
 
-const SOURCES: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "lines", "chars", "keys", "values", "split"];
+const SOURCES: &[&str] = &[
+    "iter",
+    "iter_mut",
+    "into_iter",
+    "drain",
+    "lines",
+    "chars",
+    "keys",
+    "values",
+    "split",
+];
 const ADAPTERS: &[&str] = &[
-    "map", "filter", "filter_map", "flat_map", "flatten", "enumerate", "zip", "rev", "skip", "take", "chain",
-    "cloned", "copied", "step_by", "peekable", "inspect", "skip_while", "take_while", "map_while", "scan",
-    "buffered", "buffer_unordered", "into_keys", "into_values", "trim",
+    "map",
+    "filter",
+    "filter_map",
+    "flat_map",
+    "flatten",
+    "enumerate",
+    "zip",
+    "rev",
+    "skip",
+    "take",
+    "chain",
+    "cloned",
+    "copied",
+    "step_by",
+    "peekable",
+    "inspect",
+    "skip_while",
+    "take_while",
+    "map_while",
+    "scan",
+    "buffered",
+    "buffer_unordered",
+    "into_keys",
+    "into_values",
+    "trim",
 ];
 const BATCHES: &[&str] = &["chunks", "chunks_exact", "chunks_mut", "windows"];
 const BATCHED: &[&str] = &["chunk", "batch", "page"];
@@ -45,7 +77,10 @@ fn calls_any(view: &View, node: u32, names: &[&str]) -> bool {
 
 fn constant(name: &str) -> bool {
     let last = name.rsplit("::").next().unwrap_or(name);
-    last.len() > 1 && last.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+    last.len() > 1
+        && last
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 fn written_out(view: &View, value: u32) -> bool {
@@ -72,10 +107,11 @@ fn capped(view: &View, link: u32) -> bool {
 }
 
 pub fn few(view: &View, iterable: u32) -> bool {
-    let counted = |link: u32| {
-        view.kind(link) == "range_expression" && bounded(view, link) && !view.text(link).contains(".len()")
-    };
-    chain(view, iterable).into_iter().any(|link| capped(view, link) || counted(link))
+    let counted =
+        |link: u32| view.kind(link) == "range_expression" && bounded(view, link) && !view.text(link).contains(".len()");
+    chain(view, iterable)
+        .into_iter()
+        .any(|link| capped(view, link) || counted(link))
 }
 
 pub fn fixed(view: &View, iterable: u32) -> bool {
@@ -99,7 +135,9 @@ pub fn fixed(view: &View, iterable: u32) -> bool {
 }
 
 fn retries(view: &View, around: u32, iterable: u32) -> bool {
-    let range = chain(view, iterable).iter().any(|link| view.kind(*link) == "range_expression");
+    let range = chain(view, iterable)
+        .iter()
+        .any(|link| view.kind(*link) == "range_expression");
     let binding = view.field(around, "pattern").map_or("", |pattern| view.text(pattern));
     range && (binding == "_" || ATTEMPTS.iter().any(|word| binding.contains(word)))
 }
@@ -151,7 +189,9 @@ pub fn per_item(view: &View, node: u32) -> Option<u32> {
             }
             "closure_expression" if closure_runs_per_element(view, outer) => {
                 let walks = view.parent(outer).and_then(|list| view.parent(list));
-                let skipped = walks.and_then(|call| receiver(view, call)).is_some_and(|walked| few(view, walked));
+                let skipped = walks
+                    .and_then(|call| receiver(view, call))
+                    .is_some_and(|walked| few(view, walked));
                 return (!skipped && !calls_any(view, outer, OWN_SCOPE)).then_some(outer);
             }
             _ => {}
@@ -187,5 +227,6 @@ pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
 }
 
 pub fn loop_bound(view: &View, around: u32, name: &str) -> bool {
-    view.field(around, "pattern").is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
+    view.field(around, "pattern")
+        .is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
 }

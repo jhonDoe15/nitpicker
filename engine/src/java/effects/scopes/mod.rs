@@ -29,11 +29,26 @@ pub(crate) const TRANSACTIONAL: &[&str] = &[
 ];
 const SUSPENDED: &[&str] = &["NOT_SUPPORTED", "NEVER"];
 const CALLBACKS: &[(&str, &[&str])] = &[
-    ("org/springframework/transaction/support/TransactionOperations", &["execute", "executeWithoutResult"]),
-    ("org/springframework/transaction/support/TransactionOperationsExtensionsKt", &["executeWithoutResult"]),
-    ("org/springframework/transaction/reactive/TransactionalOperator", &["execute", "executeAndAwait"]),
-    ("org/jetbrains/exposed/sql/transactions/ThreadLocalTransactionManagerKt", &["transaction", "transaction$default"]),
-    ("org/jetbrains/exposed/v1/jdbc/transactions/TransactionApiKt", &["transaction", "transaction$default"]),
+    (
+        "org/springframework/transaction/support/TransactionOperations",
+        &["execute", "executeWithoutResult"],
+    ),
+    (
+        "org/springframework/transaction/support/TransactionOperationsExtensionsKt",
+        &["executeWithoutResult"],
+    ),
+    (
+        "org/springframework/transaction/reactive/TransactionalOperator",
+        &["execute", "executeAndAwait"],
+    ),
+    (
+        "org/jetbrains/exposed/sql/transactions/ThreadLocalTransactionManagerKt",
+        &["transaction", "transaction$default"],
+    ),
+    (
+        "org/jetbrains/exposed/v1/jdbc/transactions/TransactionApiKt",
+        &["transaction", "transaction$default"],
+    ),
 ];
 pub(super) const RETRYABLE: &[&str] = &[
     "Lorg/springframework/retry/annotation/Retryable;",
@@ -44,9 +59,17 @@ pub(super) const RETRYABLE: &[&str] = &[
 /// characters after it.
 const RETRY_CALLS: &[(&str, &[&str], &[&str])] = &[
     ("io/github/resilience4j/retry/Retry", &[], &["decorate", "execute"]),
-    ("io/github/resilience4j/kotlin/retry/RetryKt", &[], &["decorate", "execute"]),
+    (
+        "io/github/resilience4j/kotlin/retry/RetryKt",
+        &[],
+        &["decorate", "execute"],
+    ),
     ("org/springframework/retry/RetryOperations", &["execute"], &[]),
-    ("org/springframework/core/retry/RetryOperations", &["execute", "invoke"], &[]),
+    (
+        "org/springframework/core/retry/RetryOperations",
+        &["execute", "invoke"],
+        &[],
+    ),
     ("dev/failsafe/FailsafeExecutor", &[], &["get", "run", "compose"]),
     ("net/jodah/failsafe/FailsafeExecutor", &[], &["get", "run"]),
 ];
@@ -63,7 +86,12 @@ pub struct Scope {
 impl Scope {
     fn whole(label: &str, flow: Rc<MethodFlow>) -> Scope {
         let end = flow.len().saturating_sub(1);
-        Scope { label: label.to_string(), flow, start: 0, end }
+        Scope {
+            label: label.to_string(),
+            flow,
+            start: 0,
+            end,
+        }
     }
 }
 
@@ -132,7 +160,11 @@ pub(super) fn retrying(program: &Program, call: &Member) -> bool {
 
 impl<'a> Scopes<'a> {
     pub fn new(program: &'a Program) -> Scopes<'a> {
-        Scopes { program, walker: Walker::new(program, false), locks: Locks::new(program) }
+        Scopes {
+            program,
+            walker: Walker::new(program, false),
+            locks: Locks::new(program),
+        }
     }
 
     fn consumer_call<'f>(flow: &'f MethodFlow, consumer: Option<usize>) -> Option<&'f std::sync::Arc<Member>> {
@@ -146,10 +178,17 @@ impl<'a> Scopes<'a> {
                 found.push(Scope::whole("@Transactional", flow.clone()));
             }
             for lambda in self.program.lambdas(&flow).iter() {
-                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else { continue };
+                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else {
+                    continue;
+                };
                 if self.callback(call) {
                     let label = summaries::label(&call.owner, &call.name, &call.desc);
-                    found.push(Scope { label, flow: flow.clone(), start: lambda.index, end: lambda.index });
+                    found.push(Scope {
+                        label,
+                        flow: flow.clone(),
+                        start: lambda.index,
+                        end: lambda.index,
+                    });
                 }
             }
         }
@@ -162,7 +201,9 @@ impl<'a> Scopes<'a> {
     pub fn writes(scope: &Scope) -> bool {
         let flow = &scope.flow;
         let declared = || annotated(&flow.owner.class, flow.def(), TRANSACTIONAL);
-        let Some(annotation) = (scope.end > scope.start).then(declared) else { return true };
+        let Some(annotation) = (scope.end > scope.start).then(declared) else {
+            return true;
+        };
         let read_only = matches!(annotations::value(annotation, "readOnly"), Some(Element::Boolean(true)));
         let supports = |name: &str| annotations::enum_value(annotation, name) == Some("SUPPORTS");
         !read_only && !supports("propagation") && !supports("value")
@@ -186,15 +227,25 @@ impl<'a> Scopes<'a> {
         for flow in self.program.summarised() {
             if let Some(annotation) = annotated(&flow.owner.class, flow.def(), RETRYABLE) {
                 let desc = &annotation.desc;
-                let label = format!("@{}", desc[desc.rfind('/').map_or(0, |slash| slash + 1)..].replace(';', ""));
+                let label = format!(
+                    "@{}",
+                    desc[desc.rfind('/').map_or(0, |slash| slash + 1)..].replace(';', "")
+                );
                 found.push(Scope::whole(&label, flow.clone()));
             }
             for lambda in self.program.lambdas(&flow).iter() {
-                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else { continue };
+                let Some(call) = Self::consumer_call(&flow, lambda.consumer) else {
+                    continue;
+                };
                 let at = lambda.consumer.unwrap_or_default();
                 if retrying(self.program, call) && self.with_retry_policy(&flow, at, call) {
                     let label = summaries::label(&call.owner, &call.name, &call.desc);
-                    found.push(Scope { label, flow: flow.clone(), start: lambda.index, end: lambda.index });
+                    found.push(Scope {
+                        label,
+                        flow: flow.clone(),
+                        start: lambda.index,
+                        end: lambda.index,
+                    });
                 }
             }
             if !flow.analyzed() {
@@ -203,7 +254,12 @@ impl<'a> Scopes<'a> {
             for found_loop in self.program.loops(&flow).iter() {
                 for (from, to) in &found_loop.attempts {
                     let end = to.wrapping_sub(1);
-                    found.push(Scope { label: "retry loop".into(), flow: flow.clone(), start: *from, end });
+                    found.push(Scope {
+                        label: "retry loop".into(),
+                        flow: flow.clone(),
+                        start: *from,
+                        end,
+                    });
                 }
             }
         }
@@ -231,7 +287,11 @@ impl<'a> Scopes<'a> {
         }
         for index in start..=end.min(flow.len().saturating_sub(1)) {
             if let Some(call) = flow.call(index).filter(|_| index < flow.len()) {
-                found.push(Call { flow: flow.clone(), index, target: call.clone() });
+                found.push(Call {
+                    flow: flow.clone(),
+                    index,
+                    target: call.clone(),
+                });
             }
         }
         for lambda in self.program.lambdas(flow).iter() {
@@ -240,7 +300,11 @@ impl<'a> Scopes<'a> {
                 continue;
             }
             if let Some(target) = &lambda.reference {
-                found.push(Call { flow: flow.clone(), index: lambda.index, target: target.clone() });
+                found.push(Call {
+                    flow: flow.clone(),
+                    index: lambda.index,
+                    target: target.clone(),
+                });
             }
             for body in &lambda.bodies {
                 self.collect(body, 0, body.len().saturating_sub(1), found, seen, depth + 1);
@@ -268,11 +332,24 @@ impl<'a> Scopes<'a> {
             let put = |at: usize| flow_put(other, at).is_some_and(|written| written.name == field.name);
             (0..other.len()).any(put)
         };
-        if self.program.bodies(&flow.owner).iter().any(|other| puts(other) && mentions_retry_policy(other)) {
+        if self
+            .program
+            .bodies(&flow.owner)
+            .iter()
+            .any(|other| puts(other) && mentions_retry_policy(other))
+        {
             return true;
         }
-        let constructors = flow.owner.class.methods.iter().enumerate().filter(|(_, method)| &*method.name == "<init>");
-        constructors.map(|(at, _)| self.program.flow(&flow.owner, at)).any(|init| mentions_retry_policy(&init))
+        let constructors = flow
+            .owner
+            .class
+            .methods
+            .iter()
+            .enumerate()
+            .filter(|(_, method)| &*method.name == "<init>");
+        constructors
+            .map(|(at, _)| self.program.flow(&flow.owner, at))
+            .any(|init| mentions_retry_policy(&init))
     }
 
     /// Whether the call goes to a method that suspends the transaction around it.
@@ -294,5 +371,6 @@ impl<'a> Scopes<'a> {
 
 /// The field a `putfield` at the node writes.
 fn flow_put(flow: &MethodFlow, at: usize) -> Option<&std::sync::Arc<Member>> {
-    flow.field(at).filter(|_| flow.is(at, crate::java::bytecode::code::opcodes::PUTFIELD))
+    flow.field(at)
+        .filter(|_| flow.is(at, crate::java::bytecode::code::opcodes::PUTFIELD))
 }

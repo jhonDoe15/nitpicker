@@ -128,7 +128,11 @@ impl<'a, 'f> Walk<'a, 'f> {
             if !value.is(What::Failed) && value.what != What::Raised {
                 let state = self.copied();
                 let Some(frame) = self.closures.last_mut() else { return };
-                *frame = Some(frame.take().map_or_else(|| state.clone(), |held| held.joined(state.clone())));
+                *frame = Some(
+                    frame
+                        .take()
+                        .map_or_else(|| state.clone(), |held| held.joined(state.clone())),
+                );
             }
             self.state.is_over = true;
             return;
@@ -140,7 +144,10 @@ impl<'a, 'f> Walk<'a, 'f> {
         self.outcome.hands_on |= value.what == What::Empty && (value.due || self.state.because.is_some());
         if let Some(node) = answer.filter(|_| value.what != What::Raised) {
             let node = self.unwrapped(node);
-            self.state.events.push(Event::Claimed { node, because: self.state.because });
+            self.state.events.push(Event::Claimed {
+                node,
+                because: self.state.because,
+            });
         }
         let events = std::mem::take(&mut self.state.events);
         self.outcome.paths.push(events);
@@ -148,9 +155,11 @@ impl<'a, 'f> Walk<'a, 'f> {
 
     fn unwrapped(&self, node: u32) -> u32 {
         match self.view.kind(node) {
-            "expression_statement" | "return_expression" => {
-                self.view.children(node).last().map_or(node, |inner| self.unwrapped(*inner))
-            }
+            "expression_statement" | "return_expression" => self
+                .view
+                .children(node)
+                .last()
+                .map_or(node, |inner| self.unwrapped(*inner)),
             _ => node,
         }
     }
@@ -177,7 +186,10 @@ impl<'a, 'f> Walk<'a, 'f> {
     fn before(&mut self, node: u32) -> Value {
         match self.view.kind(node) {
             "let_declaration" => {
-                let value = self.view.field(node, "value").map_or(OTHER, |value| self.literal(value));
+                let value = self
+                    .view
+                    .field(node, "value")
+                    .map_or(OTHER, |value| self.literal(value));
                 self.binds(node, value);
                 OTHER
             }
@@ -206,7 +218,10 @@ impl<'a, 'f> Walk<'a, 'f> {
             }
             _ => None,
         });
-        targets.filter_map(|target| self.root(target)).map(str::to_string).collect()
+        targets
+            .filter_map(|target| self.root(target))
+            .map(str::to_string)
+            .collect()
     }
 
     pub fn root(&self, node: u32) -> Option<&'f str> {

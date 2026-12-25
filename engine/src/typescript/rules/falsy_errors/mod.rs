@@ -9,7 +9,12 @@ const RULE: &str = "no-falsy-error-check";
 const TRUTHINESS: &str = "`{name}` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.";
 const TYPEOF_OBJECT: &str = "`typeof {name} === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `{name} !== null` to the test.";
 const EQUALITIES: [&str; 4] = ["===", "!==", "==", "!="];
-const SCOPES: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "Program"];
+const SCOPES: [&str; 4] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "Program",
+];
 const LOGGERS: [&str; 2] = ["console", "logger"];
 
 fn operator(node: Node) -> Option<String> {
@@ -21,9 +26,19 @@ fn is_not(node: Node) -> bool {
 }
 
 fn is_rejection_handler(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
-    let name = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name());
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    let Some(callee) = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+    else {
+        return false;
+    };
+    let name = callee
+        .node("property")
+        .filter(|property| property.is("Identifier"))
+        .and_then(|property| property.name());
     let arguments = call.list("arguments");
     match name.as_deref() {
         Some("catch") => arguments.first().copied().flatten() == Some(function),
@@ -33,7 +48,9 @@ fn is_rejection_handler(function: Node) -> bool {
 }
 
 fn is_loose_annotation(identifier: Node) -> bool {
-    let annotation = identifier.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"));
+    let annotation = identifier
+        .node("typeAnnotation")
+        .and_then(|annotation| annotation.node("typeAnnotation"));
     annotation.is_none_or(|annotation| annotation.is("TSUnknownKeyword") || annotation.is("TSAnyKeyword"))
 }
 
@@ -41,7 +58,12 @@ fn is_loose_annotation(identifier: Node) -> bool {
 /// callback with no annotation or an `unknown`/`any` one.
 fn is_caught_value(scopes: &Scopes, node: Node) -> bool {
     let definitions = defs(scopes, node);
-    let Some(definition) = definitions.first().filter(|definition| definition.name.is("Identifier")) else { return false };
+    let Some(definition) = definitions
+        .first()
+        .filter(|definition| definition.name.is("Identifier"))
+    else {
+        return false;
+    };
     if definition.kind == DefKind::CatchClause {
         return definition.node.node("param") == Some(definition.name);
     }
@@ -95,7 +117,9 @@ impl<'s> Check<'_, '_, 's> {
 
     fn dereferences(&self, branches: &[Option<Node<'s>>], text: &str) -> bool {
         branches.iter().flatten().any(|branch| {
-            std::iter::once(*branch).chain(branch.subtree()).any(|node| node.is("MemberExpression") && node.node("object").is_some_and(|object| self.plain(object) == text))
+            std::iter::once(*branch).chain(branch.subtree()).any(|node| {
+                node.is("MemberExpression") && node.node("object").is_some_and(|object| self.plain(object) == text)
+            })
         })
     }
 
@@ -108,10 +132,16 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn check_coercion(&mut self, node: Node<'s>) {
-        let Some(inner) = node.node("argument").filter(|inner| is_not(*inner)) else { return };
+        let Some(inner) = node.node("argument").filter(|inner| is_not(*inner)) else {
+            return;
+        };
         let parent = node.parent();
         let test_position = parent.is_some_and(|parent| {
-            is_not(parent) || (matches!(parent.kind(), "IfStatement" | "WhileStatement" | "ConditionalExpression") && parent.node("test") == Some(node))
+            is_not(parent)
+                || (matches!(
+                    parent.kind(),
+                    "IfStatement" | "WhileStatement" | "ConditionalExpression"
+                ) && parent.node("test") == Some(node))
         });
         let target = without_negation(inner);
         if !test_position && is_source(self.scopes, target) {
@@ -126,26 +156,47 @@ impl<'s> Check<'_, '_, 's> {
             if operator == "instanceof" {
                 return node.node("left").is_some_and(|left| self.plain(left) == text);
             }
-            let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return false };
+            let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+                return false;
+            };
             return EQUALITIES.contains(&operator.as_str())
-                && ((is_null_literal(right) && self.plain(left) == text) || (is_null_literal(left) && self.plain(right) == text));
+                && ((is_null_literal(right) && self.plain(left) == text)
+                    || (is_null_literal(left) && self.plain(right) == text));
         }
         node.is("LogicalExpression") && operator == "&&" && sides().any(|side| self.plain(side) == text)
     }
 
     fn has_null_guard(&self, from: Node, value: Node) -> bool {
-        let scope = std::iter::once(from).chain(from.ancestors()).find(|node| SCOPES.contains(&node.kind()) || node.parent().is_none()).unwrap_or(from);
+        let scope = std::iter::once(from)
+            .chain(from.ancestors())
+            .find(|node| SCOPES.contains(&node.kind()) || node.parent().is_none())
+            .unwrap_or(from);
         let text = self.plain(value);
-        std::iter::once(scope).chain(scope.subtree()).any(|node| self.guards(node, &text))
+        std::iter::once(scope)
+            .chain(scope.subtree())
+            .any(|node| self.guards(node, &text))
     }
 
     fn check_typeof(&mut self, node: Node<'s>) {
-        let Some(comparison) = node.parent().filter(|parent| parent.is("BinaryExpression") && EQUALITIES.contains(&operator(*parent).unwrap_or_default().as_str())) else {
+        let Some(comparison) = node.parent().filter(|parent| {
+            parent.is("BinaryExpression") && EQUALITIES.contains(&operator(*parent).unwrap_or_default().as_str())
+        }) else {
             return;
         };
-        let other = if comparison.node("left") == Some(node) { comparison.node("right") } else { comparison.node("left") };
+        let other = if comparison.node("left") == Some(node) {
+            comparison.node("right")
+        } else {
+            comparison.node("left")
+        };
         let Some(argument) = node.node("argument") else { return };
-        let object = other.is_some_and(|other| other.is("Literal") && other.text("value").as_deref() == Some("object") && matches!(other.get("value"), crate::typescript::rules::support::view::Value::Text(..)));
+        let object = other.is_some_and(|other| {
+            other.is("Literal")
+                && other.text("value").as_deref() == Some("object")
+                && matches!(
+                    other.get("value"),
+                    crate::typescript::rules::support::view::Value::Text(..)
+                )
+        });
         if object && is_source(self.scopes, argument) && !self.has_null_guard(node, argument) {
             self.report(node, TYPEOF_OBJECT, argument);
         }
@@ -157,7 +208,9 @@ fn is_null_literal(node: Node) -> bool {
 }
 
 fn logger_root(statement: Node) -> Option<Node> {
-    let call = statement.node("expression").filter(|expression| statement.is("ExpressionStatement") && expression.is("CallExpression"))?;
+    let call = statement
+        .node("expression")
+        .filter(|expression| statement.is("ExpressionStatement") && expression.is("CallExpression"))?;
     let mut current = call.node("callee")?;
     while current.is("MemberExpression") {
         current = current.node("object")?;
@@ -166,14 +219,26 @@ fn logger_root(statement: Node) -> Option<Node> {
 }
 
 fn only_logs(branch: Node) -> bool {
-    let statements = if branch.is("BlockStatement") { branch.nodes("body") } else { vec![branch] };
+    let statements = if branch.is("BlockStatement") {
+        branch.nodes("body")
+    } else {
+        vec![branch]
+    };
     !statements.is_empty()
-        && statements.iter().all(|statement| logger_root(*statement).is_some_and(|root| root.is("Identifier") && root.name().is_some_and(|name| LOGGERS.contains(&name.as_ref()))))
+        && statements.iter().all(|statement| {
+            logger_root(*statement).is_some_and(|root| {
+                root.is("Identifier") && root.name().is_some_and(|name| LOGGERS.contains(&name.as_ref()))
+            })
+        })
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let mut check = Check { scopes, text: context.file.text, found: Vec::new() };
+    let mut check = Check {
+        scopes,
+        text: context.file.text,
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         match node.kind() {
             "IfStatement" => {
@@ -184,7 +249,9 @@ pub fn check(context: &mut Context) {
                 check.check_test(node.node("test"), &[node.node("consequent"), alternate]);
             }
             "WhileStatement" => check.check_test(node.node("test"), &[node.node("body")]),
-            "ConditionalExpression" => check.check_test(node.node("test"), &[node.node("consequent"), node.node("alternate")]),
+            "ConditionalExpression" => {
+                check.check_test(node.node("test"), &[node.node("consequent"), node.node("alternate")])
+            }
             "UnaryExpression" if is_not(node) => check.check_coercion(node),
             "UnaryExpression" if operator(node).as_deref() == Some("typeof") => check.check_typeof(node),
             _ => {}

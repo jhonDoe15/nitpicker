@@ -42,12 +42,18 @@ fn locks(program: &Program, flow: &MethodFlow, deep: usize) -> bool {
     };
     let of_a_lambda = |body: &std::rc::Rc<MethodFlow>| deep > 0 && locks(program, body, deep - 1);
     (0..flow.len()).any(|index| flow.is(index, MONITORENTER) || of_a_call(index))
-        || program.lambdas(flow).iter().any(|made| made.bodies.iter().any(of_a_lambda))
+        || program
+            .lambdas(flow)
+            .iter()
+            .any(|made| made.bodies.iter().any(of_a_lambda))
 }
 
 fn pointcuts(method: &Method) -> Vec<String> {
     let advice = method.annotations().filter(|one| one.desc.starts_with(ADVICE));
-    advice.flat_map(|one| ["value", "pointcut"].map(|key| annotations::strings(Some(one), key))).flatten().collect()
+    advice
+        .flat_map(|one| ["value", "pointcut"].map(|key| annotations::strings(Some(one), key)))
+        .flatten()
+        .collect()
 }
 
 impl Guards {
@@ -72,7 +78,8 @@ impl Guards {
             let texts = pointcuts(method);
             for text in &texts {
                 self.everywhere |= !text.contains('@') && text.contains('(') && text.contains('*');
-                self.names.extend(NAMED.captures_iter(text).map(|found| simple(&found[1]).to_string()));
+                self.names
+                    .extend(NAMED.captures_iter(text).map(|found| simple(&found[1]).to_string()));
             }
             if !texts.is_empty() {
                 let kinds = descriptor::arguments(&method.desc);

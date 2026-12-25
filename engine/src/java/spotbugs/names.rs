@@ -34,11 +34,25 @@ pub fn simple(context: &Context, kind: &Type) -> String {
 
 /// `pkg.Class.method(A, B)`, or `new pkg.Class(A, B)` for a constructor. An inner class takes its outer instance first.
 pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&str>) -> String {
-    let creates = TYPE_DECLARATIONS.contains(&declaration.kind()) || declaration.kind().ends_with("constructor_declaration");
-    let holder = if TYPE_DECLARATIONS.contains(&declaration.kind()) { Some(declaration) } else { crate::engine::source::ancestor(declaration, TYPE_DECLARATIONS) };
-    let listed = if declaration.kind() == "compact_constructor_declaration" { holder } else { Some(declaration) };
-    let (erased, _, _) = context.resolver.parameters(listed.and_then(|listed| listed.child_by_field_name("parameters")));
-    let mut shown: Vec<String> = outer.map(|outer| short(&binary(context, outer)).to_string()).into_iter().collect();
+    let creates =
+        TYPE_DECLARATIONS.contains(&declaration.kind()) || declaration.kind().ends_with("constructor_declaration");
+    let holder = if TYPE_DECLARATIONS.contains(&declaration.kind()) {
+        Some(declaration)
+    } else {
+        crate::engine::source::ancestor(declaration, TYPE_DECLARATIONS)
+    };
+    let listed = if declaration.kind() == "compact_constructor_declaration" {
+        holder
+    } else {
+        Some(declaration)
+    };
+    let (erased, _, _) = context
+        .resolver
+        .parameters(listed.and_then(|listed| listed.child_by_field_name("parameters")));
+    let mut shown: Vec<String> = outer
+        .map(|outer| short(&binary(context, outer)).to_string())
+        .into_iter()
+        .collect();
     if creates && holder.is_some_and(|holder| holder.kind() == "enum_declaration") {
         shown.extend(["String".to_string(), "int".to_string()]);
     }
@@ -46,20 +60,35 @@ pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&
     let owner = binary(context, class);
     if creates {
         let local = holder.filter(|holder| crate::java::javac::declared_locally(*holder));
-        shown.extend(local.map(|local| context.compiled().local_class_extras(context.resolver, local)).unwrap_or_default().iter().map(|kind| shown_type(context, kind)));
+        shown.extend(
+            local
+                .map(|local| context.compiled().local_class_extras(context.resolver, local))
+                .unwrap_or_default()
+                .iter()
+                .map(|kind| shown_type(context, kind)),
+        );
         return format!("new {owner}({})", shown.join(", "));
     }
-    let name = declaration.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let name = declaration
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default();
     format!("{owner}.{name}({})", shown.join(", "))
 }
 
 fn shown_type(context: &Context, kind: &Option<Type>) -> String {
-    kind.as_ref().map_or_else(|| "?".to_string(), |kind| simple(context, kind))
+    kind.as_ref()
+        .map_or_else(|| "?".to_string(), |kind| simple(context, kind))
 }
 
 /// `new pkg.Outer$1(Outer, A)`: the constructor the compiler writes for an anonymous class.
 pub fn anonymous(context: &Context, class: &str, creation: Node) -> String {
-    let shown: Vec<String> = context.compiled().anonymous_constructor(context.resolver, creation).iter().map(|kind| shown_type(context, kind)).collect();
+    let shown: Vec<String> = context
+        .compiled()
+        .anonymous_constructor(context.resolver, creation)
+        .iter()
+        .map(|kind| shown_type(context, kind))
+        .collect();
     format!("new {}({})", binary(context, class), shown.join(", "))
 }
 
@@ -68,26 +97,46 @@ pub fn anonymous(context: &Context, class: &str, creation: Node) -> String {
 pub fn lambda(context: &Context, lambda: Node) -> Option<String> {
     let compiled = context.compiled();
     let synthetic = compiled.lambda(lambda)?;
-    let shown: Vec<String> = compiled.lambda_parameters(context.resolver, lambda).iter().map(|kind| shown_type(context, kind)).collect();
-    Some(format!("{}.{}({})", binary(context, &synthetic.owner), synthetic.name.as_ref()?, shown.join(", ")))
+    let shown: Vec<String> = compiled
+        .lambda_parameters(context.resolver, lambda)
+        .iter()
+        .map(|kind| shown_type(context, kind))
+        .collect();
+    Some(format!(
+        "{}.{}({})",
+        binary(context, &synthetic.owner),
+        synthetic.name.as_ref()?,
+        shown.join(", ")
+    ))
 }
 
 /// The method SpotBugs names for code at `node`: the lambda around it, else the method or constructor, else
 /// the constructor of the anonymous class whose initializers hold it. For patterns that report inside method bodies.
 pub fn around(context: &Context, node: Node) -> Option<String> {
-    const BODIES: &[&str] = &["lambda_expression", "method_declaration", "constructor_declaration", "compact_constructor_declaration", "class_body"];
+    const BODIES: &[&str] = &[
+        "lambda_expression",
+        "method_declaration",
+        "constructor_declaration",
+        "compact_constructor_declaration",
+        "class_body",
+    ];
     let body = crate::engine::source::ancestor(node, BODIES)?;
     let scope = context.resolver.scope;
     match body.kind() {
         "lambda_expression" => lambda(context, body),
         "class_body" => {
-            let creation = crate::engine::source::parent(body).filter(|holder| holder.kind() == "object_creation_expression")?;
+            let creation =
+                crate::engine::source::parent(body).filter(|holder| holder.kind() == "object_creation_expression")?;
             Some(anonymous(context, scope.names.get(&creation.id())?, creation))
         }
         _ => {
             let nest = crate::java::types::scope::enclosing_types(scope, body);
             let holder = crate::engine::source::ancestor(body, TYPE_DECLARATIONS);
-            let outer = if body.kind() == "constructor_declaration" { holder.and_then(|holder| crate::java::javac::instance_around(context.resolver, holder)) } else { None };
+            let outer = if body.kind() == "constructor_declaration" {
+                holder.and_then(|holder| crate::java::javac::instance_around(context.resolver, holder))
+            } else {
+                None
+            };
             Some(method(context, nest.first()?, body, outer.as_deref()))
         }
     }

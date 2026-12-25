@@ -34,7 +34,9 @@ fn first_argument(call: Node) -> Option<Node> {
 }
 
 fn is_cypress_wait(scopes: &Scopes, call: Node) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
     let object = callee.node("object").filter(|object| object.is("Identifier"));
     object.is_some_and(|object| object.name().as_deref() == Some("cy"))
         && property_name(Some(callee)).as_deref() == Some("wait")
@@ -47,7 +49,10 @@ fn is_playwright_timeout(call: Node) -> bool {
     property_name(callee).as_deref() == Some("waitForTimeout")
 }
 
-fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes: &Scopes<'_, 'v>) -> Vec<(Found, Node<'v>)> {
+fn findings<'v>(
+    view: &'v crate::typescript::rules::support::view::View,
+    scopes: &Scopes<'_, 'v>,
+) -> Vec<(Found, Node<'v>)> {
     let timer_promises = module_bindings(view.program(), &TIMER_PROMISE_MODULES);
     let real_timers = !fakes_timers(view);
     let mut found = Vec::new();
@@ -55,9 +60,12 @@ fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes:
         match node.kind() {
             "AwaitExpression" => {
                 let slept = node.node("argument").filter(|argument| {
-                    is_promise_executor_sleep(*argument, &timer_promises) || real_timers && is_library_sleep(scopes, *argument)
+                    is_promise_executor_sleep(*argument, &timer_promises)
+                        || real_timers && is_library_sleep(scopes, *argument)
                 });
-                let counted = |argument| !handed_over(scopes, node) && !polls(node) && !calls_timer_helper(scopes, argument, &timer_promises);
+                let counted = |argument| {
+                    !handed_over(scopes, node) && !polls(node) && !calls_timer_helper(scopes, argument, &timer_promises)
+                };
                 if slept.is_some_and(counted) {
                     found.push((Found::FixedSleep, node));
                 }
@@ -71,7 +79,12 @@ fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes:
                 }
             }
             "MemberExpression" if property_name(Some(node)).as_deref() == Some("rejects") => {
-                let Some(expect_call) = node.node("object").filter(|object| object.is("CallExpression") && is_expect_call(Some(*object))) else { continue };
+                let Some(expect_call) = node
+                    .node("object")
+                    .filter(|object| object.is("CallExpression") && is_expect_call(Some(*object)))
+                else {
+                    continue;
+                };
                 if is_ui_wait(scopes, resolve_constant(scopes, first_argument(expect_call))) {
                     found.push((Found::NegativeTimeout, expect_call));
                 }
@@ -79,7 +92,11 @@ fn findings<'v>(view: &'v crate::typescript::rules::support::view::View, scopes:
             _ => {}
         }
     }
-    found.extend(other_forms(view, scopes, &timer_promises).into_iter().map(|node| (Found::FixedSleep, node)));
+    found.extend(
+        other_forms(view, scopes, &timer_promises)
+            .into_iter()
+            .map(|node| (Found::FixedSleep, node)),
+    );
     found
 }
 
@@ -93,10 +110,18 @@ pub fn check(context: &mut Context) {
     let advance = runner_word(context, RULE, "advance-fake-time").to_string();
     for (kind, node) in found {
         let message = match kind {
-            Found::FixedSleep => format!("Fixed sleeps are non-deterministic; wait on a condition with {wait}. {EXCEPTION_HINT}"),
-            Found::NegativeTimeout => format!("Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`{advance}`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. {EXCEPTION_HINT}"),
-            Found::PlaywrightTimeout => format!("`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. {EXCEPTION_HINT}"),
-            Found::CypressWait => format!("`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). {EXCEPTION_HINT}"),
+            Found::FixedSleep => {
+                format!("Fixed sleeps are non-deterministic; wait on a condition with {wait}. {EXCEPTION_HINT}")
+            }
+            Found::NegativeTimeout => format!(
+                "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`{advance}`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. {EXCEPTION_HINT}"
+            ),
+            Found::PlaywrightTimeout => format!(
+                "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. {EXCEPTION_HINT}"
+            ),
+            Found::CypressWait => format!(
+                "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). {EXCEPTION_HINT}"
+            ),
         };
         context.report_range(RULE, node.start(), Some(node.end()), message);
     }

@@ -1,7 +1,7 @@
 //! Literals the grammar accepts but Java rejects: a character literal that is not one UTF-16 unit, an escape outside
 //! the set of the Java Language Specification, a line break or an unescaped quote inside a string. PMD and javac
 //! report such a file as a parse error, so the engine counts it as broken.
-use crate::engine::source::{walk, SourceFile};
+use crate::engine::source::{SourceFile, walk};
 
 pub fn has_invalid_literal(file: &SourceFile) -> bool {
     if !file.text.contains('\'') && !file.text.contains('"') {
@@ -18,8 +18,13 @@ pub fn has_invalid_literal(file: &SourceFile) -> bool {
 
 fn valid(written: &str) -> bool {
     let units = translated(written);
-    if let Some(body) = units.strip_prefix(&['"', '"', '"'][..]).and_then(|rest| rest.strip_suffix(&['"', '"', '"'][..])) {
-        let Some(start) = body.iter().position(|unit| *unit == '\n') else { return false };
+    if let Some(body) = units
+        .strip_prefix(&['"', '"', '"'][..])
+        .and_then(|rest| rest.strip_suffix(&['"', '"', '"'][..]))
+    {
+        let Some(start) = body.iter().position(|unit| *unit == '\n') else {
+            return false;
+        };
         if !body[..start].iter().all(|unit| matches!(unit, ' ' | '\t' | '\u{c}')) {
             return false;
         }
@@ -29,7 +34,9 @@ fn valid(written: &str) -> bool {
         Some('\'') if units.len() >= 2 && units.last() == Some(&'\'') => {
             lexed(&units[1..units.len() - 1], Some('\''), false).is_some_and(|length| length == 1)
         }
-        Some('"') if units.len() >= 2 && units.last() == Some(&'"') => lexed(&units[1..units.len() - 1], Some('"'), false).is_some(),
+        Some('"') if units.len() >= 2 && units.last() == Some(&'"') => {
+            lexed(&units[1..units.len() - 1], Some('"'), false).is_some()
+        }
         _ => false,
     }
 }
@@ -48,7 +55,10 @@ pub(super) fn translated(written: &str) -> Vec<char> {
                 next += 1;
             }
             let digits: String = chars[next..chars.len().min(next + 4)].iter().collect();
-            if let Some(unit) = (digits.len() == 4).then(|| u32::from_str_radix(&digits, 16).ok()).flatten() {
+            if let Some(unit) = (digits.len() == 4)
+                .then(|| u32::from_str_radix(&digits, 16).ok())
+                .flatten()
+            {
                 out.push(char::from_u32(unit).unwrap_or('\u{FFFD}'));
                 at = next + 4;
                 backslashes = 0;
@@ -77,7 +87,11 @@ fn lexed(body: &[char], quote: Option<char>, block: bool) -> Option<usize> {
                 '\n' if block => continue,
                 '0'..='7' => {
                     let most = if escaped <= '3' { 2 } else { 1 };
-                    at += body[at..].iter().take(most).take_while(|digit| matches!(digit, '0'..='7')).count();
+                    at += body[at..]
+                        .iter()
+                        .take(most)
+                        .take_while(|digit| matches!(digit, '0'..='7'))
+                        .count();
                 }
                 _ => return None,
             }

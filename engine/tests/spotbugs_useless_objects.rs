@@ -7,15 +7,24 @@ use std::process::Command;
 
 fn lines(rule: &str, file: &str, source: &str) -> Vec<u64> {
     let case = file.replace('/', "-");
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-useless-objects-{case}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-useless-objects-{case}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let path = dir.join(file);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
     std::fs::write(path, source).expect("write");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<u64> = report["findings"]
         .as_array()
@@ -158,7 +167,10 @@ public class Basket {
 /// 97 (the method writes a static field), 102 (only read), 108 (the constructor prints), 113 (the setter prints).
 #[test]
 fn objects_of_the_run_only_changed_are_useless() {
-    assert_eq!(lines("UC_USELESS_OBJECT", "b/Basket.java", BASKET), vec![58, 73, 86, 92, 119]);
+    assert_eq!(
+        lines("UC_USELESS_OBJECT", "b/Basket.java", BASKET),
+        vec![58, 73, 86, 92, 119]
+    );
 }
 
 const STALL: &str = "package b;

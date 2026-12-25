@@ -6,15 +6,27 @@ pub(super) fn ready(unit: &Waiting, settled: &HashSet<String>) -> bool {
 }
 
 pub(super) fn unblock(waiting: &mut [Waiting], settled: &mut HashSet<String>) {
-    let provided: HashSet<&String> = waiting.iter().filter_map(|unit| unit.estimate.provides.as_ref()).collect();
+    let provided: HashSet<&String> = waiting
+        .iter()
+        .filter_map(|unit| unit.estimate.provides.as_ref())
+        .collect();
     let after = waiting.iter().flat_map(|unit| &unit.estimate.after);
     settled.extend(after.filter(|key| !provided.contains(key)).cloned());
     if waiting.iter().any(|unit| ready(unit, settled)) {
         return;
     }
-    let provider = |key: &String| waiting.iter().position(|unit| unit.estimate.provides.as_ref() == Some(key));
+    let provider = |key: &String| {
+        waiting
+            .iter()
+            .position(|unit| unit.estimate.provides.as_ref() == Some(key))
+    };
     let next = |at: usize| {
-        let key = waiting[at].estimate.after.iter().find(|key| !settled.contains(*key)).expect("a blocked unit waits");
+        let key = waiting[at]
+            .estimate
+            .after
+            .iter()
+            .find(|key| !settled.contains(*key))
+            .expect("a blocked unit waits");
         (provider(key).expect("a waiting unit provides it"), key.clone())
     };
     let lowest = |units: &[usize]| units.iter().copied().min_by_key(|at| &waiting[*at].estimate.provides);
@@ -37,12 +49,26 @@ mod tests {
 
     fn unit(name: &str, after: &[&str]) -> Waiting {
         let after = after.iter().map(ToString::to_string).collect();
-        let estimate = Estimate { provides: Some(name.into()), after, ..Estimate::default() };
-        Waiting { kind: 0, id: name.into(), request: Default::default(), estimate, arrived: std::time::Instant::now() }
+        let estimate = Estimate {
+            provides: Some(name.into()),
+            after,
+            ..Estimate::default()
+        };
+        Waiting {
+            kind: 0,
+            id: name.into(),
+            request: Default::default(),
+            estimate,
+            arrived: std::time::Instant::now(),
+        }
     }
 
     fn ready_names(waiting: &[Waiting], settled: &HashSet<String>) -> Vec<String> {
-        waiting.iter().filter(|unit| ready(unit, settled)).map(|unit| unit.id.clone()).collect()
+        waiting
+            .iter()
+            .filter(|unit| ready(unit, settled))
+            .map(|unit| unit.id.clone())
+            .collect()
     }
 
     #[test]
@@ -56,7 +82,12 @@ mod tests {
 
     #[test]
     fn a_cycle_is_cut_at_its_lowest_unit() {
-        let mut waiting = [unit("d", &["c"]), unit("c", &["a"]), unit("a", &["b"]), unit("b", &["c"])];
+        let mut waiting = [
+            unit("d", &["c"]),
+            unit("c", &["a"]),
+            unit("a", &["b"]),
+            unit("b", &["c"]),
+        ];
         let mut settled = HashSet::new();
         unblock(&mut waiting, &mut settled);
         assert_eq!(ready_names(&waiting, &settled), ["a"]);

@@ -67,7 +67,11 @@ pub fn annotated(written: Written, annotations: &[String]) -> Written {
     match written {
         Written::Array(element, own) => Written::Array(Box::new(annotated(*element, annotations)), own),
         Written::Class(name, given, shown) => {
-            let base_end = if given.is_some() && shown.ends_with('>') { arguments_start(&shown).unwrap_or(shown.len()) } else { shown.len() };
+            let base_end = if given.is_some() && shown.ends_with('>') {
+                arguments_start(&shown).unwrap_or(shown.len())
+            } else {
+                shown.len()
+            };
             let at = last_dot(&shown[..base_end]).map_or(0, |dot| dot + 1);
             let shown = format!("{}{} {}", &shown[..at], annotations.join(" "), &shown[at..]);
             Written::Class(name, given, shown)
@@ -110,11 +114,16 @@ fn last_dot(base: &str) -> Option<usize> {
 
 /// The type-use annotations among a node's annotation children, as a type's text shows them.
 fn annotation_texts(context: &Context, node: Node) -> Vec<String> {
-    super::super::type_use::annotations_in(node).into_iter().filter_map(|annotation| super::super::type_use::type_annotation(context, annotation)).collect()
+    super::super::type_use::annotations_in(node)
+        .into_iter()
+        .filter_map(|annotation| super::super::type_use::type_annotation(context, annotation))
+        .collect()
 }
 
 pub fn shown(name: &str, arguments: Option<&Vec<Argument>>) -> String {
-    let Some(arguments) = arguments else { return name.to_string() };
+    let Some(arguments) = arguments else {
+        return name.to_string();
+    };
     let parts: Vec<String> = arguments
         .iter()
         .map(|argument| match argument {
@@ -134,7 +143,10 @@ fn arguments(context: &Context, list: Node) -> Option<Vec<Argument>> {
             if part.kind() != "wildcard" {
                 return written(context, part).map(Argument::Is);
             }
-            let bound = named_children(part).into_iter().rev().find(|inner| !inner.kind().ends_with("annotation"));
+            let bound = named_children(part)
+                .into_iter()
+                .rev()
+                .find(|inner| !inner.kind().ends_with("annotation"));
             let lower = children(part).iter().any(|word| word.kind() == "super");
             match bound {
                 Some(bound) if lower => Some(Argument::Open(format!("? super {}", text(&written(context, bound)?)))),
@@ -147,20 +159,34 @@ fn arguments(context: &Context, list: Node) -> Option<Vec<Argument>> {
 
 pub fn written(context: &Context, node: Node) -> Option<Written> {
     match node.kind() {
-        "integral_type" | "floating_point_type" | "boolean_type" | "void_type" => Some(Written::Primitive(context.text(node).to_string())),
+        "integral_type" | "floating_point_type" | "boolean_type" | "void_type" => {
+            Some(Written::Primitive(context.text(node).to_string()))
+        }
         "array_type" => {
             let element = written(context, node.child_by_field_name("element")?)?;
-            Some(with_dimensions(context, element, node.child_by_field_name("dimensions")))
+            Some(with_dimensions(
+                context,
+                element,
+                node.child_by_field_name("dimensions"),
+            ))
         }
         "annotated_type" => {
-            let kind = written(context, named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("annotation"))?)?;
+            let kind = written(
+                context,
+                named_children(node)
+                    .into_iter()
+                    .rev()
+                    .find(|part| !part.kind().ends_with("annotation"))?,
+            )?;
             Some(annotated(kind, &annotation_texts(context, node)))
         }
         "generic_type" => {
             let parts = named_children(node);
             let base = written(context, *parts.first()?)?;
             let given = arguments(context, *parts.iter().find(|part| part.kind() == "type_arguments")?)?;
-            let Written::Class(name, _, outer) = base else { return None };
+            let Written::Class(name, _, outer) = base else {
+                return None;
+            };
             let print = shown(&outer, Some(&given));
             Some(Written::Class(name, Some(given), print))
         }
@@ -170,12 +196,19 @@ pub fn written(context: &Context, node: Node) -> Option<Written> {
                 Some(Written::Variable(name, Decl::Source(at)))
             }
             Type::Class(name, _) => {
-                let outer = named_children(node).into_iter().find(|part| part.kind() == "generic_type").and_then(|outer| written(context, outer));
+                let outer = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "generic_type")
+                    .and_then(|outer| written(context, outer));
                 let print = match outer {
                     Some(outer) => format!("{}.{}", text(&outer), simple_name(&name)),
                     None => implicit_outer(context, node, &name),
                 };
-                let marks = if node.kind() == "scoped_type_identifier" { annotation_texts(context, node) } else { Vec::new() };
+                let marks = if node.kind() == "scoped_type_identifier" {
+                    annotation_texts(context, node)
+                } else {
+                    Vec::new()
+                };
                 Some(annotated(Written::Class(name, None, print), &marks))
             }
             _ => None,
@@ -195,24 +228,45 @@ pub fn with_dimensions(context: &Context, element: Written, dimensions: Option<N
             groups.push(std::mem::take(&mut pending));
         }
     }
-    groups.into_iter().rev().fold(element, |kind, marks| Written::Array(Box::new(kind), marks.join(" ")))
+    groups
+        .into_iter()
+        .rev()
+        .fold(element, |kind, marks| Written::Array(Box::new(kind), marks.join(" ")))
 }
 
 /// The text javac prints for a class named without its outer type: an inner class of a generic class shows the
 /// outer class with its type variables.
 fn implicit_outer(context: &Context, node: Node, name: &str) -> String {
     let index = context.resolver.index;
-    let Some((outer, _)) = name.rsplit_once('.') else { return name.to_string() };
+    let Some((outer, _)) = name.rsplit_once('.') else {
+        return name.to_string();
+    };
     let inner = index.get(name);
-    let Some(holder) = index.get(outer) else { return name.to_string() };
-    if inner.is_none_or(|info| info.flags & crate::java::types::model::flag::STATIC != 0 || info.is_interface || info.flags & (crate::java::types::model::flag::ENUM | crate::java::types::model::flag::RECORD) != 0) {
+    let Some(holder) = index.get(outer) else {
+        return name.to_string();
+    };
+    if inner.is_none_or(|info| {
+        info.flags & crate::java::types::model::flag::STATIC != 0
+            || info.is_interface
+            || info.flags & (crate::java::types::model::flag::ENUM | crate::java::types::model::flag::RECORD) != 0
+    }) {
         return name.to_string();
     }
-    let inside = crate::java::types::scope::enclosing_types(context.resolver.scope, node).iter().any(|class| class == outer);
-    if !inside || holder.is_interface || holder.type_parameters.is_empty() || parent(node).is_some_and(|above| above.kind() == "scoped_type_identifier") {
+    let inside = crate::java::types::scope::enclosing_types(context.resolver.scope, node)
+        .iter()
+        .any(|class| class == outer);
+    if !inside
+        || holder.is_interface
+        || holder.type_parameters.is_empty()
+        || parent(node).is_some_and(|above| above.kind() == "scoped_type_identifier")
+    {
         return name.to_string();
     }
-    let variables: Vec<String> = holder.type_parameters.iter().map(|(variable, _)| variable.clone()).collect();
+    let variables: Vec<String> = holder
+        .type_parameters
+        .iter()
+        .map(|(variable, _)| variable.clone())
+        .collect();
     format!("{outer}<{}>.{}", variables.join(","), simple_name(name))
 }
 
@@ -225,7 +279,10 @@ fn variable_in(context: &Context, name: &str, scope: &str, at: Option<Node>) -> 
     }
     let mut current = Some(scope.to_string());
     while let Some(class) = current {
-        if index.get(&class).is_some_and(|info| info.type_parameters.iter().any(|(own, _)| own == name)) {
+        if index
+            .get(&class)
+            .is_some_and(|info| info.type_parameters.iter().any(|(own, _)| own == name))
+        {
             return Written::Variable(name.to_string(), Decl::Index(class, name.to_string()));
         }
         current = class.rsplit_once('.').map(|(up, _)| up.to_string());
@@ -236,7 +293,9 @@ fn variable_in(context: &Context, name: &str, scope: &str, at: Option<Node>) -> 
 pub fn argument_of(context: &Context, kind: &Type, scope: &str, at: Option<Node>) -> Argument {
     match kind {
         Type::Wildcard => Argument::Open("?".to_string()),
-        Type::Bounded(true, bound) => Argument::Open(format!("? super {}", text(&from_type_at(context, bound, scope, at)))),
+        Type::Bounded(true, bound) => {
+            Argument::Open(format!("? super {}", text(&from_type_at(context, bound, scope, at))))
+        }
         Type::Bounded(false, bound) => Argument::Extends(from_type_at(context, bound, scope, at)),
         other => Argument::Is(from_type_at(context, other, scope, at)),
     }
@@ -254,7 +313,8 @@ pub fn from_type_at(context: &Context, kind: &Type, scope: &str, at: Option<Node
         Type::Array(element) => Written::array(from_type_at(context, element, scope, at)),
         Type::Variable(name) => variable_in(context, name, scope, at),
         Type::Class(name, given) => {
-            let given: Option<Vec<Argument>> = (!given.is_empty()).then(|| given.iter().map(|part| argument_of(context, part, scope, at)).collect());
+            let given: Option<Vec<Argument>> =
+                (!given.is_empty()).then(|| given.iter().map(|part| argument_of(context, part, scope, at)).collect());
             let print = shown(name, given.as_ref());
             Written::Class(name.clone(), given, print)
         }

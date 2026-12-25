@@ -29,7 +29,8 @@ static POSTGRES: LazyLock<Regex> = LazyLock::new(|| {
         r#"cockroachdb)"|"(pg|pg-promise|postgres|@neondatabase/serverless|@vercel/postgres|"#,
         r#"slonik)"\s*:|jackc/pgx|lib/pq|gorm\.io/driver/postgres|sqlx[^\n]*"postgres"|"#,
         r#"tokio-postgres"#,
-    )).expect("pattern")
+    ))
+    .expect("pattern")
 });
 static OTHER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -37,19 +38,15 @@ static OTHER: LazyLock<Regex> = LazyLock::new(|| {
         r#"provider\s*=\s*"(mysql|sqlite|sqlserver)"|"(mysql2?|mariadb|better-sqlite3|mssql)"\s*:|"#,
         r#"go-sql-driver/mysql|sqlx[^\n]*"(mysql|sqlite)"|"@planetscale/database"|"#,
         r#"com\.oracle|ojdbc|org\.hsqldb|jdbc:hsqldb:"#,
-    )).expect("pattern")
+    ))
+    .expect("pattern")
 });
 static POSTGRES_SQL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)\b(bigserial|serial|jsonb|timestamptz|create\s+extension|bytea)\b|::[a-z]|\$\$",
-    )
-    .expect("pattern")
+    Regex::new(r"(?i)\b(bigserial|serial|jsonb|timestamptz|create\s+extension|bytea)\b|::[a-z]|\$\$").expect("pattern")
 });
 static OTHER_SQL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)`|\bauto_increment\b|\bengine\s*=|\bautoincrement\b|\bnvarchar\b|\bidentity\s*\(\s*-?\d+\s*,",
-    )
-    .expect("pattern")
+    Regex::new(r"(?i)`|\bauto_increment\b|\bengine\s*=|\bautoincrement\b|\bnvarchar\b|\bidentity\s*\(\s*-?\d+\s*,")
+        .expect("pattern")
 });
 
 static COMMENT: LazyLock<Regex> =
@@ -78,13 +75,8 @@ pub fn postgres(path: &str, sql: &[&str], declared: Option<bool>) -> bool {
     {
         return true;
     }
-    let code: Vec<_> = sql
-        .iter()
-        .map(|text| COMMENT.replace_all(text, " "))
-        .collect();
-    if folders
-        .iter()
-        .any(|folder| OTHERS.contains(&folder.as_str()))
+    let code: Vec<_> = sql.iter().map(|text| COMMENT.replace_all(text, " ")).collect();
+    if folders.iter().any(|folder| OTHERS.contains(&folder.as_str()))
         || code.iter().any(|text| OTHER_SQL.is_match(text))
     {
         return false;

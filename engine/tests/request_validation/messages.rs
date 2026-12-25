@@ -19,7 +19,11 @@ fn erased(names: &[&str], fix: &str) -> String {
 
 fn unnested(field: &str, class: &str, marks: &[&str]) -> String {
     let each = if marks.contains(&"list") { "{ each: true }" } else { "" };
-    let typed = if marks.contains(&"typed") { String::new() } else { format!(" and `@Type(() => {class})`") };
+    let typed = if marks.contains(&"typed") {
+        String::new()
+    } else {
+        format!(" and `@Type(() => {class})`")
+    };
     format!(
         "The rules of `{class}` never run for `{field}`: validation goes into a nested object only where \
          `@ValidateNested` is written, so a request with wrong values in it gets through. Add \
@@ -82,11 +86,20 @@ pub fn message(kind: &str) -> String {
         ),
         ["mapped", helper, class] => {
             let keys = if *helper == "PartialType" { "" } else { ", [...]" };
-            erased(&[class], &format!("Take a class that extends `{helper}({class}{keys})`."))
+            erased(
+                &[class],
+                &format!("Take a class that extends `{helper}({class}{keys})`."),
+            )
         }
         ["extended", class] => erased(&[class], &format!("Take a class that extends `{class}`.")),
-        ["union", classes @ ..] => erased(classes, "Take one class, or a pipe on the parameter that picks the class."),
-        ["nullish", class] => erased(&[class], "Write the parameter with `?` instead, after the required ones."),
+        ["union", classes @ ..] => erased(
+            classes,
+            "Take one class, or a pipe on the parameter that picks the class.",
+        ),
+        ["nullish", class] => erased(
+            &[class],
+            "Write the parameter with `?` instead, after the required ones.",
+        ),
         ["unnested", field, class, marks @ ..] => unnested(field, class, marks),
         ["untyped", field, class, marks @ ..] => untyped(field, class, marks),
         _ => panic!("no message for {kind}"),

@@ -48,7 +48,9 @@ impl Builder {
             return *id;
         }
         let id = self.frames.spans.len() as u32;
-        self.frames.spans.push((self.frames.producers.len() as u32, list.len() as u32));
+        self.frames
+            .spans
+            .push((self.frames.producers.len() as u32, list.len() as u32));
         self.frames.producers.extend_from_slice(list);
         self.known.insert(list.to_vec(), id);
         id
@@ -74,7 +76,9 @@ pub fn analyze(owner: &str, method: &Method) -> Analysis {
     if too_large(nodes) {
         return Analysis::Oversized;
     }
-    let Ok(found) = analysis::analyze(owner, method, &mut OrderedInterpreter) else { return Analysis::Failed };
+    let Ok(found) = analysis::analyze(owner, method, &mut OrderedInterpreter) else {
+        return Analysis::Failed;
+    };
     let mut builder = Builder::default();
     for (index, frame) in found.iter().enumerate() {
         builder.frames.starts.push(builder.frames.stack.len() as u32);
@@ -124,7 +128,10 @@ impl Frames {
     /// The producers of the local the load, store or `iinc` at `index` names; `None` when the node is no such
     /// instruction, is not reached, or names a local beyond the frame.
     pub fn local(&self, index: usize) -> Option<&[u32]> {
-        let at = self.locals.binary_search_by_key(&(index as u32), |(node, _)| *node).ok()?;
+        let at = self
+            .locals
+            .binary_search_by_key(&(index as u32), |(node, _)| *node)
+            .ok()?;
         Some(self.value(self.locals[at].1))
     }
 }
