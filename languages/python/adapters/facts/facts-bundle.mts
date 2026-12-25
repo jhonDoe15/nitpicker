@@ -265,7 +265,9 @@ export function factsBundle({
 }: BundleInput): FactsBundle {
   const entries = scannedEntries(scanned);
   const files = entries.map(({ file }) => file);
-  const resolver = createResolver(modules, files);
+  const scripts = entries.filter(({ file, facts }) => facts.script === true && !isTest(file));
+  const scriptFolders = [...new Set(scripts.map(({ file }) => path.posix.dirname(file)))];
+  const resolver = createResolver(modules, files, scriptFolders);
   function roleOf(file: string): string {
     return isTest(file) ? 'test' : 'production';
   }

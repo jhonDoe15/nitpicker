@@ -85,7 +85,7 @@ export function productionAt(file: string): PythonModule {
 }
 
 export function scanned(found: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return { strings: [], plugins: [], fixtures: [], requests: [], marks: [], ...found };
+  return { strings: [], plugins: [], fixtures: [], requests: [], marks: [], paths: [], ...found };
 }
 
 export function fixture(

@@ -21,7 +21,7 @@ function scan(code: string, { production }: { production?: string } = {}): Strin
   return parseStrings(readFileSync(path.join(reportRoot, 'string-literals.json'), 'utf8'));
 }
 
-const EMPTY = { strings: [], plugins: [], fixtures: [], requests: [], marks: [] };
+const EMPTY = { strings: [], plugins: [], fixtures: [], requests: [], marks: [], paths: [] };
 
 describe.skipIf(!pythonE2eEnabled)('string literal scan of test files', () => {
   it('keeps the strings of known import contexts and pytest_plugins', () => {
@@ -123,6 +123,31 @@ describe.skipIf(!pythonE2eEnabled)('string literal scan of test files', () => {
     expect(found['src/mod.py']?.fixtures).toEqual([
       { name: 'shared', autouse: false, requests: [] },
     ]);
+  });
+
+  it('reads the folders a file puts on the import path', () => {
+    const code = [
+      'import os, sys',
+      'from pathlib import Path',
+      'HERE = os.path.dirname(os.path.abspath(__file__))',
+      'ROOT = Path(__file__).resolve().parents[1]',
+      'sys.path.insert(0, os.path.join(os.path.dirname(HERE), "rules"))',
+      'sys.path.append(str(ROOT / "tools"))',
+      'sys.path.append(str(Path(__file__).parent.joinpath("helpers")))',
+      'sys.path.insert(0, "lib/inner")',
+      'sys.path.insert(0, "/opt/shared")',
+      'sys.path.insert(0, os.environ["EXTRA"])',
+      'sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "outside"))',
+      'names.insert(0, "plain")',
+      '',
+    ].join('\n');
+
+    expect(scan(code)).toEqual({
+      'tests/test_mod.py': {
+        ...EMPTY,
+        paths: ['lib/inner', 'rules', 'tests/helpers', 'tools'],
+      },
+    });
   });
 
   it('leaves out a file with nothing to report and a file that does not parse', () => {

@@ -13,18 +13,24 @@ function stemOf(file: string): string {
 export function createResolver(
   modules: readonly PythonModule[],
   files: readonly string[],
+  scriptFolders: readonly string[] = [],
 ): Resolver {
   const stemToFile = new Map(files.map((file): [string, string] => [stemOf(file), file]));
   const moduleToStem = new Map(
     modules.map(({ file, module }): [string, string] => [module, stemOf(file)]),
   );
+  function besideScript(name: string): string | undefined {
+    return scriptFolders
+      .map((folder) => path.posix.join(folder, name.replaceAll('.', '/')))
+      .find((stem) => stemToFile.has(stem) || filesUnder(stem).length > 0);
+  }
   function moduleStem(name: string): string | undefined {
     if (moduleToStem.has(name)) {
       return moduleToStem.get(name);
     }
     const child = [...moduleToStem.keys()].find((module) => module.startsWith(`${name}.`));
     if (child === undefined) {
-      return undefined;
+      return besideScript(name);
     }
     const extra = child.split('.').length - name.split('.').length;
     return moduleToStem.get(child)?.split('/').slice(0, -extra).join('/');
