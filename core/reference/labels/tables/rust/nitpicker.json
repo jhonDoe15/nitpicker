@@ -1,5 +1,6 @@
 {
   "rust-rules/no-filtered-positional-pairing": ["bug"],
+  "rust-rules/no-silent-error-drop": ["reliability"],
   "rust-rules/no-ignored-global-init": ["reliability"],
   "rust-rules/no-repeated-keyed-scan": ["performance"],
   "rust-rules/no-replacing-collection-merge": ["bug"],
@@ -34,5 +35,7 @@
   "rust-rules/no-opposite-lock-order": ["bug", "reliability"],
   "rust-rules/no-blocking-call-in-async": ["reliability", "performance"],
   "rust-rules/no-unflushed-async-writer": ["bug"],
+  "rust-rules/no-unbuffered-file-io": ["performance"],
+  "rust-rules/no-http-client-per-call": ["performance"],
   "rust-rules/no-cancel-unsafe-select-in-loop": ["bug"]
 }

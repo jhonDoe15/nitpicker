@@ -21,7 +21,10 @@ describe('the entries of the Rust rules', () => {
   it('runs every report-only rule', () => {
     expect(RUST_REPORT_ONLY_RULE_IDS).toEqual([
       'no-unused-public-item',
+      'no-silent-error-drop',
       'no-ignored-failure-in-transaction',
+      'no-unbuffered-file-io',
+      'no-http-client-per-call',
     ]);
     expect(RUST_REPORT_ONLY_RULE_IDS.filter((id) => !RUST_PRESET_RULE_IDS.includes(id))).toEqual(
       [],

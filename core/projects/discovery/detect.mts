@@ -30,6 +30,7 @@ const MANIFEST = 'package.json';
 
 const ROOT_SOURCES_ORIGIN = 'repository root sources';
 const ROOT_PRESET_ORIGIN = 'preset of the root config';
+const PATH_ORDER = new Intl.Collator('en', { numeric: true });
 
 function rootJavascript(root: string, rootConfig: NitpickerConfig): WorkspaceMember[] {
   return existsSync(path.join(root, MANIFEST)) && hasScriptSources(rootConfig, root)
@@ -62,7 +63,7 @@ function sortKey(entry: WorkspaceMember): string {
 }
 
 function byPath(left: WorkspaceMember, right: WorkspaceMember): number {
-  return sortKey(left).localeCompare(sortKey(right), 'en', { numeric: true });
+  return PATH_ORDER.compare(sortKey(left), sortKey(right));
 }
 
 function nestedPython(directories: readonly string[]): WorkspaceMember[] {

@@ -98,6 +98,24 @@ export const LIBRARY_RULES: readonly RuleText[] = [
       '`flush`, `shutdown`, `sync_all`, `sync_data` or `into_std` after the last write, `tokio::io::copy` into the writer, or handing the writer on. A `flush` on only some of the paths is accepted.',
   },
   {
+    rule: 'no-unbuffered-file-io',
+    summary:
+      'A `std::fs::File` or `tokio::fs::File` written or read in small pieces, or given to `serde_json`, `bincode`, `ciborium` or `rmp_serde`, with no buffer in between.',
+    why: 'A file has no buffer of its own, so every small write or read is a system call. A serializer makes thousands of them.',
+    allowed:
+      'Wrap the file in `BufWriter` and call `flush()` after the last write, or in `BufReader`. Left alone: blocks of unknown size, a few fixed items, loops that wait, a flush or sync after every record, seeks, reads from a `&mut File` parameter and tests.',
+    reportOnly: true,
+  },
+  {
+    rule: 'no-http-client-per-call',
+    summary:
+      'A `reqwest` or `ureq` client built and used on every pass of a loop, in an iterator or stream closure, in an axum or actix handler, in a method, or in a function one of these calls.',
+    why: 'Each client has its own connection pool, so every request opens a new connection and repeats the TLS handshake.',
+    allowed:
+      'Build the client once and keep it in a field, the application state or a `LazyLock`. Left alone: constructors, `main`, command types, settings that come from a parameter or the item, cookie stores, a few fixed items and tests.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-cancel-unsafe-select-in-loop',
     summary:
       'A `tokio::select!` in a loop with a branch that reads or writes in several steps, such as `read_exact` or `read_line`, on a value that outlives the turn.',
