@@ -172,7 +172,7 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   in it (`pmd/LinearLookupInLoop`), and `min(comparator)`/`max(comparator)` instead of
   `sorted(...).findFirst()` (`pmd/SortForExtreme`).
 - Text built in a loop goes into one `StringBuilder` or `Collectors.joining()`, not `text = text.concat(x)`,
-  `String.format("%s%s", text, x)`, `reduce("", String::concat)` or `builder.insert(0, x)`
+  `String.format("%s%s", text, x)` or `reduce("", String::concat)`
   (`pmd/TextCopiedPerStep`).
 - A `NumberFormat`, `SimpleDateFormat` or XML factory with the same arguments for every element is built
   once before the loop, not inside it (`pmd/CostlyObjectPerStep`).

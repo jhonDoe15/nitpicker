@@ -1,5 +1,5 @@
   <rule name="TextCopiedPerStep" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining(). For insert(0, ...), append and go through the elements the other way around.">
+        message="The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -37,8 +37,6 @@ let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatemen
       and empty($repeat//VariableId[@Name = $name])
       and empty($repeat//AssignmentExpression[@Operator = '='][*[1][@Name = $name]]
                   [empty(*[2]/descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $name])])
-      and empty($repeat//MethodCall[@MethodName = 'setLength'][*[1][@Name = $name]])
-      and empty($repeat/self::ForStatement/ForInit//MethodCall[@MethodName = 'length'][*[1][@Name = $name]])
       and empty($repeat/self::*[self::WhileStatement or self::ForStatement]
                   /(InfixExpression | *[1][self::InfixExpression])
                   //MethodCall[@MethodName = 'length'][*[1][@Name = $name]])
@@ -76,23 +74,10 @@ return (
     [*[1][self::ArrayAccess[*[1][self::VariableAccess]][*[2][self::NumericLiteral]]]
          [pmd-java:typeIs('java.lang.String')]]
     [$grows(ancestor::*[local-name() = $loops or self::LambdaExpression][1], *[1]/*[1]/@Name)],
-  //MethodCall[@MethodName = 'insert']
-    [ArgumentList[@Size = 2]/*[1][self::NumericLiteral[@Image = '0']]]
-    [*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
-         [pmd-java:typeIs('java.lang.StringBuilder') or pmd-java:typeIs('java.lang.StringBuffer')]]
-    [$grows($repeatOf(.), *[1]/@Name)]/ArgumentList,
   //MethodCall[@MethodName = 'reduce']
     [ArgumentList[@Size = (2, 3)][*[1][self::StringLiteral]][$joins(*[2])]]
     [not($literalList(*[1]) or $literalList(*[1]/*[1]) or $literalList(*[1]/*[1]/*[1]))]/ArgumentList
-)[let $node := .
-  return empty(ancestor::IfStatement
-                 [*[1][self::InfixExpression[@Operator = '=='][*[2][self::NumericLiteral]]
-                       /*[1]/@Name = (ancestor::ForStatement/ForInit//VariableId/@Name,
-                                     ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall/*[1]
-                                       /descendant-or-self::MethodCall[@MethodName = ('range', 'rangeClosed')]]
-                                       /LambdaParameterList/LambdaParameter/VariableId/@Name)]]
-                 [exists(*[2]/descendant-or-self::*[. is $node])])]
-  [not(nitpicker:leavesLoops())]
+)[not(nitpicker:leavesLoops())]
 ]]></value>
       </property>
     </properties>
