@@ -76,7 +76,7 @@ by field. Per snapshot:
    all handed-back source sets at once). Without the engine each of them is its own goal again. Gradle sends the
    engine calls of a project's structure, CPD, Checkstyle, Error Prone and PMD tasks to the same processes from its
    `nitpickerEngineFamilies` task; the Spring architecture rules stay in their own task there, because they need the
-   compiled classes (see [docs/internals.md](../internals.md)).
+   compiled classes (see [docs/internals/presets/java.md](../internals/presets/java.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's

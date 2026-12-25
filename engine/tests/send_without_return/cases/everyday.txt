@@ -1,0 +1,226 @@
+=== both_answers_carry_a_status
+export async function save(req, res) {
+  if (isValid(req.body)) {
+    res.status(200).json({ ok: true });
+  } else {
+    res.status(400).json({ error: 'Invalid' });
+  }
+  await audit(req);
+}
+=== a_download_is_an_answer_too
+export async function fetchFile(req, res) {
+  if (files.has(req.params.name)) {
+    res.download(files.get(req.params.name));
+  } else {
+    res.status(404).end('Not found');
+  }
+  await audit(req);
+}
+=== the_success_is_answered_in_the_same_chain
+export async function create(req, res) {
+  await users
+    .create(req.body)
+    .then((user) => res.json(user))
+    .catch((error) => res.status(400).json({ error: error.message }));
+  await audit(req);
+}
+=== the_result_beside_the_error_holds_the_rest
+export function list(req, res) {
+  db.query('select * from posts', (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: 'Failed' });
+    }
+    if (rows) {
+      res.json(rows);
+    }
+  });
+}
+=== the_data_beside_the_error_holds_the_rest
+export async function list(req, res) {
+  const { data, error } = await client.from('posts').select();
+  if (error) {
+    res.status(500).json({ error: error.message });
+  }
+  if (data) {
+    res.json(data);
+  }
+}
+=== the_missing_result_beside_the_error_is_answered_again
+export function show(req, res) {
+  db.query('select * from posts', (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: 'Failed' }); //~ if res response
+    }
+    if (!rows) {
+      res.status(404).json({ error: 'Not found' });
+    }
+  });
+}
+=== an_error_is_handed_to_the_callback_and_then_a_result
+export function count(callback) {
+  db.query('select * from posts', (err, rows) => {
+    if (err) {
+      callback(err); //~ if callback()
+    }
+    callback(null, rows.length);
+  });
+}
+=== an_awaited_next_comes_back
+app.use(async (ctx, next) => {
+  if (ctx.path !== '/health') {
+    await next();
+  }
+  ctx.set('X-Version', version);
+});
+=== a_failed_command_still_has_its_text
+export function run(command) {
+  return new Promise((resolve, reject) => {
+    exec(command, (err, stdout) => {
+      if (err) reject(err);
+      resolve(stdout.trim());
+    });
+  });
+}
+=== a_value_from_outside_the_callback_is_not_missing
+export function output(child, chunks) {
+  return new Promise((resolve, reject) => {
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error('Failed'));
+      }
+      resolve(Buffer.concat(chunks).toString());
+    });
+  });
+}
+=== rejecting_twice_does_nothing
+export function check(timedOut, code) {
+  return new Promise((resolve, reject) => {
+    if (timedOut) reject(new Error('Too slow'));
+    if (code !== 0) reject(new Error('Failed'));
+    resolve();
+  });
+}
+=== the_missing_text_is_parsed
+export function read(file) {
+  return new Promise((resolve, reject) => {
+    fs.readFile(file, 'utf8', (err, text) => {
+      if (err) reject(err); //~ promise reject()
+      resolve(JSON.parse(text));
+    });
+  });
+}
+=== a_member_of_the_missing_result_inside_an_object
+export function upload(file) {
+  return new Promise((resolve, reject) => {
+    client.putObject({ Body: file }, (err, data) => {
+      if (err) reject(err); //~ promise reject()
+      resolve({ url: data.Url });
+    });
+  });
+}
+=== a_success_status_in_a_statement_of_its_own
+export const server = createServer(async (req, res) => {
+  if (req.url === '/import') {
+    res.writeHead(202);
+    res.end();
+  }
+  await runImport(req);
+});
+=== a_success_status_as_an_assignment
+export const server = createServer(async (req, res) => {
+  if (req.url === '/import') {
+    res.statusCode = 202;
+    res.end('accepted');
+  }
+  await runImport(req);
+});
+=== clean_up_under_its_other_names
+export async function report(req, res) {
+  const file = req.file.path;
+  const beat = setInterval(ping, 1000);
+  if (!req.query.id) {
+    res.status(400).json({ error: 'Id is missing' });
+  }
+  clearInterval(beat);
+  req.removeListener('close', ping);
+  fs.unlinkSync(file);
+  connection.end();
+  await session.endSession();
+  await prisma.$disconnect();
+}
+=== a_callback_is_called_now_and_kept
+export function watch(callback) {
+  if (current) {
+    callback();
+  }
+  listeners.add(callback);
+}
+=== a_callback_gets_an_error_and_is_used_again
+export function find(id, callback) {
+  if (!id) {
+    callback(new Error('No id')); //~ if callback()
+  }
+  db.find(id, callback);
+}
+=== neither_part_is_missing
+export async function login(req, res) {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    res.status(400).json({ error: 'Fill in both' });
+  }
+  if (email && password) {
+    res.json(await sessions.open(email, password));
+  }
+}
+=== one_part_of_two_does_not_rule_the_refusal_out
+export async function login(req, res) {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    res.status(400).json({ error: 'Fill in both' }); //~ if res response
+  }
+  if (email) {
+    await attempts.add(email);
+  }
+}
+=== an_empty_list_is_not_a_full_one
+export async function list(req, res) {
+  const rows = await posts.list();
+  if (rows.length === 0) {
+    res.status(404).end('Nothing here');
+  }
+  if (rows.length > 0) {
+    res.json(rows);
+  }
+}
+=== an_empty_list_written_with_a_not
+export async function list(req, res) {
+  const rows = await posts.list();
+  if (!rows.length) {
+    res.status(404).end('Nothing here');
+  }
+  if (rows.length > 0) {
+    res.json(rows);
+  }
+}
+=== the_caller_learns_whether_it_passed
+export function validate(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    res.status(422).json({ errors: errors.array() });
+  }
+  return errors.isEmpty();
+}
+=== the_answer_itself_passes_the_check
+export async function show(req, res) {
+  const post = await posts.find(req.params.id).catch(() => res.status(409).json({ error: 'Failed' })); //~ callback res response
+  if (!post) return;
+  await views.add(post.id);
+}
+=== the_sign_in_check_got_the_response_first
+export default async function handler(req, res) {
+  const session = await getServerSession(req, res, options);
+  if (!session) {
+    res.status(401).json({ error: 'Sign in' }); //~ if res response
+  }
+  await posts.remove(req.query.id);
+}

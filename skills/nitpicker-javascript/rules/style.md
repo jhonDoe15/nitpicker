@@ -338,8 +338,10 @@ a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `ne
 - A caught error, rejection reason or `error`/`cause` property of type `unknown` is not tested by truthiness (`if (error)`,
   `props.error || state.error`) or by `typeof e === 'object'` without `e !== null`, because code can throw `undefined`, `0` or
   `''`: keep a presence flag, or compare with `!== undefined` or `'cause' in error` (`nitpicker/no-falsy-error-check`).
-- A guard that sends a response or calls `next`/`callback` returns right after it (`return res.status(400).json(...)`,
-  `return next()`), so the code below does not run too (`nitpicker/no-send-without-return`).
+- A guard or `catch` that sends a response, calls `next`/`callback` or rejects returns right after it
+  (`return res.status(400).json(...)`, `return next()`), so the code below does not run too. A `return` in the callback of
+  an awaited `.catch(...)` leaves only the callback: check the result, or use `try`/`catch`
+  (`nitpicker/no-send-without-return`).
 - A cache or query key names every input of the value stored under it: the environment, registry settings or table
   variant a computation reads belong in the `queryKey` array or the key string (`nitpicker/no-incomplete-cache-key`).
 - A record read or changed by an id from the request keeps the owner field the project's other queries on that model

@@ -1,11 +1,10 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
-import { enclosingFunction, outermostOf, unwrapped } from '../typed/syntax-views.mts';
+import { enclosingFunction, outermostOf, unwrapped, isEmptyList } from '../typed/syntax-views.mts';
 import {
   SINGLE_SHAPE_MEMBERS,
   fieldNameOf,
-  isEmptyList,
   isManifestName,
   isManifestType,
   leavesOf,

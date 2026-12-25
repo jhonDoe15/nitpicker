@@ -1,0 +1,178 @@
+=== a_wrong_key_still_runs_the_code
+export async function runCode(req, res) {
+  if (req.body.accessKey !== process.env.ACCESS_KEY) {
+    res.status(401).json({ error: 'Unauthorized' }); //~ if res response
+  }
+  const output = await sandbox.run(req.body.code);
+  res.json({ output });
+}
+=== a_delete_runs_for_someone_who_is_not_allowed
+app.delete('/users/:id', async (req, res) => {
+  if (!req.user.isAdmin) res.status(403).json({ error: 'Not allowed' }); //~ if res response
+  await db.user.delete({ where: { id: req.params.id } });
+  res.json({ ok: true });
+});
+=== a_check_of_what_the_response_carries_is_an_ordinary_condition
+export function loginRequired(req, res, next) {
+  if (!res.locals.user) {
+    res.status(401).send({ detail: 'Sign in' }); //~ if res response
+  }
+  next();
+}
+=== a_check_of_the_status_so_far_is_an_ordinary_condition
+export async function finish(req, res) {
+  if (res.statusCode === 404) {
+    res.json({ error: 'Not found' }); //~ if res response
+  }
+  await save(req.body);
+  res.json({ ok: true });
+}
+=== a_check_of_a_response_header_is_an_ordinary_condition
+export async function limited(req, res, next) {
+  if (Number(res.getHeader('X-RateLimit-Remaining')) < 0) {
+    res.status(429).end('Too many requests'); //~ if res response
+  }
+  next();
+}
+=== a_check_that_the_answer_is_still_open_is_left_alone
+export async function close(req, res) {
+  if (!res.headersSent) {
+    res.status(500).end('Failed');
+  }
+  await audit(req);
+}
+=== a_check_that_a_fastify_reply_is_still_open_is_left_alone
+export async function close(request, reply) {
+  if (!reply.sent) {
+    reply.code(500).send({ error: 'Failed' });
+  }
+  await audit(request);
+}
+=== a_refusal_with_write_head
+export const server = createServer(async (req, res) => {
+  if (req.headers.authorization !== token) {
+    res.writeHead(401, { 'content-type': 'text/plain' }).end('Unauthorized'); //~ if res response
+  }
+  await apply(req);
+  res.end('done');
+});
+=== a_refusal_written_in_two_statements
+export const server = createServer(async (req, res) => {
+  if (req.headers.authorization !== token) {
+    res.statusCode = 401;
+    res.end('Unauthorized'); //~ if res response
+  }
+  await apply(req);
+  res.end('done');
+});
+=== a_rendered_page_is_an_answer
+export async function editPost(req, res) {
+  if (!req.user) {
+    res.status(401).render('login'); //~ if res response
+  }
+  await posts.update(req.params.id, req.body);
+  res.redirect('/posts');
+}
+=== a_redirect_to_the_login_page
+export async function account(req, res) {
+  if (!req.user) {
+    res.redirect('/login'); //~ if res response
+  }
+  const orders = await loadOrders(req.user.id);
+  res.render('account', { orders });
+}
+=== a_fastify_hook
+export async function requireKey(request, reply) {
+  if (request.headers['x-api-key'] !== key) {
+    reply.code(401).send({ error: 'Unauthorized' }); //~ if reply response
+  }
+  request.client = await clients.find(request.headers['x-api-key']);
+}
+=== a_nest_handler_that_answers_itself
+export class VideoController {
+  async remove(@Param('id') id: string, @Res() res: Response) {
+    const removed = await this.videos.remove(id);
+    if (removed.count === 0) {
+      res.status(HttpStatus.NOT_FOUND).json({ message: 'Video not found' }); //~ if res response
+    }
+    return res.status(HttpStatus.OK).json({ message: 'Video removed' });
+  }
+}
+=== an_answer_that_is_logged_afterwards_is_still_an_answer
+export async function create(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' }); //~ if res response
+    logger.warn('refused', req.body);
+  }
+  await store.create(req.body);
+  res.sendStatus(201);
+}
+=== two_hand_offs_in_one_branch_are_reported_once
+export async function create(req, res, next) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' });
+    res.end(); //~ if res response
+  }
+  await store.create(req.body);
+  res.sendStatus(201);
+}
+=== a_status_alone_is_no_answer
+export async function create(req, res) {
+  if (!isValid(req.body)) {
+    res.status(202);
+  }
+  await store.create(req.body);
+  res.json({ ok: true });
+}
+=== one_part_of_a_streamed_answer_is_no_final_answer
+export async function events(req, res) {
+  if (req.query.retry) {
+    res.write('retry: 1000\n\n');
+  }
+  await stream(req, res);
+}
+=== the_answer_of_a_fetch_is_no_request_to_answer
+export async function load(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    response.json();
+  }
+  await remember(url);
+}
+=== an_accepted_request_goes_on_in_the_background
+export async function importRows(req, res) {
+  if (req.query.background) {
+    res.status(202).json({ accepted: true });
+  }
+  await runImport(req.body);
+}
+=== a_named_success_status_goes_on_in_the_background
+export class HookController {
+  async receive(@Req() req: Request, @Res() res: Response) {
+    if (req.headers['x-async']) {
+      res.sendStatus(HttpStatus.ACCEPTED);
+    }
+    await this.hooks.handle(req.body);
+  }
+}
+=== a_success_that_is_answered_again
+export async function resolveUrl(req, res) {
+  const cached = await cache.get(req.params.id);
+  if (cached) {
+    res.status(200).json(cached); //~ if res response
+  }
+  const url = await store.find(req.params.id);
+  res.json(url);
+}
+=== a_cached_answer_that_is_refreshed_afterwards
+export async function report(req, res) {
+  const cached = cache.get('report');
+  if (cached) {
+    res.json(cached);
+  }
+  const fresh = await buildReport();
+  cache.set('report', fresh);
+  if (!cached) {
+    res.json(fresh);
+  }
+}

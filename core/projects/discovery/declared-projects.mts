@@ -14,6 +14,7 @@ import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 type Matcher = { test(path: string): boolean };
 const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
 const configError: (message: string) => Error = untypedConfigError;
+const PATH_ORDER = new Intl.Collator('en', { numeric: true });
 
 export const DECLARED_ORIGIN = `${CONFIG_FILE_NAME} "projects"`;
 const DECLARING_FILES = new Map<string, string>([
@@ -51,9 +52,7 @@ function globMatches(entry: DeclaredEntry, { root, files }: Files): string[] {
       matcher.test(directory) &&
       (ownDirectories.includes(directory) || !isBuildModule(root, directory, jvmDirectories)),
   );
-  return outermost(matched).toSorted((left, right) =>
-    left.localeCompare(right, 'en', { numeric: true }),
-  );
+  return outermost(matched).toSorted((left, right) => PATH_ORDER.compare(left, right));
 }
 
 function rejectSubmodules(entry: DeclaredEntry, submodules: readonly string[]): void {

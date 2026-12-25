@@ -561,6 +561,29 @@
       "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/work/work.mts"
+      ],
+      "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/file-view.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/run.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/way/way.mts"
+      ],
+      "reason": "The record of one file and of one run is made for this purpose: it remembers what was already worked out and collects what the run meets, and the rule reads it after the walk (#6066)."
+    },
+    {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
       "reason": "The next character is checked, so a longer name such as /foobar or /foo-x is rejected; in a regex source a slash is not the only valid boundary, so the check cannot be a prefix that ends in one."

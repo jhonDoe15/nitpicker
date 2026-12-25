@@ -402,10 +402,19 @@ property typed `unknown`) that is tested by truthiness (also `!!e` and an option
 'object'` without a `null` check, because a thrown `undefined`, `null`, `0` or `''` then counts as no error. A separate
 presence flag, `!== undefined` and `'cause' in error` are allowed.
 
-Guards that send and fall through: `nitpicker/no-send-without-return` (production source, in `eslint-lint`) reports an `if`
-without `else` whose last statement sends a response (`res.json`, `res.status(...).send`, `reply.send`, `res.redirect`) or
-calls `next`, `callback`, `cb` or `done` (the last parameter of the function) when more statements follow the branch in
-the same block. `return res.status(400).json(...)`, `return next()`, a `return;` after the call and an `else` are allowed.
+Guards that send and fall through: `nitpicker/no-send-without-return` (production source, in `eslint-lint`) reports a
+branch that gives the final answer of its function and lets it go on to work meant for the runs without an answer. The
+branch is an `if` arm, a `catch` or the callback of an awaited `.catch`. The answer is a sent response (`res.json`,
+`res.status(...).send`, `reply.send`, `res.redirect`), a call of the function's own `next`, `callback`, `cb` or `done`, or
+`reject` of a `new Promise`. These are allowed:
+
+- `return res.status(400).json(...)`, `return next()`, a `return;` after the call, and an `else`.
+- Logging, metrics and clean-up after the answer, and work after a success status.
+- A check whether the answer is still open.
+- A flag that a listener switches, when no second answer follows. This does not hold for a function that refuses its own
+  request and does not ask for the flag again.
+- A setting that only decides whether a failure is passed on, when no second answer follows.
+- A loop over a list that is empty for the refused request.
 
 Error answers without a status: `nitpicker/no-error-response-without-status` (production source, in `eslint-lint`)
 reports, inside a `catch` block, `NextResponse.json(body)` or `Response.json(body)` without a `status`,

@@ -298,7 +298,7 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 
 The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
 the class files and, for names only the source shows, from the source files. Gradle and Maven runs build it once the
-build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
+build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals/presets/java.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 `fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
@@ -539,7 +539,7 @@ tools in the engine's place (#4501): PMD runs only the rules the engine never co
 rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
 the engine's detectors omitted. On TypeScript, the lint rules the engine would run are handed neither to the
 oxlint JavaScript plugin host nor to the residual ESLint run, and the coding-standards rules do not run at all.
-Each skipped step leaves one notice for the run (see "Engine notices" in [docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
+Each skipped step leaves one notice for the run (see "Engine notices" in [docs/internals/presets/java.md](../docs/internals/presets/java.md)). The same holds when the engine fails, and then the run reports a tool
 error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `jmods` folder or a readable
 `lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
 engine is found.
@@ -785,14 +785,14 @@ row per package that the `shallow-module` design rule reads. The model is langua
 Java fills it from the tree-sitter tree (`src/java/context/units.rs`), Rust from its own (`src/rust/context/`) and
 TypeScript and JavaScript from the oxc tree (`src/typescript/context/`); other languages follow (#4771). A file
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
-`docs/internals.md` (Engine code model); `tests/code_model.rs` and
+`docs/internals/engine/context.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
 ## Where state is written (`src/context/state/`)
 
 `nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
 class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
-and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+and why a field is `open` (a write may exist that is not listed). `docs/internals/engine/context.md` (State facts) describes the
 fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
 compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
@@ -1228,7 +1228,7 @@ names in the units keep their module specifier; nitpicker resolves them to modul
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
 `NITPICKER_STRUCTURE_ENGINE=off`), missing or fails, the structure analyzer reads no file and reports an engine notice
-instead (docs/internals.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
+instead (docs/internals/presets/java.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
 missing or stops.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
@@ -1446,7 +1446,7 @@ changed, appeared or went away since and still reuses what it parsed of unchange
 (`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
 machine's cores run and the run's memory ledger leases room for its compiler (half the compiler's memory limit); a
 call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
-`docs/internals.md` (Shared typed server).
+`docs/internals/presets/typescript.md` (Shared typed server).
 
 A question costs more in the round trip than in the answer, so the checks ask in groups and keep what they learn
 (`src/typescript/types/`). The typed lint rules ask for one type at a time; after four such questions about the file
@@ -1464,7 +1464,7 @@ Exit status 3 with `types unavailable: <reason>` on standard error means the com
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
 JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`),
-missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals.md, Engine
+missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
 notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
 in any other way.
 

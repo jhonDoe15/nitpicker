@@ -49,9 +49,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   selector to the list of its scope; a test proves that a file under `features/x/domain/` gets both
   the global and the domain bans.
 - The React scope lives in `languages/typescript/preset/eslint-config/react/react-scope.mjs`; see "React"
-  above and `docs/internals.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
+  above and `docs/internals/presets/typescript.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
 - The i18n scope lives in `languages/typescript/preset/eslint-config/i18n/i18n-scope.mjs`; see
-  "Internationalized messages" above and `docs/internals.md`. Its rules are strict rules too
+  "Internationalized messages" above and `docs/internals/presets/typescript.md`. Its rules are strict rules too
   (`i18n-rules.mjs` lists them).
 - The server scope lives in `languages/typescript/preset/eslint-config/server/server-scope.mjs`; see
   "Server code" above. Its rules, `nitpicker/no-local-time-zone` and

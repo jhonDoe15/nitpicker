@@ -2,8 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { boundVariable } from '../../async/async-contexts.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
-import type { FunctionNode } from '../kinds/per-call.mts';
+import { ancestorsOf, type FunctionNode } from '../../typed/node-views.mts';
 import { isShortCount, isShortList } from './short-lists.mts';
 
 export type Repeater = { readonly scope: TSESTree.Node; readonly entry: TSESTree.Node };
@@ -64,7 +63,7 @@ function iteratedBy(context: Context, fn: FunctionNode): boolean {
 
 function isSortedWith(
   call: TSESTree.Node | undefined,
-  comparator: TSESTree.Node,
+  comparator: TSESTree.Identifier | TSESTree.JSXIdentifier,
 ): call is TSESTree.CallExpression {
   return (
     call?.type === AST_NODE_TYPES.CallExpression &&
@@ -77,7 +76,7 @@ function isSortedWith(
 function sortOf(context: Context, fn: FunctionNode): TSESTree.Node | undefined {
   for (const { identifier } of boundVariable(context, fn)?.references ?? []) {
     const call = identifier.parent;
-    if (isSortedWith(call, identifier as TSESTree.Node)) {
+    if (isSortedWith(call, identifier)) {
       return call;
     }
   }
@@ -97,20 +96,28 @@ function loopsOver(context: Context, loop: TSESTree.Node, child: TSESTree.Node):
   return true;
 }
 
+function entryOf(context: Context, fn: FunctionNode): TSESTree.Node | undefined {
+  return iteratedBy(context, fn) ? fn.parent : sortOf(context, fn);
+}
+
+function isRepeatingLoop(context: Context, loop: TSESTree.Node, child: TSESTree.Node): boolean {
+  return LOOPS.has(loop.type) && loopsOver(context, loop, child);
+}
+
 export function repeaterOf(context: Context, node: TSESTree.Node): Repeater | undefined {
   let child = node;
   let repeater: Repeater | undefined;
   let leaves = false;
   for (const current of ancestorsOf(node)) {
-    if (!leaves && LOOPS.has(current.type) && loopsOver(context, current, child)) {
+    if (!leaves && isRepeatingLoop(context, current, child)) {
       repeater = { scope: current, entry: current };
     }
     leaves ||= LEAVES.has(current.type);
-    if (isFunctionNode(current)) {
-      const entry = iteratedBy(context, current) ? current.parent : sortOf(context, current);
-      if (entry === undefined) {
-        return repeater;
-      }
+    const entry = isFunctionNode(current) ? entryOf(context, current) : undefined;
+    if (isFunctionNode(current) && entry === undefined) {
+      return repeater;
+    }
+    if (entry !== undefined) {
       repeater = { scope: current, entry };
       leaves = false;
     }
