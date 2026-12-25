@@ -4,33 +4,26 @@ import { fieldOf, fieldsOf, listOf } from '../../values/readers.mts';
 import type { PrepareOptions, RelocateOptions } from '../typed/sarif-types.mts';
 import { normalizeUri } from './uri.mts';
 
-export function prepareSarif(
-  log: unknown,
-  { roots, sourceRoots, projectRoot, identityKey }: PrepareOptions,
-): Record<string, unknown> {
+export function prepareSarif(log: unknown, options: PrepareOptions): Record<string, unknown> {
   return {
     ...fieldsOf(log),
     runs: listOf(fieldOf(log, 'runs')).map((run) => ({
       ...fieldsOf(run),
-      results: listOf(fieldOf(run, 'results')).map((result) =>
-        prepareResult(result, { roots, sourceRoots, projectRoot, identityKey }),
-      ),
+      results: listOf(fieldOf(run, 'results')).map((result) => prepareResult(result, options)),
     })),
   };
 }
 
 function prepareResult(
   result: unknown,
-  { roots, sourceRoots, projectRoot, identityKey }: PrepareOptions,
+  { identityKey, ...places }: PrepareOptions,
 ): Record<string, unknown> {
   const fields = fieldsOf(result);
   const subject = identityKey(fields);
   const prepared: Record<string, unknown> = {
     ...fields,
     level: fields['level'] === 'error' ? 'error' : 'warning',
-    locations: listOf(fields['locations']).map((location) =>
-      relocate(location, { roots, sourceRoots, projectRoot }),
-    ),
+    locations: listOf(fields['locations']).map((location) => relocate(location, places)),
   };
   if (
     typeof subject === 'string' &&
@@ -42,16 +35,13 @@ function prepareResult(
   return prepared;
 }
 
-function relocate(
-  location: unknown,
-  { roots, sourceRoots, projectRoot }: RelocateOptions,
-): unknown {
+function relocate(location: unknown, places: RelocateOptions): unknown {
   const physical = fieldOf(location, 'physicalLocation');
   const uri = fieldOf(fieldOf(physical, 'artifactLocation'), 'uri');
   if (typeof uri !== 'string') {
     return location;
   }
-  const resolved = resolveUri(uri, { roots, sourceRoots, projectRoot });
+  const resolved = resolveUri(uri, places);
   return {
     ...fieldsOf(location),
     physicalLocation: {
@@ -71,7 +61,8 @@ export function projectRelative(uri: string, roots: readonly string[]): string |
   return undefined;
 }
 
-function resolveUri(uri: string, { roots, sourceRoots, projectRoot }: RelocateOptions): string {
+function resolveUri(uri: string, places: RelocateOptions): string {
+  const { roots, sourceRoots, projectRoot, locate } = places;
   const relative = projectRelative(uri, roots);
   if (relative === undefined) {
     return uri;
@@ -84,5 +75,10 @@ function resolveUri(uri: string, { roots, sourceRoots, projectRoot }: RelocateOp
     }
     return existsSync(full);
   });
-  return owner === undefined ? relative : path.posix.join(owner, relative);
+  if (owner !== undefined) {
+    return path.posix.join(owner, relative);
+  }
+  const isPlaced = locate === undefined || existsSync(path.resolve(base, relative));
+  const { dir, base: fileName } = path.posix.parse(relative);
+  return isPlaced ? relative : (locate(dir, fileName) ?? relative);
 }

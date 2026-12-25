@@ -3,9 +3,10 @@ import path from 'node:path';
 import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { isDirectory, isFile } from '../../../../shared/filesystem.mts';
 import { declaredPackage } from '../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
-import { underRoot } from '../../builds/paths/module-path.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import { isWholeFolder, ownFilesOf, underRoot } from '../../builds/paths/module-path.mts';
 
-type Locate = (packageDirectory: string, fileName: string) => string | undefined;
+export type Locate = (packageDirectory: string, fileName: string) => string | undefined;
 type SourceFile = { readonly path: string; readonly full: string };
 type DeclaredLookup = (packageName: string, fileName: string) => string | undefined;
 
@@ -15,7 +16,9 @@ export function sourceLocator(projectRoot: string, sourceRoots: readonly string[
   const declared = declaredLookup(projectRoot, sourceRoots);
   return (packageDirectory, fileName) => {
     const direct = sourceRoots
-      .map((sourceRoot) => [sourceRoot, packageDirectory, fileName].filter(Boolean).join('/'))
+      .map((sourceRoot) =>
+        underRoot(sourceRoot, [packageDirectory, fileName].filter(Boolean).join('/')),
+      )
       .find((candidate) => {
         const full = resolveInside(projectRoot, candidate);
         return full !== undefined && existsSync(full);
@@ -57,8 +60,18 @@ function declaredLookup(projectRoot: string, sourceRoots: readonly string[]): De
   };
 }
 
+function projectSources(projectRoot: string): SourceFile[] {
+  const isOwn = ownFilesOf(projectRoot, [])('');
+  return projectFilePaths(projectRoot, { keepFile: (file) => SOURCE_FILE.test(file) })
+    .filter(isOwn)
+    .map((file) => ({ path: file, full: path.join(projectRoot, file) }));
+}
+
 function sourceFiles(projectRoot: string, sourceRoots: readonly string[]): SourceFile[] {
   return sourceRoots.flatMap((sourceRoot) => {
+    if (isWholeFolder(sourceRoot)) {
+      return projectSources(projectRoot);
+    }
     const directory = resolveInside(projectRoot, sourceRoot);
     if (directory === undefined || !isDirectory(directory)) {
       return [];
@@ -70,6 +83,18 @@ function sourceFiles(projectRoot: string, sourceRoots: readonly string[]): Sourc
         full: path.join(directory, entry),
       }));
   });
+}
+
+export function classFile(
+  className: string,
+  { locate, sourceRoots }: { readonly locate: Locate; readonly sourceRoots: readonly string[] },
+): string {
+  const relative = `${className.replaceAll('.', '/')}.java`;
+  const slash = relative.lastIndexOf('/');
+  return (
+    locate(relative.slice(0, Math.max(slash, 0)), relative.slice(slash + 1)) ??
+    underRoot(sourceRoots[0] ?? '', relative)
+  );
 }
 
 export function sourcePackage(text: string | undefined): string | undefined {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { sourceFileOf, sourceLocator } from './source-locator.mts';
+import { classFile, sourceFileOf, sourceLocator } from './source-locator.mts';
 
 let root = '';
 
@@ -95,5 +95,32 @@ describe('sourceLocator', () => {
     const locate = sourceLocator(root, ['tools']);
 
     expect(sourceFileOf(locate, 'demo.app.App$Inner', undefined)).toBe('tools/App.java');
+  });
+
+  it.each(['', '.'])(
+    'looks in the whole module for the root "%s", without build output',
+    (folder) => {
+      source('.gitignore', 'build/');
+      source('build/copies/App.java', 'package demo.app;');
+      source('tools/App.java', 'package demo.app;');
+      const locate = sourceLocator(root, [folder]);
+
+      expect(locate('demo/app', 'App.java')).toBe('tools/App.java');
+      expect(locate('tools', 'App.java')).toBe('tools/App.java');
+    },
+  );
+});
+
+describe('classFile', () => {
+  it('names the file that declares a class, or the one it would have in the first root', () => {
+    source('tools/App.java', 'package demo.app;');
+    source('tools/Main.java', 'class Main {}');
+    const sourceRoots = ['src', 'tools'];
+    const roots = { locate: sourceLocator(root, sourceRoots), sourceRoots };
+
+    expect(['demo.app.App', 'Main', 'demo.app.Gone'].map((name) => classFile(name, roots))).toEqual(
+      ['tools/App.java', 'tools/Main.java', 'src/demo/app/Gone.java'],
+    );
+    expect(classFile('demo.Gone', { ...roots, sourceRoots: [] })).toBe('demo/Gone.java');
   });
 });

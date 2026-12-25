@@ -143,6 +143,18 @@ describe('sarifFindings', () => {
     ]);
   });
 
+  it('keeps a SpotBugs finding on a class that lies outside its package folder', () => {
+    const context = moduleReports({
+      'pmd.sarif': '',
+      'spotbugs.sarif': SPOTBUGS('demo/app/Lines.java', 'demo/other/Lines.java'),
+    });
+    const file = 'src/main/java/tools/Lines.java';
+    mkdirSync(path.dirname(path.join(context.projectRoot, file)), { recursive: true });
+    writeFileSync(path.join(context.projectRoot, file), 'package demo.app;\n\nclass Lines {}\n');
+
+    expect(sarifFindingsOf(context).map((finding) => finding.path)).toEqual([file]);
+  });
+
   it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
     const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': SPOTBUGS() });
     const { projectRoot, reportRoot } = context;

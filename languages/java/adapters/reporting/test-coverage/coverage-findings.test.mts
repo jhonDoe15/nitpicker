@@ -171,4 +171,19 @@ describe('coverageFindings of a file outside its package folder', () => {
       ['crap-coverage-unknown', calc.file],
     ]);
   });
+
+  it('does not take the coverage of the class that its folder names', () => {
+    const [head = '', tail = ''] = report(1).split('<report name="app">');
+    const other = report(0).replaceAll('demo/app', 'calc').replace('<report name="app">', '');
+    const both = `${head}<report name="app">${other.replace('</report>', '')}${tail}`;
+
+    const low = { ...options, crapLimit: 5 };
+    const crap = (jacoco: string) =>
+      rulesOf(coverageFindings(context(jacoco), low)).filter(
+        ([rule]) => rule === 'crap-score-limit',
+      );
+
+    expect(crap(both)).toEqual([]);
+    expect(crap(report(0))).toEqual([['crap-score-limit', calc.file]]);
+  });
 });
