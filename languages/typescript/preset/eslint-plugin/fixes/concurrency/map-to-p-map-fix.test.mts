@@ -72,8 +72,8 @@ project.tester.run('Promise.all over map becomes pMap', rule, {
       `import { join } from 'node:path';\nimport pMap from 'p-map';\ndeclare const ids: string[];\nexport async function h() { return pMap(ids, (id) => fetch(join('/', id)), ${LIMIT}); }`,
     ),
     rewritten(
-      'declare const ids: readonly [string, string];\nexport async function i() { return Promise.all(ids.map((id) => fetch(id))); }',
-      `${IMPORT}declare const ids: readonly [string, string];\nexport async function i() { return pMap(ids, (id) => fetch(id), ${LIMIT}); }`,
+      'declare const ids: readonly string[];\nexport async function i() { return Promise.all(ids.map((id) => fetch(id))); }',
+      `${IMPORT}declare const ids: readonly string[];\nexport async function i() { return pMap(ids, (id) => fetch(id), ${LIMIT}); }`,
     ),
     rewritten(
       'declare const ids: string[];\nexport async function j() { return Promise.all(ids.map(function (id) { return fetch(id); })); }',

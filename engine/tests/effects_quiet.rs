@@ -374,3 +374,26 @@ fn a_chunk_in_an_inlined_kotlin_callback_is_batched() {
     let loud = ["firstOfChunk", "eachOfChunk", "listOfOne", "listOfOneInMap", "listPerItem", "oneIdMapped"];
     check("IoCallInLoop", "ChunkParts", &quiet, &loud);
 }
+
+/// A part taken by its index, sent from a full buffer, rebuilt from the part, cut at `page * size` or held in an
+/// array is one part, and so are the rows the query of a part found. One item of any of these, a list that belongs
+/// to each item, a slice of one and a query inside the loop that fills the list still count.
+#[test]
+fn every_form_of_a_part_is_batched() {
+    let quiet = ["byIndex", "partByReference", "fullBuffer", "listFromPart", "setFromPart", "sliceByPage"];
+    let quiet = quiet.into_iter().chain(["sliceByPageInLocals", "startMovesToEnd", "arrayPartInLambda"]);
+    let quiet: Vec<&str> = quiet.chain(["arrayPartInLoop", "rowsOfPart"]).collect();
+    let loud = ["itemOfIndexedPart", "listOfIndexedItem", "bufferOfOneItem", "queryWhileFilling"];
+    let loud = loud.into_iter().chain(["listOfEachCustomer", "sliceOfOnePerPage", "sliceTimesOne"]);
+    let loud = loud.chain(["oneItemOfEachPage", "startMovesByOne", "itemOfArrayPart", "eachRowOfPart"]);
+    let loud: Vec<&str> = loud.chain(["rowsOfEachItem"]).collect();
+    check("IoCallInLoop", "PartForms", &quiet, &loud);
+}
+
+/// One row that happens to be Iterable or a map is no part, and neither is a page whose width the code does not show.
+#[test]
+fn a_row_or_a_page_of_unknown_width_is_not_a_part() {
+    let loud = ["rowsOfEachPath", "rowsOfEachTree", "rowsOfEachMap", "listFilledFromEachMap"];
+    let loud: Vec<&str> = loud.into_iter().chain(["pagesOfUnknownWidth"]).collect();
+    check("IoCallInLoop", "PartShapes", &["rowsOfPartInALambda"], &loud);
+}

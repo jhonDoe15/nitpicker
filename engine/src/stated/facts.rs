@@ -110,12 +110,24 @@ pub fn value_set(mut values: Vec<String>) -> Option<Vec<String>> {
 const TEST_FOLDERS: &[&str] =
     &["test", "tests", "__tests__", "__mocks__", "fixtures", "test-support", "testFixtures", "benches"];
 
+/// The endings of a script's name that test runners and frameworks give to tests, and `.test-support`, which names a
+/// helper that only tests import. `x.e2e-spec.ts` and `x.integration-test.ts` need the dot: a plain `ab-test.ts` or
+/// `openapi-spec.ts` is as often production code.
+fn names_script_test(stem: &str) -> bool {
+    let kind = stem.rsplit_once('.').map_or("", |(_, kind)| kind);
+    let is_test_kind = ["test", "spec"].iter().any(|end| {
+        kind.strip_suffix(end).is_some_and(|before| before.is_empty() || before.ends_with('-'))
+    });
+    is_test_kind || ["e2e", "test-support"].contains(&kind) || stem.ends_with("_test") || stem.ends_with("_spec")
+}
+
 pub fn is_test(file: &str) -> bool {
     let (folders, name) = file.rsplit_once('/').map_or(("", file), |(folders, name)| (folders, name));
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     folders.split('/').any(|folder| TEST_FOLDERS.contains(&folder))
         || stem.ends_with(".test")
         || stem.ends_with(".spec")
+        || (family(file) == Some(Family::Script) && names_script_test(stem))
         || (name.ends_with(".java") && (stem.ends_with("Test") || stem.ends_with("Tests") || stem.ends_with("IT")))
 }
 
@@ -134,4 +146,48 @@ pub fn package_of(project: &Path, file: &str) -> String {
         }
     }
     String::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_test;
+
+    #[test]
+    fn a_script_is_a_test_by_the_names_that_runners_and_frameworks_give() {
+        let tests = [
+            "src/user.test.ts",
+            "src/user.spec.tsx",
+            "src/Card.test.vue",
+            "src/app.e2e-spec.ts",
+            "src/login.e2e.ts",
+            "src/consent.int-spec.ts",
+            "src/api.integration-test.mts",
+            "src/user_test.ts",
+            "src/user_spec.js",
+            "src/relay-http.test-support.ts",
+            "src/test-support/relay.ts",
+        ];
+        for file in tests {
+            assert!(is_test(file), "{file}");
+        }
+    }
+
+    #[test]
+    fn production_code_with_a_like_name_is_no_test() {
+        let production = [
+            "src/user.ts",
+            "src/ab-test.ts",
+            "src/openapi-spec.ts",
+            "src/latest.ts",
+            "src/user.latest.ts",
+            "src/user.inspec.ts",
+            "src/test-support.ts",
+            "src/e2e.ts",
+            "src/hardware_test.rs",
+            "src/user_test.java",
+        ];
+        for file in production {
+            assert!(!is_test(file), "{file}");
+        }
+    }
 }

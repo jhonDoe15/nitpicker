@@ -8,6 +8,7 @@ pub const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cl
 const KEEPS_SIZE: [&str; 9] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed", "flat", "fill", "keys"];
 const OBJECT_VIEWS: [&str; 3] = ["keys", "values", "entries"];
 const SIZES: [&str; 2] = ["length", "size"];
+const SETTINGS: [&str; 5] = ["config", "options", "opts", "params", "settings"];
 const ARRAY: &str = "Array";
 const MAX_DEPTH: usize = 6;
 
@@ -16,8 +17,18 @@ pub enum Step<'v> {
     Next(Vec<Option<Node<'v>>>),
 }
 
+fn is_setting(member: Node) -> bool {
+    let owner = member.node("object").and_then(|object| if object.is("MemberExpression") { member_name(object) } else { name_of(Some(object)) });
+    owner.is_some_and(|owner| SETTINGS.contains(&owner.as_str()))
+}
+
+fn reads_size(node: Node) -> bool {
+    let name = Some(node).filter(|node| node.is("MemberExpression")).and_then(member_name);
+    name.is_some_and(|name| SIZES.contains(&name.as_str()) && !(name == "size" && is_setting(node)))
+}
+
 pub fn explicit_size(node: Node) -> bool {
-    !node.descendants().into_iter().any(|child| child.is("MemberExpression") && member_name(child).is_some_and(|name| SIZES.contains(&name.as_str())))
+    !node.descendants().into_iter().any(reads_size)
 }
 
 fn numeric_parts(target: Node) -> Option<Vec<Node>> {

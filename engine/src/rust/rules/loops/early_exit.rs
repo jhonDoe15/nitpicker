@@ -1,5 +1,6 @@
 //! `no-work-before-early-exit` (#2184): in a loop body or a per-element callback, an expensive call stored in a
 //! `let` right before a cheap test that leaves the element without reading it.
+use super::passes::optional::holds_one;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{LOOPS, PER_ELEMENT, View, bound, callee, calls, in_test, reads, receiver, report};
@@ -45,7 +46,7 @@ fn per_element(view: &View, block: u32) -> bool {
         return true;
     }
     let call = view.parent(owner).filter(|list| view.kind(owner) == "closure_expression" && view.kind(*list) == "arguments").and_then(|list| view.parent(list));
-    call.is_some_and(|call| callee(view, call).is_some_and(|name| PER_ELEMENT.contains(&name)))
+    call.is_some_and(|call| callee(view, call).is_some_and(|name| PER_ELEMENT.contains(&name)) && !receiver(view, call).is_some_and(|on| holds_one(view, on)))
 }
 
 /// The names a value assigns to (`x = ..`, `x += ..`), which a later test may read.
