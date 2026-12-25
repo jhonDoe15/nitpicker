@@ -1,0 +1,200 @@
+=== a_rollback_while_the_transaction_still_writes
+--- src/app.ts
+import type { PoolClient } from 'pg';
+import { pool } from './db';
+import { withTimeout } from './timeout';
+async function move(client: PoolClient, from: string, to: string) {
+  await client.query('update accounts set balance = balance - 10 where id = $1', [from]);
+  await client.query('update accounts set balance = balance + 10 where id = $1', [to]);
+}
+export async function transfer(from: string, to: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await withTimeout(move(client, from, to), 5_000); //~ taken-away move
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+=== a_connection_goes_back_to_the_pool_while_its_query_runs
+--- src/app.ts
+import mysql from 'mysql2/promise';
+import { pool } from './db';
+import { withTimeout } from './timeout';
+const store = mysql.createPool(process.env.MYSQL_URL!);
+export async function report(year: number) {
+  const client = await pool.connect();
+  try {
+    return await withTimeout(client.query('select * from totals where year = $1', [year]), 10_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}
+export async function stock(sql: string) {
+  const connection = await store.getConnection();
+  try {
+    const limit = new Promise((_, reject) => setTimeout(() => reject(new Error('too slow')), 10_000));
+    return await Promise.race([connection.query(sql), limit]); //~ taken-away connection.query
+  } finally {
+    connection.release();
+  }
+}
+=== a_function_that_lends_a_connection_takes_it_back_on_a_timeout
+--- src/lend.ts
+import type { PoolClient } from 'pg';
+import { pool } from './db';
+export async function withClient<T>(use: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    return await use(client);
+  } finally {
+    client.release();
+  }
+}
+--- src/app.ts
+import { withClient } from './lend';
+import { withTimeout } from './timeout';
+export const totals = () =>
+  withClient((client) => withTimeout(client.query('select * from totals'), 5_000)); //~ taken-away client.query
+=== a_query_runner_is_rolled_back_and_released
+--- src/app.ts
+import { DataSource, QueryRunner } from 'typeorm';
+import { withTimeout } from './timeout';
+export async function inTransaction<T>(source: DataSource, work: (runner: QueryRunner) => Promise<T>) {
+  const runner = source.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    const result = await withTimeout(work(runner), 5_000); //~ taken-away work
+    await runner.commitTransaction();
+    return result;
+  } catch (error) {
+    await runner.rollbackTransaction();
+    throw error;
+  } finally {
+    await runner.release();
+  }
+}
+=== the_transaction_function_of_typeorm_and_drizzle_rolls_back_under_the_work
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { DataSource, EntityManager } from 'typeorm';
+import { pool } from './db';
+import { Entry, Invoice, entries, invoices } from './tables';
+import { withTimeout } from './timeout';
+const db = drizzle(pool);
+const source = new DataSource({ type: 'postgres', url: process.env.DATABASE_URL });
+async function close(manager: EntityManager, id: number) {
+  await manager.update(Invoice, id, { closed: true });
+  await manager.insert(Entry, { invoice: id });
+}
+export const closeInvoice = (id: number) =>
+  source.transaction((manager) => withTimeout(close(manager, id), 5_000)); //~ taken-away close
+export const closeAll = () =>
+  db.transaction(async (tx) => {
+    const work = async () => {
+      await tx.update(invoices).set({ closed: true }); //~ taken-away tx.update
+      await tx.insert(entries).values({ kind: 'closed' });
+    };
+    await withTimeout(work(), 5_000);
+  });
+--- src/tables.ts
+import { boolean, pgTable, text } from 'drizzle-orm/pg-core';
+import { Entity, PrimaryColumn } from 'typeorm';
+export const invoices = pgTable('invoices', { closed: boolean() });
+export const entries = pgTable('entries', { kind: text() });
+@Entity() export class Invoice { @PrimaryColumn() id: number; closed: boolean; }
+@Entity() export class Entry { @PrimaryColumn() id: number; invoice: number; }
+=== a_lock_is_free_while_the_work_under_it_goes_on
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+import { rebuildIndex } from './search';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+export const rebuild = () =>
+  mutex.runExclusive(() => withTimeout(rebuildIndex(), 30_000)); //~ taken-away rebuildIndex
+export async function rebuildOnce() {
+  const release = await mutex.acquire();
+  try {
+    await withTimeout(rebuildIndex(), 30_000); //~ taken-away rebuildIndex
+  } finally {
+    release();
+  }
+}
+--- src/search.ts
+import { prisma } from './prisma';
+export async function rebuildIndex() {
+  await prisma.word.deleteMany();
+  for (const { text } of await prisma.page.findMany()) await prisma.word.create({ data: { text } });
+}
+=== a_shared_lock_in_redis_is_free_while_the_work_goes_on
+--- src/app.ts
+import Redis from 'ioredis';
+import Redlock from 'redlock';
+import { syncStock } from './stock';
+import { withTimeout } from './timeout';
+const redis = new Redis();
+const redlock = new Redlock([redis]);
+export async function sync(shop: string) {
+  const lock = await redlock.acquire([`sync:${shop}`], 60_000);
+  try {
+    await withTimeout(syncStock(shop), 20_000); //~ taken-away syncStock
+  } finally {
+    await lock.release();
+  }
+}
+export async function syncSimple(shop: string) {
+  const mine = await redis.set(`sync:${shop}`, '1', 'EX', 60, 'NX');
+  if (!mine) return;
+  try {
+    await withTimeout(syncStock(shop), 20_000); //~ taken-away syncStock
+  } finally {
+    await redis.del(`sync:${shop}`);
+  }
+}
+--- src/stock.ts
+import { prisma } from './prisma';
+export async function syncStock(shop: string) {
+  for (const { id } of await prisma.item.findMany({ where: { shop } })) {
+    await prisma.move.create({ data: { item: id } });
+  }
+}
+=== a_lock_helper_frees_the_lock_whatever_work_it_was_given
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+const locks = new Map<string, Mutex>();
+export async function locked<T>(key: string, task: () => Promise<T>, ms: number): Promise<T> {
+  const mutex = locks.get(key) ?? new Mutex();
+  locks.set(key, mutex);
+  const release = await mutex.acquire();
+  try {
+    return await Promise.race([
+      task(), //~ taken-away task
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), ms)),
+    ]);
+  } finally {
+    release();
+  }
+}
+--- src/users.ts
+import { locked } from './app';
+import { prisma } from './prisma';
+export const load = () => locked('users', () => prisma.user.findMany(), 1_000);
+export const add = (data: any) => locked('users', () => prisma.user.create({ data }), 1_000);
+=== the_database_stops_the_query_long_after_the_wait
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, statement_timeout: 60_000 });
+export async function report(sql: string) {
+  const client = await pool.connect();
+  try {
+    return await withTimeout(client.query(sql), 5_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}

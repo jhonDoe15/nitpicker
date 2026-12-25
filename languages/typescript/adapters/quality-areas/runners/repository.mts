@@ -31,8 +31,9 @@ import { withPackageEntries as untypedWithPackageEntries } from '../knip/package
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
 import { loadedFolders } from '../knip/entries/loaded/loaded-folders.mts';
 import { withProjectKnipConfig } from '../knip/knip-run.mts';
-import { runsWithLoadedFiles } from './loaded/loaded-files-runs.mts';
+import { runsWithLoadedFiles, unusedFilesOf } from './loaded/loaded-files-runs.mts';
 import { calledFromGradle } from '../knip/report/gradle-called.mts';
+import { loadedByName } from '../knip/report/loaded-by-name.mts';
 import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -257,13 +258,14 @@ export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[
     loadedFolders(options, layout),
   );
   const isRootListed = rootListedConfigDependency(options.projectRoot);
+  const isLoadedByName = loadedByName(options, layout, unusedFilesOf(normal));
   const isCalledFromGradle = calledFromGradle(options.projectRoot);
   return [
     ...normalizeDeadCode(
       withDeadCodeSourceHashes(normal, options.projectRoot),
       options.analyzerName,
       { exceptions: readHeadPolicy().exceptions },
-    ).filter((finding) => !isRootListed(finding)),
+    ).filter((finding) => !(isRootListed(finding) || isLoadedByName(finding))),
     ...testOnly.findings(normal, testOnlyOutcomes),
   ].filter((finding) => !isCalledFromGradle(finding));
 }

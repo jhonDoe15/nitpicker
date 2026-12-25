@@ -13,7 +13,7 @@ pub use named_options::named_options;
 
 use crate::typescript::rules::queries::chains::{QueryChain, Step, chain_steps};
 use crate::typescript::rules::queries::libraries::QueryScope;
-use crate::typescript::rules::queries::order::relations::{RelationKeys, relation_keys};
+use crate::typescript::rules::queries::order::relations::relation_keys;
 use crate::typescript::rules::security_values::{static_key, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};

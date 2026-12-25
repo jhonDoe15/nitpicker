@@ -46,9 +46,7 @@
         "scripts/process-log/summarize-cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
-        "scripts/rule-plugins/**",
-        "scripts/shard-weights/**",
-        "evals/flow-model/census/run.mts"
+        "scripts/rule-plugins/**"
       ],
       "none": true,
       "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
@@ -107,6 +105,24 @@
         "import(path.join(jobs, name))",
         "import(process.argv[2] ?? '')"
       ],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/entries/loaded/loaded-packages.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PAD)", "import(pad)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/report/loaded-by-name.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PADS[0] ?? '')", "import(name)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/fix/dead-code/knip-fix-step.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PADS[process.argv[2]])"],
       "reason": "Code under test held in string literals; the test runs no import."
     },
     {
