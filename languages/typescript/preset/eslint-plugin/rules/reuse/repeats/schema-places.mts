@@ -11,9 +11,9 @@ import { frameworkTypes } from '../../async/request-handlers/typed-handlers.mts'
 import { FRAMEWORK_MODULES } from '../../async/sync-node-apis.mts';
 import { bindingsOf } from '../../security/imported-names.mts';
 import type { Context } from '../../security/security-values.mts';
-import { ancestorsOf, nodeChildren } from '../../typed/node-views.mts';
-import type { FunctionNode } from '../kinds/per-call.mts';
+import { ancestorsOf, nodeChildren, type FunctionNode } from '../../typed/node-views.mts';
 import { repeaterOf } from './loops.mts';
+import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
 
 const NEST_MODULES = new Set(['@nestjs/common']);
 const FRAMEWORK_MODULE_NAMES = new Set(FRAMEWORK_MODULES);
@@ -21,7 +21,10 @@ const HOOK_NAME = /^use[A-Z0-9]/u;
 const COMPONENT_NAME = /^[A-Z]/u;
 const WRAPPERS = new Set(['memo', 'forwardRef']);
 
-export function handlerFacts(context: Context, calls: readonly TSESTree.CallExpression[]) {
+export function handlerFacts(
+  context: Context,
+  calls: readonly TSESTree.CallExpression[],
+): HandlerFacts {
   const program = context.sourceCode.ast;
   const nestBindings = bindingsOf(program, NEST_MODULES);
   const frameworks = frameworkNames(program, bindingsOf(program, FRAMEWORK_MODULE_NAMES));
@@ -29,7 +32,7 @@ export function handlerFacts(context: Context, calls: readonly TSESTree.CallExpr
     handlers: routeHandlers(context, calls, frameworks),
     nestBindings,
     types: frameworkTypes(program),
-  } satisfies HandlerFacts;
+  };
 }
 
 function isWrapper(node: TSESTree.Node): boolean {
@@ -44,10 +47,9 @@ function nameOfFunction(fn: FunctionNode): string {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
     return String(fn.id?.name);
   }
-  let holder: TSESTree.Node = fn.parent;
-  while (isWrapper(holder)) {
-    holder = holder.parent as TSESTree.Node;
-  }
+  const holder = chainEnd<TSESTree.Node>(fn.parent, (link) =>
+    isWrapper(link) ? link.parent : undefined,
+  );
   return holder.type === AST_NODE_TYPES.VariableDeclarator &&
     holder.id.type === AST_NODE_TYPES.Identifier
     ? holder.id.name
@@ -55,7 +57,12 @@ function nameOfFunction(fn: FunctionNode): string {
 }
 
 function has(node: TSESTree.Node, found: (child: TSESTree.Node) => boolean): boolean {
-  return found(node) || nodeChildren(node).some((child) => has(child, found));
+  for (const each of depthFirst(node, nodeChildren)) {
+    if (found(each)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function isJsx(node: TSESTree.Node): boolean {
