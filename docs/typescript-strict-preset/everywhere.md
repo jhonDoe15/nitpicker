@@ -20,7 +20,10 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   shared code), not in tests. A reference counts when it is called, constructed or passed to an
   array method (`map`, `flatMap`, `forEach`, `filter`, `reduce`, `sort` and the like); a
   component that renders itself in JSX, `setTimeout(poll)` and an event handler that removes
-  itself are not reported. A call inside a callback counts as the enclosing function's call when
+  itself are not reported. A recursion that stops at a fixed depth is not reported: every call of the
+  cycle passes on one parameter that counts the calls (`depth + 1`), and no way around the cycle misses
+  a comparison of it with a number, or a constant of the same file, of at most 500
+  (`if (depth > MAX_DEPTH) return undefined;`). A call inside a callback counts as the enclosing function's call when
   the callback is an array-method callback or is passed to a call whose result is used
   (`await limit(() => crawl(link))`); a callback handed to a timer or an event registration
   (`setTimeout`, `on`, `addEventListener`, `subscribe` and the like) or to a call written as a bare

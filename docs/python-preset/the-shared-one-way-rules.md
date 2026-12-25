@@ -1988,8 +1988,11 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   reported once, on the call of the function declared first. The allowed forms are a `for` loop over
   `range(attempts)` for a retry or poll, a loop over a worklist that each step extends with the
   node's children for a tree walk, and a comprehension or `itertools.chain.from_iterable` for flat data;
-  a call on another object (`child.walk()`) and tests are not reported. A bounded, deliberate
-  recursion takes an exception.
+  a call on another object (`child.walk()`) and tests are not reported. A recursion that stops at a fixed depth is not reported either: every call of the
+  cycle passes on one parameter that counts the calls (`depth + 1`), and no way around the cycle misses a
+  comparison of it with a number, or a module constant (`if depth > MAX_DEPTH: return None`). The limit is at most 500 stack frames: 500 for one
+  function, 250 for a cycle of two or for a call inside a comprehension or generator.
+  Any other bounded, deliberate recursion takes an exception.
 - `null-branch-fall-through` reports `if x is None:` (or `x == None:`, `None is x`, `self.field`)
   with no `else` whose body does something (a call, a write, an append, a log, an assignment of a
   placeholder to another variable) and does not leave (`return`, `raise`, `break`, `continue`,

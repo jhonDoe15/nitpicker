@@ -31,11 +31,12 @@ type edge struct {
 	source *types.Func
 	target *types.Func
 	at     token.Pos
+	call   *ast.CallExpr
 }
 
 func run(pass *analysis.Pass) (any, error) {
 	declarations := functions(pass)
-	edges := callGraph(pass, declarations)
+	edges := withoutBounded(pass, declarations, callGraph(pass, declarations))
 	for _, each := range edges {
 		if each.source == each.target {
 			if unconditional(declarations[each.source]) {
@@ -66,7 +67,7 @@ func callGraph(pass *analysis.Pass, declarations map[*types.Func]*ast.FuncDecl) 
 		ast.Inspect(declaration.Body, func(node ast.Node) bool {
 			for _, reference := range references(pass.TypesInfo, node) {
 				if _, known := declarations[reference.target]; known {
-					edges = append(edges, edge{source, reference.target, reference.at})
+					edges = append(edges, edge{source, reference.target, reference.at, reference.call})
 				}
 			}
 			return !deferred(pass.TypesInfo, node)
@@ -78,6 +79,7 @@ func callGraph(pass *analysis.Pass, declarations map[*types.Func]*ast.FuncDecl) 
 type reference struct {
 	target *types.Func
 	at     token.Pos
+	call   *ast.CallExpr
 }
 
 var iterating = map[string]bool{"slices": true, "sort": true, "maps": true, "iter": true}
@@ -89,7 +91,7 @@ func references(info *types.Info, node ast.Node) []reference {
 	}
 	var found []reference
 	if callee, ok := typeutil.Callee(info, call).(*types.Func); ok {
-		found = append(found, reference{callee.Origin(), call.Pos()})
+		found = append(found, reference{callee.Origin(), call.Pos(), call})
 		if callee.Pkg() != nil && iterating[callee.Pkg().Path()] {
 			found = append(found, passed(info, call)...)
 		}
@@ -108,7 +110,7 @@ func passed(info *types.Info, call *ast.CallExpr) []reference {
 			object = info.Uses[each.Sel]
 		}
 		if function, ok := object.(*types.Func); ok {
-			found = append(found, reference{function.Origin(), argument.Pos()})
+			found = append(found, reference{function.Origin(), argument.Pos(), nil})
 		}
 	}
 	return found
