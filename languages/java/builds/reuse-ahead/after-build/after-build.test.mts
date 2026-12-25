@@ -6,7 +6,7 @@ import {
   createReuseProjects,
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
-import { callUntyped, findingsOf } from '../../../adapters/typed/java-values.mts';
+import { findingsOf } from '../../../adapters/typed/java-values.mts';
 import { computeAheadPart } from '../reuse-ahead-compute.mts';
 import { stopReuseAhead } from '../reuse-ahead.mts';
 import { started, STATUS_FILE } from '../reuse-files.mts';
@@ -110,7 +110,7 @@ describe('a part of the report computed after the build', () => {
     const manifest = { sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] };
     const clones = (preset: string) => {
       startAfterBuild('duplicates', { projectRoot, policy: { preset }, reportRoot, manifest })();
-      return findingsOf(callUntyped(readKotlinDuplicateFindings, reportRoot, projectRoot));
+      return findingsOf(readKotlinDuplicateFindings(reportRoot, projectRoot));
     };
 
     expect(clones('java')).toEqual([]);

@@ -4,10 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from '../../execution/test-step.mts';
 import { createToolContext } from '../../python-tools.mts';
-import {
-  type ConsoleEntry as Entry,
-  readConsoleReport,
-} from '../../test-support/views/test-views.mts';
+import type { ConsoleEntry as Entry } from '../typed/console-types.mts';
+import { readConsoleReport } from '../console-output.mts';
 
 function sortedEntries(entries: readonly Entry[]): Entry[] {
   return entries.toSorted(

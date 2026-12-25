@@ -29,7 +29,7 @@ import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scop
 import { reactorRootFor } from './reactor/reactor-root.mts';
 import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
-import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import {
   type JavaEnvironment,
   type JavaPolicy,
@@ -132,7 +132,7 @@ function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[
       .filter((tool) => tool !== undefined),
     ...listOf(callUntyped(formatTool, policy.javaStyle, pinned, formatterVersion(policy))),
     ...listOf(fieldOf(kotlin, 'extraTools')),
-    ...listOf(callUntyped(hostAsmTool, pinned)),
+    ...hostAsmTool(pinned),
   ];
 }
 
@@ -210,7 +210,7 @@ function mavenRunOf(
   const other = policy.snapshot === 'base' ? policy.policyRoot : policy.baselineRoot;
   return {
     projectRoot,
-    mavenRoot: textOf(callUntyped(reactorRootFor, projectRoot, other)),
+    mavenRoot: reactorRootFor(projectRoot, other),
     maven,
     spawn,
     timeoutMs,

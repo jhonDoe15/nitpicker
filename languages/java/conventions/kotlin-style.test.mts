@@ -50,3 +50,38 @@ describe('the Kotlin style of a Maven build', () => {
     ).toEqual(['kotlin.trailingCommas', 'kotlin.indentation', 'kotlin.lineLength']);
   });
 });
+
+describe('the Kotlin style of a Gradle build', () => {
+  it('reads the formatter from the given files, not from the ones on disk', () => {
+    const projectRoot = projects.project({ 'build.gradle.kts': '' });
+    const build = 'plugins { id("com.ncorti.ktfmt.gradle") }\nktfmt { googleStyle() }\n';
+    const source = {
+      readMany: () => new Map([['build.gradle.kts', build]]),
+      paths: () => [],
+    };
+    const config = { tools: { ktfmt: { precedence: ['project', 'nitpicker'] } } };
+
+    expect(kotlinStyle({ config, projectRoot }).project).toEqual({});
+    expect(kotlinStyle({ config, projectRoot, source }).project).toEqual({
+      'kotlin.indentation': { choice: '2', from: 'your build file' },
+    });
+  });
+
+  it.each([
+    ['active: true', 'explicit'],
+    ['active: false', 'wildcard'],
+  ])('reads %s of the WildcardImport rule in the detekt config', (setting, choice) => {
+    const projectRoot = projects.project({
+      'build.gradle.kts': '',
+      'detekt.yml': `style:\n  WildcardImport:\n    ${setting}\n`,
+    });
+    const config = {
+      kotlin: { detektConfig: 'detekt.yml' },
+      tools: { detekt: { precedence: ['project', 'nitpicker'] } },
+    };
+
+    expect(kotlinStyle({ config, projectRoot }).project).toEqual({
+      'kotlin.wildcardImports': { choice, from: 'your detekt config' },
+    });
+  });
+});

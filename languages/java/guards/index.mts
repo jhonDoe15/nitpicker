@@ -27,14 +27,12 @@ export function readGuardFindings(reports: GuardReports): unknown[] {
       }),
     ),
     ...listOf(callUntyped(readForbiddenApiFindings, reportRoot, { locate, projectRoot })),
-    ...listOf(
-      callUntyped(readCpdFindings, reportRoot, {
-        projectRoot,
-        sourceRoots,
-        testRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
-        module,
-      }),
-    ),
+    ...readCpdFindings(reportRoot, {
+      projectRoot,
+      sourceRoots,
+      testRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
+      module,
+    }),
     ...listOf(readDependencyFindings(reportRoot)),
   ];
   return findings.filter(

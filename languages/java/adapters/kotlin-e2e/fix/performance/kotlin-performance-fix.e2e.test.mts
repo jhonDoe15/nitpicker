@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { useFixProject } from '../test-support/kotlin-fix-views.mts';
+import { useFixProject } from '../../../../../../core/fix/test-support/fix-project.mts';
 import { BUILD, RULES, SHAPES, SOURCES, SUPPORT } from './performance-shapes.mts';
 import { loadLanguages } from '../../../../../../core/languages/language-table.mts';
 

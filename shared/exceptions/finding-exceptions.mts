@@ -5,7 +5,7 @@ import { canonicalRule, normalizeFunctionName } from './rule-names.mts';
 import { globsMatcher } from '../paths/glob.mts';
 import { findingPaths, functionNameOf, type MatchedFinding } from './matching.mts';
 
-type ExceptionEntry = {
+export type ExceptionEntry = {
   readonly rule: string;
   readonly paths?: readonly string[];
   readonly glob?: string;

@@ -30,8 +30,7 @@ function fullSets(tables: readonly KeyTable[]): KeySet[] {
   return [...sets.values()];
 }
 
-function gapOf(table: KeyTable, set: KeySet): Gap | undefined {
-  const own = new Set(table.keys);
+function gapOf(table: KeyTable, own: ReadonlySet<string>, set: KeySet): Gap | undefined {
   const missing = set.keys.filter((key) => !own.has(key)).sort(byText);
   const others = [...set.files].filter((file) => file !== table.file).sort(byText);
   const isSubset = table.keys.every((key) => set.keys.includes(key));
@@ -55,9 +54,10 @@ function isCloser(candidate: Gap, current: Gap | undefined): boolean {
 }
 
 function closestGap(table: KeyTable, sets: readonly KeySet[]): Gap | undefined {
+  const own = new Set(table.keys);
   let closest: Gap | undefined;
   for (const set of sets) {
-    const gap = gapOf(table, set);
+    const gap = gapOf(table, own, set);
     closest = gap !== undefined && isCloser(gap, closest) ? gap : closest;
   }
   return closest;

@@ -25,6 +25,7 @@ export function parseRunNotes(value: unknown, context: string): { runNotes?: Run
 }
 
 export const RUN_NOTE_RULE = 'run-note';
+export const NOT_CHECKED_PREFIX = 'Not checked: ';
 
 /** The run notes of a run's analyzer reports as report notes, in analyzer order. */
 export function runNoteEntries(

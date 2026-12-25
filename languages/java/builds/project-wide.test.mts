@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../../core/test-support/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { javaPolicyOf } from '../adapters/typed/java-values.mts';
 import { projectWideReport, reportModuleProjects } from './project-wide.mts';
 
@@ -115,6 +115,37 @@ describe('projectWideReport over several modules', () => {
         run.findings.filter(({ rule }) => rule === 'module-coupling').map(({ path: file }) => file),
       ),
     ]).toEqual(['demo/App.java', 'lib/demo/Lib.java']);
+  });
+
+  it('names the file that declares a class outside its package folder', () => {
+    const root = temporary();
+    writeFiles(root, {
+      'src/main/java/tools/App.java': 'package demo;\n\nclass App {}\n',
+      'lib/src/main/groovy/demo/Lib.java': 'package demo;\n\nclass Lib {}\n',
+    });
+    const run = reported(
+      root,
+      [
+        {
+          dir: '',
+          files: { [CLASSES]: ['demo.App'], [EDGES]: ['   demo.App -> demo.Lib'] },
+          manifest: { sourceRoots: ['src/main/java'] },
+        },
+        {
+          dir: 'lib',
+          files: { [CLASSES]: ['demo.Lib', 'demo.Made'], [EDGES]: [] },
+          manifest: { sourceRoots: ['lib/src/main/java'] },
+        },
+      ],
+      false,
+    );
+    const files = run.findings.filter(({ rule }) => rule === 'module-coupling');
+
+    expect([...new Set(files.map(({ path: file }) => file))].toSorted()).toEqual([
+      'lib/src/main/groovy/demo/Lib.java',
+      'lib/src/main/java/demo/Made.java',
+      'src/main/java/tools/App.java',
+    ]);
   });
 
   it('merges nothing when no module listed its classes', () => {

@@ -8,13 +8,13 @@ export type TypedCoverage = {
 
 export type TypedMode = string | undefined;
 
-export function residualRules(plan: OxlintPlan, group: PlanGroup): string[] {
+export function residualRulesOf(plan: OxlintPlan): (group: PlanGroup) => string[] {
   const typed = new Set(plan.typedPluginRules);
   const context = {
     nativeRules: nativeRuleIndex(plan.nativeRules),
     bridgedRules: PARITY_BRIDGED_RULES,
   };
-  return [
+  return (group) => [
     ...Object.keys(group.rules).filter(
       (ruleId) => typed.has(ruleId) && translateRule(ruleId, context).plugin !== undefined,
     ),
@@ -27,8 +27,9 @@ export function typedGroups(
   mode: TypedMode,
   typed: ReadonlySet<string>,
 ): PlanGroup[] {
+  const residualRules = residualRulesOf(plan);
   return plan.groups.filter((group) => {
-    const residual = residualRules(plan, group);
+    const residual = residualRules(group);
     if (mode === 'off' || !residual.some((ruleId) => typed.has(ruleId))) {
       return false;
     }

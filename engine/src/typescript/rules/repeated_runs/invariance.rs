@@ -1,6 +1,6 @@
 //! `loop-invariance.mts` and `plain-paths.mts`: the loop or callback a node repeats in, and whether a value stays the
 //! same on every pass of it.
-use super::{callback_role, is_function, member_chain, some_node, Role};
+use super::{callback_role, is_function, member_chain, runs_on_one_value, some_node, Role};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -32,7 +32,7 @@ pub fn innermost_repeat(node: Node) -> Option<Repeat> {
         if LOOPS.contains(&ancestor.kind()) && ancestor.node("body") == Some(child) {
             return Some(Repeat { node: ancestor, kind: RepeatKind::Loop });
         }
-        if is_function(ancestor) {
+        if is_function(ancestor) && !runs_on_one_value(ancestor) {
             return (callback_role(ancestor) == Some(Role::Callback)).then_some(Repeat { node: ancestor, kind: RepeatKind::Callback });
         }
         child = ancestor;

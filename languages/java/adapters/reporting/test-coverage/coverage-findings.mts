@@ -105,16 +105,16 @@ function pitFindings(context: ModuleContext): Findings {
   const pit = callUntyped(ingestPit, readFileSync(pitReport, 'utf8'), {
     resolvePath: (className: unknown, sourceFile: unknown) =>
       callUntyped(sourceFileOf, locate, className, sourceFile),
-    functionAt: callUntyped(functionLocator, context),
+    functionAt: functionLocator(context),
     sourceText: sourceTextReader(projectRoot),
-    ...(context.kotlin ? { generated: callUntyped(kotlinGeneratedFilter, context) } : {}),
+    ...(context.kotlin ? { generated: kotlinGeneratedFilter(context) } : {}),
   });
   return [...findingsIn(pit), ...findingsFrom(pitSkippedFindings, reportRoot, moduleDir)];
 }
 
 export function branchFindings(context: ModuleContext, jacoco: unknown): Findings {
   const branches = callUntyped(ingestJacocoBranches, jacoco, {
-    functions: callUntyped(structureFunctions, context),
+    functions: structureFunctions(context),
     units: declarationUnits,
     locate: jacocoLocator(context),
     sourceText: sourceTextReader(context.projectRoot),

@@ -1,7 +1,7 @@
 //! `repeated-starts.mts`: whether a call runs once for each of many items, in a loop or a fan-out.
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -29,14 +29,6 @@ fn repeated_in_function(node: Node) -> (bool, Option<Node>) {
         }
     }
     (false, None)
-}
-
-fn function_binding(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let parent = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
-    parent.node("id").filter(|id| id.is("Identifier"))
 }
 
 fn repeats_through(identifier: Node) -> bool {

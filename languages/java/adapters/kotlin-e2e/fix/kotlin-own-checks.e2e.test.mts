@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { useFixProject } from './test-support/kotlin-fix-views.mts';
-import type { FixResult } from './test-support/kotlin-fix-views.mts';
+import { useFixProject } from '../../../../../core/fix/test-support/fix-project.mts';
+import type { FixResult } from '../../../../../core/fix/test-support/fix-project.mts';
 import { KOTLIN_BUILDS } from '../../java-e2e/test-support/own-checks/own-check-kotlin-builds.mts';
 import {
   ALL_RULES,

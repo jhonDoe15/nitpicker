@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { moduleClasspaths, parseDependencyList } from '../configuration/maven-classpaths.mts';
 import { dependencyFile } from '../quick/maven-build-arguments.mts';
-import { listOf, textOf } from '../../../../shared/values/readers.mts';
+import { listOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import {
   type Classpaths,
@@ -17,7 +17,7 @@ export function readClasspaths(
   module: MavenModule,
   reactor: Reactor,
 ): Classpaths & { readonly dependencies: readonly Dependency[] } {
-  const file = textOf(callUntyped(dependencyFile, work, module));
+  const file = dependencyFile(work, module);
   const listed = parseDependencyList(readFileSync(file, 'utf8'));
   const dependencies = listOf(listed).map(dependencyOf);
   return {
