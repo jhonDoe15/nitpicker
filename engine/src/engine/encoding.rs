@@ -62,6 +62,20 @@ pub fn decode(bytes: &[u8], set: Charset) -> String {
     }
 }
 
+/// A file's text as TypeScript reads it: `std::fs::read_to_string`, which also reads UTF-16 by its byte order mark
+/// and leaves that mark out.
+pub fn read_typescript(path: &str) -> std::io::Result<String> {
+    typescript_text(std::fs::read(path)?)
+}
+
+fn typescript_text(bytes: Vec<u8>) -> std::io::Result<String> {
+    let utf16 = [(&b"\xFF\xFE"[..], encoding_rs::UTF_16LE), (&b"\xFE\xFF"[..], encoding_rs::UTF_16BE)];
+    if let Some((rest, set)) = utf16.iter().find_map(|(mark, set)| bytes.strip_prefix(*mark).map(|rest| (rest, set))) {
+        return Ok(set.decode_without_bom_handling(rest).0.into_owned());
+    }
+    String::from_utf8(bytes).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.utf8_error()))
+}
+
 /// UTF-8 as the JDK decodes it: each malformed unit becomes one U+FFFD, as in `String::from_utf8_lossy`, except that a
 /// surrogate encoding (`ED A0..BF`) is one unit that also takes a following continuation byte, so `ED A0 80` is one
 /// U+FFFD where `from_utf8_lossy` gives three.
@@ -91,7 +105,7 @@ pub fn decode_utf8(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::decode_utf8;
+    use super::{decode_utf8, typescript_text};
 
     #[test]
     fn decodes_malformed_utf8_as_the_jdk_does() {
@@ -114,5 +128,13 @@ mod tests {
         for (bytes, expected) in cases {
             assert_eq!(&decode_utf8(bytes), expected, "{bytes:02X?}");
         }
+    }
+
+    #[test]
+    fn a_typescript_file_is_read_by_its_utf16_mark() {
+        for bytes in [&b"\xFF\xFEa\x00\xE9\x00"[..], b"\xFE\xFF\x00a\x00\xE9", b"a\xC3\xA9"] {
+            assert_eq!(typescript_text(bytes.to_vec()).unwrap(), "a\u{e9}", "{bytes:02X?}");
+        }
+        assert!(typescript_text(b"a\xE9".to_vec()).is_err());
     }
 }

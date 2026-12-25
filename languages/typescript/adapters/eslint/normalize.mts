@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { validatedProjectFile } from './paths.mts';
 import { readFileSync } from 'node:fs';
+import { decodedText } from '../../../../shared/source-text/encoding/marked-text.mts';
 import { typescriptApi } from '../typed/typescript-program.mts';
 import {
   scriptKind,
@@ -141,7 +142,7 @@ function normalizeRuleMessages({
   const { relativePath } = projectFile;
   const sourceFile = ts.createSourceFile(
     relativePath,
-    readFileSync(projectFile.canonicalPath, 'utf8'),
+    decodedText(readFileSync(projectFile.canonicalPath)),
     ts.ScriptTarget.Latest,
     true,
     scriptKind(relativePath),

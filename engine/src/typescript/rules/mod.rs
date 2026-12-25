@@ -574,7 +574,7 @@ fn unparsed(display: &str, rule: &str, reason: &str) -> Vec<Reported> {
 const MODULE_REFUSED: &str = "await read as a name at the top level of a module";
 
 fn lint_file(path: &str, display: &str, settings: &[String], (selected, rules, view): (&[&'static str], &[Rule], bool), types: Option<&std::cell::RefCell<typed::types::Types>>) -> Vec<Reported> {
-    let text = match std::fs::read_to_string(path) {
+    let text = match crate::engine::encoding::read_typescript(path) {
         Ok(text) => text,
         Err(error) => return unparsed(display, "!parse", &format!("cannot read the file: {error}")),
     };
