@@ -29,7 +29,18 @@ const TERMINAL: &[&str] = &[
     "tokio::io::stdout",
     "tokio::io::stderr",
 ];
-const SENDS: &[&str] = &["send", "try_send", "blocking_send"];
+pub const SENDS: &[&str] = &["send", "try_send", "blocking_send", "unbounded_send"];
+/// Crates whose types named `..Sender` are the sending end of a channel.
+const CHANNELS: &[&str] = &[
+    "std",
+    "tokio",
+    "futures",
+    "futures_channel",
+    "crossbeam",
+    "crossbeam_channel",
+    "flume",
+    "async_channel",
+];
 
 /// The path of the function a call calls, when it is one of `std` or `tokio`.
 fn path_of(view: &View, call: u32) -> Option<String> {
@@ -164,10 +175,36 @@ pub fn excused(view: &View, at: u32) -> bool {
     in_test(view, at) || nowhere_to_go(view, at)
 }
 
+/// Whether a written type is the sending end of a channel.
+pub fn is_channel(ty: &str) -> bool {
+    let root = ty.split("::").next().unwrap_or_default();
+    ty.ends_with("Sender") && CHANNELS.contains(&root)
+}
+
+/// Whether a value is the standard output or error, also locked, borrowed or kept in a name first.
+pub fn terminal(view: &View, types: &Types, node: u32, depth: usize) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    match view.kind(node) {
+        "identifier" => types
+            .given(node)
+            .is_some_and(|given| terminal(view, types, given, depth + 1)),
+        "reference_expression" => view
+            .children(node)
+            .last()
+            .is_some_and(|inner| terminal(view, types, *inner, depth + 1)),
+        "call_expression" => match receiver(view, node) {
+            Some(inner) => callee(view, node) == Some("lock") && terminal(view, types, inner, depth + 1),
+            None => path_of(view, node).is_some_and(|path| TERMINAL.contains(&path.as_str())),
+        },
+        _ => false,
+    }
+}
+
 fn loses_nothing(view: &View, types: &Types, value: u32) -> bool {
     if let Some(target) = writer(view, value) {
-        let terminal = path_of(view, target).is_some_and(|path| TERMINAL.contains(&path.as_str()));
-        return terminal
+        return terminal(view, types, target, 0)
             || types
                 .of_value(target)
                 .is_some_and(|ty| ty.rsplit("::").next() == Some("String"));
@@ -189,8 +226,8 @@ fn loses_nothing(view: &View, types: &Types, value: u32) -> bool {
             };
             match callee(view, value) {
                 Some("ok") => loses_nothing(view, types, inner),
-                Some(name) if SENDS.contains(&name) => types.of_value(inner).is_some_and(|ty| ty.ends_with("Sender")),
-                Some("flush") => path_of(view, inner).is_some_and(|path| TERMINAL.contains(&path.as_str())),
+                Some(name) if SENDS.contains(&name) => types.of_value(inner).is_some_and(|ty| is_channel(&ty)),
+                Some("flush") => terminal(view, types, inner, 0),
                 Some("inspect_err" | "map_err") => arguments(view, value)
                     .first()
                     .is_some_and(|closure| view.below(*closure).any(|node| view.kind(node) == "macro_invocation")),

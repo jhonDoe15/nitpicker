@@ -65,7 +65,7 @@ impl<'v, 'f> Types<'v, 'f> {
     }
 
     /// The expression a `let` gave the name `node` reads.
-    fn given(&self, node: u32) -> Option<u32> {
+    pub fn given(&self, node: u32) -> Option<u32> {
         let bindings = self.view.bindings();
         let holder = bindings.resolve(node)?.holder;
         self.view

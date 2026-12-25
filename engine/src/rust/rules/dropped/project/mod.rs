@@ -1,16 +1,18 @@
 //! The project's own functions by the path the crate model gives them, and the calls of them whose result is dropped.
-mod sends;
+mod quiet;
 
 use super::form::Dropped;
+use super::sinks::terminal;
 use super::types::Types;
 use crate::rust::bindings::is_async;
 use crate::rust::crates::module_name;
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::support::{View, callee, receiver};
-use sends::nothing_lost;
+use crate::rust::rules::support::{View, arguments, callee, receiver};
+use quiet::{nothing_lost, only_writes, sets_once};
 use std::collections::HashMap;
 use std::path::Path;
 
+const PLACES: &[&str] = &["room", "rooms", "channel", "channels", "chat", "chats"];
 const CHAT: &[&str] = &["reply", "say", "send_reply", "send_msg", "send_message"];
 /// Calls `no-ignored-global-init` reports.
 const ONE_SHOT: &[&str] = &[
@@ -26,6 +28,23 @@ fn replies(name: &str) -> bool {
     CHAT.contains(&name) || name.starts_with("reply_")
 }
 
+/// Whether the parameters or the type of a function name a room, a channel or a chat.
+fn speaks_of_chat(view: &View, types: &Types, function: u32) -> bool {
+    let parameters = view.field(function, "parameters").map(|list| view.text(list));
+    let held = owner(view, types, function).unwrap_or_default();
+    let written = format!("{} {held}", parameters.unwrap_or_default());
+    let spaced = written.chars().fold(String::new(), |mut words, letter| {
+        if letter.is_uppercase() && words.ends_with(char::is_lowercase) {
+            words.push(' ');
+        }
+        words.push(letter);
+        words
+    });
+    spaced
+        .split(|letter: char| !letter.is_alphabetic())
+        .any(|word| PLACES.contains(&word.to_lowercase().as_str()))
+}
+
 #[derive(Clone)]
 pub struct Target {
     path: String,
@@ -33,6 +52,8 @@ pub struct Target {
     pub name: String,
     awaited: bool,
     spawned: bool,
+    /// Whether the call is given the terminal to write to.
+    to_terminal: bool,
 }
 
 /// What a function of the project gives back.
@@ -41,6 +62,8 @@ struct Returns {
     fails: bool,
     /// Dropping its failure loses nothing: it sends, replies in a chat, or has logged it.
     nothing_lost: bool,
+    /// It fails only when writing where its caller tells it to does.
+    only_writes: bool,
     asynchronous: bool,
 }
 
@@ -53,6 +76,7 @@ impl Definitions {
         let known = self.0.entry(path).or_insert(returns);
         known.fails &= returns.fails;
         known.nothing_lost &= returns.nothing_lost;
+        known.only_writes &= returns.only_writes;
     }
 
     pub fn extend(&mut self, other: Definitions) {
@@ -68,12 +92,12 @@ impl Definitions {
     }
 
     pub fn fails(&self, target: &Target) -> bool {
-        self.of(target)
-            .is_some_and(|returns| returns.fails && !returns.nothing_lost)
+        self.of(target).is_some_and(|returns| returns.fails) && !self.loses_nothing(target)
     }
 
     pub fn loses_nothing(&self, target: &Target) -> bool {
-        self.of(target).is_some_and(|returns| returns.nothing_lost)
+        self.of(target)
+            .is_some_and(|returns| returns.nothing_lost || (returns.only_writes && target.to_terminal))
     }
 }
 
@@ -142,7 +166,11 @@ pub fn definitions(view: &View, types: &Types) -> Definitions {
             format!("{under}::{name}"),
             Returns {
                 fails: returns,
-                nothing_lost: returns && (replies(name) || nothing_lost(view, types, node)),
+                nothing_lost: returns
+                    && ((replies(name) && speaks_of_chat(view, types, node))
+                        || nothing_lost(view, types, node)
+                        || sets_once(view, node)),
+                only_writes: returns && only_writes(view, node),
                 asynchronous: is_async(view, node),
             },
         );
@@ -174,5 +202,8 @@ pub fn target(view: &View, types: &Types, call: u32, dropped: &Dropped) -> Optio
         name,
         awaited: dropped.awaited,
         spawned: dropped.spawned,
+        to_terminal: arguments(view, call)
+            .iter()
+            .any(|argument| terminal(view, types, *argument, 0)),
     })
 }

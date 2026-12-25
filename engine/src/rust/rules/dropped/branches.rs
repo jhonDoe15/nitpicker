@@ -1,8 +1,18 @@
 //! The branches taken on a failure: which of them do nothing with it, and which have already told of it.
-use crate::rust::rules::support::{View, callee};
+use crate::rust::rules::support::{View, callee, receiver};
 
 const FAILURE_LOGS: &[&str] = &["error", "warn", "eprint", "eprintln"];
-const LOGS: &[&str] = &["error", "warn", "info", "debug", "trace", "log", "eprint", "eprintln"];
+const KEEPING: &[&str] = &["push", "push_back", "insert"];
+const FAILURES: &[&str] = &[
+    "error",
+    "failure",
+    "failed",
+    "duplicate",
+    "problem",
+    "conflict",
+    "invalid",
+    "rejected",
+];
 
 pub fn empty(view: &View, node: u32) -> bool {
     match view.kind(node) {
@@ -100,7 +110,8 @@ fn failure_block(view: &View, block: u32) -> bool {
     }
 }
 
-fn logged_by(view: &View, statement: u32, levels: &[&str]) -> bool {
+/// Whether a statement logs at a level that speaks of a failure.
+pub fn logs_failure(view: &View, statement: u32) -> bool {
     let node = match view.kind(statement) {
         "expression_statement" => view.children(statement).first().copied(),
         _ => Some(statement),
@@ -108,12 +119,24 @@ fn logged_by(view: &View, statement: u32, levels: &[&str]) -> bool {
     node.filter(|node| view.kind(*node) == "macro_invocation")
         .and_then(|node| view.field(node, "macro"))
         .and_then(|name| view.text(name).rsplit("::").next())
-        .is_some_and(|name| levels.contains(&name))
+        .is_some_and(|name| FAILURE_LOGS.contains(&name))
 }
 
-/// Whether a statement logs at a level that speaks of a failure.
-pub fn logs_failure(view: &View, statement: u32) -> bool {
-    logged_by(view, statement, FAILURE_LOGS)
+/// Whether a statement keeps the failure where it is read later, as in `self.duplicates.push(name)`.
+pub fn records_failure(view: &View, statement: u32) -> bool {
+    let node = match view.kind(statement) {
+        "expression_statement" => view.children(statement).first().copied(),
+        _ => Some(statement),
+    };
+    let Some(call) = node.filter(|node| view.kind(*node) == "call_expression") else {
+        return false;
+    };
+    let kept = receiver(view, call)
+        .filter(|list| view.kind(*list) == "field_expression")
+        .and_then(|list| view.field(list, "field"))
+        .map(|field| view.text(field).to_lowercase());
+    callee(view, call).is_some_and(|name| KEEPING.contains(&name))
+        && kept.is_some_and(|field| FAILURES.iter().any(|failure| field.contains(failure)))
 }
 
 /// Whether the failure that led into `block` was logged before its statement `from`.
@@ -123,5 +146,5 @@ pub fn told(view: &View, block: u32, from: usize) -> bool {
             .children(block)
             .iter()
             .take(from)
-            .any(|earlier| logged_by(view, *earlier, LOGS))
+            .any(|earlier| logs_failure(view, *earlier))
 }

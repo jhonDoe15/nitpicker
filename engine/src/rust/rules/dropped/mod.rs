@@ -14,6 +14,7 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::shape::deferred::skipped_file;
 use crate::rust::rules::support::{View, report};
 use project::{Definitions, Target};
+use std::path::Path;
 use std::sync::Mutex;
 
 const ID: &str = "no-silent-error-drop";
@@ -36,6 +37,12 @@ struct Facts {
 #[derive(Default)]
 pub struct SilentErrorDrop(Mutex<Facts>);
 
+/// Fuzz code calls a parser for what it does to the input, as a test does.
+fn fuzz_code(file: &SourceFile) -> bool {
+    let path = Path::new(&file.path);
+    path.iter().any(|part| part == "fuzz_targets") || path.file_name().is_some_and(|name| name == "fuzzing.rs")
+}
+
 fn message(name: &str) -> String {
     format!("`{name}` can fail, and its error is dropped here, so nobody learns of it. Return it with `?`, or log it.")
 }
@@ -46,7 +53,7 @@ impl FileRule for SilentErrorDrop {
     }
 
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        if skipped_file(file) {
+        if skipped_file(file) || fuzz_code(file) {
             return;
         }
         let view = View::of(file);
