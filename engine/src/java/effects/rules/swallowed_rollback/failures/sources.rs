@@ -4,8 +4,11 @@ use super::super::facts::Facts;
 use super::super::tx::managers::{Manager, qualifier};
 use super::exceptions::{Exc, RUNTIME};
 use super::rows::{Given, Rows};
+use crate::java::bytecode::code::opcodes::{ARETURN, PUTFIELD};
+use crate::java::bytecode::descriptor;
+use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::{self, Annotated};
-use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::method::{MethodFlow, Sources as Value};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::is_abstract;
 use crate::java::effects::kinds::summaries;
@@ -26,6 +29,10 @@ const CONTEXT: &[&str] = &["Ljakarta/persistence/PersistenceContext;", "Ljavax/p
 const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
 const FLUSHES: &[&str] =
     &["saveAndFlush", "saveAllAndFlush", "flush", "deleteAllInBatch", "deleteAllByIdInBatch", "deleteInBatch"];
+/// Methods that make an `EntityManager` or a session apart from the one of the transaction.
+const OPENS: &[&str] = &["createEntityManager", "openSession"];
+/// How far such an `EntityManager` is followed through helpers and fields.
+const OPENED: usize = 3;
 const SAVES: &[&str] = &["save", "saveAll"];
 
 /// What a call raises, and the manager of the transaction it marks.
@@ -112,12 +119,63 @@ impl<'a> Sources<'a> {
         Some((vec![exc], manager))
     }
 
+    /// Whether the value is, or is made with, an `EntityManager` that the code opens itself and that so has a
+    /// transaction of its own.
+    fn opened(&self, flow: &MethodFlow, value: Option<Value<'_>>, depth: usize) -> bool {
+        let program = self.facts.program;
+        let identity = Origins::new(flow).identity(value);
+        let made = |source: &u32| {
+            let source = *source as usize;
+            if flow.calls_one_of(source, OPENS) {
+                return true;
+            }
+            if depth >= OPENED {
+                return false;
+            }
+            if let Some(field) = flow.field(source) {
+                return self.opened_field(field, depth);
+            }
+            let Some(call) = flow.call(source) else { return false };
+            if let Some((owner, method)) = program.declaration(&call.owner, &call.name, &call.desc) {
+                let body = program.flow(&owner, method);
+                let mut returns = (0..body.len()).filter(|at| body.is(*at, ARETURN));
+                return returns.any(|at| self.opened(&body, body.top(at), depth + 1));
+            }
+            self.opened(flow, flow.receiver(source), depth + 1)
+        };
+        if identity.terminals.items().iter().any(made) {
+            return true;
+        }
+        let count = descriptor::argument_count(&flow.def().desc);
+        let given = (0..count).filter(|position| identity.parameters.contains(flow.parameter_slot(*position)));
+        let given: Vec<usize> = given.filter(|_| depth < OPENED).collect();
+        let mut callers = self.rows.callers.of(flow).filter(|_| !given.is_empty());
+        callers.any(|(caller, at)| {
+            given.iter().any(|position| self.opened(caller, caller.argument(*at, *position), depth + 1))
+        })
+    }
+
+    /// Whether the class stores such an `EntityManager` in the field.
+    fn opened_field(&self, field: &Member, depth: usize) -> bool {
+        let program = self.facts.program;
+        let Some(class) = program.index.node(&field.owner) else { return false };
+        (0..class.class.methods.len()).any(|method| {
+            let body = program.flow(class, method);
+            let stores =
+                |at: &usize| body.is(*at, PUTFIELD) && body.field(*at).is_some_and(|stored| stored.name == field.name);
+            (0..body.len()).filter(stores).any(|at| self.opened(&body, body.operands(at).last().copied(), depth + 1))
+        })
+    }
+
     /// The manager behind an `EntityManager` or a query made with one.
     fn unit(&self, flow: &MethodFlow, at: usize) -> Manager {
+        let mut value = flow.receiver(at);
+        if self.opened(flow, value, 0) {
+            return Manager::Unknown;
+        }
         if self.facts.managers.single() {
             return Manager::Usual;
         }
-        let mut value = flow.receiver(at);
         for _ in 0..12 {
             let identity = Origins::new(flow).identity(value);
             let [source] = identity.terminals.items() else { break };

@@ -1,6 +1,7 @@
 //! What a call does to the path it is on: it can throw always, roll the transaction back on purpose, or throw when
 //! what it is handed says that something failed.
 use super::super::tx::managers::MANAGER;
+use super::super::tx::targets;
 use super::values::onward;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::opcodes::*;
@@ -18,6 +19,8 @@ const RETHROW: &[(&str, &[&str])] = &[
     ("com/google/common/base/Throwables", &["propagate"]),
     ("org/junit/Assert", &["fail"]),
 ];
+/// Methods that give the exception to whoever waits for a future.
+const HANDS_ON: &[&str] = &["completeExceptionally", "failedFuture", "failedStage"];
 /// Classes whose methods throw when what they are handed is not as it should be.
 const CHECKS: &[&str] = &["Assert", "Preconditions", "Validate", "Verify", "Asserts", "Assertions", "Intrinsics"];
 const DEPTH: usize = 4;
@@ -25,6 +28,7 @@ const DEPTH: usize = 4;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Passes,
+    /// The code rolls back on purpose, or hands the exception on another way than by throwing it.
     RollsBack,
     Throws,
     /// Throws when a value it is handed comes from the failure.
@@ -59,6 +63,7 @@ impl<'a> Calls<'a> {
         let simple = owner.rsplit(['/', '$']).next().unwrap_or(owner);
         match name {
             "setRollbackOnly" | "rollbackToSavepoint" => Outcome::RollsBack,
+            _ if HANDS_ON.contains(&name) => Outcome::RollsBack,
             "rollback" if index.is_subtype(owner, MANAGER) => Outcome::RollsBack,
             _ if RETHROW.iter().any(|(class, names)| *class == owner && names.contains(&name)) => Outcome::Throws,
             "throwOnFailure" | "orElseThrow" => Outcome::Checks,
@@ -79,6 +84,7 @@ impl<'a> Calls<'a> {
             return *known;
         }
         let found = match self.library(call) {
+            Outcome::Passes if self.work_throws(flow, at) => Outcome::Checks,
             Outcome::Passes => self.body(call, depth),
             found => found,
         };
@@ -86,6 +92,18 @@ impl<'a> Calls<'a> {
             self.known.borrow_mut().insert((flow.id, at), found);
         }
         found
+    }
+
+    /// Whether a library runs a function object here that contains a `throw`, as `errors.forEach(e -> { throw e; })`
+    /// does.
+    fn work_throws(&self, flow: &MethodFlow, at: usize) -> bool {
+        let runs = flow.call(at).is_some_and(|call| targets::runs_works(call));
+        let throwing = |body: &Rc<MethodFlow>| throws(body.def());
+        runs && self
+            .program
+            .lambdas(flow)
+            .iter()
+            .any(|made| made.consumer == Some(at) && made.bodies.iter().any(throwing))
     }
 
     fn body(&self, call: &Member, depth: usize) -> Outcome {

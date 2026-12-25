@@ -48,12 +48,14 @@ pub fn handed_over(program: &Program, flow: &Rc<MethodFlow>, at: usize) -> Vec<(
     found
 }
 
+/// Whether the call is to a library that runs the function objects it takes before it returns.
+pub fn runs_works(call: &Member) -> bool {
+    !call.owner.starts_with("java/util/concurrent/") && RUNS.iter().any(|prefix| call.owner.starts_with(prefix))
+}
+
 /// The function objects a library runs before the call returns.
 pub fn run_here(program: &Program, flow: &Rc<MethodFlow>, at: usize) -> Vec<(usize, Work)> {
-    let here = flow.call(at).is_some_and(|call| {
-        !call.owner.starts_with("java/util/concurrent/") && RUNS.iter().any(|prefix| call.owner.starts_with(prefix))
-    });
-    if here { handed_over(program, flow, at) } else { Vec::new() }
+    if flow.call(at).is_some_and(|call| runs_works(call)) { handed_over(program, flow, at) } else { Vec::new() }
 }
 
 pub fn is_template(program: &Program, call: &Member) -> bool {
@@ -81,7 +83,8 @@ pub enum Target {
 }
 
 /// The body the call runs: that of a `super`, static or private call, or the only one there is for an interface or
-/// a method that is overridden. The body of an abstract class counts only when a class below keeps it. `direct` when the class of the call cannot be replaced.
+/// a method that is overridden. The body of an abstract class counts only when a class below keeps it. `direct` when
+/// the class of the call cannot be replaced.
 pub fn target(program: &Program, direct: bool, call: &Member) -> Target {
     let body = |owner: &str| {
         let (declaring, method) = program.declaration(owner, &call.name, &call.desc)?;

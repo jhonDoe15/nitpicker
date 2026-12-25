@@ -79,7 +79,7 @@ impl<'a> Templates<'a> {
             [one] if descriptor::object_name(one) == Some(managers::MANAGER) => {
                 self.managers.of_value(self.program, flow, flow.argument(init, 0))
             }
-            [] if self.managers.single() => Manager::Usual,
+            [] if self.managers.single() => self.managers.usual(),
             _ => return None,
         };
         settle(flow, &own, Template { propagation: Propagation::Required, manager })
@@ -98,11 +98,11 @@ impl<'a> Templates<'a> {
 
     fn injected(&self, named: Option<String>, name: &str) -> Option<Template> {
         if self.beans.is_empty() {
-            let usual = Template { propagation: Propagation::Required, manager: Manager::Usual };
+            let usual = Template { propagation: Propagation::Required, manager: self.managers.usual() };
             return named.is_none().then_some(usual);
         }
         let wanted = named.as_deref().unwrap_or(name);
-        let by_name = self.beans.iter().find(|bean| bean.name == wanted);
+        let by_name = self.beans.iter().find(|bean| bean.is(wanted));
         let chosen = match named {
             Some(_) => by_name,
             None => (self.beans.iter().find(|bean| bean.primary))

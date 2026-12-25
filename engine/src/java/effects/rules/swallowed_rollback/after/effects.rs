@@ -1,10 +1,12 @@
 //! What a failure leaves behind: what its handler stores and changes, and what is left undone because the rest of
 //! the `try` did not run.
+use super::super::failures::exceptions;
 use super::values::{Locals, onward};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::*;
 use crate::java::bytecode::code::{Operand, TryCatch};
 use crate::java::bytecode::descriptor;
+use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_BRIDGE;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::{self, Origins};
@@ -12,11 +14,28 @@ use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::reach;
 use std::collections::HashSet;
 
-/// How the names of methods that only read begin.
+/// The first word of the names of methods that only read.
 const READS: &[&str] =
     &["get", "is", "has", "size", "contains", "equals", "hashCode", "toString", "to", "find", "load"];
-/// Parts of the names of classes that only write a log or a metric.
-const LOGS: &[&str] = &["log", "Log", "PrintStream", "metrics", "Metrics", "micrometer"];
+/// Libraries that only write a log or a metric.
+const LOGS: &[&str] = &[
+    "org/slf4j/",
+    "java/util/logging/",
+    "java/lang/System$Logger",
+    "java/io/PrintStream",
+    "org/apache/logging/",
+    "org/apache/log4j/",
+    "org/apache/commons/logging/",
+    "org/jboss/logging/",
+    "ch/qos/logback/",
+    "com/google/common/flogger/",
+    "io/github/oshai/kotlinlogging/",
+    "mu/",
+    "io/micrometer/",
+    "io/opentelemetry/",
+    "io/prometheus/",
+    "com/codahale/metrics/",
+];
 /// Values nothing can be changed in.
 const FIXED: &[&str] = &["java/lang/", "java/math/", "java/time/", "java/util/UUID", "java/util/Optional"];
 
@@ -46,6 +65,18 @@ pub struct Changed {
     pub fields: HashSet<Key>,
 }
 
+impl Changed {
+    /// The fields among them, by name. An object sees those of its own in all its methods.
+    pub fn of_the_object(&self) -> Changed {
+        let named = |keys: &HashSet<Key>| keys.iter().filter(|key| matches!(key, Key::Field(_))).cloned().collect();
+        Changed { keys: named(&self.keys), fields: named(&self.fields) }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty() && self.fields.is_empty()
+    }
+}
+
 #[derive(Default)]
 pub struct Effects {
     /// The nodes whose values exist because of the failure.
@@ -54,6 +85,31 @@ pub struct Effects {
     skipped: Vec<bool>,
     pub changed: Changed,
     undone: HashSet<Key>,
+    /// The objects the handler puts the exception into.
+    told: HashSet<Key>,
+}
+
+/// Whether the name begins with one of the words that stand for a read: `isOpen` does, `issue` does not.
+fn reads(name: &str) -> bool {
+    let word = |rest: &str| !rest.starts_with(|next: char| next.is_ascii_lowercase());
+    name == "<init>" || READS.iter().any(|read| name.strip_prefix(read).is_some_and(word))
+}
+
+/// Whether the call can keep what it is given, as `errors.add(e)` and `first.addSuppressed(e)` do.
+fn keeps(call: &Member) -> bool {
+    call.owner.starts_with("java/util/") || &*call.name == "addSuppressed"
+}
+
+fn logs(class: &str) -> bool {
+    LOGS.iter().any(|library| class.starts_with(library))
+}
+
+/// The collections and exceptions, those in fields left out, that the nodes put an exception into.
+fn told(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> HashSet<Key> {
+    let calls = (0..flow.len()).filter(|at| nodes[*at] && flow.call(*at).is_some_and(|call| keeps(call)));
+    let telling = calls.filter(|at| flow.operands(*at).iter().any(|one| exceptions::is_one(program, flow, Some(one))));
+    let taken = |at: usize| flow.operands(at).iter().flat_map(|one| keys(flow, Some(one))).collect::<Vec<_>>();
+    telling.flat_map(taken).filter(|key| matches!(key, Key::Node(_) | Key::Parameter(1..))).collect()
 }
 
 fn blocks(flow: &MethodFlow) -> &[TryCatch] {
@@ -109,8 +165,7 @@ fn changes(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> Changed {
             found.keys.extend(target.into_iter().filter(|key| !this(key)));
         }
         let Some(call) = flow.call(at) else { continue };
-        let reads = READS.iter().any(|prefix| call.name.starts_with(prefix)) || &*call.name == "<init>";
-        if reads || LOGS.iter().any(|part| call.owner.contains(part)) {
+        if reads(&call.name) || logs(&call.owner) {
             continue;
         }
         let receiver = usize::from(!flow.is(at, INVOKESTATIC));
@@ -157,18 +212,31 @@ impl Effects {
         let skipped: Vec<bool> =
             (0..flow.len()).map(|index| rest[index] && !along[index] && !steps_loop(flow, index)).collect();
         let (changed, undone) = (changes(program, flow, &nodes), changes(program, flow, &skipped).keys);
-        Effects { nodes, skipped, changed, undone }
+        let told = told(program, flow, &nodes);
+        Effects { nodes, skipped, changed, undone, told }
+    }
+
+    /// What another call left in the fields of the object whose method this is.
+    pub fn of_object(flow: &MethodFlow, changed: Changed) -> Effects {
+        let none = || vec![false; flow.len()];
+        Effects { nodes: none(), skipped: none(), changed, ..Effects::default() }
     }
 
     /// What a call leaves behind that returned after a failure inside.
     pub fn of_call(flow: &MethodFlow, at: usize, changed: Changed) -> Effects {
         let nodes = (0..flow.len()).map(|node| node == at).collect();
-        Effects { nodes, skipped: vec![false; flow.len()], changed, undone: HashSet::new() }
+        Effects { nodes, skipped: vec![false; flow.len()], changed, ..Effects::default() }
     }
 
     /// Whether the node only runs because of the failure.
     pub fn holds(&self, at: usize) -> bool {
         self.nodes[at]
+    }
+
+    /// Whether the call at the node takes the exception, or an object the handler put it into.
+    pub fn hands_over(&self, program: &Program, flow: &MethodFlow, at: usize) -> bool {
+        let known = |one| keys(flow, Some(one)).iter().any(|key| self.told.contains(key));
+        flow.operands(at).iter().any(|one| known(one) || exceptions::is_one(program, flow, Some(one)))
     }
 
     /// Whether a value the node takes shows the failure. A count of what went well does not when it is only tested

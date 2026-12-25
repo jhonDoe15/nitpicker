@@ -1,3 +1,5 @@
 package jakarta.persistence;
 
-public interface EntityManagerFactory {}
+public interface EntityManagerFactory {
+    EntityManager createEntityManager();
+}

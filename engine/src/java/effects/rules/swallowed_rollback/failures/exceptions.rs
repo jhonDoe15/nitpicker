@@ -3,7 +3,7 @@ use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::{ACONST_NULL, CHECKCAST, NEW};
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::effects::classes::index::ClassIndex;
-use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use std::rc::Rc;
@@ -22,6 +22,9 @@ const OF_A_READ: &[&str] = &[
 ];
 /// The failures of JPA that leave the transaction as it is.
 const HARMLESS: &[&str] = &["/persistence/LockTimeoutException", "/persistence/QueryTimeoutException"];
+
+/// Packages that many libraries share.
+const GROUPS: &[&str] = &["org/springframework/", "org/apache/"];
 
 /// How much is known about the class of an exception besides `Exc::kind`.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -45,8 +48,10 @@ pub struct Exc {
     pub at: Option<(Rc<MethodFlow>, usize)>,
 }
 
+/// The package that tells a library from others: a group with many libraries needs one name more.
 fn library(class: &str) -> Arc<str> {
-    let end = class.match_indices('/').nth(1).map_or(class.len(), |(at, _)| at + 1);
+    let names = if GROUPS.iter().any(|group| class.starts_with(group)) { 2 } else { 1 };
+    let end = class.match_indices('/').nth(names).map_or(class.len(), |(at, _)| at + 1);
     Arc::from(&class[..end])
 }
 
@@ -99,15 +104,15 @@ pub fn add(found: &mut Vec<Exc>, exc: Exc) {
     }
 }
 
-/// The class the code gives the thrown value: that of a cast, a field, a parameter or the method that made it.
-fn declared(program: &Program, flow: &MethodFlow, at: usize) -> Option<String> {
-    if let [source] = flow.top(at).unwrap_or_default()
+/// The class the code gives an exception: that of a cast, a field, a parameter or the method that made it.
+fn declared(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
+    if let [source] = value.unwrap_or_default()
         && let Some(Operand::Type(kind)) = flow.insn(*source as usize).map(|insn| &insn.operand)
         && flow.is(*source as usize, CHECKCAST)
     {
         return Some(kind.to_string());
     }
-    let identity = Origins::new(flow).identity(flow.top(at));
+    let identity = Origins::new(flow).identity(value);
     let kind = match (identity.terminals.items(), identity.parameters.items()) {
         ([source], []) => {
             let source = *source as usize;
@@ -122,6 +127,17 @@ fn declared(program: &Program, flow: &MethodFlow, at: usize) -> Option<String> {
         _ => None,
     };
     kind.filter(|kind| program.index.is_subtype(kind, ANY)).map(String::from)
+}
+
+/// Whether the value is an exception: one the method caught, one it makes or one it was given.
+pub fn is_one(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
+    let identity = Origins::new(flow).identity(value);
+    let made = |source: &u32| match flow.insn(*source as usize).map(|insn| (insn.opcode, &insn.operand)) {
+        Some((NEW, Operand::Type(kind))) => program.index.is_subtype(kind, ANY),
+        _ => false,
+    };
+    let caught = identity.terminals.is_empty() && identity.parameters.is_empty();
+    caught || identity.terminals.items().iter().any(made) || declared(program, flow, value).is_some()
 }
 
 /// What an `athrow` throws: the object it just made, else the one that was `caught`, else what the code says about
@@ -139,7 +155,7 @@ pub fn thrown(program: &Program, flow: &MethodFlow, at: usize, caught: Option<&E
     if only_null && identity.parameters.is_empty() {
         return caught.cloned();
     }
-    match (declared(program, flow, at), caught) {
+    match (declared(program, flow, flow.top(at)), caught) {
         (None, Some(caught)) => Some(caught.clone()),
         (kind, _) => Some(Exc::at_least(kind.as_deref().unwrap_or(ANY))),
     }

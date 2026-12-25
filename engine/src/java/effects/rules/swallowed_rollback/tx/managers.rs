@@ -1,13 +1,16 @@
 //! The transaction managers of the application: which one an annotation, a template or a repository uses.
 use crate::java::bytecode::annotations::Annotation;
 use crate::java::bytecode::class::Method;
+use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::GETFIELD;
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::classes::store::Loaded;
+use crate::java::effects::flow::fixed::int_constant;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
+use std::rc::Rc;
 use std::sync::Arc;
 
 const BEAN: &str = "Lorg/springframework/context/annotation/Bean;";
@@ -19,6 +22,7 @@ const REPOSITORIES: &str = "Lorg/springframework/data/jpa/repository/config/Enab
 pub const MANAGER: &str = "org/springframework/transaction/PlatformTransactionManager";
 /// The name of the manager Spring takes when none is named.
 const USUAL: &str = "transactionManager";
+const MARKS_JOINED: &str = "setGlobalRollbackOnParticipationFailure";
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Manager {
@@ -35,7 +39,7 @@ impl Manager {
 }
 
 pub struct Bean {
-    pub name: String,
+    pub names: Vec<String>,
     pub primary: bool,
     pub class: Arc<Loaded>,
     pub method: usize,
@@ -51,11 +55,13 @@ pub fn beans(program: &Program, kind: &str) -> Vec<Bean> {
             if !makes.is_some_and(|made| program.index.is_subtype(made, kind)) {
                 continue;
             }
-            let written =
-                annotations::strings(Some(bean), "value").into_iter().chain(annotations::strings(Some(bean), "name"));
-            let name = written.into_iter().next().unwrap_or_else(|| method.name.to_string());
+            let written = |name: &str| annotations::strings(Some(bean), name);
+            let mut names: Vec<String> = written("value").into_iter().chain(written("name")).collect();
+            if names.is_empty() {
+                names.push(method.name.to_string());
+            }
             let primary = method.annotation(PRIMARY).is_some();
-            found.push(Bean { name, primary, class: class.clone(), method: at });
+            found.push(Bean { names, primary, class: class.clone(), method: at });
         }
     }
     found
@@ -89,15 +95,44 @@ struct Area {
 pub struct Managers {
     beans: Vec<Bean>,
     areas: Vec<Area>,
+    /// Whether some manager does not mark a transaction for the failure of a call that joined it.
+    lenient: bool,
 }
 
 fn package(class: &str) -> String {
     class.rfind('/').map_or("", |slash| &class[..slash]).replace('/', ".")
 }
 
+impl Bean {
+    pub fn is(&self, name: &str) -> bool {
+        self.names.iter().any(|one| one == name)
+    }
+}
+
+/// Whether some method turns off the mark that a failure leaves on a transaction it only joined.
+fn lenient(program: &Program) -> bool {
+    let mut setting = Vec::new();
+    for class in program.index.project_classes() {
+        for (at, method) in class.class.methods.iter().enumerate() {
+            let nodes = method.code.iter().flat_map(|code| code.nodes.iter()).filter_map(|node| node.insn());
+            let set = |operand: &Operand| matches!(operand, Operand::Method(call) if &*call.name == MARKS_JOINED);
+            if nodes.map(|insn| &insn.operand).any(set) {
+                setting.push(program.flow(class, at));
+            }
+        }
+    }
+    let on = |flow: &MethodFlow, at: usize| {
+        let given = Origins::new(flow).identity(flow.argument(at, 0));
+        matches!(given.terminals.items(), [one] if int_constant(flow, *one as usize) == Some(1))
+    };
+    let off = |flow: &Rc<MethodFlow>| (0..flow.len()).any(|at| flow.calls_one_of(at, &[MARKS_JOINED]) && !on(flow, at));
+    setting.iter().any(off)
+}
+
 impl Managers {
     pub fn of(program: &Program) -> Managers {
-        let mut managers = Managers { beans: beans(program, MANAGER), areas: Vec::new() };
+        let lenient = lenient(program);
+        let mut managers = Managers { beans: beans(program, MANAGER), areas: Vec::new(), lenient };
         for node in program.index.project_classes() {
             let Some(found) = node.class.annotation(REPOSITORIES) else { continue };
             let texts = |name: &str| annotations::strings(Some(found), name);
@@ -117,10 +152,18 @@ impl Managers {
         self.beans.len() < 2
     }
 
+    pub fn usual(&self) -> Manager {
+        self.named("")
+    }
+
     /// The manager of this name, as an annotation gives it.
     pub fn named(&self, name: &str) -> Manager {
-        let primary = self.beans.iter().any(|bean| (bean.primary || self.beans.len() == 1) && bean.name == name);
-        if primary || name.is_empty() || name == USUAL { Manager::Usual } else { Manager::Named(name.to_string()) }
+        if self.lenient {
+            return Manager::Unknown;
+        }
+        let usual = self.beans.iter().find(|bean| bean.primary || self.beans.len() == 1);
+        let same = usual.map_or(name == USUAL, |bean| bean.is(name));
+        if name.is_empty() || same { Manager::Usual } else { Manager::Named(name.to_string()) }
     }
 
     /// The manager the configuration gives a repository without an annotation that names one.
@@ -138,9 +181,9 @@ impl Managers {
             return self.named(&named);
         }
         if self.single() || self.beans.iter().any(|bean| bean.primary) {
-            return Manager::Usual;
+            return self.usual();
         }
-        if self.beans.iter().any(|bean| bean.name == name) { self.named(name) } else { Manager::Unknown }
+        if self.beans.iter().any(|bean| bean.is(name)) { self.named(name) } else { Manager::Unknown }
     }
 
     /// The manager a value is, where the method has it from a parameter or a field.
@@ -161,7 +204,7 @@ impl Managers {
                 let source = *source as usize;
                 if let Some(call) = flow.call(source) {
                     let made = self.beans.iter().find(|bean| bean.class.method(bean.method).name == call.name);
-                    return made.map_or(Manager::Unknown, |bean| self.named(&bean.name));
+                    return made.map_or(Manager::Unknown, |bean| self.named(&bean.names[0]));
                 }
                 let read = flow.field(source).filter(|_| flow.is(source, GETFIELD));
                 let node = read.and_then(|field| Some((field, program.index.node(&field.owner)?)));

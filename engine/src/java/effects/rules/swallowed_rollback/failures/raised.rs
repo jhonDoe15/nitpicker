@@ -180,6 +180,12 @@ impl<'a> Raised<'a> {
 
     /// `orElseThrow`: what its supplier makes, or the exception of an empty `Optional`.
     fn or_else_throw(&mut self, flow: &Rc<MethodFlow>, at: usize) -> Vec<Exc> {
+        let uses = self.facts.program.lambdas(flow);
+        let references =
+            uses.iter().filter(|made| made.consumer == Some(at)).filter_map(|made| made.reference.as_ref());
+        if let Some(constructor) = references.into_iter().find(|target| &*target.name == "<init>") {
+            return vec![Exc::exactly(&constructor.owner)];
+        }
         let handed = targets::handed_over(self.facts.program, flow, at);
         if handed.is_empty() {
             let supplied = flow.argument(at, 0).is_some();

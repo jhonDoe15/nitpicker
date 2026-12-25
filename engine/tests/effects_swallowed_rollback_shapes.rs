@@ -25,10 +25,10 @@ fn sources(folder: &str) -> Vec<PathBuf> {
     files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect()
 }
 
-/// The findings in the shapes, with this on the class path. `name` keeps the runs apart.
-fn findings(root: &Path, name: &str, library: &Path) -> Vec<Value> {
+/// The findings in the classes of the folder, with this on the class path. `name` keeps the runs apart.
+fn findings(root: &Path, classes: &str, name: &str, library: &Path) -> Vec<Value> {
     let (input, output) = (root.join(format!("{name}.txt")), root.join(format!("{name}.json")));
-    let text = format!("main {}\nclasspath {}\n", root.join("shapes").display(), library.display());
+    let text = format!("main {}\nclasspath {}\n", root.join(classes).display(), library.display());
     std::fs::write(&input, text).expect("input");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     run(engine.args(["effects", "--input"]).arg(&input).arg("--output").arg(&output));
@@ -54,7 +54,7 @@ fn built() -> &'static Built {
             javac.args(sources(folder));
         }
         run(&mut javac);
-        let rows = findings(&root, "plain", &stubs);
+        let rows = findings(&root, "shapes", "plain", &stubs);
         Built { root, rows }
     })
 }
@@ -66,8 +66,22 @@ fn with_spring(version: &str) -> BTreeSet<String> {
     let text = format!("Implementation-Title: spring-tx\nImplementation-Version: {version}\n");
     std::fs::write(&manifest, text).expect("manifest");
     run(Command::new("jar").arg("cfm").arg(&jar).arg(&manifest).arg("-C").arg(root.join("stubs")).arg("."));
-    let rows = findings(root, version, &jar);
+    let rows = findings(root, "shapes", version, &jar);
+    methods(&rows)
+}
+
+fn methods(rows: &[Value]) -> BTreeSet<String> {
     rows.iter().map(|row| row["method"].as_str().unwrap_or_default().to_string()).collect()
+}
+
+/// The methods with a finding in an application of its own, with other transaction managers.
+fn with_managers(setup: &str) -> BTreeSet<String> {
+    let root = &built().root;
+    let (stubs, folder) = (root.join("stubs"), format!("setups/{setup}"));
+    let mut javac = Command::new("javac");
+    javac.args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(root.join(&folder)).args(sources(&folder));
+    run(&mut javac);
+    methods(&findings(root, &folder, setup, &stubs))
 }
 
 fn camel(name: &str) -> String {
@@ -118,6 +132,23 @@ shapes!(other_transaction, "Settings", 0:
 shapes!(same_transaction, "Settings", 1: repository_of_the_same_manager query_failed);
 shapes!(before_the_proxy, "Settings.AtStart", 0: prepare after_properties_set);
 shapes!(version_not_known, "Settings.CallsHidden", 0: method_not_public older_annotation);
+shapes!(kept_and_thrown, "Kept", 0:
+    result_of_a_catalog_package issue_noted batch_that_finishes batch_closed_by_the_caller failures each_thrown
+    first_thrown failure optional_thrown future_joined failed_future helper_that_may_throw_the_failure
+    list_thrown_in_the_handler asserted_in_the_handler
+);
+shapes!(kept_and_thrown_by_the_object, "Batch", 0: flag note);
+shapes!(kept_and_not_thrown, "Kept", 1:
+    notes_only_read each_logged future_with_another_answer created_or_read helper_that_checks_its_text
+    helper_that_writes_a_report
+);
+shapes!(kept_and_not_thrown_by_the_object, "Batch", 1: skip);
+shapes!(no_proxy_or_other_failure, "Refs", 0:
+    import_one remote_call_is_no_data own_entity_manager own_entity_manager_in_a_helper
+);
+shapes!(proxy_and_the_same_failure, "Refs", 1:
+    add_one constructor_reference remote_call_failed entity_manager_of_the_transaction
+);
 shapes!(written_at_the_commit, "Saves", 0:
     row_with_its_id row_made_with_its_id loaded_for_a_helper keep loaded_by_another_bean loaded_list
 );
@@ -143,4 +174,15 @@ fn a_method_that_is_not_public_counts_from_spring_6_on() {
     let method = "Settings.CallsHidden.methodNotPublic";
     assert!(with_spring("6.2.1").contains(method));
     assert!(!with_spring("5.3.31").contains(method));
+}
+
+#[test]
+fn the_primary_manager_is_the_usual_one_whatever_its_name() {
+    let expected = ["Setup.Outer.bothNamed", "Setup.Outer.primaryByItsName"].map(String::from);
+    assert_eq!(with_managers("primary"), BTreeSet::from(expected));
+}
+
+#[test]
+fn a_manager_that_does_not_mark_for_a_joined_call_is_left_out() {
+    assert_eq!(with_managers("lenient"), BTreeSet::new());
 }
