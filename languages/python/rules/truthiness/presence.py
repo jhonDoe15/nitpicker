@@ -10,6 +10,7 @@ from signatures.annotations import (
     subscript_arguments,
 )
 from signatures.defaults import optional_parameters
+from smells.leaving import always_leaves
 from truthiness.evidence import (
     ASSIGNED,
     GENERIC,
@@ -30,7 +31,6 @@ PRESENCE_TYPES = {"str", "bool", "Literal"}
 ELEMENT_WRAPPERS = {"list", "List", "Sequence", "Iterable", "set", "Set", "frozenset"}
 MAPPING_WRAPPERS = {"dict", "Dict", "Mapping", "MutableMapping"}
 REBINDING = (ast.Assign, ast.AugAssign, ast.For, ast.NamedExpr, ast.comprehension)
-EXITS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 NONE_TESTS = (ast.Is, ast.IsNot, ast.Eq, ast.NotEq)
 
 
@@ -213,7 +213,7 @@ class Scan:
         test = node.test
         negated = isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not)
         key = self.subject(test.operand) if negated else None
-        is_exit = bool(node.body) and isinstance(node.body[-1], EXITS)
+        is_exit = always_leaves(node.body, self.context)
         is_used = key is not None and any(
             uses(item, key) for item in following(node, self.context)
         )

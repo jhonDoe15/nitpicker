@@ -209,7 +209,7 @@ impl Search<'_, '_> {
             return;
         }
         self.seen.push(key);
-        let Ok(text) = std::fs::read_to_string(&file) else {
+        let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
             note_unread(&file);
             return;
         };

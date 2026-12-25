@@ -405,8 +405,7 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": [
         "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
       ],
       "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
     },

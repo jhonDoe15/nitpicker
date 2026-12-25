@@ -133,7 +133,7 @@ impl Types {
             if is_declaration_file(&file) || file.contains("/node_modules/") || !CODE.iter().any(|extension| file.ends_with(extension)) {
                 continue;
             }
-            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
             if !HINT.is_match(&text) {
                 continue;
             }

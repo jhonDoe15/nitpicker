@@ -73,7 +73,7 @@ def filters_queryset(method, fields):
     )
 
 
-def manager_state(call, context, classes, fields=SOFT_FIELDS):
+def manager_state(call, classes, fields=SOFT_FIELDS):
     node = call.func
     if isinstance(node, ast.Attribute) and node.attr == "as_manager":
         return "plain"
@@ -102,7 +102,7 @@ def objects_state(chain, classes, fields=SOFT_FIELDS):
     for cls, context in reversed(chain):
         for name, value in class_assignments(cls):
             if isinstance(value, ast.Call) and is_manager_call(value):
-                entries[name] = manager_state(value, context, classes, fields)
+                entries[name] = manager_state(value, classes, fields)
     if not entries:
         return "plain"
     return entries.get("objects", "unknown")

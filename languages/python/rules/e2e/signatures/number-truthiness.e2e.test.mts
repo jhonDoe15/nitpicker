@@ -219,7 +219,7 @@ describeRules('number-truthiness', () => {
           'a.py': 'class Sample:\n    value: int\n',
           'b.py': 'class Sample:\n    value: str\n',
           'show.py':
-            'from a import Sample\n\n\ndef show(reading: Sample) -> str:\n    return "x" if reading.value else ""\n',
+            'from samples import Sample\n\n\ndef show(reading: Sample) -> str:\n    return "x" if reading.value else ""\n',
         },
       },
       [],

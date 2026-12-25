@@ -72,9 +72,27 @@ tester.run('no-swapped-arguments', ruleModule(rule), {
     'function inside(root: string, relative: string) { return [root, relative]; }\nexport function run(projectRoot: string, root: string) { return inside(projectRoot, root); }',
     'function isOlder(version: string, than: string) { return version < than; }\nexport function run(minimum: string, version: string) { return isOlder(minimum, version); }',
     'function allowed(site: object, options: object, names: Set<string>) { return [site, options, names]; }\nexport function run(site: object, argument: object, OPTIONS: Set<string>) { return allowed(site, argument, OPTIONS); }',
+    'function holds(outer: string, inner: string) { return outer.includes(inner); }\nexport function same(outer: string, inner: string) { return holds(outer, inner) && holds(inner, outer); }',
+    'function holds(outer: string, inner: string) { return outer.includes(inner); }\nexport function kind(outer: string, inner: string) { if (!holds(inner, outer)) { return 1; } while (holds(inner, outer)) { return 3; } return holds(outer, inner) ? 2 : 0; }',
     'function copy(source: string, Source: string) { return [source, Source]; }\nexport function run(source: string, Source: string) { return copy(Source, source); }',
   ].map((code) => (typeof code === 'string' ? source(code) : code)),
   invalid: [
+    reported(
+      'function resize(width: number, height: number) { return width * height; }\nexport function both(width: number, height: number) { return resize(width, height) + resize(height, width); }',
+      ['height', 'width', 'width', 'height'],
+    ),
+    reported(
+      'function resize(width: number, height: number) { return width * height; }\nexport function draw(width: number, height: number) { const small = resize(width, height); return [small, resize(height, width)]; }',
+      ['height', 'width', 'width', 'height'],
+    ),
+    reported(
+      'function holds(outer: string, inner: string) { return outer.includes(inner); }\ndeclare const outer: string;\ndeclare const inner: string;\nexport const one = !holds(inner, outer);\nexport function other(): boolean { return !holds(outer, inner); }',
+      ['inner', 'outer', 'outer', 'inner'],
+    ),
+    reported(
+      'function holds(outer: string, inner: string) { return outer.includes(inner); }\nexport function one(outer: string, inner: string) { return holds(outer, inner); }\nexport function other(outer: string, inner: string) { return holds(inner, outer); }',
+      ['inner', 'outer', 'outer', 'inner'],
+    ),
     reported(
       'function copy(this: object, source: string, target: string) { return [this, source, target]; }\nexport function run(host: object, source: string, target: string) { return copy.call(host, source, target) && copy.apply(host, [source, target]); }\nexport const bound = { copy, run(source: string, target: string) { return this.copy(target, source); } };',
       ['target', 'source', 'source', 'target'],

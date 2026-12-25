@@ -46,7 +46,7 @@ pub fn ancestor_directories(directory: &str) -> Vec<String> {
 /// `parsedFile`: the JSON of a file, `None` when it cannot be read or parsed.
 fn parsed_file(file: &str) -> Option<Json> {
     let bytes = std::fs::read(file).ok()?;
-    parse(&String::from_utf8_lossy(&bytes))
+    parse(&crate::engine::encoding::typescript_lossy(&bytes))
 }
 
 fn parse_node_types(file: &str) -> Option<GrammarFields> {

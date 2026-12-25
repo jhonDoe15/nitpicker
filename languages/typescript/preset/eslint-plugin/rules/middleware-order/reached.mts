@@ -9,6 +9,7 @@ import {
 import { isFile } from '../../../../../../shared/filesystem.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { isFunctionNode, type Bindings } from './syntax.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 const PLAIN: ReadonlySet<string> = new Set([
   'compression',
@@ -84,7 +85,7 @@ function moduleText(specifier: string, from: string, depth: number): string | un
       continue;
     }
     seen.add(file);
-    const text = readFileSync(file, 'utf8');
+    const text = decodedText(readFileSync(file));
     const lines = text.split(/\r\n|\r|\n/u);
     texts.push(lines.filter((line) => !line.trimStart().startsWith('//')).join('\n'));
     const imports = next.depth > 0 ? [...text.matchAll(RELATIVE)] : [];

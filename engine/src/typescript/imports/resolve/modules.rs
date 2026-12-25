@@ -33,7 +33,7 @@ fn without_extension(path: &str) -> String {
 }
 
 fn main_field(description: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(description).ok()?;
+    let text = crate::engine::encoding::read_typescript(description).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
     value.get("main")?.as_str().map(str::to_string)
 }

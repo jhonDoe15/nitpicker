@@ -155,6 +155,7 @@ def file_results(context, modules):
 
 def build_project(paths, options, findings=None):
     from index.project import Project
+    from index.siblings import link_siblings
 
     project = Project(options, paths)
     for path in paths:
@@ -166,6 +167,7 @@ def build_project(paths, options, findings=None):
             continue
         if source is not None:
             project.add(FileContext(path, source[0], source[1], project))
+    link_siblings(project)
     return project
 
 

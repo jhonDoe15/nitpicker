@@ -24,7 +24,7 @@ fn handles_invalid_values(types: &mut Types) -> bool {
     let found = known.unwrap_or_else(|| {
         types.program_files().iter().any(|file| {
             let own = !is_declaration_file(file) && !file.contains("/node_modules/");
-            own && std::fs::read_to_string(file).is_ok_and(|text| text.contains(WHERE_SETTING))
+            own && crate::engine::encoding::read_typescript(file).is_ok_and(|text| text.contains(WHERE_SETTING))
         })
     });
     types.put_store(Setting(Some(found)));

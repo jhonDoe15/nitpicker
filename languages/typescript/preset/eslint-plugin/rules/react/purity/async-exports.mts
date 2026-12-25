@@ -7,6 +7,7 @@ import {
   scriptKindOf,
   type StampedCache,
 } from '../support/typed-sources.mts';
+import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
 function hasModifier(node: TypeScript.Node, modifier: TypeScript.SyntaxKind): boolean {
   return (
@@ -42,7 +43,7 @@ function asyncNamesOf(statement: TypeScript.Statement): string[] {
 function asyncExports(file: string): Set<string> {
   const sourceFile = ts.createSourceFile(
     file,
-    readFileSync(file, 'utf8'),
+    decodedText(readFileSync(file)),
     ts.ScriptTarget.Latest,
     true,
     scriptKindOf(file),

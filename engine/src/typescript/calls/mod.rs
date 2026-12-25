@@ -32,7 +32,7 @@ fn parsed(file: &super::ParsedFile) -> Result<(), String> {
 }
 
 fn text_of(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    std::fs::read(path).ok().map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
 }
 
 type Read = Result<scan::Scanned, (Value, String, String)>;
