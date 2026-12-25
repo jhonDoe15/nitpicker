@@ -1,6 +1,7 @@
 //! What an object is by its type and by the file: plain data whose keys `Object.keys` lists, and fields that hide a
 //! getter or a missing value.
 use super::super::Facts;
+use super::super::origins::values_of;
 use super::values::all_members;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
 use crate::typescript::rules::security_values::variable_of;
@@ -59,6 +60,18 @@ fn says_nothing(types: &mut Types, kind: &Type, properties: &[Symbol]) -> bool {
     !is_written && properties.is_empty() && !types.has_index(kind)
 }
 
+/// A property declared beside a call signature, which a mapped type leaves out.
+fn is_on_function(types: &mut Types, property: &Symbol) -> bool {
+    property.declarations.iter().any(|declaration| {
+        let Some((index, _, path)) = parse_handle(declaration) else { return true };
+        types.session.table(path).map_or(true, |table| {
+            let is_signature =
+                |member: u32| matches!(table.kind(member), kind::CALL_SIGNATURE | kind::CONSTRUCT_SIGNATURE);
+            table.parent(index).is_some_and(|owner| table.listed(owner, "members").into_iter().any(is_signature))
+        })
+    })
+}
+
 fn is_plain(types: &mut Types, kind: &Type) -> bool {
     if kind.flags & type_flags::INTERSECTION != 0 {
         return types.parts(kind).iter().all(|part| is_plain(types, part));
@@ -80,7 +93,8 @@ fn is_plain(types: &mut Types, kind: &Type) -> bool {
         return false;
     }
     if kind.object_flags & object_flags::MAPPED != 0 {
-        return true;
+        return !types.type_text(kind).contains(ENVIRONMENT)
+            && !properties.iter().any(|property| is_on_function(types, property));
     }
     types.symbol(kind).is_some_and(|symbol| {
         symbol.flags & DATA != 0
@@ -100,8 +114,8 @@ fn has_defined_key<'a>(facts: Facts<'a>, node: Node<'a>) -> bool {
     };
     let is_same = |target: Node<'a>| {
         is_one(target, node)
-            || facts.values_of(target).into_iter().any(|value| is_one(value, node))
-            || facts.values_of(node).into_iter().any(|value| is_one(value, target))
+            || values_of(facts, target).into_iter().any(|value| is_one(value, node))
+            || values_of(facts, node).into_iter().any(|value| is_one(value, target))
     };
     node.view.nodes().filter(|call| call.is("CallExpression")).any(|call| {
         let defines =
@@ -125,9 +139,9 @@ fn is_environment(node: Node) -> bool {
         && node.node("object").is_some_and(|object| object.name().as_deref() == Some("process"))
 }
 
-pub fn is_plain_object(facts: Facts, node: Node) -> bool {
+pub fn is_plain_object<'a>(facts: Facts<'a>, node: Node<'a>) -> bool {
     let object = unwrapped(node);
     all_members(facts, node, is_plain)
         && !has_defined_key(facts, node)
-        && !facts.values_of(object).into_iter().any(|value| is_created_with_keys(value) || is_environment(value))
+        && !values_of(facts, object).into_iter().any(|value| is_created_with_keys(value) || is_environment(value))
 }

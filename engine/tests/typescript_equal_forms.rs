@@ -116,6 +116,11 @@ fn unusual_values_lists_and_objects_are_seen() {
 }
 
 #[test]
+fn missing_elements_and_holes_are_followed_to_where_they_come_from() {
+    check("", "case-origins.ts");
+}
+
+#[test]
 fn a_form_the_library_lacks_is_not_advised() {
     check("old", "case-library.ts");
 }

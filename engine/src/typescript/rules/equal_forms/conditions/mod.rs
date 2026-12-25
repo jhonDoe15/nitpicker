@@ -49,10 +49,11 @@ pub enum Condition {
     /// A callback that is no type guard.
     NoNarrowing,
     NotNan,
+    /// A value that is never `undefined`, unless `$LIST` is dense, where that makes no difference.
     NotUndefined,
 }
 
-fn is_met(facts: Facts, condition: Condition, whole: Node, part: Node) -> bool {
+fn is_met<'a>(facts: Facts<'a>, condition: Condition, whole: Node<'a>, part: Node<'a>, list: Option<Node<'a>>) -> bool {
     match condition {
         Condition::Array => is_array(facts, part),
         Condition::MapOrSet => is_map_or_set(facts, part),
@@ -69,20 +70,21 @@ fn is_met(facts: Facts, condition: Condition, whole: Node, part: Node) -> bool {
         Condition::ReadsOnce => callbacks::reads_once(facts, part),
         Condition::NoNarrowing => callbacks::is_no_guard(facts, part),
         Condition::NotNan => values::is_never_nan(facts, part),
-        Condition::NotUndefined => values::is_never_undefined(facts, part),
+        Condition::NotUndefined => values::is_never_undefined(facts, part, list),
     }
 }
 
 /// Whether every condition of the pair holds for the parts the holes took.
-pub fn hold(facts: Facts, entry: &Entry, node: Node, env: &Env) -> bool {
+pub fn hold<'a>(facts: Facts<'a>, entry: &Entry, node: Node<'a>, env: &Env) -> bool {
     let part = |hole: &str| {
         env.iter()
             .find(|(name, _)| hole.trim_start_matches('$') == *name)
             .and_then(|(_, nodes)| nodes.first())
             .map(|index| node.view.at(*index))
     };
+    let list = part("LIST");
     let met = entry.pair.conditions.iter().all(|(hole, conditions)| {
-        part(hole).is_some_and(|part| conditions.iter().all(|condition| is_met(facts, *condition, node, part)))
+        part(hole).is_some_and(|part| conditions.iter().all(|condition| is_met(facts, *condition, node, part, list)))
     });
     met && entry.needs.iter().all(|(owner, method)| library::declares(facts, node, owner, method, &part))
 }

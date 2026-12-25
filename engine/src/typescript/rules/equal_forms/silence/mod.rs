@@ -4,18 +4,22 @@
 mod calls;
 mod kinds;
 mod members;
-mod missing;
 
 use super::Facts;
 use super::conditions::{Callback, callback_of, is_plain_object, result_of};
+use super::origins::{hides_missing, takes_missing};
 use crate::typescript::rules::support::view::Node;
-pub use missing::hides_missing;
 
 /// How many functions of the file a callback is followed through.
 const HOPS: u8 = 3;
 const ANY_OPERANDS: [&str; 2] = ["===", "!=="];
 const LOOSE: [&str; 2] = ["==", "!="];
 const ARITHMETIC: [&str; 16] = ["<", "<=", ">", ">=", "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"];
+
+fn is_optional_chain(node: Node) -> bool {
+    std::iter::successors(Some(node), |current| current.node("object").or_else(|| current.node("callee")))
+        .any(|link| link.flag("optional"))
+}
 
 #[derive(Clone, Copy)]
 pub struct Reader<'a> {
@@ -37,7 +41,10 @@ impl<'a> Reader<'a> {
     pub fn is_silent_callback(&self, node: Node<'a>) -> bool {
         match callback_of(self.facts, node) {
             Some(Callback::Truthy) => true,
-            Some(Callback::Function(function)) => self.runs_silently(function),
+            Some(Callback::Function(function)) => {
+                let is_given_missing = function != node && !self.may_throw && takes_missing(self.facts, node);
+                !is_given_missing && self.runs_silently(function)
+            }
             None => false,
         }
     }
@@ -46,7 +53,10 @@ impl<'a> Reader<'a> {
         let own_this =
             !function.is("ArrowFunctionExpression") && function.subtree().any(|node| node.is("ThisExpression"));
         let parameters = function.nodes("params").iter().all(|parameter| self.takes(*parameter));
-        !own_this && parameters && result_of(function).is_some_and(|result| self.reads(result))
+        let opens = |parameter: &Node| parameter.is("ObjectPattern");
+        let opens_missing =
+            !self.may_throw && function.nodes("params").iter().any(opens) && takes_missing(self.facts, function);
+        !own_this && parameters && !opens_missing && result_of(function).is_some_and(|result| self.reads(result))
     }
 
     /// Whether the value of an expression is worked out silently.
@@ -103,5 +113,15 @@ impl<'a> Reader<'a> {
         }
         ARITHMETIC.contains(&operator)
             && ((self.is_number(left) && self.is_number(right)) || (self.is_text(left) && self.is_text(right)))
+    }
+
+    /// Whether an object is worked out silently and is there.
+    fn is_there(&self, object: Node<'a>) -> bool {
+        self.reads(object) && (self.may_throw || !(hides_missing(self.facts, object) || is_optional_chain(object)))
+    }
+
+    /// The same for the object of a member read or a method call, which `?.` lets be missing.
+    fn is_present(&self, member: Node<'a>, object: Node<'a>) -> bool {
+        if member.flag("optional") { self.reads(object) } else { self.is_there(object) }
     }
 }

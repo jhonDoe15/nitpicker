@@ -19,7 +19,7 @@ export const silentAnyValue = (rows: { value: {} }[], value: {}) => rows.map((ro
 export const silentPrintedValue = (rows: { value: Printed }[], value: Printed) => rows.map((row) => row.value).includes(value);
 export const silentBrandedInSet = (cents: Cents[], known: Set<Cents>) => cents.filter((cent) => [...known].some((value) => value === cent));
 export const silentAnyInMap = (values: {}[], known: Map<{}, number>) => values.filter((value) => [...known.keys()].some((key) => key === value));
-export const silentMissingKey = (rows: { name?: string }[], names: string[]) => rows.map((row) => row.name).includes(names[0]);
+export const reportsKeyThatCanBeMissing = (rows: { name?: string }[], names: string[]) => rows.map((row) => row.name).includes(names[0]);
 export const reportsBrandedText = (rows: { id: RowId }[], id: RowId) => rows.map((row) => row.id).includes(id);
 export const reportsObjectKey = (rows: { first: Cell }[], cell: Cell) => rows.map((row) => row.first).includes(cell);
 

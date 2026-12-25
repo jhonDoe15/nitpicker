@@ -1,6 +1,7 @@
 //! Conditions on a value by its type: a string, never `NaN`, never `undefined`.
 use super::super::Facts;
-use super::super::silence::hides_missing;
+use super::super::origins::hides_missing;
+use super::lists::is_dense;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -15,7 +16,18 @@ const OPEN: u32 = type_flags::ANY
     | type_flags::TYPE_PARAMETER
     | type_flags::INDEXED_ACCESS
     | type_flags::CONDITIONAL;
-const NUMBER_MEMBERS: [&str; 6] = ["toExponential", "toFixed", "toLocaleString", "toPrecision", "toString", "valueOf"];
+const NUMBER_MEMBERS: [&str; 10] = [
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toExponential",
+    "toFixed",
+    "toLocaleString",
+    "toPrecision",
+    "toString",
+    "valueOf",
+];
 
 /// The types a value can have: the parts of a union, or the type alone; none when the compiler gives no type.
 pub fn members(types: &mut Types, node: Node) -> Vec<Type> {
@@ -49,8 +61,11 @@ pub fn is_never_nan(facts: Facts, node: Node) -> bool {
     all_members(facts, node, |types, kind| excludes(types, kind, NAN) && !fits_number(types, kind))
 }
 
-pub fn is_never_undefined(facts: Facts, node: Node) -> bool {
-    all_members(facts, node, |types, kind| excludes(types, kind, UNDEFINED)) && !hides_missing(facts, node)
+/// Never `undefined` by its type. What the type hides matters only for a list with holes: `includes(undefined)` finds a
+/// hole, and a test that skips holes does not.
+pub fn is_never_undefined<'a>(facts: Facts<'a>, node: Node<'a>, list: Option<Node<'a>>) -> bool {
+    all_members(facts, node, |types, kind| excludes(types, kind, UNDEFINED))
+        && (list.is_some_and(|list| is_dense(facts, list)) || !hides_missing(facts, node))
 }
 
 /// Whether the part reads a name declared inside the whole, such as the parameter of its callback.

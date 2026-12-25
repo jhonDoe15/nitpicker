@@ -2,6 +2,7 @@
 //! equal forms, where every condition of the pair is visibly met. What cannot be seen counts as not met.
 mod compiled;
 mod conditions;
+mod origins;
 mod silence;
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,6 @@ use crate::custom::typescript::pattern::Env;
 use crate::equal_forms::Place;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::open_repeat;
-use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::truthiness::options::is_strict_null_checks;
@@ -36,37 +36,6 @@ pub struct Facts<'a> {
 impl Facts<'_> {
     pub fn source(&self, node: Node) -> &str {
         self.text.get(node.start() as usize..node.end() as usize).unwrap_or_default()
-    }
-}
-
-impl<'a> Facts<'a> {
-    /// The values the file gives a name, at its declaration and later, or the expression itself when it is no name.
-    pub fn values_of(&self, node: Node<'a>) -> Vec<Node<'a>> {
-        let Some(symbol) = variable_of(self.scopes, node).filter(|_| node.is("Identifier")) else { return vec![node] };
-        let definitions = self.scopes.defs(symbol);
-        let started = definitions.iter().filter_map(|definition| {
-            definition.node.node("init").filter(|_| definition.node.node("id") == Some(definition.name))
-        });
-        let references = self.scopes.references(symbol);
-        let written = references.iter().filter_map(|reference| {
-            let assignment = reference.identifier.parent().filter(|parent| parent.is("AssignmentExpression"))?;
-            assignment.node("right").filter(|_| assignment.node("left") == Some(reference.identifier))
-        });
-        started.chain(written).collect()
-    }
-
-    /// The values the file gives any field of this name: in a class, in an object or by an assignment.
-    pub fn values_of_field(&self, member: Node<'a>, name: &str) -> Vec<Node<'a>> {
-        let is_named = |key: Option<Node>| key.and_then(|key| key.name()).as_deref() == Some(name);
-        let given = |node: Node<'a>| match node.kind() {
-            "PropertyDefinition" | "Property" => node.node("value").filter(|_| is_named(node.node("key"))),
-            "AssignmentExpression" => {
-                let left = node.node("left").filter(|left| left.is("MemberExpression"));
-                node.node("right").filter(|_| is_named(left.and_then(|left| left.node("property"))))
-            }
-            _ => None,
-        };
-        member.view.nodes().filter_map(given).collect()
     }
 }
 
