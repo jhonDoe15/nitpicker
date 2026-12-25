@@ -17,10 +17,11 @@ function setupJavaInputs(file: string): unknown[] {
 }
 
 it('fails every workflow whose JDK download has a bad signature', () => {
-  const inputs = readdirSync(workflows).flatMap(setupJavaInputs);
+  const checked = readdirSync(workflows)
+    .flatMap(setupJavaInputs)
+    .map((inputs) => fieldsOf(inputs)?.['verify-signature']);
 
-  expect(inputs.length).toBeGreaterThan(0);
-  expect(inputs.filter((each) => fieldsOf(each)?.['verify-signature'] !== true)).toEqual([]);
+  expect(new Set(checked)).toEqual(new Set([true]));
 });
 
 it('takes every JDK image by digest', () => {
