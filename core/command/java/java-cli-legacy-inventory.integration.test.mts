@@ -83,8 +83,8 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  java/baseline-expansion: Legacy allowance increased from 1 to 2 for UnusedPrivateField
-    src/main/java/demo/A.java
+  src/main/java/demo/A.java
+    Legacy allowance increased from 1 to 2 for UnusedPrivateField [java/baseline-expansion]
 Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
     });

@@ -74,12 +74,13 @@ package manager; it never overwrites an existing file.
 
 ### Read the report
 
-The console summary lists each new code violation as `<tool>/<rule> <path>:<line>` followed by its
-message.
+Each new violation in the console summary reads `line <line>: <message> [<tool>/<rule>]`.
 
-If the console output is cut off, read `reports/quality/diff/report.txt`, then `new-findings.json`
-and `tool-errors.json` in the same folder. Full reports are written to `reports/quality/diff/`
-(`reports/quality/snapshot/` for `--all`):
+The summary lists findings by file and function. If it leaves some out, print the rest of a file
+with `npx nitpicker show --path <file>`. If the console output is cut off, read
+`reports/quality/diff/report.txt`, then `new-findings.json` and `tool-errors.json` in the same
+folder. Full reports are written to `reports/quality/diff/` (`reports/quality/snapshot/` for
+`--all`):
 
 - `report.txt`: the readable report. Start here.
 - `new-findings.json`: the new findings that count against you. Each has a tool, rule, path,

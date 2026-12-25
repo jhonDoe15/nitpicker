@@ -78,8 +78,8 @@ describe.each([
         message: SKIPPED('1 compile error', 'Java'),
       },
     ]);
-    expect(result.output.out.split('\n').filter((line) => line.startsWith('  build/'))).toEqual([
-      `  build/compile-error: cannot find symbol (class Missing). ${HINT}`,
+    expect(result.output.out.split('\n').filter((line) => line.includes('[build/'))).toEqual([
+      `    line 3: cannot find symbol (class Missing). ${HINT} [build/compile-error]`,
     ]);
   });
 
