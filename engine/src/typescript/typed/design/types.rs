@@ -405,6 +405,12 @@ fn module_fields(t: T, file: u32, exported: &HashSet<At>) -> Vec<Value> {
     fields
 }
 
+/// The name a field is declared by: its own, or the member an assignment such as `this.total = 0` writes.
+fn declared_name_node(t: T, declared: u32) -> Option<u32> {
+    let member = if t.kind(declared) == K::BINARY_EXPRESSION { t.child(declared, "left")? } else { declared };
+    name_of(t, member).or_else(|| t.child(member, "argumentExpression"))
+}
+
 fn property_fields(cx: &mut Cx, index: usize) -> Found<Vec<Value>> {
     let node = cx.registry.entries[index].node;
     let table = cx.table(node.file);
@@ -426,19 +432,22 @@ fn property_fields(cx: &mut Cx, index: usize) -> Found<Vec<Value>> {
         let t = &*owner;
         let declared = declaration.node;
         match t.kind(declared) {
-            K::PROPERTY_DECLARATION | K::PROPERTY_SIGNATURE | K::PARAMETER => {}
-            K::BINARY_EXPRESSION | K::PROPERTY_ACCESS_EXPRESSION => return Err(format!("{} declares a property by assignment", cx.path(declaration.file))),
+            K::PROPERTY_DECLARATION | K::PROPERTY_SIGNATURE | K::PARAMETER | K::BINARY_EXPRESSION | K::PROPERTY_ACCESS_EXPRESSION => {}
             _ => continue,
         }
-        let initializer = if t.kind(declared) == K::PROPERTY_SIGNATURE { None } else { t.child(declared, "initializer") };
+        let initializer = match t.kind(declared) {
+            K::PROPERTY_SIGNATURE | K::PROPERTY_ACCESS_EXPRESSION => None,
+            K::BINARY_EXPRESSION => t.child(declared, "right"),
+            _ => t.child(declared, "initializer"),
+        };
         if is_function_value(t, initializer) {
             continue;
         }
-        let Some(name) = name_of(t, declared).map(|name| text(t, name)) else { continue };
+        let Some(name) = declared_name_node(t, declared).map(|name| text(t, name)) else { continue };
         let assigned = values.get(&name).cloned().unwrap_or_default();
         let own_values = usize::from(initializer.is_some()) + assigned.len();
         let mutable = own_values > 0 && !is_readonly_type(t, t.child(declared, "type")) && is_mutable_value(t, initializer).eq(&initializer.is_some()) && assigned.iter().all(|value| is_mutable_value(&table, Some(*value)));
-        let private = name_of(t, declared).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || has_modifier(t, declared, K::PRIVATE_KEYWORD) || has_modifier(t, declared, K::PROTECTED_KEYWORD);
+        let private = declared_name_node(t, declared).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || has_modifier(t, declared, K::PRIVATE_KEYWORD) || has_modifier(t, declared, K::PROTECTED_KEYWORD);
         fields.push(field(name, mutable, private));
     }
     Ok(fields)

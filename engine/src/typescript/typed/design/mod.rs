@@ -7,6 +7,7 @@ mod collaborators;
 mod decisions;
 mod documented;
 mod names;
+mod script_fields;
 mod sites;
 mod syntax;
 mod targets;
@@ -250,6 +251,10 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         cx.registry.exported_by_file.insert(file, Rc::new(exported));
         names.insert(file, exported_names);
         files.push(file);
+    }
+    let scripts: Vec<(&String, Rc<NodeTable>)> = input.files.iter().zip(&files).filter(|((name, _), _)| documented::is_script(name)).map(|((name, _), file)| (name, cx.table(*file))).collect();
+    if let Some(name) = script_fields::differing_script(&scripts) {
+        return Ok(handed_back(format!("{name} gives a class fields that the two compilers read differently")));
     }
     for file in &files {
         let table = cx.table(*file);
