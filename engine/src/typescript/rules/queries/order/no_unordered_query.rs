@@ -12,6 +12,7 @@ use crate::typescript::rules::queries::mongoose_models::unsorted_model_page;
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unordered-query";
@@ -39,6 +40,7 @@ enum Message {
 }
 
 struct Tracker<'c, 'a, 's> {
+    path: &'c Path,
     scope: QueryScope<'c, 'a, 's>,
     reported: Vec<(u32, u32, Message, String)>,
 }
@@ -120,7 +122,7 @@ fn check_chain<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
     if let Some(chain) = chain.filter(|chain| !(is_write(&chain.names) || is_opaque(&chain.names) || is_ordered(&chain.names))) {
         let page = chain.steps.iter().find(|step| is_page_step(step));
         let existence = is_single_row(&chain.steps) && tracker.is_constant_selection(&chain.steps);
-        if let Some(page) = page.filter(|_| !existence && !is_order_free_chain(&tracker.scope, &chain, node)) {
+        if let Some(page) = page.filter(|_| !existence && !is_order_free_chain(&tracker.scope, tracker.path, &chain, node)) {
             tracker.report_step(page, Message::Page);
         }
     }
@@ -172,7 +174,7 @@ fn message(message: Message, form: &str) -> String {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let module = ModuleScope::of(view, scopes, context.file.text);
-    let mut tracker = Tracker { scope: QueryScope::of(module), reported: Vec::new() };
+    let mut tracker = Tracker { path: Path::new(context.file.path), scope: QueryScope::of(module), reported: Vec::new() };
     for node in view.nodes() {
         match node.kind() {
             "CallExpression" => check_call(&mut tracker, node),

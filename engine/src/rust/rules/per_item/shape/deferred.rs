@@ -81,3 +81,32 @@ fn read(view: &View, function: u32) -> (bool, bool, Option<u32>) {
     let always = annotated || ["get_or_init", "get_or_try_init", "get_with"].iter().any(|name| text.contains(name));
     (always, text.contains("cache") || text.contains("memo"), returned)
 }
+
+const TOOLING: &[&str] = &[
+    "testing",
+    "testkit",
+    "test-kit",
+    "test-util",
+    "test-utils",
+    "test_utils",
+    "testutils",
+    "test-support",
+    "test_support",
+    "smoke",
+    "smoke-test",
+    "smoke-tests",
+    "e2e",
+    "e2e-tests",
+    "integration-tests",
+    "integration_tests",
+];
+
+pub fn test_tooling(file: &SourceFile) -> bool {
+    let (root, within) = in_package(file);
+    let named = |part: &Path| {
+        let name = part.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        TOOLING.contains(&name) || name.ends_with("-tests") || name.ends_with("-test-utils")
+    };
+    let packages = root.into_iter().flat_map(|root| root.ancestors().take(2));
+    packages.chain(within.ancestors().skip(1)).any(named)
+}

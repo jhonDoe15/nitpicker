@@ -23,7 +23,7 @@ function reportWith(report: unknown): string {
 }
 
 const REJECTED_MESSAGE =
-  'The design facts of the Python sources were rejected: facts.callables[0].owner is "a.py#Missing", which is not an id in facts.types: only list references the producer resolved; see "Facts schema" in docs/internals.md';
+  'The design facts of the Python sources were rejected: facts.callables[0].owner is "a.py#Missing", which is not an id in facts.types: only list references the producer resolved; see "Facts schema" in docs/internals/shared/facts.md';
 
 const EMPTY_FACTS = { modules: [], types: [], callables: [] };
 

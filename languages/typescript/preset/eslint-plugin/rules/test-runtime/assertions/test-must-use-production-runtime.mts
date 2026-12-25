@@ -11,6 +11,7 @@ import {
 import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
 import { perLayout, readLayout } from '../../typed/policy-views.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
+import { isTestsAsAWhole } from '../../../../layout/source-root/root-paths.mts';
 import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
 import { resolvesToPackageProduction } from './production-targets/package-production.mts';
 
@@ -156,6 +157,7 @@ export function isExemptPath(
   const exemptTest = new RegExp(exemptPatternOf(context.options));
   const projectFile = path.relative(context.cwd, filename).replaceAll('\\', '/');
   return (
+    isTestsAsAWhole(readLayout()) ||
     !(readLayout().isRunnerTestFile(projectFile) || readLayout().isRunnerTestFile(filename)) ||
     exemptTest.test(filename) ||
     readLayout().isEndToEndTest(projectFile)

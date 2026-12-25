@@ -75,7 +75,7 @@ plain JavaScript.
   `shared/lists/items.mjs`, stay JavaScript.
 - `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
   (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
-  [docs/internals.md](docs/internals.md).
+  [docs/internals/presets/typescript.md](docs/internals/presets/typescript.md).
 
 ## Adding a language
 

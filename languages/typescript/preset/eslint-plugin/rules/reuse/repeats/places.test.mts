@@ -88,7 +88,17 @@ function check() { return true; }
 class Id {}
 enum Kind { A }
 export const read = (all: unknown[]) =>
-  all.map((b) => z.object({ a: name.min(1), b: z.custom(check), c: z.instanceof(Id), d: z.nativeEnum(Kind), e: z.instanceof(File) }).parse(b as Body));`,
+  all.map((b) =>
+    z
+      .object({
+        a: name.min(1),
+        b: z.custom(check),
+        c: z.instanceof(Id),
+        d: z.nativeEnum(Kind),
+        e: z.instanceof(File),
+      })
+      .parse(b as Body),
+  );`,
       errors: 1,
     },
   ],

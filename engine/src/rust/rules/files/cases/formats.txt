@@ -1,0 +1,126 @@
+== JSON to a file
+use std::fs::File;
+pub fn save(path: &str, rows: &[Row]) -> anyhow::Result<()> {
+    let file = File::create(path)?;
+    serde_json::to_writer(file, rows)?; //~
+    Ok(())
+}
+== pretty JSON to a borrowed file
+pub fn save(path: &str, state: &State) -> anyhow::Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    serde_json::to_writer_pretty(&mut file, state)?; //~
+    Ok(())
+}
+== JSON to a file opened in the call
+use serde_json::to_writer_pretty;
+use std::fs::File;
+pub fn save(path: &str, state: &State) -> anyhow::Result<()> {
+    to_writer_pretty(File::create(path)?, state)?; //~
+    Ok(())
+}
+== JSON by a serializer
+use std::fs::File;
+pub fn save(path: &str, state: &State) -> anyhow::Result<()> {
+    let file = File::create(path)?;
+    let mut out = serde_json::Serializer::pretty(file); //~
+    state.serialize(&mut out)?;
+    Ok(())
+}
+== JSON from a file
+use std::fs::File;
+pub fn load(path: &str) -> anyhow::Result<State> {
+    let file = File::open(path)?;
+    Ok(serde_json::from_reader(file)?) //~
+}
+== JSON from a borrowed file
+use std::fs::File;
+pub fn load(path: &str) -> anyhow::Result<State> {
+    let file = File::open(path)?;
+    let state = serde_json::from_reader(&file)?; //~
+    file.sync_all()?;
+    Ok(state)
+}
+== JSON from a file when it opens
+use std::fs::File;
+pub fn load(path: &str) -> Option<State> {
+    File::open(path).ok().and_then(|file| serde_json::from_reader(file).ok()) //~
+}
+== JSON from a file in an if let
+use std::fs::File;
+pub fn load(path: &str) -> State {
+    if let Ok(file) = File::open(path) {
+        return serde_json::from_reader(file).unwrap_or_default(); //~
+    }
+    State::default()
+}
+== a stream of JSON values from a file
+use std::fs::File;
+pub fn load(path: &str) -> anyhow::Result<usize> {
+    let values = serde_json::Deserializer::from_reader(File::open(path)?).into_iter::<Row>(); //~
+    Ok(values.count())
+}
+== bincode
+use std::fs::File;
+pub fn copy(from: &str, to: &str) -> bincode::Result<()> {
+    let index: Index = bincode::deserialize_from(File::open(from)?)?; //~
+    bincode::serialize_into(File::create(to)?, &index) //~
+}
+== CBOR
+use std::fs::File;
+pub fn copy(from: &str, to: &str) -> anyhow::Result<()> {
+    let index: Index = ciborium::from_reader(File::open(from)?)?; //~
+    ciborium::into_writer(&index, File::create(to)?)?; //~
+    Ok(())
+}
+== MessagePack
+use std::fs::File;
+pub fn copy(from: &str, to: &str) -> anyhow::Result<()> {
+    let index: Index = rmp_serde::from_read(File::open(from)?)?; //~
+    rmp_serde::encode::write(&mut File::create(to)?, &index)?; //~
+    Ok(())
+}
+== small records from a file
+use std::fs::File;
+use std::io::Read;
+pub fn load(path: &str, count: usize) -> std::io::Result<Vec<u32>> {
+    let mut file = File::open(path)?;
+    let mut numbers = Vec::with_capacity(count);
+    for _ in 0..count {
+        let mut bytes = [0u8; 4];
+        file.read_exact(&mut bytes)?; //~
+        numbers.push(u32::from_le_bytes(bytes));
+    }
+    Ok(numbers)
+}
+== small records until the end
+use std::fs::File;
+use std::io::Read;
+pub fn count(path: &str) -> std::io::Result<usize> {
+    let mut file = File::open(path)?;
+    let mut header = [0; 16];
+    let mut count = 0;
+    while file.read_exact(&mut header).is_ok() { //~
+        count += 1;
+    }
+    Ok(count)
+}
+== numbers by byteorder from a file
+use byteorder::{BigEndian, ReadBytesExt};
+use std::fs::File;
+pub fn load(path: &str, count: usize) -> std::io::Result<Vec<u16>> {
+    let mut file = File::open(path)?;
+    (0..count).map(|_| file.read_u16::<BigEndian>()).collect() //~
+}
+== a file handed to a function that parses JSON
+use std::fs::File;
+use std::io::Read;
+fn parse(input: impl Read) -> serde_json::Result<State> {
+    serde_json::from_reader(input)
+}
+pub fn load(path: &str) -> anyhow::Result<State> {
+    Ok(parse(File::open(path)?)?) //~
+}
+== a file by fs_err, which is the same file with better errors
+pub fn load(path: &str) -> anyhow::Result<State> {
+    Ok(serde_json::from_reader(fs_err::File::open(path)?)?) //~
+}

@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import ts from 'typescript';
 import type { Context } from '../../security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../support/checked-types.mts';
 import { calleeName, isFunction } from '../../typed/syntax-views.mts';
+import { ts } from '../../typed/typescript-views.mts';
 import { passNodes, targetNames, writtenTarget } from '../bounded/pass-changes.mts';
 import { isReference, patternNames } from '../repeats/loop-names.mts';
 import {
@@ -56,7 +56,7 @@ function isMeasure(node: TSESTree.Node): boolean {
   }
   const computes =
     callee.type === AST_NODE_TYPES.MemberExpression && calleeName(callee.object) === ARITHMETIC;
-  return !computes && !CONVERSIONS.has(calleeName(callee));
+  return !(computes || CONVERSIONS.has(calleeName(callee)));
 }
 
 function isStep(node: TSESTree.Node): boolean {
@@ -134,14 +134,18 @@ export function measuresItem(
   const { visitorKeys } = context.sourceCode;
   const nodes = passNodes(found, visitorKeys);
   const bindings = [...declaredBindings(nodes), ...assignedBindings(nodes)];
-  const holds = (node: TSESTree.Node, picks: Found): boolean =>
-    takesPicked([node], bindings, { picks, visitorKeys });
+  function holds(node: TSESTree.Node, picks: Found): boolean {
+    return takesPicked([node], bindings, { picks, visitorKeys });
+  }
   const items = new Set(itemPatterns(found).flatMap(patternNames));
-  const isItem: Found = (node) =>
-    picksItem(node) ||
-    (isReference(node) &&
-      items.has(node.name) &&
-      !hasOnlyTypeFlags(context, node, ts.TypeFlags.NumberLike));
+  function isItem(node: TSESTree.Node): boolean {
+    return (
+      picksItem(node) ||
+      (isReference(node) &&
+        items.has(node.name) &&
+        !hasOnlyTypeFlags(context, node, ts.TypeFlags.NumberLike))
+    );
+  }
   if (!holds(bound, (node) => isMeasure(node) && holds(node, isItem))) {
     return false;
   }

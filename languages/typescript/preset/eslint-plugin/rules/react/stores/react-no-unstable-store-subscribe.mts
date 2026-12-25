@@ -3,7 +3,7 @@ import { variableNamed, type SourceCode, isUndeclared } from '../../typed/node-v
 import { isCallback, type FunctionNode } from '../../typed/syntax-views.mts';
 import { constFunctionOf, enclosingFunction, hookName } from '../react-effects.mts';
 import { usesReactCompiler } from '../support/package-facts.mts';
-import { freshReturn, freshValue, plainExpression } from './fresh-values.mts';
+import { freshReturn, freshValue, plainExpression } from '../module-values/fresh-values.mts';
 
 type MessageId = 'recreatedSubscribe' | 'freshSnapshot';
 type ImportBindingDefinition = TSESLint.Scope.Definitions.ImportBindingDefinition;

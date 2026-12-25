@@ -14,6 +14,7 @@ pub mod lossy_json;
 pub mod nest;
 pub mod overwritten;
 pub mod request_rules;
+pub mod rescanned_stream;
 pub mod resolve;
 pub mod row_fetches;
 pub mod rules;

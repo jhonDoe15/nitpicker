@@ -174,4 +174,13 @@ export const CODE_RULES: readonly RuleText[] = [
     allowed:
       'Take the two locks in one order in every method, or drop the first guard before the second lock. Methods with `&mut self` and private helpers that only those call, locks that both sides only read, methods that a common third lock keeps apart, and `init` methods are not reported.',
   },
+  {
+    rule: 'no-silent-error-drop',
+    summary:
+      'The error of a call made for what it changes thrown away: a file write, rename or copy, writing to a `File`, a `Command`, or a function of the project that returns a `Result`, behind `let _ =`, `.ok();`, a default, `drop`, an empty failure branch or a task nobody keeps.',
+    why: 'The change may not have happened, and nobody knows.',
+    allowed:
+      'Return it with `?`, or log it. An `Err` arm that names the expected error is left alone, and so are removing a file, creating a folder, a send on a channel, the terminal and `Drop`.',
+    reportOnly: true,
+  },
 ];

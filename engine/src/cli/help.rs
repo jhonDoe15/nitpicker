@@ -186,6 +186,8 @@ nitpicker-engine no-imported-state-change --out <file> --project <folder> --file
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("unchanged-search-in-loop", "searches of a graph or tree that a loop repeats although nothing changes", "\
 nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>"),
+    internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
+nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
     internal("overwritten-merge", "merged values that the options spread after them replace", "\
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
@@ -215,6 +217,8 @@ nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <fil
 nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
+    internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
+nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

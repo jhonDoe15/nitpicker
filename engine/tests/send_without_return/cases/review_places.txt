@@ -1,0 +1,189 @@
+=== a_client_that_is_closed_for_every_run
+export function real(client, path) {
+  return new Promise((resolve, reject) => {
+    client.realpath(path, (error, result) => {
+      if (error) {
+        reject(error);
+      }
+      client.destroy();
+      resolve(result);
+    });
+  });
+}
+
+=== a_record_that_is_destroyed_is_work
+export async function remove(req, res) {
+  const user = await users.find(req.params.id);
+  if (!req.user.admin) {
+    res.status(403).end(); //~ if res response
+  }
+  await user.destroy();
+}
+
+=== nobody_gave_a_callback
+let server;
+export function close(cb) {
+  if (server) server.close(cb); else if (cb) cb();
+  server = null;
+}
+
+=== a_destroyed_response_is_an_answer
+export async function pipe(req, res) {
+  let failure = null;
+  try {
+    await copy(req);
+  } catch (error) {
+    failure = error;
+  } finally {
+    if (failure) res.destroy();
+    else res.end();
+  }
+  usage.save(req.id);
+}
+
+=== a_guard_that_is_set_to_null
+export function get(options, callback) {
+  let client;
+  let module = https;
+  const handle = (err, res) => {
+    if (module) {
+      module = null;
+      callback(err, res);
+    }
+    err && client && client.destroy();
+  };
+  client = module.request(options, (res) => handle(null, res));
+}
+
+=== uploads_are_cleaned_for_every_run
+export async function upload(req, res) {
+  const html = await render(req);
+  if (html) {
+    res.send(html);
+  }
+  if (req.files) {
+    cleanFiles(req.files);
+  }
+}
+
+=== a_node_red_status_after_done
+export function register(node) {
+  node.on('input', (msg, send, done) => {
+    if (!node.connected) {
+      node.error('not connected', msg);
+      if (done) { done(); }
+    } else {
+      node.query(msg, done);
+    }
+    node.status({ fill: 'red' });
+  });
+}
+
+=== a_loop_over_an_empty_list_does_nothing
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (rows.length === 0) {
+    res.status(404).end();
+  }
+  for (const row of rows) {
+    await db.touch(row);
+  }
+}
+
+=== every_task_of_an_empty_list
+export function all(tasks, cb) {
+  let left = tasks.length;
+  if (!tasks.length) cb();
+  tasks.forEach((task) => task(() => { left -= 1; if (left === 0) cb(); }));
+}
+
+=== a_client_that_disconnects_for_every_run
+export async function find(req, res) {
+  await client.connect();
+  const row = await client.find(req.params.id);
+  if (!row) {
+    res.status(404).end();
+  }
+  await client.disconnect();
+}
+
+=== a_client_record_that_is_destroyed_with_a_filter
+export async function remove(req, res) {
+  if (!req.user.admin) {
+    res.status(403).end(); //~ if res response
+  }
+  await Client.destroy({ where: { id: req.params.id } });
+}
+
+=== a_guard_that_the_condition_does_not_ask
+export function get(options, callback) {
+  let entry = options.entry;
+  if (!options.url) {
+    entry = null;
+    callback(new Error('no url')); //~ if callback()
+  }
+  send(options);
+}
+
+=== a_status_of_something_else
+export function order(id, done) {
+  if (!id) {
+    done(new Error('no id')); //~ if done()
+  }
+  orders.status({ id });
+}
+
+=== a_missing_list_is_not_an_empty_one
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (!rows) {
+    res.status(404).end(); //~ if res response
+  }
+  for (const row of rows) {
+    await db.touch(row);
+  }
+}
+
+=== a_list_that_is_missing_or_empty
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (!rows || rows.length === 0) {
+    res.status(404).end();
+  }
+  for (let i = 0; i < rows.length; i++) {
+    await db.touch(rows[i]);
+  }
+  await Promise.all(rows.map((row) => db.touch(row)));
+}
+
+=== another_list_than_the_empty_one
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (rows.length === 0) {
+    res.status(404).end(); //~ if res response
+  }
+  for (const user of req.body.users) {
+    await db.touch(user);
+  }
+}
+
+=== an_empty_list_that_is_filled_again
+export async function touchAll(req, res) {
+  let rows = await db.find(req.body.id);
+  if (rows.length === 0) {
+    res.status(404).end(); //~ if res response
+  }
+  rows = await db.all();
+  for (const row of rows) {
+    await db.touch(row);
+  }
+}
+
+=== somebody_gave_a_callback
+let server;
+export function close(force, cb) {
+  if (force) {
+    cb(new Error('not allowed')); //~ if cb()
+  }
+  server = null;
+}
