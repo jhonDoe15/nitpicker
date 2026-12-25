@@ -2,11 +2,17 @@
 //! call, read and decide on. nitpicker names the files that count and what it knows about the project; the
 //! engine walks the compiler's trees and asks the compiler for symbols and types; nitpicker marks what is
 //! published and turns the facts into findings.
+mod annotations;
 mod calls;
 mod collaborators;
 mod decisions;
 mod documented;
+mod documented_functions;
+mod documented_names;
 mod names;
+mod refusal;
+mod script_fields;
+mod scripts;
 mod sites;
 pub mod syntax;
 mod targets;
@@ -45,6 +51,9 @@ pub struct Input {
     pub path_prefixes: Vec<String>,
     /// Whether the project publishes anything, so export names are worth collecting.
     pub published: bool,
+    /// Whether the project lets a value be `any` without saying so (`noImplicitAny` is off).
+    #[serde(rename = "implicitAny")]
+    pub implicit_any: bool,
 }
 
 /// A node of some file of the program.
@@ -266,11 +275,6 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     let mut names = HashMap::new();
     for (name, _) in &input.files {
         let file = cx.file(name)?;
-        if documented::is_script(name) && !documented::reads_documented_types_alike(&cx.table(file)) {
-            return Ok(handed_back(format!(
-                "{name} declares types in documentation comments that the two compilers read differently"
-            )));
-        }
         if mixes_export_forms(&cx.table(file)) {
             return Ok(handed_back(format!(
                 "{name} has `export =` beside other exports, which the two compilers resolve differently"
@@ -281,6 +285,9 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         cx.registry.exported_by_file.insert(file, Rc::new(exported));
         names.insert(file, exported_names);
         files.push(file);
+    }
+    if let Some(reason) = scripts::difference(&mut cx, &files, input.implicit_any)? {
+        return Ok(handed_back(reason));
     }
     for file in &files {
         let table = cx.table(*file);

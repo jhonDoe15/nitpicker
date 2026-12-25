@@ -2,6 +2,7 @@
 use super::decisions::decision_facts;
 use super::documented::is_script;
 use super::names::may_name_constant;
+use super::refusal::refuses;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site, value_site};
 use super::uses::{declared_return_type, own_field_names, param_facts, param_use_facts, read_facts, returned_field};
@@ -774,7 +775,7 @@ fn is_entry(cx: &mut Cx, index: usize) -> Found<bool> {
                 | K::CLASS_EXPRESSION
         ) && has_modifier(t, node, K::DECORATOR)
     };
-    if has_modifier(t, member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
+    if t.has_effective_modifier(member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
         return Ok(true);
     }
     let class = site.class_entry.map(|entry| cx.registry.entries[entry].node);
@@ -843,6 +844,9 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
     }
     if bodyless {
         return Ok(fact);
+    }
+    if refuses(&table, root) {
+        fact["refuses"] = json!(true);
     }
     if let Some(forward) = forward_fact(cx, &scope)? {
         fact["forward"] = forward;

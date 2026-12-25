@@ -169,6 +169,11 @@
       "reason": "The scheduler names the run's folder in the environment of each analyzer it starts, and a host process gets a new environment per task, so the folder is read at each use, as buildOnce does."
     },
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["shared/engine/notices/crashes/crash-log.mts"],
+      "reason": "Each analyzer task names its own crash log in the environment of the process it starts, and a host process gets a new environment per task, so the name is read at each use."
+    },
+    {
       "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/java/adapters/metrics/java-coupling.mts"],
       "reason": "Only probes whether a class's source file exists under the build's source roots, which may lie outside the project root; the class name has every dot replaced by a slash, so it cannot hold a `..` segment."
@@ -548,6 +553,11 @@
       "rule": "stability-direction",
       "paths": ["shared/near-duplicates"],
       "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values; shared/values holds plain value helpers that import only shared/lists and shared/file-chunks, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["shared/messages"],
+      "reason": "Crash reports in shared/rules and shared/engine now take their troubleshooting links from shared/messages, which made it a little more stable than shared/paths, whose one glob helper it already imported; no new dependency on code that changes often was added."
     },
     {
       "rule": "unlisted-dependency",

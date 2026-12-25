@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import {
   CERTAIN_RESULT,
@@ -9,6 +9,7 @@ import {
 } from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
+import { openCrashLog } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 
 const tree = scratchTrees('nitpicker-rust-rules-');
 
@@ -50,6 +51,25 @@ function reporting(
 }
 
 const TEST_RULES = ['--rules', [...RUST_TEST_RULE_IDS, '_CertainResult-in-tests'].join(',')];
+
+describe('a file the engine crashed on and handed back', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('does not fail the pass, since the crash is already reported', () => {
+    const log = openCrashLog();
+    const file = String(log.environment['NITPICKER_ENGINE_CRASHES']);
+    writeFileSync(file, `${JSON.stringify({ file: '/project/src/lib.rs' })}\n`);
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', file);
+    const run = reporting([], [], [{ file: LIB.path, reason: 'unparsed' }]);
+
+    const findings = rustRuleFindings(context(process.execPath), [LIB], { run });
+    log.remove();
+
+    expect(findings).toEqual([]);
+  });
+});
 
 describe('rustRuleFindings', () => {
   it('runs the engine on the production sources and reports its findings as rust-rules', () => {

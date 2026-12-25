@@ -4,6 +4,7 @@ import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import type { Finding } from '../../values/findings.mts';
 import { resultRangeSlips } from './result-range.mts';
 import { slipReports } from './slip-reports.mts';
+import { functionUnitRule } from '../reuse/reuse-finding.mts';
 
 type SlipUnit = {
   readonly file: string;
@@ -19,15 +20,4 @@ function unitFindings(unit: SlipUnit, analyzerName: string): Finding[] {
   });
 }
 
-export function resultSlipFindings(
-  units: readonly SlipUnit[],
-  {
-    analyzerName,
-    isExcepted,
-  }: { analyzerName: string; isExcepted: (rule: string, file: string) => boolean },
-): Finding[] {
-  return units
-    .filter((unit) => unit.tree?.kind === 'function')
-    .filter((unit) => !isExcepted(RULE_IDS.resultSlip, unit.file))
-    .flatMap((unit) => unitFindings(unit, analyzerName));
-}
+export const resultSlipFindings = functionUnitRule(RULE_IDS.resultSlip, unitFindings);

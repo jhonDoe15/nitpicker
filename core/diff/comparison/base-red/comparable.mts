@@ -1,5 +1,6 @@
 import {
   COMPILE_FAILED_SKIPPED_RULE,
+  RULE_CRASHED_RULE,
   TESTS_FAILED_RULES,
 } from '../../../../shared/rules/finding-parts.mts';
 import type { AnalyzerReport, Finding, ReportEntry } from '../../../../shared/values/findings.mts';
@@ -29,7 +30,7 @@ export function isComparable(
 }
 
 function blocksComparison(error: ReportEntry, name: string, stopped: boolean): boolean {
-  if (error.tool !== name) {
+  if (error.tool !== name || error.rule === RULE_CRASHED_RULE) {
     return false;
   }
   if (!stopped) {
