@@ -41,6 +41,25 @@ describe('a Java build with a frontend in one folder', () => {
     ).toEqual([undefined, undefined, undefined]);
   });
 
+  it('is left alone without a JVM build that has sources', () => {
+    const builds = [{}, { 'go.mod': 'module a\n' }, { 'pom.xml': '<project/>' }];
+
+    expect(builds.map((build) => pairOf({ ...build, ...FRONTEND }))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('pairs a Kotlin build too', () => {
+    const kotlin = { 'pom.xml': '<project/>', 'src/main/kotlin/A.kt': 'class A\n' };
+
+    expect(pairOf({ ...kotlin, ...FRONTEND })).toEqual([
+      { path: '.', preset: 'kotlin' },
+      { path: '.', preset: 'typescript' },
+    ]);
+  });
+
   it('is left alone without a frontend folder that holds a script project', () => {
     expect([
       pairOf({ ...JAVA, 'package.json': '{"name":"ui"}' }),
