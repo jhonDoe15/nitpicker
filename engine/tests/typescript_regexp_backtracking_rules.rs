@@ -2,6 +2,7 @@
 //! reported for the same files. The expected file comes from `parity/regexp-lint-expected.mts <list> <out> <the rule>`
 //! run on the fixtures. A file where the plugin's own fix throws, as refa's automaton runs out of nodes, is one whose
 //! regexp rules the engine hands back to ESLint; the same pattern split over two strings asks no fix and stays.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -36,11 +37,11 @@ fn engine_rows() -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-backtracking-{}.tsv", std::process::id()));
     let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let arguments = ["typescript-lint", "--format", "legacy", "--rules", RULE, "--files"];
+    let arguments = ["typescript-lint", "--rules", RULE, "--files"];
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 #[test]

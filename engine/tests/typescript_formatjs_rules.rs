@@ -1,6 +1,7 @@
 //! The eslint-plugin-formatjs rules the engine ports against what the preset's wrapped rules report, with the options
 //! and `settings.formatjs` the preset gives them: every rule on `typescript-formatjs`. The expected rows come from
 //! `parity/typescript-formatjs-expected.mts tests/fixtures/typescript-formatjs <out>`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -49,13 +50,13 @@ fn engine_rows(rules: &[&str], settings: &[String]) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-formatjs-{}-{}.tsv", std::process::id(), LISTS.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 fn all_settings() -> Vec<String> {

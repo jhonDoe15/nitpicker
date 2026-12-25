@@ -2,6 +2,7 @@
 //! installed, and compares the findings and fixes with what the ESLint-plugin rules give without types
 //! (`NITPICKER_PARITY_FIXES=1 node engine/parity/typescript-typed-rule-expected.mts - <list> <out> <rule>`, the rows
 //! of both rules in one file).
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -50,7 +51,7 @@ fn files_outside_the_project_get_the_findings_the_rules_have_without_types() {
     let lines = listed(&root.join("fixtures"));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"])
+        .args(["typescript-lint", "--rules", RULES, "--files"])
         .arg(&list)
         .arg("--compiler")
         .arg(compiler)
@@ -60,7 +61,7 @@ fn files_outside_the_project_get_the_findings_the_rules_have_without_types() {
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&work);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let rows: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows: Vec<Row> = lint_rows::rows(&output.stdout);
     let (marked, found): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|row| row[1] == "!types");
     assert_eq!(marked.len(), lines.len(), "every file still says that it has no types");
     assert!(marked.iter().all(|row| row[4] == OUTSIDE), "{marked:?}");

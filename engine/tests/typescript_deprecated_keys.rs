@@ -1,5 +1,6 @@
 //! The keys that only union members an object literal is not deprecate, on a fixture project: a `// narrowed:`
 //! comment names the key of its line, and no other line has one.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -43,7 +44,7 @@ fn names_the_keys_that_only_ruled_out_members_deprecate() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-deprecated-keys-{}.tsv", std::process::id()));
     std::fs::write(&list, format!("{}\tsrc/keys.ts\n", source.display())).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "_NarrowedDeprecatedKeys", "--files"])
+        .args(["typescript-lint", "--rules", "_NarrowedDeprecatedKeys", "--files"])
         .arg(&list)
         .arg("--compiler")
         .arg(compiler)
@@ -53,7 +54,7 @@ fn names_the_keys_that_only_ruled_out_members_deprecate() {
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(&output.stdout);
     let found: Vec<String> = rows.iter().map(|row| format!("{}:{}", row[2], row[3])).collect();
     assert_eq!(found, expected(&std::fs::read_to_string(&source).expect("fixture")));
 }
