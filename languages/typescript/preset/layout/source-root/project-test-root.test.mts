@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { isIntegrationTest } from '../../../adapters/slow-tests/integration-tests.mts';
 import { resolveLayoutFor } from '../../layout.mts';
@@ -12,6 +12,10 @@ import { isInRootFolder } from './root-paths.mts';
 
 const layout = resolveLayoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
 const CWD = '/repo/test';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('a project that is a test root as a whole', () => {
   it('finds a folder of the root from the project folder only', () => {
@@ -36,7 +40,6 @@ describe('a project that is a test root as a whole', () => {
     const facts = new Map(TEST_ENGINE_RULES).get('integration-test-uses-approved-harness')?.facts;
 
     const found = facts?.(`${CWD}/integration/a.test.ts`, [], { root: CWD, environment: {} });
-    vi.unstubAllEnvs();
     rmSync(folder, { recursive: true });
 
     expect(found?.['integration']).toBe('true');

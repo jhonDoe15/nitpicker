@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../../../shared/head-policy.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule as approvedHarness } from '../processes/integration-test-uses-approved-harness.mts';
@@ -17,6 +17,10 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.stubEnv(HEAD_POLICY_ENV, policy);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
