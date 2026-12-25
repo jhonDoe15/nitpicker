@@ -1,6 +1,6 @@
   <rule name="UnboundedCollectionField" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This field lives as long as the process and only ever gains entries, so memory grows. Remove the entry when its request, session or run ends (in a finally block or the close or destroy method), keep a bounded cache (Caffeine or Guava with a maximum size or expiry), or use a WeakHashMap keyed by the object. An exception fits only for a registry filled at startup.">
-    <priority>3</priority>
+        message="This field lives as long as the process and only ever gains entries, from values that keep changing (a request, a new id or a time), so memory grows. Remove the entry when its request, session or run ends (in a finally block or the close or destroy method), keep a bounded cache (Caffeine or Guava with a maximum size or expiry), or use a WeakHashMap keyed by the object.">
+    <priority>4</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
@@ -15,23 +15,12 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
     $copying := '^(copyOf|toString|valueOf|unmodifiable\w*|join|println|print|format|info|debug|trace|warn|error|equals)$',
     $limits := ('maximumSize', 'maximumWeight', 'expireAfterWrite', 'expireAfterAccess', 'expireAfter', 'weakKeys',
                 'weakValues', 'softValues'),
-    $given := concat('(^|[a-z0-9_])(Id|Uuid|UUID|Guid|Host|HostName|Hostname|Ip|IP|Addr|Address|Url|URL|Uri|URI|Path|File|',
-                     'FileName|Filename|User|UserName|Username|Login|Email|Mail|Phone|Mobile|Token|Session|Request|',
-                     'Account|Customer|Order|Message|Msg|Text|Content|Body|Sql|SQL|Query|',
-                     'Input|Line|Source|Timestamp|Time|Principal|Sender|Recipient|Ticket|Nonce|',
-                     'Urn|Link|Domain|Owner|Remote|Client|Player)s?$'),
-    $written := concat('(^|[a-z0-9_])(Class|Clazz|Type|Kind|Bean|Config|Configuration|Property|Properties|Field|Method|',
-                       'Plugin|Module|Component|Service|Schema|Template|Catalog|Table|Column|Metric|Meter|Scope|Statement|',
-                       'Mapper|Ms|Data|Node|Operator|Datacenter|Dc|Worker|Definition|Provider|Format|Helper|Directory|Dir|',
-                       'Package|Resource|Jar|Option|Algorithm|Level|Entity|Annotation|Locale|Scheme|Currency|Language|',
-                       'Country|Region|Zone|Unit|Command|Font|Icon|Lane|Setting|Extension|Storage|Drawable|Database|Process|Cluster|Context|Servlet|Artifact|Pid|',
-                       'Charset|Encoding|Feature|Flag|Env|Environment)s?($|[A-Z0-9_])'),
     $code := concat('(Listener|Handler|Filter|Reporter|Provider|Plugin|Consumer|Aware|Interceptor|Hook|Callback|Factory|',
                     'Supplier|Function|Predicate|Runnable|Callable|Converter|Verifier|Module|Processor|Strategy|Extension|',
                     'Resolver|Adapter|Visitor|Observer|Subscriber|Customizer|Initializer|Validator|Parser|Serializer|',
                     'Binding|Definition|Descriptor|Type|Class|Method|Field|Annotation|Loader|Service|Manager|Collector|',
                     'Checker|Rule|Command|Executor|Closeable|Disposable|Metric|Gauge|Counter|Timer|Policy|Operations|Guard|',
-                    'Persistence|Extension|Bean|Activator|Wrapper|Holder|Language)$'),
+                    'Persistence|Extension|Bean|Activator|Wrapper|Holder|Language|Servlet|Producer)$'),
     $startup := '^(init|register|setup|configure|load|populate|build)',
     $bodies := ('ClassBody', 'EnumBody', 'RecordBody'),
     $members := ('MethodDeclaration', 'ConstructorDeclaration', 'CompactConstructorDeclaration', 'Initializer',
@@ -92,9 +81,12 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
                    /ArgumentList/*[1][$created(.)]))
       and empty($value//AnonymousClassDeclaration//MethodDeclaration)
     },
+    $onChain := function($start, $value) {
+      empty($start/ancestor::ArgumentList[ancestor::* intersect $value])
+    },
     $openCache := function($value) {
       exists($value/self::MethodCall[@MethodName = ('build', 'buildAsync')])
-      and exists($value//MethodCall[@MethodName = 'newBuilder']
+      and exists($value/descendant-or-self::MethodCall[@MethodName = 'newBuilder'][$onChain(., $value)]
                    [*[1][self::TypeExpression/ClassType/@SimpleName = ('Caffeine', 'CacheBuilder')]])
       and empty($value//MethodCall[@MethodName = $limits])
     },
@@ -128,7 +120,8 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
                                    or $function/self::ConstructorCall]/*[1]
     },
     $nullish := function($result) {
-      exists($result/descendant-or-self::NullLiteral[not(parent::InfixExpression or parent::ArgumentList)])
+      exists($result/descendant-or-self::NullLiteral
+               [not(parent::InfixExpression or parent::ArgumentList/parent::*[not(@MethodName = 'orElse')])])
     },
     $returnsNull := function($name, $unit) {
       exists($unit//MethodDeclaration[@Name = $name]//ReturnStatement/*[1][$nullish(.)])
@@ -144,33 +137,80 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
     },
     $within := function($node, $outer) { some $above in $node/ancestor-or-self::* satisfies $above is $outer },
     $holdsCode := function($type) {
-      exists($type/TypeArguments/ClassType[last()][matches(@SimpleName, $code)])
+      exists($type/TypeArguments/ClassType[last()]/descendant-or-self::ClassType[matches(@SimpleName, $code)])
     },
-    $named := function($name) {
-      let $bare := replace($name, '^_+', '') return concat(upper-case(substring($bare, 1, 1)), substring($bare, 2))
+    $passes := ('valueOf', 'format', 'join', 'parseLong', 'parseInt', 'fromString', 'hash', 'asList', 'of', 'concat',
+                'get', 'create', 'pair'),
+    $fixedPart := concat('^(get|is)?(\w*(Class|Type|Kind|Status|State|Mode|Level|Locale|Tenant|TenantId|Role|Method|Topic|Protocol|AppName|ServiceName))$|',
+                         '^(get|is)?(Scheme|ServerName|ServerPort|LocalPort|LocalAddr|LocalName|ContextPath|',
+                         'ServletPath|ServletContext|CharacterEncoding|partition|Partition|DayOfWeek|Hour|length|size)$'),
+    $requestTypes := ('HttpServletRequest', 'ServletRequest', 'HttpSession', 'HttpSessionEvent', 'ServerHttpRequest',
+                      'ServerWebExchange', 'ServerRequest', 'WebRequest', 'NativeWebRequest', 'ServletWebRequest',
+                      'ContainerRequestContext', 'UriInfo', 'RoutingContext', 'HttpServerRequest', 'HttpServerExchange',
+                      'FullHttpRequest', 'WebSocketSession', 'StompHeaderAccessor', 'SimpMessageHeaderAccessor',
+                      'SessionConnectEvent', 'SessionConnectedEvent', 'SessionDisconnectEvent', 'SessionSubscribeEvent',
+                      'MultipartFile', 'Principal', 'Authentication', 'UserDetails', 'OAuth2User', 'Jwt',
+                      'ConsumerRecord', 'ChannelHandlerContext', 'SocketIOClient', 'Socket', 'SocketChannel'),
+    $requestParts := ('RequestParam', 'PathVariable', 'RequestBody', 'RequestHeader', 'CookieValue', 'QueryParam',
+                      'PathParam', 'HeaderParam', 'CookieParam', 'FormParam', 'MatrixParam', 'BeanParam', 'RequestPart',
+                      'ModelAttribute', 'DestinationVariable', 'Payload', 'AuthenticationPrincipal', 'QueryValue',
+                      'SessionAttribute', 'RequestAttribute'),
+    $handles := ('RequestMapping', 'GetMapping', 'PostMapping', 'PutMapping', 'DeleteMapping', 'PatchMapping',
+                 'MessageMapping', 'SubscribeMapping', 'KafkaListener', 'RabbitListener', 'JmsListener', 'SqsListener',
+                 'PulsarListener', 'OnMessage', 'OnOpen', 'GET', 'POST', 'PUT', 'DELETE', 'PATCH'),
+    $flows := function($value) {
+      $value/descendant-or-self::*[self::VariableAccess or self::MethodCall or self::ConstructorCall or self::FieldAccess]
+        [every $above in ancestor::*[ancestor-or-self::* intersect $value] satisfies
+           ($above[self::InfixExpression][@Operator = '+']
+            or $above[self::ConstructorCall or self::CastExpression or self::ConditionalExpression]
+            or $above[self::MethodCall][not(matches(@MethodName, $fixedPart))]
+            or $above[self::ArgumentList][parent::ConstructorCall or parent::MethodCall/@MethodName = $passes])]
     },
-    $parts := function($key) {
-      ($key/descendant-or-self::VariableAccess/@Name, $key/descendant-or-self::FieldAccess/@Name,
-       $key/descendant-or-self::MethodCall/@MethodName) ! $named(string(.))
+    $declared := function($use) {
+      let $name := $use/self::VariableAccess/@Name, $home := $member($use) return
+      $home/FormalParameters/FormalParameter[VariableId/@Name = $name]
+      | $home//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
     },
-    $sources := function($key) {
-      let $home := $member($key), $held := $key/descendant-or-self::VariableAccess/@Name return
-      ($key, $home//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $held]/*[2])
+    $origins := function($uses, $local) {
+      (for $use in $uses[self::VariableAccess]
+       return let $name := $use/@Name, $home := $member($use), $params := $home/FormalParameters/FormalParameter,
+                  $at := $params[VariableId/@Name = $name]/count(preceding-sibling::FormalParameter) + 1
+              return ($home//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]/*[2],
+                      $home//ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]/*[2],
+                      $home//AssignmentExpression[*[1]/self::VariableAccess/@Name = $name]/*[2],
+                      if (exists($at))
+                      then $local[@MethodName = $home/@Name][ArgumentList/@Size = count($params)]/ArgumentList/*[$at]
+                      else ())) | ()
     },
-    $byCode := function($key) {
-      let $from := $sources($key), $home := $member($key) return
-      empty($from/descendant-or-self::VariableAccess[pmd-java:typeIs('java.time.temporal.Temporal')])
-      and (exists($home/FormalParameters/FormalParameter/ClassType[$closedKey(.)])
-           or (some $part in $parts($from) satisfies matches($part, $written) or matches($part, 'Pools?($|[A-Z])'))
-           or exists($from/descendant-or-self::*[self::VariableAccess or self::MethodCall]
-                       [$closedKey(.) or pmd-java:typeIs('java.lang.Enum')]))
+    $changes := function($part) {
+      empty($part[pmd-java:typeIs('java.lang.Enum') or pmd-java:typeIs('java.lang.Boolean') or $closedKey(.)]) and (
+      exists($part[pmd-java:typeIs('java.time.temporal.Temporal') or pmd-java:typeIs('java.util.Date')])
+      or exists($part/self::MethodCall[@MethodName = ('randomUUID', 'nanoTime', 'currentTimeMillis')])
+      or exists($part/self::MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement')][
+           *[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                or pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')]])
+      or exists($part/self::MethodCall[matches(@MethodName, '^(create|generate|issue|next|new|random)(\w*(Id|ID|Token|Uuid|UUID|Code|Ticket))?$')]
+                  [*[1][self::VariableAccess or self::FieldAccess][not(matches(@Name, 'key', 'i'))]])
+      or exists($part/self::MethodCall/*[1][self::TypeExpression]/ClassType[@SimpleName = ('SecurityContextHolder', 'RequestContextHolder')])
+      or exists($declared($part)/ClassType[matches(@SimpleName, '^(Req|Request)[A-Z]|(Request|Req|Message|Msg)$')])
+      or exists($declared($part)[ClassType/@SimpleName = $requestTypes or pmd-java:typeIs('jakarta.websocket.Session')
+           or ModifierList/Annotation/@SimpleName = $requestParts
+           or parent::*/parent::MethodDeclaration/ModifierList/Annotation/@SimpleName = $handles]))
     },
-    $byInput := function($key) {
-      not($byCode($key)) and not(matches($named(string($member($key)/@Name)), $written))
-      and (some $part in $parts($sources($key)) satisfies matches($part, $given) and not(contains($part, 'Tenant')))
+    $newId := function($part) {
+      let $from := $part/self::MethodCall[matches(@MethodName, '^(get\w*(Id|ID|Uuid|UUID|Guid|GUID|Token)|id|uuid)$')]
+                     /*[1][self::VariableAccess] return
+      exists($member($from)//VariableDeclarator[VariableId/@Name = $from/@Name]/*[2][self::ConstructorCall])
     },
-    $byName := function($key) {
-      not($byInput($key)) and (some $part in $parts($sources($key)) satisfies matches($part, '(^|[a-z0-9])Names?$'))
+    $keepsChanging := function($value, $local) {
+      let $one := $flows($value), $two := $flows($origins($one, $local)), $three := $flows($origins($two, $local)),
+          $four := $flows($origins($three, $local))
+      return some $part in ($one | $two | $three | $four) satisfies $changes($part) or $newId($part)
+    },
+    $repeats := function($node) {
+      exists($member($node)/self::MethodDeclaration
+        [ModifierList/Annotation/@SimpleName = ($handles, 'Scheduled')
+         or FormalParameters/FormalParameter/ClassType/@SimpleName = $requestTypes])
     },
     $constant := function($value) {
       exists($value[self::StringLiteral or self::NumericLiteral or self::ClassLiteral])
@@ -179,16 +219,16 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
     $filledOnce := function($add, $sizes) {
       some $size in $sizes satisfies $member($size) is $member($add)
     },
-    $ofInput := function($type) {
-      exists($type[pmd-java:typeIs('java.util.UUID') or pmd-java:typeIs('java.net.InetAddress')
-        or pmd-java:typeIs('java.net.SocketAddress') or pmd-java:typeIs('java.net.URI') or pmd-java:typeIs('java.net.URL')
-        or pmd-java:typeIs('java.nio.file.Path') or pmd-java:typeIs('java.io.File') or pmd-java:typeIs('java.lang.Thread')])
-    },
     $atStart := function($node) {
       let $home := $member($node) return
       exists($home[self::ConstructorDeclaration or self::CompactConstructorDeclaration or self::Initializer
                    or self::FieldDeclaration])
       or exists($home/self::MethodDeclaration[matches(@Name, $startup)
+           or @Name = ('configureTasks', 'setApplicationContext', 'setBeanFactory')
+           or (@Name = 'run' and FormalParameters/FormalParameter[ClassType/@SimpleName = 'ApplicationArguments'
+                                                                  or @Varargs = true()])
+           or (@Name = 'start' and @Arity = 0)
+           or ModifierList/Annotation[@SimpleName = ('Autowired', 'Inject')]
            or @Name = ('afterPropertiesSet', 'afterSingletonsInstantiated', 'postConstruct')
            or (starts-with(@Name, 'set') and $node/@MethodName = ('putAll', 'addAll'))
            or FormalParameters/FormalParameter/ClassType[matches(@SimpleName, '(Startup|Started|Ready|Refreshed)Event$')]
@@ -216,7 +256,7 @@ let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsen
     }
 return //FieldDeclaration[count(VariableDeclarator) = 1]
   [ClassType[pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Collection') or $isCache(.)]]
-  [$isCache(ClassType) or not(pmd-java:modifiers() = 'static')
+  [$isCache(ClassType) and pmd-java:modifiers() = 'static' or not(pmd-java:modifiers() = 'static')
    and ($isBean(parent::ClassBody/parent::ClassDeclaration)
         or $isSingleton(parent::ClassBody/parent::ClassDeclaration))]
   [pmd-java:modifiers() = 'static' or not($scoped(parent::*/parent::*))]
@@ -234,9 +274,7 @@ return //FieldDeclaration[count(VariableDeclarator) = 1]
        $values := (VariableDeclarator/*[2] | $assigned/*[2])[not(self::NullLiteral)],
        $listed := exists(ClassType[pmd-java:typeIs('java.util.Collection')][not(pmd-java:typeIs('java.util.Set'))])
               and empty($calls[@MethodName = ('contains', 'indexOf')]),
-       $owner := parent::*/parent::*,
-       $bean := not($static) and ($isBean($owner) or $isSingleton($owner)),
-       $item := ClassType/TypeArguments/*[1],
+       $lists := exists(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Collection')]),
        $nested := exists($calls[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
                     [some $outer in ancestor::MethodCall[@MethodName = $adding] satisfies
                        $within(., $outer/*[1])])
@@ -244,9 +282,8 @@ return //FieldDeclaration[count(VariableDeclarator) = 1]
                    [not($constant(ArgumentList/*[1])) and not($constantCalls(., $local))]
                    [not($filledOnce(., $sizes))]
                    [not($fromStart(., $local))]
-                   [if ($listed) then not(matches($member(.)/@Name, '^(add|on|when|install|subscribe|attach|set|append)([A-Z]|$)'))
-                    else if ($bean) then $nested or not($byCode(ArgumentList/*[1]) or $byName(ArgumentList/*[1]))
-                    else $byInput(ArgumentList/*[1]) or ($ofInput($item) and not($byCode(ArgumentList/*[1])))])
+                   [$keepsChanging(ArgumentList/*[1], $local) or $listed and $repeats(.)
+                    or $keepsChanging(parent::MethodCall[@MethodName = ('add', 'addLast', 'offer')]/ArgumentList/*[1][$lists], $local)])
      and not($holdsCode(ClassType))
      and not(matches($name, '(warned|logged|reported)', 'i'))
      and not($static and exists($unit//MethodDeclaration[@Name = 'main'][pmd-java:modifiers() = 'static']))

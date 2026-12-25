@@ -4,6 +4,7 @@ import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.
 const HINT_RULES: ReadonlySet<unknown> = new Set([
   'ConfiguredRegexDelimiter',
   'QueueSearchedInLoop',
+  'UnboundedCollectionField',
 ]);
 
 function withoutLevel(entry: SarifResult): SarifResult {

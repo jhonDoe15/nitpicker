@@ -1627,7 +1627,7 @@ constructor, `init*`, `register*`, literal keys) and `WeakMap` are skipped, and 
 `nitpicker/no-module-level-mutable-state` (module bindings are never checked, because a module has no close function; collections that `settle-pending-on-close` owns are skipped). The same form runs as `unbounded-collection` in the Python preset (an
 attribute `dict`, `set` or `list` of a class with a close method), `pmd/UnboundedCollectionField` in the Java preset and
 `kotlin-source/UnboundedCollectionProperty` in the Kotlin preset (both limited to a singleton bean: a Spring
-stereotype or `@Singleton`; the Java rule also reports a Caffeine or Guava cache without a limit in any class) and `go-rules/map-only-grows` in the Go preset (a map field of a struct that holds a
+stereotype or `@Singleton`; the Java rule only reports keys and elements that the code shows to keep changing, and also covers static Caffeine and Guava caches) and `go-rules/map-only-grows` in the Go preset (a map field of a struct that holds a
 mutex).
 
 HTTP deadlines: `nitpicker/require-http-timeout` (strict preset, production source) reports an outbound

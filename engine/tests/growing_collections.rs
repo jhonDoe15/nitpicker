@@ -1,4 +1,4 @@
-//! Which keys and elements `UnboundedCollectionField` takes for data that arrives at run time.
+//! Which keys and elements `UnboundedCollectionField` takes for data that keeps changing.
 mod own_java_rules;
 
 use std::fmt::Write;
@@ -10,8 +10,15 @@ const HEAD: &str = "package shop;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.web.bind.annotation.*;
 
 @jakarta.inject.Singleton
 class Case {
@@ -44,13 +51,13 @@ fn a_collection_that_code_fills_or_that_shrinks_is_not_reported() {
 fn many_fields() -> String {
     (0..150).fold(String::from("## many fields\n"), |mut text, at| {
         let _ = writeln!(text, "    private final Map<String, String> M{at} = new HashMap<>(); // reported");
-        let _ = writeln!(text, "    void put{at}(String userId, String value) {{ M{at}.put(userId, value); }}");
+        let _ = writeln!(text, "    void put{at}(@RequestParam String userId, String value) {{ M{at}.put(userId, value); }}");
         text
     })
 }
 
 fn call_chain() -> String {
-    let mut text = format!("## a chain of calls\n{FIELD}");
+    let mut text = String::from("## a chain of calls\n    private final Map<String, String> M = new HashMap<>();\n");
     for at in 0..200 {
         let next = at + 1;
         let _ = writeln!(text, "    private void f{at}(String url) {{ f{next}(url); f{next}(url); }}");
@@ -62,14 +69,14 @@ fn many_additions() -> String {
     let mut text = format!("## many additions\n{FIELD}");
     for at in 0..200 {
         let _ = writeln!(text, "    private void g{at}(String url) {{ M.put(url, url); }}");
-        let _ = writeln!(text, "    void h{at}(String url) {{ g{at}(url); }}");
+        let _ = writeln!(text, "    void h{at}(@RequestParam String url) {{ g{at}(url); }}");
     }
     text
 }
 
 fn doubled_values() -> String {
     let mut text = format!(
-        "## a value that doubles\n{FIELD}    void put(String url, boolean more) {{\n        String key = url;\n"
+        "## a value that doubles\n{FIELD}    void put(@RequestParam String url, boolean more) {{\n        String key = url;\n"
     );
     for _ in 0..40 {
         text.push_str("        if (more) { key = key + key; }\n");
