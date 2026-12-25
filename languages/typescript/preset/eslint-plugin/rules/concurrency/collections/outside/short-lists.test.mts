@@ -82,6 +82,8 @@ const REPORTED_ONCE = [
 ];
 
 const REPORTED_TWICE = [
+  collected([PUSH, 'if (done) continue;', WAIT, EMPTY]),
+  collected([PUSH_AT, `if ((i - 1) % 8 === 0) { ${FLUSH} }`], INDEXED),
   collected([PUSH, 'if (pending.length < 8) log(url);', WAIT.slice(6), EMPTY]),
   collected([PUSH, 'if (pending.length > 8) continue;', WAIT, EMPTY]),
   collected([PUSH, 'if (pending.length < 8) continue;', WAIT]),

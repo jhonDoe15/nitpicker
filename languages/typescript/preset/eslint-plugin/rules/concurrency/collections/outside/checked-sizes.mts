@@ -35,15 +35,7 @@ function exits(node: TSESTree.Statement): boolean {
   );
 }
 
-function limits(
-  context: Context,
-  test: TSESTree.Node,
-  list: string,
-): boolean {
-  if (test.type === AST_NODE_TYPES.LogicalExpression) {
-    const { left, operator, right } = test;
-    return operator === '||' && [left, right].some((side) => limits(context, side, list));
-  }
+function comparesLength(context: Context, test: TSESTree.Node, list: string): boolean {
   if (test.type !== AST_NODE_TYPES.BinaryExpression) {
     return false;
   }
@@ -57,6 +49,14 @@ function limits(
     countOf(context, most) &&
     !isSmall(most)
   );
+}
+
+function limits(context: Context, test: TSESTree.Node, list: string): boolean {
+  if (test.type === AST_NODE_TYPES.LogicalExpression) {
+    const { left, operator, right } = test;
+    return operator === '||' && [left, right].some((side) => limits(context, side, list));
+  }
+  return comparesLength(context, test, list);
 }
 
 function isSmall(most: TSESTree.Node): boolean {
