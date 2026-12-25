@@ -1,0 +1,288 @@
+=== position is a job
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { name, position, salary } = req.body;
+  if (position) item.position = position;
+  res.json(await item.save());
+};
+=== position or old is a job
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.role = req.body.role || item.role;
+  item.position = req.body.position || item.position;
+  item.department = req.body.department || item.department;
+  res.json(await item.save());
+};
+=== stock is a ticker
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ ticker: String, stock: String }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.stock) item.stock = req.body.stock;
+  res.json(await item.save());
+};
+=== last active is a time
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.lastActive) item.lastActive = req.body.lastActive;
+  res.json(await item.save());
+};
+=== date published
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.datePublished) item.datePublished = req.body.datePublished;
+  res.json(await item.save());
+};
+=== in reply to
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.inReplyTo) item.inReplyTo = req.body.inReplyTo;
+  res.json(await item.save());
+};
+=== include fields
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.includeFields) item.includeFields = req.body.includeFields;
+  res.json(await item.save());
+};
+=== comments are a list
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ comments: [{ text: String }] }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.comments) item.comments = req.body.comments;
+  res.json(await item.save());
+};
+=== notes are a list, no schema
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.notes) item.notes = req.body.notes;
+  item.count = item.notes.length;
+  item.notes.push({ text: 'x' });
+  res.json(await item.save());
+};
+=== mongoose min as a list
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ quantity: { type: Number, min: [1, 'at least one'] } }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.quantity) item.quantity = req.body.quantity;
+  res.json(await item.save());
+};
+=== mongoose required as a list
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ description: { type: String, required: [true, 'missing'] } }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.description) item.description = req.body.description;
+  res.json(await item.save());
+};
+=== mongoose minlength
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ description: { type: String, minlength: 10 } }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.description) item.description = req.body.description;
+  res.json(await item.save());
+};
+=== mongoose min of a cent
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ price: { type: Number, min: 0.01 } }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.price) item.price = req.body.price;
+  res.json(await item.save());
+};
+=== mongoose min zero
+--- src/item.model.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Item', new Schema({ price: { type: Number, min: [0, 'no'] } }));
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if («req.body.price») item.price = req.body.price;
+  res.json(await item.save());
+};
+=== must be true
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!req.body.isOver18) return res.status(400).json({ message: 'You must be an adult' });
+  res.json(await item.save());
+};
+=== must be confirmed
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!req.body.isConfirmed) return res.status(400).json({ message: 'Please confirm' });
+  res.json(await item.save());
+};
+=== human
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!req.body.isHuman) return res.status(400).json({ message: 'Robots are not allowed' });
+  res.json(await item.save());
+};
+=== two flags
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { isActive, isPublic } = req.body;
+  if («isActive») item.isActive = isActive;
+  if («isPublic») item.isPublic = isPublic;
+  res.json(await item.save());
+};
+=== given is tested first
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.isActive !== undefined) item.isActive = req.body.isActive;
+  res.json(await item.save());
+};
+=== both ways
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.isActive) item.isActive = true;
+  else item.isActive = false;
+  res.json(await item.save());
+};
+=== later handled by typeof
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.isActive) item.isActive = req.body.isActive;
+  else if (typeof req.body.isActive === 'boolean') item.isActive = false;
+  res.json(await item.save());
+};
+=== undefined tested before
+--- src/a.js
+const Item = require('./item.model');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const given = req.body.stock !== undefined;
+  if (given || req.body.stock) item.stock = req.body.stock;
+  res.json(await item.save());
+};
+=== default with a class of a chart
+--- src/card.ts
+export const card = (opts: { position?: number }) => {
+  const at = Date.now();
+  return new Card({ at, position: opts.position || 1 });
+};
+=== option of a tooltip
+--- src/tip.ts
+export function tip(opts: { position?: number }) {
+  const shown = new Tooltip();
+  shown.position = opts.position || 1;
+  Object.assign(shown, {});
+  return shown;
+}
+=== cookies
+--- src/c.ts
+export const keep = (opts: { quantity?: number }) => {
+  Cookies.set('cart', { quantity: opts.quantity || 1 });
+};
+=== front end store
+--- src/store.ts
+export function useCart(taskStore: any) {
+  const change = (changes: { completed?: boolean }) => taskStore.update({ completed: changes.completed || undefined });
+  return change;
+}
+=== window manager
+--- src/w.ts
+export const open = (windowManager: any, opts: { position?: number }) => windowManager.update({ position: opts.position || 5 });
+=== sort direction or
+--- src/s.ts
+export class S {
+  prisma: any;
+  list(input: { sort?: string }) {
+    return this.prisma.item.findMany({ orderBy: { price: input.sort || 'asc' } });
+  }
+}
+=== sort direction in variable
+--- src/s.ts
+export class S {
+  prisma: any;
+  list(sort?: string) {
+    const orderBy = { price: sort || 'asc' };
+    return this.prisma.item.findMany({ orderBy });
+  }
+}
+=== select and include
+--- src/s.ts
+export class S {
+  prisma: any;
+  list(input: { comments?: boolean }) {
+    return this.prisma.item.findMany({ include: { ...(input.comments && { comments: input.comments }) } });
+  }
+}
+=== select a published flag
+--- src/s.ts
+export class S {
+  prisma: any;
+  list(input: { isActive?: boolean }) {
+    return this.prisma.item.findMany({ select: { id: true, ...(input.isActive && { isActive: input.isActive }) } });
+  }
+}
+=== partial type keeps the limit
+--- src/create.dto.ts
+import { IsInt, Min } from 'class-validator';
+export class CreateDto {
+  @IsInt() @Min(1) quantity: number;
+}
+--- src/update.dto.ts
+import { PartialType } from '@nestjs/mapped-types';
+import { CreateDto } from './create.dto';
+export class UpdateDto extends PartialType(CreateDto) {}
+--- src/s.ts
+import { UpdateDto } from './update.dto';
+export class S {
+  repository: any;
+  async update(id: string, dto: UpdateDto) {
+    const item = await this.repository.findOneBy({ id });
+    if (dto.quantity) item.quantity = dto.quantity;
+    return this.repository.save(item);
+  }
+}
