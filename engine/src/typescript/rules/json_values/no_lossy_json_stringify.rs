@@ -143,16 +143,15 @@ pub fn check(context: &mut Context) {
         }
         let mut types = types.borrow_mut();
         let kind = types.type_at(value.start(), value.end());
-        let lossy = match kind {
-            Some(kind) => Walk {
+        let lossy = if let Some(kind) = kind {
+            Walk {
                 types: &mut types,
                 at: (value.start(), value.end()),
             }
-            .lossy(kind),
-            None => {
-                types.refuse("no type for a stringified value");
-                None
-            }
+            .lossy(kind)
+        } else {
+            types.refuse("no type for a stringified value");
+            None
         };
         if types.refused.is_some() {
             return;

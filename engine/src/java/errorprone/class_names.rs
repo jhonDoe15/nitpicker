@@ -42,8 +42,7 @@ pub fn class_name(context: &Context, root: Node) {
         }
         let simple = member
             .child_by_field_name("name")
-            .map(|simple| context.text(simple))
-            .unwrap_or_default();
+            .map_or_default(|simple| context.text(simple));
         if simple == stem || has_modifier(member, "public") {
             return;
         }
@@ -104,17 +103,12 @@ fn pretty_declared(context: &Context, class: Node, name: &str) -> String {
     } else {
         name.rsplit('.').next().unwrap_or(name)
     };
-    let variables: Vec<String> = context
-        .resolver
-        .index
-        .get(name)
-        .map(|info| {
-            info.type_parameters
-                .iter()
-                .map(|(variable, _)| variable.clone())
-                .collect()
-        })
-        .unwrap_or_default();
+    let variables: Vec<String> = context.resolver.index.get(name).map_or_default(|info| {
+        info.type_parameters
+            .iter()
+            .map(|(variable, _)| variable.clone())
+            .collect()
+    });
     if variables.is_empty() || simple.is_empty() {
         simple.to_string()
     } else {

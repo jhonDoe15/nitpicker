@@ -22,15 +22,16 @@ fn round_half_up(digits: &[u8], keep: usize) -> (Vec<u8>, bool) {
     (kept, false)
 }
 
+/// Multiplies the number whose digits are given from the last one to the first.
 fn times(digits: &mut Vec<u8>, factor: u8) {
     let mut carry = 0u16;
-    for digit in digits.iter_mut().rev() {
+    for digit in digits.iter_mut() {
         let product = u16::from(*digit) * u16::from(factor) + carry;
         *digit = (product % 10) as u8;
         carry = product / 10;
     }
     while carry > 0 {
-        digits.insert(0, (carry % 10) as u8);
+        digits.push((carry % 10) as u8);
         carry /= 10;
     }
 }
@@ -41,6 +42,7 @@ fn power_digits(power: i32) -> (Vec<u8>, i32) {
     for _ in 0..power.unsigned_abs() {
         times(&mut digits, if power < 0 { 5 } else { 2 });
     }
+    digits.reverse();
     let exponent = digits.len() as i32 - 1 + power.min(0);
     (digits, exponent)
 }

@@ -3,6 +3,7 @@
 use super::super::sources::{Place, Sources, argument, method};
 use super::header::from_header;
 use super::limits::{SHORT, value};
+use crate::typescript::server_actions::scan::called;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BinaryExpression, CallExpression, Expression};
 use oxc_semantic::NodeId;
@@ -54,7 +55,7 @@ pub fn is_relational(compare: &BinaryExpression) -> bool {
 }
 
 /// Whether the size of a place is taken anywhere in an expression.
-pub fn measures<'b>(sources: &Sources<'b>, expression: &Expression, place: &Place) -> bool {
+pub fn measures(sources: &Sources<'_>, expression: &Expression, place: &Place) -> bool {
     sources.nodes.within(expression.span()).any(|(_, kind)| match kind {
         AstKind::StaticMemberExpression(member) => {
             is_measure(&member.property.name) && sources.place(&member.object).as_ref() == Some(place)
@@ -65,15 +66,6 @@ pub fn measures<'b>(sources: &Sources<'b>, expression: &Expression, place: &Plac
         }
         _ => false,
     })
-}
-
-/// `header` of `header`, `this.header` or `frame.header`.
-pub fn last_name<'b>(object: &'b Expression) -> Option<&'b str> {
-    match object.get_inner_expression() {
-        Expression::Identifier(name) => Some(name.name.as_str()),
-        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        _ => None,
-    }
 }
 
 /// Whether what an operator leaves of a number is short, whatever the number was.
@@ -97,7 +89,7 @@ impl Lengths {
     }
 
     fn is_field(&self, object: &Expression, property: &str) -> bool {
-        last_name(object).is_some_and(|owner| self.fields.contains(&(owner.to_string(), property.to_string())))
+        called(object).is_some_and(|owner| self.fields.contains(&(owner.to_string(), property.to_string())))
     }
 
     /// Arithmetic on a length that was read from the data.
@@ -172,20 +164,17 @@ impl Lengths {
 
     /// Whether what has arrived of a place is compared with a length from the data.
     pub fn awaits<'b>(&self, sources: &Sources<'b>, place: &Place) -> bool {
-        sources
-            .index
-            .comparisons
-            .iter()
-            .any(|compare| match is_relational(compare) {
-                true => {
-                    let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
-                        measures(sources, arrived, place)
-                            && !measures(sources, needed, place)
-                            && self.is_length(sources, needed)
-                    };
-                    met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
-                }
-                _ => false,
-            })
+        sources.index.comparisons.iter().any(|compare| {
+            if is_relational(compare) {
+                let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
+                    measures(sources, arrived, place)
+                        && !measures(sources, needed, place)
+                        && self.is_length(sources, needed)
+                };
+                met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
+            } else {
+                false
+            }
+        })
     }
 }

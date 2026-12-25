@@ -191,14 +191,14 @@ pub fn thrown(context: &Context, tried: Node) -> Thrown {
             calls: false,
         },
     };
-    if tried.kind() == "try_with_resources_statement" {
-        if let Some(resources) = tried.child_by_field_name("resources") {
-            children(resources)
-                .into_iter()
-                .filter(|part| part.kind() == "resource")
-                .for_each(|resource| gather.close(resource));
-            gather.visit(resources);
-        }
+    if tried.kind() == "try_with_resources_statement"
+        && let Some(resources) = tried.child_by_field_name("resources")
+    {
+        children(resources)
+            .into_iter()
+            .filter(|part| part.kind() == "resource")
+            .for_each(|resource| gather.close(resource));
+        gather.visit(resources);
     }
     if let Some(body) = tried.child_by_field_name("body") {
         gather.visit(body);

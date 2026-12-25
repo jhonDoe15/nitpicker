@@ -5,6 +5,7 @@ use super::path::found::Found;
 use crate::java::bytecode::class::{ClassFile, Options};
 use crate::java::types::jimage;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::borrow::Cow;
 use std::hash::Hash;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -29,8 +30,7 @@ impl Jar {
             archive
                 .name_for_index(at)
                 .and_then(Result::ok)
-                .map(|name| name.into_owned())
-                .unwrap_or_default()
+                .map_or_default(Cow::into_owned)
         };
         let names: Vec<String> = (0..archive.len()).map(name).collect();
         let by_name = names.iter().enumerate().map(|(at, name)| (name.clone(), at)).collect();
@@ -110,7 +110,7 @@ pub struct Store {
     forgotten: Mutex<FxHashSet<String>>,
     decoded_again: AtomicUsize,
     reads: AtomicUsize,
-    headers: Cells<String, Option<Option<Arc<ClassFile>>>>,
+    headers: Cells<String, Option<Arc<ClassFile>>>,
     jdk: OnceLock<Jdk>,
 }
 
@@ -221,10 +221,15 @@ impl Store {
 
     /// The class of a library class file without its code, as `ClassIndex` reads headers and libraries. Its bytes
     /// are read once per origin, whatever number of modules ask for the class; the outer `None` is a class file whose
-    /// bytes cannot be read, the inner one a class ASM cannot read.
+    /// bytes cannot be read, which is tried again on the next ask, the inner one a class ASM cannot read.
     pub fn header(&self, found: &Found) -> Option<Option<Arc<ClassFile>>> {
-        let read = || Some(ClassFile::read(&found.bytes()?, HEADER).ok().map(Arc::new));
-        cell(&self.headers, found.origin()).get_or_init(read).clone()
+        let kept = cell(&self.headers, found.origin());
+        if let Some(known) = kept.get() {
+            return Some(known.clone());
+        }
+        let bytes = found.bytes()?;
+        let class = || ClassFile::read(&bytes, HEADER).ok().map(Arc::new);
+        Some(kept.get_or_init(class).clone())
     }
 
     fn jdk(&self) -> &Jdk {

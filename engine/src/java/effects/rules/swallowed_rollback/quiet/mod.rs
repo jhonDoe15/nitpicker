@@ -110,7 +110,7 @@ impl Reads<'_, '_> {
                 let node = *node as usize;
                 match made.iter().find(|one| one.index == node) {
                     Some(one) => !one.bodies.is_empty() && one.bodies.iter().all(|body| self.body(body)),
-                    None => flow.call(node).is_some_and(|source| harmless_factory(source)),
+                    None => flow.call(node).is_some_and(harmless_factory),
                 }
             })
     }

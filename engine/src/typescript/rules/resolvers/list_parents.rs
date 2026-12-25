@@ -5,6 +5,7 @@ use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -34,7 +35,7 @@ pub struct ListParents(Option<Rc<HashSet<String>>>);
 
 fn identifier(table: &NodeTable, node: u32) -> Option<String> {
     (table.kind(node) == k::IDENTIFIER)
-        .then(|| table.text(node).map(|text| text.into_owned()))
+        .then(|| table.text(node).map(Cow::into_owned))
         .flatten()
 }
 
@@ -78,7 +79,7 @@ fn decorated_list_name(table: &NodeTable, node: u32) -> Option<String> {
 
 fn literal_text(table: &NodeTable, node: u32) -> Option<String> {
     match table.kind(node) {
-        k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL => table.text(node).map(|text| text.into_owned()),
+        k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL => table.text(node).map(Cow::into_owned),
         k::TEMPLATE_EXPRESSION => {
             let head = table
                 .child(node, "head")

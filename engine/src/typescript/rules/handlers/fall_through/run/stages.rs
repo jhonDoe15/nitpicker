@@ -52,10 +52,7 @@ fn through<'s>(file: &File<'_, '_, 's>, node: Node<'s>, stages: &[Stage]) -> Vec
     }
     if node.is("LogicalExpression") {
         let left = first("left");
-        let right = node
-            .node("right")
-            .map(|right| through(file, right, &left))
-            .unwrap_or_default();
+        let right = node.node("right").map_or_default(|right| through(file, right, &left));
         return unique([left, right].concat());
     }
     if node.is("ConditionalExpression") {

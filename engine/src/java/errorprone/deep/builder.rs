@@ -63,7 +63,7 @@ struct Chain<'c, 't> {
     path: Vec<usize>,
 }
 
-impl<'c, 't> Chain<'c, 't> {
+impl<'t> Chain<'_, 't> {
     /// The type of an expression node: its value's type, or the class a type name stands for.
     fn type_of(&self, node: Node<'t>) -> Option<Type> {
         if node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body")

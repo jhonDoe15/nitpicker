@@ -119,7 +119,7 @@ fn guards_in<'s>(guards: &mut PickedOperands<'s, Node<'s>>, test: Option<Node<'s
         .collect()
 }
 
-fn statements_after(node: Node) -> Vec<Node> {
+pub fn statements_after(node: Node) -> Vec<Node> {
     let Some(holder) = node
         .parent()
         .filter(|holder| holder.is("BlockStatement") || holder.is("Program"))

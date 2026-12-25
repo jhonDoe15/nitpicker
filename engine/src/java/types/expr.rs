@@ -2,10 +2,9 @@
 use super::constant::{Constant, cast, char_value, literal, unary};
 use super::model::{ClassInfo, Field, Method, MethodParts, OBJECT, Type};
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
-use crate::engine::source::Up;
-use crate::engine::source::children;
+use crate::engine::source::{Up, children};
 use crate::java::fields::Fields;
-use crate::java::types::model::Bindings;
+use crate::java::types::model::{Bindings, mentions};
 use std::rc::Rc;
 use tree_sitter::Node;
 mod bodies;
@@ -167,7 +166,7 @@ fn fits(value: &Constant, small: &str) -> bool {
     }
 }
 
-fn widens(from: &str, to: &str) -> bool {
+pub fn widens(from: &str, to: &str) -> bool {
     const ORDER: &[&str] = &["byte", "short", "int", "long", "float", "double"];
     let place = |name: &str| ORDER.iter().position(|known| *known == name);
     match (if from == "char" { Some(1) } else { place(from) }, place(to)) {
@@ -258,7 +257,7 @@ fn lambda_results(lambda: Node) -> (bool, bool) {
     let last = crate::engine::source::named_children(body)
         .into_iter()
         .filter(|kid| !kid.kind().ends_with("comment"))
-        .last();
+        .next_back();
     let ends = last.is_some_and(|last| last.kind() == "throw_statement" || endless(last));
     (!valued, !bare && (valued || ends))
 }
@@ -297,17 +296,8 @@ fn leaves(node: Node, nested: bool, labeled: bool) -> bool {
     })
 }
 
-fn mentions(kind: &Type, variable: &str) -> bool {
-    match kind {
-        Type::Variable(name) => name == variable,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
-        _ => false,
-    }
-}
-
 /// The values a switch expression can have: what its arrow cases name and its `yield` statements give.
-pub fn switch_values<'t>(expression: Node<'t>) -> Vec<Node<'t>> {
+pub fn switch_values(expression: Node<'_>) -> Vec<Node<'_>> {
     let mut values = Vec::new();
     crate::engine::source::walk(expression, |node| {
         let owner = || {
@@ -328,7 +318,7 @@ pub fn switch_values<'t>(expression: Node<'t>) -> Vec<Node<'t>> {
     values
 }
 
-pub fn call_arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub fn call_arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(list) = call.field("arguments") else {
         return Vec::new();
     };
@@ -461,7 +451,7 @@ impl<'a> Resolver<'a> {
                     } else {
                         None
                     };
-                    let earlier = std::iter::successors(first, |group| group.prev_named_sibling())
+                    let earlier = std::iter::successors(first, Node::prev_named_sibling)
                         .take_while(|group| group.kind() == node.kind());
                     for holder in std::iter::once(node).chain(earlier) {
                         let declared = self.locals_of(holder);
@@ -583,13 +573,13 @@ impl<'a> Resolver<'a> {
                 }
                 _ => {}
             }
-            if let Some(owner) = class_at(self.scope, node, inner) {
-                if let Some((declaring, field)) = self.index.field(&owner, name) {
-                    if let Some(bound) = self.pattern_over_field(usage, name, node) {
-                        return Some((Binding::Local(bound), "pattern"));
-                    }
-                    return Some((Binding::Field(self.own_type(&owner), declaring, field), "field"));
+            if let Some(owner) = class_at(self.scope, node, inner)
+                && let Some((declaring, field)) = self.index.field(&owner, name)
+            {
+                if let Some(bound) = self.pattern_over_field(usage, name, node) {
+                    return Some((Binding::Local(bound), "pattern"));
                 }
+                return Some((Binding::Field(self.own_type(&owner), declaring, field), "field"));
             }
             inner = node;
             scope = crate::engine::source::parent(node);
@@ -701,7 +691,7 @@ impl<'a> Resolver<'a> {
                     return false;
                 };
                 match self.receiver(object) {
-                    Some(Receiver::Static(owner)) | Some(Receiver::Value(Type::Class(owner, _))) => self
+                    Some(Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) => self
                         .index
                         .constant_field(&owner, self.file.text_of(field), &near, strict, 0),
                     _ => false,
@@ -943,10 +933,10 @@ impl<'a> Resolver<'a> {
                         pending.extend(node.field("left"));
                         pending.extend(node.field("right"));
                     }
-                    "instanceof_expression" => {
-                        if node.field("name").is_some_and(|named| self.file.text_of(named) == name) {
-                            return true;
-                        }
+                    "instanceof_expression"
+                        if node.field("name").is_some_and(|named| self.file.text_of(named) == name) =>
+                    {
+                        return true;
                     }
                     _ => {}
                 }
@@ -963,12 +953,12 @@ impl<'a> Resolver<'a> {
                         return true;
                     }
                 }
-                "binary_expression" if node.field("right").is_some_and(|right| right.id() == inner.id()) => {
-                    if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&")
-                        && node.field("left").is_some_and(declares)
-                    {
-                        return true;
-                    }
+                "binary_expression"
+                    if node.field("right").is_some_and(|right| right.id() == inner.id())
+                        && node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&")
+                        && node.field("left").is_some_and(declares) =>
+                {
+                    return true;
                 }
                 _ => {}
             }
@@ -1329,7 +1319,7 @@ impl<'a> Resolver<'a> {
                     "ternary_expression"
                         if ["consequence", "alternative"].iter().any(|branch| {
                             argument
-                                .field(*branch)
+                                .field(branch)
                                 .is_some_and(|part| FUNCTIONS.contains(&unwrap(part).kind()))
                         }) =>
                     {
@@ -1508,8 +1498,8 @@ impl<'a> Resolver<'a> {
         let shapes = self.shapes(call);
         let mut raw = false;
         let qualified_super = children(call).iter().any(|part| part.kind() == "super");
-        let owners: Vec<Type> = match call.field("object") {
-            Some(object) => match self.receiver(object)? {
+        let owners: Vec<Type> = if let Some(object) = call.field("object") {
+            match self.receiver(object)? {
                 Receiver::Static(owner) if qualified_super => match self.index.get(&owner) {
                     Some(info) if info.is_interface => vec![Type::class(&owner)],
                     _ => vec![self.type_of_super(&owner)?],
@@ -1522,18 +1512,17 @@ impl<'a> Resolver<'a> {
                 Receiver::Static(owner) => vec![Type::class(&owner)],
                 Receiver::Value(Type::Array(_)) => vec![Type::class(OBJECT)],
                 Receiver::Value(_) => return None,
-            },
-            None => {
-                let mut owners: Vec<Type> = enclosing_types(self.scope, call)
-                    .iter()
-                    .map(|owner| self.own_type(owner))
-                    .collect();
-                for owner in self.scope.static_single.get(name).into_iter().flatten() {
-                    owners.push(Type::class(&self.class_name(call, owner).unwrap_or(owner.clone())));
-                }
-                owners.extend(self.scope.static_on_demand.iter().map(|owner| Type::class(owner)));
-                owners
             }
+        } else {
+            let mut owners: Vec<Type> = enclosing_types(self.scope, call)
+                .iter()
+                .map(|owner| self.own_type(owner))
+                .collect();
+            for owner in self.scope.static_single.get(name).into_iter().flatten() {
+                owners.push(Type::class(&self.class_name(call, owner).unwrap_or(owner.clone())));
+            }
+            owners.extend(self.scope.static_on_demand.iter().map(|owner| Type::class(owner)));
+            owners
         };
         // Several static imports can bring the same name from different classes: the first that fits wins.
         let imported =
@@ -1606,28 +1595,27 @@ impl<'a> Resolver<'a> {
         if call.kind() == "method_invocation"
             && !method.type_parameters.is_empty()
             && call.field("type_arguments").is_none()
+            && let Some(wanted) = self.target(call, true).filter(|wanted| !wanted.open())
         {
-            if let Some(wanted) = self.target(call, true).filter(|wanted| !wanted.open()) {
-                let mut wider = Bindings::default();
-                let mut own = self.member_map(&resolved.receiver, &resolved.declaring);
-                own.retain(|name, _| !method.type_parameters.contains(name));
-                let made = method.generic_returns.substitute(&own);
-                self.unify(&made, &wanted, &method.type_parameters, &mut wider);
-                // A returned bare type variable (or an array of one) only gets an upper bound from the context: javac
-                // keeps the type the arguments give it, as in `Object o = into(builder)`.
-                let mut element = &method.generic_returns;
-                while let Type::Array(inner) = element {
-                    element = inner;
+            let mut wider = Bindings::default();
+            let mut own = self.member_map(&resolved.receiver, &resolved.declaring);
+            own.retain(|name, _| !method.type_parameters.contains(name));
+            let made = method.generic_returns.substitute(&own);
+            self.unify(&made, &wanted, &method.type_parameters, &mut wider);
+            // A returned bare type variable (or an array of one) only gets an upper bound from the context: javac
+            // keeps the type the arguments give it, as in `Object o = into(builder)`.
+            let mut element = &method.generic_returns;
+            while let Type::Array(inner) = element {
+                element = inner;
+            }
+            let upper_only = matches!(element, Type::Variable(_));
+            for (name, kind) in wider {
+                if upper_only && map.contains_key(&name) {
+                    continue;
                 }
-                let upper_only = matches!(element, Type::Variable(_));
-                for (name, kind) in wider {
-                    if upper_only && map.contains_key(&name) {
-                        continue;
-                    }
-                    let narrower = map.get(&name).is_none_or(|known| self.assignable(known, &kind, true));
-                    if narrower && !kind.mentions_variable() && !matches!(kind, Type::Wildcard) {
-                        map.insert(name, kind);
-                    }
+                let narrower = map.get(&name).is_none_or(|known| self.assignable(known, &kind, true));
+                if narrower && !kind.mentions_variable() && !matches!(kind, Type::Wildcard) {
+                    map.insert(name, kind);
                 }
             }
         }
@@ -1889,7 +1877,7 @@ impl<'a> Resolver<'a> {
                                 && !self.more_specific(second, first, shapes, phase)
                         };
                         let mut kept: Vec<&&(&ClassInfo, &Method)> = Vec::new();
-                        for candidate in several.iter() {
+                        for candidate in several {
                             if kept.iter().any(|existing| beats(existing.1, candidate.1)) {
                                 continue;
                             }
@@ -2552,7 +2540,7 @@ impl<'a> Resolver<'a> {
                 continue;
             };
             if argument.kind() == "lambda_expression" {
-                let written = argument.field("parameters").map(children).unwrap_or_default();
+                let written = argument.field("parameters").map_or_default(children);
                 let written = written.into_iter().filter(|part| part.kind() == "formal_parameter");
                 for (wanted, parameter) in taken.iter().zip(written) {
                     let declared = parameter.field("type").filter(|kind| self.file.text_of(*kind) != "var");
@@ -2644,13 +2632,12 @@ impl<'a> Resolver<'a> {
                         .iter()
                         .position(|known| *known == name)
                         .and_then(|at| method.type_bounds.get(at));
-                    if bound.is_none_or(|bound| self.assignable(&kind, bound, true)) {
-                        if inferred
+                    if bound.is_none_or(|bound| self.assignable(&kind, bound, true))
+                        && inferred
                             .get(&name)
                             .is_none_or(|known| loose(known) && matches!(kind, Type::Class(..)))
-                        {
-                            inferred.insert(name, kind);
-                        }
+                    {
+                        inferred.insert(name, kind);
                     }
                 }
             }
@@ -2707,12 +2694,12 @@ impl<'a> Resolver<'a> {
     }
 
     fn call_type(&self, call: Node) -> Option<Type> {
-        if self.file.text_of(call.field("name")?) == "clone" && call_arguments(call).is_empty() {
-            if let Some(Receiver::Value(array @ Type::Array(_))) =
+        if self.file.text_of(call.field("name")?) == "clone"
+            && call_arguments(call).is_empty()
+            && let Some(Receiver::Value(array @ Type::Array(_))) =
                 call.field("object").and_then(|object| self.receiver(object))
-            {
-                return Some(array);
-            }
+        {
+            return Some(array);
         }
         let resolved = self.resolve_call(call)?;
         if resolved.method.returns == Type::class("?") {
@@ -2721,7 +2708,7 @@ impl<'a> Resolver<'a> {
         if self.as_declared {
             return self.result_as_declared(call, &resolved);
         }
-        if resolved.method.name == "getClass" && resolved.method.parameters.is_empty() {
+        if resolved.method.is_get_class() {
             return Some(Type::Class(
                 "java.lang.Class".to_string(),
                 vec![resolved.receiver.erased()],
@@ -2987,7 +2974,7 @@ impl<'a> Resolver<'a> {
             });
             return Type::class(&lowest.join("&"));
         }
-        let found = lowest.first().map(|only| only.to_string());
+        let found = lowest.first().map(ToString::to_string);
         // What two types with type arguments share has type arguments too: it is not a raw type.
         let written = |kind: &Type| matches!(kind, Type::Class(_, given) if !given.is_empty());
         match found.as_deref() {

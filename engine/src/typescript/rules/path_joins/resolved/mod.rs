@@ -3,24 +3,18 @@
 //! place that uses it once it is known to be inside.
 mod bindings;
 
-use super::Scope;
 use super::containment::{Check, Containment, EXITS};
 use super::guard_calls::calls_throwing_guard;
 use super::references::references_of;
-use super::text_of;
+use super::{Scope, text_of};
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::is_argument;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
 use oxc_semantic::SymbolId;
 
 fn within(node: Node, outer: Node) -> bool {
     node.start() >= outer.start() && node.end() <= outer.end()
-}
-
-fn is_handed_on(identifier: Node) -> bool {
-    identifier
-        .parent()
-        .is_some_and(|parent| parent.is("CallExpression") && parent.nodes("arguments").contains(&identifier))
 }
 
 fn branch_of(guard: Node) -> Option<(Node, Node)> {
@@ -92,7 +86,7 @@ impl<'s> Scope<'_, '_, 's> {
         self.uses_early(check, test, Containment::Outside)
             || references_of(self.scopes, check.variable)
                 .into_iter()
-                .any(|(reference, _)| within(reference.identifier, consequent) && is_handed_on(reference.identifier))
+                .any(|(reference, _)| within(reference.identifier, consequent) && is_argument(reference.identifier))
     }
 
     /// The variable and the constants between it and its check that are built from it.

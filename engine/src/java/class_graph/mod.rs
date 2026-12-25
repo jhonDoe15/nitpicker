@@ -30,7 +30,7 @@ fn class_files(folder: &Path) -> Vec<PathBuf> {
                 .to_str()
                 .is_some_and(|name| name.ends_with(".class") && !SKIPPED.contains(&name))
         })
-        .map(|entry| entry.into_path())
+        .map(walkdir::DirEntry::into_path)
         .collect()
 }
 

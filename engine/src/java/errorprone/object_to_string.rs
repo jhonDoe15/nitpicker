@@ -21,21 +21,21 @@ pub(super) fn qualify_type(context: &Context, at: Node, qualified: &str) -> Stri
         .iter()
         .position(|part| part.starts_with(char::is_uppercase))
         .unwrap_or(parts.len() - 1);
-    let mut names: Vec<&str> = Vec::new();
+    let mut start = first;
     for position in (first..parts.len()).rev() {
-        names.insert(0, parts[position]);
+        start = position;
         let found = context.resolver.class_name(at, parts[position]);
         if found.as_deref() == Some(&parts[..=position].join(".")) {
             break;
         }
         if position == first {
             if found.is_some() || context.resolver.is_variable(at, parts[position]) {
-                names.splice(0..0, parts[..first].iter().copied());
+                start = 0;
             }
             break;
         }
     }
-    names.join(".")
+    parts[start..].join(".")
 }
 
 /// The type the way `SuggestedFixes.prettyType` prints it.
@@ -267,10 +267,12 @@ fn call(context: &Context, node: Node, mode: Mode) {
     {
         args.iter().for_each(|arg| handle(context, node, *arg, mode));
     }
-    if !method.is_static && method.parameters.is_empty() && name == "toString" {
-        if let Some(object) = object {
-            handle_kind(context, node, object, mode, true);
-        }
+    if !method.is_static
+        && method.parameters.is_empty()
+        && name == "toString"
+        && let Some(object) = object
+    {
+        handle_kind(context, node, object, mode, true);
     }
     if formatted {
         implicit = true;
@@ -302,7 +304,7 @@ fn joined(context: &Context, node: Node, args: &[Node], method: &crate::java::ty
             let kind = context.resolver.type_of(*arg);
             match kind {
                 Some(Type::Array(element)) if args.len() == count && at + 1 == count => {
-                    handle_typed(context, node, *arg, &element, mode)
+                    handle_typed(context, node, *arg, &element, mode);
                 }
                 Some(kind) => handle_typed(context, node, *arg, &kind, mode),
                 None => {}

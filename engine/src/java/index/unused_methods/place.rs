@@ -52,7 +52,7 @@ impl Places {
                 looks_up |= name.is_some_and(|name| LOOKUPS.contains(&name));
             }
             "method_reference" => {
-                looks_up |= last_name(&file, node).is_some_and(|name| LOOKUPS.contains(&name.as_str()))
+                looks_up |= last_name(&file, node).is_some_and(|name| LOOKUPS.contains(&name.as_str()));
             }
             _ => {}
         });
@@ -208,7 +208,7 @@ fn annotation_name(file: &SourceFile, annotation: Node) -> String {
 }
 
 fn is_suppressed(file: &SourceFile, method: Node) -> bool {
-    std::iter::successors(Some(method), |node| node.parent()).any(|declaration| {
+    std::iter::successors(Some(method), Node::parent).any(|declaration| {
         annotations(declaration).any(|found| {
             annotation_name(file, found) == "SuppressWarnings" && file.text_of(found).contains("\"unused\"")
         })
@@ -218,7 +218,7 @@ fn is_suppressed(file: &SourceFile, method: Node) -> bool {
 fn erased(file: &SourceFile, method: Node, kind: Node) -> String {
     let written = simple(file, kind);
     let (name, dimensions) = written.split_at(written.find('[').unwrap_or(written.len()));
-    let bound = std::iter::successors(Some(method), |node| node.parent())
+    let bound = std::iter::successors(Some(method), Node::parent)
         .filter_map(|declaration| declaration.child_by_field_name("type_parameters"))
         .find_map(|parameters| bound_of(file, parameters, name));
     bound.map_or(written.clone(), |bound| format!("{bound}{dimensions}"))

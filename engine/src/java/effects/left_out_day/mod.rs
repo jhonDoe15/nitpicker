@@ -17,13 +17,15 @@ pub const RULE: &str = "LastDayLeftOut";
 const DAY: &str = "java/time/LocalDate";
 const CONVERSIONS: &[&str] = &["atStartOfDay", "atTime"];
 const JOINS: &str = "of";
+/// The names of the calls below: a class that calls none of them is not looked into.
+const CALLED: &[&str] = &["atStartOfDay", "atTime", JOINS];
 
 fn converts_a_day(program: &Program) -> bool {
     program
         .index
         .project_classes()
         .iter()
-        .filter(|class| class.named().calls_any(CONVERSIONS) || class.named().calls_any(&[JOINS]))
+        .filter(|class| class.named().calls_any(CALLED))
         .flat_map(|class| &class.class.methods)
         .any(|method| {
             let nodes = method.code.as_ref().map_or(&[][..], |code| &code.nodes);

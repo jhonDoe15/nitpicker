@@ -29,13 +29,13 @@ pub struct Catch<'t> {
     pub types: Vec<Node<'t>>,
 }
 
-fn caught<'t>(clause: Node<'t>) -> Vec<Node<'t>> {
+fn caught(clause: Node<'_>) -> Vec<Node<'_>> {
     let parameter = children(clause)
         .into_iter()
         .find(|part| part.kind() == "catch_formal_parameter");
     let listed =
         parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
-    listed.map(named_children).unwrap_or_default()
+    listed.map_or_default(named_children)
 }
 
 pub struct Block<'t> {
@@ -232,7 +232,7 @@ impl<'t> Builder<'t, '_> {
                 self.test(node.child_by_field_name("right").expect("right"), holds, fails);
             }
             ("unary_expression", Some("!")) => {
-                self.test(node.child_by_field_name("operand").expect("operand"), fails, holds)
+                self.test(node.child_by_field_name("operand").expect("operand"), fails, holds);
             }
             _ => {
                 self.expression(node);
@@ -323,8 +323,7 @@ impl<'t> Builder<'t, '_> {
                 }
                 self.step(node);
                 let written: Vec<Node> = arguments
-                    .map(named_children)
-                    .unwrap_or_default()
+                    .map_or_default(named_children)
                     .into_iter()
                     .filter(|part| !part.kind().ends_with("comment"))
                     .collect();
@@ -341,9 +340,9 @@ impl<'t> Builder<'t, '_> {
                     let Some(tested) = tested else { continue };
                     let (after, throws) = (self.block(), self.block());
                     if throws_when {
-                        self.test(*tested, throws, after)
+                        self.test(*tested, throws, after);
                     } else {
-                        self.test(*tested, after, throws)
+                        self.test(*tested, after, throws);
                     }
                     self.current = after;
                 }
@@ -522,9 +521,9 @@ impl<'t> Builder<'t, '_> {
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for start in starts {
                     if start.kind() == "local_variable_declaration" {
-                        self.statement(start)
+                        self.statement(start);
                     } else {
-                        self.expression(start)
+                        self.expression(start);
                     }
                 }
                 let (head, body, update, after) = (self.block(), self.block(), self.block(), self.block());
@@ -632,9 +631,9 @@ impl<'t> Builder<'t, '_> {
             "synchronized_statement" => {
                 for part in named_children(node) {
                     if part.kind() == "block" {
-                        self.statement(part)
+                        self.statement(part);
                     } else {
-                        self.expression(part)
+                        self.expression(part);
                     }
                 }
             }
@@ -781,7 +780,7 @@ impl<'t> Builder<'t, '_> {
         }
         let head = self.current;
         let after = self.block();
-        let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+        let cases: Vec<Node> = node.child_by_field_name("body").map_or_default(named_children);
         let cases: Vec<Node> = cases
             .into_iter()
             .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))
@@ -863,7 +862,7 @@ impl<'t> Builder<'t, '_> {
             self.expression(condition);
         }
         let after = self.block();
-        let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+        let cases: Vec<Node> = node.child_by_field_name("body").map_or_default(named_children);
         let cases: Vec<Node> = cases
             .into_iter()
             .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))
@@ -878,9 +877,9 @@ impl<'t> Builder<'t, '_> {
         for (position, case) in cases.iter().enumerate() {
             for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
                 if defaulted(label) {
-                    defaults.push((label, position))
+                    defaults.push((label, position));
                 } else {
-                    labels.push((label, position))
+                    labels.push((label, position));
                 }
             }
         }

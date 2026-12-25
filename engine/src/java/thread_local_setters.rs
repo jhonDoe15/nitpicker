@@ -48,12 +48,11 @@ pub(super) fn names_of(project: &JavaProject) -> Names {
 /// The arguments of a call, comments left out.
 pub(super) fn arguments_of(call: Node) -> Vec<Node> {
     let list = call.child_by_field_name("arguments");
-    list.map(|list| {
+    list.map_or_default(|list| {
         list.named_children(&mut list.walk())
             .filter(|part| !part.kind().ends_with("comment"))
             .collect()
     })
-    .unwrap_or_default()
 }
 
 /// The method a call runs when its one argument is `null`, for the names of the setters' candidates only. A call in a lambda or an anonymous or local class is left out: it may run
@@ -129,8 +128,7 @@ fn keeps_null(file: &SourceFile, value: Node, parameter: &str) -> bool {
     };
     let operator = test
         .child_by_field_name("operator")
-        .map(|op| file.text_of(op))
-        .unwrap_or_default();
+        .map_or_default(|op| file.text_of(op));
     let operands = [test.child_by_field_name("left"), test.child_by_field_name("right")];
     let null_check = operands.iter().flatten().any(|part| is_parameter(*part))
         && operands.iter().flatten().any(|part| part.kind() == "null_literal");

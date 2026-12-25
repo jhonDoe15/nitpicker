@@ -171,7 +171,7 @@ impl InMemory<'_> {
                 };
                 let targets =
                     |relation: &&Relation| relation.collection && relation.target.as_deref() == Some(entity.as_str());
-                if relation.filter(targets).is_some() {
+                if relation.as_ref().is_some_and(targets) {
                     if self.restricted(call) || includes_deleted(call) {
                         skipped = true;
                     } else {

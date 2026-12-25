@@ -21,7 +21,7 @@ fn created_local<'t>(resolver: &Resolver, names: &Names<'t>, node: Node<'t>) -> 
         "object_creation_expression" => node.child_by_field_name("type")?,
         "method_reference"
             if node
-                .child(node.child_count().checked_sub(1)? as u32)
+                .child(node.child_count().checked_sub(1)?)
                 .is_some_and(|last| last.kind() == "new") =>
         {
             node.child(0)?
@@ -87,12 +87,11 @@ impl<'t> Collector<'_, '_, 't> {
             return;
         }
         if let Some(local) = created_local(self.resolver, self.names, node).filter(|local| !holds(self.region, *local))
+            && !self.seen.contains(&local.id())
         {
-            if !self.seen.contains(&local.id()) {
-                self.seen.push(local.id());
-                for captured in of_class(self.resolver, self.names, local, &mut self.seen) {
-                    self.add(captured);
-                }
+            self.seen.push(local.id());
+            for captured in of_class(self.resolver, self.names, local, &mut self.seen) {
+                self.add(captured);
             }
         }
         for child in children(node) {

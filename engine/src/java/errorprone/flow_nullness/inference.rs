@@ -5,6 +5,7 @@ use super::calls::{declared, declared_names, from_names};
 use crate::engine::source::{named_children, parent};
 use crate::java::types::expr::{Binding, Call};
 use crate::java::types::model::Type;
+use std::sync::PoisonError;
 use tree_sitter::Node;
 
 /// Where a type variable's bound can carry an annotation the engine sees: the JDK has none, a source class shows them,
@@ -43,7 +44,7 @@ fn annotated_bounds(context: &Context, class: &str) -> bool {
     let Some(path) = context.project.sources.get(class) else {
         return true;
     };
-    let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
     let known = seen.get_or_insert_with(Default::default);
     if let Some(found) = known.get(path) {
         return *found;
@@ -243,7 +244,7 @@ fn call_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[Stri
 
 /// The declared type of a call's parameter at a position, as Error Prone lines arguments up (`expandVarargsToArity`):
 /// every argument from the last parameter of a variable arity method on takes its element type.
-fn formal<'c>(call: &'c Call, at: usize) -> Option<&'c Type> {
+fn formal(call: &Call, at: usize) -> Option<&Type> {
     let formals = &call.method.generic_parameters;
     let last = formals.len().checked_sub(1)?;
     match formals.get(at.min(last))? {
@@ -346,8 +347,7 @@ fn context_quiet(context: &Context, call: Node, depth: usize) -> bool {
             let Some(declaration) = parent(above) else { return false };
             let written = declaration
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             !written.contains('@')
                 && from_names(declared_names(context.file, declaration)).is_none()
                 && !type_variable(context, declaration, above)
@@ -408,8 +408,7 @@ fn returned_quiet(context: &Context, statement: Node) -> bool {
         "method_declaration" => {
             let written = owner
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             let variable = owner
                 .child_by_field_name("type")
                 .and_then(|kind| context.resolver.generic_type_node(kind))

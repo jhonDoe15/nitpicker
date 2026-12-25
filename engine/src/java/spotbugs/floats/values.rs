@@ -201,11 +201,7 @@ pub fn same(context: &Context, left: Node, right: Node) -> bool {
 }
 
 fn public(context: &Context, key: &Key) -> bool {
-    context
-        .resolver
-        .index
-        .field(&key.0, &key.1)
-        .is_some_and(|(_, field)| field.flags & flag::PUBLIC != 0)
+    context.resolver.index.field_has(&key.0, &key.1, flag::PUBLIC)
 }
 
 /// Whether a side is the result of floating point arithmetic: `+ - * / %` typed `double` or `float`, kept through

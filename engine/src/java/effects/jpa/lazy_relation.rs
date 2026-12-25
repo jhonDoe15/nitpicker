@@ -13,6 +13,7 @@ use crate::java::effects::flow::walk::Walker;
 use crate::java::effects::jdk;
 use crate::java::effects::kinds::summaries;
 use crate::java::effects::report::Report;
+use crate::java::effects::scopes::simple;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -114,25 +115,22 @@ fn parameter(flow: &MethodFlow, origins: &Origins, value: Option<Sources<'_>>) -
     (0..count).find(|position| slots.contains(flow.parameter_slot(*position)))
 }
 
-fn simple(kind: &str) -> String {
-    kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
-}
-
 impl LazyRelation<'_> {
     fn summarize(&mut self, flow: &MethodFlow) {
         let key = program::key(flow.owner_name(), &flow.def().name, &flow.def().desc);
         let origins = Origins::new(flow);
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
-            let relation = match flow.is(index, INVOKESTATIC) {
-                true => None,
-                false => self.entities.relation(&call.owner, &call.name, &call.desc),
+            let relation = if flow.is(index, INVOKESTATIC) {
+                None
+            } else {
+                self.entities.relation(&call.owner, &call.name, &call.desc)
             };
-            if let Some(relation) = relation.filter(|relation| !relation.batched) {
-                if self.initialized(flow, &origins, index, relation) {
-                    let parameter = parameter(flow, &origins, flow.receiver(index));
-                    self.touch(&key, parameter, relation.clone());
-                }
+            if let Some(relation) = relation.filter(|relation| !relation.batched)
+                && self.initialized(flow, &origins, index, relation)
+            {
+                let parameter = parameter(flow, &origins, flow.receiver(index));
+                self.touch(&key, parameter, relation.clone());
             }
             for (position, relations) in self.touched(&call.owner, &call.name, &call.desc) {
                 let parameter = parameter(flow, &origins, flow.argument(index, position));
@@ -146,12 +144,11 @@ impl LazyRelation<'_> {
     fn touch(&mut self, key: &str, parameter: Option<usize>, relation: Relation) {
         let Some(parameter) = parameter else { return };
         let touches = self.touches.entry(key.to_string()).or_default();
-        let at = match touches.iter().position(|(known, _)| *known == parameter) {
-            Some(at) => at,
-            None => {
-                touches.push((parameter, Vec::new()));
-                touches.len() - 1
-            }
+        let at = if let Some(at) = touches.iter().position(|(known, _)| *known == parameter) {
+            at
+        } else {
+            touches.push((parameter, Vec::new()));
+            touches.len() - 1
         };
         if !touches[at].1.contains(&relation) {
             touches[at].1.push(relation);
@@ -168,7 +165,7 @@ impl LazyRelation<'_> {
         };
         let def = declaring.method(method);
         let key = program::key(&declaring.class.name, &def.name, &def.desc);
-        self.touches.get(&key).cloned().map(jdk::by_number).unwrap_or_default()
+        self.touches.get(&key).cloned().map_or_default(jdk::by_number)
     }
 
     fn helpers(&mut self, flow: &MethodFlow) {
@@ -338,10 +335,10 @@ impl LazyRelation<'_> {
             if let Some(origin) = self.queries.origin(flow, terminal) {
                 return Some(origin);
             }
-            if flow.call(terminal).is_some_and(|call| KEEPING.contains(&&*call.name)) {
-                if let Some(origin) = self.source(flow, origins, receiver_of(flow, terminal), depth + 1) {
-                    return Some(origin);
-                }
+            if flow.call(terminal).is_some_and(|call| KEEPING.contains(&&*call.name))
+                && let Some(origin) = self.source(flow, origins, receiver_of(flow, terminal), depth + 1)
+            {
+                return Some(origin);
             }
         }
         None

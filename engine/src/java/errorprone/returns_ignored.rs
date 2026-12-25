@@ -180,8 +180,7 @@ fn lazy_load(context: &Context, node: Node, name: &str) -> bool {
     let getter = |call: Node| {
         let named = call
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let empty = call
             .child_by_field_name("arguments")
             .is_some_and(|list| list.named_child_count() == 0);
@@ -298,7 +297,7 @@ fn new_class(context: &Context, node: Node) {
     );
 }
 
-fn owner(context: &Context, qualifier: Node) -> Option<String> {
+pub fn qualifier_owner(context: &Context, qualifier: Node) -> Option<String> {
     match context.resolver.receiver(qualifier) {
         Some(Receiver::Value(kind)) => Some(kind.name()),
         Some(Receiver::Static(name)) => Some(name),
@@ -327,7 +326,7 @@ fn reference(context: &Context, node: Node) {
         return;
     }
     let name = if constructor { "<init>" } else { context.text(last) };
-    let Some(receiver) = owner(context, qualifier) else {
+    let Some(receiver) = qualifier_owner(context, qualifier) else {
         return;
     };
     let candidates = referenced(context, qualifier, name, function.parameters.len());

@@ -210,14 +210,11 @@ fn call(context: &Context, node: Node) {
     };
     let matched = wanted(index, declaring, &resolved.receiver, method);
     let allowed = || mocking(context, node) || exception_testing(context, node);
-    if matched {
-        if let Some(place) = dropped(node) {
-            let unseen = !handles_own_outcome(context, node);
-            if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() && unseen
-            {
-                report_dropped(context, NAME, node, at, SUMMARY, Vec::new());
-                return;
-            }
+    if matched && let Some(place) = dropped(node) {
+        let unseen = !handles_own_outcome(context, node);
+        if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() && unseen {
+            report_dropped(context, NAME, node, at, SUMMARY, Vec::new());
+            return;
         }
     }
     if nested(context, node, at, &resolved) {

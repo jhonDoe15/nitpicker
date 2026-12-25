@@ -252,7 +252,7 @@ fn folder_classes(path: &Path) -> Vec<(Arc<str>, Arc<Stored>)> {
     walkdir::WalkDir::new(path)
         .into_iter()
         .filter_map(Result::ok)
-        .map(|entry| entry.into_path())
+        .map(walkdir::DirEntry::into_path)
         .filter(|file| file.extension().is_some_and(|e| e == "class"))
         .filter_map(|file| {
             let inner = file.strip_prefix(path).ok()?.with_extension("");
@@ -374,7 +374,7 @@ fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
         _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
             entries::listed(entry, Kind::Image, jdk, || image_classes(entry))
         }
-        _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
+        () => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
     };
     let named = |entry: &PathBuf| {
         let listed = listed(entry);
@@ -466,7 +466,8 @@ impl TypeIndex {
         let class = self.classes.own.remove(name).expect("a class put before");
         let stored = Stored::new(Origin::File(PathBuf::new()));
         stored.parsed.set(Some(class)).ok().expect("not parsed yet");
-        self.classes.entries().hidden = vec![Arc::new(Archived::of(vec![(name.into(), stored)]))];
+        let entry = Archived::of(vec![(name.into(), stored)]);
+        self.classes.entries().hidden.push(Arc::new(entry));
     }
 
     /// Whether SpotBugs cannot see some ancestor of the class, or the class itself: it then skips checks that need
@@ -570,7 +571,7 @@ impl TypeIndex {
 
     /// The member classes, at any depth, of the listed classes.
     pub fn nested_in(&self, outers: &HashSet<String>) -> Vec<String> {
-        let found = self.classes.nested_in(outers.iter().map(String::as_str));
+        let found = self.classes.nested_in(outers);
         found.into_iter().map(String::from).collect()
     }
 
@@ -816,7 +817,7 @@ impl TypeIndex {
                 .find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
-        let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
+        let map = info.map_or_default(|info| self.bindings(info, arguments));
         if name == target {
             return Some(match info {
                 Some(info) => info
@@ -836,6 +837,21 @@ impl TypeIndex {
                 Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
                 _ => None,
             })
+    }
+
+    /// The access flags of a field the class itself declares.
+    pub fn declared_flags(&self, class: &str, field: &str) -> Option<u32> {
+        let info = self.get(class)?;
+        info.fields
+            .iter()
+            .find(|declared| declared.name == field)
+            .map(|declared| declared.flags)
+    }
+
+    /// Whether the field the name stands for in the class carries one of the access flags.
+    pub fn field_has(&self, class: &str, field: &str, wanted: u32) -> bool {
+        self.field(class, field)
+            .is_some_and(|(_, field)| field.flags & wanted != 0)
     }
 
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
@@ -1134,8 +1150,8 @@ impl TypeIndex {
     }
 
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
-    /// class path's, and the versioned entries of multi-release jars. The tests' read
-    /// of the wildcard names on its own, which the class scan must match.
+    /// class path's, and the versioned entries of multi-release jars. The tests read
+    /// the wildcard names on their own with it, which the class scan must match.
     #[cfg(test)]
     pub(super) fn scan_class_files<T>(&self, scan: impl Fn(&[u8]) -> Vec<T>) -> Vec<T> {
         let later = self.classes.iter().filter_map(|(_, known)| match known {

@@ -17,7 +17,7 @@ pub fn is_default(part: Node, text: &str) -> bool {
     part.kind() == "default" || (part.kind() == "identifier" && &text[part.byte_range()] == "default")
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn optional(&mut self, node: Option<Node<'t>>, level: usize) {
         match node {
             Some(found) => self.statement(found, level),
@@ -151,11 +151,7 @@ impl<'c, 't> Build<'c, 't> {
 
     pub fn try_statement(&mut self, node: Node<'t>, level: usize) {
         self.push(level, "TRY", Some(node.start_byte()), Some(node));
-        for resource in node
-            .child_by_field_name("resources")
-            .map(code_children)
-            .unwrap_or_default()
-        {
+        for resource in node.child_by_field_name("resources").map_or_default(code_children) {
             match resource.child_by_field_name("type") {
                 Some(written) => {
                     let name = resource.child_by_field_name("name").map(|name| name.start_byte());
@@ -210,7 +206,7 @@ impl<'c, 't> Build<'c, 't> {
         if caught.is_some_and(|caught| self.masked(caught, caught.start_byte(), caught.end_byte())) {
             self.give_up(line!());
         }
-        let types = caught.map(code_children).unwrap_or_default();
+        let types = caught.map_or_default(code_children);
         if types.len() > 1 {
             self.push(level + 1, "UNION_TYPE", Some(types[0].start_byte()), None);
             for one in types {
@@ -228,7 +224,7 @@ impl<'c, 't> Build<'c, 't> {
         self.push(level, kind, Some(node.start_byte()), Some(node));
         self.optional_expr(node.child_by_field_name("condition"), level + 1);
         let expression = kind == "SWITCH_EXPRESSION";
-        for group in node.child_by_field_name("body").map(code_children).unwrap_or_default() {
+        for group in node.child_by_field_name("body").map_or_default(code_children) {
             let items = statements(group);
             let labels: Vec<Node<'t>> = items
                 .iter()

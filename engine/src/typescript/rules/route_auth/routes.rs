@@ -259,7 +259,7 @@ pub fn routes<'v>(view: &'v View, bindings: &HashMap<String, ImportedBinding>) -
             calls.push(node);
         }
     }
-    calls.sort_by_key(|call| call.start());
+    calls.sort_by_key(Node::start);
     let mut scoped = HashMap::new();
     let mut found = Vec::new();
     for node in calls.into_iter().filter(|call| {

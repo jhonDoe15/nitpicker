@@ -202,11 +202,12 @@ pub fn chosen(flow: &MethodFlow, at: usize, switch: &Switch, read: Read<'_>) -> 
     let Value::Int(number) = operand(flow, at, 0, read) else {
         return None;
     };
-    let position = match switch.keys.is_empty() {
-        true => usize::try_from(i64::from(number) - i64::from(switch.min))
+    let position = if switch.keys.is_empty() {
+        usize::try_from(i64::from(number) - i64::from(switch.min))
             .ok()
-            .filter(|_| number <= switch.max),
-        false => switch.keys.iter().position(|key| *key == number),
+            .filter(|_| number <= switch.max)
+    } else {
+        switch.keys.iter().position(|key| *key == number)
     };
     Some(
         position

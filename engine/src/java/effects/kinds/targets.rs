@@ -97,16 +97,15 @@ fn functions(program: &Program, interface: &str, name: &str, desc: &str) -> Vec<
         let runs = &made.runs;
         let declared = program.declaration(&runs.owner, &runs.name, &runs.desc);
         let body = declared.filter(|(class, method)| !program::is_abstract(class.method(*method)));
-        found.push(match body {
-            Some((class, _)) => Function::Body(Body::of(program, &class, &runs.name, &runs.desc)),
-            None => {
-                let flow = program.flow(&made.class, made.method);
-                Function::Library(Call {
-                    flow,
-                    index: made.index,
-                    target: runs.clone(),
-                })
-            }
+        found.push(if let Some((class, _)) = body {
+            Function::Body(Body::of(program, &class, &runs.name, &runs.desc))
+        } else {
+            let flow = program.flow(&made.class, made.method);
+            Function::Library(Call {
+                flow,
+                index: made.index,
+                target: runs.clone(),
+            })
         });
     }
     found

@@ -130,8 +130,7 @@ impl Types {
             return Vec::new();
         };
         self.property(&kind, name)
-            .map(|symbol| symbol.declarations.clone())
-            .unwrap_or_default()
+            .map_or_default(|symbol| symbol.declarations.clone())
     }
 
     /// The files of the program, in the compiler's order.

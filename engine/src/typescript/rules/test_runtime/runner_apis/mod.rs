@@ -1,10 +1,11 @@
 //! The runner and mocking-library APIs a test file refers to, tracked as the ESLint `runner-apis` helpers do: each
 //! import, `require` and assignment updates the state in source order, and a rule reads it at the node it is on.
-mod doubles;
-mod mocks;
+pub(crate) mod doubles;
+pub(crate) mod mocks;
 
 pub use doubles::{TimerChange, fake_timer_change, sets_fake_clock, spied_member, spied_pair, wait_kind};
 pub use mocks::module_mocks;
+use std::borrow::Cow;
 
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{identifier_name, string_literal};
@@ -65,7 +66,7 @@ fn spec_for(source: &str) -> Option<Spec> {
     }
 }
 
-fn produced(kind: &str, method: &str) -> Option<&'static str> {
+pub fn produced(kind: &str, method: &str) -> Option<&'static str> {
     match (kind, method) {
         ("sinon", "createSandbox") => Some("sinon"),
         ("sinon", "useFakeTimers") | ("fakeTimers", "install" | "createClock") => Some("clock"),
@@ -87,7 +88,7 @@ pub fn member_name(node: Node) -> Option<String> {
 }
 
 /// `requiredLiteral`: the module of a direct `require('module')`.
-fn required(node: Option<Node>) -> Option<String> {
+pub fn required(node: Option<Node>) -> Option<String> {
     let call = node.filter(|node| node.is("CallExpression"))?;
     identifier_name(call.node("callee")).filter(|name| name == "require")?;
     string_literal(call.list("arguments").first().copied().flatten())
@@ -136,7 +137,7 @@ fn binding_of(spec: Spec, name: &str, local: String) -> Option<Binding> {
 fn binding_key(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     let on_this = node.is("MemberExpression") && node.node("object").is_some_and(|object| object.is("ThisExpression"));
     on_this
@@ -194,7 +195,7 @@ impl Apis {
                 _ => specifier.node("imported").and_then(|imported| {
                     imported
                         .name()
-                        .map(|name| name.into_owned())
+                        .map(Cow::into_owned)
                         .or_else(|| string_literal(Some(imported)))
                 }),
             };

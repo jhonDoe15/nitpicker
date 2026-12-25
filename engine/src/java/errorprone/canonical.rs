@@ -86,12 +86,11 @@ fn visible(context: &Context, class: &str, at: Node, receiver: Option<&str>) -> 
                 if usage_outer.as_ref() != Some(&top) {
                     return false;
                 }
-            } else if info.package != scope.package {
-                if info.flags & flag::PROTECTED == 0
-                    || !protected_visible(context, &name, outer.as_deref(), receiver, at)
-                {
-                    return false;
-                }
+            } else if info.package != scope.package
+                && (info.flags & flag::PROTECTED == 0
+                    || !protected_visible(context, &name, outer.as_deref(), receiver, at))
+            {
+                return false;
             }
         }
         current = outer;
@@ -154,7 +153,13 @@ fn qualified_anonymous(context: &Context, node: Node) {
         description(&canonical, &written)
     };
     for _ in 0..2 {
-        context.report_fixed("NonCanonicalType", node, node.start_byte(), &message, &[fix.clone()]);
+        context.report_fixed(
+            "NonCanonicalType",
+            node,
+            node.start_byte(),
+            &message,
+            std::slice::from_ref(&fix),
+        );
     }
 }
 
@@ -191,8 +196,7 @@ fn declared_type<'t>(context: &Context<'t>, receiver: Node<'t>) -> Option<Node<'
         let candidates = match up.kind() {
             "method_declaration" | "constructor_declaration" | "lambda_expression" => up
                 .child_by_field_name("parameters")
-                .map(crate::engine::source::named_children)
-                .unwrap_or_default(),
+                .map_or_default(crate::engine::source::named_children),
             "block" | "constructor_body" => crate::engine::source::named_children(up)
                 .into_iter()
                 .filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < receiver.start_byte())
@@ -233,7 +237,13 @@ fn unnamed_package(context: &Context, node: Node, owner: &str, name: &str) {
         "The type `{shown}` was referred to by the non-canonical name `{owner}.{name}`. This may be misleading."
     );
     for _ in 0..2 {
-        context.report_fixed("NonCanonicalType", node, node.start_byte(), &message, &[fix.clone()]);
+        context.report_fixed(
+            "NonCanonicalType",
+            node,
+            node.start_byte(),
+            &message,
+            std::slice::from_ref(&fix),
+        );
     }
 }
 
@@ -301,7 +311,7 @@ pub fn non_canonical_type(context: &Context, node: Node) {
             node,
             dot,
             &description(&canonical, &written),
-            &[fix.clone()],
+            std::slice::from_ref(&fix),
         );
     }
 }

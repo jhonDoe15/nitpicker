@@ -54,10 +54,10 @@ impl Scan<'_> {
     }
     /// Erases the token that starts at or after `offset` when it is one of `kinds`.
     fn next(&mut self, offset: u32, kinds: &[Kind]) {
-        if let Some(token) = self.tokens.get(self.at(offset)) {
-            if kinds.contains(&token.kind()) {
-                self.found.tokens.insert(token.start());
-            }
+        if let Some(token) = self.tokens.get(self.at(offset))
+            && kinds.contains(&token.kind())
+        {
+            self.found.tokens.insert(token.start());
         }
     }
     /// The parentheses around an assignment target that is a cast, which the parser does not keep as a node.
@@ -94,10 +94,10 @@ impl Scan<'_> {
         if computed && self.tokens.get(index).is_some_and(|token| token.kind() == Kind::RBrack) {
             index += 1;
         }
-        if let Some(token) = self.tokens.get(index) {
-            if matches!(token.kind(), Kind::Question | Kind::Bang) {
-                self.found.tokens.insert(token.start());
-            }
+        if let Some(token) = self.tokens.get(index)
+            && matches!(token.kind(), Kind::Question | Kind::Bang)
+        {
+            self.found.tokens.insert(token.start());
         }
     }
 
@@ -165,7 +165,7 @@ impl Scan<'_> {
                 }
             }
             AstKind::AccessorProperty(property) => {
-                self.modifiers(start, &property.decorators, property.key.span().start)
+                self.modifiers(start, &property.decorators, property.key.span().start);
             }
             AstKind::TSPropertySignature(property) => self.modifiers(start, &[], property.key.span().start),
             AstKind::FormalParameter(parameter) => {
@@ -173,7 +173,7 @@ impl Scan<'_> {
                 self.next(parameter.pattern.span().end, &[Kind::Question, Kind::Bang]);
             }
             AstKind::VariableDeclarator(declarator) if declarator.definite => {
-                self.next(declarator.id.span().end, &[Kind::Bang])
+                self.next(declarator.id.span().end, &[Kind::Bang]);
             }
             AstKind::VariableDeclaration(declaration) if declaration.declare => self.span(start, end),
             AstKind::Class(class) => {

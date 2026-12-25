@@ -219,9 +219,10 @@ impl Collector<'_> {
             let Some(target) = self.locals.get(&name).map(|local| local.target.clone()) else {
                 continue;
             };
-            match self.is_namespace(&name) {
-                true => self.add_opaque(&name),
-                false => self.add_ref(&name, name.clone()),
+            if self.is_namespace(&name) {
+                self.add_opaque(&name)
+            } else {
+                self.add_ref(&name, name.clone())
             }
             if let BindingPattern::BindingIdentifier(left) = &assigned.left {
                 self.aliases

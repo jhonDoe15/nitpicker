@@ -201,18 +201,15 @@ impl<'t> Check<'_, 't> {
             {
                 continue;
             }
-            let (first, second) = match self.node.kind() {
-                "method_reference" => {
-                    let parameters = self.descriptor()?;
-                    (parameters.first().cloned(), parameters.get(1).cloned())
-                }
-                _ => {
-                    let list = arguments(self.node);
-                    (
-                        list.first().and_then(|tree| self.printing.type_of(*tree)),
-                        list.get(1).and_then(|tree| self.printing.type_of(*tree)),
-                    )
-                }
+            let (first, second) = if self.node.kind() == "method_reference" {
+                let parameters = self.descriptor()?;
+                (parameters.first().cloned(), parameters.get(1).cloned())
+            } else {
+                let list = arguments(self.node);
+                (
+                    list.first().and_then(|tree| self.printing.type_of(*tree)),
+                    list.get(1).and_then(|tree| self.printing.type_of(*tree)),
+                )
             };
             let tree = self.source_tree(0);
             let source = first.and_then(|kind| self.captures.type_argument(&kind, collection, 0));
@@ -306,14 +303,13 @@ pub fn collection_incompatible_type(context: &Context, node: Node) {
         };
         let parameters: Vec<String> = resolved.method.parameters.iter().map(Type::name).collect();
         let method = resolved.method.name.as_str();
-        let listed = match resolved.method.is_static {
-            true => STATIC.iter().any(|(_, _, name)| *name == method),
-            false => {
-                DIRECT
-                    .iter()
-                    .any(|(_, _, name, listed)| *name == method && parameters == *listed)
-                    || (TYPE_ARG.contains(&method) && parameters == [COLLECTION])
-            }
+        let listed = if resolved.method.is_static {
+            STATIC.iter().any(|(_, _, name)| *name == method)
+        } else {
+            DIRECT
+                .iter()
+                .any(|(_, _, name, listed)| *name == method && parameters == *listed)
+                || (TYPE_ARG.contains(&method) && parameters == [COLLECTION])
         };
         if !listed {
             return;

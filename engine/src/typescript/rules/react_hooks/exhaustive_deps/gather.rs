@@ -81,7 +81,7 @@ pub fn chain(node: Node, mut chains: Option<&mut HashMap<String, bool>>) -> Resu
     let member =
         |node: Node| (node.is("MemberExpression") || node.is("OptionalMemberExpression")) && !node.flag("computed");
     if node.is("Identifier") || node.is("JSXIdentifier") {
-        let result = node.name().map(|name| name.to_string()).unwrap_or_default();
+        let result = node.name().map_or_default(|name| name.to_string());
         if let Some(chains) = chains {
             chains.insert(result.clone(), false);
         }
@@ -229,19 +229,18 @@ impl<'s> Lint<'_, '_, 's> {
             if def.node.is("TSTypeParameter") {
                 continue;
             }
-            match hook.dependencies.iter_mut().find(|(seen, _)| *seen == dependency) {
-                Some((_, entry)) => entry.references.push((reference, key)),
-                None => {
-                    let stable = self.known.stable(&self.variables, key)
-                        || self.known.without_captures(&self.variables, key, &hook.pure);
-                    hook.dependencies.push((
-                        dependency,
-                        Dependency {
-                            stable,
-                            references: vec![(reference, key)],
-                        },
-                    ));
-                }
+            if let Some((_, entry)) = hook.dependencies.iter_mut().find(|(seen, _)| *seen == dependency) {
+                entry.references.push((reference, key))
+            } else {
+                let stable = self.known.stable(&self.variables, key)
+                    || self.known.without_captures(&self.variables, key, &hook.pure);
+                hook.dependencies.push((
+                    dependency,
+                    Dependency {
+                        stable,
+                        references: vec![(reference, key)],
+                    },
+                ));
             }
         }
         for (dependency, _, key, found) in cleanups {
@@ -290,12 +289,11 @@ impl<'s> Lint<'_, '_, 's> {
         if !stale.is_empty() {
             return Ok(());
         }
-        match call.declared {
-            Some(declared) => self.check_declared(&hook, call, declared),
-            None => {
-                self.set_state_without_deps(&hook, call);
-                Ok(())
-            }
+        if let Some(declared) = call.declared {
+            self.check_declared(&hook, call, declared)
+        } else {
+            self.set_state_without_deps(&hook, call);
+            Ok(())
         }
     }
 

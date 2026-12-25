@@ -1,6 +1,7 @@
 //! The shared objects the rule knows: `Intl` formatters and Ajv constructors. Ported from `reuse/kinds/construction-kinds.mts`.
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub const INTL_PREFIX: &str = "Intl.";
 const INTL_TYPES: [&str; 9] = [
@@ -59,7 +60,7 @@ fn ajv_type(scopes: &Scopes, callee: Node) -> Option<String> {
         .filter(|parent| definition.kind == DefKind::ImportBinding && parent.is("ImportDeclaration"))?;
     let source = declaration.node("source")?.text("value")?;
     is_ajv_source(&source)
-        .then(|| callee.name().map(|name| name.into_owned()))
+        .then(|| callee.name().map(Cow::into_owned))
         .flatten()
 }
 

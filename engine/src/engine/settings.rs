@@ -256,9 +256,7 @@ pub fn fingerprint() -> String {
         .map(|(name, value)| (*name, value))
         .collect();
     debug.sort();
-    let folder = std::env::current_dir()
-        .map(|folder| folder.display().to_string())
-        .unwrap_or_default();
+    let folder = std::env::current_dir().map_or_default(|folder| folder.display().to_string());
     serde_json::json!({ "settings": given, "debug": debug, "folder": folder, "javaHome": std::env::var("JAVA_HOME").ok() }).to_string()
 }
 

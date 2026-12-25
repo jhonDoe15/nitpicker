@@ -119,9 +119,7 @@ pub fn reach(file: &SourceFile, item: Node) -> Reach {
     let written = named_children(item)
         .into_iter()
         .find(|child| child.kind() == "visibility_modifier");
-    let text: String = written
-        .map(|node| file.text_of(node).split_whitespace().collect())
-        .unwrap_or_default();
+    let text: String = written.map_or_default(|node| file.text_of(node).split_whitespace().collect());
     match (visibility(file, item), text.as_str()) {
         (Visibility::Exported, _) => Reach::Everywhere,
         (Visibility::Hidden, _) => Reach::Within(module),

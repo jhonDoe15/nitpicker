@@ -111,12 +111,11 @@ fn unify(
             if matches!(actual, Written::Primitive(_)) {
                 return false;
             }
-            match bound.get(name) {
-                Some(known) => super::super::written::text(known) == super::super::written::text(&actual),
-                None => {
-                    bound.insert(name.clone(), actual);
-                    true
-                }
+            if let Some(known) = bound.get(name) {
+                super::super::written::text(known) == super::super::written::text(&actual)
+            } else {
+                bound.insert(name.clone(), actual);
+                true
             }
         }
         Type::Class(name, given) if mentions(formal, own) => {

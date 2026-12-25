@@ -1,5 +1,5 @@
 //! `picksAtMostOne`: a `find` callback that can match one member of a union only.
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{joined_parts, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const SINGLETON_FLAGS: [&str; 11] = [
@@ -103,17 +103,7 @@ fn is_conjunction(node: Node) -> bool {
 }
 
 fn conjuncts(node: Node) -> Vec<Node> {
-    let mut found = Vec::new();
-    let mut pending = vec![node];
-    while let Some(part) = pending.pop() {
-        if is_conjunction(part) {
-            pending.extend(part.node("right"));
-            pending.extend(part.node("left"));
-        } else {
-            found.push(part);
-        }
-    }
-    found
+    joined_parts(node, is_conjunction)
 }
 
 fn returned_value(callback: Node) -> Option<Node> {

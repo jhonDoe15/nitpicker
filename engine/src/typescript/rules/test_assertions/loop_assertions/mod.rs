@@ -73,7 +73,7 @@ fn reachable_findings<'s>(env: &mut LoopEnv<'_, '_, 's>, test: Node<'s>) -> Vec<
             continue;
         }
         findings.extend(loop_findings(env, function));
-        for callee in facts_of(env, function).callees.iter() {
+        for callee in &facts_of(env, function).callees {
             if !queued.contains(callee) {
                 queued.push(*callee);
             }

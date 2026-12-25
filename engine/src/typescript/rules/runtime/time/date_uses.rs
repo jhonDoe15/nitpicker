@@ -1,6 +1,7 @@
 //! `date-uses.mts`: how the value of a node is used as a calendar date a person sees or enters.
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::plain_callee_name;
 use crate::typescript::rules::support::view::{Node, Value};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -20,17 +21,6 @@ const PASS_THROUGH: [&str; 6] = [
     "TSSatisfiesExpression",
     "TSNonNullExpression",
 ];
-
-/// `calleeName` of `call-text.mts`: a called identifier, or the plain property of a member.
-fn plain_callee_name(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    let property = callee
-        .node("property")
-        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    name_of(Some(property))
-}
 
 /// `calleeNameOf` of `syntax-views.mts`.
 fn callee_name_of(callee: Node) -> Option<String> {

@@ -113,7 +113,7 @@ pub fn truth_constant_asserts(context: &Context, node: Node) {
 }
 
 /// The statements of a block as javac lists them: an empty statement counts, a declaration of several names is several.
-fn javac_statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
+fn javac_statements(block: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     for part in children(block) {
         match part.kind() {
@@ -135,7 +135,7 @@ struct Assertion {
 fn skipped(resolved: &crate::java::types::expr::Call) -> usize {
     let parameters = &resolved.method.parameters;
     let string_first = matches!(parameters.first(), Some(Type::Class(name, _)) if name == "java.lang.String");
-    if !string_first || parameters.len() == 2 { 0 } else { 1 }
+    usize::from(string_first && parameters.len() != 2)
 }
 
 fn is_subject_builder_that(context: &Context, call: Node) -> bool {
@@ -201,30 +201,29 @@ fn assertion_lines(context: &Context, block: Node) -> Vec<Assertion> {
             let list = arguments(method);
             let name = method
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let junit = matches!(name, "assertEquals" | "assertNotEquals")
                 && JUNIT_ASSERTS
                     .iter()
                     .any(|owner| static_on_class(context, method, owner, &[name]));
             if junit {
-                if let Some(resolved) = context.resolver.resolve_call(method) {
-                    if let Some(ce) = list
+                if let Some(resolved) = context.resolver.resolve_call(method)
+                    && let Some(ce) = list
                         .get(skipped(&resolved) + 1)
                         .and_then(|argument| constants.expression(*argument))
-                    {
-                        add(context.text(statement).to_string(), ce, line);
-                    }
+                {
+                    add(context.text(statement).to_string(), ce, line);
                 }
             } else if is_precondition(context, method) && method.id() == top.id() && !list.is_empty() {
                 let source = context.file.text[method.start_byte()..list[0].end_byte()].to_string();
                 if let Some(ce) = constants.expression(list[0]) {
                     add(source, ce, line);
                 }
-            } else if (name == "assertThat" || is_subject_builder_that(context, method)) && list.len() == 1 {
-                if let Some(ce) = constants.expression(list[0]) {
-                    add(context.text(statement).to_string(), ce, line);
-                }
+            } else if (name == "assertThat" || is_subject_builder_that(context, method))
+                && list.len() == 1
+                && let Some(ce) = constants.expression(list[0])
+            {
+                add(context.text(statement).to_string(), ce, line);
             }
             current = method.child_by_field_name("object");
         }
@@ -286,7 +285,7 @@ const OPTIONAL_GET: [(&str, &[&str]); 2] = [
     ("java.util.Optional", &["get", "orElseThrow"]),
 ];
 
-impl<'c, 'a> Scanner<'c, 'a> {
+impl<'c> Scanner<'c, '_> {
     fn within_scope(&mut self, found: Truthiness, tree: Option<Node<'c>>) {
         self.truths.add(&found.required_true);
         self.falsehoods.add(&found.required_false);

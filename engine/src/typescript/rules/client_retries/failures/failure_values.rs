@@ -5,6 +5,7 @@ use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub static STATUS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)status|code").expect("pattern"));
@@ -26,10 +27,7 @@ pub fn last_name(node: Node) -> Option<String> {
     if named.is("MemberExpression") {
         return member_name(named);
     }
-    named
-        .name()
-        .filter(|_| named.is("Identifier"))
-        .map(|name| name.into_owned())
+    named.name().filter(|_| named.is("Identifier")).map(Cow::into_owned)
 }
 
 fn read_nodes<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> Vec<Node<'v>> {

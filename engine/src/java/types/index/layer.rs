@@ -2,7 +2,7 @@
 //! notes which entries hold classes of a package, so its class path costs little however many classes are on it.
 use super::entries::{Archived, Stored};
 use rustc_hash::FxHashMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 /// The entries, by position and in class path order, that hold classes with the same outer name.
 enum Route {
@@ -59,8 +59,10 @@ pub(super) fn outer(name: &str) -> &str {
 }
 
 impl Layer {
+    /// The layer of the entries, shared with the requests that hold one. It is made under the lock, so that families of
+    /// one source set that ask at the same time make it once.
     pub(super) fn of(entries: &Entries) -> Arc<Layer> {
-        let mut held = HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|layer| layer.strong_count() > 0);
         if let Some(known) = held.iter().filter_map(Weak::upgrade).find(|layer| layer.holds(entries)) {
             return known;
@@ -120,6 +122,11 @@ impl Layer {
         })
     }
 
+    /// The packages and outer classes that hold a listed class, whether they are listed themselves or not.
+    pub(super) fn outers(&self) -> impl Iterator<Item = &str> {
+        self.routes.keys().map(|name| &**name)
+    }
+
     /// The class files listed, a name of several entries once per entry.
     pub(super) fn listed(&self) -> usize {
         self.parts.iter().map(|part| part.names().by_name.len()).sum()
@@ -132,6 +139,7 @@ mod tests {
     use super::super::class_names::{ClassNames, Known};
     use super::*;
     use crate::java::types::model::ClassInfo;
+    use std::collections::HashSet;
     use std::path::PathBuf;
 
     fn entry(names: &[&str]) -> Arc<Archived> {
@@ -171,12 +179,25 @@ mod tests {
         let mut names = ClassNames::default();
         names.entries().path = vec![entry(&["p.A", "p.A.B", "p.A.B.C"]), entry(&["p.A.B", "p.A.D", "p.Z"])];
         names.own.insert("p.A.E".into(), ClassInfo::default());
-        let mut nested: Vec<&str> = names.nested_in(["p.A"].into_iter()).into_iter().collect();
+        let outers = HashSet::from(["p.A".to_string()]);
+        let mut nested: Vec<&str> = names.nested_in(&outers).into_iter().collect();
         nested.sort_unstable();
         assert_eq!(nested, ["p.A.B", "p.A.B.C", "p.A.D", "p.A.E"]);
         let mut inside: Vec<&str> = names.inside("p.A").into_iter().collect();
         inside.sort_unstable();
         assert_eq!(inside, ["p.A.B", "p.A.D", "p.A.E"]);
+    }
+
+    #[test]
+    fn a_nested_name_counts_when_only_its_direct_outer_class_is_not_listed() {
+        let listed = ["p.A", "p.A.1.Impl", "p.A..Impl", "p.A.1.2.Deep", "p.B.1.Other"];
+        let mut names = ClassNames::default();
+        names.entries().path = vec![entry(&listed)];
+        names.own.insert("p.A.3.Own".into(), ClassInfo::default());
+        let outers = HashSet::from(["p.A".to_string()]);
+        let mut nested: Vec<&str> = names.nested_in(&outers).into_iter().collect();
+        nested.sort_unstable();
+        assert_eq!(nested, ["p.A..Impl", "p.A.1.Impl", "p.A.3.Own"]);
     }
 
     #[test]

@@ -146,7 +146,11 @@ pub fn unnecessary_assertion(element: &mut Element, ctx: &mut Ctx) {
                 negate: true,
                 ..
             },
-        ] => *kind == *behind && single_character(inner).is_some_and(|chars| chars.is_all()),
+        ] => {
+            *kind == *behind
+                && single_character(inner)
+                    .is_some_and(crate::typescript::rules::regexp::analysis::chars::CharSet::is_all)
+        }
         _ => false,
     });
     let (Some(_), Some(edge)) = (character, edge) else {

@@ -168,7 +168,7 @@ pub fn aliased_symbol_at(types: &mut Types, node: &At) -> Option<Rc<Symbol>> {
 
 fn declarations_of(types: &mut Types, symbol: Option<Rc<Symbol>>) -> Vec<At> {
     let resolved = types.unaliased(symbol);
-    let handles = resolved.map(|symbol| symbol.declarations.clone()).unwrap_or_default();
+    let handles = resolved.map_or_default(|symbol| symbol.declarations.clone());
     handles.iter().filter_map(|handle| At::of(types, handle)).collect()
 }
 

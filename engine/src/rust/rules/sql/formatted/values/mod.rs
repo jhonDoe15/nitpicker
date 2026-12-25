@@ -143,10 +143,10 @@ impl<'v, 'f> Sources<'v, 'f> {
                     "string_literal" | "raw_string_literal" | "char_literal"
                 ) && !["\\'", "\\x27", "\"'"].iter().any(|quote| text.contains(quote))
             });
-            return if !kept {
-                Source::Fixed
-            } else {
+            return if kept {
                 self.source(value, steps - 1)
+            } else {
+                Source::Fixed
             };
         }
         let from = self.source(value, steps - 1);
@@ -164,8 +164,7 @@ impl<'v, 'f> Sources<'v, 'f> {
         let field = self
             .view
             .field(access, "field")
-            .map(|field| self.view.text(field))
-            .unwrap_or_default();
+            .map_or_default(|field| self.view.text(field));
         !field.starts_with(|letter: char| letter.is_ascii_digit()) && !generated(self.view, self.bindings, access)
     }
 

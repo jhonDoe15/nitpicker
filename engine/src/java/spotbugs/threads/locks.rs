@@ -24,8 +24,7 @@ fn change(context: &Context, step: Node) -> Option<(String, i32)> {
     };
     let object = step
         .child_by_field_name("object")
-        .map(|object| context.text(object).replace(char::is_whitespace, ""))
-        .unwrap_or_default();
+        .map_or_default(|object| context.text(object).replace(char::is_whitespace, ""));
     Some((object.strip_prefix("this.").map(String::from).unwrap_or(object), by))
 }
 

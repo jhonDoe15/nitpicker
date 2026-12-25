@@ -2,10 +2,10 @@
 //! kept with the entry and every class file is read once, whatever number of requests name the entry.
 use super::super::super_wildcards::{self, Placed};
 use super::entries::{Archived, Stored};
-use super::{Origin, jdk_class, read_bytes};
+use super::{Origin, anonymous, jdk_class, read_bytes};
 use memchr::memmem::Finder;
 use rayon::prelude::*;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, PoisonError};
 
 /// Class files outside archives, read in groups of this many.
 const LOOSE_GROUP: usize = 256;
@@ -81,25 +81,25 @@ impl Archived {
         self.classes.len() + self.versioned.len()
     }
 
-    /// Whether the class files can be read at the same time; an archive has one reader.
-    pub(super) fn loose(&self) -> bool {
+    /// Whether the class files are read in several groups at the same time. An archive has one reader.
+    pub(super) fn in_groups(&self) -> bool {
         let first = self.classes.first();
-        first.is_some_and(|(_, stored)| !matches!(stored.origin, Origin::Archive(..)))
+        self.files() > LOOSE_GROUP && first.is_some_and(|(_, stored)| !matches!(stored.origin, Origin::Archive(..)))
     }
 
     /// What is wanted of the entry, read now where no request asked before. Another request that asks for the same
-    /// waits. With `parallel` a loose entry is read in groups: only outside other parallel work, since a worker that
+    /// waits. With `parallel` a large loose entry is read in groups: only outside other parallel work, since a worker that
     /// waits here for a group could otherwise take up work that waits for this entry.
     pub(super) fn noted(&self, wanted: Wanted, parallel: bool) -> (Mentions, Sites) {
         let kept = &self.noted[usize::from(wanted.jdk)];
-        let mut noted = kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut noted = kept.lock().unwrap_or_else(PoisonError::into_inner);
         let missing = Wanted {
             mentions: wanted.mentions && noted.mentions.is_none(),
             wildcards: wanted.wildcards && noted.placed.is_none(),
             ..wanted
         };
         if missing.mentions || missing.wildcards {
-            let read = self.read(missing, parallel && self.loose());
+            let read = self.read(missing, parallel && self.in_groups());
             if missing.mentions {
                 noted.mentions = Some(Mentions {
                     marks: read.marks.into(),
@@ -123,18 +123,19 @@ impl Archived {
             group.iter().for_each(|at| self.visit(*at, wanted, &mut found));
             found
         };
-        match parallel {
-            true => positions
-                .par_chunks(LOOSE_GROUP)
-                .map(group)
-                .reduce(Read::default, Read::merge),
-            false => group(&positions),
+        if !parallel {
+            return group(&positions);
         }
+        let groups = positions.par_chunks(LOOSE_GROUP);
+        groups.map(group).reduce(Read::default, Read::merge)
     }
 
     fn visit(&self, at: usize, wanted: Wanted, found: &mut Read) {
         let (name, stored) = self.at(at);
-        let mentions = wanted.mentions && !(wanted.jdk && name.is_none_or(|name| jdk_class(name)));
+        if name.map_or(wanted.jdk, |name| anonymous(name)) {
+            return;
+        }
+        let mentions = wanted.mentions && !(wanted.jdk && name.is_some_and(|name| jdk_class(name)));
         if !mentions && !wanted.wildcards {
             return;
         }
@@ -150,16 +151,11 @@ impl Archived {
         if !mentions {
             return;
         }
-        let marks = !wanted.jdk && mentions_marks(&bytes);
-        let guards = mentions_guard(&bytes);
-        if marks {
+        if !wanted.jdk && mentions_marks(&bytes) {
             found.marks.push(at);
         }
-        if guards {
+        if mentions_guard(&bytes) {
             found.guards.push(at);
-        }
-        if marks || guards {
-            stored.parse(|| Some(bytes));
         }
     }
 }

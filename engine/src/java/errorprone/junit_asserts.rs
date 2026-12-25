@@ -5,13 +5,15 @@ use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::guice::annotations;
 use super::hierarchy::closure;
-use super::junit_init::{annotated_on_overridden, enclosing_class, members, runner_annotation};
+use super::junit_init::{annotated_on_overridden, enclosing_class, runner_annotation};
 use super::nodes::unparenthesized;
 use super::positions::arguments;
 use super::testcode::is_junit_test_code;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{children, named_children, parent, walk};
+use crate::java::errorprone::type_use::argument_pairs;
+use crate::java::helpers::class_members;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -42,7 +44,7 @@ pub fn theory_but_no_theories(context: &Context, class: Node) {
     {
         return;
     }
-    let annotated = members(class).into_iter().any(|member| {
+    let annotated = class_members(class).into_iter().any(|member| {
         annotations(context, member)
             .iter()
             .any(|(_, name)| THEORY_TYPES.contains(&name.as_str()))
@@ -76,23 +78,6 @@ pub fn theory_but_no_theories(context: &Context, class: Node) {
         message,
         &[fix],
     );
-}
-
-fn argument_pairs<'t>(context: &Context, annotation: Node<'t>) -> Vec<(String, Node<'t>)> {
-    let Some(list) = annotation.child_by_field_name("arguments") else {
-        return Vec::new();
-    };
-    named_children(list)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .filter_map(|part| match part.kind() {
-            "element_value_pair" => Some((
-                context.text(part.child_by_field_name("key")?).to_string(),
-                part.child_by_field_name("value")?,
-            )),
-            _ => Some(("value".to_string(), part)),
-        })
-        .collect()
 }
 
 fn method_names(context: &Context, class: &str) -> Vec<String> {
@@ -151,12 +136,11 @@ pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
                 .split(',')
                 .map(|part| part.trim_matches(char::is_whitespace).to_string()),
         );
-        if let Some((_, source)) = pairs.iter().find(|(key, _)| key == "source") {
-            if let Some(Type::Class(_, given)) = context.resolver.type_of(*source) {
-                if let Some(Type::Class(owner, _)) = given.first() {
-                    in_source = method_names(context, owner);
-                }
-            }
+        if let Some((_, source)) = pairs.iter().find(|(key, _)| key == "source")
+            && let Some(Type::Class(_, given)) = context.resolver.type_of(*source)
+            && let Some(Type::Class(owner, _)) = given.first()
+        {
+            in_source = method_names(context, owner);
         }
     }
     if in_source.is_empty() {
@@ -282,8 +266,7 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
     }
     let name = parameter
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let mut fixes = Vec::new();
     if kind == Caught::Throwable {
         fixes.push(Fix::replace(

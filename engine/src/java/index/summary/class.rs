@@ -70,7 +70,7 @@ impl Summary {
         if name.starts_with('[') {
             self.types_in(name, from, kind);
         } else {
-            self.refer(&name, None, from, kind);
+            self.refer(name, None, from, kind);
         }
     }
 

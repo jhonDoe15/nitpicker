@@ -26,8 +26,7 @@ pub fn suppressed(node: Node) -> bool {
         .any(|element| {
             let attributes = element
                 .node("openingElement")
-                .map(|opening| opening.nodes("attributes"))
-                .unwrap_or_default();
+                .map_or_default(|opening| opening.nodes("attributes"));
             attributes.into_iter().any(|attribute| {
                 attribute.is("JSXAttribute")
                     && attribute.node("name").and_then(|name| name.name()).as_deref()
@@ -90,7 +89,7 @@ fn returns(node: Node) -> bool {
     own_nodes(node).into_iter().any(|each| each.is("ReturnStatement"))
 }
 
-fn deciding_parts<'s>(initializer: Node<'s>) -> Vec<Node<'s>> {
+fn deciding_parts(initializer: Node<'_>) -> Vec<Node<'_>> {
     if !is_function(initializer) {
         return vec![initializer];
     }

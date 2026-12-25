@@ -119,10 +119,10 @@ impl Visitor for LoopIo<'_> {
         let batched = || self.chunked(flow, index, call) || self.stepped(flow, index) || self.paged_walk(flow, index);
         if ctx.element && !batched() {
             self.check(flow, index, call, ctx);
-        } else if ctx.later {
-            if let Some(direct) = runs::direct(self.program, &call.owner, &call.name, &call.desc) {
-                self.report.cover(RULE, flow, index, direct, "later", false);
-            }
+        } else if ctx.later
+            && let Some(direct) = runs::direct(self.program, &call.owner, &call.name, &call.desc)
+        {
+            self.report.cover(RULE, flow, index, direct, "later", false);
         }
     }
 

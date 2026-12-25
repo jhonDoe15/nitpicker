@@ -97,9 +97,12 @@ pub fn loads(module: &Module, root: &Path) -> Texts {
                 .flat_map(|path| reader.texts(path)),
         );
     }
-    let whole = |text: Text| match text.fixed.starts_with('.') && text.start.is_none() {
-        true => beside(&module.file, text),
-        false => text,
+    let whole = |text: Text| {
+        if text.fixed.starts_with('.') && text.start.is_none() {
+            beside(&module.file, text)
+        } else {
+            text
+        }
     };
     found.into_iter().map(whole).collect()
 }

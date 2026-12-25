@@ -136,10 +136,7 @@ impl Parser {
 
     pub fn remaining(&self) -> String {
         let from = (self.index + 1).max(0) as usize;
-        self.input
-            .get(from..)
-            .map(|rest| rest.iter().collect())
-            .unwrap_or_default()
+        self.input.get(from..).map_or_default(|rest| rest.iter().collect())
     }
 
     pub fn prev(&self) -> &Token {
@@ -276,7 +273,7 @@ impl Parser {
                 continue;
             }
             if value == "\"" {
-                self.quotes = if self.quotes == 1 { 0 } else { 1 };
+                self.quotes = i32::from(self.quotes != 1);
                 continue;
             }
             self.symbol(value)?;

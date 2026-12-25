@@ -28,8 +28,7 @@ fn hidden_class(context: &Context, name: &str) -> bool {
 
 fn injected(context: &Context, declaration: Node) -> bool {
     crate::java::helpers::modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .filter_map(|annotation| annotation.child_by_field_name("name"))
@@ -48,8 +47,7 @@ fn uses(context: &Context, node: Node, found: &mut Vec<(usize, String)>) {
     let last_dot = |node: Node| {
         children(node)
             .into_iter()
-            .filter(|part| part.kind() == ".")
-            .next_back()
+            .rfind(|part| part.kind() == ".")
             .map_or(node.start_byte(), |dot| dot.start_byte())
     };
     let mut check = |written: Node, at: usize| {
@@ -171,7 +169,7 @@ pub fn exposed_private_type(context: &Context, node: Node) {
             classes.push(simple_name(name));
         }
     }
-    let owner_name = owner.as_deref().map(simple_name).unwrap_or_default();
+    let owner_name = owner.as_deref().map_or_default(simple_name);
     let names: Vec<&str> = if field {
         declarators(node)
             .into_iter()

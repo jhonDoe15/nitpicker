@@ -4,6 +4,7 @@ use super::Ask;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const TERMINATED: [&str; 5] = [
     "ExpressionStatement",
@@ -22,9 +23,9 @@ pub enum ImportEdit {
 fn imported_name(specifier: Node) -> Option<String> {
     let imported = specifier.node("imported")?;
     if imported.is("Identifier") {
-        imported.name().map(|name| name.into_owned())
+        imported.name().map(Cow::into_owned)
     } else {
-        imported.text("value").map(|value| value.into_owned())
+        imported.text("value").map(Cow::into_owned)
     }
 }
 
@@ -66,10 +67,10 @@ fn is_terminated(statement: &Node) -> bool {
 impl Ask<'_, '_, '_> {
     fn statement_start(&self, program: Node) -> Option<u32> {
         let body = program.nodes("body");
-        let directives = body.iter().filter(|statement| {
+        let mut directives = body.iter().filter(|statement| {
             statement.is("ExpressionStatement") && statement.has("directive") && statement.text("directive").is_some()
         });
-        if let Some(last) = directives.last() {
+        if let Some(last) = directives.next_back() {
             return Some(last.end());
         }
         let first = body.first()?;
@@ -109,7 +110,7 @@ impl Ask<'_, '_, '_> {
             return Some(Edit::insert(last.end(), format!("\n{text}")));
         }
         let start = self.statement_start(program)?;
-        Some(if Some(start) == body.first().map(|first| first.start()) {
+        Some(if Some(start) == body.first().map(Node::start) {
             Edit::insert(start, format!("{text}\n"))
         } else {
             Edit::insert(start, format!("\n{text}"))

@@ -13,12 +13,13 @@ use super::{anonymous, layer};
 use rustc_hash::FxHashMap;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
-/// and whether its manifest names more entries with `Class-Path`. The index reads neither of the last two.
+/// and whether its manifest names more entries with `Class-Path`. No name stands for one of the last two.
 #[derive(Default)]
 pub(super) struct Archived {
     pub(super) classes: Vec<(Arc<str>, Arc<Stored>)>,
@@ -104,7 +105,8 @@ impl Stored {
         self.parsed.get_or_init(parse).as_ref()
     }
 
-    /// About what the class takes in memory: its name and slot, and its decoded class once parsed.
+    /// About what the class takes in memory: its name and slot, and its decoded class once parsed. What the scan noted
+    /// is left out: a few positions per entry.
     fn held(&self, name: &str) -> u64 {
         (name.len() + SLOT) as u64 + DECODED * self.read.load(Ordering::Relaxed) as u64
     }
@@ -219,7 +221,7 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
         return Arc::new(list());
     };
     let key = key(path, kind);
-    let lock = || store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let lock = || store.lock().unwrap_or_else(PoisonError::into_inner);
     {
         let mut kept = lock();
         kept.clock += 1;
@@ -246,7 +248,7 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
 /// The store's totals: entries listed, listings reused, entries dropped, entries kept now.
 pub fn totals() -> (usize, usize, usize, usize) {
     let Some(store) = STORE.get() else { return (0, 0, 0, 0) };
-    let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = store.lock().unwrap_or_else(PoisonError::into_inner);
     (store.listed, store.reused, store.dropped, store.kept.len())
 }
 
@@ -262,7 +264,7 @@ fn held(listed: &Archived) -> u64 {
 /// About how many bytes the kept entries hold, the JDK's included.
 pub fn bytes_held() -> u64 {
     let Some(store) = STORE.get() else { return 0 };
-    let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = store.lock().unwrap_or_else(PoisonError::into_inner);
     store.kept.values().map(|kept| held(&kept.listed)).sum()
 }
 
@@ -271,7 +273,7 @@ pub fn bytes_held() -> u64 {
 /// still holds a dropped listing keeps it until it ends.
 pub fn evict(named: &HashSet<PathBuf>, free: u64) -> (usize, u64) {
     let Some(store) = STORE.get() else { return (0, 0) };
-    let mut store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut store = store.lock().unwrap_or_else(PoisonError::into_inner);
     let mut candidates: Vec<(u64, Key, u64)> = store
         .kept
         .iter()

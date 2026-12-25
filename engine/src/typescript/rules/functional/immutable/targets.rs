@@ -229,8 +229,7 @@ fn return_type(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec
     };
     let handle = types
         .table_of(&declared.path)
-        .map(|table| table.handle(declared.index, &declared.path))
-        .unwrap_or_default();
+        .map_or_default(|table| table.handle(declared.index, &declared.path));
     let Some(function_type) = types.type_of(&handle) else {
         types.refuse("a function has no type");
         return;

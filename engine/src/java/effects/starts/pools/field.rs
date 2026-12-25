@@ -148,12 +148,13 @@ fn resolve(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str, un
     if found.made.iter().any(|pool| pool != first) {
         return unknown;
     }
-    match first.id.is_empty() {
-        true => Pool {
+    if first.id.is_empty() {
+        Pool {
             size: first.size,
             ..unknown
-        },
-        false => first.clone(),
+        }
+    } else {
+        first.clone()
     }
 }
 

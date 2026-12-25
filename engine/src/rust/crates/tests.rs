@@ -240,7 +240,7 @@ fn use_trees_bind_groups_aliases_self_and_globs_and_skip_underscores() {
 
 #[test]
 fn written_paths_drop_generic_arguments_and_reject_what_is_not_a_path() {
-    let plain = |written: &[&str]| Some(written.iter().map(|part| part.to_string()).collect::<Vec<_>>());
+    let plain = |written: &[&str]| Some(written.iter().map(ToString::to_string).collect::<Vec<_>>());
     assert_eq!(segments("HashMap::<K, V>::new"), plain(&["HashMap", "new"]));
     assert_eq!(segments("Vec < u8 >"), plain(&["Vec"]));
     assert_eq!(segments("::std::r#mod::x"), plain(&["::", "std", "mod", "x"]));

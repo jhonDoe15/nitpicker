@@ -11,12 +11,11 @@ fn main_attributes(text: &str) -> Vec<(String, String)> {
         if line.is_empty() {
             break;
         }
-        match (line.strip_prefix(' '), found.last_mut()) {
-            (Some(more), Some((_, value))) => value.push_str(more),
-            _ => {
-                let (name, value) = line.split_once(':').unwrap_or((line, ""));
-                found.push((name.to_string(), value.strip_prefix(' ').unwrap_or(value).to_string()));
-            }
+        if let (Some(more), Some((_, value))) = (line.strip_prefix(' '), found.last_mut()) {
+            value.push_str(more)
+        } else {
+            let (name, value) = line.split_once(':').unwrap_or((line, ""));
+            found.push((name.to_string(), value.strip_prefix(' ').unwrap_or(value).to_string()));
         }
     }
     found

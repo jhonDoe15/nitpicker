@@ -52,8 +52,8 @@ pub struct MethodFlow {
     pub owner: Arc<Loaded>,
     pub method: usize,
     pub external: bool,
-    index: Rc<ClassIndex>,
-    name: OnceCell<String>,
+    pub(super) index: Rc<ClassIndex>,
+    pub(super) name: OnceCell<String>,
     budget: Rc<Budget>,
     asked: OnceCell<bool>,
     pub(super) loops: OnceCell<Rc<[Loop]>>,
@@ -78,19 +78,6 @@ impl MethodFlow {
             asked: OnceCell::new(),
             loops: OnceCell::new(),
         }
-    }
-
-    /// The source file the method is reported in; empty when the class file names none.
-    pub fn file(&self) -> &str {
-        let class = &self.owner.class;
-        let file = self.owner.lines().file().or(class.source_file.as_deref());
-        file.unwrap_or("")
-    }
-
-    /// The method as a report names it: `Type.method`, a body the compiler made by the method it was written in.
-    pub fn name(&self) -> &str {
-        let shown = || super::program::display_name(&self.index, &self.owner, &self.def().name);
-        self.name.get_or_init(shown)
     }
 
     pub fn def(&self) -> &Method {

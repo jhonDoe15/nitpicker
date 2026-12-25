@@ -48,7 +48,7 @@ pub fn inner<'e, 'a>(expression: &'e Expression<'a>) -> &'e Expression<'a> {
     }
 }
 
-impl<'t, 'a> Shape<'t, 'a> {
+impl<'a> Shape<'_, 'a> {
     pub fn kind(&self, index: u32) -> AstKind<'a> {
         self.tree.kind(index)
     }
@@ -248,15 +248,14 @@ impl<'t, 'a> Shape<'t, 'a> {
             ),
             _ => false,
         };
-        if declared {
-            if let Some(parent) = self.tree.parent(index) {
-                if matches!(
-                    self.kind(parent),
-                    AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_)
-                ) {
-                    start = start.min(self.tree.nodes[parent as usize].start);
-                }
-            }
+        if declared
+            && let Some(parent) = self.tree.parent(index)
+            && matches!(
+                self.kind(parent),
+                AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_)
+            )
+        {
+            start = start.min(self.tree.nodes[parent as usize].start);
         }
         start
     }

@@ -78,8 +78,7 @@ fn fresh(resolver: &Resolver, node: Node) -> bool {
                 if matches!(resolver.receiver(object), Some(Receiver::Static(_))) {
                     let name = at
                         .child_by_field_name("name")
-                        .map(|name| resolver.file.text_of(name))
-                        .unwrap_or_default();
+                        .map_or_default(|name| resolver.file.text_of(name));
                     return matches!(name, "builder" | "custom")
                         || name.starts_with("new")
                         || name.starts_with("create");
@@ -99,7 +98,7 @@ fn built(file: &SourceFile, resolver: &Resolver, value: Node) -> Option<&'static
     let mut passed = false;
     walk(value, |node| {
         if node.kind() == "identifier" && parent(node).is_some_and(|list| list.kind() == "argument_list") {
-            let kind = resolver.type_of(node).map(|kind| kind.name()).unwrap_or_default();
+            let kind = resolver.type_of(node).map_or_default(|kind| kind.name());
             passed |= kind.ends_with("Builder") || CLIENTS.contains(&kind.as_str());
         }
     });
@@ -176,7 +175,7 @@ fn kept<'t>(file: &SourceFile, body: Node<'t>) -> Vec<Node<'t>> {
             ),
             "constructor_declaration" => assigned(file, &fields, member, &mut values),
             "method_declaration" if annotated(file, member, &["PostConstruct"]) => {
-                assigned(file, &fields, member, &mut values)
+                assigned(file, &fields, member, &mut values);
             }
             _ => {}
         }
@@ -252,8 +251,7 @@ fn stereotyped(file: &SourceFile, resolver: &Resolver, class: Node) -> bool {
 fn managed(file: &SourceFile, resolver: &Resolver, class: Node) -> bool {
     let name = class
         .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default();
+        .map_or_default(|name| file.text_of(name));
     let factory_bean = ["interfaces", "superclass"]
         .iter()
         .filter_map(|part| class.child_by_field_name(part))
@@ -290,8 +288,7 @@ impl FileRule for SelfBuiltClient {
             };
             let class_name = class
                 .child_by_field_name("name")
-                .map(|name| file.text_of(name))
-                .unwrap_or_default();
+                .map_or_default(|name| file.text_of(name));
             for value in kept(file, body) {
                 let found = match built(file, &resolver, value) {
                     Some(client) => Some((simple(client).to_string(), client))
@@ -310,9 +307,8 @@ impl FileRule for SelfBuiltClient {
                     column: file.column(value),
                     rule: ID.to_string(),
                     message: format!(
-                        "This class builds its own `{}`, so no test or configuration can give it another one. Take it \
-                         as a constructor parameter.",
-                        shown
+                        "This class builds its own `{shown}`, so no test or configuration can give it another one. Take \
+                         it as a constructor parameter."
                     ),
                     symbol: None,
                     priority: None,

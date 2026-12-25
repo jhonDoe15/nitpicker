@@ -3,7 +3,7 @@
 use super::relative::NULLISH_WRAPPERS;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -24,14 +24,10 @@ enum Step<'s> {
     Next(Node<'s>),
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn callee_name(node: Node) -> Option<String> {
     node.node("callee")
         .filter(|callee| callee.is("Identifier"))
-        .and_then(|callee| name(Some(callee)))
+        .and_then(|callee| name_of(Some(callee)))
 }
 
 fn method_of(node: Node) -> Option<(Node, String)> {
@@ -40,16 +36,16 @@ fn method_of(node: Node) -> Option<(Node, String)> {
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     Some((
         callee.node("object")?,
-        name(callee.node("property")).unwrap_or_default(),
+        name_of(callee.node("property")).unwrap_or_default(),
     ))
 }
 
 fn is_request(node: Node) -> bool {
     let value = unwrap(node, NULLISH_WRAPPERS);
     if value.is("Identifier") {
-        return name(Some(value)).is_some_and(|name| REQUEST_NAMES.contains(&name.as_str()));
+        return name_of(Some(value)).is_some_and(|name| REQUEST_NAMES.contains(&name.as_str()));
     }
-    value.is("MemberExpression") && !value.flag("computed") && name(value.node("property")).as_deref() == Some("req")
+    value.is("MemberExpression") && !value.flag("computed") && name_of(value.node("property")).as_deref() == Some("req")
 }
 
 fn definition_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Def<'s>> {
@@ -60,7 +56,7 @@ fn is_container_member(node: Node) -> bool {
     let property = if node.flag("computed") {
         String::new()
     } else {
-        name(node.node("property")).unwrap_or_default()
+        name_of(node.node("property")).unwrap_or_default()
     };
     let object = node.node("object");
     CONTAINER_MEMBERS.contains(&property.as_str())
@@ -81,14 +77,14 @@ fn variable_binding<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<(Node
 
 fn container_binding_step<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Step<'s> {
     if definition_of(scopes, node).is_some_and(|definition| definition.kind == DefKind::Parameter) {
-        return Step::Done(name(Some(node)).is_some_and(|name| CONTAINER_NAMES.contains(&name.as_str())));
+        return Step::Done(name_of(Some(node)).is_some_and(|name| CONTAINER_NAMES.contains(&name.as_str())));
     }
     let Some((id, init)) = variable_binding(scopes, node) else {
         return Step::Done(false);
     };
     if id.is("ArrayPattern") {
         let first = id.list("elements").first().copied().flatten();
-        let own = first.is_some_and(|first| first.is("Identifier") && name(Some(first)) == name(Some(node)));
+        let own = first.is_some_and(|first| first.is("Identifier") && name_of(Some(first)) == name_of(Some(node)));
         return if own { Step::Next(init) } else { Step::Done(false) };
     }
     if id.is("Identifier") {
@@ -201,7 +197,7 @@ fn is_decoded(scopes: &Scopes, node: Node) -> bool {
 fn is_double_decode(scopes: &Scopes, node: Node) -> bool {
     let arguments = node.list("arguments");
     let decoder = node.node("callee").is_some_and(|callee| {
-        callee.is("Identifier") && name(Some(callee)).is_some_and(|name| DECODERS.contains(&name.as_str()))
+        callee.is("Identifier") && name_of(Some(callee)).is_some_and(|name| DECODERS.contains(&name.as_str()))
     });
     let argument = arguments.first().copied().flatten();
     arguments.len() == 1 && decoder && argument.is_some_and(|argument| is_decoded(scopes, argument))

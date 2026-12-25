@@ -3,6 +3,7 @@ use super::functions::{self, Functions};
 use super::lambdas::{self, Use};
 use super::loops::{self, Loop};
 use super::method::{Budget, MethodFlow};
+use super::shown;
 use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::{IALOAD, SALOAD};
 use crate::java::effects::classes::index::{
@@ -53,62 +54,8 @@ pub fn is_abstract(method: &Method) -> bool {
     method.access & ACC_ABSTRACT != 0 || !has_code(method)
 }
 
-/// Java's `String.split("\\$")`: no empty strings at the end.
-fn dollar_parts(name: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = name.split('$').collect();
-    while parts.last().is_some_and(|part| part.is_empty()) {
-        parts.pop();
-    }
-    parts
-}
-
 fn place(owner: &Arc<Loaded>, method: usize) -> (usize, usize) {
     (Arc::as_ptr(owner) as usize, method)
-}
-
-/// Whether a project class is anonymous: its own entry of the `InnerClasses` attribute has no name.
-fn anonymous(index: &ClassIndex, kind: &str) -> bool {
-    let Some(node) = index.node(kind) else {
-        return false;
-    };
-    let own = node.class.inner_classes.iter().find(|inner| &*inner.name == kind);
-    own.is_some_and(|inner| inner.inner_name.is_none())
-}
-
-/// The name a report gives a method; see `MethodFlow::name`.
-pub(super) fn display_name(index: &ClassIndex, owner: &Loaded, method: &str) -> String {
-    let mut name = method.to_string();
-    let mut kind = owner.class.name.to_string();
-    let mut node = Some(owner);
-    for _ in 0..12 {
-        let Some(class) = node
-            .map(|loaded| &loaded.class)
-            .filter(|class| anonymous(index, &class.name))
-        else {
-            break;
-        };
-        name = class.outer_method.as_deref().map_or(name, String::from);
-        let enclosing = class
-            .name
-            .rfind('$')
-            .filter(|dollar| *dollar > 0)
-            .map_or(&*class.name, |dollar| &class.name[..dollar]);
-        kind = class.outer_class.as_deref().unwrap_or(enclosing).to_string();
-        node = index.node(&kind).map(|node| &**node);
-    }
-    if name.starts_with("lambda$") {
-        let parts = dollar_parts(&name);
-        name = parts.get(1).map_or(name.clone(), |part| part.to_string());
-    }
-    for marker in ["$lambda", "$default", "$suspendImpl"] {
-        if let Some(at) = name.find(marker).filter(|at| *at > 0) {
-            name.truncate(at);
-        }
-    }
-    format!(
-        "{}.{name}",
-        kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
-    )
 }
 
 impl Program {
@@ -219,7 +166,7 @@ impl Program {
 
     /// Whether a project class is anonymous: its own entry of the `InnerClasses` attribute has no name.
     pub fn anonymous(&self, kind: &str) -> bool {
-        anonymous(&self.index, kind)
+        shown::anonymous(&self.index, kind)
     }
 
     pub fn bodies(&self, node: &Arc<Loaded>) -> Vec<Rc<MethodFlow>> {
@@ -250,16 +197,15 @@ impl Program {
             return known.clone();
         }
         let io = self.io.borrow().clone();
-        let found: Vec<Loop> = match flow.analyzed() {
-            true => {
-                let (element, fixed) = (
-                    |at: usize| self.element(flow, at),
-                    |at: usize| self.from_fixed(flow, at),
-                );
-                let bound = |at: usize| self.fixed_exit(flow, at);
-                loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
-            }
-            false => Vec::new(),
+        let found: Vec<Loop> = if flow.analyzed() {
+            let (element, fixed) = (
+                |at: usize| self.element(flow, at),
+                |at: usize| self.from_fixed(flow, at),
+            );
+            let bound = |at: usize| self.fixed_exit(flow, at);
+            loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
+        } else {
+            Vec::new()
         };
         flow.loops.get_or_init(|| found.into()).clone()
     }

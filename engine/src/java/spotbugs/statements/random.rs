@@ -7,6 +7,7 @@
 //! call that builds one, and every `next*` method called on its module, `Random$.MODULE$.nextInt()`. A method called
 //! on another `scala.util.Random` and the static forwarders of the companion class are quiet.
 use super::super::Context;
+use std::sync::PoisonError;
 mod spread;
 use crate::engine::finding::Finding;
 use crate::engine::source::children;
@@ -32,18 +33,15 @@ impl Secrets {
     pub fn note(&self, context: &Context, waiting: Vec<(Vec<Method>, Finding)>) {
         self.waiting
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(waiting);
         let found = secret_calls(context);
-        self.secret
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .extend(found);
+        self.secret.lock().unwrap_or_else(PoisonError::into_inner).extend(found);
     }
 
     pub fn settle(&self, out: &mut Vec<Finding>) {
-        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
-        let secret = self.secret.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(PoisonError::into_inner));
+        let secret = self.secret.lock().unwrap_or_else(PoisonError::into_inner);
         out.extend(
             waiting
                 .into_iter()
@@ -262,8 +260,8 @@ pub(crate) fn words(name: &str) -> Vec<String> {
         let previous = at.checked_sub(1).map(|before| letters[before]);
         let next = letters.get(at + 1);
         let after_lower = previous.is_some_and(|before| before.is_ascii_lowercase());
-        let acronym_end = previous.is_some_and(|before| before.is_ascii_uppercase())
-            && next.is_some_and(|after| after.is_ascii_lowercase());
+        let acronym_end =
+            previous.is_some_and(|before| before.is_ascii_uppercase()) && next.is_some_and(char::is_ascii_lowercase);
         let split = !letter.is_ascii_alphabetic() || (letter.is_ascii_uppercase() && (after_lower || acronym_end));
         if split && !word.is_empty() {
             found.push(std::mem::take(&mut word));
@@ -289,7 +287,7 @@ fn around_a_secret(context: &Context, node: Node) -> bool {
     let mut named = false;
     if let Some(statement) = statement {
         crate::engine::source::walk(statement, |part| {
-            named |= part.kind() == "identifier" && names_a_secret(context.text(part))
+            named |= part.kind() == "identifier" && names_a_secret(context.text(part));
         });
     }
     let named_secret = |declaration: Node| {

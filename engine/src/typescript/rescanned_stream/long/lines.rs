@@ -122,9 +122,12 @@ impl<'b> Lines<'_, 'b> {
         let Some(symbol) = self.sources.nodes.symbol(name) else {
             return false;
         };
-        let holds = |value: &'b Expression<'b>| match list {
-            true => self.many(value, depth + 1),
-            false => self.one(value, depth + 1),
+        let holds = |value: &'b Expression<'b>| {
+            if list {
+                self.many(value, depth + 1)
+            } else {
+                self.one(value, depth + 1)
+            }
         };
         if self.values(name).into_iter().any(holds) {
             return true;
@@ -197,7 +200,7 @@ fn is_short_value<'b>(sources: &Sources<'b>, call: &'b CallExpression<'b>) -> bo
     written.is_some_and(|written| sources.holds_only_numbers(written))
 }
 
-pub fn parses_lines<'b>(sources: &Sources<'b>, place: &Place) -> bool {
+pub fn parses_lines(sources: &Sources<'_>, place: &Place) -> bool {
     let lines = Lines { sources, place };
     sources.index.calls.iter().copied().any(|call| {
         sources.is_json_parse(call)

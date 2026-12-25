@@ -22,20 +22,9 @@ pub fn field(index: &TypeIndex, class: &ClassInfo, field: &Field) -> bool {
 
 /// A method's result is marked on the method itself or on a method it overrides.
 pub fn method(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
-    let same = |other: &Method| {
-        other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static
-    };
-    let marked = |class: &str| {
-        index.get_seen(class).is_some_and(|info| {
-            info.methods
-                .iter()
-                .any(|other| same(other) && flagged(index, info, other.flags))
-        })
-    };
-    if method.is_static || method.name == "<init>" {
-        return marked(declaring);
-    }
-    marked(declaring) || index.lineage_seen(declaring).iter().any(|ancestor| marked(ancestor))
+    any_declaration(index, declaring, method, |info, other| {
+        flagged(index, info, other.flags)
+    })
 }
 
 /// Annotations that make SpotBugs read a method's `null` result as meant: JSR-305 and SpotBugs `@Nullable`,
@@ -49,25 +38,29 @@ const ON_PURPOSE: &[&str] = &[
 
 /// Whether a method, or a method it overrides, carries one of `ON_PURPOSE`.
 pub fn on_purpose(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
+    any_declaration(index, declaring, method, |_, other| {
+        let mut annotations = other.detail.annotations.iter();
+        annotations.any(|name| ON_PURPOSE.contains(&name.as_str()))
+    })
+}
+
+/// Whether the method, or one it overrides, is declared in a way that `marked` accepts.
+fn any_declaration(
+    index: &TypeIndex,
+    declaring: &str,
+    method: &Method,
+    marked: impl Fn(&ClassInfo, &Method) -> bool,
+) -> bool {
     let same = |other: &Method| {
         other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static
     };
-    let marked = |class: &str| {
-        index.get_seen(class).is_some_and(|info| {
-            info.methods.iter().any(|other| {
-                same(other)
-                    && other
-                        .detail
-                        .annotations
-                        .iter()
-                        .any(|name| ON_PURPOSE.contains(&name.as_str()))
-            })
-        })
+    let marked_in = |class: &str| {
+        index
+            .get_seen(class)
+            .is_some_and(|info| info.methods.iter().any(|other| same(other) && marked(info, other)))
     };
-    if method.is_static || method.name == "<init>" {
-        return marked(declaring);
-    }
-    marked(declaring) || index.lineage_seen(declaring).iter().any(|ancestor| marked(ancestor))
+    marked_in(declaring)
+        || (method.is_instance_method() && index.lineage_seen(declaring).iter().any(|ancestor| marked_in(ancestor)))
 }
 
 /// Annotations SpotBugs' null patterns read as "never null" on a parameter or a method's result, by full name. JSR-305
@@ -220,8 +213,7 @@ fn overridden<'i>(index: &'i TypeIndex, declaring: &str, method: &Method) -> Vec
             seen.push(above.clone());
             let parameters = index
                 .get_seen(above)
-                .map(|class| class.type_parameters.clone())
-                .unwrap_or_default();
+                .map_or_default(|class| class.type_parameters.clone());
             let filled = parameters
                 .iter()
                 .zip(arguments)
@@ -240,7 +232,7 @@ pub fn nonnull_parameters(index: &TypeIndex, declaring: &str, method: &Method) -
     if method.varargs {
         return 0;
     }
-    let inherits = !method.is_static && method.name != "<init>";
+    let inherits = method.is_instance_method();
     let defaulted = by_default(index, declaring, false);
     let above = if inherits {
         overridden(index, declaring, method)
@@ -253,8 +245,7 @@ pub fn nonnull_parameters(index: &TypeIndex, declaring: &str, method: &Method) -
             .detail
             .parameter_annotations
             .get(position)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+            .map_or_default(Vec::as_slice);
         if says_maybe_null(written) {
             continue;
         }

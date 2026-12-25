@@ -5,7 +5,8 @@ use crate::typescript::rules::loop_repeats::names::name_of;
 use crate::typescript::rules::loop_repeats::paging::{
     is_arithmetic_self_update, is_counter_step, is_identifier_assignment,
 };
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::number_value;
+use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 pub fn identifier_name(node: Option<Node>) -> Option<String> {
@@ -15,13 +16,6 @@ pub fn identifier_name(node: Option<Node>) -> Option<String> {
 pub fn has_operator(node: Node, operators: &[&str]) -> bool {
     node.text("operator")
         .is_some_and(|operator| operators.contains(&operator.as_ref()))
-}
-
-pub fn number(node: Option<Node>) -> Option<f64> {
-    match node.filter(|node| node.is("Literal"))?.get("value") {
-        Value::Number(value) => Some(value),
-        _ => None,
-    }
 }
 
 fn raised_name(node: Node) -> Option<String> {
@@ -54,7 +48,7 @@ pub fn declared_value<'v>(node: Node<'v>, nodes: &[Node<'v>]) -> Node<'v> {
 
 pub fn is_page_number(node: Option<Node>, counters: &HashSet<String>) -> bool {
     let shifted = node.filter(|node| {
-        node.is("BinaryExpression") && has_operator(*node, &["+", "-"]) && number(node.node("right")).is_some()
+        node.is("BinaryExpression") && has_operator(*node, &["+", "-"]) && number_value(node.node("right")).is_some()
     });
     let read = shifted.map_or(node, |node| node.node("left"));
     identifier_name(read).is_some_and(|name| counters.contains(&name))
@@ -83,6 +77,6 @@ pub fn is_page_offset<'v>(offset: Node<'v>, nodes: &[Node<'v>], counters: &HashS
 pub fn is_same_amount(one: Node, other: Node) -> bool {
     match identifier_name(Some(one)) {
         Some(name) => identifier_name(Some(other)) == Some(name),
-        None => number(Some(one)).is_some_and(|value| number(Some(other)) == Some(value)),
+        None => number_value(Some(one)).is_some_and(|value| number_value(Some(other)) == Some(value)),
     }
 }

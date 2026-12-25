@@ -222,16 +222,15 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
             Function::Arrow(arrow) => arrow.body.as_expression(),
             Function::Declared(_) => None,
         };
-        let result = match short {
-            Some(body) => self.evaluate(body),
-            None => {
-                self.returns.push(Vec::new());
-                if let Some(body) = function.body() {
-                    self.statements(&body.statements);
-                }
-                let returns = self.returns.pop().unwrap_or_default();
-                returns.into_iter().reduce(Value::either).unwrap_or_default()
+        let result = if let Some(body) = short {
+            self.evaluate(body)
+        } else {
+            self.returns.push(Vec::new());
+            if let Some(body) = function.body() {
+                self.statements(&body.statements);
             }
+            let returns = self.returns.pop().unwrap_or_default();
+            returns.into_iter().reduce(Value::either).unwrap_or_default()
         };
         self.this = kept;
         self.module = outer;

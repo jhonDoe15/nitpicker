@@ -3,6 +3,7 @@ use crate::typescript::rules::runtime::function_values::declaration_kind;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::security_values::defs;
+pub use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -30,16 +31,6 @@ pub fn unwrap_of<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {
         node = inner;
     }
     node
-}
-
-/// `calleeNameOf`: the name of an identifier callee or of the member a plain member callee calls.
-pub fn callee_name(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    (callee.is("MemberExpression") && !callee.flag("computed"))
-        .then(|| name_of(callee.node("property")))
-        .flatten()
 }
 
 fn is_listing(node: Node) -> bool {

@@ -139,8 +139,7 @@ fn own_parameters(unchecked: &Unchecked, node: Node, call: &Call) -> Vec<String>
         .lint
         .index
         .get(&call.declaring)
-        .map(|info| info.type_parameters.iter().map(|(name, _)| name).collect::<Vec<_>>())
-        .unwrap_or_default();
+        .map_or_default(|info| info.type_parameters.iter().map(|(name, _)| name).collect::<Vec<_>>());
     let own = method.type_parameters.len().saturating_sub(class.len());
     let listed = method.type_parameters[own..].iter().eq(class);
     method.type_parameters[..if listed { own } else { method.type_parameters.len() }].to_vec()

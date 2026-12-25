@@ -22,7 +22,7 @@ fn class(name: &str, superclass: Option<&str>, interfaces: &[&str]) -> ClassInfo
     ClassInfo {
         name: name.to_string(),
         superclass: superclass.map(String::from),
-        interfaces: interfaces.iter().map(|name| name.to_string()).collect(),
+        interfaces: interfaces.iter().map(ToString::to_string).collect(),
         ..ClassInfo::default()
     }
 }
@@ -56,7 +56,7 @@ fn a_listed_entry_that_does_not_exist_matches_literally_and_others_stay_hidden()
     let other = PathBuf::from("/no/such/entry");
     assert!(!loaded(Some(std::slice::from_ref(&other))).seen(LIB_CLASS));
     let mut index = TypeIndex::default();
-    index.set_view(&[other.clone()]);
+    index.set_view(std::slice::from_ref(&other));
     index.load_binaries(&[other]);
     assert_eq!(index.binary_classes(), 0);
 }

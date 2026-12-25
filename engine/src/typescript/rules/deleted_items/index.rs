@@ -170,8 +170,7 @@ impl Index {
         for each in helpers
             .iter()
             .find(|(known, _)| known == key)
-            .map(|(_, named)| named.as_slice())
-            .unwrap_or_default()
+            .map_or_default(|(_, named)| named.as_slice())
         {
             if best.is_none_or(|top| each.1 > top.1) {
                 best = Some(each);

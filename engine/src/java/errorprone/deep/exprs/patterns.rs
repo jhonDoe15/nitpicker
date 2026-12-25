@@ -4,7 +4,7 @@ use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
 use tree_sitter::Node;
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn instance_of(&mut self, node: Node<'t>, level: usize) {
         self.push(level, "INSTANCE_OF", token(node, "instanceof"), Some(node));
         if let Some(left) = node.child_by_field_name("left") {
@@ -42,7 +42,7 @@ impl<'c, 't> Build<'c, 't> {
         } else {
             (Vec::new(), Some(written))
         };
-        let modified = keyword.or(annotations.first().map(|first| first.start_byte()));
+        let modified = keyword.or(annotations.first().map(Node::start_byte));
         self.push(
             level,
             "BINDING_PATTERN",
@@ -139,9 +139,9 @@ impl<'c, 't> Build<'c, 't> {
         }
         if let Some(body) = node.child_by_field_name("body") {
             if body.kind() == "block" {
-                self.statement(body, level + 1)
+                self.statement(body, level + 1);
             } else {
-                self.expr(body, level + 1)
+                self.expr(body, level + 1);
             }
         }
     }

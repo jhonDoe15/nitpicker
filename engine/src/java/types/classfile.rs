@@ -3,28 +3,29 @@ use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
 use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, MethodParts, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
-struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
+/// Reads the big-endian numbers of a class file.
+pub(super) struct Reader<'a> {
+    pub(super) data: &'a [u8],
+    pub(super) at: usize,
 }
 
-impl<'a> Reader<'a> {
-    fn u1(&mut self) -> Option<u8> {
+impl Reader<'_> {
+    pub(super) fn u1(&mut self) -> Option<u8> {
         let value = *self.data.get(self.at)?;
         self.at += 1;
         Some(value)
     }
-    fn u2(&mut self) -> Option<u16> {
+    pub(super) fn u2(&mut self) -> Option<u16> {
         let bytes = self.data.get(self.at..self.at + 2)?;
         self.at += 2;
         Some(u16::from_be_bytes([bytes[0], bytes[1]]))
     }
-    fn u4(&mut self) -> Option<u32> {
+    pub(super) fn u4(&mut self) -> Option<u32> {
         let bytes = self.data.get(self.at..self.at + 4)?;
         self.at += 4;
         Some(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
-    fn skip(&mut self, count: usize) -> Option<()> {
+    pub(super) fn skip(&mut self, count: usize) -> Option<()> {
         self.at = self.at.checked_add(count)?;
         (self.at <= self.data.len()).then_some(())
     }
@@ -477,8 +478,8 @@ fn type_annotation<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u
     let target = reader.u1()?;
     let index = match target {
         0x00 | 0x01 | 0x16 => reader.u1()?,
-        0x10 | 0x17 => reader.skip(2).map(|_| 0)?,
-        0x11 | 0x12 => reader.skip(2).map(|_| 0)?,
+        0x10 | 0x17 => reader.skip(2).map(|()| 0)?,
+        0x11 | 0x12 => reader.skip(2).map(|()| 0)?,
         0x13..=0x15 => 0,
         _ => return None,
     };
@@ -1019,22 +1020,19 @@ fn drop_enclosing_instance(method: &mut Method, signature: Option<&[u8]>) {
             .method()
         })
         .filter(|(_, listed, _)| listed.len() + 1 == count);
-    match generic {
-        Some((type_parameters, listed, _)) => {
-            method.generic_parameters = listed;
-            method.type_bounds = type_parameters.iter().map(|(_, bound)| bound.clone()).collect();
-            method.type_parameters = type_parameters.into_iter().map(|(name, _)| name).collect();
-            method.shown = signature
-                .and_then(|text| show_parameters(text, method.varargs))
-                .unwrap_or_default();
-        }
-        None => {
-            method.generic_parameters.remove(0);
-            method.shown = method
-                .shown
-                .split_once(',')
-                .map_or_else(String::new, |(_, rest)| rest.to_string());
-        }
+    if let Some((type_parameters, listed, _)) = generic {
+        method.generic_parameters = listed;
+        method.type_bounds = type_parameters.iter().map(|(_, bound)| bound.clone()).collect();
+        method.type_parameters = type_parameters.into_iter().map(|(name, _)| name).collect();
+        method.shown = signature
+            .and_then(|text| show_parameters(text, method.varargs))
+            .unwrap_or_default();
+    } else {
+        method.generic_parameters.remove(0);
+        method.shown = method
+            .shown
+            .split_once(',')
+            .map_or_else(String::new, |(_, rest)| rest.to_string());
     }
     if method.names.len() == count {
         method.names.remove(0);
@@ -1196,8 +1194,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     };
     let package_name = internal
         .rsplit_once('/')
-        .map(|(package, _)| package.replace('/', "."))
-        .unwrap_or_default();
+        .map_or_default(|(package, _)| package.replace('/', "."));
     let name = dotted(internal);
     let superclass = class_name(reader.u2()?);
     let interfaces = (0..reader.u2()?)
@@ -1491,8 +1488,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 contract: found
                     .contract
                     .and_then(&utf8)
-                    .map(|text| String::from_utf8_lossy(text).into_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|text| String::from_utf8_lossy(text).into_owned()),
                 starts: found.starts,
             }));
         }

@@ -36,8 +36,7 @@ fn getter(name: &str) -> String {
     let mut letters = bare.chars();
     letters
         .next()
-        .map(|first| first.to_lowercase().chain(letters).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_lowercase().chain(letters).collect())
 }
 
 impl Walk<'_> {

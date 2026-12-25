@@ -6,7 +6,7 @@ use crate::typescript::rules::lifecycles::collections::{
 };
 use crate::typescript::rules::runtime::lifecycles::scopes::is_constructor_function;
 use crate::typescript::rules::runtime::memo::clears::is_on_rejection_path;
-use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};
+use crate::typescript::rules::support::nodes::{is_declarator_id, is_function, name_of, unwrap_expression};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -85,11 +85,6 @@ fn binding_at<'v>(scopes: &Scopes<'_, 'v>, place: &Place<'v>) -> Option<Binding<
     })
 }
 
-fn is_declaration(used: Node) -> bool {
-    used.parent()
-        .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(used))
-}
-
 fn is_in_constructor(used: Node) -> bool {
     used.ancestors()
         .find(|ancestor| is_function(*ancestor))
@@ -102,7 +97,7 @@ fn keeps_entries(used: Node, container: Node) -> bool {
         Use::Add { method, .. } => method == "set" && !is_on_rejection_path(used),
         Use::Remove => removes_only_at_the_end(used, container),
         Use::Reassign => is_in_constructor(used),
-        Use::Escape => is_declaration(used),
+        Use::Escape => is_declarator_id(used),
     }
 }
 

@@ -57,8 +57,7 @@ fn recorded_counterexamples_name_what_z3_names() {
             }
             let conditions: Vec<Term> = row["conditions"]
                 .as_array()
-                .map(|all| all.iter().map(term_of).collect())
-                .unwrap_or_default();
+                .map_or_default(|all| all.iter().map(term_of).collect());
             let found = counterexample(&conditions, &term_of(&row["query"]), options_of(&row));
             let expected = row["z3"].as_str().unwrap_or("none");
             if recorded.contains(&file) && found == Counterexample::Unsettled {

@@ -75,10 +75,10 @@ fn class_hash(context: &Context, own: &str, call: Node) -> bool {
     if object.is_some_and(|object| object.kind() == "super" || folded_text(context, object)) {
         return false;
     }
-    if let Some(object) = object.filter(|object| object.kind() != "this") {
-        if matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if name.contains('&')) {
-            return true;
-        }
+    if let Some(object) = object.filter(|object| object.kind() != "this")
+        && matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if name.contains('&'))
+    {
+        return true;
     }
     let receiver = match object {
         Some(object) if object.kind() != "this" => context.resolver.type_of(object).map(|kind| kind.erased()),
@@ -111,8 +111,7 @@ fn signed(context: &Context, own: &str, node: Node, depth: usize) -> Option<Sign
         "cast_expression" => {
             let to = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             let value = node.child_by_field_name("value")?;
             matches!(to, "int" | "short")
                 .then(|| signed(context, own, value, depth + 1))
@@ -358,8 +357,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
         "cast_expression" => {
             let to = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             let Some(value) = node.child_by_field_name("value").map(unwrap) else {
                 return;
             };

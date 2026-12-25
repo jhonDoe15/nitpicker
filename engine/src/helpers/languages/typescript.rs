@@ -4,6 +4,7 @@ mod resolve;
 
 use super::Listing;
 use crate::helpers::{Declared, Source, Traits, Visibility};
+use crate::stated::facts::is_generated;
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
@@ -43,12 +44,6 @@ fn guard(function_result: Option<&TSType>, text: &str) -> Option<String> {
             .unwrap_or("asserts")
             .to_string(),
     )
-}
-
-fn generated(text: &str) -> bool {
-    text.lines()
-        .take(5)
-        .any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
 }
 
 fn framework_file(file: &ParsedFile) -> bool {
@@ -117,7 +112,7 @@ impl Found<'_> {
     fn traits(&self, generic: bool, is_async: bool, result: Option<&TSType>) -> Traits {
         Traits {
             test: test_file(self.name),
-            generated: generated(self.file.text),
+            generated: is_generated(self.file.text),
             wired: framework_file(self.file),
             generic,
             is_async,

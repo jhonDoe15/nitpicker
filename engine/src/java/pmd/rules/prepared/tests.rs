@@ -68,7 +68,7 @@ fn a_request_without_a_list_never_lends_its_empty_rules_to_one_with_a_list() {
 #[test]
 fn idle_copies_never_outnumber_the_cores() {
     let rules = rules("idle.json", &two("PreparedIdle"), None);
-    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
+    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     let lent: Vec<_> = (0..cores + 3).map(|_| rules.prepared.lend()).collect();
     drop(lent);
     assert_eq!(rules.prepared.idle.lock().expect("idle").len(), cores);

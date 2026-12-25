@@ -6,7 +6,8 @@ use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{changing_names, own_names, pass_nodes};
 use crate::typescript::rules::loop_repeats::names::{callee_name, name_of, referenced_names};
 use crate::typescript::rules::loop_repeats::paging::names_in;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::is_number;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
 
@@ -30,10 +31,6 @@ fn slice_of(node: Node) -> Option<Slice> {
         source: callee.node("object")?,
         bounds: node.nodes("arguments"),
     })
-}
-
-fn is_number(node: Option<Node>, value: f64) -> bool {
-    node.is_some_and(|node| node.is("Literal") && node.get("value") == Value::Number(value))
 }
 
 fn ends_one_after(start: Node, end: Node) -> bool {

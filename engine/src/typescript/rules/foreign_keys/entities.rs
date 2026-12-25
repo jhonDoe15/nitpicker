@@ -2,6 +2,7 @@
 use crate::typescript::rules::persistence::orm_bindings::{
     Orm, merged_properties, object_of, orm_of, properties_of, static_key_name, value_of,
 };
+use crate::typescript::rules::support::nodes::literal_value;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
@@ -33,18 +34,12 @@ struct Relation<'s> {
     options: HashMap<String, Node<'s>>,
 }
 
-fn literal_of(value: Option<Node>) -> Value {
-    value
-        .filter(|value| value.is("Literal"))
-        .map_or(Value::Null, |value| value.get("value"))
-}
-
 fn is_false(value: Option<Node>) -> bool {
-    literal_of(value) == Value::Bool(false)
+    literal_value(value) == Value::Bool(false)
 }
 
 fn is_truthy(value: Option<Node>) -> bool {
-    let literal = literal_of(value);
+    let literal = literal_value(value);
     literal == Value::Bool(true)
         || (matches!(literal, Value::Text(..))
             && value
@@ -185,7 +180,7 @@ impl<'s> Entities<'_, '_, 's> {
             .into_iter()
             .next()
             .or_else(|| self.decorators_of(member, RELATION).into_iter().next());
-        column.map(|column| self.options_of(column.call)).unwrap_or_default()
+        column.map_or_default(|column| self.options_of(column.call))
     }
 
     fn relation_of(&self, member: Node<'s>) -> Option<Relation<'s>> {
@@ -234,7 +229,7 @@ impl<'s> Entities<'_, '_, 's> {
 
     fn is_primary(&self, member: Node<'s>) -> bool {
         !self.decorators_of(member, PRIMARY).is_empty()
-            || literal_of(self.column_options(member).get("primary").copied()) == Value::Bool(true)
+            || literal_value(self.column_options(member).get("primary").copied()) == Value::Bool(true)
     }
 
     fn is_indexed_member(&self, member: Node<'s>) -> bool {
@@ -274,7 +269,7 @@ pub fn unindexed_relations<'s>(scopes: &Scopes<'_, 's>, class: Node<'s>) -> Vec<
     if !entities.decorators_of(class, VIEWS).is_empty() {
         return Vec::new();
     }
-    let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = class.node("body").map_or_default(|body| body.nodes("body"));
     members
         .iter()
         .filter_map(|member| {

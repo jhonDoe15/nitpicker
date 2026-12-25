@@ -5,6 +5,7 @@ use super::words::{has_credential_shape, is_hardcoded_secret, is_secret_name};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::quasi_text;
+use std::borrow::Cow;
 
 const RULE: &str = "no-hardcoded-secret";
 const CREDENTIAL: &str = "Read it from the environment or a secrets manager: this string looks like a credential (access key, token, private key, or a password in a URL).";
@@ -18,14 +19,14 @@ fn hardcoded(name: &str) -> String {
 fn property_key(node: Node) -> Option<String> {
     let key = node.node("key")?;
     if !node.flag("computed") && key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_key(key)
 }
 
 fn binding_name(target: Node) -> Option<String> {
     match target.kind() {
-        "Identifier" => target.name().map(|name| name.into_owned()),
+        "Identifier" => target.name().map(Cow::into_owned),
         "MemberExpression" => member_name(target),
         _ => None,
     }
@@ -92,14 +93,14 @@ pub fn check(context: &mut Context) {
         found: Vec::new(),
     };
     for node in view.nodes() {
-        if let Some((Some(name), Some(value))) = named_value(node) {
-            if is_secret_name(&name) {
-                for part in literal_parts(value)
-                    .into_iter()
-                    .filter(|part| is_hardcoded_secret(&part.text, &name))
-                {
-                    reports.report(part.node, hardcoded(&name));
-                }
+        if let Some((Some(name), Some(value))) = named_value(node)
+            && is_secret_name(&name)
+        {
+            for part in literal_parts(value)
+                .into_iter()
+                .filter(|part| is_hardcoded_secret(&part.text, &name))
+            {
+                reports.report(part.node, hardcoded(&name));
             }
         }
         if credential_text(node).is_some_and(|text| has_credential_shape(&text)) {

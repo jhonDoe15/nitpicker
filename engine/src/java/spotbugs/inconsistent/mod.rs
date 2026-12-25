@@ -122,7 +122,7 @@ fn access_of<'a>(context: &Context<'a>, node: Node<'a>) -> Vec<(Node<'a>, bool, 
 }
 
 /// Notes the fields the file declares and every access the file makes to a field of the run.
-pub fn gather<'a>(context: &Context<'a>, sync: &Sync) {
+pub fn gather(context: &Context<'_>, sync: &Sync) {
     if !context.wants(&[PATTERN]) {
         return;
     }

@@ -3,6 +3,7 @@ use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::fmt;
 use std::ops::Deref;
+use std::sync::PoisonError;
 use std::sync::{Arc, LazyLock, RwLock};
 
 static NUMBERS: LazyLock<RwLock<FxHashMap<String, u32>>> = LazyLock::new(Default::default);
@@ -14,7 +15,7 @@ thread_local! {
 fn known(name: &str) -> Option<u32> {
     NUMBERS
         .read()
-        .unwrap_or_else(|held| held.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .get(name)
         .copied()
 }
@@ -23,7 +24,7 @@ fn number(name: &str) -> u32 {
     if let Some(known) = known(name) {
         return known;
     }
-    let mut numbers = NUMBERS.write().unwrap_or_else(|held| held.into_inner());
+    let mut numbers = NUMBERS.write().unwrap_or_else(PoisonError::into_inner);
     let next = numbers.len() as u32;
     *numbers.entry(name.to_string()).or_insert(next)
 }
@@ -88,7 +89,7 @@ impl Named {
     }
 
     pub fn numbered(&self, number: u32) -> &[u32] {
-        self.lists.get(number as usize).map(Vec::as_slice).unwrap_or_default()
+        self.lists.get(number as usize).map_or_default(Vec::as_slice)
     }
 
     pub fn get(&self, name: &str) -> Option<&Vec<u32>> {

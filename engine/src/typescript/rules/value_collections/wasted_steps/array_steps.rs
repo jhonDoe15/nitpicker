@@ -48,7 +48,7 @@ fn is_inline_callback(node: Option<Node>) -> bool {
         .is_some_and(|value| value.is("ArrowFunctionExpression") || value.is("FunctionExpression"))
 }
 
-pub fn filter_first<'v>(member: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn filter_first(member: Node<'_>) -> Option<(Node<'_>, String)> {
     let (filtered, _) = method_call(member.node("object")?, "filter")?;
     let takes_first = if member.flag("computed") {
         number_value(member.node("property")) == Some(0.0)
@@ -86,14 +86,14 @@ fn is_boolean_use(outer: Node) -> bool {
         && callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
 }
 
-pub fn find_as_boolean<'v>(call: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn find_as_boolean(call: Node<'_>) -> Option<(Node<'_>, String)> {
     let (found, _) = method_call(call, "find")?;
     let arguments = found.nodes("arguments");
     let takes_callback = arguments.len() == 1 && is_inline_callback(arguments.first().copied());
     (takes_callback && is_boolean_use(outer(call))).then(|| (call, FIND_AS_BOOLEAN.to_string()))
 }
 
-pub fn map_flat<'v>(call: Node<'v>) -> Option<(Node<'v>, String)> {
+pub fn map_flat(call: Node<'_>) -> Option<(Node<'_>, String)> {
     let (flat, receiver) = method_call(call, "flat")?;
     let depth = flat.nodes("arguments");
     let once = depth.is_empty() || (depth.len() == 1 && number_value(depth.first().copied()) == Some(1.0));

@@ -19,7 +19,7 @@ fn declares_equals(index: &TypeIndex, class: &str) -> bool {
         .lineage(class)
         .iter()
         .filter(|name| *name != OBJECT)
-        .any(|name| index.get(name).is_some_and(|info| has_equals(info)))
+        .any(|name| index.get(name).is_some_and(has_equals))
 }
 
 /// Whether the class or a class it extends declares `equals`. An interface that repeats the declaration

@@ -104,10 +104,7 @@ fn settings(context: &Context, nodes: &[Node], marks: &[(usize, Node, Load)]) ->
         let Some(name) = call.child_by_field_name("name").map(|written| context.text(written)) else {
             continue;
         };
-        let given = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let given = call.child_by_field_name("arguments").map_or_default(named_children);
         if given.len() != 2 {
             continue;
         }

@@ -44,8 +44,7 @@ pub fn uses_this(context: &Context, lambda: Node) -> bool {
             "method_invocation" if node.child_by_field_name("object").is_none() => {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| context.text(name));
                 enclosing_types(context.resolver.scope, lambda)
                     .iter()
                     .find_map(|class| declared_in(context, class, name))

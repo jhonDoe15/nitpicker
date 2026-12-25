@@ -3,6 +3,7 @@
 //! unexecuted (a builder handed to another call), or unknown.
 use super::names::{is_function, name_of};
 use crate::typescript::rules::effects::flow::is_terminal_method;
+use crate::typescript::rules::support::nodes::{assignment_target, called_method};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -131,12 +132,6 @@ fn is_executing_step(link: Node) -> bool {
     method.is_some_and(|method| PROMISE_STEPS.contains(&method.as_str()) || is_terminal_method(Some(&method)))
 }
 
-fn callee_method(call: Node) -> Option<String> {
-    call.node("callee")
-        .filter(|callee| callee.is("MemberExpression"))
-        .and_then(|callee| name_of(callee.node("property")))
-}
-
 /// `isCombinatorCall`: `Promise.all(...)`, `allSettled`, `any` or `race`.
 pub fn is_combinator_call(node: Option<Node>) -> bool {
     let Some(call) = node.filter(|node| node.is("CallExpression")) else {
@@ -146,7 +141,7 @@ pub fn is_combinator_call(node: Option<Node>) -> bool {
         return false;
     };
     name_of(callee.node("object")).as_deref() == Some("Promise")
-        && callee_method(call).is_some_and(|method| COMBINATORS.contains(&method.as_str()))
+        && called_method(call).is_some_and(|method| COMBINATORS.contains(&method.as_str()))
 }
 
 fn is_combinator_argument(top: Node) -> bool {
@@ -162,7 +157,7 @@ fn is_collected(top: Node) -> bool {
     let method = top
         .parent()
         .filter(|parent| parent.is("CallExpression"))
-        .and_then(callee_method);
+        .and_then(called_method);
     method.is_some_and(|method| COLLECTORS.contains(&method.as_str()))
 }
 
@@ -172,7 +167,7 @@ fn callback_result(function: Node) -> Execution {
     }
     let call = function
         .parent()
-        .filter(|call| call.is("CallExpression") && callee_method(*call).is_some());
+        .filter(|call| call.is("CallExpression") && called_method(*call).is_some());
     let Some(top) = call.map(chain_top) else {
         return Execution::Unknown;
     };
@@ -196,18 +191,6 @@ fn returned(top: Node) -> Execution {
 fn is_discarded_argument(top: Node) -> bool {
     let Some(parent) = top.parent() else { return false };
     parent.is("Property") || (parent.is("CallExpression") && parent.nodes("arguments").contains(&top))
-}
-
-fn assignment_target(top: Node) -> Option<Node> {
-    let parent = top.parent()?;
-    if parent.is("VariableDeclarator") && parent.node("init") == Some(top) {
-        return parent.node("id");
-    }
-    if parent.is("AssignmentExpression") && parent.node("right") == Some(top) {
-        parent.node("left")
-    } else {
-        None
-    }
 }
 
 fn direct_execution(node: Node) -> Execution {

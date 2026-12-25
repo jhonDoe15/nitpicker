@@ -2,6 +2,7 @@
 use super::decisions::decision_facts;
 use super::documented::is_script;
 use super::names::may_name_constant;
+use super::refusal::refuses;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site, value_site};
 use super::uses::{declared_return_type, own_field_names, param_facts, param_use_facts, read_facts, returned_field};
@@ -76,12 +77,7 @@ fn receiver_key(cx: &mut Cx, scope: &mut Scope, target: u32) -> Found<Option<Str
         K::PROPERTY_ACCESS_EXPRESSION => {
             let own = expression(t, value)
                 .is_some_and(|base| t.kind(base) == K::THIS_KEYWORD && is_owner_this(cx, scope, base));
-            Ok(own.then(|| {
-                format!(
-                    "this.{}",
-                    name_of(t, value).map(|name| own_text(t, name)).unwrap_or_default()
-                )
-            }))
+            Ok(own.then(|| format!("this.{}", name_of(t, value).map_or_default(|name| own_text(t, name)))))
         }
         _ => Ok(None),
     }
@@ -174,7 +170,7 @@ fn mutation_of_value(t: T, node: u32) -> Option<String> {
     let outer = outermost_wrapper(t, node);
     let access = t.parent(outer)?;
     if t.kind(access) == K::PROPERTY_ACCESS_EXPRESSION && expression(t, access) == Some(outer) {
-        let name = name_of(t, access).map(|name| own_text(t, name)).unwrap_or_default();
+        let name = name_of(t, access).map_or_default(|name| own_text(t, name));
         let called = t
             .parent(access)
             .is_some_and(|call| t.kind(call) == K::CALL_EXPRESSION && expression(t, call) == Some(access));
@@ -602,14 +598,13 @@ fn held_references(cx: &mut Cx, file: u32, nodes: &[u32]) -> Found<Vec<usize>> {
         else {
             continue;
         };
-        let known = match cx.registry.held_by_constant.get(&declaration) {
-            Some(known) => Rc::clone(known),
-            None => {
-                let outside = outside_closures(&cx.table(declaration.file), declaration.node);
-                let references = Rc::new(value_references(cx, declaration.file, &outside)?);
-                cx.registry.held_by_constant.insert(declaration, Rc::clone(&references));
-                references
-            }
+        let known = if let Some(known) = cx.registry.held_by_constant.get(&declaration) {
+            Rc::clone(known)
+        } else {
+            let outside = outside_closures(&cx.table(declaration.file), declaration.node);
+            let references = Rc::new(value_references(cx, declaration.file, &outside)?);
+            cx.registry.held_by_constant.insert(declaration, Rc::clone(&references));
+            references
         };
         sites.extend(known.iter().copied());
     }
@@ -780,7 +775,7 @@ fn is_entry(cx: &mut Cx, index: usize) -> Found<bool> {
                 | K::CLASS_EXPRESSION
         ) && has_modifier(t, node, K::DECORATOR)
     };
-    if has_modifier(t, member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
+    if t.has_effective_modifier(member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
         return Ok(true);
     }
     let class = site.class_entry.map(|entry| cx.registry.entries[entry].node);
@@ -794,10 +789,10 @@ fn is_entry(cx: &mut Cx, index: usize) -> Found<bool> {
     let Some(class) = class else { return Ok(false) };
     for (_, types) in heritage_clauses(t, class.node) {
         for clause in types {
-            if let Some(kind) = cx.type_at(At { file, node: clause })? {
-                if cx.has_property(&kind, &name)? {
-                    return Ok(true);
-                }
+            if let Some(kind) = cx.type_at(At { file, node: clause })?
+                && cx.has_property(&kind, &name)?
+            {
+                return Ok(true);
             }
         }
     }
@@ -839,16 +834,19 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
         fact["entry"] = json!(true);
     }
     add_list(&mut fact, "params", param_facts(cx, &scope)?);
-    if kind != "constructor" {
-        if let Some(returns) = declared_return_type(cx, &scope)? {
-            fact["returns"] = json!(returns);
-        }
+    if kind != "constructor"
+        && let Some(returns) = declared_return_type(cx, &scope)?
+    {
+        fact["returns"] = json!(returns);
     }
     if let Some(generics) = wiring::generic_signature(&table, root, is_script(cx.path(file))) {
         fact["generics"] = json!(generics);
     }
     if bodyless {
         return Ok(fact);
+    }
+    if refuses(&table, root) {
+        fact["refuses"] = json!(true);
     }
     if let Some(forward) = forward_fact(cx, &scope)? {
         fact["forward"] = forward;

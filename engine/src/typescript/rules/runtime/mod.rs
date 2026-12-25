@@ -1,7 +1,7 @@
 //! Rules about child processes, promises, timers, listeners, streams, fan-out and resource release. They all read
 //! the ESTree-shaped view.
 mod backoff;
-mod batches;
+pub(crate) mod batches;
 mod cancellation;
 mod catch_names;
 pub(crate) mod child_heaps;
@@ -25,12 +25,12 @@ pub mod races;
 mod registrations;
 mod registry;
 mod release;
-mod stream_rows;
+pub(crate) mod stream_rows;
 pub(crate) mod subscriptions;
 pub(in crate::typescript::rules) mod sync_apis;
 mod time;
 mod timers;
-mod unique_names;
+pub(crate) mod unique_names;
 mod walk;
 mod wall_clock;
 pub(crate) mod waterfalls;

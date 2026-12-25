@@ -5,13 +5,13 @@ use crate::engine::source::children;
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// `MODIFIERS`, with the annotations among the modifiers and any written elsewhere on the declaration.
     pub fn modifiers(&mut self, holder: Node<'t>, level: usize, fallback: Option<usize>, more: &[Node<'t>]) {
         let modifiers = children(holder).into_iter().find(|part| part.kind() == "modifiers");
         let pos = modifiers.map(|found| found.start_byte()).or(fallback);
         self.push(level, "MODIFIERS", pos, modifiers);
-        let mut annotations: Vec<Node<'t>> = modifiers.map(code_children).unwrap_or_default();
+        let mut annotations: Vec<Node<'t>> = modifiers.map_or_default(code_children);
         annotations.extend(more.iter().copied());
         for annotation in annotations
             .into_iter()
@@ -32,14 +32,12 @@ impl<'c, 't> Build<'c, 't> {
         let class = annotation
             .child_by_field_name("name")
             .and_then(|name| resolver.class_name(annotation, self.text(name)));
-        match class.and_then(|class| resolver.index.get(&class)) {
-            Some(info) => info
-                .targets
-                .is_none_or(|bits| bits & (self.applicable | target::bit("TYPE_USE")) != 0),
-            None => {
-                self.give_up(line!());
-                true
-            }
+        if let Some(info) = class.and_then(|class| resolver.index.get(&class)) {
+            info.targets
+                .is_none_or(|bits| bits & (self.applicable | target::bit("TYPE_USE")) != 0)
+        } else {
+            self.give_up(line!());
+            true
         }
     }
 

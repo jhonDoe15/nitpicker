@@ -36,7 +36,7 @@ fn declarations(script: &str) -> Option<String> {
 
 /// Finds a module nearly as the compiler does. A miss is found out later, by the order of the program it leads to.
 fn resolver() -> Resolver {
-    let texts = |names: &[&str]| -> Vec<String> { names.iter().map(|name| name.to_string()).collect() };
+    let texts = |names: &[&str]| -> Vec<String> { names.iter().map(ToString::to_string).collect() };
     let alias = |script: &str, sources: &[&str]| (script.to_string(), texts(sources));
     Resolver::new(ResolveOptions {
         extensions: texts(&[".ts", ".tsx", ".d.ts", ".js", ".jsx"]),

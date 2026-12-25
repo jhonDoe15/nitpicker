@@ -4,9 +4,11 @@
 use super::Context;
 use super::fixes::Fix;
 use super::reach::{is_default, rule_body};
-use super::switch_cases::{labels, statements_of};
+use super::switch_cases::statements_of;
 use super::switch_fixes::{assignment_of, value_of};
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, walk};
+use crate::java::errorprone::statement_switch::has_null;
+use crate::java::helpers::is_within;
 use tree_sitter::Node;
 
 fn is_comment(node: Node) -> bool {
@@ -18,7 +20,7 @@ fn orphans(context: &Context, body: Node, outer: (usize, usize), printed: (usize
     let mut found = Vec::new();
     walk(body, |node| {
         let (start, end) = (node.start_byte(), node.end_byte());
-        if is_comment(node) && outer.0 <= start && end <= outer.1 && !(start.max(printed.0) <= end.min(printed.1)) {
+        if is_comment(node) && outer.0 <= start && end <= outer.1 && start.max(printed.0) > end.min(printed.1) {
             found.push(context.text(node).to_string());
         }
     });
@@ -30,40 +32,25 @@ fn orphans(context: &Context, body: Node, outer: (usize, usize), printed: (usize
     }
 }
 
-/// `NullDefaultKind` of a case that holds `default`: `case null, default` or a plain `default`.
-fn null_and_default(case: Node) -> bool {
-    labels(case)
-        .into_iter()
-        .any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))
-}
-
 fn range(node: Node) -> (usize, usize) {
     (node.start_byte(), node.end_byte())
 }
 
 /// The scope a `return` leaves: the nearest method, lambda or class body between it and the switch, or the switch.
 fn returns_from_switch(statement: Node, switch: Node) -> bool {
-    let mut above = parent(statement);
-    while let Some(at) = above {
-        if at.id() == switch.id() {
-            return true;
-        }
-        if matches!(
+    is_within(statement, switch, |at| {
+        matches!(
             at.kind(),
             "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body"
-        ) {
-            return false;
-        }
-        above = parent(at);
-    }
-    false
+        )
+    })
 }
 
 /// `transformCaseForReturnSwitch`.
 fn return_case(context: &Context, switch: Node, case: Node, removes_default: bool, fix: Fix) -> Option<Fix> {
     let body = rule_body(case)?;
     let statements = statements_of(case);
-    let null_default = removes_default && null_and_default(case);
+    let null_default = removes_default && has_null(case);
     if let [statement] = statements[..] {
         let printed = match statement.kind() {
             "return_statement" => value_of(statement)?,
@@ -132,7 +119,7 @@ fn assignment_case(context: &Context, case: Node, removes_default: bool, fix: Fi
     if statement.kind() != "throw_statement" {
         text.push(';');
     }
-    Some(if removes_default && null_and_default(case) {
+    Some(if removes_default && has_null(case) {
         fix.and(case.start_byte(), case.end_byte(), format!("case null -> {text}"))
     } else {
         fix.and(body.start_byte(), body.end_byte(), text)
@@ -149,7 +136,7 @@ pub(super) fn with_cases(
     mut fix: Fix,
 ) -> Option<Fix> {
     for case in cases {
-        let plain_default = is_default(context, *case) && !null_and_default(*case);
+        let plain_default = is_default(context, *case) && !has_null(*case);
         if removes_default && plain_default {
             fix = fix.delete(case.start_byte(), case.end_byte());
             continue;

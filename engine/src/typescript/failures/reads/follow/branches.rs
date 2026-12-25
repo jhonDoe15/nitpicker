@@ -16,9 +16,10 @@ impl<'b> Run<'_, 'b> {
         let Some(is_taken) = test.truth().filter(|_| test.own) else {
             return self.either(branch);
         };
-        let (taken, other) = match is_taken {
-            true => (Some(&branch.consequent), branch.alternate.as_ref()),
-            false => (branch.alternate.as_ref(), Some(&branch.consequent)),
+        let (taken, other) = if is_taken {
+            (Some(&branch.consequent), branch.alternate.as_ref())
+        } else {
+            (branch.alternate.as_ref(), Some(&branch.consequent))
         };
         if let Some(other) = other {
             self.skip_whole(other.span());
@@ -67,24 +68,21 @@ impl<'b> Run<'_, 'b> {
     pub(super) fn choice(&mut self, choice: &'b ConditionalExpression<'b>) -> Value {
         let test = self.value(&choice.test);
         let at = choice.span.start;
-        match test.truth().filter(|_| test.own) {
-            Some(is_taken) => {
-                let taken = if is_taken {
-                    &choice.consequent
-                } else {
-                    &choice.alternate
-                };
-                let value = self.because(|run| run.value(taken));
-                Value {
-                    tells: value.kind == Kind::Unknown,
-                    ..self.stands_in(value)
-                }
+        if let Some(is_taken) = test.truth().filter(|_| test.own) {
+            let taken = if is_taken {
+                &choice.consequent
+            } else {
+                &choice.alternate
+            };
+            let value = self.because(|run| run.value(taken));
+            Value {
+                tells: value.kind == Kind::Unknown,
+                ..self.stands_in(value)
             }
-            None => {
-                let one = self.maybe(at, 0, |run| run.value(&choice.consequent));
-                let two = self.maybe(at, 1, |run| run.value(&choice.alternate));
-                one.joined(&two)
-            }
+        } else {
+            let one = self.maybe(at, 0, |run| run.value(&choice.consequent));
+            let two = self.maybe(at, 1, |run| run.value(&choice.alternate));
+            one.joined(&two)
         }
     }
 

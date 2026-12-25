@@ -182,7 +182,7 @@ fn guards_alone(index: &TypeIndex) -> HashSet<String> {
             Known::Later(stored)
                 if !jdk_class(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_guard(&bytes)) =>
             {
-                add(index.get(name).expect("parsed"), &mut found)
+                add(index.get(name).expect("parsed"), &mut found);
             }
             Known::Later(..) => {}
         }
@@ -248,11 +248,13 @@ fn the_one_scan_finds_what_each_read_found_alone() {
     );
     for parallel in [true, false] {
         let fresh = project(entries.clone());
-        let scan = fresh.index.scan_now(parallel);
-        same_marks(&scan.marked, &alone.0);
-        assert_eq!(sorted(&scan.guarded), sorted(&alone.1));
-        let wildcards = scan.wildcards.expect("read").map(|names| (*names).clone());
-        assert_eq!(wildcards, alone.2);
+        for again in [false, true] {
+            let scan = fresh.index.scan_now(parallel);
+            same_marks(&scan.marked, &alone.0);
+            assert_eq!(sorted(&scan.guarded), sorted(&alone.1), "again: {again}");
+            let wildcards = scan.wildcards.expect("read").map(|names| (*names).clone());
+            assert_eq!(wildcards, alone.2, "again: {again}");
+        }
     }
     for name in ["inlined", "looseInlined", "versionedInlined"] {
         assert!(alone.0.inline_me.contains(name), "{name}");
@@ -273,6 +275,13 @@ fn the_one_scan_finds_what_each_read_found_alone() {
     );
     whole.index.manifest_paths = true;
     assert!(!whole.index.wildcards_wanted() && whole.index.scan_now(true).wildcards.is_none());
+    let mut later = project(entries);
+    later.index.manifest_paths = true;
+    assert!(later.index.scan_now(true).wildcards.is_none());
+    later.index.manifest_paths = false;
+    let scan = later.index.scan_now(true);
+    same_marks(&scan.marked, &alone.0);
+    assert_eq!(scan.wildcards.expect("read").map(|names| (*names).clone()), alone.2);
     let scan = folder_only.index.scan_now(true);
     assert!(scan.guarded.is_empty() && scan.marked.inline_me.contains("looseInlined"));
 }

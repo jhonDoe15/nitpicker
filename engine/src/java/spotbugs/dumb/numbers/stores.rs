@@ -37,7 +37,7 @@ fn loop_start(loops: &[Node], store: Node) -> Option<usize> {
         .iter()
         .rev()
         .find(|node| node.end_byte() >= store.end_byte())
-        .map(|node| node.start_byte())
+        .map(Node::start_byte)
 }
 
 /// The stores a local variable gets before a use, from the last one that always runs, and those later in a loop
@@ -334,7 +334,7 @@ fn sequence(context: &Context, parts: &[Node], name: &str) -> bool {
 fn has_jump(node: Node) -> bool {
     let mut found = false;
     walk(node, |part| {
-        found |= matches!(part.kind(), "break_statement" | "continue_statement")
+        found |= matches!(part.kind(), "break_statement" | "continue_statement");
     });
     found
 }
@@ -400,7 +400,7 @@ pub fn initialized(context: &Context, node: Node) -> bool {
     false
 }
 
-fn declarators<'t>(class: Node<'t>) -> Vec<(Node<'t>, Node<'t>)> {
+fn declarators(class: Node<'_>) -> Vec<(Node<'_>, Node<'_>)> {
     let fields = named_children(class)
         .into_iter()
         .filter(|member| member.kind() == "field_declaration");

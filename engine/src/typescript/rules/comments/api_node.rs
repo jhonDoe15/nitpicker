@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::strings::is_space;
 use oxc_ast::Comment;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const EXPORTS: [&str; 2] = ["ExportNamedDeclaration", "ExportDefaultDeclaration"];
@@ -71,10 +72,10 @@ pub fn public_api_node<'v>(view: &'v View, starts: &HashMap<u32, u32>, start: u3
 fn key_name(key: Option<Node>) -> Option<String> {
     let key = key?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     (key.is("Literal") && matches!(key.get("value"), Value::Text(..)))
-        .then(|| key.text("value").map(|value| value.into_owned()))
+        .then(|| key.text("value").map(Cow::into_owned))
         .flatten()
 }
 
@@ -88,14 +89,14 @@ pub fn declared_name(node: Node) -> Option<String> {
             .node("id")
             .filter(|id| id.has("name"))
             .and_then(|id| id.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     match declaration.nodes("declarations").as_slice() {
         [declarator] => declarator
             .node("id")
             .filter(|id| id.is("Identifier"))
             .and_then(|id| id.name())
-            .map(|name| name.into_owned()),
+            .map(Cow::into_owned),
         _ => None,
     }
 }

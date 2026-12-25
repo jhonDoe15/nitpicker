@@ -271,12 +271,12 @@ pub fn with_paths(
         let written = star
             .as_ref()
             .filter(|star| !star.is_empty())
-            .map_or_else(|| target.to_string(), |star| target.replacen('*', star, 1));
+            .map_or_else(|| target.clone(), |star| target.replacen('*', star, 1));
         let candidate = paths::normalize(&paths::combine(base, &written));
-        if known_extension(&target).is_some() {
-            if let Some(found) = try_file(&candidate, only_failures, state) {
-                return Some(found);
-            }
+        if known_extension(&target).is_some()
+            && let Some(found) = try_file(&candidate, only_failures, state)
+        {
+            return Some(found);
         }
         let only = only_failures || !paths::directory_exists(&paths::directory(&candidate));
         loader(extensions, &candidate, only, state)

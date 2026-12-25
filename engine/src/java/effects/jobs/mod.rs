@@ -69,7 +69,7 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
             }
             let mut check = Check {
                 rule: &rule,
-                entry: entry,
+                entry,
                 job,
                 report,
                 reported: false,

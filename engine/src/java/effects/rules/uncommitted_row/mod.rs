@@ -102,8 +102,8 @@ impl Rule<'_> {
             if maybe && !reach::always(flow, save.index, site.index) {
                 continue;
             }
-            let known = starts.iter().filter(|start| !executors.deferred(site, start));
-            let Some(lookup) = known.filter_map(|start| self.lookup(&tracer, site, start)).next() else {
+            let mut known = starts.iter().filter(|start| !executors.deferred(site, start));
+            let Some(lookup) = known.find_map(|start| self.lookup(&tracer, site, start)) else {
                 continue;
             };
             let label = |call: &Call| summaries::label(&call.target.owner, &call.target.name, &call.target.desc);
@@ -122,11 +122,10 @@ impl Rule<'_> {
     fn lookup(&self, tracer: &Tracer<'_>, site: &Call, start: &Start) -> Option<Path> {
         let home = Bound::plain(&site.flow);
         let search = Search::new(tracer, &self.repositories, self.kinds);
-        let found = self
-            .task(tracer, &home, site, start)
+
+        self.task(tracer, &home, site, start)
             .iter()
-            .find_map(|task| search.find(task));
-        found
+            .find_map(|task| search.find(task))
     }
 
     /// The method that runs apart, with what is known of its parameters or of what it captured.

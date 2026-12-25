@@ -34,8 +34,7 @@ fn name_text<'f>(file: &'f SourceFile, node: Node) -> &'f str {
     children(node)
         .into_iter()
         .find(|child| matches!(child.kind(), "scoped_identifier" | "identifier"))
-        .map(|child| file.text_of(child))
-        .unwrap_or_default()
+        .map_or_default(|child| file.text_of(child))
 }
 
 impl FileScope {
@@ -194,8 +193,7 @@ pub struct Resolver<'a> {
 }
 
 fn written_names<'f>(file: &'f SourceFile, list: Option<Node>) -> Vec<&'f str> {
-    list.map(children)
-        .unwrap_or_default()
+    list.map_or_default(children)
         .into_iter()
         .filter(|child| child.kind() == "type_parameter")
         .filter_map(|parameter| {
@@ -494,7 +492,7 @@ impl<'a> Resolver<'a> {
         if let Some(end) = outer {
             return Some(self.member_class(segments[..end].join("."), &segments[end..]));
         }
-        (segments.len() > 1 && segments[0].chars().all(|c| c.is_lowercase())).then_some(joined)
+        (segments.len() > 1 && segments[0].chars().all(char::is_lowercase)).then_some(joined)
     }
 
     /// The member class a path of names leads to from a class; each step also looks in the supertypes.
@@ -543,8 +541,7 @@ impl<'a> Resolver<'a> {
             .into_iter()
             .find(|child| child.kind() == "type_bound");
         let written: Vec<Node> = list
-            .map(crate::engine::source::named_children)
-            .unwrap_or_default()
+            .map_or_default(crate::engine::source::named_children)
             .into_iter()
             .map(unannotated)
             .collect();
@@ -621,8 +618,7 @@ impl<'a> Resolver<'a> {
                     .into_iter()
                     .find(|child| child.kind() == "type_arguments");
                 let arguments = list
-                    .map(crate::engine::source::named_children)
-                    .unwrap_or_default()
+                    .map_or_default(crate::engine::source::named_children)
                     .into_iter()
                     .filter(|argument| !argument.kind().ends_with("comment"))
                     .map(|argument| self.written(argument, keep).unwrap_or(Type::class("?")))
@@ -660,14 +656,14 @@ impl<'a> Resolver<'a> {
                     }
                 });
                 let text = segments.join(".");
-                if !text.contains('.') {
-                    if let Some(parameter) = type_parameter(self.file, node, &text) {
-                        return Some(if keep {
-                            Type::Variable(text)
-                        } else {
-                            self.bound(parameter)
-                        });
-                    }
+                if !text.contains('.')
+                    && let Some(parameter) = type_parameter(self.file, node, &text)
+                {
+                    return Some(if keep {
+                        Type::Variable(text)
+                    } else {
+                        self.bound(parameter)
+                    });
                 }
                 self.class_name(node, &text).map(|name| Type::Class(name, Vec::new()))
             }
@@ -710,11 +706,7 @@ impl<'a> Resolver<'a> {
     /// Erased and generic parameter types, and whether the last one is variable arity.
     fn parameter_names(&self, member: Node) -> Vec<String> {
         let mut names = Vec::new();
-        for parameter in member
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for parameter in member.child_by_field_name("parameters").map_or_default(children) {
             let holder = match parameter.kind() {
                 "formal_parameter" => parameter,
                 "spread_parameter" => match children(parameter)
@@ -729,8 +721,7 @@ impl<'a> Resolver<'a> {
             names.push(
                 holder
                     .child_by_field_name("name")
-                    .map(|name| self.file.text_of(name).to_string())
-                    .unwrap_or_default(),
+                    .map_or_default(|name| self.file.text_of(name).to_string()),
             );
         }
         names
@@ -752,7 +743,7 @@ impl<'a> Resolver<'a> {
         let mut erased = Vec::new();
         let mut generic = Vec::new();
         let mut varargs = false;
-        for parameter in list.map(children).unwrap_or_default() {
+        for parameter in list.map_or_default(children) {
             let unknown = Type::class("?");
             let both = |keep: bool| match parameter.kind() {
                 "formal_parameter" => Some(self.declared(parameter, None, keep).unwrap_or(unknown.clone())),
@@ -785,8 +776,7 @@ impl<'a> Resolver<'a> {
             "array_type" => {
                 let element = node
                     .child_by_field_name("element")
-                    .map(|element| self.shown_type(element, nested))
-                    .unwrap_or_default();
+                    .map_or_default(|element| self.shown_type(element, nested));
                 let count = node
                     .child_by_field_name("dimensions")
                     .map_or(1, |dimensions| self.file.text_of(dimensions).matches('[').count());
@@ -794,15 +784,11 @@ impl<'a> Resolver<'a> {
             }
             "generic_type" => {
                 let parts = named(node);
-                let base = parts
-                    .first()
-                    .map(|base| self.shown_type(*base, nested))
-                    .unwrap_or_default();
+                let base = parts.first().map_or_default(|base| self.shown_type(*base, nested));
                 let given = parts
                     .iter()
                     .find(|part| part.kind() == "type_arguments")
-                    .map(|list| named(*list))
-                    .unwrap_or_default();
+                    .map_or_default(|list| named(*list));
                 format!(
                     "{base}<{}>",
                     given
@@ -825,8 +811,7 @@ impl<'a> Resolver<'a> {
                 let inner = named(node)
                     .into_iter()
                     .last()
-                    .map(|inner| self.shown_type(inner, nested))
-                    .unwrap_or_default();
+                    .map_or_default(|inner| self.shown_type(inner, nested));
                 let marks = crate::engine::source::named_children(node)
                     .into_iter()
                     .filter(|part| nested && part.kind().ends_with("annotation"));
@@ -844,10 +829,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn shown_parameters(&self, member: Node) -> String {
-        let list = member
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let list = member.child_by_field_name("parameters").map_or_default(children);
         let listed = list
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -857,9 +839,7 @@ impl<'a> Resolver<'a> {
                     .into_iter()
                     .find(|child| child.kind().ends_with("type") || child.kind().ends_with("identifier"))
             });
-            let shown = written
-                .map(|written| self.shown_type(written, false))
-                .unwrap_or_default();
+            let shown = written.map_or_default(|written| self.shown_type(written, false));
             if part.kind() == "spread_parameter" {
                 format!("{shown}...")
             } else {
@@ -894,8 +874,7 @@ impl<'a> Resolver<'a> {
     fn contract(&self, member: Node) -> String {
         let modifiers = children(member).into_iter().find(|part| part.kind() == "modifiers");
         let marks = modifiers
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| part.kind() == "annotation");
         let named = |mark: &Node| {
@@ -931,8 +910,7 @@ impl<'a> Resolver<'a> {
     fn open_varargs(&self, member: Node) -> u32 {
         let last = member
             .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .rfind(|part| part.is_named() && !part.kind().ends_with("comment"));
         if last.is_some_and(|last| super::super::helpers::spread_marked_nullable(self.file, last)) {
@@ -943,10 +921,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn nullable_parameters(&self, member: Node) -> u64 {
-        let list = member
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let list = member.child_by_field_name("parameters").map_or_default(children);
         let listed = list
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -979,8 +954,7 @@ impl<'a> Resolver<'a> {
     pub fn annotation_names(&self, declaration: Node) -> Vec<String> {
         let holder = super::super::helpers::modifiers(declaration);
         let annotations = holder
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
         let names = annotations
@@ -1019,10 +993,7 @@ impl<'a> Resolver<'a> {
                 access |= 0x400;
             }
         }
-        let parameters = member
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let parameters = member.child_by_field_name("parameters").map_or_default(children);
         let formal: Vec<Node> = parameters
             .into_iter()
             .filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
@@ -1094,8 +1065,7 @@ impl<'a> Resolver<'a> {
     fn nonnull_maybe(&self, member: Node) -> bool {
         let holder = super::super::helpers::modifiers(member);
         let written = holder
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| part.kind() == "annotation");
         written
@@ -1106,10 +1076,7 @@ impl<'a> Resolver<'a> {
                 name.and_then(|name| self.class_name(member, name)).as_deref() == Some("javax.annotation.Nonnull")
             })
             .any(|annotation| {
-                let pairs = annotation
-                    .child_by_field_name("arguments")
-                    .map(children)
-                    .unwrap_or_default();
+                let pairs = annotation.child_by_field_name("arguments").map_or_default(children);
                 pairs
                     .into_iter()
                     .filter(|pair| pair.kind() == "element_value_pair")
@@ -1372,8 +1339,7 @@ impl<'a> Resolver<'a> {
             .into_iter()
             .find(|child| child.kind() == "type_parameters");
         let written = list
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|child| child.kind() == "type_parameter");
         let bounds = written.map(|parameter| self.bound(parameter)).collect();
@@ -1426,17 +1392,14 @@ impl<'a> Resolver<'a> {
     /// The constant names that the elements `keys` of the annotation `marker` list on an annotation type, in the order written.
     fn listed_modifiers(&self, declaration: Node, marker: &str, keys: &[&str]) -> Vec<String> {
         let mut found = Vec::new();
-        let annotations = super::super::helpers::modifiers(declaration)
-            .map(children)
-            .unwrap_or_default();
+        let annotations = super::super::helpers::modifiers(declaration).map_or_default(children);
         for annotation in annotations
             .into_iter()
             .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
         {
             let written = annotation
                 .child_by_field_name("name")
-                .map(|name| self.file.text_of(name))
-                .unwrap_or_default();
+                .map_or_default(|name| self.file.text_of(name));
             if self.class_name(declaration, written).as_deref() != Some(marker) {
                 continue;
             }
@@ -1474,8 +1437,7 @@ impl<'a> Resolver<'a> {
     fn class_marks(&self, declaration: Node) -> (Vec<String>, Option<String>) {
         let holder = super::super::helpers::modifiers(declaration);
         let marks = holder
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
         let mut names = Vec::new();
@@ -1508,8 +1470,7 @@ impl<'a> Resolver<'a> {
             if full == "javax.annotation.meta.TypeQualifierDefault" {
                 let listed = mark
                     .child_by_field_name("arguments")
-                    .map(|list| self.file.text_of(list))
-                    .unwrap_or_default();
+                    .map_or_default(|list| self.file.text_of(list));
                 let words: Vec<&str> = listed
                     .split(|character: char| !character.is_alphanumeric() && character != '_')
                     .collect();
@@ -1533,8 +1494,7 @@ impl<'a> Resolver<'a> {
         let mut names = self.class_marks(declaration).0;
         names.extend(super::deprecation::marks(self.file, declaration));
         let optional = super::super::helpers::modifiers(declaration)
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .any(|part| {
                 part.kind() == "annotation"
@@ -1562,9 +1522,7 @@ impl<'a> Resolver<'a> {
 
     /// `@org.mockito.Mock` on the declaration, with no explicit `answer`.
     fn plain_mock(&self, declaration: Node) -> bool {
-        let marks = super::super::helpers::modifiers(declaration)
-            .map(children)
-            .unwrap_or_default();
+        let marks = super::super::helpers::modifiers(declaration).map_or_default(children);
         marks.into_iter().any(|part| {
             matches!(part.kind(), "marker_annotation" | "annotation")
                 && part.child_by_field_name("name").is_some_and(|name| {
@@ -1584,7 +1542,7 @@ impl<'a> Resolver<'a> {
     /// What `containerOf` of the class's `@Immutable` names, and the type parameters with `@ImmutableTypeParameter`.
     fn immutable_marks(&self, declaration: Node) -> (Vec<String>, Vec<String>) {
         use super::model::flag::{IMMUTABLE_NAME, IMMUTABLE_PARAMETER_NAME};
-        fn annotations<'t>(holder: Node<'t>) -> impl Iterator<Item = Node<'t>> {
+        fn annotations(holder: Node<'_>) -> impl Iterator<Item = Node<'_>> {
             children(holder)
                 .into_iter()
                 .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
@@ -1603,8 +1561,7 @@ impl<'a> Resolver<'a> {
             .find(|annotation| named(annotation, IMMUTABLE_NAME));
         for pair in marked
             .and_then(|annotation| annotation.child_by_field_name("arguments"))
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
         {
             let key = pair.child_by_field_name("key").map(|key| self.file.text_of(key));
             if pair.kind() == "element_value_pair" && key == Some("containerOf") {
@@ -1868,15 +1825,14 @@ impl<'a> Resolver<'a> {
                         if member
                             .field("type")
                             .is_some_and(|written| self.file.text_of(written).contains('?'))
+                            && let Some(kept) = self.wildcards().declared(member, Some(declarator), true)
                         {
-                            if let Some(kept) = self.wildcards().declared(member, Some(declarator), true) {
-                                info.bounded_members.push(BoundedMember {
-                                    name: self.file.text_of(name).to_string(),
-                                    parameters: None,
-                                    kind: kept,
-                                    formals: Vec::new(),
-                                });
-                            }
+                            info.bounded_members.push(BoundedMember {
+                                name: self.file.text_of(name).to_string(),
+                                parameters: None,
+                                kind: kept,
+                                formals: Vec::new(),
+                            });
                         }
                         info.fields.push(Field {
                             name: self.file.text_of(name).to_string(),
@@ -2115,8 +2071,7 @@ impl<'a> Resolver<'a> {
             {
                 let compact = declaration
                     .field("body")
-                    .map(children)
-                    .unwrap_or_default()
+                    .map_or_default(children)
                     .into_iter()
                     .find(|member| member.kind() == "compact_constructor_declaration");
                 let has = super::super::helpers::has_modifier;
@@ -2135,8 +2090,8 @@ impl<'a> Resolver<'a> {
                 };
                 let detail = super::model::Detail {
                     access,
-                    annotations: compact.map(|member| self.annotation_names(member)).unwrap_or_default(),
-                    kept: compact.map(|member| self.kept_annotations(member)).unwrap_or_default(),
+                    annotations: compact.map_or_default(|member| self.annotation_names(member)),
+                    kept: compact.map_or_default(|member| self.kept_annotations(member)),
                     ..Default::default()
                 };
                 let deprecated = compact.is_some_and(|member| {
@@ -2156,40 +2111,44 @@ impl<'a> Resolver<'a> {
                     ..base
                 }));
             }
-            for component in declaration.field("parameters").map(children).unwrap_or_default() {
+            for component in declaration.field("parameters").map_or_default(children) {
                 // A variable arity component is an array field; its name sits one level down.
                 let spread = component.kind() == "spread_parameter";
                 let declarator = children(component)
                     .into_iter()
                     .find(|part| spread && part.kind() == "variable_declarator");
                 let named = declarator.unwrap_or(component).field("name");
-                let element = |keep: bool| match spread {
-                    true => children(component)
-                        .into_iter()
-                        .find_map(|child| self.written(child, keep))
-                        .map(|element| Type::Array(Box::new(element))),
-                    false => self.declared(component, None, keep),
+                let element = |keep: bool| {
+                    if spread {
+                        children(component)
+                            .into_iter()
+                            .find_map(|child| self.written(child, keep))
+                            .map(|element| Type::Array(Box::new(element)))
+                    } else {
+                        self.declared(component, None, keep)
+                    }
                 };
                 let (Some(name), Some(kind)) = (named, element(false)) else {
                     continue;
                 };
                 let name = self.file.text_of(name).to_string();
                 let generic = element(true).unwrap_or(kind.clone());
-                if !spread && self.file.text_of(component).contains('?') {
-                    if let Some(kept) = self.wildcards().declared(component, None, true) {
-                        info.bounded_members.push(BoundedMember {
-                            name: name.clone(),
-                            parameters: None,
-                            kind: kept.clone(),
-                            formals: Vec::new(),
-                        });
-                        info.bounded_members.push(BoundedMember {
-                            name: name.clone(),
-                            parameters: Some(Vec::new()),
-                            kind: kept,
-                            formals: Vec::new(),
-                        });
-                    }
+                if !spread
+                    && self.file.text_of(component).contains('?')
+                    && let Some(kept) = self.wildcards().declared(component, None, true)
+                {
+                    info.bounded_members.push(BoundedMember {
+                        name: name.clone(),
+                        parameters: None,
+                        kind: kept.clone(),
+                        formals: Vec::new(),
+                    });
+                    info.bounded_members.push(BoundedMember {
+                        name: name.clone(),
+                        parameters: Some(Vec::new()),
+                        kind: kept,
+                        formals: Vec::new(),
+                    });
                 }
                 info.fields.push(Field {
                     name: name.clone(),

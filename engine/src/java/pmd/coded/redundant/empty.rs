@@ -32,8 +32,7 @@ fn try_statement(ctx: &Ctx, node: u32, allow: bool, out: &mut Vec<Hit>) {
     }
     let resources: Vec<u32> = ctx
         .kid(node, "ResourceList")
-        .map(|list| ctx.kids_named(list, "Resource").collect())
-        .unwrap_or_default();
+        .map_or_default(|list| ctx.kids_named(list, "Resource").collect());
     for &resource in &resources {
         let Some(declaration) = ctx.kid(resource, "LocalVariableDeclaration") else {
             let Some(init) = ctx.nth(resource, 0) else { continue };

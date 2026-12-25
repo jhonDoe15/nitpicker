@@ -3,6 +3,7 @@ use super::entries::{Archived, Stored};
 use super::layer::{Entries, Layer, outer};
 use crate::java::types::model::ClassInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Default)]
@@ -69,18 +70,25 @@ impl ClassNames {
         path.chain(jdk.iter().map(|part| (part, true)))
     }
 
-    /// The names of classes directly inside each of the outer classes, and inside those, each once.
-    pub(super) fn nested_in<'a>(&'a self, outers: impl Iterator<Item = &'a str>) -> FxHashSet<&'a str> {
+    /// The names of the classes inside the outer classes at any depth, each once. A class whose own outer class is not
+    /// listed, like `A.1.Inner` in an anonymous class, counts too when the class around that one does.
+    pub(super) fn nested_in<'a>(&'a self, outers: &'a HashSet<String>) -> FxHashSet<&'a str> {
         let mut own: FxHashMap<&str, Vec<&str>> = FxHashMap::default();
         for name in self.own.keys() {
             own.entry(outer(name)).or_default().push(name);
         }
+        let inside = |name: &str| {
+            let put = own.get(name).into_iter().flatten().copied();
+            put.chain(self.layer().inside(name)).collect::<Vec<&str>>()
+        };
         let mut found = FxHashSet::default();
-        let mut pending: Vec<&str> = outers.collect();
+        let mut pending: Vec<&str> = outers.iter().map(String::as_str).collect();
         while let Some(next) = pending.pop() {
-            let put = own.get(next).into_iter().flatten().copied();
-            pending.extend(put.chain(self.layer().inside(next)).filter(|name| found.insert(*name)));
+            pending.extend(inside(next).into_iter().filter(|name| found.insert(*name)));
         }
+        let holds = |name: &&str| outers.contains(outer(name)) || found.contains(outer(name));
+        let below: Vec<&str> = own.keys().copied().chain(self.layer().outers()).filter(holds).collect();
+        found.extend(below.into_iter().flat_map(inside));
         found
     }
 

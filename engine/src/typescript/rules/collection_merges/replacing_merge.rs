@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, innermost_repeat};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, some_node, unwrapped};
 use crate::typescript::rules::signatures::callee_name;
+use crate::typescript::rules::support::nodes::identifier_text;
 use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-replacing-collection-merge";
@@ -22,14 +23,8 @@ fn message(call: &str, target: &str) -> String {
     )
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Identifier"))
-        .and_then(|node| node.name())
-        .map(|name| name.into_owned())
-}
-
 fn named_pair(key: Option<Node>, value: Option<Node>) -> Option<(String, String)> {
-    Some((name(key)?, name(value)?))
+    Some((identifier_text(key)?, identifier_text(value)?))
 }
 
 fn loop_pair(statement: Node) -> Option<(String, String)> {
@@ -80,8 +75,8 @@ fn reads_target(area: Node, target: Node) -> bool {
 fn is_entry_set(call: Node, pair: &(String, String)) -> bool {
     let arguments = call.nodes("arguments");
     arguments.len() == 2
-        && name(Some(arguments[0])).as_ref() == Some(&pair.0)
-        && name(Some(arguments[1])).as_ref() == Some(&pair.1)
+        && identifier_text(Some(arguments[0])).as_ref() == Some(&pair.0)
+        && identifier_text(Some(arguments[1])).as_ref() == Some(&pair.1)
 }
 
 fn set_merge(call: Node) -> Option<Merge> {
@@ -101,7 +96,7 @@ fn assign_merge(call: Node) -> Option<Merge> {
     let arguments = call.nodes("arguments");
     let callee = nullish_unwrapped(call.node("callee")?);
     let plain = callee.is("MemberExpression")
-        && name(callee.node("object")).as_deref() == Some("Object")
+        && identifier_text(callee.node("object")).as_deref() == Some("Object")
         && member_name(callee).as_deref() == Some("assign")
         && arguments.len() == 2;
     let repeat = innermost_repeat(call)?;

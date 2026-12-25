@@ -136,10 +136,7 @@ fn paths(site: &Site, value: &Expression, depth: usize) -> Vec<String> {
             let listed = list.elements.iter().filter_map(|element| element.as_expression());
             listed.flat_map(|element| paths(site, element, depth + 1)).collect()
         }
-        Expression::Identifier(_) => site
-            .given(value)
-            .map(|value| paths(site, value, depth + 1))
-            .unwrap_or_default(),
+        Expression::Identifier(_) => site.given(value).map_or_default(|value| paths(site, value, depth + 1)),
         _ => vec![pattern(site, value, depth)],
     }
 }

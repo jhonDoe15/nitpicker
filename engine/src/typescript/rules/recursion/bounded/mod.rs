@@ -36,17 +36,16 @@ fn counter_at(scopes: &Scopes, function: Node, index: usize) -> Option<SymbolId>
     (steady && !scopes.references(symbol).iter().any(|reference| reference.write)).then_some(symbol)
 }
 
-fn arguments_of<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+fn arguments_of(node: Node<'_>) -> Vec<Node<'_>> {
     let call = node
         .parent()
         .filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
-    call.map(|call| {
+    call.map_or_default(|call| {
         call.list("arguments")
             .into_iter()
             .map_while(|argument| argument.filter(|argument| !argument.is("SpreadElement")))
             .collect()
     })
-    .unwrap_or_default()
 }
 
 impl Cycle<'_, '_> {

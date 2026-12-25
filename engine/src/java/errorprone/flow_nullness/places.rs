@@ -4,6 +4,7 @@ use super::super::Context;
 use crate::engine::source::{named_children, parent};
 use crate::java::flow::cfg::{self, unwrap};
 pub(crate) use crate::java::helpers::arguments;
+use crate::java::helpers::used_by;
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use tree_sitter::Node;
@@ -136,8 +137,7 @@ fn concrete(context: &Context, receiver: Node) -> bool {
                 };
                 let text = holder
                     .child_by_field_name("type")
-                    .map(|kind| context.text(kind))
-                    .unwrap_or("var");
+                    .map_or("var", |kind| context.text(kind));
                 (
                     context.resolver.generic_declared_type(holder, declarator),
                     !text.contains('?') && text != "var",
@@ -482,11 +482,7 @@ fn primitive_kind(kind: &Type) -> Option<&'static str> {
 
 /// The condition of an `if`, a loop or `?:` itself, not an operand of `&&`, `||` or `!` inside it.
 pub fn condition(node: Node) -> bool {
-    let mut place = node;
-    while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
-        place = around;
-    }
-    parent(place).is_some_and(|around| {
+    used_by(node).is_some_and(|(around, place)| {
         matches!(
             around.kind(),
             "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression"
@@ -552,7 +548,7 @@ pub fn type_name(context: &Context, node: Node) -> bool {
         }
         match parent(place) {
             Some(around) if around.kind() == "field_access" && around.child_by_field_name("object") == Some(place) => {
-                place = around
+                place = around;
             }
             _ => return false,
         }

@@ -100,9 +100,12 @@ impl<'f> Held<'f> {
             .flow
             .call(call)
             .map_or(Vec::new(), |member| arguments(&member.desc));
-        let one = |(value, kind): (Sources<'f>, &str)| match kind.starts_with('[') || kind.starts_with("Ljava/util/") {
-            true => self.each(value),
-            false => vec![self.whole(value)],
+        let one = |(value, kind): (Sources<'f>, &str)| {
+            if kind.starts_with('[') || kind.starts_with("Ljava/util/") {
+                self.each(value)
+            } else {
+                vec![self.whole(value)]
+            }
         };
         self.arguments(call).into_iter().zip(kinds).flat_map(one).collect()
     }

@@ -24,10 +24,7 @@ fn declaration_of<'t>(targets: &Targets<'t>, class: &str) -> Option<Node<'t>> {
 
 /// The written parameters of a method or constructor: each node and whether it is the variable arity one.
 fn parameters(member: Node) -> Vec<(Node, bool)> {
-    let list = member
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = member.child_by_field_name("parameters").map_or_default(named_children);
     list.into_iter()
         .filter_map(|part| match part.kind() {
             "formal_parameter" => Some((part, false)),
@@ -74,10 +71,7 @@ pub fn parameter<'t>(
     let Some(chosen) = chosen else { return Target::Unknown };
     let (count, varargs) = (chosen.method.parameters.len(), chosen.method.varargs);
     let file = targets.context.file;
-    let body = declaration
-        .child_by_field_name("body")
-        .map(children)
-        .unwrap_or_default();
+    let body = declaration.child_by_field_name("body").map_or_default(children);
     let kind = if name == "<init>" {
         "constructor_declaration"
     } else {
@@ -122,8 +116,7 @@ pub fn parameter<'t>(
     if let Some(arguments) = arguments {
         let names: Vec<String> = declaration
             .child_by_field_name("type_parameters")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter_map(|parameter| {
                 children(parameter)

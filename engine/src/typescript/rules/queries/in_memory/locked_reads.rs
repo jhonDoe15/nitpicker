@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const LOCK_METHODS: [&str; 9] = [
@@ -79,7 +80,7 @@ fn texts_of(argument: Node) -> Vec<String> {
                 return None;
             }
             match node.get("value") {
-                Value::Node(index) => node.view.at(index).text("raw").map(|text| text.into_owned()),
+                Value::Node(index) => node.view.at(index).text("raw").map(Cow::into_owned),
                 _ => None,
             }
         })

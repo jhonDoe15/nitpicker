@@ -1,183 +1,252 @@
 //! Types a JavaScript file declares in documentation comments. The Node check reads a parameter's type from
 //! `@param` or `@type` and a function's return type from `@returns`; TypeScript 7 puts the same types in the
-//! tree as reparsed nodes. A file is checked on the engine only when every reparsed node is one of those, in
-//! a syntax both compilers read alike.
-use super::syntax::T;
-use crate::typescript::types::nodes::{NODE_LIST, ROOT};
+//! tree as reparsed nodes. Both compilers read nearly every comment alike. A file is left to the Node check
+//! only when it has one of the few forms they read differently, which this module names.
+use super::documented_functions::{
+    documents_rest, gives_parameters_alike, has_literal_callback, has_optional_function,
+};
+use super::syntax::{T, expression, heritage_clauses, is_class_like, own_text, unwrap};
+use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-/// Names the JavaScript compiler gives a meaning of its own in a documentation type (`Object` is `any`,
-/// `String` is `string`, `function` is `Function`, ...), which TypeScript 7 reads as plain references.
-const RENAMED: &[&str] = &[
-    "Object",
-    "String",
-    "Number",
-    "BigInt",
-    "Boolean",
-    "Void",
-    "Undefined",
-    "Null",
-    "Function",
-    "function",
-    "array",
-    "promise",
+/// Places of a `@type` tag that give both compilers the same types. Above a function declaration, for one,
+/// the JavaScript compiler takes the function's signature from the tag and TypeScript 7 does not.
+const TYPED_PLACES: &[u32] = &[
+    K::VARIABLE_STATEMENT,
+    K::VARIABLE_DECLARATION,
+    K::PARAMETER,
+    K::PROPERTY_DECLARATION,
+    K::PROPERTY_ASSIGNMENT,
+    K::METHOD_DECLARATION,
+    K::PARENTHESIZED_EXPRESSION,
+    K::EXPRESSION_STATEMENT,
+    K::EXPORT_ASSIGNMENT,
+    K::RETURN_STATEMENT,
 ];
 
-/// The types written in documentation tags, by tag kind and place: each type node with the node its comment
-/// belongs to.
-type Written = HashMap<(u32, u32, u32), Vec<(u32, u32)>>;
-
-fn is_function_like(kind: u32) -> bool {
-    matches!(
-        kind,
-        K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::METHOD_DECLARATION | K::GET_ACCESSOR
-    )
-}
-
-fn unparenthesized(t: T, mut node: u32) -> u32 {
-    while matches!(t.kind(node), K::PARENTHESIZED_TYPE | K::PARENTHESIZED_EXPRESSION) {
-        let Some(inner) = t.children(node).next() else {
-            return node;
-        };
-        node = inner;
-    }
-    node
-}
-
-/// Whether a comment on this node may stand for more than one declaration, as above `const a = 1, b = 2`: the
-/// Node check reads its tags for every declarator, TypeScript 7 only for the first.
 fn is_shared(t: T, host: u32) -> bool {
     t.kind(host) == K::VARIABLE_STATEMENT
         && t.child(host, "declarationList")
             .is_some_and(|list| t.listed(list, "declarations").len() > 1)
 }
 
-/// The types written in `@param`, `@returns` and `@type` tags; `None` when a comment holding one is shared.
-fn written_types(t: T) -> Option<Written> {
-    let mut written = Written::new();
-    for tag in ROOT..t.count() {
-        if !matches!(
-            t.kind(tag),
-            K::JS_DOC_PARAMETER_TAG | K::JS_DOC_RETURN_TAG | K::JS_DOC_TYPE_TAG
-        ) {
-            continue;
-        }
-        let host = t.parent(tag).and_then(|comment| t.parent(comment)).unwrap_or(ROOT);
-        let expression = t
-            .children(tag)
-            .find(|child| t.kind(*child) == K::JS_DOC_TYPE_EXPRESSION);
-        if let Some(kind) = expression.and_then(|expression| t.children(expression).next()) {
-            if is_shared(t, host) {
-                return None;
-            }
-            written
-                .entry((t.kind(tag), t.pos(kind), t.end(kind)))
-                .or_default()
-                .push((kind, host));
-        }
+/// Whether the tag's place gives its type to the same nodes in both compilers. A comment above
+/// `const a = 1, b = 2` stands for every declarator in the Node check, and only for the first in TypeScript 7.
+fn is_placed_alike(t: T, tag: u32) -> bool {
+    let host = t.parent(tag).and_then(|comment| t.parent(comment)).unwrap_or(ROOT);
+    let is_checked = || {
+        t.parent(tag).is_some_and(|comment| {
+            t.children(comment)
+                .any(|other| t.kind(other) == K::JS_DOC_SATISFIES_TAG)
+        })
+    };
+    match t.kind(tag) {
+        K::JS_DOC_PARAMETER_TAG if t.child(tag, "name").is_none_or(|name| t.node_text(name).is_empty()) => false,
+        K::JS_DOC_TYPE_TAG if is_checked() => false,
+        K::JS_DOC_TYPE_TAG => TYPED_PLACES.contains(&t.kind(host)) && !is_shared(t, host),
+        K::JS_DOC_PARAMETER_TAG | K::JS_DOC_RETURN_TAG => !is_shared(t, host),
+        _ => true,
     }
-    Some(written)
 }
 
-fn reads_alike(t: T, node: u32) -> bool {
-    let kind = t.kind(node);
-    if (K::FIRST_JS_DOC_NODE..=K::LAST_JS_DOC_NODE).contains(&kind) || kind == K::OBJECT_KEYWORD {
-        return false;
+/// `@enum`, which TypeScript 7 does not know, or `@extends {Base}` above a class that extends another name.
+fn is_other_tag(t: T, tag: u32) -> bool {
+    match t.kind(tag) {
+        K::JS_DOC_UNKNOWN_TAG => t.child(tag, "tagName").is_some_and(|name| t.node_text(name) == "enum"),
+        K::JS_DOC_AUGMENTS_TAG => {
+            let named = t
+                .child(tag, "className")
+                .map(|class| t.node_text(class).split('<').next().unwrap_or_default().trim());
+            let class = t.parent(tag).and_then(|comment| t.parent(comment)).unwrap_or(ROOT);
+            let extended = heritage_clauses(t, class)
+                .into_iter()
+                .filter(|(implements, _)| !implements)
+                .flat_map(|(_, types)| types)
+                .next();
+            extended
+                .and_then(|clause| expression(t, clause))
+                .is_some_and(|parent| Some(t.node_text(parent)) != named)
+        }
+        _ => false,
     }
-    if kind == K::TYPE_REFERENCE {
-        let renamed = t
-            .child(node, "typeName")
+}
+
+/// Whether the braces hold nothing but the type: the compilers recover differently from text such as
+/// `{Cart @x}` or `{string==}`.
+fn is_whole(t: T, expression: u32) -> bool {
+    let Some(kind) = t.children(expression).next() else {
+        return true;
+    };
+    let rest = t.source().slice(t.end(kind), t.end(expression));
+    rest.chars()
+        .filter(|part| !part.is_whitespace() && *part != '*')
+        .eq(['}'])
+        || !t.node_text(expression).starts_with('{')
+}
+
+/// `function(string): number` and `Object<string, number>` are types of their own in the JavaScript
+/// compiler, which also reads `NaN` and `Infinity` as numbers. TypeScript 7 takes them all for names.
+fn is_renamed(t: T, reference: u32) -> bool {
+    let name = t
+        .child(reference, "typeName")
+        .filter(|name| t.kind(*name) == K::IDENTIFIER)
+        .and_then(|name| t.text(name));
+    match name.as_deref() {
+        Some("function") => t
+            .source()
+            .slice(t.end(reference), t.end(ROOT))
+            .trim_start()
+            .starts_with('('),
+        Some("Object") => t.has_list(reference, "typeArguments"),
+        Some("NaN" | "Infinity" | "globalThis") => true,
+        _ => false,
+    }
+}
+
+/// The names a file gives to values and not to types. The JavaScript compiler takes such a name in a comment
+/// for the type of the value, TypeScript 7 does not know it.
+fn value_names(t: T) -> HashSet<String> {
+    let mut values = HashSet::new();
+    let mut types = HashSet::new();
+    for node in ROOT..t.count() {
+        let Some(name) = t
+            .child(node, "name")
             .filter(|name| t.kind(*name) == K::IDENTIFIER)
-            .and_then(|name| t.text(name))
-            .is_some_and(|name| RENAMED.contains(&&*name));
-        if renamed {
-            return false;
-        }
+            .map(|name| own_text(t, name))
+        else {
+            continue;
+        };
+        let value = t.child(node, "initializer").map(|value| unwrap(t, value));
+        match t.kind(node) {
+            K::FUNCTION_DECLARATION | K::PARAMETER | K::BINDING_ELEMENT => values.insert(name),
+            K::VARIABLE_DECLARATION if !value.is_some_and(|value| is_class_like(t.kind(value))) => values.insert(name),
+            K::VARIABLE_DECLARATION
+            | K::CLASS_DECLARATION
+            | K::IMPORT_SPECIFIER
+            | K::IMPORT_CLAUSE
+            | K::NAMESPACE_IMPORT => types.insert(name),
+            K::JS_DOC_TYPEDEF_TAG | K::JS_DOC_CALLBACK_TAG | K::TYPE_PARAMETER => types.insert(name),
+            _ => false,
+        };
     }
-    t.children(node).all(|child| reads_alike(t, child))
+    values.retain(|name| !types.contains(name));
+    values
 }
 
-/// The node and the nodes below it, by kind and place; `None` when the compiler made up any node below it.
-fn shape(t: T, node: u32) -> Option<Vec<(u32, u32, u32)>> {
-    let below =
-        |index: &u32| std::iter::successors(t.parent(*index), |above| t.parent(*above)).any(|above| above == node);
-    std::iter::once(node)
-        .chain((node + 1..t.count()).take_while(below))
-        .filter(|index| t.kind(*index) != NODE_LIST)
-        .map(|index| (index == node || !t.is_reparsed(index)).then(|| (t.kind(index), t.pos(index), t.end(index))))
-        .collect()
+/// `import('./cart')['total']`, which names a value the way a type is named.
+fn is_member_of_import(t: T, kind: u32) -> bool {
+    t.child(kind, "objectType")
+        .is_some_and(|object| t.kind(object) == K::IMPORT_TYPE && !t.node_text(object).starts_with("typeof"))
 }
 
-/// The type written in such a tag that the reparsed node is a faithful copy of.
-fn written_in(written: &Written, t: T, node: u32, tag: u32, host: Option<u32>) -> Option<u32> {
-    let copied = shape(t, node)?;
-    let candidates = written.get(&(tag, t.pos(node), t.end(node)))?;
-    candidates
-        .iter()
-        .find(|(kind, at)| host.is_none_or(|host| host == *at) && shape(t, *kind).as_ref() == Some(&copied))
-        .map(|(kind, _)| *kind)
-}
-
-fn plain_value(t: T, declaration: u32) -> bool {
-    t.child(declaration, "initializer").is_none_or(|value| {
-        !matches!(
-            t.kind(unparenthesized(t, value)),
-            K::FUNCTION_EXPRESSION | K::ARROW_FUNCTION | K::CLASS_EXPRESSION
-        )
+/// The function named in `@param {ReturnType<measure>} options.size`, without the `typeof` it needs. The
+/// parameter itself has no type in the facts, so only what the function returns can matter.
+pub fn function_in_options(t: T, reference: u32) -> Option<u32> {
+    let name = Some(reference)
+        .filter(|node| t.kind(*node) == K::TYPE_REFERENCE && !t.has_list(*node, "typeArguments"))
+        .and_then(|node| t.child(node, "typeName"))?;
+    let outer = t.parent(reference).filter(|outer| {
+        t.kind(*outer) == K::TYPE_REFERENCE
+            && t.child(*outer, "typeName")
+                .is_some_and(|name| t.node_text(name) == "ReturnType")
+    })?;
+    let tag = t
+        .parent(outer)
+        .and_then(|expression| t.parent(expression))
+        .filter(|tag| t.kind(*tag) == K::JS_DOC_PARAMETER_TAG)?;
+    let host = std::iter::successors(t.parent(tag), |above| t.parent(*above))
+        .find(|above| !(K::FIRST_JS_DOC_NODE..=K::LAST_JS_DOC_NODE).contains(&t.kind(*above)))?;
+    let is_option = t.parent(tag).is_some_and(|list| t.kind(list) == K::JS_DOC_TYPE_LITERAL);
+    let has_defaults = t
+        .listed(host, "parameters")
+        .into_iter()
+        .any(|parameter| t.child(parameter, "initializer").is_some());
+    if !is_option || has_defaults || t.kind(host) != K::FUNCTION_DECLARATION {
+        return None;
+    }
+    (ROOT..t.count()).find(|node| {
+        t.kind(*node) == K::FUNCTION_DECLARATION
+            && t.child(*node, "name")
+                .is_some_and(|declared| t.node_text(declared) == t.node_text(name))
     })
 }
 
-/// The written type the Node check reads where the engine reads this reparsed node, when they read it alike.
-fn read_alike_from(t: T, written: &Written, node: u32) -> Option<u32> {
-    let owner = t.parent(node)?;
-    if t.documented_child(owner, "type") != Some(node) || !reads_alike(t, node) {
-        return None;
+/// What a file's comments are read against.
+struct Reading {
+    implicit_any: bool,
+    values: HashSet<String>,
+}
+
+impl Reading {
+    fn names_value(&self, t: T, reference: u32) -> bool {
+        t.child(reference, "typeName")
+            .is_some_and(|name| self.values.contains(t.node_text(name)))
     }
-    match t.kind(owner) {
-        K::PARAMETER => written_in(written, t, node, K::JS_DOC_PARAMETER_TAG, None)
-            .or_else(|| written_in(written, t, node, K::JS_DOC_TYPE_TAG, Some(owner))),
-        kind if is_function_like(kind) => written_in(written, t, node, K::JS_DOC_RETURN_TAG, None),
-        K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION => {
-            let host = if t.kind(owner) == K::VARIABLE_DECLARATION {
-                t.parent(owner).and_then(|list| t.parent(list))
-            } else {
-                Some(owner)
-            };
-            let function = matches!(t.kind(unparenthesized(t, node)), K::FUNCTION_TYPE | K::CONSTRUCTOR_TYPE);
-            let host = host.filter(|_| !function && plain_value(t, owner))?;
-            written_in(written, t, node, K::JS_DOC_TYPE_TAG, Some(host))
-        }
-        _ => None,
+
+    fn is_alike(&self, t: T, node: u32) -> bool {
+        let alike = match t.kind(node) {
+            K::JS_DOC_TYPE_EXPRESSION => is_whole(t, node),
+            K::JS_DOC_VARIADIC_TYPE => documents_rest(t, node),
+            K::JS_DOC_NULLABLE_TYPE => !is_unclear_nullable(t, node),
+            K::IMPORT_TYPE => t.child(node, "qualifier").is_some() || t.node_text(node).starts_with("typeof"),
+            K::OBJECT_KEYWORD => !self.implicit_any,
+            K::TYPE_OPERATOR => !t.node_text(node).starts_with("unique"),
+            K::INDEXED_ACCESS_TYPE => !is_member_of_import(t, node),
+            K::TYPE_REFERENCE => {
+                !is_renamed(t, node) && (!self.names_value(t, node) || function_in_options(t, node).is_some())
+            }
+            _ => true,
+        };
+        alike && t.children(node).all(|child| self.is_alike(t, child))
     }
 }
 
-/// Whether the two compilers read every type the file declares in documentation comments alike: each reparsed
-/// node copies a written type the Node check reads at the same place, and each written type has such a copy
-/// (TypeScript 7 skips some tags the Node check reads, such as one above a second declarator).
-pub fn reads_documented_types_alike(t: T) -> bool {
-    let Some(written) = written_types(t) else { return false };
-    let mut read = HashSet::new();
-    for node in ROOT + 1..t.count() {
-        if t.is_reparsed(node) && t.parent(node).is_none_or(|owner| !t.is_reparsed(owner)) {
-            match read_alike_from(t, &written, node) {
-                Some(source) => read.insert(source),
-                None => return false,
-            };
+/// `@typedef {Object[]} Carts` with properties: a list only in the JavaScript compiler.
+fn defines_list(t: T, typedef: u32) -> bool {
+    let text = t
+        .parent(typedef)
+        .map(|comment| t.node_text(comment))
+        .unwrap_or_default();
+    let lists = |tag: &str| {
+        let kind = tag.split_once('{').and_then(|(_, kind)| kind.split_once('}'));
+        kind.is_some_and(|(kind, _)| kind.replace(char::is_whitespace, "").eq_ignore_ascii_case("object[]"))
+    };
+    text.contains("@prop") && text.split("@typedef").skip(1).any(lists)
+}
+
+/// `?Cart & Named`, or `?Cart | string` inside a type definition: the compilers disagree on what the `?` covers.
+fn is_unclear_nullable(t: T, node: u32) -> bool {
+    let is_defined = std::iter::successors(t.parent(node), |above| t.parent(*above)).any(|above| {
+        matches!(
+            t.kind(above),
+            K::JS_DOC_TYPEDEF_TAG | K::JS_DOC_CALLBACK_TAG | K::JS_DOC_PROPERTY_TAG
+        )
+    });
+    let is_joined = |kind: u32| t.kind(kind) == K::INTERSECTION_TYPE || (is_defined && t.kind(kind) == K::UNION_TYPE);
+    t.parent(node).is_some_and(is_joined) || t.children(node).any(is_joined)
+}
+
+/// Whether the two compilers read every type the file declares in documentation comments alike. Where
+/// implicit `any` is allowed, the JavaScript compiler reads a documented `object` as `any`.
+pub fn reads_documented_types_alike(t: T, implicit_any: bool) -> bool {
+    let reading = Reading {
+        implicit_any,
+        values: value_names(t),
+    };
+    (ROOT..t.count()).all(|node| match t.kind(node) {
+        K::JS_DOC_TYPE_EXPRESSION => {
+            t.parent(node).is_none_or(|tag| is_placed_alike(t, tag)) && reading.is_alike(t, node)
         }
-    }
-    written.values().flatten().all(|(kind, _)| read.contains(kind))
+        K::JS_DOC_TYPEDEF_TAG => !defines_list(t, node),
+        K::JS_DOC => gives_parameters_alike(t, node),
+        K::PARAMETER => !has_optional_function(t, node) && !has_literal_callback(t, node),
+        _ => !is_other_tag(t, node),
+    })
 }
 
 pub fn is_script(path: &str) -> bool {
     [".js", ".jsx", ".mjs", ".cjs"]
         .iter()
         .any(|extension| path.ends_with(extension))
-}
-
-/// The type the Node check reads for a parameter or a function: the written annotation, or in a JavaScript
-/// file the type of its `@param`, `@type` or `@returns` tag.
-pub fn effective_type(t: T, node: u32, script: bool) -> Option<u32> {
-    t.child(node, "type")
-        .or_else(|| t.documented_child(node, "type").filter(|_| script))
 }

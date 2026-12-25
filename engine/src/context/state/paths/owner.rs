@@ -57,7 +57,7 @@ fn method(body: &Body, walk: &mut Walk) -> Method {
         let mut holding = ends
             .iter()
             .filter(|path| path.flow != Flow::Throw && path.done.contains(&index));
-        let after = holding.next().map(|path| path.checks.clone()).unwrap_or_default();
+        let after = holding.next().map_or_default(|path| path.checks.clone());
         let after = holding.fold(after, |all, path| all.intersection(&path.checks).cloned().collect());
         let before = walk.before.remove(&index).unwrap_or_default();
         walk.writes[index].later_checks = after.difference(&before).cloned().collect();

@@ -20,7 +20,7 @@ pub(super) struct ClassScan {
     pub(super) guarded: HashSet<String>,
     /// The class files' names for `UnsafeWildcard`; `None` when the scan did not read them.
     pub(super) wildcards: Option<Option<Arc<ClassFileNames>>>,
-    /// The class files read.
+    /// The class files of the entries the scan covers, read now or for an earlier request.
     pub(super) read: usize,
 }
 
@@ -123,8 +123,8 @@ impl TypeIndex {
         scan
     }
 
-    /// What the entries' class files say. The archives are read at the same time, and the others one after another,
-    /// each in groups; see `Archived::noted`.
+    /// What the entries' class files say. The entries are read at the same time, but the large loose ones one after
+    /// another, each in groups; see `Archived::noted`.
     fn noted(&self, guards: bool, wildcards: bool, parallel: bool) -> Vec<(&Archived, bool, (Mentions, Sites))> {
         let read = |(part, jdk): (&'_ Arc<Archived>, bool)| {
             let wanted = Wanted {
@@ -135,13 +135,14 @@ impl TypeIndex {
             part.noted(wanted, parallel)
         };
         let parts: Vec<(&Arc<Archived>, bool)> = self.classes.parts().collect();
-        let (loose, archives): (Vec<_>, Vec<_>) = parts.into_iter().partition(|(part, _)| part.loose());
-        let mut noted: Vec<_> = match parallel {
-            true => archives.par_iter().map(|one| read(*one)).collect(),
-            false => archives.iter().map(|one| read(*one)).collect(),
+        let (large, others): (Vec<_>, Vec<_>) = parts.into_iter().partition(|(part, _)| part.in_groups());
+        let mut noted: Vec<_> = if parallel {
+            others.par_iter().map(|one| read(*one)).collect()
+        } else {
+            others.iter().map(|one| read(*one)).collect()
         };
-        noted.extend(loose.iter().map(|one| read(*one)));
-        let parts = archives.into_iter().chain(loose);
+        noted.extend(large.iter().map(|one| read(*one)));
+        let parts = others.into_iter().chain(large);
         parts
             .zip(noted)
             .map(|((part, jdk), noted)| (&**part, jdk, noted))

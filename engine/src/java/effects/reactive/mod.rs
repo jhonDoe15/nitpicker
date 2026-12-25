@@ -44,12 +44,8 @@ impl Visitor for Calls {
         });
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.0.push(Call {
-            flow: flow.clone(),
-            index,
-            target: target.clone(),
-        });
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 

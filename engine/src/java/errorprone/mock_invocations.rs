@@ -65,8 +65,7 @@ fn in_set_up(context: &Context, node: Node) -> bool {
         if place.kind() == "method_declaration" {
             let named = place
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let annotated = children(place)
                 .into_iter()
                 .filter(|part| part.kind() == "modifiers")
@@ -225,7 +224,7 @@ fn is_answer_body(context: &Context, node: Node) -> bool {
 }
 
 /// The parent javac sees: casts are skipped, the qualifier of a call has its method select as parent.
-fn javac_parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn javac_parent(node: Node<'_>) -> Option<Node<'_>> {
     let mut current = node;
     loop {
         let up = parent(current)?;
@@ -271,7 +270,7 @@ struct Scan<'c, 'a> {
     scopes: OnceCell<Scopes<'a>>,
 }
 
-impl<'a> Scan<'_, 'a> {
+impl Scan<'_, '_> {
     fn is_mock(&self, receiver: Node) -> bool {
         let context = self.context;
         let Some(key) = expression_key(context, receiver) else {

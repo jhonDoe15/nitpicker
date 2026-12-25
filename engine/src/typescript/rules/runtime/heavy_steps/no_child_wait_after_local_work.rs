@@ -85,8 +85,7 @@ impl<'v> Scan<'_, '_, 'v> {
         }
         let symbol = declared_symbol(self.env.scopes, id);
         let direct = symbol
-            .map(|symbol| keep_references(self.env.scopes, symbol, self.env.scopes.references(symbol)))
-            .unwrap_or_default();
+            .map_or_default(|symbol| keep_references(self.env.scopes, symbol, self.env.scopes.references(symbol)));
         let typed = symbol
             .and_then(|symbol| self.type_reads.get(&symbol))
             .into_iter()

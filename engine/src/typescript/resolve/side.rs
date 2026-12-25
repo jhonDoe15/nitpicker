@@ -13,7 +13,7 @@ thread_local! {
     static UNREAD: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-fn is_typescript(path: &str) -> bool {
+pub fn is_typescript(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     [".ts", ".tsx", ".mts", ".cts"]
         .iter()
@@ -36,9 +36,10 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
     }
     let mut run = Some(run);
     let found = read_as(path, text, source_type_of(path), &mut run);
-    match found.is_none() && !is_typescript(path) {
-        true => read_as(path, text, SourceType::tsx(), &mut run),
-        false => found,
+    if found.is_none() && !is_typescript(path) {
+        read_as(path, text, SourceType::tsx(), &mut run)
+    } else {
+        found
     }
 }
 

@@ -11,6 +11,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use loops::{KeyLoop, loop_of, name_is};
 use oxc_span::Span;
+use std::borrow::Cow;
 
 const RULE: &str = "no-prototype-key-access";
 const WRITE_MESSAGE: &str = "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.";
@@ -52,10 +53,10 @@ fn is_read(node: Node) -> bool {
 fn enclosing_name(node: Node) -> Option<String> {
     let owner = node.ancestors().find(|ancestor| is_function(*ancestor))?;
     if owner.is("FunctionDeclaration") {
-        return owner.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
+        return owner.node("id").and_then(|id| id.name()).map(Cow::into_owned);
     }
     let holder = owner.parent().filter(|holder| holder.is("VariableDeclarator"))?;
-    holder.node("id").and_then(|id| id.name()).map(|name| name.into_owned())
+    holder.node("id").and_then(|id| id.name()).map(Cow::into_owned)
 }
 
 fn is_merge_call(node: Node, body: Node) -> bool {

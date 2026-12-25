@@ -69,20 +69,19 @@ pub fn from_nfa(graph: &Graph, nfa: &Nfa, limit: usize) -> Result<Dfa, Fail> {
         let mut transitions = Vec::new();
         for (range, mut targets) in split(&edges) {
             targets.sort_unstable();
-            let target = match ids.get(&targets) {
-                Some(known) => *known,
-                None => {
-                    if subsets.len() >= limit {
-                        return Err(Fail::Thrown);
-                    }
-                    let id = subsets.len();
-                    dfa.finals.push(targets.iter().any(|node| nfa.is_final(*node)));
-                    dfa.out.push(Vec::new());
-                    ids.insert(targets.clone(), id);
-                    subsets.push(targets);
-                    queue.push_back(id);
-                    id
+            let target = if let Some(known) = ids.get(&targets) {
+                *known
+            } else {
+                if subsets.len() >= limit {
+                    return Err(Fail::Thrown);
                 }
+                let id = subsets.len();
+                dfa.finals.push(targets.iter().any(|node| nfa.is_final(*node)));
+                dfa.out.push(Vec::new());
+                ids.insert(targets.clone(), id);
+                subsets.push(targets);
+                queue.push_back(id);
+                id
             };
             match transitions.last_mut() {
                 Some(((_, high), last)) if *last == target && *high + 1 == range.0 => *high = range.1,

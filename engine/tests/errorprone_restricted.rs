@@ -21,9 +21,9 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
         for entry in std::fs::read_dir(folder).expect("library").flatten() {
             let path = entry.path();
             if path.is_dir() {
-                pending.push(path)
+                pending.push(path);
             } else {
-                library.push(path)
+                library.push(path);
             }
         }
     }

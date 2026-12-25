@@ -66,7 +66,7 @@ fn quote(out: &mut String, text: &str) {
         match unit {
             '"' | '\\' => out.extend(['\\', unit]),
             control if (control as u32) < 0x20 => {
-                write!(out, "\\u{:04x}", control as u32).expect("writing to a string")
+                write!(out, "\\u{:04x}", control as u32).expect("writing to a string");
             }
             other => out.push(other),
         }

@@ -65,10 +65,10 @@ impl Lower<'_> {
                     self.write(node, field, Value::Opaque, false, out);
                 }
             }
-        } else if let Some((field, object)) = field {
-            if let Some(other) = self.receiver(&field, object) {
-                self.write(node, field, value, other, out);
-            }
+        } else if let Some((field, object)) = field
+            && let Some(other) = self.receiver(&field, object)
+        {
+            self.write(node, field, value, other, out);
         }
     }
 
@@ -93,7 +93,7 @@ impl Lower<'_> {
     }
 
     pub(super) fn moved(&mut self, arguments: Option<Node>) {
-        let whole = arguments.map(children).unwrap_or_default().into_iter().any(|argument| {
+        let whole = arguments.map_or_default(children).into_iter().any(|argument| {
             let text = self.text(argument).trim_start_matches("&mut ").trim_start_matches('*');
             let held = self
                 .local(text)

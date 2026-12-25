@@ -68,7 +68,11 @@ pub fn is_presence_test(facts: Facts, test: Node) -> bool {
     if test.name().as_deref() == Some("Boolean") {
         return is_global(facts.scopes, test);
     }
-    let Some(name) = test.nodes("params").first().and_then(|first| first.name()) else {
+    let Some(name) = test
+        .nodes("params")
+        .first()
+        .and_then(crate::typescript::rules::support::view::Node::name)
+    else {
         return false;
     };
     let answers = returns_of(test);

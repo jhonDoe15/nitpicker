@@ -3,6 +3,7 @@
 use super::contexts::{is_discriminant_comparison, is_discriminant_list, is_equality, is_rule_severity, other_side};
 use super::exemptions::{DISCRIMINANT_KEYS, MAXIMUM_USES, MINIMUM_LENGTH, TRANSLATION_CALLS, is_idiomatic_text};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
 
@@ -42,12 +43,6 @@ const PARENT_TYPES: [&str; 11] = [
     "TSLiteralType",
 ];
 
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 fn first_argument(call: Node) -> Option<Node> {
     call.list("arguments").first().copied().flatten()
 }
@@ -63,8 +58,7 @@ fn translation_name(call: Node) -> String {
     };
     named
         .filter(|named| named.is("Identifier"))
-        .map(|named| name(Some(named)))
-        .unwrap_or_default()
+        .map_or_default(|named| name_or_empty(Some(named)))
 }
 
 fn is_key_of(node: Node, parent: Node) -> bool {
@@ -77,7 +71,7 @@ fn is_discriminant_value(node: Node, parent: Node) -> bool {
         && !parent.flag("computed")
         && parent
             .node("key")
-            .is_some_and(|key| key.is("Identifier") && DISCRIMINANT_KEYS.contains(&name(Some(key)).as_str()))
+            .is_some_and(|key| key.is("Identifier") && DISCRIMINANT_KEYS.contains(&name_or_empty(Some(key)).as_str()))
 }
 
 fn is_called_with_first(node: Node, parent: Node, names: &[&str]) -> bool {
@@ -92,14 +86,14 @@ fn is_mock_callee(call: Node) -> bool {
     };
     callee
         .node("object")
-        .is_some_and(|object| object.is("Identifier") && MOCK_OBJECTS.contains(&name(Some(object)).as_str()))
-        && MODULE_MOCKS.contains(&name(callee.node("property")).as_str())
+        .is_some_and(|object| object.is("Identifier") && MOCK_OBJECTS.contains(&name_or_empty(Some(object)).as_str()))
+        && MODULE_MOCKS.contains(&name_or_empty(callee.node("property")).as_str())
 }
 
 fn is_module_specifier(node: Node, parent: Node) -> bool {
     let loader = || {
         parent.node("callee").is_some_and(|callee| {
-            callee.is("Identifier") && matches!(name(Some(callee)).as_str(), "require" | "import")
+            callee.is("Identifier") && matches!(name_or_empty(Some(callee)).as_str(), "require" | "import")
         })
     };
     parent.is("ImportExpression")
@@ -123,7 +117,7 @@ fn is_typeof_operand(node: Node, parent: Node) -> bool {
 
 fn is_style_or_decorator(ancestor: Node) -> bool {
     ancestor.is("Decorator")
-        || (ancestor.is("JSXAttribute") && CLASS_ATTRIBUTES.contains(&name(ancestor.node("name")).as_str()))
+        || (ancestor.is("JSXAttribute") && CLASS_ATTRIBUTES.contains(&name_or_empty(ancestor.node("name")).as_str()))
         || (ancestor.is("CallExpression") && CLASS_HELPERS.contains(&translation_name(ancestor).as_str()))
 }
 
@@ -231,7 +225,7 @@ pub fn check(context: &mut Context) {
         .nodes()
         .filter(|node| node.is("Literal") || node.is("TemplateLiteral"))
         .collect();
-    nodes.sort_by_key(|node| node.start());
+    nodes.sort_by_key(Node::start);
     for node in nodes {
         let Some(text) = counted_text(node).filter(|text| is_countable(node, text)) else {
             continue;

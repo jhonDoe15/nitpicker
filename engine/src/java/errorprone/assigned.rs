@@ -38,9 +38,9 @@ pub fn unnecessary_boxed_assignment(context: &Context, node: Node) {
     let Some(call) = handed(context, node).filter(|value| value.kind() == "method_invocation") else {
         return;
     };
-    if !call
+    if call
         .child_by_field_name("name")
-        .is_some_and(|name| context.text(name) == "valueOf")
+        .is_none_or(|name| context.text(name) != "valueOf")
     {
         return;
     }
@@ -248,8 +248,7 @@ pub fn int_long_math(context: &Context, node: Node) {
         }
         let operator = nested
             .child_by_field_name("operator")
-            .map(|operator| context.text(operator))
-            .unwrap_or_default();
+            .map_or_default(|operator| context.text(operator));
         if !matches!(operator, "/" | "%" | "&" | "^" | "|" | ">>") {
             innermost = Some(nested);
         }
@@ -309,12 +308,10 @@ fn inline_fix(context: &Context, declaration: Node, declarator: Node, assignment
         _ => declaration.end_byte(),
     };
     let modifiers = crate::java::helpers::modifiers(declaration)
-        .map(|modifiers| format!("{} ", context.text(modifiers)))
-        .unwrap_or_default();
+        .map_or_default(|modifiers| format!("{} ", context.text(modifiers)));
     let written = declaration
         .child_by_field_name("type")
-        .map(|kind| context.text(kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| context.text(kind));
     Fix::replace(declaration.start_byte(), end, "").insert(assignment.start_byte(), format!("{modifiers}{written} "))
 }
 

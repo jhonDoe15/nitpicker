@@ -7,6 +7,7 @@ use super::positions::preferred;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::outermost_ancestor;
 use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::errorprone::owners::is_annotated_class;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -35,7 +36,7 @@ fn overridden<'c>(context: &'c Context, origin: &'c ClassInfo, method: &'c Metho
 
 /// The top-level class that holds a class, by binary name.
 pub(super) fn outermost_name(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
-    let package = index.get(class).map(|info| info.package.clone()).unwrap_or_default();
+    let package = index.get(class).map_or_default(|info| info.package.clone());
     let rest = if package.is_empty() {
         class
     } else {
@@ -302,11 +303,7 @@ pub fn missing_super_call_method(context: &Context, method: Node) {
 }
 
 fn functional_interface(context: &Context, class: &str) -> bool {
-    context.resolver.index.get(class).is_some_and(|info| {
-        info.class_annotations
-            .iter()
-            .any(|name| name == "java.lang.FunctionalInterface")
-    })
+    is_annotated_class(context, class, "java.lang.FunctionalInterface")
 }
 
 fn preserves_behaviour(context: &Context, method: Node, own: (&ClassInfo, &Method), class: &str) -> bool {
@@ -389,10 +386,10 @@ pub fn functional_interface_method_changed(context: &Context, method: Node) {
     }
     let mut sams: Vec<(String, String, Vec<Type>)> = Vec::new();
     for parent in &info.interfaces {
-        if functional_interface(context, parent) {
-            if let Some((owner, sam)) = index.functional_method(parent) {
-                sams.push((owner.name.clone(), sam.name.clone(), sam.parameters.clone()));
-            }
+        if functional_interface(context, parent)
+            && let Some((owner, sam)) = index.functional_method(parent)
+        {
+            sams.push((owner.name.clone(), sam.name.clone(), sam.parameters.clone()));
         }
     }
     let intersects = supers.iter().any(|(owner, above)| {

@@ -34,7 +34,7 @@ impl Effect {
     }
 
     fn path(&self, kind: &str) -> Vec<String> {
-        self.kinds.get(kind).map(|path| (**path).clone()).unwrap_or_default()
+        self.kinds.get(kind).map_or_default(|path| (**path).clone())
     }
 }
 
@@ -64,15 +64,8 @@ impl Visitor for Found<'_, '_> {
         );
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.rule.add(
-            &mut self.found,
-            Call {
-                flow: flow.clone(),
-                index,
-                target: target.clone(),
-            },
-        );
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 

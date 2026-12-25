@@ -151,7 +151,7 @@ impl Scanner<'_, '_> {
                     .child_by_field_name("operator")
                     .is_some_and(|operator| self.context.text(operator) == "+") =>
             {
-                self.concatenation(node)
+                self.concatenation(node);
             }
             "line_comment" | "block_comment" => {}
             "block" | "constructor_body" => {

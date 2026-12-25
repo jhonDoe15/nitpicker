@@ -177,7 +177,7 @@ fn constructors<'c>(body: Node, known: &'c mut Constructors) -> &'c (Vec<usize>,
             .iter()
             .position(|constructor| !delegating(*constructor))
             .unwrap_or(0);
-        (all.iter().map(|constructor| constructor.id()).collect(), first)
+        (all.iter().map(Node::id).collect(), first)
     })
 }
 

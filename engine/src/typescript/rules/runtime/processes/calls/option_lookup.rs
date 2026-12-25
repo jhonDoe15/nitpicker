@@ -2,6 +2,7 @@
 use crate::typescript::rules::fan_out::resolve::{Env, static_key};
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const ASSERTION_FORMS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 const IGNORED_OUTPUT: [&str; 2] = ["ignore", "inherit"];
@@ -37,7 +38,7 @@ pub fn resolved_through<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Opt
     current
 }
 
-fn is_nothing(node: Option<Node>) -> bool {
+pub fn is_nothing(node: Option<Node>) -> bool {
     node.is_none_or(|node| {
         is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
     })
@@ -72,7 +73,7 @@ fn literal_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<Stri
     let value = env.resolve_constant(node)?;
     let text = value.is("Literal") && matches!(value.get("value"), Value::Text(..));
     if text {
-        value.text("value").map(|text| text.into_owned())
+        value.text("value").map(Cow::into_owned)
     } else {
         None
     }

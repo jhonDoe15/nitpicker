@@ -173,6 +173,6 @@ pub fn shown(context: &Context, kind: &Type, own: &str) -> String {
     match kind {
         Type::Array(element) => format!("{}[]", shown(context, element, own)),
         Type::Class(name, _) => super::shown(&super::super::names::binary(context, name), own),
-        other => other.name().to_string(),
+        other => other.name().clone(),
     }
 }

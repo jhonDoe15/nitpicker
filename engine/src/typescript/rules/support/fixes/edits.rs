@@ -5,8 +5,9 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::comments::api_node::token_after;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
 use crate::typescript::strings::is_space;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 /// `hasCommentIn`: a comment overlaps `start..end`.
 pub fn has_comment_in(context: &Context, start: u32, end: u32) -> bool {
@@ -120,7 +121,7 @@ pub fn key_name(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if let Some(bigint) = key.text("bigint") {
         return Some(bigint_text(&bigint));
@@ -129,8 +130,8 @@ pub fn key_name(property: Node) -> Option<String> {
         Value::Number(number) => Some(js_number(number)),
         _ => key
             .text("value")
-            .map(|value| value.into_owned())
-            .or_else(|| key.text("raw").map(|raw| raw.into_owned())),
+            .map(Cow::into_owned)
+            .or_else(|| key.text("raw").map(Cow::into_owned)),
     }
 }
 

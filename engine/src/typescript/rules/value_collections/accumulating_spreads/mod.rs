@@ -21,6 +21,7 @@ use loops::{inner, loop_sites, parenthesized};
 use messages::{Kind, in_domain, property_text, text_of};
 use oxc_semantic::SymbolId;
 use shapes::is_fixed_shape;
+use std::borrow::Cow;
 use std::path::Path;
 
 const RULE: &str = "no-accumulating-spread";
@@ -31,16 +32,16 @@ fn property_name(member: Node) -> Option<String> {
     if !member.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.name().map(|name| name.into_owned()))
+            .then(|| property.name().map(Cow::into_owned))
             .flatten();
     }
     if property.is("Literal") {
-        return property.text("value").map(|text| text.into_owned());
+        return property.text("value").map(Cow::into_owned);
     }
     if property.is("TemplateLiteral") && property.nodes("expressions").is_empty() {
         let quasi = property.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => quasi.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }

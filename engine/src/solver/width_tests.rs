@@ -246,3 +246,90 @@ fn a_leaf_read_at_two_widths_is_left_open() {
     let wide = relation(">", variable("n", LONG), long("3"));
     assert_eq!(decide(&[narrow], &wide, Options::default()), Verdict::Open);
 }
+
+const UNSIGNED: (u32, bool) = (32, false);
+const BYTE: (u32, bool) = (8, true);
+
+#[test]
+fn an_operation_read_again_has_the_same_result() {
+    for width in [BYTE, INT, LONG, UNSIGNED] {
+        for operator in ["%", "/", "<<", ">>", "*", "&"] {
+            let result = || arithmetic(operator, variable("n", width), variable("m", width), width);
+            let above = |term: Term, limit: &str| relation(">", term, constant(limit, width));
+            assert_eq!(
+                decide(&[above(result(), "5")], &above(result(), "3"), Options::default()),
+                Verdict::True,
+                "{operator} {width:?}"
+            );
+            let beyond = || relation(">", result(), variable("x", width));
+            assert_eq!(
+                decide(&[beyond()], &beyond(), Options::default()),
+                Verdict::True,
+                "{operator} {width:?}"
+            );
+            assert_eq!(
+                decide(&[above(result(), "3")], &above(result(), "5"), Options::default()),
+                Verdict::Open,
+                "{operator} {width:?}"
+            );
+        }
+        let turned = |one: &str, other: &str| arithmetic("*", variable(one, width), variable(other, width), width);
+        assert_eq!(holds(&equal(turned("n", "m"), turned("m", "n"))), Verdict::True);
+        let scaled = || arithmetic("/", turned("n", "m"), constant("100", width), width);
+        assert_eq!(holds(&equal(scaled(), scaled())), Verdict::True);
+    }
+}
+
+#[test]
+fn equal_operands_give_equal_results() {
+    let known = || [equal(variable("n", INT), variable("k", INT))];
+    for operator in ["%", "/", "<<", ">>", ">>>", "*", "^"] {
+        let result = |name: &str| arithmetic(operator, variable(name, INT), variable("m", INT), INT);
+        assert_eq!(
+            decide(&known(), &equal(result("n"), result("k")), Options::default()),
+            Verdict::True,
+            "{operator}"
+        );
+        assert_eq!(holds(&equal(result("n"), result("k"))), Verdict::Open, "{operator}");
+    }
+    let plain = |name: &str| {
+        let whole = |name: &str| {
+            let mut term = Term::new("name", Some(name), Vec::new());
+            term.integer = true;
+            term
+        };
+        relation("*", whole(name), whole("m"))
+    };
+    let whole = |name: &str| plain(name).children[0].clone();
+    assert_eq!(
+        decide(
+            &[equal(whole("n"), whole("k"))],
+            &equal(plain("n"), plain("k")),
+            Options::default()
+        ),
+        Verdict::True
+    );
+}
+
+#[test]
+fn a_call_that_may_change_its_result_is_divided_afresh() {
+    let next = || {
+        sized(
+            Term::new("call", None, vec![Term::new("name", Some("next"), Vec::new())]),
+            INT,
+        )
+    };
+    let divides = || equal(arithmetic("%", next(), variable("k", INT), INT), int(0));
+    assert_eq!(decide(&[divides()], &divides(), Options::default()), Verdict::Open);
+    assert_eq!(
+        decide(
+            &[divides()],
+            &divides(),
+            Options {
+                same_calls: true,
+                ..Options::default()
+            }
+        ),
+        Verdict::True
+    );
+}

@@ -55,7 +55,7 @@ fn runs_with_any(context: &Context, class: Node, runners: &[&str]) -> bool {
     })
 }
 
-fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = children(class).into_iter().find(|part| part.kind().ends_with("_body")) else {
         return Vec::new();
     };
@@ -192,18 +192,15 @@ pub fn test_exception_checker(context: &Context, node: Node) {
     if let Some(last) = statements.last() {
         fix = fix.with_imports();
         let mut prefix = format!("assertThrows({}, () -> ", context.text(expected));
-        match last.kind() {
-            "expression_statement" => {
-                if let Some(expression) = last.named_child(0) {
-                    fix = fix
-                        .insert(expression.start_byte(), prefix)
-                        .insert(expression.end_byte(), ")");
-                }
+        if last.kind() == "expression_statement" {
+            if let Some(expression) = last.named_child(0) {
+                fix = fix
+                    .insert(expression.start_byte(), prefix)
+                    .insert(expression.end_byte(), ")");
             }
-            _ => {
-                prefix.push_str(" {");
-                fix = fix.insert(last.start_byte(), prefix).insert(last.end_byte(), "});");
-            }
+        } else {
+            prefix.push_str(" {");
+            fix = fix.insert(last.start_byte(), prefix).insert(last.end_byte(), "});");
         }
     }
     let Some(name) = node.child_by_field_name("name") else {

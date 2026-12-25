@@ -77,9 +77,9 @@ impl System {
         };
         let bounds = self.vars.entry(name.clone()).or_default();
         if equal {
-            bounds.equal.push((kind, from))
+            bounds.equal.push((kind, from));
         } else {
-            bounds.lower.push((kind, from))
+            bounds.lower.push((kind, from));
         }
     }
 
@@ -122,9 +122,9 @@ impl System {
             (_, Type::Wildcard) => {}
             (Type::Bounded(false, given), Type::Bounded(false, bound)) => {
                 if is_var(bound) {
-                    self.bound(bound, arg.clone(), from, false)
+                    self.bound(bound, arg.clone(), from, false);
                 } else {
-                    self.below(walk, given, bound, from)
+                    self.below(walk, given, bound, from);
                 }
             }
             (Type::Bounded(true, given), Type::Bounded(true, bound)) => self.below(walk, bound, given, from),
@@ -305,7 +305,7 @@ fn implicit_lambda(argument: Node) -> bool {
             .is_some_and(|list| list.kind() == "identifier" || list.kind() == "inferred_parameters")
 }
 
-impl<'t> Walk<'_, 't> {
+impl Walk<'_, '_> {
     /// The method's type variables javac infers at this call, keyed by their declared names; those the engine cannot
     /// work out are missing. With `bodies` off, lambdas give nothing: what their parameters take comes from the rest.
     pub(super) fn solve_call(
@@ -359,9 +359,7 @@ impl<'t> Walk<'_, 't> {
             .iter()
             .map(|(name, var)| (name.clone(), Type::Variable(var.clone())))
             .collect();
-        let map = receiver
-            .map(|receiver| member_map(context, receiver, &resolved.declaring))
-            .unwrap_or_default();
+        let map = receiver.map_or_default(|receiver| member_map(context, receiver, &resolved.declaring));
         let place = |kind: &Type| kind.substitute(&fresh).substitute(&map);
         let mut formals: Vec<Type> = declaring
             .bounded_formals(&method.name, &method.parameters)
@@ -374,10 +372,7 @@ impl<'t> Walk<'_, 't> {
                 .bounded_member(&method.name, Some(&method.parameters))
                 .unwrap_or(&method.generic_returns),
         );
-        let arguments = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
         if method.varargs && self.spread(&arguments, formals.len())? {
             let Some(Type::Array(element)) = formals.pop() else {
                 return self.doubt_gather();
@@ -407,7 +402,7 @@ impl<'t> Walk<'_, 't> {
             let from = system.places;
             match crate::java::types::expr::unwrap(*argument).kind() {
                 "lambda_expression" | "method_reference" => {
-                    later.push((crate::java::types::expr::unwrap(*argument), formal, from))
+                    later.push((crate::java::types::expr::unwrap(*argument), formal, from));
                 }
                 "ternary_expression" | "switch_expression" => return self.doubt_gather(),
                 _ => {

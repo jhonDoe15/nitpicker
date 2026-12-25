@@ -52,7 +52,7 @@ fn null_findings(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
 
 #[test]
 fn non_short_circuit_or_null_test_in_loop_conditions() {
-    let src = r#"package p;
+    let src = r"package p;
 public class Q {
     int f;
     boolean b;
@@ -70,7 +70,7 @@ public class Q {
     boolean field_deref_or_whl(Box x) { while (x == null | x.value > 0) { f++; } return true; }
     boolean member_or_whl() { while (obj == null | obj.hashCode() > 0) { f++; } return true; }
 }
-"#;
+";
     let found = null_findings(&run_spotbugs("positives", &[("p/Q.java", src)]));
     let expected: BTreeSet<Row> = [
         (
@@ -129,7 +129,7 @@ public class Q {
 
 #[test]
 fn non_loop_and_and_cases_do_not_report_some_path() {
-    let src = r#"package p;
+    let src = r"package p;
 public class N {
     int f;
     boolean b;
@@ -146,7 +146,7 @@ public class N {
     boolean volatile_field() { while (vol == null | vol.hashCode() > 0) { f++; } return true; }
     boolean always_null(Object x) { do { x = null; } while (x == null | x.hashCode() > 0); return true; }
 }
-"#;
+";
     let found = null_findings(&run_spotbugs("negatives", &[("p/N.java", src)]));
     let expected: BTreeSet<Row> = [(
         "p/N.java".into(),

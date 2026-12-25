@@ -92,7 +92,7 @@ fn returns<'t>(node: Node<'t>, found: &mut Vec<Option<Node<'t>>>) {
     }
 }
 
-fn immediate<'t>(context: &Context, expression: Node<'t>) -> Option<&'static str> {
+fn immediate(context: &Context, expression: Node<'_>) -> Option<&'static str> {
     for owner in [FUTURES, FLUENT, CLOSING] {
         if static_on_class(context, expression, owner, &["immediateFuture"]) {
             return Some("immediateFuture");
@@ -115,8 +115,7 @@ fn removal(context: &Context, call: Node, name: &str) -> Fix {
             single.unwrap_or_default(),
             arguments(call)
                 .first()
-                .map(|first| context.text(*first).to_string())
-                .unwrap_or_default(),
+                .map_or_default(|first| context.text(*first).to_string()),
         )
     } else {
         ("Void".to_string(), "null".to_string())
@@ -124,7 +123,7 @@ fn removal(context: &Context, call: Node, name: &str) -> Fix {
     let text = if type_argument.is_empty() {
         argument
     } else {
-        format!("({}) {}", type_argument, argument)
+        format!("({type_argument}) {argument}")
     };
     Fix::replace(call.start_byte(), call.end_byte(), text)
 }

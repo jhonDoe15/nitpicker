@@ -2,11 +2,12 @@ use super::{Lower, ordered};
 use crate::context::state::facts::{Body, Declared, Step};
 use crate::context::state::facts::{Field, Open, OwnerKind, Value};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 fn name_of(node: Node) -> Option<String> {
     match node.kind() {
-        "Identifier" => node.text("name").map(|name| name.into_owned()),
+        "Identifier" => node.text("name").map(Cow::into_owned),
         "PrivateIdentifier" => node.text("name").map(|name| format!("#{name}")),
         _ => None,
     }
@@ -21,7 +22,7 @@ struct Property<'v> {
 }
 
 pub(super) fn members(class: Node) -> Vec<Node> {
-    class.node("body").map(|body| body.nodes("body")).unwrap_or_default()
+    class.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 fn hidden(node: Node, name: &str) -> bool {
@@ -31,24 +32,21 @@ fn hidden(node: Node, name: &str) -> bool {
 fn properties(class: Node) -> Vec<Property> {
     let mut found = Vec::new();
     for member in members(class) {
-        if member.is("PropertyDefinition") {
-            if let Some(name) = member.node("key").and_then(name_of) {
-                let private = hidden(member, &name);
-                let value = member.node("value");
-                found.push(Property {
-                    name,
-                    node: member,
-                    value,
-                    private,
-                    constructor: false,
-                });
-            }
+        if member.is("PropertyDefinition")
+            && let Some(name) = member.node("key").and_then(name_of)
+        {
+            let private = hidden(member, &name);
+            let value = member.node("value");
+            found.push(Property {
+                name,
+                node: member,
+                value,
+                private,
+                constructor: false,
+            });
         }
         if member.text("kind").is_some_and(|kind| kind == "constructor") {
-            let parameters = member
-                .node("value")
-                .map(|value| value.nodes("params"))
-                .unwrap_or_default();
+            let parameters = member.node("value").map_or_default(|value| value.nodes("params"));
             for property in parameters.into_iter().filter(|it| it.is("TSParameterProperty")) {
                 let parameter = property.node("parameter");
                 let bound = parameter.and_then(|it| it.node("left").or(Some(it)));

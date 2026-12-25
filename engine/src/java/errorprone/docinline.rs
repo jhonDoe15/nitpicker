@@ -21,7 +21,7 @@ pub(super) fn malformed_inline_tag(documented: &Documented) {
             continue;
         };
         let message = format!("The correct syntax to open this inline tag is {{@{}.", tag.as_str());
-        let fix = Fix::replace(from, to, &format!("{{@{}", tag.as_str()));
+        let fix = Fix::replace(from, to, format!("{{@{}", tag.as_str()));
         documented
             .context
             .report_fixed("MalformedInlineTag", documented.node, from, &message, &[fix]);

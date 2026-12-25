@@ -163,7 +163,7 @@ class T {
 
 #[test]
 fn java_time_suggestions_wait_for_the_release_that_has_them() {
-    let source = r#"
+    let source = r"
 import java.time.Duration;
 
 class T {
@@ -173,7 +173,7 @@ class T {
     long s = backoff.getSeconds();
   }
 }
-"#;
+";
     let found = |name: &str, level: &str| lines(name, &[("T.java", source)], &["--source", level]);
     assert_eq!(found("PreferJavaTimeOverload", "8"), Vec::<u64>::new());
     assert_eq!(found("PreferJavaTimeOverload", "17"), [7]);
@@ -202,7 +202,7 @@ class T {
 
 #[test]
 fn nullaway_knows_both_keys_of_a_partition_and_what_an_optional_filter_proved() {
-    let source = r#"
+    let source = r"
 package demo;
 
 import java.util.List;
@@ -236,7 +236,7 @@ class T {
     auth.map(a -> a.credentials().toString()); // reported
   }
 }
-"#;
+";
     check("NullAway", "demo/T.java", source, &["--nullaway-packages", "demo"]);
 }
 

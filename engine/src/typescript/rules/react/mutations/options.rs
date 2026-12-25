@@ -1,5 +1,6 @@
 //! `readOptions`: which handlers an options object passes to a mutation hook or to one trigger call.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const FAILURE_HANDLERS: &[&str] = &["onError", "onSettled", "throwOnError", "meta"];
 
@@ -26,12 +27,7 @@ pub fn read_options(node: Option<Node>) -> Options {
     let names: Vec<String> = properties
         .iter()
         .filter(|property| !property.flag("computed"))
-        .filter_map(|property| {
-            property
-                .node("key")
-                .and_then(|key| key.name())
-                .map(|name| name.into_owned())
-        })
+        .filter_map(|property| property.node("key").and_then(|key| key.name()).map(Cow::into_owned))
         .collect();
     Options::Handlers {
         success: names.iter().any(|name| name == "onSuccess"),

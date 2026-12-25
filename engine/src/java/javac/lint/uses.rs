@@ -147,7 +147,7 @@ fn type_name(lint: &Lint, node: Node) {
         Some(class) if qualifier && lint.index.get(&class).is_none() => {}
         // javac checks the component of a record twice: for its field and for its accessor.
         Some(class) if super::raw::is_record_component(if last { holder } else { node }) => {
-            (0..2).for_each(|_| class_use(lint, line, node, &class))
+            (0..2).for_each(|_| class_use(lint, line, node, &class));
         }
         Some(class) => class_use(lint, line, node, &class),
         None if qualifier => {}
@@ -309,10 +309,7 @@ fn reference(lint: &Lint, node: Node) {
         method_use(lint, Lint::line(node), node, &declaring.name, method, &[]);
         return;
     }
-    let name = children(node)
-        .last()
-        .map(|last| lint.file.text_of(*last))
-        .unwrap_or_default();
+    let name = children(node).last().map_or_default(|last| lint.file.text_of(*last));
     let owner = lint.resolver.reference_owner(node).map(|(kind, _)| kind.name());
     if name == "new" {
         unsure(lint, node, constructors(lint, owner));
@@ -350,8 +347,7 @@ fn creation(lint: &Lint, node: Node) {
         let extra: Vec<String> = if diamond {
             lint.index
                 .get(&found.declaring)
-                .map(|info| info.type_parameters.iter().map(|(name, _)| name.clone()).collect())
-                .unwrap_or_default()
+                .map_or_default(|info| info.type_parameters.iter().map(|(name, _)| name.clone()).collect())
         } else {
             Vec::new()
         };

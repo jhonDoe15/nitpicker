@@ -2,6 +2,7 @@
 //! variable, and the type name its message prints.
 use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::Ctx;
+pub use crate::java::pmd::coded::loops::foreach::initializer;
 use crate::java::pmd::coded::message::written_type;
 use crate::java::types::model::Type;
 
@@ -166,14 +167,6 @@ pub fn resource_or_subtype(ctx: &Ctx, settings: &Settings, id: u32) -> bool {
 /// PMD `isAllowedResourceType`: an exact match only.
 pub fn allowed(ctx: &Ctx, settings: &Settings, id: Option<u32>) -> bool {
     id.is_some_and(|id| settings.allowed.iter().any(|kind| ctx.type_is_exactly(id, kind)))
-}
-
-/// The value a `VariableId` is declared with.
-pub fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
-    let declarator = ctx
-        .parent(variable)
-        .filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
-    ctx.nth(declarator, 1)
 }
 
 /// The declaration that holds the modifiers and the written type of a `VariableId`.

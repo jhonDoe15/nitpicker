@@ -111,7 +111,7 @@ impl SetBasedUpdates<'_> {
             return None;
         }
         for next in uses.of(user) {
-            if !flow.call(next).is_some_and(|call| &*call.name == "next") {
+            if flow.call(next).is_none_or(|call| &*call.name != "next") {
                 continue;
             }
             if let Some(found) = self.program.loops(flow).iter().find(|found| found.contains(next)) {

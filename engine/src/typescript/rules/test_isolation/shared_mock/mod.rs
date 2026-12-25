@@ -56,7 +56,7 @@ fn visit<'v>(scopes: &Scopes<'_, 'v>, apis: &mut Apis, state: &mut State<'v>, no
     match node.kind() {
         "ImportDeclaration" if node.text("importKind").as_deref() != Some("type") => state.imports.push(node),
         "VariableDeclarator" if is_shared_level(node.parent()) => {
-            state.shared.extend(declared_mocks(scopes, apis, node))
+            state.shared.extend(declared_mocks(scopes, apis, node));
         }
         "CallExpression" => {
             if let Some(body) = test_callback(scopes, node) {
@@ -92,8 +92,7 @@ fn imported_mocks<'v>(scopes: &Scopes<'_, 'v>, state: &State<'v>) -> Vec<Shared<
                 let node = scopes
                     .defs(symbol)
                     .first()
-                    .map(|definition| definition.name)
-                    .unwrap_or(*declaration);
+                    .map_or(*declaration, |definition| definition.name);
                 found.push(Shared {
                     symbol,
                     node,

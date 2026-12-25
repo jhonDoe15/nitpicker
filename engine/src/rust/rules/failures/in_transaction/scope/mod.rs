@@ -42,7 +42,7 @@ impl<'f> File<'f> {
     }
 
     pub fn reads_of(&self, binding: u32) -> &[u32] {
-        self.reads.get(&binding).map(Vec::as_slice).unwrap_or_default()
+        self.reads.get(&binding).map_or_default(Vec::as_slice)
     }
 
     pub fn start(&self, node: u32) -> usize {

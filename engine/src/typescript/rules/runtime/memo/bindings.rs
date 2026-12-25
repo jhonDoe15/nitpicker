@@ -70,7 +70,7 @@ pub fn is_binding(source: &str, node: Node, binding: &CacheBinding) -> bool {
     source_of(source, unwrap_expression(node)) == binding.text
 }
 
-fn returned_values<'v>(function: Node<'v>) -> Vec<Node<'v>> {
+fn returned_values(function: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = function.node("body") else {
         return Vec::new();
     };

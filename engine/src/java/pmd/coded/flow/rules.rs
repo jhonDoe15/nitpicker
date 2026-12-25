@@ -76,8 +76,7 @@ fn message(ctx: &Ctx, entry: &Entry, reason: Option<&str>, field: bool, unary: b
     let mut chars = out.chars();
     chars
         .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_uppercase().chain(chars).collect())
 }
 
 fn ignorable_prefix(ctx: &Ctx, unary: u32, check: bool) -> bool {
@@ -104,7 +103,7 @@ pub fn unused_assignment(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
         let field = super::is_field(ctx, entry.var);
         let overlap = !report_variables && (initializer(ctx, entry) || ctx.is(entry.rhs, "VariableId"));
-        let killers = flow.killers.get(id).map(Vec::as_slice).unwrap_or_default();
+        let killers = flow.killers.get(id).map_or_default(Vec::as_slice);
         let reason = match killers {
             [] if field || overlap => continue,
             [] => None,
@@ -185,10 +184,12 @@ pub fn implicit_switch_fall_through(ctx: &Ctx, out: &mut Vec<Hit>) {
             let Some(next) = branches.get(index + 1).copied() else {
                 continue;
             };
-            if falls != Tri::No && statements && !commented(ctx, branch, next) {
-                if let Some(label) = ctx.kid(next, "SwitchLabel") {
-                    out.push(hit(label));
-                }
+            if falls != Tri::No
+                && statements
+                && !commented(ctx, branch, next)
+                && let Some(label) = ctx.kid(next, "SwitchLabel")
+            {
+                out.push(hit(label));
             }
         }
     }

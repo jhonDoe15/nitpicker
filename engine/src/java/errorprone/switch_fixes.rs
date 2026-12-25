@@ -174,31 +174,31 @@ pub(super) fn combinable<'t>(
     let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name)) else {
         return Err(());
     };
-    if let Some(value) = declarator.child_by_field_name("value") {
-        if !compile_time_constant(context, value) {
-            if !enum_values || value.kind() == "array_initializer" {
-                return Ok(None);
-            }
-            let declared = last.child_by_field_name("type").filter(|written| {
-                context.text(*written) != "var" && declarator.child_by_field_name("dimensions").is_none()
-            });
-            let enum_valued = match context.resolver.type_of(value).or_else(|| {
-                declared
-                    .and_then(|written| context.resolver.type_node(written))
-                    .filter(|kind| enum_type(context, kind))
-            }) {
-                Some(Type::Class(class, _)) => context
-                    .resolver
-                    .index
-                    .get(&class)
-                    .map(|info| info.enum_constants.is_some())
-                    .ok_or(())?,
-                Some(_) => false,
-                None => return Err(()),
-            };
-            if !enum_valued {
-                return Ok(None);
-            }
+    if let Some(value) = declarator.child_by_field_name("value")
+        && !compile_time_constant(context, value)
+    {
+        if !enum_values || value.kind() == "array_initializer" {
+            return Ok(None);
+        }
+        let declared = last.child_by_field_name("type").filter(|written| {
+            context.text(*written) != "var" && declarator.child_by_field_name("dimensions").is_none()
+        });
+        let enum_valued = match context.resolver.type_of(value).or_else(|| {
+            declared
+                .and_then(|written| context.resolver.type_node(written))
+                .filter(|kind| enum_type(context, kind))
+        }) {
+            Some(Type::Class(class, _)) => context
+                .resolver
+                .index
+                .get(&class)
+                .map(|info| info.enum_constants.is_some())
+                .ok_or(())?,
+            Some(_) => false,
+            None => return Err(()),
+        };
+        if !enum_valued {
+            return Ok(None);
         }
     }
     if !no_reads(context, switch, name) {
@@ -214,7 +214,7 @@ fn comments(context: &Context, declaration: Node, declarator: Node) -> Vec<Strin
     let last = children(declaration)
         .into_iter()
         .filter(|part| part.kind() == "variable_declarator")
-        .last();
+        .next_back();
     let end = if last.is_some_and(|last| last.id() == declarator.id()) {
         declaration.end_byte()
     } else {
@@ -238,7 +238,7 @@ pub(super) fn rendered_declaration(context: &Context, declaration: Node, declara
     let modifiers = children(declaration)
         .into_iter()
         .find(|part| part.kind() == "modifiers");
-    let parts = modifiers.map(children).unwrap_or_default();
+    let parts = modifiers.map_or_default(children);
     let annotations = parts
         .iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))

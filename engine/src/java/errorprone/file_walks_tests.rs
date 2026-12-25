@@ -22,7 +22,7 @@ fn walks(members: usize) -> usize {
         &[("Gen.java", generated(members))],
         &ErrorProne,
     );
-    FILE_WALKS.with(|walks| walks.get())
+    FILE_WALKS.with(std::cell::Cell::get)
 }
 
 #[test]

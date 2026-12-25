@@ -9,8 +9,7 @@ const LOGICAL: &[&str] = &["&&", "||"];
 
 fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
     node.child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 /// Whether a statement can end other than by running into the next: its last statement returns or throws.
@@ -58,8 +57,7 @@ pub fn null_test(context: &Context, condition: Option<Node>) -> bool {
 pub fn constant_switch(context: &Context, switch: Node) -> bool {
     let rules: Vec<Node> = switch
         .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|rule| rule.kind() == "switch_rule")
         .collect();

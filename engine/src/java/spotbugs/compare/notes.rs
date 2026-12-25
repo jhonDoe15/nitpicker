@@ -4,7 +4,7 @@ use super::values::{Hit, Note, Origin, Value, Walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn holder(&self, value: u32) -> Option<String> {
         self.env
             .locals
@@ -56,19 +56,18 @@ impl<'c, 'a> Walk<'c, 'a> {
             .constant(left.0)
             .or_else(|| self.constant(right.0))
             .filter(|_| matches!(hit, Hit::Boolean));
-        let notes = match constant {
-            Some(constant) => vec![constant],
-            None => {
-                let mut notes: Vec<Note> = [right.0, left.0]
-                    .into_iter()
-                    .filter_map(|value| self.note(value))
-                    .collect();
-                notes.dedup_by(|one, two| match (&*one, &*two) {
-                    (Note::Local(a) | Note::Named(a), Note::Local(b) | Note::Named(b)) => a == b,
-                    _ => one == two,
-                });
-                notes
-            }
+        let notes = if let Some(constant) = constant {
+            vec![constant]
+        } else {
+            let mut notes: Vec<Note> = [right.0, left.0]
+                .into_iter()
+                .filter_map(|value| self.note(value))
+                .collect();
+            notes.dedup_by(|one, two| match (&*one, &*two) {
+                (Note::Local(a) | Note::Named(a), Note::Local(b) | Note::Named(b)) => a == b,
+                _ => one == two,
+            });
+            notes
         };
         self.found.push((node, notes, hit));
     }

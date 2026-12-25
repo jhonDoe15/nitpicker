@@ -69,7 +69,7 @@ fn is_pattern(node: Node) -> bool {
     node.is("ObjectPattern") || node.is("ArrayPattern")
 }
 
-fn rebinds(node: Node, key: &str) -> bool {
+pub fn rebinds(node: Node, key: &str) -> bool {
     if !node.is("AssignmentExpression") {
         return false;
     }

@@ -84,14 +84,12 @@ impl<'t> Scan<'_, '_, 't> {
         }
         let name = call
             .child_by_field_name("name")
-            .map(|name| self.context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| self.context.text(name));
         let signatures = self.signatures.get_or_init(|| {
             let named = |method: &Node| {
                 method
                     .child_by_field_name("name")
-                    .map(|declared| self.context.text(declared).to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|declared| self.context.text(declared).to_string())
             };
             self.methods
                 .iter()
@@ -111,7 +109,7 @@ impl<'t> Scan<'_, '_, 't> {
             .position(|(declared, formals)| declared == name && *formals == found.method.parameters)
             .map(|at| &self.methods[at]);
         let mut thrown = declares(&found.method);
-        thrown.extend(target.map(|target| self.leaving(*target)).unwrap_or_default());
+        thrown.extend(target.map_or_default(|target| self.leaving(*target)));
         thrown
     }
 
@@ -120,8 +118,7 @@ impl<'t> Scan<'_, '_, 't> {
     fn delegated(&self, invocation: Node<'t>) -> Vec<String> {
         let mut arguments = invocation
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         arguments.retain(|argument| !argument.kind().ends_with("comment"));
         let resolver = self.context.resolver;
         let current = crate::engine::source::ancestor(invocation, &["constructor_declaration"]);
@@ -517,7 +514,7 @@ fn within(outer: Option<Node>, node: Node) -> bool {
 }
 
 /// `this` or `super` when a constructor body starts by calling another constructor.
-fn delegation<'s>(body: Node<'s>) -> Option<&'static str> {
+fn delegation(body: Node<'_>) -> Option<&'static str> {
     let first = named_children(body)
         .into_iter()
         .find(|part| !part.kind().ends_with("comment"))
@@ -529,11 +526,11 @@ fn delegation<'s>(body: Node<'s>) -> Option<&'static str> {
 }
 
 /// The call under `node` that runs last.
-fn last_call<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn last_call(node: Node<'_>) -> Option<Node<'_>> {
     if matches!(node.kind(), "lambda_expression" | "class_body") {
         return None;
     }
-    let inner = children(node).into_iter().filter_map(last_call).last();
+    let inner = children(node).into_iter().filter_map(last_call).next_back();
     if node.kind() == "method_invocation" {
         Some(node)
     } else {
@@ -555,7 +552,7 @@ fn site_line(context: &Context, site: Node) -> usize {
         "throw_statement" | "assert_statement" => children(site)
             .into_iter()
             .filter_map(last_call)
-            .last()
+            .next_back()
             .map_or(context.line(site), |call| call_line(context, call)),
         // The closing of the resources of a `try`, which the compiler puts at the end of its body.
         "block" => site.end_position().row + 1,

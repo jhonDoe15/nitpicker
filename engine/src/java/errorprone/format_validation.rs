@@ -17,8 +17,7 @@ pub fn constant_strings(context: &Context, node: Node) -> Vec<String> {
     if node.kind() == "ternary_expression" {
         let branch = |field| {
             node.child_by_field_name(field)
-                .map(|part| constant_strings(context, part))
-                .unwrap_or_default()
+                .map_or_default(|part| constant_strings(context, part))
         };
         return branch("consequence").into_iter().chain(branch("alternative")).collect();
     }
@@ -201,10 +200,11 @@ pub fn validate(context: &Context, method: Option<&Method>, arguments: &[Node]) 
     if strings.is_empty() {
         return None;
     }
-    if rest.len() == 1 && method.is_none_or(|method| method.varargs) {
-        if context.resolver.type_of(rest[0]) == Some(Type::Array(Box::new(Type::class(OBJECT)))) {
-            return None;
-        }
+    if rest.len() == 1
+        && method.is_none_or(|method| method.varargs)
+        && context.resolver.type_of(rest[0]) == Some(Type::Array(Box::new(Type::class(OBJECT))))
+    {
+        return None;
     }
     let instances: Vec<Arg> = rest
         .iter()

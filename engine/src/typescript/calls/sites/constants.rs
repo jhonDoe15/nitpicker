@@ -61,9 +61,10 @@ impl<'a> Site<'_, 'a> {
                     return None;
                 };
                 let scoping = self.semantic.scoping();
-                let declared = match scoping.symbol_scope_id(object) == scoping.root_scope_id() {
-                    true => self.relative.to_string(),
-                    false => format!("{}:{}", self.relative, listed.span.start),
+                let declared = if scoping.symbol_scope_id(object) == scoping.root_scope_id() {
+                    self.relative.to_string()
+                } else {
+                    format!("{}:{}", self.relative, listed.span.start)
                 };
                 Some(Constant::member(
                     format!("{}.{}", listed.id.name, member.property.name),

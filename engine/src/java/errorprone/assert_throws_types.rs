@@ -5,9 +5,8 @@ use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::positions::arguments;
 use crate::engine::source::{children, named_children};
-use crate::java::types::model::Bindings;
-use crate::java::types::model::mentions;
-use crate::java::types::model::{Method, Type};
+use crate::java::javac::lint::unchecked::varargs::variables;
+use crate::java::types::model::{Bindings, Method, Type, mentions};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
@@ -187,15 +186,6 @@ fn agrees(kept: &Type, bounded: &Type) -> bool {
     }
 }
 
-fn variables(kind: &Type) -> Vec<String> {
-    match kind {
-        Type::Variable(name) => vec![name.clone()],
-        Type::Class(_, arguments) => arguments.iter().flat_map(variables).collect(),
-        Type::Array(element) | Type::Bounded(_, element) => variables(element),
-        _ => Vec::new(),
-    }
-}
-
 fn variable(kind: &Type) -> bool {
     kind.contains(&|part| matches!(part, Type::Variable(_)))
 }
@@ -229,8 +219,7 @@ pub(super) fn add_throws(context: &Context, method: Node, body: Node, exception:
     let listed: Vec<Node> = children(method)
         .into_iter()
         .find(|part| part.kind() == "throws")
-        .map(named_children)
-        .unwrap_or_default();
+        .map_or_default(named_children);
     let full = format!("java.lang.{exception}");
     if listed.iter().any(|kind| {
         context

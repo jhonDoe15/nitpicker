@@ -94,12 +94,11 @@ pub fn check<'a>(
             continue;
         };
         if let Some((key, finding)) = from_stack(context, own, method, &stack, site, op) {
-            match first.get(&key) {
-                Some(&at) => found[at].2 |= found[at].1.line != finding.line,
-                None => {
-                    first.insert(key, found.len());
-                    found.push((site.node, finding, false, None));
-                }
+            if let Some(&at) = first.get(&key) {
+                found[at].2 |= found[at].1.line != finding.line
+            } else {
+                first.insert(key, found.len());
+                found.push((site.node, finding, false, None));
             }
         }
     }
@@ -180,13 +179,8 @@ fn line(context: &Context, node: Node) -> usize {
 }
 
 fn volatile(context: &Context, (declaring, name): &(String, String)) -> bool {
-    let field = context.resolver.index.get(declaring).and_then(|info| {
-        info.fields
-            .iter()
-            .find(|field| &field.name == name)
-            .map(|field| field.flags)
-    });
-    field.is_some_and(|flags| flags & flag::VOLATILE != 0)
+    let flags = context.resolver.index.declared_flags(declaring, name);
+    flags.is_some_and(|flags| flags & flag::VOLATILE != 0)
 }
 
 /// FindSelfComparison: the field, else the variable, both sides come from; the key it accumulates findings by.

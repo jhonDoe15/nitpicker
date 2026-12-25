@@ -9,17 +9,11 @@ use super::java_text::{double_to_string, escape_java_chars, float_to_string};
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::format_checks::string_constant;
 use crate::java::helpers::call_name;
 use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
-
-fn string_constant(context: &Context, node: Node) -> Option<String> {
-    match constant(context, node)? {
-        Const::Str(text) => Some(text),
-        _ => None,
-    }
-}
 
 /// An identity for a constant that tells `Integer` from `Long` and `Character` the way `equals` does, and its `toString`.
 pub(super) fn key_of(value: &Const) -> (String, String) {
@@ -28,7 +22,7 @@ pub(super) fn key_of(value: &Const) -> (String, String) {
         Const::Long(number) => (format!("L{number}"), number.to_string()),
         Const::Char(code) => (
             format!("C{code}"),
-            char::from_u32(u32::from(*code)).map(String::from).unwrap_or_default(),
+            char::from_u32(u32::from(*code)).map_or_default(String::from),
         ),
         Const::Float(number) => (
             format!("F{}", if number.is_nan() { 0x7fc0_0000 } else { number.to_bits() }),
@@ -137,7 +131,7 @@ pub fn insecure_crypto_usage(context: &Context, call: Node) {
     }
     match value {
         Some(Const::Str(algorithm)) if algorithm == "DH" => {
-            crypto_message(call, context, "using Diffie-Hellman on prime fields is insecure")
+            crypto_message(call, context, "using Diffie-Hellman on prime fields is insecure");
         }
         Some(Const::Str(algorithm)) if algorithm == "DSA" => crypto_message(call, context, "using DSA is insecure"),
         Some(_) => {}

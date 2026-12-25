@@ -243,8 +243,7 @@ impl Tags {
         self.0
             .iter()
             .find(|(reach, _)| *reach == start as usize)
-            .map(|(_, tags)| tags.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, tags)| tags.clone())
     }
 }
 
@@ -669,9 +668,10 @@ impl<'s> Collector<'s> {
         };
         let file = self.file;
         if let Some(maps) = self.maps_of_local(local) {
-            match imported == DEFAULT {
-                true => add(&mut maps.re_export, DEFAULT, file),
-                false => add_alias(&mut maps.re_export_as, &imported, DEFAULT, file),
+            if imported == DEFAULT {
+                add(&mut maps.re_export, DEFAULT, file)
+            } else {
+                add_alias(&mut maps.re_export_as, &imported, DEFAULT, file)
             }
         }
     }
@@ -721,7 +721,7 @@ impl<'s> Collector<'s> {
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
                 self.collect(&name, signature_only, |collector| {
-                    collector.visit_function(function, flags)
+                    collector.visit_function(function, flags);
                 });
             }
             Declaration::ClassDeclaration(class) => {
@@ -734,14 +734,14 @@ impl<'s> Collector<'s> {
                 let name = alias.id.name.to_string();
                 self.add_export(&name, Kind::Type, alias.id.span.start, false, tags, Vec::new());
                 self.collect(&name, false, |collector| {
-                    collector.visit_ts_type(&alias.type_annotation)
+                    collector.visit_ts_type(&alias.type_annotation);
                 });
             }
             Declaration::TSInterfaceDeclaration(interface) => {
                 let name = interface.id.name.to_string();
                 self.add_export(&name, Kind::Interface, interface.id.span.start, false, tags, Vec::new());
                 self.collect(&name, false, |collector| {
-                    collector.visit_ts_interface_body(&interface.body)
+                    collector.visit_ts_interface_body(&interface.body);
                 });
                 for heritage in &interface.extends {
                     if let TSTypeName::IdentifierReference(base) = &heritage.type_name {
@@ -775,7 +775,7 @@ impl<'s> Collector<'s> {
             }
             let name = match &member.id {
                 TSEnumMemberName::Identifier(id) => id.name.to_string(),
-                TSEnumMemberName::String(text) => text.value.as_str().map(String::from).unwrap_or_default(),
+                TSEnumMemberName::String(text) => text.value.as_str().map_or_default(String::from),
                 _ => String::new(),
             };
             let spot = self.lines.spot(self.text, &name, member.id.span().start);
@@ -904,9 +904,10 @@ impl<'s> Collector<'s> {
             };
             let exported = export_name(&specifier.exported);
             let maps = self.facts.internal.entry(target.clone()).or_default();
-            match *imported == exported {
-                true => add(&mut maps.re_export, imported, file),
-                false => add_alias(&mut maps.re_export_as, imported, &exported, file),
+            if *imported == exported {
+                add(&mut maps.re_export, imported, file)
+            } else {
+                add_alias(&mut maps.re_export_as, imported, &exported, file)
             }
         }
     }
@@ -950,7 +951,7 @@ impl<'s> Collector<'s> {
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
                 self.collect(DEFAULT, signature_only, |collector| {
-                    collector.visit_function(function, flags)
+                    collector.visit_function(function, flags);
                 });
                 (
                     Kind::Function,
@@ -966,7 +967,7 @@ impl<'s> Collector<'s> {
             }
             ExportDefaultDeclarationKind::TSInterfaceDeclaration(interface) => {
                 self.collect(DEFAULT, false, |collector| {
-                    collector.visit_ts_interface_body(&interface.body)
+                    collector.visit_ts_interface_body(&interface.body);
                 });
                 (Kind::Interface, interface.id.span.start)
             }
@@ -1296,20 +1297,20 @@ impl<'a> Visit<'a> for Collector<'_> {
         let mut parts = vec![it.right.name.to_string()];
         let mut left = &it.left;
         while let TSTypeName::QualifiedName(inner) = left {
-            parts.insert(0, inner.right.name.to_string());
+            parts.push(inner.right.name.to_string());
             left = &inner.left;
         }
+        parts.reverse();
         if let TSTypeName::IdentifierReference(root) = left
             && !self.is_shadowed(root.name.as_str(), root.span.start)
         {
             let name = root.name.to_string();
             for end in 1..=parts.len() {
                 let path = parts[..end].join(".");
-                match self.locals.contains_key(&name) {
-                    true => self.add_ref(&name, format!("{name}.{path}")),
-                    false => {
-                        self.member_refs.insert((name.clone(), path));
-                    }
+                if self.locals.contains_key(&name) {
+                    self.add_ref(&name, format!("{name}.{path}"))
+                } else {
+                    self.member_refs.insert((name.clone(), path));
                 }
             }
         }

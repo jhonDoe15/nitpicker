@@ -122,13 +122,12 @@ fn scan_assignments(context: &Context, node: Node) {
             | "interface_declaration"
             | "enum_declaration"
             | "record_declaration" => continue,
-            "assignment_expression" => {
+            "assignment_expression"
                 if part
                     .child_by_field_name("operator")
-                    .is_some_and(|operator| context.text(operator) == "=")
-                {
-                    check_assignment(context, part);
-                }
+                    .is_some_and(|operator| context.text(operator) == "=") =>
+            {
+                check_assignment(context, part);
             }
             _ => {}
         }
@@ -212,13 +211,7 @@ impl Unsafe<'_, '_> {
                 });
                 let written = written.and_then(|part| {
                     if part.kind() == "type_pattern" {
-                        part.named_child(0).and_then(|inner| {
-                            if inner.kind() == "identifier" {
-                                None
-                            } else {
-                                Some(inner)
-                            }
-                        })
+                        part.named_child(0).filter(|&inner| inner.kind() != "identifier")
                     } else {
                         Some(part)
                     }

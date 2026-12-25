@@ -106,7 +106,7 @@ fn resource_variables(ctx: &Ctx, settings: &Settings, method: u32) -> Vec<u32> {
         .into_iter()
         .filter(|at| ctx.is(*at, "VariableId"))
         .filter(|variable| {
-            let parent = ctx.parent(*variable).map(|parent| ctx.name(parent)).unwrap_or_default();
+            let parent = ctx.parent(*variable).map_or_default(|parent| ctx.name(parent));
             !matches!(parent, "FormalParameter" | "LambdaParameter" | "CatchParameter")
         })
         .filter(|variable| not_in_own_try_with_resources(ctx, *variable))

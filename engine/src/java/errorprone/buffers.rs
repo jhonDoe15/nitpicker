@@ -45,7 +45,7 @@ fn is_exact_buffer(context: &Context, node: Node) -> bool {
 fn has_allocator(context: &Context, expression: Node) -> bool {
     let mut found = false;
     walk(expression, |node| {
-        found |= is_allocator(context, node) || allocating_helper(context, node)
+        found |= is_allocator(context, node) || allocating_helper(context, node);
     });
     found
 }

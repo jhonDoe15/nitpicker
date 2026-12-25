@@ -11,9 +11,7 @@ use std::path::PathBuf;
 
 pub(super) fn recorded_files() -> Vec<PathBuf> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/solver");
-    std::fs::read_dir(fixtures)
-        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default()
+    std::fs::read_dir(fixtures).map_or_default(|entries| entries.flatten().map(|entry| entry.path()).collect())
 }
 
 pub(super) fn corpus_files() -> Vec<PathBuf> {
@@ -44,8 +42,7 @@ fn recorded_questions_get_the_recorded_verdicts() {
             }
             let conditions: Vec<Term> = row["conditions"]
                 .as_array()
-                .map(|all| all.iter().map(term_of).collect())
-                .unwrap_or_default();
+                .map_or_default(|all| all.iter().map(term_of).collect());
             let options = options_of(&row);
             let verdict = decide(&conditions, &term_of(&row["query"]), options).name();
             *tally.entry(format!("{expected} -> {verdict}")).or_default() += 1;
@@ -60,19 +57,19 @@ fn recorded_questions_get_the_recorded_verdicts() {
                     ));
                 }
             }
-            if let Some(linked) = row.get("linked").and_then(Value::as_bool) {
-                if needs_values(&conditions, &query) != linked {
-                    differences.push(format!(
-                        "{}:{} needs values expected {linked}",
-                        file.display(),
-                        number + 1
-                    ));
-                }
+            if let Some(linked) = row.get("linked").and_then(Value::as_bool)
+                && needs_values(&conditions, &query) != linked
+            {
+                differences.push(format!(
+                    "{}:{} needs values expected {linked}",
+                    file.display(),
+                    number + 1
+                ));
             }
             if let Some(answer) = row
                 .get("final")
                 .and_then(Value::as_str)
-                .filter(|_| row["options"].as_object().is_some_and(|options| options.is_empty()))
+                .filter(|_| row["options"].as_object().is_some_and(serde_json::Map::is_empty))
             {
                 let solved = solve_facts(&conditions, &query).name();
                 if solved != answer {

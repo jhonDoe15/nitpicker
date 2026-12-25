@@ -2,10 +2,12 @@
 use super::nodes::{env_key, member_name, unwrapped};
 use super::words::is_secret_name;
 use crate::typescript::rules::escaping::is_valid_regex;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static STATE_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:has|is)[A-Z_]").expect("pattern"));
@@ -18,14 +20,10 @@ fn names_a_secret(name: Option<&str>) -> bool {
     name.is_some_and(|name| !STATE_PREFIX.is_match(name) && !SCREAMING_CASE.is_match(name) && is_secret_name(name))
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn owner_name(member: Node) -> Option<String> {
     let object = unwrapped(member.node("object")?);
     if object.is("Identifier") {
-        name(Some(object)).map(|name| name.to_lowercase())
+        name_of(Some(object)).map(|name| name.to_lowercase())
     } else {
         None
     }
@@ -46,7 +44,7 @@ fn literal_text(key: Node) -> Option<String> {
         });
     }
     if key.get("bigint") != Value::Null {
-        return key.text("bigint").map(|text| text.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
     match key.get("value") {
         Value::Text(..) => string_value(Some(key)),
@@ -62,7 +60,7 @@ fn property_key_name(property: Node) -> Option<String> {
         return literal_text(key);
     }
     if key.is("Identifier") {
-        name(Some(key))
+        name_of(Some(key))
     } else {
         literal_text(key)
     }
@@ -87,8 +85,8 @@ fn call_target(call: Node) -> Option<Node> {
     };
     let method = if member { member_name(callee) } else { None };
     let qualified = match (object.filter(|object| object.is("Identifier")), &method) {
-        (Some(object), Some(method)) => Some(format!("{}.{method}", name(Some(object)).unwrap_or_default())),
-        _ if callee.is("Identifier") => name(Some(callee)),
+        (Some(object), Some(method)) => Some(format!("{}.{method}", name_of(Some(object)).unwrap_or_default())),
+        _ if callee.is("Identifier") => name_of(Some(callee)),
         _ => None,
     };
     let arguments = call.nodes("arguments");

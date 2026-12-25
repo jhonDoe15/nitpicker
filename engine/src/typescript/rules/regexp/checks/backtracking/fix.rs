@@ -3,10 +3,9 @@
 //! refa's case check of a printed class with the `i` flag, and the automaton `characterInBetween` builds, which runs
 //! out of nodes for large minimums. Past the minimums where refa was checked to stay in bounds, the file is handed
 //! back rather than guessed.
-use super::super::super::analysis::Flags;
 use super::super::super::analysis::cache::Analysis;
 use super::super::super::analysis::chars::CharSet;
-use super::super::super::analysis::{is_potentially_zero_length, matches_backward};
+use super::super::super::analysis::{Flags, is_potentially_zero_length, matches_backward};
 use super::super::super::ast::{Id, Kind};
 use super::literal::{Choice, ignore_case_choice};
 
@@ -29,7 +28,7 @@ fn is_character(kind: Kind) -> bool {
 
 /// `charToLiteral(set, flags)` throws where the `i` flag is asked for and the class is not closed under case.
 fn literal_throws(set: &CharSet, flags: Flags) -> bool {
-    flags.ignore_case && ignore_case_choice(set, flags.unicode || flags.unicode_sets) == Choice::Forbidden
+    flags.ignore_case && ignore_case_choice(set, flags.reads_code_points()) == Choice::Forbidden
 }
 
 impl Trade<'_, '_> {

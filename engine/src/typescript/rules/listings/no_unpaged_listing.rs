@@ -6,6 +6,7 @@ use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::nodes::{is_identifier_in, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const RULE: &str = "no-unpaged-listing";
@@ -60,9 +61,9 @@ impl<'s> Check<'_, '_, 's> {
         let mut pending = vec![scope];
         while let Some(current) = pending.pop() {
             if current.is("Identifier") {
-                names.extend(current.name().map(|name| name.into_owned()));
+                names.extend(current.name().map(Cow::into_owned));
             } else if current.is("Literal") && matches!(current.get("value"), Value::Text(..)) {
-                names.extend(current.text("value").map(|text| text.into_owned()));
+                names.extend(current.text("value").map(Cow::into_owned));
             }
             pending.extend(current.children());
         }
@@ -147,9 +148,9 @@ fn object_keys(node: Option<Node>) -> Option<HashSet<String>> {
         }
         let Some(key) = property.node("key") else { continue };
         if key.is("Identifier") {
-            keys.extend(key.name().map(|name| name.into_owned()));
+            keys.extend(key.name().map(Cow::into_owned));
         } else if key.is("Literal") && matches!(key.get("value"), Value::Text(..)) {
-            keys.extend(key.text("value").map(|text| text.into_owned()));
+            keys.extend(key.text("value").map(Cow::into_owned));
         }
     }
     Some(keys)

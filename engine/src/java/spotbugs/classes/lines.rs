@@ -2,7 +2,7 @@
 //! instruction of a method or on the first line of a class (the lowest line any of its methods has code on).
 use super::super::Context;
 use crate::engine::source::{children, named_children};
-use crate::java::helpers::{declarators, has_modifier};
+use crate::java::helpers::{declarators, has_modifier, is_this_call};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
@@ -242,12 +242,7 @@ pub fn constructor_start(context: &Context, constructor: Node) -> Option<usize> 
 
 pub fn delegates(constructor: Node) -> bool {
     let first = constructor.child_by_field_name("body").and_then(first_part);
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
+    first.is_some_and(is_this_call)
 }
 
 /// Whether a static field's initializer is a constant javac writes as an attribute instead of code: it reads only

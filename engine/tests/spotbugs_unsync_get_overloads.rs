@@ -45,7 +45,7 @@ fn analyze(name: &str, source: &str) -> BTreeSet<Row> {
 /// overloads report once, on the last pair; a private or synchronized getter never takes the slot.
 #[test]
 fn overloads_report_once_on_the_last_pair() {
-    let source = r#"public class C {
+    let source = r"public class C {
     private int x;
     public int getX(int d) { return x + d; }
     public synchronized int getX() { return x; }
@@ -55,7 +55,7 @@ fn overloads_report_once_on_the_last_pair() {
     public synchronized void setX(String v) { x = 1; }
     public void setX(long v) { x = 1; }
 }
-"#;
+";
     let found = analyze("C", source);
     let expected: BTreeSet<Row> = [(
         "UG_SYNC_SET_UNSYNC_GET".to_string(),
@@ -70,12 +70,12 @@ fn overloads_report_once_on_the_last_pair() {
 /// A static getter next to a synchronized instance setter is not reported.
 #[test]
 fn static_getter_is_not_reported() {
-    let source = r#"public class D {
+    let source = r"public class D {
     private static int x;
     private int y;
     public synchronized void setY(int v) { y = v; }
     public static int getY() { return x; }
 }
-"#;
+";
     assert!(analyze("D", source).is_empty());
 }

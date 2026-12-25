@@ -106,9 +106,9 @@ impl LoopIo<'_> {
             origins,
             pass,
             inner,
+            gathering,
             part,
             proven,
-            gathering,
             wrapped,
             found,
         }

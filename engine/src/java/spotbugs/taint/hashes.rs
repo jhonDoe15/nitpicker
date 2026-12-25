@@ -85,7 +85,7 @@ struct Scan<'c, 'a> {
 }
 
 /// The nodes of a body outside its lambdas and classes.
-fn walk<'a>(body: Node<'a>) -> Vec<Node<'a>> {
+fn walk(body: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -116,8 +116,7 @@ impl<'c, 'a> Scan<'c, 'a> {
             depth,
         };
         for (position, parameter) in parameters
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier"))
             .enumerate()
@@ -164,13 +163,12 @@ impl<'c, 'a> Scan<'c, 'a> {
                     if let (Some(left), Some(right)) = (
                         node.child_by_field_name("left").map(unwrap),
                         node.child_by_field_name("right"),
-                    ) {
-                        if left.kind() == "identifier" {
-                            stores.push(Store {
-                                name: context.text(left).to_string(),
-                                values: vec![right],
-                            });
-                        }
+                    ) && left.kind() == "identifier"
+                    {
+                        stores.push(Store {
+                            name: context.text(left).to_string(),
+                            values: vec![right],
+                        });
                     }
                 }
                 "method_invocation" => stores.extend(scan.appended(node)),
@@ -355,11 +353,7 @@ pub fn hashes<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         };
         for (body, parameters, _) in bodies(context, own, *declaration) {
             let seed = HashSet::new();
-            if body.kind() != "lambda_expression" {
-                let (scan, _) = Scan::of(context, body, parameters, None, &seed, 0);
-                report(context, &scan, body);
-                lambdas_of(context, &scan, body);
-            } else {
+            if body.kind() == "lambda_expression" {
                 lambdas_of(
                     context,
                     &Scan {
@@ -370,6 +364,10 @@ pub fn hashes<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
                     },
                     body,
                 );
+            } else {
+                let (scan, _) = Scan::of(context, body, parameters, None, &seed, 0);
+                report(context, &scan, body);
+                lambdas_of(context, &scan, body);
             }
         }
     }

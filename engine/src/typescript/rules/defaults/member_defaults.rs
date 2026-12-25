@@ -3,6 +3,7 @@
 use super::operands::{BOOLEAN_CLASS, STRING_CLASS, is_identifier_named, unwrapped};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -25,7 +26,7 @@ fn member_name(node: Node) -> Option<String> {
     if !target.is("MemberExpression") {
         return target
             .is("Identifier")
-            .then(|| target.name().map(|name| name.into_owned()))
+            .then(|| target.name().map(Cow::into_owned))
             .flatten();
     }
     if target.flag("computed") {
@@ -34,7 +35,7 @@ fn member_name(node: Node) -> Option<String> {
     target
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_text_literal(node: Node) -> bool {

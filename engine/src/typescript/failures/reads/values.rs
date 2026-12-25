@@ -67,6 +67,14 @@ impl Value {
         matches!(self.kind, Kind::Empty(Empty::Undefined | Empty::Null))
     }
 
+    pub fn is_missing_own(&self) -> bool {
+        self.own && self.is_missing()
+    }
+
+    pub fn is_own_list(&self) -> bool {
+        self.own && self.is_list()
+    }
+
     pub fn is_list(&self) -> bool {
         self.kind == Kind::Empty(Empty::List)
     }

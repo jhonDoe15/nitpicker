@@ -91,7 +91,7 @@ impl Analysis<'_> {
                 max = max.max(index);
             }
         }
-        let slice: Vec<Id> = siblings.get(min..=max).map(<[Id]>::to_vec).unwrap_or_default();
+        let slice: Vec<Id> = siblings.get(min..=max).map_or_default(<[Id]>::to_vec);
         let backward = slice
             .first()
             .is_some_and(|first| matches_backward(self.pattern, *first));

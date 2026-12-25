@@ -7,7 +7,7 @@ use super::nodes::{class_position, name_position};
 use super::shape::{is_class, suppressed_any};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::helpers::{declarators, has_modifier, modifiers};
+use crate::java::helpers::{class_members, declarators, has_modifier, modifiers};
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
@@ -37,8 +37,7 @@ pub fn annotations<'t>(context: &Context, declaration: Node<'t>) -> Vec<(Node<'t
         .map(|annotation| {
             let written = annotation
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             (
                 annotation,
                 context
@@ -69,29 +68,14 @@ fn scope_annotations<'t>(context: &Context, class: Node<'t>) -> Vec<Node<'t>> {
         .collect()
 }
 
-fn class_members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
-    let Some(body) = class.child_by_field_name("body") else {
-        return Vec::new();
-    };
-    let mut members = Vec::new();
-    for part in named_children(body) {
-        if part.kind() == "enum_body_declarations" {
-            members.extend(named_children(part));
-        } else {
-            members.push(part);
-        }
-    }
-    members
-}
-
-fn constructors<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn constructors(class: Node<'_>) -> Vec<Node<'_>> {
     class_members(class)
         .into_iter()
         .filter(|member| member.kind() == "constructor_declaration")
         .collect()
 }
 
-fn parameters<'t>(method: Node<'t>) -> Vec<Node<'t>> {
+fn parameters(method: Node<'_>) -> Vec<Node<'_>> {
     super::hierarchy::formals(method)
 }
 
@@ -283,19 +267,18 @@ fn assigned_field(context: &Context, target: Node) -> Option<(String, String)> {
         "field_access" => context.text(target.child_by_field_name("field")?).to_string(),
         _ => return None,
     };
-    let owner = match target.kind() {
-        "identifier" => match context.resolver.binding(target, &name)? {
+    let owner = if target.kind() == "identifier" {
+        match context.resolver.binding(target, &name)? {
             crate::java::types::expr::Binding::Field(_, info, field) => {
                 (info.name.clone(), field.flags & flag::STATIC != 0)
             }
             _ => return None,
-        },
-        _ => {
-            let object = target.child_by_field_name("object")?;
-            let kind = context.resolver.type_of(object)?;
-            let (info, field) = context.resolver.index.field(&kind.erased().name(), &name)?;
-            (info.name.clone(), field.flags & flag::STATIC != 0)
         }
+    } else {
+        let object = target.child_by_field_name("object")?;
+        let kind = context.resolver.type_of(object)?;
+        let (info, field) = context.resolver.index.field(&kind.erased().name(), &name)?;
+        (info.name.clone(), field.flags & flag::STATIC != 0)
     };
     (!owner.1).then_some((owner.0, name))
 }
@@ -363,8 +346,7 @@ pub fn incompatible_modifiers(context: &Context, annotation: Node) {
     let Some(declaration) = parent(holder) else { return };
     let written = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let Some(full) = context.resolver.class_name(declaration, written) else {
         return;
     };
@@ -431,8 +413,7 @@ pub fn required_modifiers(context: &Context, annotation: Node) {
     let Some(declaration) = parent(holder) else { return };
     let written = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let Some(full) = context.resolver.class_name(declaration, written) else {
         return;
     };

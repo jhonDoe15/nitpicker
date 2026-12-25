@@ -176,16 +176,13 @@ pub fn check(context: &mut Context) {
     if !resumable {
         return;
     }
-    let configured: Vec<String> = context
-        .setting(&format!("{RULE}.globals"))
-        .map(|names| {
-            names
-                .split(',')
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    let configured: Vec<String> = context.setting(&format!("{RULE}.globals")).map_or_default(|names| {
+        names
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect()
+    });
     let allow_properties = context.setting(&format!("{RULE}.allowProperties")) == Some("true");
     let references = References::of(context.semantic, scopes, view, &configured);
     let mut rule = Rule {
@@ -211,8 +208,7 @@ pub fn check(context: &mut Context) {
         } else {
             let left = node
                 .node("left")
-                .map(|left| context.file.slice(left.start(), left.end()))
-                .unwrap_or_default();
+                .map_or_default(|left| context.file.slice(left.start(), left.end()));
             format!("Possible race condition: `{left}` might be assigned based on an outdated state of `{name}`.")
         };
         context.report_range(RULE, node.start(), Some(node.end()), message);

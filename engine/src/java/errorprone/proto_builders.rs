@@ -6,6 +6,7 @@ use super::lookup::field_of;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::owners::is_annotated_class;
 use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Type;
 use regex::Regex;
@@ -141,11 +142,7 @@ fn setter_name() -> &'static Regex {
 }
 
 fn in_auto_value_builder(context: &Context, class: &str) -> bool {
-    context.resolver.index.get(class).is_some_and(|info| {
-        info.class_annotations
-            .iter()
-            .any(|name| name == "com.google.auto.value.AutoValue.Builder")
-    })
+    is_annotated_class(context, class, "com.google.auto.value.AutoValue.Builder")
 }
 
 /// A setter of a protocol buffer builder, or an abstract method of an `@AutoValue.Builder` that returns the builder.
@@ -224,8 +221,7 @@ fn upper_camel(constant: &str) -> String {
             let mut letters = word.chars();
             letters
                 .next()
-                .map(|first| first.to_ascii_uppercase().to_string() + &letters.as_str().to_ascii_lowercase())
-                .unwrap_or_default()
+                .map_or_default(|first| first.to_ascii_uppercase().to_string() + &letters.as_str().to_ascii_lowercase())
         })
         .collect()
 }
@@ -313,16 +309,18 @@ pub fn redundant_setter_call(context: &Context, node: Node) {
         if (name.starts_with("set") || auto) && args.len() == 1 {
             matches.push((Field::Single(name.clone()), args[0]));
         }
-        if name.starts_with("set") && args.len() == 2 {
-            if let Some(Const::Int(position)) = constant(context, args[0]) {
-                matches.push((Field::Repeated(name.clone(), position), args[1]));
-            }
+        if name.starts_with("set")
+            && args.len() == 2
+            && let Some(Const::Int(position)) = constant(context, args[0])
+        {
+            matches.push((Field::Repeated(name.clone(), position), args[1]));
         }
-        if name.starts_with("put") && args.len() == 2 {
-            if let Some(key) = constant(context, args[0]) {
-                let Some((kind, text)) = key_text(&key) else { return };
-                matches.push((Field::Map(name.clone(), kind, text), args[1]));
-            }
+        if name.starts_with("put")
+            && args.len() == 2
+            && let Some(key) = constant(context, args[0])
+        {
+            let Some((kind, text)) = key_text(&key) else { return };
+            matches.push((Field::Map(name.clone(), kind, text), args[1]));
         }
         for (field, argument) in matches {
             let one_of = one_ofs

@@ -174,7 +174,7 @@ fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut R
                 None => {
                     if !external {
                         report.skipped += 1;
-                        report.unread.push(origin.to_string());
+                        report.unread.push(origin.clone());
                     }
                     eprintln!("Effects skipped {origin}: {}", report::UNREAD);
                 }

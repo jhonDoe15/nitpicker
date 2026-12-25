@@ -49,7 +49,7 @@ pub fn binding_writes(name: Node) -> Vec<Node> {
     match (holder.node("init"), looped) {
         (Some(init), _) => writes.push(init),
         (None, Some(statement)) if matches!(statement.kind(), "ForInStatement" | "ForOfStatement") => {
-            writes.extend(statement.node("right"))
+            writes.extend(statement.node("right"));
         }
         _ => {}
     }

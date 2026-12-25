@@ -328,7 +328,7 @@ fn aliases_of(table: &NodeTable, statement: u32) -> Vec<(u32, String, u32)> {
             .collect(),
         K::VARIABLE_STATEMENT => {
             let list = table.child(statement, "declarationList");
-            let declarations = list.map(|list| table.listed(list, "declarations")).unwrap_or_default();
+            let declarations = list.map_or_default(|list| table.listed(list, "declarations"));
             declarations
                 .into_iter()
                 .filter_map(|declaration| {

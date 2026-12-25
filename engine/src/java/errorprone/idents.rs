@@ -118,7 +118,7 @@ fn record_bindings(context: &Context, pattern: Node, out: &mut Vec<Var>) {
                 } else if let Some(name) = named_children(part)
                     .into_iter()
                     .filter(|inner| inner.kind() == "identifier")
-                    .last()
+                    .next_back()
                 {
                     out.push(Var::local(context, name, part));
                 }
@@ -281,10 +281,9 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
                         && statement
                             .child_by_field_name("consequence")
                             .is_some_and(|then| !super::reach::can_complete_normally(context, then))
+                        && let Some(condition) = statement.child_by_field_name("condition")
                     {
-                        if let Some(condition) = statement.child_by_field_name("condition") {
-                            bindings(context, condition, true, &mut found);
-                        }
+                        bindings(context, condition, true, &mut found);
                     }
                 }
             }
@@ -335,8 +334,7 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
             "try_with_resources_statement" => {
                 let resources: Vec<Node> = at
                     .child_by_field_name("resources")
-                    .map(named_children)
-                    .unwrap_or_default()
+                    .map_or_default(named_children)
                     .into_iter()
                     .filter(|part| part.kind() == "resource")
                     .collect();

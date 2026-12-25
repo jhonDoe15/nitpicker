@@ -128,10 +128,10 @@ impl<'a> QueryReads<'a> {
         let texts = annotations::strings(query, "value");
         if let Some(text) = texts.first() {
             reads.extend(self.entities(text).into_iter().map(|found| read(found, text.clone())));
-        } else if let (None, Some(entity)) = (query, entity) {
-            if read_name(&method.name) {
-                reads.push(read(entity.to_string(), method.name.to_string()));
-            }
+        } else if let (None, Some(entity)) = (query, entity)
+            && read_name(&method.name)
+        {
+            reads.push(read(entity.to_string(), method.name.to_string()));
         }
     }
 

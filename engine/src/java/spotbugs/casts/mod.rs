@@ -46,7 +46,7 @@ pub fn casts<'a>(context: &Context<'a>, class: Node<'a>) {
     let body = class
         .child_by_field_name("body")
         .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    for member in body.map(place::members).unwrap_or_default() {
+    for member in body.map_or_default(place::members) {
         let Some(code) = member
             .child_by_field_name("body")
             .or_else(|| named_children(member).into_iter().find(|part| part.kind() == "block"))
@@ -73,8 +73,7 @@ pub fn casts<'a>(context: &Context<'a>, class: Node<'a>) {
         };
         let (_, generic, _) = context.resolver.wildcards().parameters(listed);
         let declared = listed
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
         let parameter_names: Vec<String> = declared

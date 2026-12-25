@@ -83,7 +83,7 @@ impl<'w> Case<'_, 'w> {
             .into_iter()
             .filter(|argument| argument.is_name())
             .all(|argument| {
-                let declared = argument.name().map(|name| name.declaration());
+                let declared = argument.name().map(super::super::world::at::Name::declaration);
                 declared.is_some_and(|declared| matches!(declared.kind(), AstKind::VariableDeclarator(_)))
             })
     }

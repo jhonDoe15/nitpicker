@@ -193,8 +193,7 @@ fn owner(context: &Context, call: Node) -> Option<String> {
 fn invocation(context: &Context, call: Node) -> Effect {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let owner = owner(context, call);
     let on = |of: &str| owner.as_deref().is_some_and(|owner| is_a(context, owner, of));
     let mut effect = Effect {
@@ -239,11 +238,7 @@ fn creation(context: &Context, step: Node) -> Effect {
             .map(|(_, kind)| *kind)
     });
     let mut settled = handed(context, step, true);
-    settled.extend(
-        made.as_deref()
-            .map(|made| wrapping(context, step, made))
-            .unwrap_or_default(),
-    );
+    settled.extend(made.as_deref().map_or_default(|made| wrapping(context, step, made)));
     settled.extend(captured(context, step));
     Effect {
         settled,

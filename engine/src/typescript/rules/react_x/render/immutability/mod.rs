@@ -78,7 +78,7 @@ impl<'v> Facts<'v> {
     }
 
     fn targets(&mut self, node: Node<'v>, left: Option<Node<'v>>) {
-        for target in left.map(assignment_targets).unwrap_or_default() {
+        for target in left.map_or_default(assignment_targets) {
             self.target(node, target);
         }
     }
@@ -93,10 +93,9 @@ impl<'v> Facts<'v> {
                     .and_then(|_| callee_name(node));
                 if let (Some(callee), Some(true)) =
                     (callee, method.map(|method| MUTATING_METHODS.contains(&method.as_str())))
+                    && let Some(object) = callee.node("object")
                 {
-                    if let Some(object) = callee.node("object") {
-                        self.member(node, object);
-                    }
+                    self.member(node, object);
                 }
                 if is_hook_call(node) {
                     self.sinks.extend(
@@ -178,7 +177,7 @@ fn mutable_functions<'v>(
         let declaration = super::defs_of(scopes, origin)
             .into_iter()
             .map(|definition| definition.name)
-            .min_by_key(|name| name.start());
+            .min_by_key(Node::start);
         let mut current = Some(mutation.function);
         while let Some(function) = current {
             if declaration.is_some_and(|declaration| enclosing_function(declaration) == Some(function)) {
@@ -212,7 +211,7 @@ fn mutated_object<'v>(mutation: &Mutation<'v>) -> Node<'v> {
     if mutation.node.is("CallExpression") || !target.is("MemberExpression") {
         return target;
     }
-    target.node("object").map(unwrap).unwrap_or(target)
+    target.node("object").map_or(target, unwrap)
 }
 
 fn detail(origin: &Frozen) -> String {

@@ -5,6 +5,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::all_nodes;
 use crate::typescript::rules::test_checks::is_expect_call;
 use fancy_regex::Regex as BacktrackingRegex;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const MAX_PORT: f64 = 65_535.0;
@@ -36,8 +37,7 @@ fn owner_name(node: Node) -> String {
     };
     node.name()
         .or_else(|| owner.and_then(|owner| owner.name()))
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn is_fail_call(node: Node) -> bool {
@@ -80,7 +80,7 @@ fn literal_text(literal: Node) -> String {
         );
     }
     match literal.get("value") {
-        Value::Text(..) => literal.text("value").map(|text| text.into_owned()).unwrap_or_default(),
+        Value::Text(..) => literal.text("value").map_or_default(Cow::into_owned),
         _ => String::new(),
     }
 }
@@ -96,12 +96,7 @@ fn title_of(call: Node) -> String {
         return String::new();
     }
     let cooked = first.nodes("quasis").into_iter().map(|quasi| match quasi.get("value") {
-        Value::Node(at) => quasi
-            .view
-            .at(at)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        Value::Node(at) => quasi.view.at(at).text("cooked").map_or_default(Cow::into_owned),
         _ => String::new(),
     });
     cooked.collect::<Vec<_>>().join(" ")

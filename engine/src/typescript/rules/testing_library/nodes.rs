@@ -1,6 +1,8 @@
 //! The node helpers of eslint-plugin-testing-library 7.16.2 (`src/node-utils`), on the ESTree-shaped view.
-use crate::typescript::rules::support::nodes::is_function;
-use crate::typescript::rules::support::view::{Node, Value};
+pub use crate::typescript::rules::support::nodes::literal_text as string_literal;
+use crate::typescript::rules::support::nodes::{is_function, only_quasi};
+use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const VALID_LEFT_HAND_SIDES: [&str; 23] = [
     "CallExpression",
@@ -29,7 +31,7 @@ const VALID_LEFT_HAND_SIDES: [&str; 23] = [
 ];
 
 pub fn name(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 pub fn identifier(node: Option<Node>) -> Option<Node> {
@@ -48,26 +50,11 @@ pub fn is_kind(node: Option<Node>, kind: &str) -> bool {
     node.is_some_and(|node| node.is(kind))
 }
 
-pub fn string_literal(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Literal"))
-        .and_then(|node| node.text("value"))
-        .map(|value| value.into_owned())
-}
-
-fn quasi(node: Node, field: &str) -> Option<String> {
-    let quasis = node.nodes("quasis");
-    let [only] = quasis.as_slice() else { return None };
-    match only.get("value") {
-        Value::Node(index) => node.view.at(index).text(field).map(|text| text.into_owned()),
-        _ => None,
-    }
-}
-
 /// `isStringNode` with `getStringValue`: a string literal, or a template literal of one piece (its raw text).
 pub fn string_node(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("TemplateLiteral") {
-        quasi(node, "raw")
+        only_quasi(node, "raw")
     } else {
         string_literal(Some(node))
     }
@@ -80,8 +67,8 @@ pub fn accessor(node: Option<Node>) -> Option<String> {
 
 fn constant_text(node: Node) -> Option<String> {
     match node.kind() {
-        "Literal" => string_literal(Some(node)).or_else(|| node.text("raw").map(|raw| raw.into_owned())),
-        "TemplateLiteral" => quasi(node, "cooked"),
+        "Literal" => string_literal(Some(node)).or_else(|| node.text("raw").map(Cow::into_owned)),
+        "TemplateLiteral" => only_quasi(node, "cooked"),
         _ => None,
     }
 }
@@ -95,7 +82,7 @@ pub fn property_name(node: Node) -> Option<String> {
     match key.kind() {
         "Literal" => constant_text(key),
         "PrivateIdentifier" => None,
-        _ => key.name().map(|name| name.into_owned()),
+        _ => key.name().map(Cow::into_owned),
     }
 }
 
@@ -113,7 +100,7 @@ pub fn closest_call(node: Node, restricted: bool) -> Option<Node> {
     }
 }
 
-pub fn closest_of<'v>(node: Node<'v>, wanted: fn(Node) -> bool) -> Option<Node<'v>> {
+pub fn closest_of(node: Node<'_>, wanted: fn(Node) -> bool) -> Option<Node<'_>> {
     std::iter::once(node)
         .chain(node.ancestors())
         .find(|candidate| wanted(*candidate))

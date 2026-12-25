@@ -147,7 +147,9 @@ impl Tables<'_> {
             let getters = class.methods.iter().filter(|method| {
                 method.desc.starts_with("()") && (plain(&method.name) == wanted || &*method.name == name)
             });
-            let getter = getters.flat_map(|method| method.annotations()).collect();
+            let getter = getters
+                .flat_map(crate::java::effects::classes::annotations::Annotated::annotations)
+                .collect();
             Some(ask(&Property { field, getter }))
         })
     }

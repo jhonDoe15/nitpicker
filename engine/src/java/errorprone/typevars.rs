@@ -23,8 +23,7 @@ fn upper_camel(term: &str) -> String {
     let mut letters = term.chars();
     letters
         .next()
-        .map(|first| first.to_ascii_uppercase().to_string() + letters.as_str())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_ascii_uppercase().to_string() + letters.as_str())
 }
 
 /// The classification `TypeParameterNamingClassification.classify` gives: whether the name is valid, and whether it ends in T without being UpperCamelCase.
@@ -57,10 +56,10 @@ pub fn followed_with_t(identifier: &str) -> String {
             + "T";
     }
     let terms = lowercase_terms(identifier);
-    if let [only] = terms.as_slice() {
-        if only.to_ascii_uppercase() == identifier {
-            return upper_camel(only) + "T";
-        }
+    if let [only] = terms.as_slice()
+        && only.to_ascii_uppercase() == identifier
+    {
+        return upper_camel(only) + "T";
     }
     if terms.last().is_some_and(|last| last == "type") {
         return terms[..terms.len() - 1]
@@ -78,7 +77,7 @@ fn parameter_names(context: &Context, declaration: Node) -> Vec<String> {
             .into_iter()
             .find(|child| child.kind() == "type_parameters")
     });
-    let parameters = list.map(children).unwrap_or_default();
+    let parameters = list.map_or_default(children);
     parameters
         .into_iter()
         .filter(|parameter| parameter.kind() == "type_parameter")
@@ -194,10 +193,12 @@ pub fn rename(context: &Context, owner: Node, parameter: Node, name: &str, repla
     let at = parameter.start_byte();
     let mut fix = Fix::replace(at, at + name.len(), replacement);
     walk(owner, |node| {
-        if node.kind() == "type_identifier" && node.start_byte() != at && context.text(node) == name {
-            if type_parameter(context.file, node, name).is_some_and(|found| found.id() == parameter.id()) {
-                fix = std::mem::take(&mut fix).and(node.start_byte(), node.end_byte(), replacement);
-            }
+        if node.kind() == "type_identifier"
+            && node.start_byte() != at
+            && context.text(node) == name
+            && type_parameter(context.file, node, name).is_some_and(|found| found.id() == parameter.id())
+        {
+            fix = std::mem::take(&mut fix).and(node.start_byte(), node.end_byte(), replacement);
         }
     });
     if let Some((comment, doc)) = doc_of(context, owner) {
@@ -207,10 +208,12 @@ pub fn rename(context: &Context, owner: Node, parameter: Node, name: &str, repla
                 .rev()
                 .find(|letter| !super::doc::is_space(**letter))
                 == Some(&'<');
-            if tree.kind == Kind::Identifier && tree.name == name && generic {
-                if let (Some(from), Some(to)) = (comment.source_pos(tree.pos), comment.source_pos(tree.end)) {
-                    fix = std::mem::take(&mut fix).and(from, to, replacement);
-                }
+            if tree.kind == Kind::Identifier
+                && tree.name == name
+                && generic
+                && let (Some(from), Some(to)) = (comment.source_pos(tree.pos), comment.source_pos(tree.end))
+            {
+                fix = std::mem::take(&mut fix).and(from, to, replacement);
             }
         });
     }

@@ -1,6 +1,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::cmp::Reverse;
 
 const MESSAGE: &str = "Every hover behavior needs a keyboard equivalent. Add a test that tabs to the element (`await user.tab()`) and asserts the same state.";
@@ -41,7 +42,7 @@ fn has_key(action: Node, name: &str) -> bool {
             .filter(|_| property.is("Property") && !property.flag("computed"));
         let found = key.and_then(|key| {
             if key.is("Identifier") {
-                key.name().map(|name| name.into_owned())
+                key.name().map(Cow::into_owned)
             } else {
                 string_literal(Some(key))
             }

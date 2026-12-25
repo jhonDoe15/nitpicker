@@ -13,7 +13,7 @@ pub mod visited_walks;
 
 use crate::typescript::rules::repeated_runs::{member_chain, some_node};
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{is_name_slot, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -48,12 +48,6 @@ pub fn is_const_declarator(node: Node) -> bool {
             .and_then(|declaration| declaration.text("kind"))
             .as_deref()
             == Some("const")
-}
-
-fn is_name_slot(node: Node, child: Node) -> bool {
-    let plain = !node.flag("computed");
-    (plain && node.is("MemberExpression") && node.node("property") == Some(child))
-        || (plain && node.is("Property") && node.node("key") == Some(child) && node.node("value") != Some(child))
 }
 
 /// The nodes `someNode` visits under a node, in its order: parents first, children in key order.

@@ -28,18 +28,16 @@ fn argument_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Vec
         let command = resolved_value(env, argument(0));
         return command
             .filter(|command| command.is("TemplateLiteral"))
-            .map(|command| command.nodes("expressions"))
-            .unwrap_or_default();
+            .map_or_default(|command| command.nodes("expressions"));
     }
     let list = resolved_value(env, argument(1));
     list.filter(|list| list.is("ArrayExpression"))
-        .map(|list| list.nodes("elements"))
-        .unwrap_or_default()
+        .map_or_default(|list| list.nodes("elements"))
 }
 
 fn problem<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> Option<String> {
     if node.is("SpreadElement") {
-        return is_listing(env, node.node("argument")).then(|| spread_listing());
+        return is_listing(env, node.node("argument")).then(spread_listing);
     }
     let (list_node, separator) = joined_list(resolved_value(env, Some(node))?)?;
     let list = resolved_value(env, Some(list_node));
@@ -51,7 +49,7 @@ fn problem<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> Option<String> {
                 .flatten()
                 .any(|element| element.is("SpreadElement") && is_listing(env, element.node("argument")))
     });
-    ((is_path_delimiter(env, separator) && !literal) || is_listing(env, Some(list_node))).then(|| joined_list_message())
+    ((is_path_delimiter(env, separator) && !literal) || is_listing(env, Some(list_node))).then(joined_list_message)
 }
 
 fn spread_listing() -> String {

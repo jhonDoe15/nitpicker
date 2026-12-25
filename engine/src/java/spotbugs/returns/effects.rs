@@ -10,6 +10,7 @@
 use super::super::Context;
 use super::jdk;
 use crate::engine::source::{children, walk};
+use crate::java::types::compiled::parameters_shown_as;
 use crate::java::types::expr::{Binding, Call};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -106,9 +107,9 @@ impl Scan<'_, '_> {
                     .is_some_and(|object| object.kind() == "super");
             let key = key_of(&call);
             if direct {
-                self.summary.direct_calls.push(key)
+                self.summary.direct_calls.push(key);
             } else {
-                self.summary.virtual_calls.push(key)
+                self.summary.virtual_calls.push(key);
             }
             return;
         }
@@ -170,7 +171,7 @@ impl Scan<'_, '_> {
                     });
                 let mut typed = false;
                 walk(node, |part| {
-                    typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern")
+                    typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern");
                 });
                 self.summary.clean &= plain && !typed;
             }
@@ -250,8 +251,7 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
                 "method_declaration" => (
                     member
                         .child_by_field_name("name")
-                        .map(|name| context.text(name).to_string())
-                        .unwrap_or_default(),
+                        .map_or_default(|name| context.text(name).to_string()),
                     false,
                 ),
                 "constructor_declaration" | "compact_constructor_declaration" => ("<init>".to_string(), true),
@@ -607,38 +607,7 @@ fn named(binaries: &std::collections::HashMap<String, String>, binary: &str) -> 
 
 /// The erased parameters of a method descriptor the way a key writes them.
 fn descriptor_parameters(binaries: &std::collections::HashMap<String, String>, descriptor: &str) -> String {
-    let inside = descriptor
-        .strip_prefix('(')
-        .and_then(|rest| rest.split_once(')'))
-        .map_or("", |(inside, _)| inside);
-    let mut shown = Vec::new();
-    let mut letters = inside.chars().peekable();
-    while letters.peek().is_some() {
-        let mut arrays = 0;
-        while letters.next_if_eq(&'[').is_some() {
-            arrays += 1;
-        }
-        let base = match letters.next() {
-            Some('L') => named(
-                binaries,
-                &letters.by_ref().take_while(|letter| *letter != ';').collect::<String>(),
-            ),
-            Some(letter) => match letter {
-                'Z' => "boolean",
-                'B' => "byte",
-                'C' => "char",
-                'S' => "short",
-                'I' => "int",
-                'J' => "long",
-                'F' => "float",
-                _ => "double",
-            }
-            .to_string(),
-            None => break,
-        };
-        shown.push(format!("{base}{}", "[]".repeat(arrays)));
-    }
-    shown.join(",")
+    parameters_shown_as(descriptor, |name| named(binaries, name)).join(",")
 }
 
 /// The summaries of the methods Lombok wrote, read from the class files of a run with `--lombok --classes`: they

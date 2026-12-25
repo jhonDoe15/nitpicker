@@ -14,7 +14,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 fn names(list: &[&str]) -> Vec<String> {
-    list.iter().map(|name| name.to_string()).collect()
+    list.iter().map(ToString::to_string).collect()
 }
 
 // getMetaDataFromPackageJson: a string `bin` is named after the package without its scope, an object `bin` by its keys,

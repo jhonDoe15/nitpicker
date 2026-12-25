@@ -235,7 +235,7 @@ fn forward_reference(ctx: &Ctx, access: u32, class: &str, name: &str) -> bool {
     if !initialising || ctx.parent(enclosing) != ctx.parent(member) {
         return false;
     }
-    let body = ctx.parent(member).map(|body| ctx.kids(body)).unwrap_or_default();
+    let body = ctx.parent(member).map_or_default(|body| ctx.kids(body));
     let position = |node: u32| body.iter().position(|kid| *kid == node);
     position(enclosing) <= position(member)
 }
@@ -249,10 +249,10 @@ fn field_means_same(ctx: &Ctx, imports: &Imports, access: u32, class: &str) -> O
 }
 
 fn member_name(declaring: &str, qualifier: &str, name: &str) -> String {
-    if declaring != qualifier {
-        format!("{}::{name}", simple_name(declaring))
-    } else {
+    if declaring == qualifier {
         name.to_string()
+    } else {
+        format!("{}::{name}", simple_name(declaring))
     }
 }
 
@@ -261,11 +261,10 @@ fn written_qualifier(ctx: &Ctx, imports: &Imports, deepest: u32, next: u32, last
     if package(ctx, deepest).is_some() {
         let class = class_of(ctx, imports, deepest).unwrap_or_default();
         let info = ctx.machine.resolver.index.get(&class);
-        written.push_str(
-            &info
-                .map(|info| info.package.clone())
-                .unwrap_or_else(|| package(ctx, deepest).unwrap_or_default()),
-        );
+        written.push_str(&info.map_or_else(
+            || package(ctx, deepest).unwrap_or_default(),
+            |info| info.package.clone(),
+        ));
     }
     let mut at = deepest;
     while at != next {
@@ -319,18 +318,17 @@ fn visit(ctx: &Ctx, imports: &Imports, deepest: u32, out: &mut Vec<Hit>) {
             }
         } else if ctx.is(holder, "FieldAccess") && ctx.property_flag("reportStaticFields", true) {
             let name = ctx.text(holder, "Name");
-            if let Some((tag, declaring)) = field_means_same(ctx, imports, holder, &qualifier) {
-                if !forward_reference(ctx, holder, &declaring, &name) {
-                    if let Some(reason) = reason(tag) {
-                        let simple = member_name(&declaring, &qualifier, &name);
-                        let written = written_qualifier(ctx, imports, deepest, next, true);
-                        out.push(hit_with(
-                            next,
-                            &[&written, &simple, &format!(" because it is {reason}")],
-                        ));
-                        return;
-                    }
-                }
+            if let Some((tag, declaring)) = field_means_same(ctx, imports, holder, &qualifier)
+                && !forward_reference(ctx, holder, &declaring, &name)
+                && let Some(reason) = reason(tag)
+            {
+                let simple = member_name(&declaring, &qualifier, &name);
+                let written = written_qualifier(ctx, imports, deepest, next, true);
+                out.push(hit_with(
+                    next,
+                    &[&written, &simple, &format!(" because it is {reason}")],
+                ));
+                return;
             }
         }
     }

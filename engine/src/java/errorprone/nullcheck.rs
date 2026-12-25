@@ -15,8 +15,7 @@ const MESSAGE: &str = "This null check is unnecessary; the expression can never 
 fn is_check(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let owner = match name {
         "checkNotNull" => "com.google.common.base.Preconditions",
         "verifyNotNull" => "com.google.common.base.Verify",
@@ -57,8 +56,7 @@ fn uses_parameter(context: &Context, call: Node, expression: Node) -> bool {
     };
     let parameters: Vec<String> = method
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter_map(|part| {
             part.child_by_field_name("name").or_else(|| {
@@ -94,7 +92,7 @@ fn static_name(context: &Context, call: Node, replacement: &str) -> String {
         "method_declaration" => {
             conflict |= part
                 .child_by_field_name("name")
-                .is_some_and(|name| context.text(name) == replacement)
+                .is_some_and(|name| context.text(name) == replacement);
         }
         "method_invocation"
             if part.child_by_field_name("object").is_none()
@@ -130,8 +128,7 @@ fn primitive_fix(context: &Context, call: Node, first: Node) -> Vec<Fix> {
     if inner.kind() == "binary_expression" {
         let operator = inner
             .child_by_field_name("operator")
-            .map(|part| context.text(part))
-            .unwrap_or_default();
+            .map_or_default(|part| context.text(part));
         let (left, right) = (inner.child_by_field_name("left"), inner.child_by_field_name("right"));
         if let (true, Some(left), Some(right)) = (matches!(operator, "==" | "!="), left, right) {
             if left.kind() == "null_literal" {
@@ -169,8 +166,7 @@ pub fn unnecessary_check_not_null(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "checkNotNull" | "verifyNotNull" | "requireNonNull") {
         return;
     }

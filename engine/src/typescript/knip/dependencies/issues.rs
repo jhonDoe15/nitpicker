@@ -194,9 +194,10 @@ impl Issues {
         }
         if let Some(package) = package_name(&issue.name) {
             let repeated = issue.kind == Kind::DevDependencies && manifest.has("dependencies", package);
-            let removed = match ALWAYS_IGNORED.contains(&package) {
-                true => !repeated,
-                false => any(&self.dependencies, package)?,
+            let removed = if ALWAYS_IGNORED.contains(&package) {
+                !repeated
+            } else {
+                any(&self.dependencies, package)?
             };
             if removed {
                 return Ok(true);

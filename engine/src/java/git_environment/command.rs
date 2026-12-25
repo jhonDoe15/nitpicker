@@ -26,9 +26,9 @@ pub struct Commands<'f, 't> {
 }
 
 /// The arguments of a call or creation, comments left out.
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let list = call.child_by_field_name("arguments");
-    let given = list.map(named_children).unwrap_or_default();
+    let given = list.map_or_default(named_children);
     given
         .into_iter()
         .filter(|argument| !argument.kind().ends_with("comment"))
@@ -36,11 +36,8 @@ pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
         .collect()
 }
 
-pub fn parameters<'t>(method: Node<'t>) -> Vec<Node<'t>> {
-    let list = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+pub fn parameters(method: Node<'_>) -> Vec<Node<'_>> {
+    let list = method.child_by_field_name("parameters").map_or_default(named_children);
     list.into_iter()
         .filter(|each| matches!(each.kind(), "formal_parameter" | "spread_parameter"))
         .collect()
@@ -53,8 +50,7 @@ pub fn parameter_name<'f>(file: &'f SourceFile, parameter: Node) -> &'f str {
     let holder = declarator.unwrap_or(parameter);
     holder
         .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default()
+        .map_or_default(|name| file.text_of(name))
 }
 
 impl<'f, 't> Commands<'f, 't> {
@@ -70,15 +66,13 @@ impl<'f, 't> Commands<'f, 't> {
             "variable_declarator" => {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| file.text_of(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| file.text_of(name));
                 commands.declarations.entry(name).or_default().push(node);
             }
             "method_declaration" => {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| file.text_of(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| file.text_of(name));
                 commands.methods.entry(name).or_default().push(node);
             }
             _ => {}
@@ -122,7 +116,7 @@ impl<'f, 't> Commands<'f, 't> {
             })
             .copied()
             .collect();
-        found.sort_by_key(|call| call.end_byte());
+        found.sort_by_key(Node::end_byte);
         found
     }
 
@@ -292,8 +286,7 @@ impl<'f, 't> Commands<'f, 't> {
             }
             let slot = node
                 .child_by_field_name("left")
-                .map(|left| self.file.text_of(left))
-                .unwrap_or_default();
+                .map_or_default(|left| self.file.text_of(left));
             if slot == format!("{name}[{}]", words.len()) {
                 let value = node.child_by_field_name("right").map(unwrap);
                 words.push(value.map_or(Word::Unknown, |value| self.word(value, depth - 1)));

@@ -1,8 +1,8 @@
 //! The syntax helpers the pattern and replacement rules share: unwrapping, constants, string values, operands.
-use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -30,26 +30,16 @@ pub fn unwrapped(node: Node) -> Node {
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         let quasi = node.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
     None
-}
-
-/// `calleeNameOf`: a called name, or the property of a plain member callee.
-pub fn callee_name_of(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    (callee.is("MemberExpression") && !callee.flag("computed"))
-        .then(|| name_of(callee.node("property")))
-        .flatten()
 }
 
 /// `operandsOf`: the operands of a chain of one operator, found level by level.
@@ -74,7 +64,7 @@ fn unwrap_types(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
 
-fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
+pub fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
     if !node.is("Identifier") || depth > MAX_RESOLVE_DEPTH {
         return None;
     }
@@ -147,7 +137,7 @@ impl<'v, T: Clone> PickedOperands<'v, T> {
                 }
                 (Some((left, right)), false) => pending.extend([(node, true), (right, false), (left, false)]),
                 (None, _) => {
-                    let parts = (self.pick)(node).map(|kept| vec![(0, node, kept)]).unwrap_or_default();
+                    let parts = (self.pick)(node).map_or_default(|kept| vec![(0, node, kept)]);
                     self.known.insert(
                         node.index,
                         Picked {

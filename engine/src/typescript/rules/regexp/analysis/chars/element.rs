@@ -1,10 +1,9 @@
 //! refa's `JS.parseUnicodeSet` of a class element (`toUnicodeSet` of regexp-ast-analysis): `createCharSet` folds
 //! single characters and, once a range holds a cased character, the whole set; predefined sets come as the
 //! environment holds them. `None` where refa throws: an unknown property, or a property of strings.
-use super::CharSet;
 use super::env::{self, Env};
-use super::tables;
 use super::unicode_set::UnicodeSet;
+use super::{CharSet, tables};
 use crate::typescript::rules::regexp::analysis::Flags;
 use crate::typescript::rules::regexp::ast::{Id, Kind, Pattern, SetKind};
 
@@ -146,7 +145,7 @@ impl Builder<'_> {
                             match self.pattern.node(*element).kind {
                                 Kind::Character | Kind::CharacterClassRange => items.push(self.item(*element)),
                                 Kind::CharacterSet(_) if !self.pattern.node(*element).strings => {
-                                    items.push(Item::Set(*element))
+                                    items.push(Item::Set(*element));
                                 }
                                 _ => others.push(self.unicode_set(*element)?),
                             }
@@ -214,7 +213,7 @@ pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet
     let builder = Builder {
         pattern,
         flags,
-        env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case),
+        env: env::of(flags.reads_code_points(), flags.ignore_case),
     };
     if flags.unicode_sets {
         return builder.unicode_set(id);
@@ -224,7 +223,7 @@ pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet
 
 /// `JS.createCharSet(ranges, flags)`.
 pub fn created(ranges: Vec<(u32, u32)>, flags: Flags) -> CharSet {
-    let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
+    let env = env::of(flags.reads_code_points(), flags.ignore_case);
     let pattern = Pattern {
         nodes: Vec::new(),
         units: Vec::new(),

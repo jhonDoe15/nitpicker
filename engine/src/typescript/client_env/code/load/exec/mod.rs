@@ -23,7 +23,7 @@ enum Flow {
     Unsure,
 }
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     /// A name that is set again later, or whose object changes, has no certain value.
     fn bind(&mut self, symbol: SymbolId, value: Val) {
         self.grown.remove(&symbol);

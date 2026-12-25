@@ -26,12 +26,9 @@ export function memberStep(node: TSESTree.MemberExpression): Step | undefined {
 }
 
 export function propertyValue(
-  node: TSESTree.Node,
+  node: TSESTree.ObjectExpression,
   name: Step | undefined,
 ): TSESTree.Node | undefined {
-  if (node.type !== AST_NODE_TYPES.ObjectExpression) {
-    return undefined;
-  }
   const plain = node.properties.filter((property) => property.type === AST_NODE_TYPES.Property);
   const [property, ...others] = plain.filter((each) => keyOf(each) === name);
   const isKnown =

@@ -42,7 +42,7 @@ pub fn extends_client(text: &str) -> bool {
     EXTENSIONS.is_match(text)
 }
 
-fn single_object<'v>(call: Node<'v>) -> Option<(Node<'v>, Node<'v>)> {
+fn single_object(call: Node<'_>) -> Option<(Node<'_>, Node<'_>)> {
     let arguments = call.list("arguments");
     let argument = arguments
         .first()
@@ -93,7 +93,7 @@ impl<'v> Ask<'_, '_, 'v> {
             value_of(argument, "where")
         };
         let keyed = self.keyed_where(site.found, &site.repeated, condition);
-        let key = keyed.as_ref().map(|keyed| keyed.key_name.clone()).unwrap_or_default();
+        let key = keyed.as_ref().map_or_default(|keyed| keyed.key_name.clone());
         let options_fit = by_form
             || (self.options_allowed(&site.repeated, argument, &TYPEORM_OPTIONS)
                 && select_includes(value_of(argument, "select"), &key));

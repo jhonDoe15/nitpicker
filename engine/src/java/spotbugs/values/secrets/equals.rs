@@ -139,7 +139,7 @@ fn passes(context: &Context, node: Node, depth: usize) -> bool {
     } else {
         (returns::made_on(context, &call), call.method.name.as_str())
     };
-    let Some(row) = jdk::row(&context.resolver.index, &on, name, &listed.join(",")) else {
+    let Some(row) = jdk::row(context.resolver.index, &on, name, &listed.join(",")) else {
         return false;
     };
     let bits = row.result.params;
