@@ -4,6 +4,9 @@ on:
   push:
     branches: [integration, main]
   workflow_dispatch:
+  # Scheduled runs use main: they go on closing what one run's write limit left open.
+  schedule:
+    - cron: '23 * * * *'
 
 permissions:
   contents: read
@@ -20,6 +23,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24

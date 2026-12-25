@@ -1,0 +1,17 @@
+diff --git a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+index bc734259..365df1db 100644
+--- a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
++++ b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+@@ -274,4 +274,12 @@ public class CSVImporter {
+       return seriesName;
+     }
+   }
++
++  static java.util.List<String> shareLabels(java.util.List<Double> shares) {
++    java.util.List<String> labels = new java.util.ArrayList<>();
++    for (Double share : shares) {
++      labels.add(java.text.NumberFormat.getPercentInstance(java.util.Locale.US).format(share));
++    }
++    return labels;
++  }
+ }
