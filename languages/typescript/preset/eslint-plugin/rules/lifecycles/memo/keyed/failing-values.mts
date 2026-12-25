@@ -179,6 +179,16 @@ function thenCanReject(asked: Asked, call: TSESTree.CallExpression, before: bool
   return before || (first !== undefined && isFunctionNode(first) && functionCanFail(asked, first));
 }
 
+function combinedCanReject(
+  asked: Asked,
+  { name, receiver }: Method,
+  list: TSESTree.Node | undefined,
+): boolean | undefined {
+  return nameOf(receiver) === PROMISE
+    ? HOLDING.has(name) && togetherCanReject(asked, list)
+    : undefined;
+}
+
 function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: boolean) {
   const called = staticMethod(call);
   const [first] = call.arguments;
@@ -196,9 +206,7 @@ function chainedCanReject(asked: Asked, call: TSESTree.CallExpression, unknown: 
     case 'finally':
       return canReject(asked, called.receiver, unknown);
     default:
-      return nameOf(called.receiver) === PROMISE
-        ? HOLDING.has(called.name) && togetherCanReject(asked, first)
-        : undefined;
+      return combinedCanReject(asked, called, first);
   }
 }
 
