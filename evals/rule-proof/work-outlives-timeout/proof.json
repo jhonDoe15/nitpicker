@@ -1,0 +1,67 @@
+{
+  "issue": 6184,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["work-outlives-timeout"],
+  "runner": "command",
+  "command": ["work-outlives-timeout", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports work that does harm after its timeout: a client that nobody closes, a transaction that ends under running work, a second email. No wrong reports.",
+  "cases": [
+    {
+      "name": "tool-client",
+      "kind": "seeded",
+      "repo": "https://github.com/gong8/sentinel-oss",
+      "commit": "c3f389415d588361f40e42cc3efc16eb262c6a3e",
+      "files": ["packages/mcp/src"],
+      "patch": "client-left-open.patch",
+      "at": [
+        {
+          "file": "packages/mcp/src/mcp-client.ts",
+          "lines": [309, 309]
+        }
+      ]
+    },
+    {
+      "name": "transaction-service",
+      "kind": "sample",
+      "repo": "https://github.com/topicos-ms/client-gateway",
+      "commit": "e4a83df1c588d8724ed802c427d995d96afa5fdb",
+      "files": ["src/common/services", "src/common/monitoring"]
+    },
+    {
+      "name": "register",
+      "kind": "sample",
+      "repo": "https://github.com/vigneshgoud5/collegeManagement",
+      "commit": "5b83bd850ff051d97240f89f0709812f36077150",
+      "files": ["server/src/controllers", "server/src/models"]
+    },
+    {
+      "name": "mailer",
+      "kind": "sample",
+      "repo": "https://github.com/PAVAN-BUSANAMONi/Smart-Agriculture-Assistant",
+      "commit": "a7f45084e9f7f2eee8475dd5ebf8ec7b58529c89",
+      "files": ["backend/src/modules/notifications"]
+    },
+    {
+      "name": "database-listener",
+      "kind": "sample",
+      "repo": "https://github.com/qaiserfcc/nc-ecom",
+      "commit": "8bff8fd003344f579009c5eb78a5c3ff01bf9fbd",
+      "files": ["lib"]
+    },
+    {
+      "name": "tool-connections",
+      "kind": "sample",
+      "repo": "https://github.com/gong8/sentinel-oss",
+      "commit": "c3f389415d588361f40e42cc3efc16eb262c6a3e",
+      "files": ["packages/api/src/services"]
+    }
+  ]
+}

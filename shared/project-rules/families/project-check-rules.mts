@@ -8,6 +8,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   failedReadAsEmpty: 'failed-read-as-empty',
   rescannedStreamText: 'rescanned-stream-text',
+  workOutlivesTimeout: 'work-outlives-timeout',
   unchangedSearchInLoop: 'unchanged-search-in-loop',
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
@@ -56,6 +57,24 @@ function unchangedSearchInLoopRule(id: string): RuleEntry {
     limit:
       'report-only: a function that searches a graph or tree, by recursion, a list of work or a climb to the root, is called on every turn of a loop although nothing it reads changes there; loops that change what the search reads, wait, stop at the first answer or call code that cannot be read, searches that few turns reach, small graphs written out in the code, answers that are changed afterwards, and test files are left alone',
   };
+}
+
+function workOutlivesTimeoutRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: work that a race against a timer, `p-timeout` or a helper of the project stops waiting for, which goes on and does harm that the code shows: it sends, charges or adds the same thing again when it is tried once more, runs on a connection, transaction or lock that was given back, arrives as a connection, client or lock that nobody closes, or goes on paying for model answers; reads, one repeatable write, keyed calls, work that gets a signal, reads a flag or is closed, transactions that end before the wait, plain HTTP requests, late work of packages whose effect is not shown, and test files are left alone',
+  };
+}
+
+function failureAndWaitRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    failedReadAsEmptyRule(ids.failedReadAsEmpty),
+    rescannedStreamTextRule(ids.rescannedStreamText),
+    workOutlivesTimeoutRule(ids.workOutlivesTimeout),
+    unchangedSearchInLoopRule(ids.unchangedSearchInLoop),
+  ];
 }
 
 function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
@@ -133,9 +152,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
-    failedReadAsEmptyRule(ids.failedReadAsEmpty),
-    rescannedStreamTextRule(ids.rescannedStreamText),
-    unchangedSearchInLoopRule(ids.unchangedSearchInLoop),
+    ...failureAndWaitRules(ids),
     ...overwrittenRules(ids),
     importedStateChangeRule(ids.importedStateChange),
     {

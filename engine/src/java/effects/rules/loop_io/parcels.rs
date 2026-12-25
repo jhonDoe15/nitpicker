@@ -3,11 +3,13 @@
 use super::slices::{COPIES, Repeat};
 use super::{COLLECTIONS, LoopIo};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKESTATIC, NEW, SWAP};
+use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKEDYNAMIC, INVOKESTATIC, NEW, SWAP};
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ops::Range;
 
 /// The calls that give a map, an entry or a text holding what they are given.
@@ -33,7 +35,15 @@ struct Parcels<'p> {
     pass: Range<usize>,
     /// The loops of the pass, such as the one an inlined `part.map { ... }` runs.
     inner: Vec<Loop>,
+    /// Whether a class is a `java.util.Collection`.
+    gathering: &'p dyn Fn(&str) -> bool,
     part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+    /// The test for a part the code shows to be one, which the steps through a call or a lambda start from.
+    proven: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+    /// What each node was answered at each depth, so that values that feed each other are followed once.
+    wrapped: RefCell<HashMap<(usize, usize, bool), bool>>,
+    /// Whether the node at hand fed a call whose result is being looked at.
+    found: Cell<bool>,
 }
 
 impl LoopIo<'_> {
@@ -75,6 +85,20 @@ impl LoopIo<'_> {
         self.program.loops(flow).iter().filter(within).cloned().collect()
     }
 
+    fn parcels<'p>(
+        &self,
+        flow: &'p MethodFlow,
+        origins: &'p Origins<'p>,
+        pass: Range<usize>,
+        part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+        proven: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+        gathering: &'p dyn Fn(&str) -> bool,
+    ) -> Parcels<'p> {
+        let inner = self.inside(flow, pass.clone());
+        let (wrapped, found) = (RefCell::default(), Cell::default());
+        Parcels { flow, origins, pass, inner, part, proven, gathering, wrapped, found }
+    }
+
     fn lambda_parcel(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
         let kinds = descriptor::arguments(&flow.def().desc);
         if !self.by_element(flow, index) || !kinds.last().is_some_and(|kind| self.collection(kind)) {
@@ -82,7 +106,10 @@ impl LoopIo<'_> {
         }
         let slot = flow.parameter_slot(kinds.len() - 1);
         let part = |value: Option<Sources<'_>>| origins.identity(value).parameters.contains(slot);
-        Parcels { flow, origins, inner: self.inside(flow, 0..flow.len()), pass: 0..flow.len(), part: &part }.taken_by(index)
+        let partitioned = self.partitioned.contains(&flow.id);
+        let proven = |value: Option<Sources<'_>>| partitioned && part(value);
+        let gathering = |name: &str| self.program.index.is_subtype_of_any(name, &["java/util/Collection"]);
+        self.parcels(flow, origins, 0..flow.len(), &part, &proven, &gathering).taken_by(index)
     }
 
     /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
@@ -99,7 +126,11 @@ impl LoopIo<'_> {
         let collection = |at: u32| pass.clone().any(|cast| casts(cast, at));
         let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
         let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
-        Parcels { flow, origins, inner: self.inside(flow, pass.clone()), pass: pass.clone(), part: &part }.taken_by(index)
+        let proven = |value: Option<Sources<'_>>| {
+            origins.identity(value).terminals.items().iter().any(|at| repeat.proven(*at as usize))
+        };
+        let gathering = |name: &str| self.program.index.is_subtype_of_any(name, &["java/util/Collection"]);
+        self.parcels(flow, origins, pass.clone(), &part, &proven, &gathering).taken_by(index)
     }
 }
 
@@ -127,10 +158,22 @@ impl Parcels<'_> {
             return false;
         }
         let made = |at: &u32| self.pass.contains(&(*at as usize)) && self.wraps(*at as usize, depth);
-        (self.part)(value) || self.origins.identity(value).terminals.items().iter().any(made)
+        let part = if self.found.get() { self.proven } else { self.part };
+        part(value) || self.origins.identity(value).terminals.items().iter().any(made)
     }
 
     fn wraps(&self, at: usize, depth: usize) -> bool {
+        let key = (at, depth, self.found.get());
+        if let Some(known) = self.wrapped.borrow().get(&key) {
+            return *known;
+        }
+        self.wrapped.borrow_mut().insert(key, false);
+        let answer = self.opened(at, depth);
+        self.wrapped.borrow_mut().insert(key, answer);
+        answer
+    }
+
+    fn opened(&self, at: usize, depth: usize) -> bool {
         let flow = self.flow;
         if flow.is(at, NEW) {
             return self.filled(at, depth) || self.gathered(at, depth);
@@ -146,7 +189,21 @@ impl Parcels<'_> {
         if flow.calls_one_of(at, COPIES) {
             return self.holds(flow.operands(at).first().copied(), depth + 1);
         }
-        flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))
+        (flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))) || self.found_by(at, depth)
+    }
+
+    /// Whether the call gave a collection back for a part, such as the rows the query of the part found. One such
+    /// call is looked through, not a chain of them, so that results that feed each other stay quick.
+    fn found_by(&self, at: usize, depth: usize) -> bool {
+        let returned = self.flow.call(at).map(|call| descriptor::returns(&call.desc));
+        let collected = returned.and_then(descriptor::object_name);
+        if self.found.get() || !collected.is_some_and(|name| (self.gathering)(name)) {
+            return false;
+        }
+        self.found.set(true);
+        let given = self.given(at, depth);
+        self.found.set(false);
+        given
     }
 
     /// Whether an earlier step of the chain that ends at the call is given a part, or starts at an object that is.
@@ -176,10 +233,33 @@ impl Parcels<'_> {
             };
             flow.calls_one_of(test, &["hasNext"]) && iterators.items().iter().any(over)
         };
-        self.inner.iter().any(|found| {
+        self.visited(made, depth) || self.inner.iter().any(|found| {
             let mut body = found.start..=found.end;
             body.clone().any(adds) && body.any(iterates)
         })
+    }
+
+    /// Whether a lambda run over a part gets the new object: `part.forEach(row -> ids.add(row.id()))`.
+    fn visited(&self, made: usize, depth: usize) -> bool {
+        let flow = self.flow;
+        let captures = |lambda: &u32| {
+            let lambda = *lambda as usize;
+            flow.is(lambda, INVOKEDYNAMIC)
+                && flow.operands(lambda).iter().any(|one| self.same(Some(one), made))
+        };
+        self.pass.clone().any(|at| {
+            flow.calls_one_of(at, &["forEach"])
+                && self.proven_holds(flow.receiver(at), depth + 1)
+                && self.origins.identity(flow.argument(at, 0)).terminals.items().iter().any(captures)
+        })
+    }
+
+    /// `holds`, of a part the code shows to be one.
+    fn proven_holds(&self, value: Option<Sources<'_>>, depth: usize) -> bool {
+        let before = self.found.replace(true);
+        let held = self.holds(value, depth);
+        self.found.set(before);
+        held
     }
 
     /// Whether the object is the receiver of the call, also when the code swaps the receiver and the argument first, as

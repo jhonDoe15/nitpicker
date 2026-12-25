@@ -1,0 +1,139 @@
+=== a_key_makes_the_second_try_harmless
+--- src/app.ts
+import { randomUUID } from 'node:crypto';
+import { Queue } from 'bullmq';
+import { Resend } from 'resend';
+import Stripe from 'stripe';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+const stripe = new Stripe(process.env.STRIPE_KEY!);
+const queue = new Queue('exports');
+export async function run(order: any) {
+  const key = randomUUID();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await withTimeout(stripe.refunds.create({ charge: order.charge }, { idempotencyKey: key }), 5_000);
+      await withTimeout(resend.emails.send(order.mail, { idempotencyKey: `mail/${order.id}` }), 5_000);
+      return await withTimeout(queue.add('export', { id: order.id }, { jobId: `export-${order.id}` }), 1_000);
+    } catch {}
+  }
+}
+=== a_write_that_ends_the_same_however_often_it_runs
+--- src/app.ts
+import Redis from 'ioredis';
+import { pool } from './db';
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+const redis = new Redis();
+export async function save(id: string, name: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await withTimeout(prisma.user.upsert({ where: { id }, create: { id, name }, update: { name } }), 2_000);
+      await withTimeout(prisma.user.update({ where: { id }, data: { name } }), 2_000);
+      await withTimeout(prisma.session.deleteMany({ where: { user: id } }), 2_000);
+      await withTimeout(pool.query('insert into names values ($1, $2) on conflict do nothing', [id, name]), 2_000);
+      await withTimeout(pool.query('update users set name = $2 where id = $1', [id, name]), 2_000);
+      return await withTimeout(redis.set(`name:${id}`, name), 500);
+    } catch {}
+  }
+}
+=== reading_again_is_harmless
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export async function load(id: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(prisma.user.findUnique({ where: { id } }), 1_000);
+    } catch {}
+  }
+}
+=== a_single_write_without_another_try
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export const add = (data: any) => withTimeout(prisma.contact.create({ data }), 3_000);
+export async function addFrom(form: FormData) {
+  const data = { name: form.get('name'), email: form.get('email') };
+  return await withTimeout(prisma.contact.create({ data }), 3_000);
+}
+=== each_turn_of_the_loop_sends_another_mail
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function newsletter(readers: Reader[], html: string) {
+  for (const { email } of readers) {
+    try {
+      await withTimeout(resend.emails.send({ from: 'news@example.com', to: email, subject: 'News', html }), 5_000);
+    } catch (error) {
+      console.warn(`not sent to ${email}`, error);
+    }
+  }
+}
+=== a_timeout_is_not_tried_again
+--- src/app.ts
+import pTimeout, { TimeoutError } from 'p-timeout';
+import { Resend } from 'resend';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function send(mail: any) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await pTimeout(resend.emails.send(mail), { milliseconds: 5_000 });
+    } catch (error) {
+      if (error instanceof TimeoutError) throw error;
+    }
+  }
+}
+=== the_second_provider_gets_another_message
+--- src/app.ts
+import { WebClient } from '@slack/web-api';
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+const slack = new WebClient(process.env.SLACK_TOKEN);
+export async function send(mail: any) {
+  try {
+    await withTimeout(resend.emails.send(mail), 5_000);
+  } catch (error) {
+    await slack.chat.postMessage({ channel: 'ops', text: `Mail provider is slow: ${error}` });
+    throw error;
+  }
+}
+=== each_turn_of_a_counting_loop_sends_another_mail
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function newsletter(mails: any[]) {
+  for (let i = 0; i < mails.length; i++) {
+    try {
+      await withTimeout(resend.emails.send(mails[i]), 5_000);
+    } catch (error) {
+      console.warn(`mail ${i} was not sent`, error);
+    }
+  }
+}
+=== a_function_named_retry_that_runs_once
+--- src/retry.ts
+export async function retry<T>(run: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await run();
+  } catch (error) {
+    console.warn('will be tried again tomorrow', error);
+  }
+}
+--- src/app.ts
+import { prisma } from './prisma';
+import { retry } from './retry';
+import { withTimeout } from './timeout';
+export const add = (data: any) => retry(() => withTimeout(prisma.contact.create({ data }), 1_000));
+=== one_late_write_that_ends_the_same_however_often_it_runs
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function rename(id: string, name: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  if (user.name !== name) await prisma.user.update({ where: { id }, data: { name } });
+}
+export const save = (id: string, name: string) => withTimeout(rename(id, name), 2_000);
