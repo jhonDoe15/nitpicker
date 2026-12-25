@@ -167,22 +167,21 @@ impl std::hash::Hasher for IdHasher {
     }
 }
 
-type Parents = std::collections::HashMap<usize, Node<'static>, std::hash::BuildHasherDefault<IdHasher>>;
+type Found = std::collections::HashMap<usize, Node<'static>, std::hash::BuildHasherDefault<IdHasher>>;
 
-/// The parents of one tree, and the inner expression of each of its parenthesized expressions found so far.
+/// The inner expression of each parenthesized expression of one tree found so far.
 struct Table {
     root: usize,
-    parents: Parents,
-    unwrapped: Parents,
+    unwrapped: Found,
 }
 
 thread_local! {
     static TABLE: std::cell::RefCell<Option<Table>> = const { std::cell::RefCell::new(None) };
 }
 
-/// While it lives, `parent` answers from a table of the tree it was made for. tree-sitter finds a parent by
-/// walking down from the root, which is slow for the many walks up that name and type lookups make. A table made
-/// for the tree that already has one reuses it; a table for another tree stands in for it until dropped.
+/// While it lives, `unparenthesized` remembers what it found in the tree it was made for, and `in_table_of` knows
+/// the tree. A table made for the tree that already has one reuses it; a table for another tree stands in for it
+/// until dropped.
 pub struct ParentTable {
     replaced: Option<Option<Table>>,
 }
@@ -193,30 +192,7 @@ impl ParentTable {
         if TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id())) {
             return ParentTable { replaced: None };
         }
-        let mut parents = Parents::default();
-        let mut cursor = root.walk();
-        let mut above: Vec<Node> = Vec::new();
-        'walk: loop {
-            let node = cursor.node();
-            if let Some(parent) = above.last() {
-                // SAFETY: the entry is only read while the table lives, and the table is dropped before the tree.
-                parents.insert(node.id(), unsafe { std::mem::transmute::<Node<'_>, Node<'static>>(*parent) });
-            }
-            if cursor.goto_first_child() {
-                above.push(node);
-                continue;
-            }
-            loop {
-                if cursor.goto_next_sibling() {
-                    break;
-                }
-                if !cursor.goto_parent() {
-                    break 'walk;
-                }
-                above.pop();
-            }
-        }
-        let made = Table { root: root.id(), parents, unwrapped: Parents::default() };
+        let made = Table { root: root.id(), unwrapped: Found::default() };
         ParentTable { replaced: Some(TABLE.with(|table| table.borrow_mut().replace(made))) }
     }
 }
@@ -229,7 +205,7 @@ impl Drop for ParentTable {
     }
 }
 
-/// `parent` as a method, in place of tree-sitter's `Node::parent`, which walks down from the root on every call.
+/// `parent` as a method.
 pub trait Up<'t> {
     fn up(&self) -> Option<Node<'t>>;
 }
@@ -260,20 +236,13 @@ pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collection
     answer
 }
 
-/// The parent of a node, from the table of the current thread when there is one.
-#[allow(clippy::disallowed_methods)]
 pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    let known = TABLE.with(|table| table.borrow().as_ref().map(|table| table.parents.get(&node.id()).copied()));
-    match known {
-        Some(Some(parent)) => Some(parent),
-        _ => node.parent(),
-    }
+    node.parent()
 }
 
-/// Whether `node` is a node of the tree under `root`, as far as the table of the current thread knows: false when
-/// no table of that tree is live.
+/// Whether `node` is a node of the tree under `root` and the current thread has the table of that tree.
 pub fn in_table_of(root: Node, node: Node) -> bool {
-    TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id() && (node.id() == root.id() || table.parents.contains_key(&node.id()))))
+    root.shares_tree(&node) && TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id()))
 }
 
 fn first_inner(node: Node) -> Option<Node> {
@@ -287,7 +256,7 @@ pub fn unparenthesized(node: Node) -> Node {
         return node;
     }
     let known = |at: Node| {
-        let mine = |table: &&Table| table.parents.contains_key(&at.id());
+        let mine = |table: &&Table| table.root == at.root().id();
         TABLE.with(|table| table.borrow().as_ref().filter(mine).map(|table| table.unwrapped.get(&at.id()).copied()))
     };
     let Some(cached) = known(node) else {
@@ -318,7 +287,7 @@ pub fn unparenthesized(node: Node) -> Node {
     }
     TABLE.with(|table| {
         if let Some(table) = table.borrow_mut().as_mut() {
-            // SAFETY: as for the parents, the entry is only read while the table of this tree lives.
+            // SAFETY: the entry is only read while the table lives, and the table is dropped before the tree.
             let found = unsafe { std::mem::transmute::<Node<'_>, Node<'static>>(current) };
             table.unwrapped.extend(passed.into_iter().map(|id| (id, found)));
         }

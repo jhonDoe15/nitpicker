@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../../typed/node-views.mts';
+import { nameOf, ancestorsOf } from '../../typed/node-views.mts';
+import { isFunctionNode } from '../../analysis/constant-resolution.mts';
+import { leafItems } from '../../../../../../../shared/traversal.mts';
 
 type Role = 'request' | 'response' | 'handler';
 export type FrameworkTypes = {
@@ -9,39 +11,48 @@ export type FrameworkTypes = {
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 
+const REQUEST = 'request';
+const RESPONSE = 'response';
+const HANDLER = 'handler';
 const MODULES = new Set(['express', 'fastify', 'next']);
 const ROLES: ReadonlyMap<string, Role> = new Map<string, Role>([
-  ['express.Request', 'request'],
-  ['express.Response', 'response'],
-  ['express.RequestHandler', 'handler'],
-  ['express.ErrorRequestHandler', 'handler'],
-  ['fastify.FastifyRequest', 'request'],
-  ['fastify.FastifyReply', 'response'],
-  ['next.NextApiRequest', 'request'],
-  ['next.NextApiResponse', 'response'],
-  ['next.NextApiHandler', 'handler'],
+  ['express.Request', REQUEST],
+  ['express.Response', RESPONSE],
+  ['express.RequestHandler', HANDLER],
+  ['express.ErrorRequestHandler', HANDLER],
+  ['fastify.FastifyRequest', REQUEST],
+  ['fastify.FastifyReply', RESPONSE],
+  ['next.NextApiRequest', REQUEST],
+  ['next.NextApiResponse', RESPONSE],
+  ['next.NextApiHandler', HANDLER],
 ]);
 
-export function frameworkTypes(program: TSESTree.Program): FrameworkTypes {
-  const named = new Map<string, string>();
-  const namespaces = new Map<string, string>();
-  for (const statement of program.body) {
-    if (
-      statement.type !== AST_NODE_TYPES.ImportDeclaration ||
-      !MODULES.has(statement.source.value)
-    ) {
-      continue;
-    }
-    const module = statement.source.value;
-    for (const specifier of statement.specifiers) {
-      if (specifier.type === AST_NODE_TYPES.ImportSpecifier) {
-        named.set(specifier.local.name, `${module}.${nameOf(specifier.imported) ?? ''}`);
-      } else {
-        namespaces.set(specifier.local.name, module);
-      }
-    }
+type Imported = { readonly local: string; readonly name: string; readonly whole: boolean };
+
+function importedFrom(statement: TSESTree.ProgramStatement): Imported[] {
+  if (statement.type !== AST_NODE_TYPES.ImportDeclaration || !MODULES.has(statement.source.value)) {
+    return [];
   }
-  return { named, namespaces };
+  const module = statement.source.value;
+  return statement.specifiers.map((specifier) =>
+    specifier.type === AST_NODE_TYPES.ImportSpecifier
+      ? {
+          local: specifier.local.name,
+          name: `${module}.${nameOf(specifier.imported) ?? ''}`,
+          whole: false,
+        }
+      : { local: specifier.local.name, name: module, whole: true },
+  );
+}
+
+export function frameworkTypes(program: TSESTree.Program): FrameworkTypes {
+  const imported = program.body.flatMap((statement) => importedFrom(statement));
+  function named(whole: boolean): Map<string, string> {
+    return new Map(
+      imported.filter((each) => each.whole === whole).map((each) => [each.local, each.name]),
+    );
+  }
+  return { named: named(false), namespaces: named(true) };
 }
 
 function typeName(types: FrameworkTypes, name: TSESTree.EntityName): string | undefined {
@@ -58,15 +69,18 @@ function typeName(types: FrameworkTypes, name: TSESTree.EntityName): string | un
   return module === undefined ? undefined : `${module}.${name.right.name}`;
 }
 
+function intersected(type: TSESTree.TypeNode): TSESTree.TypeNode[] | undefined {
+  return type.type === AST_NODE_TYPES.TSIntersectionType ? type.types : undefined;
+}
+
 function rolesOf(types: FrameworkTypes, type: TSESTree.TypeNode | undefined): Role[] {
-  if (type?.type === AST_NODE_TYPES.TSIntersectionType) {
-    return type.types.flatMap((part) => rolesOf(types, part));
-  }
-  if (type?.type !== AST_NODE_TYPES.TSTypeReference) {
-    return [];
-  }
-  const role = ROLES.get(typeName(types, type.typeName) ?? '');
-  return role === undefined ? [] : [role];
+  const parts = type === undefined ? [] : leafItems(type, intersected);
+  return parts.flatMap((part) => {
+    const name =
+      part.type === AST_NODE_TYPES.TSTypeReference ? typeName(types, part.typeName) : undefined;
+    const role = ROLES.get(name ?? '');
+    return role === undefined ? [] : [role];
+  });
 }
 
 function returnedFrom(fn: FunctionNode): FunctionNode | undefined {
@@ -74,21 +88,9 @@ function returnedFrom(fn: FunctionNode): FunctionNode | undefined {
   if (parent.type === AST_NODE_TYPES.ArrowFunctionExpression) {
     return parent;
   }
-  if (parent.type !== AST_NODE_TYPES.ReturnStatement) {
-    return undefined;
-  }
-  let owner: TSESTree.Node | undefined = parent.parent;
-  while (owner !== undefined) {
-    if (
-      owner.type === AST_NODE_TYPES.FunctionDeclaration ||
-      owner.type === AST_NODE_TYPES.FunctionExpression ||
-      owner.type === AST_NODE_TYPES.ArrowFunctionExpression
-    ) {
-      return owner;
-    }
-    owner = owner.parent;
-  }
-  return undefined;
+  return parent.type === AST_NODE_TYPES.ReturnStatement
+    ? ancestorsOf(parent).find(isFunctionNode)
+    : undefined;
 }
 
 function wrappingType(parent: TSESTree.Node): TSESTree.TypeNode | undefined {
@@ -119,7 +121,7 @@ export function isTypedHandler(types: FrameworkTypes, fn: FunctionNode): boolean
     ),
   );
   return (
-    (roles.has('request') && roles.has('response')) ||
-    rolesOf(types, declaredType(fn)).includes('handler')
+    (roles.has(REQUEST) && roles.has(RESPONSE)) ||
+    rolesOf(types, declaredType(fn)).includes(HANDLER)
   );
 }

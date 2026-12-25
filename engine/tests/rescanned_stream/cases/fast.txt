@@ -1,0 +1,161 @@
+=== only_the_new_chunk_is_searched
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let parts: string[] = [];
+  spawn('worker').stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    let start = 0;
+    let end: number;
+    while ((end = chunk.indexOf('\n', start)) >= 0) {
+      parts.push(chunk.slice(start, end));
+      receive(JSON.parse(parts.join('')));
+      parts = [];
+      start = end + 1;
+    }
+    if (start < chunk.length) parts.push(chunk.slice(start));
+  });
+}
+=== the_kept_text_is_added_to_without_a_look_inside
+--- src/channel.ts
+import type { Duplex } from 'node:stream';
+export function readJsonLines(socket: Duplex, onMessage: (message: unknown) => void) {
+  let buffered = '';
+  socket.setEncoding('utf8');
+  socket.on('data', (chunk: string) => {
+    let end = chunk.indexOf('\n');
+    if (end === -1) {
+      buffered += chunk;
+      return;
+    }
+    let line = buffered + chunk.slice(0, end);
+    let start = 0;
+    for (;;) {
+      onMessage(JSON.parse(line));
+      start = end + 1;
+      end = chunk.indexOf('\n', start);
+      if (end === -1) break;
+      line = chunk.slice(start, end);
+    }
+    buffered = chunk.slice(start);
+  });
+}
+=== the_kept_text_is_searched_only_when_the_chunk_ends_a_line
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let kept = '';
+  const child = spawn('worker');
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    kept += chunk;
+    if (!chunk.includes('\n')) return;
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+export function follow(receive: (message: unknown) => void) {
+  let kept = '';
+  const child = spawn('worker');
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    kept += chunk;
+    if (chunk.indexOf('\n') !== -1) {
+      const lines = kept.split('\n');
+      kept = lines.pop() ?? '';
+      for (const line of lines) receive(JSON.parse(line));
+    }
+  });
+}
+=== bytes_joined_before_the_chunk_is_looked_at_are_copied_all_the_same
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let kept = Buffer.alloc(0);
+  spawn('worker').stdout.on('data', (chunk: Buffer) => {
+    kept = Buffer.concat([kept, chunk]); //~ kept
+    if (!chunk.includes(10)) return;
+    let end: number;
+    while ((end = kept.indexOf(10)) >= 0) {
+      receive(JSON.parse(kept.toString('utf8', 0, end)));
+      kept = kept.subarray(end + 1);
+    }
+  });
+}
+=== a_check_of_the_chunk_for_something_else_saves_nothing
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let kept = '';
+  spawn('worker').stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    kept += chunk; //~ kept
+    if (chunk.includes('\u0000')) return;
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== a_text_that_is_parsed_when_the_stream_ends
+--- src/body.ts
+import { createServer } from 'node:http';
+export const serve = (handle: (body: unknown) => string) => createServer((req, res) => {
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+  });
+  req.on('end', () => {
+    const lines = body.split('\n');
+    res.end(handle(lines.map((line) => JSON.parse(line))));
+  });
+});
+export async function read() {
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  return JSON.parse(text);
+}
+=== a_reader_that_finds_the_lines_itself
+--- src/lines.ts
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+export async function* messages() {
+  for await (const line of createInterface({ input: spawn('worker').stdout })) yield JSON.parse(line);
+}
+=== a_text_that_starts_anew_with_every_chunk
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(prefix: string, receive: (message: unknown) => void) {
+  spawn('worker').stdout.on('data', (chunk) => {
+    let text = prefix;
+    text += chunk.toString();
+    for (const line of text.split('\n')) receive(JSON.parse(line));
+  });
+}
+=== a_loop_over_a_list_in_memory_is_no_stream
+--- src/join.ts
+export function join(parts: string[], receive: (message: unknown) => void) {
+  let kept = '';
+  for (const part of parts) {
+    kept += part;
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  }
+}
+=== bytes_joined_only_when_the_chunk_ends_a_line
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let kept = Buffer.alloc(0);
+  let parts: Buffer[] = [];
+  spawn('worker').stdout.on('data', (chunk: Buffer) => {
+    if (!chunk.includes(10)) {
+      parts.push(chunk);
+      return;
+    }
+    kept = Buffer.concat([kept, ...parts, chunk]);
+    parts = [];
+    let end: number;
+    while ((end = kept.indexOf(10)) >= 0) {
+      receive(JSON.parse(kept.toString('utf8', 0, end)));
+      kept = kept.subarray(end + 1);
+    }
+  });
+}

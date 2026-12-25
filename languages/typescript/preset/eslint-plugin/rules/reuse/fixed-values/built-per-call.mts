@@ -1,12 +1,13 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode, referencesOf } from '../../analysis/constant-resolution.mts';
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { bindingsOf, type ModuleBindings } from '../../security/imported-names.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf, type FunctionNode } from '../../typed/node-views.mts';
 import { constantArguments } from '../constant-arguments.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import type { Call } from '../kinds/construction-kinds.mts';
-import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from '../kinds/per-call.mts';
+import { enclosingFunction, inCatch, runsOnce } from '../kinds/per-call.mts';
 import { isFixedSchema } from './fixed-expression.mts';
 
 export type Libraries = {
@@ -23,17 +24,22 @@ const PARSES = new Set(['parse', 'safeParse', 'parseAsync', 'safeParseAsync', 's
 const RENDERS = new Set(['render', 'renderInline', 'parse', 'parseInline']);
 const SETUPS = new Set(['use', 'enable', 'disable', 'set']);
 
+const EJS = 'ejs.compile';
+const LODASH = '_.template';
+const MARKDOWN = 'MarkdownIt';
+const { ScopeType } = TSESLint.Scope;
+
 const LIBRARY_FUNCTIONS: ReadonlyMap<string, string> = new Map([
   ['handlebars.compile', 'Handlebars.compile'],
-  ['ejs.compile', 'ejs.compile'],
-  ['lodash.template', '_.template'],
-  ['lodash-es.template', '_.template'],
+  ['ejs.compile', EJS],
+  ['lodash.template', LODASH],
+  ['lodash-es.template', LODASH],
 ]);
 const DEFAULT_TEMPLATES = new Set(['lodash/template', 'lodash.template', 'lodash-es/template']);
 
 function templateImport(module: string, specifier: TSESTree.ImportClause): string | undefined {
   if (specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier) {
-    return DEFAULT_TEMPLATES.has(module) ? '_.template' : undefined;
+    return DEFAULT_TEMPLATES.has(module) ? LODASH : undefined;
   }
   return specifier.type === AST_NODE_TYPES.ImportSpecifier &&
     specifier.imported.type === AST_NODE_TYPES.Identifier
@@ -41,20 +47,18 @@ function templateImport(module: string, specifier: TSESTree.ImportClause): strin
     : undefined;
 }
 
-function templatesOf(program: TSESTree.Program): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const statement of program.body) {
-    if (statement.type !== AST_NODE_TYPES.ImportDeclaration) {
-      continue;
-    }
-    for (const specifier of statement.specifiers) {
-      const type = templateImport(statement.source.value, specifier);
-      if (type !== undefined) {
-        found.set(specifier.local.name, type);
-      }
-    }
+function templatesIn(statement: TSESTree.ProgramStatement): [string, string][] {
+  if (statement.type !== AST_NODE_TYPES.ImportDeclaration) {
+    return [];
   }
-  return found;
+  return statement.specifiers.flatMap((specifier): [string, string][] => {
+    const type = templateImport(statement.source.value, specifier);
+    return type === undefined ? [] : [[specifier.local.name, type]];
+  });
+}
+
+function templatesOf(program: TSESTree.Program): Map<string, string> {
+  return new Map(program.body.flatMap((statement) => templatesIn(statement)));
 }
 
 export function librariesOf(program: TSESTree.Program): Libraries {
@@ -78,7 +82,7 @@ function ownerOf(context: Context, callee: TSESTree.Node, names: ReadonlySet<str
     return false;
   }
   const scope = findVariable(context, callee, callee.name)?.scope.type;
-  return scope === undefined || scope === 'module' || scope === 'global';
+  return scope === undefined || scope === ScopeType.module || scope === ScopeType.global;
 }
 
 function calledTemplate(
@@ -87,7 +91,7 @@ function calledTemplate(
   callee: TSESTree.Identifier,
 ): string | undefined {
   if (ownerOf(context, callee, libraries.markdown.namespaces)) {
-    return 'MarkdownIt';
+    return MARKDOWN;
   }
   return ownerOf(context, callee, new Set(libraries.templates.keys()))
     ? libraries.templates.get(callee.name)
@@ -102,8 +106,8 @@ function memberTemplate(
   const method = memberName(callee);
   const known = [
     ['compile', libraries.handlebars, 'Handlebars.compile'],
-    ['compile', libraries.ejs, 'ejs.compile'],
-    ['template', libraries.lodash, '_.template'],
+    ['compile', libraries.ejs, EJS],
+    ['template', libraries.lodash, LODASH],
   ] as const;
   return known.find(
     ([name, bindings]) => method === name && ownerOf(context, callee.object, bindings.namespaces),
@@ -113,7 +117,7 @@ function memberTemplate(
 function templateType(context: Context, libraries: Libraries, node: Call): string | undefined {
   const { callee } = node;
   if (node.type === AST_NODE_TYPES.NewExpression) {
-    return ownerOf(context, callee, libraries.markdown.namespaces) ? 'MarkdownIt' : undefined;
+    return ownerOf(context, callee, libraries.markdown.namespaces) ? MARKDOWN : undefined;
   }
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return calledTemplate(context, libraries, callee);
@@ -147,8 +151,10 @@ function methodCall(
 }
 
 function chainTop(node: TSESTree.Node, stops: ReadonlySet<string>): TSESTree.Node {
-  const next = methodCall(node);
-  return next === undefined || stops.has(next.name) ? node : chainTop(next.call, stops);
+  return chainEnd(node, (link) => {
+    const next = methodCall(link);
+    return next === undefined || stops.has(next.name) ? undefined : next.call;
+  });
 }
 
 function isCalled(node: TSESTree.Node): boolean {
@@ -169,18 +175,17 @@ function everyUse(
     return false;
   }
   const uses = referencesOf(context, parent.id, parent.id.name)
-    .map(({ identifier }) => identifier)
-    .filter(
-      (identifier) =>
-        identifier !== parent.id &&
-        (identifier as TSESTree.Node).parent?.type !== AST_NODE_TYPES.TSTypeQuery,
-    );
-  return uses.length > 0 && uses.every((use) => allowed(use as TSESTree.Node));
+    .map(({ identifier }): TSESTree.Node => identifier)
+    .filter((use) => use !== parent.id && use.parent?.type !== AST_NODE_TYPES.TSTypeQuery);
+  return uses.length > 0 && uses.every((use) => allowed(use));
+}
+
+function isParsed(node: TSESTree.Node): boolean {
+  return PARSES.has(methodCall(node)?.name ?? '');
 }
 
 function parsedAtOnce(context: Context, top: TSESTree.Node): boolean {
-  const parses = (node: TSESTree.Node) => PARSES.has(methodCall(node)?.name ?? '');
-  return parses(top) || everyUse(context, top, parses);
+  return isParsed(top) || everyUse(context, top, isParsed);
 }
 
 function fixedSetup(context: Context, node: TSESTree.Node): boolean {
@@ -194,13 +199,22 @@ function fixedSetup(context: Context, node: TSESTree.Node): boolean {
   return SETUPS.has(next.name) && constantArguments(context, next.call);
 }
 
-function renderedAtOnce(context: Context, node: TSESTree.Node): boolean {
+function setUpCall(context: Context, node: TSESTree.Node): TSESTree.CallExpression | undefined {
   const next = methodCall(node);
+  return next !== undefined && SETUPS.has(next.name) && constantArguments(context, next.call)
+    ? next.call
+    : undefined;
+}
+
+function renderedAtOnce(context: Context, node: TSESTree.Node): boolean {
+  const configured = chainEnd(node, (link) => setUpCall(context, link));
+  const next = methodCall(configured);
   if (next !== undefined && SETUPS.has(next.name)) {
-    return constantArguments(context, next.call) && renderedAtOnce(context, next.call);
+    return false;
   }
   return (
-    RENDERS.has(next?.name ?? '') || everyUse(context, node, (use) => fixedSetup(context, use))
+    RENDERS.has(next?.name ?? '') ||
+    everyUse(context, configured, (use) => fixedSetup(context, use))
   );
 }
 
@@ -248,7 +262,7 @@ function schemaPerCall(context: Context, zod: ReadonlySet<string>, node: Call): 
 }
 
 function isUsedAtOnce(context: Context, type: string, node: Call): boolean {
-  return type === 'MarkdownIt'
+  return type === MARKDOWN
     ? renderedAtOnce(context, node)
     : isCalled(node) || everyUse(context, node, isCalled);
 }

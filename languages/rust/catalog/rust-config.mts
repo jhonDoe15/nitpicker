@@ -1,7 +1,7 @@
 import { configError, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
 import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
 import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
-import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
+import { COMMON_EXCEPTION_RULES, RULE_IDS } from '../../../shared/policy.mts';
 import { PACKAGE_RULE_IDS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -38,6 +38,7 @@ export const RUST_REPORTED_TOOLS: readonly string[] = [
 export const RUST_EXCEPTION_RULES: readonly string[] = [
   ...rulesReportedBy(RUST_PRESET, COMMON_EXCEPTION_RULES),
   PACKAGE_RULE_IDS.unusedDependency,
+  RULE_IDS.packageCycle,
 ];
 const OWN_RULE_TOOLS: readonly string[] = [...RUST_LINT_TOOLS, CARGO_DENY_TOOL, RUST_RULES_TOOL];
 

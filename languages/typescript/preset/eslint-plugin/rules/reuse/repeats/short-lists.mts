@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { memberName } from '../../security/security-values.mts';
+import { firstDeclarator } from '../../typed/syntax-views.mts';
 
 const SHORT = 20;
 const SAME_LENGTH = new Set<string | undefined>([
@@ -52,15 +53,6 @@ function isArrayName(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.Identifier && node.name === 'Array';
 }
 
-function lengthOf(context: SourceContext, list: TSESTree.ArrayExpression): number {
-  return list.elements.reduce((total, element) => {
-    if (element?.type !== AST_NODE_TYPES.SpreadElement) {
-      return total + 1;
-    }
-    return total + (isShortList(context, element.argument) ? 1 : SHORT + 1);
-  }, 0);
-}
-
 function isShortSlice(context: SourceContext, call: TSESTree.CallExpression): boolean {
   const [from, to] = call.arguments;
   const start = from === undefined ? 0 : numberOf(context, from);
@@ -77,67 +69,94 @@ function isShortEntries(context: SourceContext, node: TSESTree.Node | undefined)
   );
 }
 
-function isShortFrom(context: SourceContext, source: TSESTree.Node): boolean {
-  const length = propertyValue(source, 'length');
-  return length === undefined ? isShortList(context, source) : isShortNumber(context, length);
+type Needed = TSESTree.Node[] | undefined;
+
+function needingNothing(holds: boolean): Needed {
+  return holds ? [] : undefined;
 }
 
-function isShortStatic(context: SourceContext, call: TSESTree.CallExpression): boolean | undefined {
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const method = memberName(callee);
-  const [first] = call.arguments;
-  if (callee.object.type === AST_NODE_TYPES.Identifier && callee.object.name === 'Object') {
-    return OBJECT_LISTS.has(method) && isShortEntries(context, first);
-  }
-  return method === 'from' && isArrayName(callee.object) && first !== undefined
-    ? isShortFrom(context, first)
+function neededByArray({ elements }: TSESTree.ArrayExpression): Needed {
+  return elements.length <= SHORT
+    ? elements.flatMap((element) =>
+        element?.type === AST_NODE_TYPES.SpreadElement ? [element.argument] : [],
+      )
     : undefined;
+}
+
+function neededByFrom(context: SourceContext, source: TSESTree.Node): Needed {
+  const length = propertyValue(source, 'length');
+  return length === undefined ? [source] : needingNothing(isShortNumber(context, length));
 }
 
 function isShortArray(context: SourceContext, args: TSESTree.CallExpressionArgument[]): boolean {
   return args.length === 1 && isShortNumber(context, args[0]);
 }
 
-function keepsShort(context: SourceContext, call: TSESTree.CallExpression): boolean {
+function neededByCall(context: SourceContext, call: TSESTree.CallExpression): Needed {
   const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
+  if (isArrayName(callee)) {
+    return needingNothing(isShortArray(context, call.arguments));
   }
-  const method = memberName(callee);
-  return (
-    (method === 'slice' && isShortSlice(context, call)) ||
-    (SAME_LENGTH.has(method) && isShortList(context, callee.object))
-  );
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return undefined;
+  }
+  return neededByMember(context, call, callee);
 }
 
-function isShortCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
-  const known = isShortStatic(context, call);
-  if (known !== undefined) {
-    return known;
+function isObjectName(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Identifier && node.name === 'Object';
+}
+
+function isShortSliceCall(
+  context: SourceContext,
+  call: TSESTree.CallExpression,
+  method: string | undefined,
+): boolean {
+  return method === 'slice' && isShortSlice(context, call);
+}
+
+function neededByMember(
+  context: SourceContext,
+  call: TSESTree.CallExpression,
+  callee: TSESTree.MemberExpression,
+): Needed {
+  const method = memberName(callee);
+  const [first] = call.arguments;
+  if (isObjectName(callee.object)) {
+    return needingNothing(OBJECT_LISTS.has(method) && isShortEntries(context, first));
   }
-  return isArrayName(call.callee)
-    ? isShortArray(context, call.arguments)
-    : keepsShort(context, call);
+  if (method === 'from' && isArrayName(callee.object) && first !== undefined) {
+    return neededByFrom(context, first);
+  }
+  if (isShortSliceCall(context, call, method)) {
+    return [];
+  }
+  return SAME_LENGTH.has(method) ? [callee.object] : undefined;
+}
+
+function neededLists(context: SourceContext, list: TSESTree.Node): Needed {
+  const value = resolveConstant(context, list);
+  if (value.type === AST_NODE_TYPES.ArrayExpression) {
+    return neededByArray(value);
+  }
+  if (value.type === AST_NODE_TYPES.NewExpression && isArrayName(value.callee)) {
+    return needingNothing(isShortArray(context, value.arguments));
+  }
+  return value.type === AST_NODE_TYPES.CallExpression ? neededByCall(context, value) : undefined;
 }
 
 export function isShortList(context: SourceContext, list: TSESTree.Node): boolean {
-  const value = resolveConstant(context, list);
-  if (value.type === AST_NODE_TYPES.ArrayExpression) {
-    return lengthOf(context, value) <= SHORT;
+  const pending = new Set([list]);
+  for (const current of pending) {
+    const needed = neededLists(context, current);
+    if (needed === undefined) {
+      return false;
+    }
+    for (const each of needed) {
+      pending.add(each);
+    }
   }
-  if (value.type === AST_NODE_TYPES.NewExpression && isArrayName(value.callee)) {
-    return isShortArray(context, value.arguments);
-  }
-  return value.type === AST_NODE_TYPES.CallExpression && isShortCall(context, value);
-}
-
-function firstDeclarator(
-  init: TSESTree.ForStatement['init'],
-): TSESTree.VariableDeclarator | undefined {
-  return init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
+  return true;
 }
 
 function boundsOf(

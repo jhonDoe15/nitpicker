@@ -7,12 +7,12 @@ import {
   referencesOf,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, chainOf } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, type FunctionNode } from '../typed/node-views.mts';
 import { constantArguments, constantList, usesDefaultLocale } from './constant-arguments.mts';
-import { builtPerCall, librariesOf } from './fixed-values/built-per-call.mts';
+import { builtPerCall, librariesOf, type Libraries } from './fixed-values/built-per-call.mts';
 import { localePerItem } from './fixed-values/locale-per-item.mts';
 import { INTL_PREFIX, sharedType, type Call } from './kinds/construction-kinds.mts';
-import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from './kinds/per-call.mts';
+import { enclosingFunction, inCatch, runsOnce } from './kinds/per-call.mts';
 import { builtRepeatedly, handlerFacts } from './repeats/schema-places.mts';
 
 const KEEPING_OPERATORS = new Set(['??=', '||=']);
@@ -162,8 +162,68 @@ function reportable(context: SourceContext, node: Call, type: string): boolean {
   );
 }
 
+type MessageIds =
+  'perCall' | 'cacheValidator' | 'hoistFormatter' | 'builtPerCall' | 'localePerItem';
+type RuleContext = TSESLint.RuleContext<MessageIds, readonly []>;
+type Run = {
+  readonly context: RuleContext;
+  readonly libraries: Libraries;
+  readonly calls: TSESTree.CallExpression[];
+  readonly schemas: Call[];
+};
+
+function checkSchemas({ context, calls, schemas }: Run): void {
+  if (schemas.length === 0) {
+    return;
+  }
+  const facts = handlerFacts(context, calls);
+  for (const node of schemas.filter((schema) => builtRepeatedly(context, schema, facts))) {
+    context.report({ node, messageId: 'builtPerCall', data: { type: 'z.object' } });
+  }
+}
+
+function checkFixed({ context, libraries, calls, schemas }: Run, node: Call): void {
+  const type = builtPerCall(context, libraries, node);
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    calls.push(node);
+  }
+  if (type === 'z.object') {
+    schemas.push(node);
+  } else if (type !== undefined) {
+    context.report({ node, messageId: 'builtPerCall', data: { type } });
+  }
+  const item =
+    node.type === AST_NODE_TYPES.CallExpression ? localePerItem(context, node) : undefined;
+  if (item !== undefined) {
+    context.report({ node, messageId: 'localePerItem', data: item });
+  }
+}
+
+function checkShared(context: RuleContext, node: Call): void {
+  const type = sharedType(context, node);
+  if (type === undefined || !reportable(context, node, type)) {
+    return;
+  }
+  const descriptor = {
+    node,
+    messageId:
+      type.startsWith(INTL_PREFIX) || !varyingSchema(context, node) ? 'perCall' : 'cacheValidator',
+    data: { type },
+  } as const;
+  const hoist = type.startsWith(INTL_PREFIX)
+    ? hoistFormatterFix(context.sourceCode, node)
+    : undefined;
+  context.report(
+    suggestible(descriptor, {
+      messageId: 'hoistFormatter',
+      plan: hoist?.plan,
+      data: { name: hoist?.name },
+    }),
+  );
+}
+
 export const rule: TSESLint.RuleModule<
-  'perCall' | 'cacheValidator' | 'hoistFormatter' | 'builtPerCall' | 'localePerItem',
+  MessageIds,
   readonly [],
   { readonly requiresTypeChecking: boolean }
 > = {
@@ -189,59 +249,22 @@ export const rule: TSESLint.RuleModule<
     },
   },
   create(context) {
-    const libraries = librariesOf(context.sourceCode.ast);
-    const calls: TSESTree.CallExpression[] = [];
-    const schemas: Call[] = [];
-    function checkSchemas(): void {
-      if (schemas.length === 0) {
-        return;
-      }
-      const facts = handlerFacts(context, calls);
-      for (const node of schemas.filter((schema) => builtRepeatedly(context, schema, facts))) {
-        context.report({ node, messageId: 'builtPerCall', data: { type: 'z.object' } });
-      }
-    }
-    function checkFixed(node: Call): void {
-      const type = builtPerCall(context, libraries, node);
-      if (node.type === AST_NODE_TYPES.CallExpression) {
-        calls.push(node);
-      }
-      if (type === 'z.object') {
-        schemas.push(node);
-      } else if (type !== undefined) {
-        context.report({ node, messageId: 'builtPerCall', data: { type } });
-      }
-      const item =
-        node.type === AST_NODE_TYPES.CallExpression ? localePerItem(context, node) : undefined;
-      if (item !== undefined) {
-        context.report({ node, messageId: 'localePerItem', data: item });
-      }
-    }
+    const run: Run = {
+      context,
+      libraries: librariesOf(context.sourceCode.ast),
+      calls: [],
+      schemas: [],
+    };
     function check(node: Call): void {
-      checkFixed(node);
-      const type = sharedType(context, node);
-      if (type === undefined || !reportable(context, node, type)) {
-        return;
-      }
-      const descriptor = {
-        node,
-        messageId:
-          type.startsWith(INTL_PREFIX) || !varyingSchema(context, node)
-            ? 'perCall'
-            : 'cacheValidator',
-        data: { type },
-      } as const;
-      const hoist = type.startsWith(INTL_PREFIX)
-        ? hoistFormatterFix(context.sourceCode, node)
-        : undefined;
-      context.report(
-        suggestible(descriptor, {
-          messageId: 'hoistFormatter',
-          plan: hoist?.plan,
-          data: { name: hoist?.name },
-        }),
-      );
+      checkFixed(run, node);
+      checkShared(context, node);
     }
-    return { NewExpression: check, CallExpression: check, 'Program:exit': checkSchemas };
+    return {
+      NewExpression: check,
+      CallExpression: check,
+      'Program:exit': () => {
+        checkSchemas(run);
+      },
+    };
   },
 };
