@@ -1,6 +1,7 @@
 //! Catch bodies that report the failure without a throw: a boolean predicate that answers `false` (or `true`) when
 //! the attempt fails, and a call that records the failure in UI state or shows it to the user.
-use super::shapes::{last_name, property_name, unwrap};
+use super::super::silent::names::last_name;
+use super::shapes::{property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;

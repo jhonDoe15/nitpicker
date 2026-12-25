@@ -1,7 +1,8 @@
 use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::super::silent::logs::Logs;
+use super::super::silent::names::last_name;
 use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, tells_listener};
-use super::shapes::{in_catch_scope, last_name, log_level, property_name, unwrap};
+use super::shapes::{in_catch_scope, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;

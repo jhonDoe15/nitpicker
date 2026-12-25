@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { isEmptyCollection, isEmptyObject } from '../silent-catch/recovery.mts';
-import { lastName, logLevel, propertyName } from './catch-shapes.mts';
+import { lastName } from '../silent-catch/support/names.mts';
+import { logLevel, propertyName } from './catch-shapes.mts';
 
 const RESPONSE_METHODS = new Set([
   'status',
