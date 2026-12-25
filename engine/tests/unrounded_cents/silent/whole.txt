@@ -1,0 +1,91 @@
+=== numbers whose product is whole
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const PLANS = { basic: 9, pro: 49 } as const;
+const SETUP = 49.5;
+export const deposit = () => stripe.paymentIntents.create({ amount: 50 * 100, currency: 'usd' });
+export const setup = () => stripe.paymentIntents.create({ amount: SETUP * 100, currency: 'usd' });
+export const plan = (name: keyof typeof PLANS) =>
+  stripe.paymentIntents.create({ amount: PLANS[name] * 100, currency: 'usd' });
+=== the price was rounded to whole units before
+--- src/cents.ts
+export const first = (price: number) => ({ priceCents: Math.round(price) * 100 });
+export const second = (price: number) => ({ priceCents: Math.ceil(price) * 100 });
+export const third = (price: string) => ({ priceCents: parseInt(price, 10) * 100 });
+export function fourth(price: number) {
+  const whole = Math.floor(price);
+  return { priceCents: whole * 100 };
+}
+=== whole units and cents read apart
+--- src/parse.ts
+export function toCents(text: string) {
+  const [whole, fraction = ''] = text.split('.');
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+}
+export function parseCents(text: string) {
+  const match = /^(\d+)\.(\d\d)$/.exec(text);
+  return match ? Number(match[1]) * 100 + Number(match[2]) : 0;
+}
+export const join = (dollars: number, cents: number) => ({ totalCents: dollars * 100 + cents });
+=== a schema that takes whole numbers only
+--- src/donate.ts
+import Stripe from 'stripe';
+import { z } from 'zod';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const body = z.object({ amount: z.number().int().positive() });
+export async function POST(request: Request) {
+  const { amount } = body.parse(await request.json());
+  return Response.json(await stripe.paymentIntents.create({ amount: amount * 100, currency: 'usd' }));
+}
+=== a body class that takes whole numbers only
+--- src/topup.dto.ts
+import { IsInt, Min } from 'class-validator';
+export class TopUpDto {
+  @IsInt() @Min(5) amount: number;
+}
+--- src/topup.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { stripe } from './stripe';
+import { TopUpDto } from './topup.dto';
+@Controller('topup')
+export class TopUpController {
+  @Post()
+  create(@Body() dto: TopUpDto) {
+    return stripe.paymentIntents.create({ amount: dto.amount * 100, currency: 'usd' });
+  }
+}
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== a check for a whole number
+--- src/topup.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function topUp(amount: number) {
+  if (!Number.isInteger(amount)) {
+    throw new Error('Whole dollars only');
+  }
+  return stripe.paymentIntents.create({ amount: amount * 100, currency: 'usd' });
+}
+=== a number of things that cost one unit each
+--- src/credits.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const buy = (credits: number) => stripe.paymentIntents.create({ amount: credits * 100, currency: 'usd' });
+export const seats = (quantity: number) => stripe.paymentIntents.create({ amount: quantity * 100, currency: 'usd' });
+=== a price that the database keeps as a whole number
+--- prisma/schema.prisma
+model Course {
+  id    String @id
+  price Int
+}
+--- src/buy.ts
+import { PrismaClient } from '@prisma/client';
+import Stripe from 'stripe';
+const db = new PrismaClient();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function buy(id: string) {
+  const course = await db.course.findUniqueOrThrow({ where: { id } });
+  return stripe.paymentIntents.create({ amount: course.price * 100, currency: 'inr' });
+}

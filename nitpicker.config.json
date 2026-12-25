@@ -459,6 +459,16 @@
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
+      "rule": "no-production-runtime",
+      "paths": ["languages/typescript/preset/eslint-plugin/rules/equal-forms/equal-forms.test.mts"],
+      "reason": "The code under test is the table of equal forms in the Rust engine (engine/src/equal_forms/typescript.json): both forms of each pair run on generated inputs; no TypeScript production module takes part."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["languages/typescript/preset/eslint-plugin/test-support/equal-forms/values.mts"],
+      "reason": "The generated lists must hold null, because the forms under test have to give the same answer for every value a list can hold."
+    },
+    {
       "rule": "@typescript-eslint/no-unsafe-assignment",
       "paths": ["languages/typescript/typescript-api/typescript-api.mts"],
       "reason": "The lazy TypeScript API is a proxy whose target is an empty object that is never read: every access goes through the handler to the loaded module, so the target has no members to type."

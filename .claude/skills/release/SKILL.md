@@ -15,7 +15,7 @@ A release follows these steps in order. Don't skip ahead: each one needs the one
    Never turn on auto-merge for that pull request, and merge it with a merge commit, never squash or
    rebase, so the merged pull requests stay ancestors of `main`.
    After the merge, check that the `fixed-on-integration` workflow run on `main` closed the issues
-   labelled `status: fixed-on-integration`, or run
+   labelled `status: fixed-on-integration`, or run `git fetch origin` in a full clone and then
    `node scripts/release/fixed-on-integration/cli.mts close --apply` yourself.
 3. **Cut the release from `main`**, following [docs/releasing.md](../../../docs/releasing.md):
    bump the version, write the changelog entry, test, tag, and create the GitHub release. Publishing

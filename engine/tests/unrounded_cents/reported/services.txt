@@ -1,0 +1,68 @@
+=== a client of Square
+--- src/square.ts
+import { SquareClient } from 'square';
+const square = new SquareClient({ token: process.env.SQUARE_TOKEN });
+export const refund = (paymentId: string, sum: string) =>
+  square.refunds.refundPayment({ paymentId, amountMoney: { amount: «BigInt(Number(sum) * 100)», currency: 'USD' } });
+=== a client of Adyen
+--- src/adyen.ts
+import { CheckoutAPI, Client } from '@adyen/api-library';
+const checkout = new CheckoutAPI(new Client({ apiKey: process.env.ADYEN_KEY!, environment: 'TEST' }));
+export const start = (price: number) =>
+  checkout.PaymentsApi.sessions({
+    amount: { value: «price * 100», currency: 'EUR' },
+    merchantAccount: 'shop',
+    reference: 'order',
+    returnUrl: 'https://shop.example',
+  });
+=== an order for Klarna
+--- src/klarna.ts
+type Item = { name: string; price: number };
+export const order = (items: Item[]) =>
+  fetch('https://api.klarna.com/payments/v1/sessions', {
+    method: 'POST',
+    body: JSON.stringify({ order_lines: items.map((item) => ({ name: item.name, unit_price: «item.price * 100» })) }),
+  });
+=== the other amounts of Stripe
+--- src/stripe.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const coupon = (off: number) => stripe.coupons.create({ amount_off: «off * 100», currency: 'usd' });
+export const split = (amount: number, fee: number, seller: string) =>
+  stripe.paymentIntents.create({
+    amount,
+    currency: 'usd',
+    application_fee_amount: «fee * 100»,
+    transfer_data: { destination: seller },
+  });
+export const hour = (hourlyRate: number) =>
+  stripe.paymentIntents.create({ amount: «hourlyRate * 100», currency: 'usd' });
+=== a form body and a text
+--- src/request.ts
+const headers = { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` };
+export const pay = (total: number) =>
+  fetch('https://api.stripe.com/v1/payment_intents', {
+    method: 'POST',
+    headers,
+    body: new URLSearchParams({ amount: («total * 100»).toString(), currency: 'usd' }),
+  });
+=== a variable that is multiplied in place
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function pay(amount: number) {
+  «amount *= 100»;
+  return stripe.paymentIntents.create({ amount, currency: 'usd' });
+}
+=== one finding for a helper and the payment that uses it
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const toCents = (price: number) => «price * 100»;
+export const pay = (total: number) => stripe.paymentIntents.create({ amount: toCents(total), currency: 'usd' });
+=== a price that a function gives
+--- src/pay.ts
+import Stripe from 'stripe';
+import { getPrice } from '@shop/catalog';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const pay = (id: string) => stripe.paymentIntents.create({ amount: «getPrice(id) * 100», currency: 'usd' });

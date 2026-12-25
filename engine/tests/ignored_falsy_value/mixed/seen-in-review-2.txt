@@ -1,0 +1,297 @@
+=== partial type gives the type
+--- src/create.dto.ts
+export class CreateDto {
+  position: string;
+}
+--- src/update.dto.ts
+import { PartialType } from '@nestjs/mapped-types';
+import { CreateDto } from './create.dto';
+export class UpdateDto extends PartialType(CreateDto) {}
+--- src/s.ts
+import { UpdateDto } from './update.dto';
+export class S {
+  repository: any;
+  async update(id: string, dto: UpdateDto) {
+    const item = await this.repository.findOneBy({ id });
+    item.position = dto.position || item.position;
+    return this.repository.save(item);
+  }
+}
+=== Partial of a class
+--- src/s.ts
+import { IsInt, Min } from 'class-validator';
+class Item {
+  @IsInt() @Min(1) quantity: number;
+}
+export class S {
+  repository: any;
+  async update(id: string, dto: Partial<Item>) {
+    const item = await this.repository.findOneBy({ id });
+    if (dto.quantity) item.quantity = dto.quantity;
+    return this.repository.save(item);
+  }
+}
+=== zod partial
+--- src/s.ts
+import { z } from 'zod';
+import { db } from './db';
+const create = z.object({ quantity: z.number().min(1) });
+const change = create.partial();
+export async function PATCH(req: Request) {
+  const body = change.parse(await req.json());
+  await db.item.update({ where: { id: 1 }, data: { quantity: body.quantity || undefined } });
+}
+=== zod cent
+--- src/s.ts
+import { z } from 'zod';
+import { db } from './db';
+const change = z.object({ price: z.number().min(0.01).optional() });
+export async function PATCH(req: Request) {
+  const body = change.parse(await req.json());
+  await db.item.update({ where: { id: 1 }, data: { price: body.price || undefined } });
+}
+=== zod gt
+--- src/s.ts
+import { z } from 'zod';
+import { db } from './db';
+const change = z.object({ price: z.number().gt(0).optional() });
+export async function PATCH(req: Request) {
+  const body = change.parse(await req.json());
+  await db.item.update({ where: { id: 1 }, data: { price: body.price || undefined } });
+}
+=== interface extends
+--- src/s.ts
+import { db } from './db';
+interface Base { position?: string }
+interface Change extends Base { name?: string }
+export const update = (id: number, body: Change) =>
+  db.item.update({ where: { id }, data: { position: body.position || undefined } });
+=== a new record through save
+--- src/s.ts
+export class S {
+  itemRepository: any;
+  create(dto: { isActive?: boolean; description?: string }) {
+    return this.itemRepository.save({ isActive: dto.isActive || undefined, description: dto.description || undefined });
+  }
+}
+=== a new record in an upsert
+--- src/s.ts
+import { db } from './db';
+export const put = (id: number, body: { stock?: number }) =>
+  db.item.upsert({ where: { id }, create: { id, stock: body.stock || undefined }, update: { stock: body.stock } });
+=== nullable number
+--- src/s.ts
+import { db } from './db';
+export const put = (id: number, body: { stock?: number | null }) =>
+  db.item.update({ where: { id }, data: { stock: «body.stock || undefined» } });
+=== nullable flag
+--- src/s.ts
+import { db } from './db';
+export const put = (id: number, body: { isActive: boolean | undefined }) =>
+  db.item.update({ where: { id }, data: { isActive: «body.isActive || undefined» } });
+=== drizzle
+--- src/s.ts
+import { db, items } from './db';
+import { eq } from 'drizzle-orm';
+export async function PATCH(req: Request) {
+  const body = await req.json();
+  await db.update(items).set({ price: «body.price || undefined» }).where(eq(items.id, body.id));
+}
+=== express find by id and update
+--- src/s.js
+const Item = require('./item');
+exports.update = async (req, res) => {
+  const { title, price, isFeatured } = req.body;
+  const update = {};
+  if (title) update.title = title;
+  if («price») update.price = price;
+  if («isFeatured») update.isFeatured = isFeatured;
+  res.json(await Item.findByIdAndUpdate(req.params.id, update, { new: true }));
+};
+=== class controller of express
+--- src/s.ts
+import { Request, Response } from 'express';
+import { Item } from './item';
+export class C {
+  async update(req: Request, res: Response) {
+    const { stock } = req.body;
+    const item = await Item.findByPk(req.params.id);
+    if («stock») item.stock = stock;
+    await item.save();
+  }
+}
+=== nullish chain request
+--- src/s.js
+const Item = require('./item');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (item) {
+    item.price = «req.body.price || item.price»;
+    item.description = «req.body.description || item.description»;
+    item.name = req.body.name || item.name;
+    res.json(await item.save());
+  }
+};
+=== a multipart product form in the same router
+--- src/s.js
+const multer = require('multer');
+const upload = multer({ dest: 'x' });
+const router = require('express').Router();
+const Item = require('./item');
+const update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = req.body.price || item.price;
+  res.json(await item.save());
+};
+router.put('/:id', upload.single('image'), update);
+=== a multipart form routed from another file
+--- src/c.js
+const Item = require('./item');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = req.body.price || item.price;
+  res.json(await item.save());
+};
+--- src/r.js
+const multer = require('multer');
+const upload = multer({ dest: 'x' });
+const router = require('express').Router();
+const items = require('./c');
+router.put('/:id', upload.single('image'), items.update);
+module.exports = router;
+=== the file of the request shows a form
+--- src/c.js
+const Item = require('./item');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.file) item.image = req.file.path;
+  item.price = req.body.price || item.price;
+  if (req.body.isActive) item.isActive = req.body.isActive;
+  res.json(await item.save());
+};
+=== on is what a checkbox sends
+--- src/c.js
+const Item = require('./item');
+exports.update = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.isActive = req.body.isActive === 'on';
+  await item.save();
+  res.render('item');
+};
+=== an old value that is not stored
+--- src/c.ts
+export const merge = (a: { price?: number }, b: { price: number }) => {
+  const at = Date.now();
+  return { at, price: a.price || b.price };
+};
+=== axios patch in a page
+--- src/p.ts
+export const save = (id: string, form: { stock?: number }) => {
+  const token = Date.now();
+  return Axios.patch('/api/items/' + id, { stock: form.stock || 1, token });
+};
+=== component always true prop
+--- src/p.tsx
+export const A = ({ children }: any) => <Modal isOpen={children.length > 0}>{children}</Modal>;
+=== query object from an address
+--- src/q.js
+const Item = require('./item');
+exports.list = async (req, res) => {
+  const filter = {};
+  if (req.query.isActive) filter.isActive = req.query.isActive;
+  res.json(await Item.find(filter));
+};
+=== a jest mock
+--- src/q.test.ts
+const make = (overrides: { isActive?: boolean; price?: number }) => {
+  const user = new User({ price: overrides.price || 10 });
+  return Promise.resolve(user);
+};
+=== several short spreads assigned to a record that was read
+--- src/a.js
+const Room = require('./room');
+exports.change = async (req, res) => {
+  const room = await Room.findById(req.params.id);
+  const { discount, isPublic } = req.body;
+  Object.assign(room, { ...(«discount» && { discount }), ...(«isPublic» && { isPublic }) });
+  await room.save();
+  res.end();
+};
+=== a new record whose flag starts as true
+--- src/channel.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Channel', new Schema({ topic: String, isPublic: { type: Boolean, default: true } }));
+--- src/a.js
+const Channel = require('./channel');
+exports.add = async (req, res) => {
+  const channel = await Channel.create({ topic: req.body.topic, ...(«req.body.isPublic» && { isPublic: req.body.isPublic }) });
+  res.json(channel);
+};
+=== a refusal that sets the status on its own line
+--- src/a.js
+const Vote = require('./vote');
+exports.add = async (req, res) => {
+  const { isPublic } = req.body;
+  if («!isPublic») {
+    res.status(400);
+    res.json({ message: 'isPublic is missing' });
+    return;
+  }
+  res.json(await Vote.create({ isPublic }));
+};
+=== lower limits written in other ways
+--- src/a.ts
+import { z } from 'zod';
+import { db } from './db';
+const change = z.object({ quantity: z.number().gte(2).optional() });
+export async function PATCH(req: Request) {
+  const body = change.parse(await req.json());
+  await db.item.update({ where: { id: 1 }, data: { quantity: body.quantity || undefined } });
+}
+=== the upload stands in a variable and a list
+--- src/a.js
+const multer = require('multer');
+const router = require('express').Router();
+const Item = require('./item');
+const pictures = multer({ dest: 'x' }).fields([{ name: 'front' }]);
+router.put('/:id', [pictures], async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = req.body.price || item.price;
+  await item.save();
+  res.end();
+});
+=== a phone number is no amount
+--- src/person.js
+const { Schema, model } = require('mongoose');
+module.exports = model('Person', new Schema({ phone: Number, zipCode: Number }));
+--- src/a.js
+const Person = require('./person');
+exports.change = async (req, res) => {
+  const person = await Person.findById(req.params.id);
+  if (req.body.phone) person.phone = req.body.phone;
+  if (req.body.zipCode) person.zipCode = req.body.zipCode;
+  await person.save();
+  res.end();
+};
+=== a job that is asked for
+--- src/a.js
+const Job = require('./job');
+exports.add = async (req, res) => {
+  const { company, position } = req.body;
+  if (!company || !position) return res.status(400).json({ message: 'Company and position are required' });
+  res.json(await Job.create({ company, position }));
+};
+=== switched off is refused on purpose
+--- src/a.js
+exports.test = async (req, res) => {
+  const mail = req.body.mail;
+  if (!mail.enabled) return res.status(400).json({ message: 'Mail is missing or switched off' });
+  res.end();
+};
+=== a default of text
+--- src/a.ts
+import { db } from './db';
+export async function POST(req: Request) {
+  const { price } = await req.json();
+  await db.offer.create({ data: { price: price || '' } });
+}
