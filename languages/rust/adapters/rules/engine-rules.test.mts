@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
@@ -47,6 +47,10 @@ function reporting(
 }
 
 describe('a file the engine crashed on and handed back', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('does not fail the pass, since the crash is already reported', () => {
     const log = openCrashLog();
     const file = String(log.environment['NITPICKER_ENGINE_CRASHES']);
@@ -55,7 +59,6 @@ describe('a file the engine crashed on and handed back', () => {
     const run = reporting([], [], [{ file: LIB.path, reason: 'unparsed' }]);
 
     const findings = rustRuleFindings(context(process.execPath), [LIB], { run });
-    vi.unstubAllEnvs();
     log.remove();
 
     expect(findings).toEqual([]);

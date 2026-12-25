@@ -75,7 +75,10 @@ function crashedFileFindings(text: string, tool: string, root: string): Finding[
   const byFile = new Map<string, [Crash, ...Crash[]]>();
   for (const crash of loggedLines(text).map(crashOf)) {
     const shown = shownFile(crash.file, root);
-    addToGroup(byFile, shown, { ...crash, reason: crash.reason.replaceAll(crash.file, shown) });
+    addToGroup(byFile, shown, {
+      ...crash,
+      reason: crash.reason.replaceAll(crash.file, () => shown),
+    });
   }
   return [...byFile].map(([file, crashes]) => ({
     tool,

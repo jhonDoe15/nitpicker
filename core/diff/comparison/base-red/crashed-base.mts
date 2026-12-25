@@ -35,16 +35,26 @@ function coversTool(crash: Finding, where: string, finding: Finding): boolean {
   return inPlace && finding.tool === crash.tool;
 }
 
+function namesNoRule(rule: string): boolean {
+  return rule === PROJECT || rule.startsWith(MODULE);
+}
+
+function coversPair(rule: string, finding: Finding): boolean {
+  return finding.rule === RULE_IDS.nearDuplicate && (rule === finding.rule || rule === ANY_RULE);
+}
+
+function coversPlace(path: string, rule: string, finding: Finding): boolean {
+  const samePlace = WHOLE_PROJECT.includes(path) || path === finding.path;
+  return samePlace && (rule === ANY_RULE || rule === finding.rule);
+}
+
 function covers(crash: Finding, finding: Finding, renames: Moves | undefined): boolean {
   const rule = crash.identity.slice(crash.identity.indexOf(':') + 1);
-  if (rule === PROJECT || rule.startsWith(MODULE)) {
+  if (namesNoRule(rule)) {
     return coversTool(crash, rule, finding);
   }
-  const isPair =
-    finding.rule === RULE_IDS.nearDuplicate && (rule === finding.rule || rule === ANY_RULE);
   const path = renames?.get(crash.path) ?? crash.path;
-  const samePlace = WHOLE_PROJECT.includes(path) || path === finding.path;
-  return isPair || (samePlace && (rule === ANY_RULE || rule === finding.rule));
+  return coversPair(rule, finding) || coversPlace(path, rule, finding);
 }
 
 export function uncheckedOnBase(
