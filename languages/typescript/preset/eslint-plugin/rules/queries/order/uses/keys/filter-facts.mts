@@ -5,8 +5,10 @@ import { matches } from '../../../../lifecycles/shared/scopes.mts';
 import { callName, staticKey, unwrapped } from '../../../../security/security-values.mts';
 import { nameOf } from '../../../../typed/node-views.mts';
 import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
+import { chosen } from './branches.mts';
 import {
   columnKey,
+  columnOf,
   isValue,
   ONE_OF,
   NULL,
@@ -183,6 +185,13 @@ function callReading(tables: Tables, call: TSESTree.CallExpression): Reading {
     : { ...ofParts([helper.node]), tables: helper.tables };
 }
 
+function flagFacts(tables: Tables, target: TSESTree.Node): Fact[] {
+  const { owner, name } = columnOf(tables, target) ?? {};
+  return owner === undefined || owner !== tables.wanted || name === undefined
+    ? []
+    : [{ column: columnKey(name), kind: VALUE, texts: ['true'] }];
+}
+
 function targetReading(tables: Tables, target: TSESTree.Node): Reading {
   const text = stringValue(target);
   if (text !== undefined) {
@@ -198,13 +207,18 @@ function targetReading(tables: Tables, target: TSESTree.Node): Reading {
   if (target.type === AST_NODE_TYPES.ObjectExpression) {
     return objectReading(tables, target);
   }
-  return target.type === AST_NODE_TYPES.CallExpression ? callReading(tables, target) : ofParts([]);
+  return target.type === AST_NODE_TYPES.CallExpression
+    ? callReading(tables, target)
+    : ofFacts(flagFacts(tables, target));
 }
 
 function reading(tables: Tables, node: TSESTree.Node): Reading {
-  return node.type === AST_NODE_TYPES.SpreadElement
-    ? ofParts(listed(tables.resolve(node.argument)))
-    : targetReading(tables, unwrapped(tables.resolve(node)));
+  if (node.type === AST_NODE_TYPES.SpreadElement) {
+    const list = chosen(tables, node.argument);
+    return ofParts(list === undefined ? [] : listed(list));
+  }
+  const target = chosen(tables, node);
+  return target === undefined ? ofParts([]) : targetReading(tables, target);
 }
 
 export function conditionFacts(tables: Tables, condition: MaybeNode): Conditions {

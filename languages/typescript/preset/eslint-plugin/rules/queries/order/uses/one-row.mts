@@ -2,7 +2,9 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import { matches } from '../../../lifecycles/shared/scopes.mts';
 import type { Context } from '../../../security/security-values.mts';
 import type { Step } from '../../query-chains.mts';
+import { holdsInEachBranch, type PickBranch } from './keys/branches.mts';
 import {
+  columnKey,
   columnOf,
   NULL,
   ownColumn,
@@ -16,6 +18,7 @@ import {
 import { ID_KEY, uniqueKeys, type UniqueKey } from './keys/drizzle-keys.mts';
 import { comparisonFacts, conditionFacts } from './keys/filter-facts.mts';
 import { tablesIn } from './keys/helper-filters.mts';
+import type { RelationKeys } from '../relations/prisma-relations.mts';
 import { queriedNode, tableLabel } from './table-names.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -32,12 +35,19 @@ const JOIN_STEP = /join/iu;
 const OUTER_JOIN = /^(?:right|full)/iu;
 const ALTERNATIVE_STEP = /^(?:or(?!der)|union|intersect|except)/u;
 
+type Query = {
+  readonly context: Context;
+  readonly steps: readonly Step[];
+  readonly grouped: readonly Step[];
+  readonly pick: PickBranch;
+};
+
 function tablesOf(
-  context: Context,
+  { context, pick }: Pick<Query, 'context' | 'pick'>,
   wanted: string | undefined,
   known: readonly (string | undefined)[],
 ): Tables {
-  return { ...tablesIn(context, new Map()), depth: 0, wanted, known };
+  return { ...tablesIn(context, new Map()), depth: 0, pick, wanted, known };
 }
 
 function isCertainText(condition: Fact, { kind, texts }: Fact): boolean {
@@ -104,31 +114,54 @@ function certainSteps(steps: readonly Step[]): readonly Step[] {
   return isOuter ? steps.filter(({ name }) => WHERE_STEPS.has(name)) : steps;
 }
 
-type Query = { readonly context: Context; readonly steps: readonly Step[] };
-
-function fixedSource({ context, steps }: Query, open: readonly Source[]): Source | undefined {
-  const known = open.map(({ label }) => label);
-  return open.find((source) => {
-    const tables = tablesOf(context, source.label, known);
-    const facts = steps.flatMap((step) => stepFacts(tables, step, source));
-    return fixesRow(context, source.node, facts);
-  });
+function sourceFacts(query: Query, source: Source, open: readonly Source[]): readonly Fact[] {
+  const tables = tablesOf(
+    query,
+    source.label,
+    open.map(({ label }) => label),
+  );
+  return query.steps.flatMap((step) => stepFacts(tables, step, source));
 }
 
-function isOneRow(query: Query, sources: readonly Source[]): boolean {
+function openSources(query: Query, sources: readonly Source[]): readonly Source[] {
   const rounds = [sources];
   for (const open of rounds) {
-    const fixed = fixedSource(query, open);
-    if (fixed !== undefined) {
-      rounds.push(open.filter((source) => source !== fixed));
+    const fixed = open.find((source) =>
+      fixesRow(query.context, source.node, sourceFacts(query, source, open)),
+    );
+    if (fixed === undefined) {
+      return open;
     }
+    rounds.push(open.filter((source) => source !== fixed));
   }
-  return rounds.at(-1)?.length === 0;
+  return [];
 }
 
 function joinSource(context: Context, join: Step): Source {
   const [node] = join.call.arguments;
   return { label: tableLabel(context, node), node, join };
+}
+
+function isSettled(query: Query, sources: readonly Source[], open: readonly Source[]) {
+  return (node: TSESTree.Node): boolean => {
+    const { owner, name } = columnOf(tablesOf(query, undefined, []), node) ?? {};
+    const source = sources.find(({ label }) => label !== undefined && label === owner);
+    if (source === undefined || name === undefined) {
+      return false;
+    }
+    return (
+      !open.includes(source) ||
+      sourceFacts(query, source, open).some(
+        ({ kind, column }) => kind === VALUE && column === columnKey(name),
+      )
+    );
+  };
+}
+
+function givesOneRow(query: Query, sources: readonly Source[]): boolean {
+  const open = openSources(query, sources);
+  const groups = query.grouped.flatMap(({ call }) => call.arguments);
+  return open.length === 0 || (groups.length > 0 && groups.every(isSettled(query, sources, open)));
 }
 
 export function chainFixesRow(context: Context, { steps, root }: Chain): boolean {
@@ -138,13 +171,26 @@ export function chainFixesRow(context: Context, { steps, root }: Chain): boolean
   const joins = steps
     .filter(({ name }) => !takesEntities && matches(JOIN_STEP, name))
     .map((join) => joinSource(context, join));
+  const grouped = steps.filter(({ name }) => name === 'groupBy');
+  const certain = certainSteps(steps);
   return (
     !steps.some(({ name }) => matches(ALTERNATIVE_STEP, name)) &&
     joins.every(({ label }) => label !== undefined) &&
-    isOneRow({ context, steps: certainSteps(steps) }, [queried, ...joins])
+    holdsInEachBranch((pick) =>
+      givesOneRow({ context, steps: certain, grouped, pick }, [queried, ...joins]),
+    )
   );
 }
 
-export function optionsFixId(context: Context, where: MaybeNode): boolean {
-  return isFixedBy(conditionFacts(tablesOf(context, undefined, []), where).facts)(ID_KEY);
+export function optionsFixRow(
+  context: Context,
+  where: MaybeNode,
+  { fixed, keys }: RelationKeys = { fixed: [], keys: [] },
+): boolean {
+  const given = fixed.map((name): Fact => ({ column: columnKey(name), kind: VALUE, texts: [] }));
+  const named = keys.map((key) => ({ ...ID_KEY, columns: key.map(columnKey) }));
+  return holdsInEachBranch((pick) => {
+    const { facts } = conditionFacts(tablesOf({ context, pick }, undefined, []), where);
+    return [ID_KEY, ...named].some(isFixedBy([...given, ...facts]));
+  });
 }

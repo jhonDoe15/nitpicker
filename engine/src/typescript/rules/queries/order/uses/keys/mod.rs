@@ -1,17 +1,20 @@
 //! `keys/column-facts.mts`: what the conditions of a query, or of a partial index, say about single columns.
+mod branches;
 mod drizzle;
 mod filter;
 mod helper;
 mod sql;
 
+pub use branches::{Branches, holds_in_each_branch};
 pub use drizzle::{UniqueKey, id_key, unique_keys};
 use helper::read_helper;
 pub use filter::{comparison_facts, condition_facts};
 
 use super::tables::declared_label;
 use crate::typescript::rules::queries::order::texts::cooked;
-use crate::typescript::rules::security_values::{call_name, member_name, resolve_constant, string_value, unwrapped};
+use crate::typescript::rules::security_values::{call_name, defs, member_name, resolve_constant, static_key, string_value, unwrapped};
 use crate::typescript::rules::support::declared::Module;
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
@@ -63,6 +66,9 @@ pub struct Tables<'c, 'a, 's> {
     pub module: Option<Module<'c, 'a, 's>>,
     pub passed: Vec<(String, Passed)>,
     pub depth: usize,
+    pub branches: Option<&'c Branches>,
+    /// The calls of the helper functions that are read, which tell their conditions apart.
+    pub within: String,
     pub wanted: Option<String>,
     pub known: Vec<Option<String>>,
 }
@@ -86,6 +92,7 @@ fn inner_nodes(node: Node) -> Option<Vec<Node>> {
             Some(properties.filter_map(|property| property.node(if property.is("Property") { "value" } else { "argument" })).collect())
         }
         "ArrayExpression" => Some(node.nodes("elements")),
+        "ConditionalExpression" => Some(["consequent", "alternate"].into_iter().filter_map(|branch| node.node(branch)).collect()),
         "SpreadElement" => Some(node.node("argument").into_iter().collect()),
         "MemberExpression" => Some(node.node("object").filter(|object| object.is("MemberExpression")).into_iter().collect()),
         "TaggedTemplateExpression" => {
@@ -128,8 +135,21 @@ impl<'s> Tables<'_, '_, 's> {
         if let Some(passed) = self.passed_as(target) {
             return passed.column.clone();
         }
+        if target.is("Identifier") {
+            return self.wanted.as_ref().and_then(|_| self.taken_column(target));
+        }
         let object = target.node("object").filter(|_| target.is("MemberExpression"))?;
         Some(Column { owner: self.label_of(object), name: member_name(target) })
+    }
+
+    /// `takenColumn`: the column that `const { code } = invites` names.
+    fn taken_column(&self, node: Node) -> Option<Column> {
+        let found = defs(self.module?.scopes, Some(node).filter(|node| node.is("Identifier"))?);
+        let [definition] = found.as_slice() else { return None };
+        let init = definition.node.node("init").filter(|_| definition.kind == DefKind::Variable)?;
+        let pattern = definition.node.node("id").filter(|id| id.is("ObjectPattern"))?;
+        let property = pattern.nodes("properties").into_iter().find(|property| property.is("Property") && property.node("value") == Some(definition.name))?;
+        Some(Column { owner: self.module.map(|module| declared_label(module, unwrapped(init))), name: static_key(property) })
     }
 
     pub fn own_column(&self, node: Option<Node>) -> Option<String> {
@@ -140,10 +160,12 @@ impl<'s> Tables<'_, '_, 's> {
     fn is_open(&self, node: Node) -> bool {
         let owner = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped);
         let named = Some(node).filter(|_| owner.is_some() || node.is("Identifier"));
-        named.into_iter().chain(owner).any(|name| {
-            let label = self.label_of(name);
-            self.passed_as(name).is_some_and(|passed| !passed.value) || (label.is_some() && self.known.contains(&label))
-        })
+        let taken = self.taken_column(node).and_then(|column| column.owner);
+        (taken.is_some() && self.known.contains(&taken))
+            || named.into_iter().chain(owner).any(|name| {
+                let label = self.label_of(name);
+                self.passed_as(name).is_some_and(|passed| !passed.value) || (label.is_some() && self.known.contains(&label))
+            })
     }
 
     /// `calledPart`.

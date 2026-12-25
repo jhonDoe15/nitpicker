@@ -1,9 +1,10 @@
 //! `one-row.mts`: the filter of a query compares every column of one unique key of its table with a value, and each
 //! joined table gives one row for it.
-use super::keys::{Fact, Kind, Tables, UniqueKey, comparison_facts, condition_facts, id_key, unique_keys};
+use super::keys::{Branches, Column, Fact, Kind, Tables, UniqueKey, column_key, comparison_facts, condition_facts, holds_in_each_branch, id_key, unique_keys};
 use super::{first_argument, named, tables};
 use crate::typescript::rules::queries::chains::{QueryChain, Step};
 use crate::typescript::rules::queries::libraries::QueryScope;
+use crate::typescript::rules::queries::order::relations::RelationKeys;
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 use std::path::Path;
@@ -88,21 +89,50 @@ fn step_facts<'s>(tables: &Tables<'_, '_, 's>, step: &Step<'s>, source: &Source<
     facts.collect()
 }
 
-/// `isOneRow`: takes away each table that has one row for the values and for the rows of the tables taken before it.
-fn is_one_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, steps: &[Step<'s>], mut open: Vec<Source<'_, 's>>) -> bool {
-    let module = Module { scopes: scope.module.scopes, path, imported: false };
-    let outer = steps.iter().any(is_outer_join);
-    while !open.is_empty() {
-        let known: Vec<Option<String>> = open.iter().map(|source| source.label.clone()).collect();
-        let fixed = open.iter().position(|source| {
-            let tables = Tables { module: Some(module), passed: Vec::new(), depth: 0, wanted: source.label.clone(), known: known.clone() };
-            let facts: Vec<Fact> = steps.iter().filter(|step| !outer || is_filter(step)).flat_map(|step| step_facts(&tables, step, source)).collect();
-            !facts.is_empty() && unique_keys(module, source.node).iter().any(|key| is_fixed(&facts, key))
-        });
-        let Some(fixed) = fixed else { return false };
-        open.remove(fixed);
+/// One reading of a query, for one way that each condition in its filter can go.
+struct Query<'q, 'c, 'a, 's> {
+    module: Module<'c, 'a, 's>,
+    steps: &'q [Step<'s>],
+    outer: bool,
+    branches: &'q Branches,
+}
+
+impl<'s> Query<'_, '_, '_, 's> {
+    fn tables(&self, wanted: Option<String>, known: Vec<Option<String>>) -> Tables<'_, '_, 's> {
+        Tables { module: Some(self.module), passed: Vec::new(), depth: 0, branches: Some(self.branches), within: String::new(), wanted, known }
     }
-    true
+
+    fn source_facts(&self, source: &Source<'_, 's>, open: &[&Source<'_, 's>]) -> Vec<Fact> {
+        let tables = self.tables(source.label.clone(), open.iter().map(|source| source.label.clone()).collect());
+        self.steps.iter().filter(|step| !self.outer || is_filter(step)).flat_map(|step| step_facts(&tables, step, source)).collect()
+    }
+
+    /// `openSources`: takes away each table that has one row for the values and for the rows of the tables taken
+    /// before it.
+    fn open_sources<'o, 'v>(&self, sources: &'o [Source<'v, 's>]) -> Vec<&'o Source<'v, 's>> {
+        let mut open: Vec<&Source> = sources.iter().collect();
+        while let Some(fixed) = open.iter().position(|source| {
+            let facts = self.source_facts(source, &open);
+            !facts.is_empty() && unique_keys(self.module, source.node).iter().any(|key| is_fixed(&facts, key))
+        }) {
+            open.remove(fixed);
+        }
+        open
+    }
+
+    /// `isSettled`: a column that has one value in all rows.
+    fn is_settled(&self, sources: &[Source<'_, 's>], open: &[&Source<'_, 's>], node: Node<'s>) -> bool {
+        let Some(Column { owner: Some(owner), name: Some(name) }) = self.tables(None, Vec::new()).column_of(Some(node)) else { return false };
+        let Some(source) = sources.iter().find(|source| source.label.as_deref() == Some(owner.as_str())) else { return false };
+        let fixed = !open.iter().any(|other| std::ptr::eq(*other, source));
+        fixed || self.source_facts(source, open).iter().any(|fact| fact.kind == Kind::Value && fact.column == column_key(&name))
+    }
+
+    fn gives_one_row(&self, sources: &[Source<'_, 's>]) -> bool {
+        let open = self.open_sources(sources);
+        let groups: Vec<Node> = self.steps.iter().filter(|step| named(step, &["groupBy"])).flat_map(|step| step.call.nodes("arguments")).collect();
+        open.is_empty() || (!groups.is_empty() && groups.iter().all(|group| self.is_settled(sources, &open, *group)))
+    }
 }
 
 fn is_join(step: &Step) -> bool {
@@ -115,18 +145,28 @@ fn is_alternative(step: &Step) -> bool {
 
 /// `chainFixesRow`.
 pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &QueryChain<'s>) -> bool {
+    let module = Module { scopes: scope.module.scopes, path, imported: false };
     let steps = &chain.steps;
+    let outer = steps.iter().any(is_outer_join);
     let takes_entities = steps.iter().any(|step| named(step, &["take"]));
     let module = Module { scopes: scope.module.scopes, path, imported: false };
     let source = |node: Option<Node<'s>>, join| Source { label: tables::table_label(module, node), node, join };
     let joins = steps.iter().filter(|step| !takes_entities && is_join(step)).map(|join| source(first_argument(join.call), Some(join)));
     let sources: Vec<Source> = std::iter::once(source(tables::queried_node(steps, chain.root), None)).chain(joins).collect();
-    !steps.iter().any(is_alternative) && sources.iter().skip(1).all(|joined| joined.label.is_some()) && is_one_row(scope, path, steps, sources)
+    !steps.iter().any(is_alternative) && sources.iter().skip(1).all(|joined| joined.label.is_some()) && holds_in_each_branch(|branches| Query { module, steps, outer, branches }.gives_one_row(&sources))
 }
 
-/// `optionsFixId`.
-pub fn options_fix_id<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, filter: Option<Node<'s>>) -> bool {
+/// `optionsFixRow`: the `where` option fixes the `id`, or a unique key together with the parent of the list.
+pub fn options_fix_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, filter: Option<Node<'s>>, relation: &RelationKeys) -> bool {
     let module = Module { scopes: scope.module.scopes, path, imported: false };
-    let tables = Tables { module: Some(module), passed: Vec::new(), depth: 0, wanted: None, known: Vec::new() };
-    is_fixed(&condition_facts(&tables, filter).facts, &id_key())
+    let given = relation.fixed.iter().map(|name| Fact { column: column_key(name), kind: Kind::Value, texts: Vec::new() });
+    let given: Vec<Fact> = given.collect();
+    let named = relation.keys.iter().map(|key| UniqueKey { columns: key.iter().map(|name| column_key(name)).collect(), ..id_key() });
+    let keys: Vec<UniqueKey> = std::iter::once(id_key()).chain(named).collect();
+    holds_in_each_branch(|branches| {
+        let query = Query { module, steps: &[], outer: false, branches };
+        let mut facts = condition_facts(&query.tables(None, Vec::new()), filter).facts;
+        facts.extend(given.iter().cloned());
+        keys.iter().any(|key| is_fixed(&facts, key))
+    })
 }

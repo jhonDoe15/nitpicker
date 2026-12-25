@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { stringValue } from '../../../../analysis/constant-resolution.mts';
 import { callName, memberName, unwrapped } from '../../../../security/security-values.mts';
+import type { PickBranch } from './branches.mts';
 import type { FileContext } from '../../../../typed/node-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -27,6 +28,8 @@ export type Tables = {
   readonly module: FileContext | undefined;
   readonly passed: ReadonlyMap<string, Passed>;
   readonly depth: number;
+  readonly pick: PickBranch;
+  readonly taken: (node: TSESTree.Node) => Column | undefined;
   readonly labelOf: (node: TSESTree.Node) => string;
   readonly called: (tables: Tables, call: TSESTree.CallExpression) => Part | undefined;
   readonly resolve: (node: TSESTree.Node) => TSESTree.Node;
@@ -67,6 +70,10 @@ function passedAs({ passed }: Tables, node: MaybeNode): Passed | undefined {
   return node?.type === AST_NODE_TYPES.Identifier ? passed.get(node.name) : undefined;
 }
 
+function takenColumn({ wanted, taken }: Tables, node: MaybeNode): Column | undefined {
+  return wanted === undefined || node === undefined ? undefined : taken(node);
+}
+
 export function columnOf(tables: Tables, node: MaybeNode): Column | undefined {
   const target = unwrapped(node);
   const text = stringValue(target);
@@ -76,7 +83,7 @@ export function columnOf(tables: Tables, node: MaybeNode): Column | undefined {
   }
   return target?.type === AST_NODE_TYPES.MemberExpression
     ? { owner: tables.labelOf(unwrapped(target.object)), name: memberName(target) }
-    : passedAs(tables, target)?.column;
+    : (passedAs(tables, target)?.column ?? takenColumn(tables, target));
 }
 
 export function isOwnedBy(owner: string | undefined, wanted: string | undefined): boolean {
@@ -90,15 +97,23 @@ export function ownColumn(tables: Tables, node: MaybeNode): string | undefined {
     : undefined;
 }
 
+function isOpenTaken({ taken, known }: Tables, node: TSESTree.Node): boolean {
+  const column = taken(node);
+  return column !== undefined && known.includes(column.owner);
+}
+
 function isOpen(tables: Tables, node: TSESTree.Node): boolean {
   const isMember = node.type === AST_NODE_TYPES.MemberExpression;
   const names = isMember ? [node, unwrapped(node.object)] : [node];
-  return names
-    .filter((name) => isMember || name.type === AST_NODE_TYPES.Identifier)
-    .some(
-      (name) =>
-        passedAs(tables, name)?.isValue === false || tables.known.includes(tables.labelOf(name)),
-    );
+  return (
+    isOpenTaken(tables, node) ||
+    names
+      .filter((name) => isMember || name.type === AST_NODE_TYPES.Identifier)
+      .some(
+        (name) =>
+          passedAs(tables, name)?.isValue === false || tables.known.includes(tables.labelOf(name)),
+      )
+  );
 }
 
 function calledPart(tables: Tables, node: TSESTree.Node): Part | undefined {
@@ -116,6 +131,9 @@ function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
   }
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
     return node.elements.filter((element) => element !== null);
+  }
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [node.consequent, node.alternate];
   }
   if (node.type === AST_NODE_TYPES.SpreadElement) {
     return [node.argument];
