@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type MemoryBroker,
   MEMORY_BROKER_VARIABLE,
@@ -11,6 +11,7 @@ import {
   brokerSemaphore,
 } from '../../../../shared/processes/memory/memory-lease.mts';
 import { createWeightedSemaphore } from '../capacity.mts';
+import { earlierRequestsHandled } from './test-support/handled.mts';
 
 const opened: MemoryBroker[] = [];
 
@@ -21,10 +22,6 @@ function keep(): void {
 function addressOf(started: MemoryBroker): string {
   opened.push(started);
   return started.environment[MEMORY_BROKER_VARIABLE] ?? '';
-}
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 async function granted(request: Promise<Release>, state: { waited: boolean }): Promise<Release> {
@@ -45,7 +42,6 @@ describe('immediate leases', () => {
     const releaseFirst = await memory.acquire(600);
     const state = { waited: false };
     const waiting = granted(memory.acquire(500), state);
-    await settle();
 
     const immediate = await memory.tryAcquire(300, keep);
     expect(immediate).toBeTypeOf('function');
@@ -117,7 +113,7 @@ describe('immediate leases', () => {
     const running = await memory.acquire(800);
     const idle = await memory.tryAcquire(100, () => revoked.push('idle'));
     const waiting = memory.acquire(500);
-    await settle();
+    await earlierRequestsHandled(memory);
     expect(revoked).toEqual([]);
 
     running();
@@ -149,7 +145,6 @@ describe('immediate leases', () => {
     const releaseResident = await started.resident?.acquireLasting(200);
     const releaseRunning = await memory.acquire(300);
     const waiting = memory.acquire(700);
-    await settle();
 
     expect(await memory.tryAcquire(200, keep)).toBeUndefined();
     const fits = await memory.tryAcquire(100, keep);
@@ -169,7 +164,7 @@ describe('immediate leases', () => {
     const revoked: string[] = [];
     const idle = await memory.tryAcquire(200, () => revoked.push('idle'));
     const waiting = memory.acquire(700);
-    await settle();
+    await earlierRequestsHandled(memory);
 
     expect(revoked).toEqual([]);
     releaseJob?.();
@@ -185,17 +180,20 @@ describe('immediate leases', () => {
     const semaphore = createWeightedSemaphore(1000);
     const requests = leaseRequests(socket, { semaphore, capacity: 1000 });
     requests.handle('{"id":1,"acquire":200,"now":true}');
-    await settle();
+    await vi.waitFor(() => {
+      expect(written).toEqual(['{"id":1}\n']);
+    });
     const releaseRunning = await semaphore.acquire(500);
     requests.handle('{"id":2,"acquire":400}');
     void semaphore.acquire(950);
 
     requests.handle('{"id":3,"acquire":100,"now":true}');
     requests.handle('{"id":1,"release":true}');
-    await settle();
 
-    const aboutLast = written.filter((line) => line.startsWith('{"id":3'));
-    expect(aboutLast).toEqual(['{"id":3}\n', '{"id":3,"revoke":true}\n']);
+    await vi.waitFor(() => {
+      const aboutLast = written.filter((line) => line.startsWith('{"id":3'));
+      expect(aboutLast).toEqual(['{"id":3}\n', '{"id":3,"revoke":true}\n']);
+    });
     releaseRunning();
     requests.close();
   });
@@ -217,7 +215,9 @@ describe('immediate leases', () => {
     const requests = leaseRequests(socket, ledger);
 
     requests.handle('{"id":1,"acquire":10,"now":true}');
-    await settle();
+    await vi.waitFor(() => {
+      expect(written).toEqual(['{"id":1}\n']);
+    });
     revokers[0]?.();
     socket.destroyed = true;
     revokers[0]?.();
@@ -243,9 +243,10 @@ describe('immediate leases', () => {
     const requests = leaseRequests(socket, ledger);
 
     requests.handle('{"id":2,"acquire":10,"now":true}');
-    await settle();
 
-    expect(released).toEqual(['released']);
+    await vi.waitFor(() => {
+      expect(released).toEqual(['released']);
+    });
     expect(written).toEqual([]);
   });
 });
