@@ -122,3 +122,77 @@ tester.run('no-costly-collection-form: edge shapes', rule, {
     },
   ],
 });
+
+tester.run('no-costly-collection-form: more edge shapes', rule, {
+  valid: [
+    {
+      name: 'a value on this compared',
+      code: 'function f(rows: R[], users: U[]) { return rows.map((r) => users.find(({ id }) => this.thing === r.id)); }',
+    },
+    {
+      name: 'a collected list searched in a function passed on',
+      code: 'function f(rows: R[]) { const seen: U[] = []; const g = (r: R) => seen.find((u) => u.id === r.id); return rows.map(g); }',
+    },
+    {
+      name: 'a collected list filtered for first positions',
+      code: 'function f(rows: R[]) { const seen: R[] = []; for (const r of rows) seen.push(r); return seen.filter((x, i) => seen.findIndex((y) => y.id === x.id) === i); }',
+    },
+    {
+      name: 'values of a plain call',
+      code: 'function f(rows: R[]) { return rows.map((r) => [...values()].find((u) => u.id === r.id)); }',
+    },
+    {
+      name: 'a key behind a computed member',
+      code: 'function f(rows: R[], users: U[]) { return rows.map((r) => users.find((u) => u[k].id === r.id)); }',
+    },
+    {
+      name: 'a value counted down outside the loop',
+      code: 'function f(users: U[]) { let i = 10; while (go()) { i--; use(users.filter((u) => u.id === i)); } }',
+    },
+    {
+      name: 'a key that is a method call',
+      code: 'function f(rows: R[], users: U[]) { for (const r of rows) { use(users.find((u) => u.toString() === r.id)); r.seen = true; } }',
+    },
+    {
+      name: 'a search in a function passed on',
+      code: 'function f(rows: R[], users: U[]) { const g = (r: R) => users.find((u) => u.id === r.id); return rows.map(g); }',
+    },
+  ],
+  invalid: [
+    {
+      name: 'a duplicate check by a local predicate',
+      code: 'function f(rows: R[]) { for (const r of rows) { const pick = (u: R, i: number) => rows.findIndex((y) => y.id === u.id) !== i; use(rows.filter(pick)); } }',
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a list beside an object taken apart',
+      code: 'function f(rows: R[], s: S) { const [a] = s; return rows.map((r) => s.users.find((u) => u.id === r.id)); }',
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a lodash method imported as a namespace',
+      code: "import * as search from 'lodash/find'; function f(rows: R[], users: U[]) { return rows.map((r) => search(users, { id: r.id })); }",
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a list read by a lodash function',
+      code: "import { map } from 'lodash'; function f(rows: R[]) { const users = load(); map(users, (u) => u.id); return rows.map((r) => users.find((u) => u.id === r.id)); }",
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a key written by a local arrow',
+      code: 'function f(rows: R[], users: U[]) { for (const r of rows) { use(users.find((u) => u.id === r.id)); const h = (x: R) => { x.id = 1; }; h(r); } }',
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a private list searched across a wait',
+      code: 'class A { private readonly list: U[] = load(); async f(rows: R[]) { for (const r of rows) { await go(); use(this.list.findIndex((u) => u.id === r.id)); } } }',
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'an inner walk that returns early',
+      code: 'function f(rows: R[], users: U[]) { rows.forEach((r) => { users.forEach((u) => { if (u.id !== r.id) return; use(u); }); }); }',
+      errors: [{ messageId: 'nestedLookup' }],
+    },
+  ],
+});

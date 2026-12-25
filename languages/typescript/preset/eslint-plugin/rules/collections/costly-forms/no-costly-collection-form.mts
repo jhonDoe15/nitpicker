@@ -72,7 +72,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   create(context) {
     const { sourceCode } = context;
     const report = optionalReporter(context);
-    function nested(node: TSESTree.Node): void {
+    function nested(node: Parameters<typeof nestedLookup>[1]): void {
       report(nestedLookup(sourceCode, node));
     }
     return {

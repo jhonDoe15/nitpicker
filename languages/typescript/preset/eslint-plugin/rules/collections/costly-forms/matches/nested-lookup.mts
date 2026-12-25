@@ -119,14 +119,16 @@ function matched({ item, body, skip }: Inner): Comparison | undefined {
   return statements.length === 1 ? comparisonIn(item, test) : undefined;
 }
 
-function innerOf(sourceCode: SourceCode, node: TSESTree.Node): Inner | undefined {
+type Walking = TSESTree.ForOfStatement | TSESTree.ForStatement | TSESTree.CallExpression;
+
+function innerOf(sourceCode: SourceCode, node: Walking): Inner | undefined {
   if (node.type === AST_NODE_TYPES.ForOfStatement) {
     return forOfInner(node);
   }
   if (node.type === AST_NODE_TYPES.ForStatement) {
     return countedInner(sourceCode, node);
   }
-  return node.type === AST_NODE_TYPES.CallExpression ? eachInner(node) : undefined;
+  return eachInner(node);
 }
 
 function isFileConstant(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -140,7 +142,7 @@ function isFileConstant(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   );
 }
 
-export function nestedLookup(sourceCode: SourceCode, node: TSESTree.Node): Finding | undefined {
+export function nestedLookup(sourceCode: SourceCode, node: Walking): Finding | undefined {
   const inner = innerOf(sourceCode, node);
   const comparison = inner && matched(inner);
   if (inner === undefined || comparison === undefined) {
