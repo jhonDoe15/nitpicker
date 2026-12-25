@@ -16,6 +16,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   importedStateChange: 'no-imported-state-change',
   unroundedCents: 'unrounded-cents',
   ignoredFalsyValue: 'ignored-falsy-value',
+  paymentAmountFromRequest: 'payment-amount-from-request',
 };
 
 const SCRIPTS = {
@@ -120,6 +121,15 @@ function importedStateChangeRule(id: string): RuleEntry {
   };
 }
 
+function paymentAmountRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, one computed with a stored price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -162,5 +172,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
         'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
     },
     ...changedValueRules(ids),
+    paymentAmountRule(ids.paymentAmountFromRequest),
   ];
 }

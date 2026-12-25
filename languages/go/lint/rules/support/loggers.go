@@ -48,3 +48,13 @@ func LoggerCall(info *types.Info, call *ast.CallExpr) (*types.Func, bool) {
 	}
 	return callee, true
 }
+
+func IsStandardStream(info *types.Info, writer ast.Expr) bool {
+	selector, ok := ast.Unparen(writer).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	variable, isVar := info.Uses[selector.Sel].(*types.Var)
+	return isVar && variable.Pkg() != nil && variable.Pkg().Path() == "os" &&
+		(variable.Name() == "Stdout" || variable.Name() == "Stderr")
+}

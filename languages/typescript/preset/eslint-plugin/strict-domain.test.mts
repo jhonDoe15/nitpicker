@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from './test-support/rule-tester.mts';
 import { lintFixture } from '../failure-messages/test-support/harness.mts';
-import { strictDomainConfig } from '../eslint-config/strict/strict-domain.mts';
+import { strictDomainConfig } from '../eslint-config/test-support/strict-scopes.mts';
 import { rule as noSelfRecursion } from './rules/control/no-self-recursion.mts';
 import { rule as noThrow } from './rules/errors/no-throw.mts';
 import { rule as noUnknownInDomain } from './rules/boundaries/no-unknown-in-domain.mts';

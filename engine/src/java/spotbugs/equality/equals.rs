@@ -56,8 +56,12 @@ fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
     let get = |name: &str| if view { index.get_seen(name) } else { index.get(name) };
     let Some(start) = get(own) else { return Above::Unknown };
     let mut below = start;
+    let mut passed = std::collections::HashSet::from([own.to_string()]);
     let mut next = start.superclass.clone();
     while let Some(name) = next.filter(|name| name != OBJECT) {
+        if !passed.insert(name.clone()) {
+            return Above::Unknown;
+        }
         let Some(info) = get(&name) else {
             return if view && index.get(&name).is_some() { Above::Object } else { Above::Unknown };
         };

@@ -9,7 +9,7 @@ import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-fi
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { createGoContext } from '../../go-steps.mts';
 import { mutate } from '../go-mutation.mts';
-import { event, FEE, fakeGo, PACKAGE } from './fake-go.mts';
+import { event, FEE, fakeGo, PACKAGE } from './test-support/fake-go.mts';
 
 const ALLOWED_FORM = 'Restore the assertion that caught it, or add one.';
 const { temporaryRoot, createGitRepository } = useGitFixtures();

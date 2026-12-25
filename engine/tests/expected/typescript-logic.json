@@ -1,5 +1,131 @@
 [
  [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  102,
+  32,
+  "'countsBySteps' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  102,
+  45
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  106,
+  34,
+  "'hidden' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  106,
+  40
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  110,
+  32,
+  "'lowerOne' and 'upperOne' call each other. Replace the cycle with a for...of loop over a worklist, or merge them into one function that loops. An exception fits only when the recursion is bounded and deliberate.",
+  110,
+  40
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  114,
+  27,
+  "'upperOne' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  114,
+  35
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  56,
+  32,
+  "'unchanged' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  56,
+  41
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  60,
+  31,
+  "'neverCompared' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  60,
+  44
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  68,
+  10,
+  "'setBack' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  68,
+  17
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  75,
+  10,
+  "'goesOn' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  75,
+  16
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  82,
+  10,
+  "'comparedForSome' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  82,
+  25
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  86,
+  34,
+  "'pastTheStack' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  86,
+  46
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  90,
+  29,
+  "'limitOfTheCaller' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  90,
+  45
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  94,
+  29,
+  "'inTheTest' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  94,
+  38
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  94,
+  66,
+  "'inTheTest' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  94,
+  75
+ ],
+ [
+  "bounded.ts",
+  "nitpicker/no-self-recursion",
+  98,
+  28,
+  "'wrongSide' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+  98,
+  37
+ ],
+ [
   "complexity.ts",
   "nitpicker/cognitive-complexity",
   1,

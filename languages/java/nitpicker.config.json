@@ -152,11 +152,6 @@
     },
     {
       "rule": "pmd/SelfRecursion",
-      "paths": ["gradle/kotlin-psi/coroutines/ReceiverTypes.java"],
-      "reason": "Each step from a value to its receiver or its initializer adds one to the depth, and the search stops at depth 4."
-    },
-    {
-      "rule": "pmd/SelfRecursion",
       "paths": [
         "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
         "gradle/kotlin-psi/catches/Handler.java",

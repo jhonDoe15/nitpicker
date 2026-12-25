@@ -213,7 +213,11 @@ pub(super) fn array_method(items: &[Js], name: &str, arguments: &[Js]) -> Option
                 Js::Undefined | Js::Null => Some(String::new()),
                 other => string_of(other),
             }).collect();
-            Js::Str(parts?.join(&separator))
+            let parts = parts?;
+            if separator.len().saturating_mul(parts.len()) > STRING_RANGE {
+                return unsure();
+            }
+            Js::Str(parts.join(&separator))
         }
         "slice" => {
             let from = start_index(first)?;

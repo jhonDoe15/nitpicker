@@ -78,13 +78,11 @@ struct Reading {
 pub fn by_design(context: &Context, own: &str, declaring: &ClassInfo) -> bool {
     let index = context.resolver.index;
     // A class below the declaring one with a `hashCode()` of its own hashes what the inherited `equals` leaves out.
-    let mut below = Some(own.to_string());
-    while let Some(name) = below.filter(|name| *name != declaring.name) {
+    for name in index.superclasses(own).into_iter().take_while(|name| *name != declaring.name) {
         let Some(info) = index.get(&name) else { return false };
         if info.methods.iter().any(|method| method.name == "hashCode" && method.parameters.is_empty()) {
             return false;
         }
-        below = info.superclass.clone();
     }
     let Some(reading) = read(context, declaring) else { return false };
     let keys = |field: &String| index.field(&declaring.name, field).is_some_and(|(_, field)| persistence(&field.annotations, KEYS));

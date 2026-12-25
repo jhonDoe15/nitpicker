@@ -1,0 +1,231 @@
+=== the request is refused when its price is not the stored one
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  if (price !== product.price) {
+    return Response.json({ error: 'The price has changed' }, { status: 409 });
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a rounding difference is allowed
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  if (Math.abs(order.total - total) > 0.01) {
+    throw new Error('The total is wrong');
+  }
+  await stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd' });
+  res.sendStatus(204);
+}
+=== the comparison goes through variables and cents
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  const cents = Math.round(total * 100);
+  const lines = await db.line.findMany({ where: { orderId } });
+  const expected = lines.reduce((sum, line) => sum + line.cents * line.quantity, 0);
+  const isRight = expected === cents;
+  if (!isRight) {
+    return res.sendStatus(409);
+  }
+  await stripe.paymentIntents.create({ amount: cents, currency: 'usd' });
+  return res.sendStatus(204);
+}
+=== only prices of a list on the server are taken
+--- server/pay.ts
+import { stripe } from './stripe';
+const PRICES = [500, 1500, 5000];
+export async function pay(req, res) {
+  const { plan, amount } = req.body;
+  if (!PRICES.includes(amount)) {
+    return res.sendStatus(400);
+  }
+  await stripe.paymentIntents.create({ amount, currency: 'usd', description: plan });
+  return res.sendStatus(204);
+}
+=== only prices of a set from another file are taken
+--- server/pay.ts
+import { stripe } from './stripe';
+import { PLAN_PRICES } from './plans';
+export async function pay(req, res) {
+  const { plan, amount } = req.body;
+  if (!PLAN_PRICES.has(amount)) {
+    return res.sendStatus(400);
+  }
+  await stripe.paymentIntents.create({ amount, currency: 'usd', description: plan });
+  return res.sendStatus(204);
+}
+=== only two written prices are taken
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { plan, amount } = req.body;
+  if (amount !== 900 && amount !== 9000) {
+    return res.sendStatus(400);
+  }
+  await stripe.paymentIntents.create({ amount, currency: 'usd', description: plan });
+  return res.sendStatus(204);
+}
+=== the schema takes only written prices
+--- src/server/routers/pay.ts
+import { z } from 'zod';
+import { protectedProcedure, router } from '../trpc';
+import { stripe } from '../../lib/stripe';
+const purchase = z.object({ plan: z.string(), amount: z.union([z.literal(900), z.literal(9000)]) });
+export const payRouter = router({
+  pay: protectedProcedure
+    .input(purchase)
+    .mutation(({ input }) =>
+      stripe.paymentIntents.create({ amount: input.amount, currency: 'usd', description: input.plan }),
+    ),
+});
+=== a function of the project compares with the stored price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { checkPrice } from './prices';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  await checkPrice(productId, price);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+--- server/prices.ts
+import { db } from './db';
+export async function checkPrice(id: string, price: number) {
+  const product = await db.product.findUnique({ where: { id } });
+  if (product?.price !== price) {
+    throw new Error('The price has changed');
+  }
+}
+=== the function that pays compares with the stored price
+--- app/api/pay/route.ts
+import { createIntent } from '../../../lib/payments';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  return Response.json(await createIntent(amount, orderId));
+}
+--- lib/payments.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function createIntent(amount: number, orderId: string) {
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+  if (order.total !== amount) {
+    throw new Error('The total is wrong');
+  }
+  const intent = await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return { secret: intent.client_secret };
+}
+=== each item is compared with its stored price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { catalog } from './catalog';
+export async function pay(req, res) {
+  const { items } = req.body;
+  for (const item of items) {
+    if (catalog[item.id]?.price !== item.price) {
+      return res.sendStatus(409);
+    }
+  }
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  return res.sendStatus(204);
+}
+=== the higher of the two prices is charged
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  await stripe.paymentIntents.create({ amount: Math.max(price, product.price), currency: 'usd' });
+  res.sendStatus(204);
+}
+=== the stored price is matched in the query
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  const product = await db.product.findFirst({ where: { id: productId, price } });
+  if (!product) {
+    return new Response(null, { status: 409 });
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a decimal is compared with its own method
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  if (!order.total.equals(total)) {
+    throw new Error('The price has changed');
+  }
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== both prices are compared as text
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  if (Number(total).toFixed(2) !== order.total.toFixed(2)) {
+    throw new Error('The price has changed');
+  }
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== every item has to have its stored price
+--- server/pay.ts
+import { catalog } from './catalog';
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { items } = req.body;
+  if (!items.every((item) => catalog[item.id].price === item.price)) {
+    throw new Error('The price has changed');
+  }
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== the class of the body takes only written prices
+--- src/pay.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { PayDto } from './pay.dto';
+import { stripe } from './stripe';
+@Controller('pay')
+export class PayController {
+  @Post()
+  pay(@Body() dto: PayDto) {
+    return stripe.paymentIntents.create({ amount: dto.amount, currency: 'usd', description: dto.planName });
+  }
+}
+--- src/pay.dto.ts
+import { IsIn, IsString } from 'class-validator';
+export class PayDto {
+  @IsString() planName: string;
+  @IsIn([900, 9000]) amount: number;
+}
+=== the schema takes only prices of an enum
+--- app/api/pay/route.ts
+import { z } from 'zod';
+import { stripe } from '../../../lib/stripe';
+const body = z.object({ planName: z.string(), price: z.enum(['9.00', '90.00']) });
+export async function POST(request: Request) {
+  const { planName, price } = body.parse(await request.json());
+  await stripe.paymentIntents.create({ amount: Number(price) * 100, currency: 'usd', metadata: { planName } });
+  return new Response(null, { status: 204 });
+}

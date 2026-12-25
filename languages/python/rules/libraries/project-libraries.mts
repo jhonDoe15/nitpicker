@@ -30,11 +30,6 @@ function declared(
   return [...new Set([...foundIn(table, runtime), ...foundIn(table, development)])];
 }
 
-export function dependencyNames(projectRoot: string): Set<string> {
-  const { runtime, development } = readPythonDependencies(projectRoot);
-  return new Set([...runtime, ...development]);
-}
-
 export function detectLibraries(projectRoot: string): DetectedLibraries {
   const dependencies = readPythonDependencies(projectRoot);
   const [logging = DEFAULT_LOGGER] = declared(LOGGERS, dependencies);

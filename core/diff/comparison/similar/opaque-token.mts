@@ -54,13 +54,3 @@ export function opaqueClassOf(token: string): OpaqueClass | undefined {
 export function opaquePartners(kind: OpaqueClass): readonly OpaqueClass[] {
   return PARTNERS[kind];
 }
-
-export function isOpaqueChange(left: string, right: string): boolean {
-  const leftKind = opaqueClassOf(left);
-  const rightKind = opaqueClassOf(right);
-  return (
-    leftKind !== undefined &&
-    rightKind !== undefined &&
-    opaquePartners(leftKind).includes(rightKind)
-  );
-}

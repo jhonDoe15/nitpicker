@@ -1,9 +1,11 @@
 //! The plugin's own value helpers over `getStaticValue`: owned variables, `+` chains, `.source` of a regular
 //! expression and the template and variable forms it reads before falling back to eslint-utils.
 use crate::typescript::rules::support::scope::{DefKind, Def, Scopes};
+use crate::typescript::rules::support::static_value::calls::joined;
 use crate::typescript::rules::support::static_value::coerce::{number_of, primitive, string_of};
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::collections::HashSet;
 
 /// `findSimpleVariable`: the one `{var,let,const} name = ...` definition of what `identifier` names.
 fn simple_definition<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Option<(oxc_semantic::SymbolId, Def<'v>)> {
@@ -38,18 +40,25 @@ pub fn dereference_owned<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> N
 
 /// `dereferenceVariable`: the initializer of a constant, or of a variable written once and only read after.
 pub fn dereference<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Node<'v> {
-    if !expression.is("Identifier") {
-        return expression;
+    let mut at = expression;
+    let mut passed = HashSet::new();
+    while at.is("Identifier") {
+        let Some((symbol, definition)) = simple_definition(scopes, at) else { break };
+        let Some(init) = definition.node.node("init") else { break };
+        if !passed.insert(symbol) {
+            return expression;
+        }
+        if definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() != Some("const") {
+            let references = scopes.references_with_types(symbol);
+            let inits = references.iter().filter(|reference| reference.write && reference.identifier == definition.name).count();
+            let reads = references.iter().filter(|reference| reference.read && !reference.write).count();
+            if inits != 1 || reads + inits != references.len() {
+                break;
+            }
+        }
+        at = init;
     }
-    let Some((symbol, definition)) = simple_definition(scopes, expression) else { return expression };
-    let Some(init) = definition.node.node("init") else { return expression };
-    if definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const") {
-        return dereference(scopes, init);
-    }
-    let references = scopes.references_with_types(symbol);
-    let inits = references.iter().filter(|reference| reference.write && reference.identifier == definition.name).count();
-    let reads = references.iter().filter(|reference| reference.read && !reference.write).count();
-    if inits == 1 && reads + inits == references.len() { dereference(scopes, init) } else { expression }
+    at
 }
 
 /// `flattenPlus`: the operands of a chain of `+`, owned variables followed.
@@ -120,7 +129,7 @@ pub fn plugin_static(scopes: &Scopes, node: Node) -> Option<Js> {
             let right = plugin_static(scopes, node.node("right")?)?;
             let (left, right) = (primitive(&left)?, primitive(&right)?);
             if matches!(left, Js::Str(_)) || matches!(right, Js::Str(_)) {
-                return Some(Js::Str(format!("{}{}", string_of(&left)?, string_of(&right)?)));
+                return Some(Js::Str(joined(string_of(&left)?, &string_of(&right)?)?));
             }
             Some(Js::Num(number_of(&left)? + number_of(&right)?))
         }
@@ -142,14 +151,17 @@ pub fn plugin_static(scopes: &Scopes, node: Node) -> Option<Js> {
             };
             let mut text = cooked(0).unwrap_or_else(|| "null".to_string());
             for (index, value) in values.iter().enumerate() {
-                text.push_str(&string_of(value)?);
-                text.push_str(&cooked(index + 1).unwrap_or_else(|| "null".to_string()));
+                text = joined(text, &string_of(value)?)?;
+                text = joined(text, &cooked(index + 1).unwrap_or_else(|| "null".to_string()))?;
             }
             Some(Js::Str(text))
         }
         "Identifier" => {
             let followed = dereference(scopes, node);
-            if followed != node { plugin_static(scopes, followed) } else { static_value(scopes, node) }
+            match scopes.variable_named(node).filter(|_| followed != node) {
+                Some(symbol) => scopes.followed.value(symbol, symbol, || plugin_static(scopes, followed)),
+                None => static_value(scopes, node),
+            }
         }
         _ => static_value(scopes, node),
     }

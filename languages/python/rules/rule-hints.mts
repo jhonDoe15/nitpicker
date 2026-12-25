@@ -234,10 +234,6 @@ function allowedText(
     : hint.allowed;
 }
 
-export const PYTHON_RULES_IDS = RULE_HINTS.filter(({ tool }) => tool === RULES_TOOL).flatMap(
-  ({ rules }) => rules ?? [],
-);
-
 function canBeLifted(finding: IngestedFinding): boolean {
   return (
     (HINTED_TOOLS.includes(finding.tool) ||

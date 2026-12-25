@@ -108,6 +108,104 @@ describe.skipIf(!enabled)('swapped-arguments', () => {
     ],
   ]);
 
+  itOutcomes('reports one moved name only between parameters that take different things', [
+    [
+      'parameters with different annotations',
+      code(
+        'def rename(user: User, name: str):',
+        '    return user, name',
+        '',
+        '',
+        'def run(user, title):',
+        '    return rename(title, user)',
+      ),
+      ['swapped-arguments:6 user|name|title|user'],
+    ],
+    [
+      'a name that means something else in the callee',
+      code(
+        'def framework_match(name, method):',
+        '    return (name, method) in KNOWN',
+        '',
+        '',
+        'def run(base, name):',
+        '    return framework_match(base, name)',
+      ),
+      [],
+    ],
+    [
+      'a changed copy beside the original',
+      code(
+        'def effects(call, site):',
+        '    return call.args, site.lineno',
+        '',
+        '',
+        'def run(call):',
+        '    synthetic = replace(call, args=[])',
+        '    return effects(synthetic, call)',
+      ),
+      [],
+    ],
+    [
+      'a constant that shares its name with a parameter',
+      code(
+        'def allowed(options: dict, names: set):',
+        '    return options.keys() <= names',
+        '',
+        '',
+        'def run(given):',
+        '    return allowed(given, OPTIONS)',
+      ),
+      [],
+    ],
+  ]);
+
+  itOutcomes('takes a call with the arguments both ways in one function as meant', [
+    [
+      'both ways in one function',
+      code(
+        'def references(cls, other):',
+        '    return other in cls.links',
+        '',
+        '',
+        'def kind(cls, other):',
+        '    if references(other, cls):',
+        '        return "one"',
+        '    return "many" if references(cls, other) else None',
+      ),
+      [],
+    ],
+    [
+      'both ways for two results',
+      code(
+        'def resize(width, height):',
+        '    return width * height',
+        '',
+        '',
+        'def draw(width, height):',
+        '    small = resize(width, height)',
+        '    return small, resize(height, width)',
+      ),
+      ['swapped-arguments:7 height|width|width|height'],
+    ],
+    [
+      'both ways in two functions',
+      code(
+        'def references(cls, other):',
+        '    return other in cls.links',
+        '',
+        '',
+        'def one(cls, other):',
+        '    return references(other, cls)',
+        '',
+        '',
+        'def two(cls, other):',
+        '    return references(cls, other)',
+      ),
+      ['swapped-arguments:6 other|cls|cls|other'],
+    ],
+  ]);
+
   itOutcomes('stays quiet for the right order and unknowable calls', [
     [
       'a recursive call that passes the child and the node',

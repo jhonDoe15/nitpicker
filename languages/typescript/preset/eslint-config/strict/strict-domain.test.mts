@@ -7,7 +7,8 @@ import { nitpickerRules, tseslint } from '../registry/policy-plugins.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
-import { domainTypeAwareFunctionalRules, strictDomainConfig } from './strict-domain.mts';
+import { strictDomainConfig } from '../test-support/strict-scopes.mts';
+import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
 
 function messagesFor(filename: string, code: string) {
   return lintFixture({ config: strictDomainConfig, filename, code })
@@ -33,14 +34,16 @@ export function total(lines: readonly Line[]) {
   it('reports a mutation once, with the domain message', () => {
     expect(
       [
-        ...new Set(messagesFor(domainFile, 'export const run = (xs: number[]) => xs.push(1);')),
+        ...new Set(
+          messagesFor(domainFile, 'export function run(xs: number[]) { return xs.push(1); }'),
+        ),
       ].sort(),
     ).toEqual([
       'domain/ code does not mutate arrays: build a new array with map, filter, flatMap or spread (toSorted, toReversed and toSpliced instead of sort, reverse and splice).',
       'domain/ types are readonly: write readonly T[] (or a readonly tuple) instead of a mutable array type.',
     ]);
     const assign = (target: string) =>
-      `export const run = (o: { readonly a: number }) => Object.assign(${target}, o);`;
+      `export function run(o: { readonly a: number }) { return Object.assign(${target}, o); }`;
     expect(messagesFor(domainFile, assign('o'))).toEqual([
       'domain/ code does not mutate objects: return a new object with spread, e.g. { ...value, field } (Object.assign is fine only onto a fresh object literal).',
     ]);
@@ -69,7 +72,7 @@ export function total(lines: readonly Line[]) {
       ['react-native', "import { View } from 'react-native'; export const y = View;"],
       ['preact/hooks', "import { useState } from 'preact/hooks'; export const y = useState;"],
       ['react', "import type { ReactNode } from 'react'; export type A = ReactNode;"],
-      ['react', "export const load = () => import('react');"],
+      ['react', "export function load() { return import('react'); }"],
       ['react', "export { useState } from 'react';"],
       ['react', "export * from 'react';"],
       ['react', "const react = require('react'); export const y = react;"],
@@ -101,9 +104,10 @@ export function total(lines: readonly Line[]) {
         `import { x } from '${source}'; export const y = x;`,
       ]),
     ];
-    expect(banned.map(([, code]) => messagesFor(domainFile, code))).toEqual(
-      banned.map(([source]) => [messageFor(source)]),
+    const reported = banned.map(([, code]) =>
+      messagesFor(domainFile, code).filter((message) => message.startsWith('domain/')),
     );
+    expect(reported).toEqual(banned.map(([source]) => [messageFor(source)]));
     const allowed = ['reactive-x', 'nextra-utils', '@acme/reactor', 'zod', 'motion-utils'];
     expect(
       allowed.map((source) =>
@@ -187,11 +191,14 @@ export function total(lines: readonly Line[]) {
     expect(
       messagesFor(
         domainFile,
-        "import dayjs from 'dayjs'; export const parse = (s: string) => dayjs(s);",
+        "import dayjs from 'dayjs'; export function parse(s: string) { return dayjs(s); }",
       ),
     ).toEqual([]);
     expect(
-      messagesFor(domainFile, 'export const at = (ms: number) => new Date(ms).getUTCHours();'),
+      messagesFor(
+        domainFile,
+        'export function at(ms: number) { return new Date(ms).getUTCHours(); }',
+      ),
     ).toEqual([]);
   });
 

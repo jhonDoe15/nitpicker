@@ -34,9 +34,6 @@ class Source:
         start, end = self.span(node)
         return self.text[start:end]
 
-    def line_of(self, offset):
-        return sum(1 for start in self.starts if start <= offset) or 1
-
     def utf16(self, offset):
         return len(self.text[:offset].encode("utf-16-le", "surrogatepass")) // 2
 

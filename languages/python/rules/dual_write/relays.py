@@ -66,7 +66,7 @@ def collection_names(loop):
     return source | appended_names(loop)
 
 
-def relay_marks(message, loop, sites, scope):
+def relay_marks(message, loop, sites):
     names = target_names(loop)
     inner = [
         site
@@ -98,7 +98,7 @@ def relay_sites(sites, function, scope):
             continue
         if not mentions(message.node, target_names(loop)):
             continue
-        marks = relay_marks(message, loop, sites, scope)
+        marks = relay_marks(message, loop, sites)
         if marks:
             exempt.add(id(message.node))
             exempt.update(id(mark.node) for mark in marks)

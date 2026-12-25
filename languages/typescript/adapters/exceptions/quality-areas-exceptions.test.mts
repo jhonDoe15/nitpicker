@@ -10,7 +10,7 @@ import type { Finding } from '../static-checks/shared.mts';
 import { parseArguments } from '../quality-areas/arguments.mts';
 import { normalizeCoverage, normalizeCrap } from '../quality-areas/reporting/tests.mts';
 import { normalizeStructure } from '../quality-areas/reporting/repository.mts';
-import { runQualityArea } from '../quality-areas-runner.mts';
+import { runQualityAreaReport } from '../quality-areas-runner.mts';
 
 const roots: string[] = [];
 const originalPolicy = process.env[HEAD_POLICY_ENV];
@@ -42,7 +42,7 @@ function project(source: string) {
 
 type Files = { root: string; parent: string };
 
-function areaFindings(
+async function areaFindings(
   { root, parent }: Files,
   exceptions: readonly Record<string, unknown>[],
   kind = 'structure',
@@ -50,7 +50,7 @@ function areaFindings(
   const policyFile = path.join(parent, 'policy.json');
   writeFileSync(policyFile, JSON.stringify({ exceptions }));
   process.env[HEAD_POLICY_ENV] = policyFile;
-  return runQualityArea(
+  const { findings } = await runQualityAreaReport(
     parseArguments(
       [
         '--analyzer-name',
@@ -69,6 +69,7 @@ function areaFindings(
       process.env,
     ),
   );
+  return findings;
 }
 
 const WIDE_ARGUMENTS = 'a: number, b: number, c: number, d: number';
