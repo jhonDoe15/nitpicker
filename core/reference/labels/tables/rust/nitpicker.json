@@ -1,5 +1,6 @@
 {
   "rust-rules/no-filtered-positional-pairing": ["bug"],
+  "rust-rules/no-silent-error-drop": ["reliability"],
   "rust-rules/no-ignored-global-init": ["reliability"],
   "rust-rules/no-repeated-keyed-scan": ["performance"],
   "rust-rules/no-replacing-collection-merge": ["bug"],

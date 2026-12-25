@@ -1,0 +1,314 @@
+=== lines_that_are_no_messages_are_short
+--- src/output.ts
+import { spawn } from 'node:child_process';
+export function run(command: string, onLine: (line: string) => void) {
+  let pending = '';
+  spawn(command).stdout.on('data', (chunk) => {
+    pending += chunk.toString();
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    for (const line of lines) onLine(line);
+  });
+}
+=== json_in_some_part_of_a_line_says_nothing_about_its_length
+--- src/rows.ts
+import { spawn } from 'node:child_process';
+export function run(onRow: (row: unknown) => void) {
+  let pending = '';
+  spawn('bench').stdout.on('data', (chunk) => {
+    pending += chunk.toString();
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line.startsWith('ROW ')) onRow(JSON.parse(line.slice(4)));
+    }
+  });
+}
+=== json_of_something_else_in_the_handler_says_nothing_about_the_line
+--- src/output.ts
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+export function run(show: (text: string) => void) {
+  let pending = '';
+  spawn('build').stdout.on('data', (chunk) => {
+    pending += chunk.toString();
+    const lines = pending.split('\n');
+    pending = lines.pop() ?? '';
+    const colors = JSON.parse(readFileSync('colors.json', 'utf8'));
+    for (const line of lines) show(colors[line] ?? line);
+  });
+}
+=== events_sent_by_a_server_are_small
+--- src/events.ts
+export async function* events(response: Response) {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line.startsWith('data: ')) yield JSON.parse(line.slice(6));
+    }
+  }
+}
+=== events_from_a_socket_are_small_too
+--- src/events.ts
+import type { Socket } from 'node:net';
+export function listen(socket: Socket, receive: (event: unknown) => void) {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    const blocks = buffer.split('\n\n');
+    buffer = blocks.pop() ?? '';
+    for (const block of blocks) receive(JSON.parse(block.replace(/^data: /, '')));
+  });
+}
+=== json_lines_of_a_web_response_are_often_a_few_words
+--- src/chat.ts
+export async function* answers(response: Response) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body!) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) if (line) yield JSON.parse(line);
+  }
+}
+=== a_parser_that_does_not_show_where_its_text_comes_from
+--- src/parser.ts
+export class LineParser {
+  private buffer = '';
+  push(chunk: string): unknown[] {
+    this.buffer += chunk;
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop() ?? '';
+    return lines.map((line) => JSON.parse(line));
+  }
+}
+=== a_small_limit_on_the_kept_text_bounds_the_cost
+--- src/server.ts
+import { createServer } from 'node:net';
+const MAX_LINE = 1_048_576;
+export const serve = (receive: (message: unknown) => void) => createServer((socket) => {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    if (buffer.length > MAX_LINE) {
+      socket.destroy(new Error('line too long'));
+      return;
+    }
+    for (const line of lines) receive(JSON.parse(line));
+  });
+});
+=== a_limit_from_another_module_may_be_small
+--- src/server.ts
+import { createServer } from 'node:net';
+import { limits } from './limits';
+export const serve = (receive: (message: unknown) => void) => createServer((socket) => {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    if (buffer.length > limits.line) throw new Error('line too long');
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+});
+=== a_text_that_is_cut_to_its_last_part_stays_short
+--- src/worker.ts
+import { spawn } from 'node:child_process';
+export function start(receive: (message: unknown) => void) {
+  let kept = '';
+  spawn('worker').stdout.on('data', (chunk) => {
+    kept += chunk.toString();
+    if (kept.length > 4096) kept = kept.slice(-4096);
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== a_count_of_all_bytes_with_a_small_limit_bounds_the_cost
+--- src/discover.ts
+import { spawn } from 'node:child_process';
+export function discover(receive: (message: unknown) => void) {
+  const child = spawn('models');
+  let bytes = 0;
+  let kept = '';
+  child.stdout.on('data', (chunk: Buffer) => {
+    bytes += chunk.length;
+    if (bytes > 200_000) return void child.kill();
+    kept += chunk.toString();
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== a_line_that_says_a_child_is_ready_comes_once
+--- src/ready.ts
+import { spawn } from 'node:child_process';
+export const ports = () => new Promise((resolve) => {
+  let output = '';
+  spawn('server').stdout.on('data', (chunk) => {
+    output += chunk.toString();
+    const end = output.indexOf('\n');
+    if (end >= 0) resolve(JSON.parse(output.slice(0, end)));
+  });
+});
+export const started = () => new Promise<void>((resolve) => {
+  let output = '';
+  spawn('server').stdout.on('data', (chunk) => {
+    output += chunk.toString();
+    if (output.includes('listening on')) resolve();
+  });
+});
+=== one_answer_after_which_nobody_listens_any_more
+--- src/ask.ts
+import { connect } from 'node:net';
+export const ask = (path: string) => new Promise((resolve) => {
+  const socket = connect(path);
+  let buffer = '';
+  const onData = (chunk: Buffer) => {
+    buffer += chunk.toString();
+    const end = buffer.indexOf('\n');
+    if (end === -1) return;
+    socket.off('data', onData);
+    resolve({ answer: JSON.parse(buffer.slice(0, end)), rest: buffer.slice(end + 1) });
+  };
+  socket.on('data', onData);
+});
+=== a_child_that_prints_one_small_object_when_it_is_ready
+--- src/ready.ts
+import { spawn } from 'node:child_process';
+export const ports = () => new Promise((resolve) => {
+  let output = '';
+  spawn('server').stdout.on('data', (chunk) => {
+    output += chunk.toString();
+    try {
+      resolve(JSON.parse(output));
+    } catch {}
+  });
+});
+=== the_arguments_of_a_tool_call_that_a_model_writes_are_short
+--- src/tools.ts
+export async function* toolCalls(completion: AsyncIterable<{ delta: string }>) {
+  let args = '';
+  for await (const part of completion) {
+    args += part.delta;
+    try {
+      yield JSON.parse(args);
+    } catch {}
+  }
+}
+=== a_test_may_read_as_it_likes
+--- src/worker.test.ts
+import { spawn } from 'node:child_process';
+test('answers', () => {
+  let kept = '';
+  spawn('worker').stdout.on('data', (chunk) => {
+    kept += chunk.toString();
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) expect(JSON.parse(line)).toBeTruthy();
+  });
+});
+=== a_prefix_of_events_taken_off_in_another_function
+--- src/events.ts
+import type { Socket } from 'node:net';
+function accept(line: string, receive: (event: unknown) => void) {
+  if (!line.startsWith('data:')) return;
+  receive(JSON.parse(line.slice(5)));
+}
+export function listen(socket: Socket, receive: (event: unknown) => void) {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) accept(line, receive);
+  });
+}
+=== a_small_limit_that_is_tested_before_the_chunk_is_added
+--- src/server.ts
+import type { Socket } from 'node:net';
+export function listen(socket: Socket, receive: (message: unknown) => void, fail: (error: Error) => void) {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    if (buffer.length + chunk.length > 65536) return fail(new Error('line too long'));
+    buffer += chunk.toString();
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== a_small_limit_that_tells_the_owner_and_leaves
+--- src/server.ts
+import type { Socket } from 'node:net';
+export function listen(socket: Socket, receive: (message: unknown) => void, onError: (error: Error) => void) {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    if (buffer.length > 65536) {
+      onError(new Error('line too long'));
+      return;
+    }
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== a_limit_that_the_caller_may_set
+--- src/server.ts
+import type { Socket } from 'node:net';
+export function listen(socket: Socket, receive: (message: unknown) => void, options: { maxLine?: number } = {}) {
+  let buffer = '';
+  socket.on('data', (chunk) => {
+    buffer += chunk.toString();
+    if (buffer.length > (options.maxLine ?? 65536)) socket.end();
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== sources_that_only_have_the_name_of_one
+--- src/feed.ts
+import type { Socket } from './feed-socket';
+function spawn(name: string) {
+  return { stdout: { on: (_event: string, listener: (chunk: string) => void) => listener(name) } };
+}
+export function listen(socket: Socket, receive: (message: unknown) => void) {
+  let kept = '';
+  socket.on('data', (chunk: string) => {
+    kept += chunk;
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+export function start(receive: (message: unknown) => void) {
+  let kept = '';
+  spawn('worker').stdout.on('data', (chunk) => {
+    kept += chunk;
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== an_answer_of_a_model_shown_while_it_arrives
+--- src/preview.ts
+export async function preview(response: Response, show: (value: unknown) => void) {
+  const decoder = new TextDecoder();
+  let text = '';
+  for await (const chunk of response.body!) {
+    text += decoder.decode(chunk, { stream: true });
+    try {
+      show(JSON.parse(text));
+    } catch {}
+  }
+}

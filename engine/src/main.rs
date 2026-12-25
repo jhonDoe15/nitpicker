@@ -19,6 +19,10 @@ mod solver;
 mod stated;
 mod typescript;
 
+/// `use tree_sitter::Node` in a check means the engine's own node (`engine::tree`), not the library's.
+extern crate self as tree_sitter;
+pub use engine::tree::{Language, Node, Parser, Tree};
+
 /// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at
 /// once; this one is not.
 #[cfg(target_env = "musl")]
@@ -76,6 +80,7 @@ fn run(command: &str, rest: &[String]) {
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "no-imported-state-change" => typescript::imported_state::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
+        "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),

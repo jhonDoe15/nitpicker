@@ -144,3 +144,8 @@ tester.run(
     invalid: [],
   },
 );
+
+tester.run('react-no-unstable-selector-result: a picked prop read from a changing name', rule, {
+  valid: [quiet(local('let rows = []; return { rows };'))],
+  invalid: [],
+});
