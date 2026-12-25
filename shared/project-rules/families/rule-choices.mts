@@ -41,7 +41,7 @@ export function rulesAcceptedByBoth(base: unknown, head: unknown): Record<string
     const accept = [...listed].filter(
       (value) => isAccepted(base, choice, value) && isAccepted(head, choice, value),
     );
-    return [choice.rule, { accept }];
+    return [choice.rule, { accept }] as const;
   });
   return { ...settings, ...Object.fromEntries(strict) };
 }
