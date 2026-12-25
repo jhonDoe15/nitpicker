@@ -26,6 +26,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
     not `dialog`), `logger[level]?.()`, `debug.warn`, a function made by the `debug` package or
     `process.stderr.write`.
 
+  A `catch` that is empty, or only logs, also passes when the statement right after the `try` in the same
+  block is a failure answer: a `throw`, `Promise.reject(...)` or `reject(...)`, `process.exit` with a code
+  other than 0, a status of 400 or more, or a returned failure call, constant, `...Error` or
+  `{ ok: false }`. A default, `null`, a success, or a failure that comes later or under an `if` does not count.
+
   A `catch` passes when the value is returned, stored or sent on, or when its body (nested functions and
   classes aside) does one of these:
   - throws, or returns a failure result: an object with a value or `ok: false`, a `new` value other than

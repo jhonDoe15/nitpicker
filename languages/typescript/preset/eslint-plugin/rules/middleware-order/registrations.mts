@@ -4,6 +4,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from '@typescript-eslint/utils';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { childNodes, isFunctionNode, parentOf, type Bindings } from './syntax.mts';
 
 const ROUTE = 'route';
@@ -31,21 +32,26 @@ export type App = { router: boolean; parserElsewhere: boolean; steps: Step[] };
 
 type Placed = { call: TSESTree.CallExpression; step: Step };
 
+function isPathText(node: TSESTree.Node): boolean {
+  if (node.type === AST.Literal) {
+    return typeof node.value === 'string' && (node.value.startsWith('/') || node.value === '*');
+  }
+  return node.type === AST.TemplateLiteral;
+}
+
 function isPath(node: TSESTree.Node): boolean {
   const pending = [node];
-  return pending.every((next) => {
-    if (next.type === AST.Literal) {
-      return typeof next.value === 'string' && (next.value.startsWith('/') || next.value === '*');
-    }
+  for (const next of pending) {
     if (next.type === AST.ArrayExpression) {
-      const elements = next.elements.filter((element) => element !== null);
-      for (const element of elements) {
-        pending.push(element);
-      }
-      return elements.length === next.elements.length;
+      appendAll(
+        pending,
+        next.elements.filter((element) => element !== null),
+      );
+    } else if (!isPathText(next)) {
+      return false;
     }
-    return next.type === AST.TemplateLiteral;
-  });
+  }
+  return true;
 }
 
 function propertyName(callee: TSESTree.MemberExpression): string | undefined {
