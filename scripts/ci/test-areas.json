@@ -90,6 +90,12 @@
   ],
   "computedImports": [
     {
+      "file": "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/keyed-rejections.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
       "file": "languages/typescript/fix/project/edits/project-edits.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],

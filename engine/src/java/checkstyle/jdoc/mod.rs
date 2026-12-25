@@ -25,9 +25,6 @@ impl Doc<'_> {
             .filter(|node| node.kind == "JAVADOC_BLOCK_TAG")
             .filter_map(|node| node.children.first())
     }
-    pub fn last_line(&self) -> usize {
-        self.comment.line + self.comment.body.matches('\n').count()
-    }
 }
 
 pub fn tag_name(tag: &JNode) -> &str {

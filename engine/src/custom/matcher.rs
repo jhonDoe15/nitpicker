@@ -9,7 +9,7 @@ pub mod metavariables;
 pub enum Matcher {
     Kind(String),
     Regex(regex::Regex),
-    Pattern(Pattern),
+    Pattern(String),
     XPath(String),
     Relation(Relation, Box<Related>),
     All(Vec<Matcher>),
@@ -24,13 +24,6 @@ pub enum Matcher {
     Type { name: String, exact: bool },
     /// A declaration annotated with that annotation type, by its resolved name.
     Annotated(String),
-}
-
-#[derive(Debug)]
-pub struct Pattern {
-    pub source: String,
-    /// The kind of the node the pattern stands for, when the language tells it.
-    pub kind: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +133,7 @@ impl Reader<'_> {
             "pattern" => {
                 let source = self.text(key, item)?;
                 match self.language.pattern(source) {
-                    Ok(kind) => Some(Matcher::Pattern(Pattern { source: source.to_string(), kind })),
+                    Ok(_) => Some(Matcher::Pattern(source.to_string())),
                     Err(reason) => self.problem(item.at, format!("the pattern does not parse as {}: {}", self.language.name(), one_line(&reason))),
                 }
             }

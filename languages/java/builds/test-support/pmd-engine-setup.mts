@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LoadCheck } from '../rulesets/engine/load/pmd-load-check.mts';
-import type { PmdEnginePlan } from '../rulesets/engine/pmd-engine.mts';
+import { pmdSteps, type PmdEnginePlan } from '../rulesets/engine/pmd-engine.mts';
 import { engineFolders } from './engine-writing.mts';
+import { runSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 export const XPATH = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
 export const HEAD = '<ruleset name="demo" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">';
@@ -113,4 +114,12 @@ export function engineProjectSetup(
   writeFileSync(nitpicker, `${HEAD}${queryRule('Fast')}${UNUSED_SUPPRESSION_RULE}</ruleset>`);
   writeFileSync(project, `${HEAD}${projectRules}</ruleset>`);
   return { plan: { ...plan, rulesets: [nitpicker, project] }, environment };
+}
+
+export function pmdRulesets(
+  plan: PmdEnginePlan,
+  environment: Parameters<typeof pmdSteps>[1],
+  hooks: NonNullable<Parameters<typeof pmdSteps>[2]> = {},
+): string[] {
+  return runSteps(pmdSteps(plan, environment, hooks), hooks.run);
 }
