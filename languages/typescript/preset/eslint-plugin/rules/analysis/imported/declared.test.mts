@@ -63,6 +63,14 @@ it('follows export *, default exports, namespace members and properties of objec
   );
 });
 
+it('follows members, items and results to the types and values that hold a list', () => {
+  const file = 'lists/held.test.ts';
+
+  expect(reportedLines(partialOutput, file)).toEqual(
+    linesBetween(file, 'export async function reported'),
+  );
+});
+
 it('gives up on a name behind more than a hundred files of export *', () => {
   const root = temporary();
   const passing = Array.from({ length: 101 }, (_, index): [string, string] => [
