@@ -1,12 +1,4 @@
-import {
-  appendFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -54,7 +46,8 @@ const CHARSET_SOURCES = new Set([
 const CHARSET_RELEASE = 17;
 const SLEEP_OVERLOAD_RELEASE = 21;
 const MAVEN_RELEASE = /(<maven\.compiler\.release>)\d+/u;
-const GRADLE_FILES = ['build.gradle', 'settings.gradle'];
+const GRADLE_BUILD = 'build.gradle';
+const GRADLE_FILES = [GRADLE_BUILD, 'settings.gradle'];
 const EXTRA_DEPENDENCIES = [
   "    implementation 'org.jspecify:jspecify:1.0.0'",
   "    testImplementation 'junit:junit:4.13.2'",
@@ -92,12 +85,13 @@ export function printProbe(probe: Probe): string {
   return `${JSON.stringify(probe, null, 2)}\n`;
 }
 
-function addDependencies(file: string, opening: string, lines: readonly string[]): void {
+function rewrite(file: string, change: (text: string) => string): void {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
-  writeFileSync(
-    file,
-    text.replace(opening, () => `${opening}${lines.join('\n')}\n`),
-  );
+  writeFileSync(file, change(text));
+}
+
+function withDependencies(text: string, opening: string, lines: readonly string[]): string {
+  return text.replace(opening, () => `${opening}${lines.join('\n')}\n`);
 }
 
 function writeBuild(root: string, build: string, release: number): void {
@@ -105,15 +99,19 @@ function writeBuild(root: string, build: string, release: number): void {
     for (const name of GRADLE_FILES) {
       rmSync(path.join(root, name));
     }
-    cpSync(POM, path.join(root, 'pom.xml'));
-    addDependencies(path.join(root, 'pom.xml'), '<dependencies>\n', EXTRA_MAVEN_DEPENDENCIES);
-    const pom = readFileSync(path.join(root, 'pom.xml'), 'utf8');
-    writeFileSync(path.join(root, 'pom.xml'), pom.replace(MAVEN_RELEASE, `$1${release}`));
+    const pom = path.join(root, 'pom.xml');
+    cpSync(POM, pom);
+    rewrite(pom, (text) =>
+      withDependencies(text, '<dependencies>\n', EXTRA_MAVEN_DEPENDENCIES).replace(
+        MAVEN_RELEASE,
+        `$1${release}`,
+      ),
+    );
   } else {
-    addDependencies(path.join(root, 'build.gradle'), 'dependencies {\n', EXTRA_DEPENDENCIES);
-    appendFileSync(
-      path.join(root, 'build.gradle'),
-      `\ntasks.withType(JavaCompile).configureEach { options.release = ${release} }\n`,
+    const compile = `\ntasks.withType(JavaCompile).configureEach { options.release = ${release} }\n`;
+    rewrite(
+      path.join(root, GRADLE_BUILD),
+      (text) => withDependencies(text, 'dependencies {\n', EXTRA_DEPENDENCIES) + compile,
     );
   }
 }
