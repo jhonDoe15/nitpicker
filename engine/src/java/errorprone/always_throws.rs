@@ -73,7 +73,7 @@ fn java_hash(value: &Const) -> i32 {
 }
 
 /// Literal keys are `Literal` records, equal by value; other keys stand for symbols.
-fn key<'t>(context: &Context, constants: &Constants<'_, '_, 't>, node: Node<'t>) -> Option<Key> {
+fn key<'t>(context: &Context, constants: &Constants<'_, 't, 't>, node: Node<'t>) -> Option<Key> {
     let found = constants.expression(node)?;
     let literal = found.key == "null" || ["S:", "B:", "C:", "I:", "J:", "L:"].iter().any(|kind| found.key.starts_with(kind));
     if !literal {

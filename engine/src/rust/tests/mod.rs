@@ -5,7 +5,7 @@ use crate::rust::tree::RustTree;
 
 fn file(text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default() }
+    SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn the_attributes_of_thousands_of_items_and_comment_lines_are_read_once() {
     let items = "pub fn g() {}\n".repeat(8_000);
     let text = format!("#[cfg(test)]\n{comments}fn f() {{}}\n{items}");
     let tree = crate::engine::runner::parse_text(&text, &crate::rust::Rust).expect("tree");
-    let file = crate::engine::source::SourceFile { path: "lib.rs".to_string(), text, tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default() };
+    let file = crate::engine::source::SourceFile { path: "lib.rs".to_string(), text, tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let started = std::time::Instant::now();
     let tests = crate::rust::structure::functions(&file).iter().filter(|function| function.test).count();
     assert_eq!(tests, 1);

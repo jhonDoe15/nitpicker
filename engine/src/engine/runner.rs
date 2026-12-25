@@ -73,14 +73,14 @@ pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option
     let (text, lone_returns) = super::source::read_source(path, encoding)?;
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default() })
+    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default(), patterns: Default::default() })
 }
 
 pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
     let Some(text) = language.outline(&file) else { return Some(file) };
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default() })
+    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() })
 }
 
 /// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.
