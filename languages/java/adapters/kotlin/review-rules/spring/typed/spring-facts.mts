@@ -137,6 +137,7 @@ export type ScopeFact = {
   qualifier?: string | undefined;
   argument?: string | undefined;
   range?: string | undefined;
+  checked?: string[] | undefined;
   params?: ScopeParameter[] | undefined;
   reads?: string[] | Read[] | undefined;
 };
@@ -233,6 +234,9 @@ export type SpringFile = {
   returnValues?: ReturnValue[] | undefined;
   nullTests?: NullTest[] | undefined;
   globals?: PropertyFact[] | undefined;
+  topLevelProperties?:
+    | { name: string; var: boolean; delegated: boolean; initializer?: string | undefined }[]
+    | undefined;
   exceptionUses: ExceptionUse[];
   literals: { scope: number; name: string }[];
   nullReturns: { scope: number; line: number }[];

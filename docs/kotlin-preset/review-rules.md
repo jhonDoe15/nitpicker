@@ -565,7 +565,13 @@ Thread.currentThread(); t.interrupt()`) or hands the exception off through a lam
   whose size does not read the collection's own size (`minOf(10, urls.size)` passes,
   `take(urls.size)` does not); a chunk variable over `chunked(n)` or `windowed(n)`; a count-driven
   worker pool (`repeat(workers)`, `1..workers`, `0 until concurrency`), while a count taken from a
-  size (`repeat(urls.size)`, `urls.indices`) stays a fan-out over the collection; and a task
+  size (`repeat(urls.size)`, `urls.indices`) stays a fan-out over the collection; a collection whose
+  size was checked earlier in the function (an `if` over `size`, `length` or `count()` with `>`, `>=`
+  or mirrored, alone or one side of `||`, that ends in `return`, `throw` or `error`, or a `require` or
+  `check` with `<`, `<=` or mirrored, alone or one side of `&&`), not assigned or grown after the
+  check, where a written limit (a number, a product, or a `val` of the same file holding a number) is
+  between 2 and 100 and a limit the rule cannot read counts; a top-level `val` or an `object` or
+  companion property of the project that holds a builder; and a task
   awaited (`await`, `join`, `get`) before the next element. A task started per chunk of
   `chunked(n)` is reported, since the number of chunks grows with the collection. Limits:
   `limitedParallelism` caps the threads that run the tasks, not the suspended calls in flight, so
