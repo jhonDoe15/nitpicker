@@ -62,10 +62,6 @@ impl Fixes {
         let suggest = edit.map(|edit| Suggestion { message_id: message_id.into(), data: None, edits: vec![edit] });
         Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
     }
-
-    pub fn is_empty(&self) -> bool {
-        self.fix.is_empty() && self.suggest.iter().all(|suggestion| suggestion.edits.is_empty())
-    }
 }
 
 /// One edit in ESLint's units: `[start, end, text]`.

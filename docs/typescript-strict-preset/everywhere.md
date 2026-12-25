@@ -129,6 +129,26 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   never compares the binding with the attempt (`conn === attempt`). Unknown types are never findings, and
   an assignment that always replaces the value without a guard is a fresh attempt and is left alone. Concurrent lazy loads that do not share one in-flight promise are not reported: that needs data flow across calls, and the rule reads one function at a time. A static field cached through the class name (`A.c ??= connect()`) is not tracked. A clear inside a `finally` block or a same-class helper that the rejection path calls counts. Allowed:
   `const attempt = start(); conn = attempt; try { return await attempt; } catch (error) { if (conn === attempt)
+The same holds for one promise per key in a `Map`; this form is report-only. `map.set(key, promise)`
+is reported when it runs only on a miss (`if (cached) return cached`, `if (!map.has(key))`, `if (!promise)`), the same function returns or awaits the entry
+on a hit, the promise can reject, and nothing removes the entry. The map must outlive the call and belong to this
+file alone: a module variable that is not exported, a `private`or`#` field, or a variable of a top-level factory
+  that returns the function. It stays silent when:
+  - any code of the file deletes, clears or replaces entries, except a close function and a reset for tests
+    (`resetUsersForTests`) that no `catch` or rejection callback calls, or passes the map on;
+  - the stored promise handles its own failure (`.catch(() => undefined)`, a second `then` callback, a function whose
+    `await`s are all inside `try` with a `catch` that does not throw), or a `.catch(...)` statement handles it apart;
+  - the failure would be the same again (`crypto.subtle` calls, `import()`, which the runtime remembers
+    itself), or the name of the map says that it keeps failures (`failures`, `errors`);
+  - the hit has another condition (`if (cached && !isStale(id))`), or the map lives for one operation: a local map, a
+    React hook, a factory or class that a function of the same file calls or constructs (also through a field of
+    another class, or a method that another method calls), one whose parameters name an operation (`context`, `requestContext`, `request`, `signal`,
+    `deadline`, `transaction`, also in a destructured parameter) or have the type of one (`AbortSignal`,
+    `CancellationToken`, `Pick<Input, 'signal'>`), or a class declared per operation (`Scope.REQUEST`,
+    `Scope.TRANSIENT`, `Scope.Operation`).
+    An owner that only another file creates once per request is still reported, which is why this form is report-only.
+    A public field, a `static` field, a `WeakMap` and a plain object are not read. Allowed:
+    `users.set(id, attempt); try { return await attempt; } catch (error) { users.delete(id); throw error; }`
 - `nitpicker/no-add-only-collection`: a long-lived collection must not only grow. For a `Map`, `Set` or array held
   in a class field of a long-lived class (one with a close, dispose, stop or shutdown function, a decorator, or a
   name ending in `Service`, `Manager`, `Registry`, `Store`, `Cache`, `Client`, `Server`, `Gateway` or `Repository`)

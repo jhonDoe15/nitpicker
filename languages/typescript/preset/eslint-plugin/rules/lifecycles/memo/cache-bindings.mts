@@ -126,20 +126,25 @@ function isClearValue(value: TSESTree.Node): boolean {
   );
 }
 
+function isRejectionStep(ancestor: TSESTree.Node): boolean {
+  return (
+    ancestor.type === AST_NODE_TYPES.CatchClause ||
+    (ancestor.type === AST_NODE_TYPES.BlockStatement &&
+      ancestor.parent.type === AST_NODE_TYPES.TryStatement &&
+      ancestor.parent.finalizer === ancestor) ||
+    (isFunctionNode(ancestor) &&
+      ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
+      ancestor.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
+      HANDLER_METHODS.has(nameOf(ancestor.parent.callee.property)))
+  );
+}
+
+export function isOnRejectionPath(node: TSESTree.Node): boolean {
+  return ancestorsOf(node).some(isRejectionStep);
+}
+
 function isRejectionPath(node: TSESTree.Node, fn: TSESTree.Node): boolean {
-  return ancestorsOf(node)
-    .slice(0, ancestorsOf(node).indexOf(fn))
-    .some(
-      (ancestor) =>
-        ancestor.type === AST_NODE_TYPES.CatchClause ||
-        (ancestor.type === AST_NODE_TYPES.BlockStatement &&
-          ancestor.parent.type === AST_NODE_TYPES.TryStatement &&
-          ancestor.parent.finalizer === ancestor) ||
-        (isFunctionNode(ancestor) &&
-          ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
-          ancestor.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-          HANDLER_METHODS.has(nameOf(ancestor.parent.callee.property))),
-    );
+  return ancestorsOf(node).slice(0, ancestorsOf(node).indexOf(fn)).some(isRejectionStep);
 }
 
 function clearsIn(

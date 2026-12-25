@@ -22,12 +22,19 @@ fn is_handler_function(ancestor: Node) -> bool {
     is_function(ancestor) && HANDLER_METHODS.contains(&property.as_deref().unwrap_or(""))
 }
 
+fn is_rejection_step(ancestor: Node) -> bool {
+    let finalizer = ancestor.is("BlockStatement")
+        && ancestor.parent().is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(ancestor));
+    ancestor.is("CatchClause") || finalizer || is_handler_function(ancestor)
+}
+
+/// `isOnRejectionPath`: the node is in a `catch`, a `finally` or a callback of `catch`, `then` or `finally`.
+pub fn is_on_rejection_path(node: Node) -> bool {
+    node.ancestors().any(is_rejection_step)
+}
+
 fn is_rejection_path(node: Node, function: Node) -> bool {
-    node.ancestors().take_while(|ancestor| *ancestor != function).any(|ancestor| {
-        let finalizer = ancestor.is("BlockStatement")
-            && ancestor.parent().is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(ancestor));
-        ancestor.is("CatchClause") || finalizer || is_handler_function(ancestor)
-    })
+    node.ancestors().take_while(|ancestor| *ancestor != function).any(is_rejection_step)
 }
 
 fn clears_in<'v>(source: &str, root: Node<'v>, binding: &CacheBinding) -> Vec<Node<'v>> {

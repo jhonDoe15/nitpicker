@@ -83,7 +83,7 @@ fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
     match matcher {
         Matcher::Kind(kind) => M::Kind(kind.clone()),
         Matcher::Regex(regex) => M::Regex(regex.clone()),
-        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(&written.source).expect("checked when the rule was read"))),
+        Matcher::Pattern(written) => M::Pattern(Box::new(pattern::compile(written).expect("checked when the rule was read"))),
         Matcher::XPath(query) => {
             queries.push(Parser::parse(query, Vec::new()).expect("checked when the rule was read").0);
             M::XPath(queries.len() - 1)
