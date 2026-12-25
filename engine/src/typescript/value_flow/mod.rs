@@ -6,7 +6,7 @@ mod shape;
 mod value;
 
 pub use machine::{Call, Machine, Rules, segments};
-pub use module::{Module, Top};
+pub use module::{Export, Module, Top};
 pub use modules::{Exported, Project};
 pub use shape::{Check, Field, Function, Object, Schema, Shape, Value};
 pub use value::{Origin, Place, key_name};

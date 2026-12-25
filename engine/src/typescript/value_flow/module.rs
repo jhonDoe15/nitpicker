@@ -30,7 +30,7 @@ pub struct Import {
     pub name: Option<String>,
 }
 
-pub(super) enum Export {
+pub enum Export {
     Local(String),
     From(String, Option<String>),
 }
@@ -42,8 +42,8 @@ pub struct Module<'a> {
     pub semantic: Semantic<'a>,
     pub imports: HashMap<String, Import>,
     pub tops: HashMap<String, Top<'a>>,
-    pub(super) exports: HashMap<String, Export>,
-    pub(super) stars: Vec<String>,
+    pub exports: HashMap<String, Export>,
+    pub stars: Vec<String>,
 }
 
 fn name_of(declaration: &Declaration) -> Option<String> {

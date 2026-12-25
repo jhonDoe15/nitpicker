@@ -1,0 +1,70 @@
+=== namespace of a star barrel
+--- server/charge.ts
+import { stripe } from './stripe';
+export const charge = (id, t) => stripe.paymentIntents.create({ amount: t, currency: 'usd', metadata: { productId: id } });
+--- server/index.ts
+export * from './charge';
+--- server/r.ts
+import * as pay from './index';
+export async function p1(req, res) { await pay.charge(req.body.productId, «req.body.total»); res.end(); }
+=== namespace of a named barrel
+--- server/charge.ts
+import { stripe } from './stripe';
+export const charge = (id, t) => stripe.paymentIntents.create({ amount: t, currency: 'usd', metadata: { productId: id } });
+--- server/index.ts
+export { charge } from './charge';
+--- server/r.ts
+import * as pay from './index';
+export async function p1(req, res) { await pay.charge(req.body.productId, «req.body.total»); res.end(); }
+=== star as a name
+--- server/charge.ts
+import { stripe } from './stripe';
+export const charge = (id, t) => stripe.paymentIntents.create({ amount: t, currency: 'usd', metadata: { productId: id } });
+--- server/index.ts
+export * as pay from './charge';
+--- server/r.ts
+import { pay } from './index';
+export async function p1(req, res) { await pay.charge(req.body.productId, «req.body.total»); res.end(); }
+=== a till: the seller types the amount on a card reader
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { amount, orderId } = req.body;
+  await stripe.paymentIntents.create({ amount: Math.round(amount * 100), currency: 'eur', payment_method_types: ['card_present'], on_behalf_of: req.user.account, metadata: { orderId } });
+  res.sendStatus(204);
+}
+=== a seller writes an invoice for a customer
+--- app/api/invoices/create/route.ts
+import { stripe } from '@/stripe';
+import { db } from '@/db';
+export async function POST(req) {
+  const { customerId, lineItems } = await req.json();
+  await db.from('invoices').insert([{ customer_id: customerId, status: 'draft' }]);
+  await stripe.checkout.sessions.create({ mode: 'payment', line_items: lineItems.map((item) => ({ price_data: { currency: 'usd', unit_amount: item.unit_price * 100, product_data: { name: item.name } }, quantity: item.quantity })) });
+  return Response.json({});
+}
+=== an investor chooses how much to invest
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { amount, planType } = req.body;
+  if (amount < 2000) return res.sendStatus(400);
+  await stripe.checkout.sessions.create({ line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: amount * 100, product_data: { name: `Investment - ${planType} Plan` } } }] });
+  res.sendStatus(204);
+}
+=== a till that shows a code to scan
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { amount, orderId } = req.body;
+  await stripe.checkout.sessions.create({ line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: amount * 100, product_data: { name: `TPV - ${orderId}` } } }] });
+  res.sendStatus(204);
+}
+=== an invoice that its customer pays with an amount of their own
+--- app/api/invoices/pay/route.ts
+import { stripe } from '@/stripe';
+export async function POST(req) {
+  const { invoiceId, total } = await req.json();
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd', metadata: { invoiceId } });
+  return Response.json({});
+}

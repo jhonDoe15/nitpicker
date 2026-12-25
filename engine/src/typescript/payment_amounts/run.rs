@@ -195,7 +195,7 @@ pub fn handler<'a>(
     said.extend(routes.iter().filter_map(|route| route.path.as_deref()));
     if said
         .iter()
-        .any(|text| words::lets_the_buyer_choose(text) || words::is_role(text))
+        .any(|text| words::lets_the_buyer_choose(text) || words::is_role(text) || words::writes_an_invoice(text))
         || handler.decorators.iter().any(|decorator| admits_a_role(decorator))
     {
         return Vec::new();

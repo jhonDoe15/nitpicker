@@ -2,7 +2,7 @@ use super::entries::{Entries, Handler, Route};
 use crate::engine::source::read_text;
 use crate::stated::facts::is_generated;
 use crate::typescript::resolve::Modules;
-use crate::typescript::value_flow::{Exported, Module, Project};
+use crate::typescript::value_flow::{Export, Exported, Module, Project};
 use oxc_span::{GetSpan, Span};
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -121,12 +121,25 @@ fn import<'a>(project: &mut Project<'a>, from: usize, path: &str, name: Option<&
     false
 }
 
+fn whole<'a>(project: &mut Project<'a>, module: usize, next: &mut Vec<Step>) -> bool {
+    let found = project.modules[module].clone();
+    let passed_on = found.exports.values().filter_map(|export| match export {
+        Export::From(source, name) => Some((source, name.as_deref())),
+        Export::Local(_) => None,
+    });
+    let mut pays = read(project, module, found.text, next);
+    for (source, name) in passed_on {
+        pays |= import(project, module, source, name, next);
+    }
+    for source in &found.stars {
+        pays |= import(project, module, source, None, next);
+    }
+    pays
+}
+
 fn open<'a>(project: &mut Project<'a>, step: &Step, next: &mut Vec<Step>) -> bool {
     match step {
-        Step::Whole(module) => {
-            let text = project.modules[*module].text;
-            read(project, *module, text, next)
-        }
+        Step::Whole(module) => whole(project, *module, next),
         Step::Name(module, name) => {
             let found = project.modules[*module].clone();
             if let Some(wanted) = found.imports.get(name.as_str()) {

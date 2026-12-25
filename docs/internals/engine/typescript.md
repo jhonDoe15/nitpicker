@@ -515,7 +515,7 @@ product, item, cart, order, booking, reservation, course, ticket, plan, package,
 It stays silent when:
 
 - the buyer may choose the amount (donation, tip, gift card, wallet, top-up, deposit, contribution, pledge, sponsor,
-  gratuity, fundraiser, charity, tithe, zakat, bid), said by a route, a name, a text or a key of the payment call. The
+  gratuity, fundraiser, charity, tithe, zakat, bid, investment, a card reader), said by a route, a name, a text or a key of the payment call. The
   single word `bid`, a `...walletAddress` and a party's wallet such as `buyerWallet` are ids and addresses, not choices;
 - the value is compared with something the server knows: a stored record, a literal it must equal, a list, a schema of
   literals, a zod `refine`, `superRefine` or `transform` that does so, a price used in a query's `where`;
@@ -523,6 +523,7 @@ It stays silent when:
   is fine), also written into the request's own objects, or the amount is held between two bounds of the server;
 - a value of the request is multiplied or divided by a whole number that is not a power of ten, which makes it a count,
   unless its name says it is a price or an amount;
+- the route writes an invoice for someone else, told by its path (`invoices/create`, `invoices/new`);
 - only staff or a signed caller can reach the handler (a role check, a secret, a signature), also where the route is
   registered;
 - the value passes through code the rule cannot read, such as an unknown function, schema or middleware. Functions that
@@ -535,7 +536,8 @@ Java and Kotlin are not covered: the rule runs on the TypeScript engine.
 
 Known limits:
 
-- Remix `action` and `loader` functions are not read.
+- Remix `action` and `loader` functions are not read, and neither are Netlify and AWS Lambda handlers
+  (`exports.handler = async (event) => ...`, #6673).
 - A price that another service is asked about with `fetch`, answering yes or no, is still reported.
 - A seller who charges on their own account (`stripeAccount`), or who is let in by a comparison of the user's type, is
   still reported.

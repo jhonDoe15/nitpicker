@@ -16,7 +16,7 @@ const BOUGHT: [&str; 14] = [
     "sku",
     "variant",
 ];
-const CHOSEN: [&str; 28] = [
+const CHOSEN: [&str; 34] = [
     "donation",
     "donations",
     "donate",
@@ -45,14 +45,22 @@ const CHOSEN: [&str; 28] = [
     "charities",
     "bid",
     "bids",
+    "invest",
+    "investing",
+    "investor",
+    "investors",
+    "investment",
+    "investments",
 ];
-const CHOSEN_PAIRS: [(&str, &str); 6] = [
+const CHOSEN_PAIRS: [(&str, &str); 8] = [
     ("gift", "card"),
     ("gift", "cards"),
     ("top", "up"),
     ("add", "funds"),
     ("recharge", ""),
     ("giftcard", ""),
+    ("card", "present"),
+    ("interac", "present"),
 ];
 const COUNTS: [&str; 24] = [
     "quantity", "qty", "seats", "nights", "count", "credits", "pieces", "units", "guests", "people", "persons", "days",
@@ -149,12 +157,22 @@ pub fn lets_the_buyer_choose(text: &str) -> bool {
     if found == ["bid"] {
         return false;
     }
+    let mut parts = text.split(|found: char| !found.is_alphanumeric());
+    if parts.any(|part| part.eq_ignore_ascii_case("tpv")) {
+        return true;
+    }
     let single = |(at, word): (usize, &String)| CHOSEN.contains(&word.as_str()) && !is_address(&found, at);
     found.iter().enumerate().any(single)
         || CHOSEN_PAIRS.iter().any(|(first, second)| match second.is_empty() {
             true => found.iter().any(|word| word == first),
             false => found.windows(2).any(|pair| pair[0] == *first && pair[1] == *second),
         })
+}
+
+pub fn writes_an_invoice(path: &str) -> bool {
+    words(path)
+        .windows(2)
+        .any(|pair| matches!(pair[0].as_str(), "invoice" | "invoices") && matches!(pair[1].as_str(), "create" | "new"))
 }
 
 pub fn counts_pieces(name: &str) -> bool {
