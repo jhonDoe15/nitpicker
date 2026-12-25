@@ -1982,9 +1982,18 @@ let $jumps := function($s) {
 return
 //IfStatement[@Else = true()]
   [not(parent::IfStatement and count(preceding-sibling::*) = 2)]
+  [not(*[1][self::UnaryExpression[@Operator = '!']
+             or self::InfixExpression[@Operator = '!='][not(NullLiteral)]])]
   [$jumps(*[2]) or $jumps(*[2][self::Block]/*[last()])]
-  [let $declared := *[3][self::Block]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name
-   return not(following-sibling::*/descendant-or-self::VariableId[@Name = $declared])]
+  [not(*[2][self::Block]) or count(*[2]/*) <= 2]
+  [*[3][self::Block][count(*) >= 3]
+    /descendant::*[self::IfStatement or self::ForStatement or self::ForeachStatement or self::WhileStatement
+                   or self::DoStatement or self::SwitchStatement or self::TryStatement]]
+  [let $declared := *[3]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
+       $classes := *[3]/LocalClassStatement/*/@SimpleName,
+       $later := ancestor-or-self::*[ancestor::Block]/following-sibling::*/descendant-or-self::*
+   return not($later[self::VariableId or self::VariableAccess][@Name = $declared])
+          and not($later[@SimpleName = $classes])]
   /*[3]
 ]]></value>
       </property>
