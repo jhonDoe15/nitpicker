@@ -102,6 +102,70 @@ describe('a type inside another', () => {
   });
 });
 
+describe('a call that lists the nested types of a class', () => {
+  const PAGE = '  record Page(int at) {}';
+  const LISTS =
+    'class Lists {\n  Object[] of(Class<?> type) { return type.getDeclaredClasses(); }\n}\n';
+
+  function found(more: Readonly<Record<string, string>>) {
+    return symbolsOf(
+      PAGE,
+      Object.keys(more).map((name): Pair => ['shop.App', `shop.${name}`]),
+      more,
+    );
+  }
+
+  it.each<[string, Readonly<Record<string, string>>]>([
+    ['the class', { Menu: 'class Menu {\n  Object all = Report.class.getClasses();\n}\n' }],
+    [
+      'a class that another file passes on',
+      { Lists: LISTS, Menu: 'class Menu {\n  Object all = new Lists().of(Report.class);\n}\n' },
+    ],
+    [
+      'an heir, which inherits its nested types',
+      {
+        Lists: LISTS,
+        Heir: 'class Heir extends Report {}\n',
+        Menu: 'class Menu {\n  Object all = new Lists().of(Heir.class);\n}\n',
+      },
+    ],
+    [
+      'the class of any object',
+      {
+        Menu: 'class Menu {\n  Object of(Object any) { return any.getClass().getClasses(); }\n}\n',
+      },
+    ],
+    [
+      'a class it gets as a function',
+      {
+        Menu: 'class Menu {\n  Object all = Stream.of(Report.class).map(Class::getDeclaredClasses);\n}\n',
+      },
+    ],
+  ])('protects them when it names %s', (_reason, more) => {
+    expect(found(more)).toEqual([]);
+  });
+
+  it.each<[string, Readonly<Record<string, string>>]>([
+    [
+      'another class',
+      { Menu: 'class Menu {\n  Object all = Menu.class.getDeclaredClasses();\n}\n' },
+    ],
+    [
+      'any class, and only a logger takes this one',
+      {
+        Lists: LISTS,
+        Menu: 'class Menu {\n  Logger log = LoggerFactory.getLogger(Report.class);\n}\n',
+      },
+    ],
+    [
+      'none, because it takes a value',
+      { Menu: 'class Menu {\n  Object all = school.getClasses(1);\n}\n' },
+    ],
+  ])('does not protect them when it names %s', (_reason, more) => {
+    expect(found(more)).toEqual(['shop.Report.Page']);
+  });
+});
+
 it('never fails the run', () => {
   const files = { Report: 'class Report {\n  record Page(int at) {}\n}\n' };
   const found = findingsOf(files, [['shop.App', 'shop.Report']]);

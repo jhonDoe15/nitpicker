@@ -1,5 +1,4 @@
 import { blankLiterals } from '../../java-sources.mts';
-import type { ProjectText } from '../../project-texts.mts';
 import {
   PRIVATE,
   TYPE_HEADER,
@@ -18,7 +17,7 @@ import {
   unnamed,
   type Texts,
 } from '../named-anywhere.mts';
-import { outersPutTogether, reachedThrough } from './outer-names.mts';
+import { outersPutTogether, reachedByReflection, reachedThrough } from './outer-names.mts';
 
 export type Nested = Declaration & {
   readonly binaryName: string;
@@ -30,8 +29,6 @@ type Open = { readonly block: Block; readonly path: readonly string[] };
 type Edge = { readonly source: string; readonly target: string };
 
 const TOP: Open = { block: 'top', path: [] };
-const FOUND_THROUGH_OUTER =
-  /\bget(?:Declared)?Classes\s*\(|\bget(?:PermittedSubclasses|NestMembers)\s*\(/u;
 const GENERATED_FOR_OUTER = /Builder$|^(?:Fields|DefaultImpls)$/u;
 
 function headerOf({ segment }: Segment, { block }: Open): RegExpExecArray | undefined {
@@ -131,17 +128,20 @@ export function nestedCandidates(build: WholeBuild, outers: readonly Declaration
 
 export function unnamedNested(candidates: readonly Nested[], build: WholeBuild): Nested[] {
   const texts = build.texts();
-  if (candidates.length === 0 || texts.some((text) => isReadThroughOuter(text))) {
+  if (candidates.length === 0) {
     return [];
   }
   const outersOf = reachedThrough(texts);
+  const isReflected = reachedByReflection(texts);
   const putTogether = outersPutTogether(texts);
   function isNamed(named: Texts, nested: Nested): boolean {
+    const heirs = outersOf(nested.outer.simpleName);
     return (
       isNamedOutsideCode(named, nested) ||
       isNamedOutsideCode(named, nested.outer) ||
       putTogether.has(nested.outer.simpleName) ||
-      isNamedInCode(named, nested, outersOf(nested.outer.simpleName))
+      isReflected(heirs) ||
+      isNamedInCode(named, nested, heirs)
     );
   }
   const left = unnamed(
@@ -151,8 +151,4 @@ export function unnamedNested(candidates: readonly Nested[], build: WholeBuild):
   ).map(({ nested }) => nested);
   const names = new Set(left.map(({ binaryName }) => binaryName));
   return left.filter((nested) => !isInsideOther(nested, names));
-}
-
-function isReadThroughOuter({ code }: ProjectText): boolean {
-  return code !== undefined && FOUND_THROUGH_OUTER.test(code);
 }

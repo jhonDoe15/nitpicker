@@ -919,7 +919,10 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   - it has a supertype and the build loads classes by a computed name (`Class.forName(name)`, `loadClass`, class
     names in JSON);
   - for a nested type: its name ends in `Builder` or is `Fields` or `DefaultImpls`, which tools generate or fill,
-    a type inside it is used, or code goes through all nested types (`getDeclaredClasses`).
+    a type inside it is used, or code may list the nested types of the class around it (`getDeclaredClasses`,
+    `getClasses`). That is the case when the file with such a call names that class, when code passes on its class
+    literal other than to a logger, or, for every class, when the call reads the class of an object
+    (`any.getClass().getClasses()`).
 - `unused-method` (`engine/src/java/index/unused_methods/`, Java sources, report-only) asks the build index (see
   "The build index" in `engine/README.md`), so it runs in a Gradle or Maven run of the whole build. It reports a
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and
