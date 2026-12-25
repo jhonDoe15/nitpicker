@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { appendAll } from '../../shared/lists/lists.mts';
 import { scoreLabelChange, type LabelChange } from './score.mts';
 import { rank, type Node, type Ranked } from './share.mts';
 
@@ -62,7 +63,10 @@ function pages(api: Api, path: string): Issue[] {
   Array.from({ length: MAX_PAGES }, (_, index) => index + 1).some((page) => {
     const batch = api.get(`${path}${separator}per_page=${String(PAGE_SIZE)}&page=${String(page)}`);
     const list: unknown[] = Array.isArray(batch) ? batch : [];
-    items.push(...list.map(toIssue).filter((issue) => issue !== undefined));
+    appendAll(
+      items,
+      list.map(toIssue).filter((issue) => issue !== undefined),
+    );
     return list.length < PAGE_SIZE;
   });
   return items;
