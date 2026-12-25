@@ -106,6 +106,9 @@ jobs:
             ~/.cargo/git
             engine/target
           key: engine-test-crates-v2-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: Formatting of the engine
+        run: rustup component add rustfmt && cargo fmt --check
+        working-directory: engine
       - name: Build the engine and its tests
         run: cargo test --release --locked --no-run
         working-directory: engine
