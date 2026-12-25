@@ -88,6 +88,34 @@ describe('a type inside another', () => {
       [['shop.App', 'shop.Menu']],
       { Menu: 'class Menu {\n  int size = Report.Page.SIZE;\n}\n' },
     ],
+    [
+      'a class two levels below takes a constant of it',
+      '  static class Page {\n    static final int SIZE = 4;\n  }',
+      [
+        ['shop.App', 'shop.Menu'],
+        ['shop.App', 'shop.Middle'],
+      ],
+      {
+        Middle: 'class Middle extends Report {}\n',
+        Menu: 'class Menu extends Middle {\n  int size = Page.SIZE;\n}\n',
+      },
+    ],
+    [
+      'its name is put together from a text',
+      '  static class Page {}',
+      [['shop.App', 'shop.Menu']],
+      {
+        Menu: 'class Menu {\n  Object at(String name) { return find("shop.Report$" + name); }\n}\n',
+      },
+    ],
+    [
+      'its name is put together from the class around it',
+      '  static class Page {}',
+      [['shop.App', 'shop.Menu']],
+      {
+        Menu: 'class Menu {\n  Object at(String name) { return find(Report.class.getName() + "$" + name); }\n}\n',
+      },
+    ],
   ])('is left alone when %s', (_reason, body, main, more) => {
     expect(symbolsOf(body, main, more)).toEqual([]);
   });

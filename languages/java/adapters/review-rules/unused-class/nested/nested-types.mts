@@ -1,4 +1,3 @@
-import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { blankLiterals } from '../../java-sources.mts';
 import type { ProjectText } from '../../project-texts.mts';
 import {
@@ -11,7 +10,15 @@ import {
   type Segment,
 } from '../../whole-build/public-declarations.mts';
 import type { Declaration, WholeBuild } from '../../whole-build/whole-build.mts';
-import { isNamedOutsideCode, mentions, ownText, unnamed, type Texts } from '../named-anywhere.mts';
+import {
+  isNamedOutsideCode,
+  mentions,
+  namesIn,
+  ownText,
+  unnamed,
+  type Texts,
+} from '../named-anywhere.mts';
+import { outersPutTogether, reachedThrough } from './outer-names.mts';
 
 export type Nested = Declaration & {
   readonly binaryName: string;
@@ -86,10 +93,13 @@ function usedNames(edges: readonly Edge[]): Set<string> {
   );
 }
 
-function isNamedInCode({ files }: Texts, { simpleName, outer, source }: Nested): boolean {
-  const names = new RegExp(String.raw`(?<![\w$])${escapeRegExp(outer.simpleName)}(?!\w)`, 'u');
+function isNamedInCode(
+  { files }: Texts,
+  { simpleName, source }: Nested,
+  outers: ReadonlySet<string>,
+): boolean {
   return (files.get(simpleName) ?? []).some(
-    ({ file, named }) => file !== source.file && names.test(named),
+    ({ file, named }) => file !== source.file && namesIn(named).some((name) => outers.has(name)),
   );
 }
 
@@ -121,15 +131,18 @@ export function nestedCandidates(build: WholeBuild, outers: readonly Declaration
 
 export function unnamedNested(candidates: readonly Nested[], build: WholeBuild): Nested[] {
   const texts = build.texts();
+  if (candidates.length === 0 || texts.some((text) => isReadThroughOuter(text))) {
+    return [];
+  }
+  const outersOf = reachedThrough(texts);
+  const putTogether = outersPutTogether(texts);
   function isNamed(named: Texts, nested: Nested): boolean {
     return (
       isNamedOutsideCode(named, nested) ||
       isNamedOutsideCode(named, nested.outer) ||
-      isNamedInCode(named, nested)
+      putTogether.has(nested.outer.simpleName) ||
+      isNamedInCode(named, nested, outersOf(nested.outer.simpleName))
     );
-  }
-  if (candidates.length === 0 || texts.some((text) => isReadThroughOuter(text))) {
-    return [];
   }
   const left = unnamed(
     candidates.map((nested) => ({ nested, names: [nested.simpleName] })),

@@ -23,7 +23,7 @@ export type Texts = {
   readonly prefixes: readonly string[];
 };
 
-function namesIn(text: string): string[] {
+export function namesIn(text: string): string[] {
   return wordsIn(text).flatMap((word) => [word, ...(word.includes('$') ? word.split('$') : [])]);
 }
 
