@@ -1,0 +1,123 @@
+AmbiguousName BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Name ParenthesisDepth Parenthesized
+Annotation BeginColumn BeginLine EndColumn EndLine Image SimpleName
+AnnotationMemberList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+AnnotationTypeBody BeginColumn BeginLine Empty EndColumn EndLine Image Size
+AnnotationTypeDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+AnonymousClassDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+ArgumentList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+ArrayAccess AccessType BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+ArrayAllocation ArrayDepth BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+ArrayDimExpr BeginColumn BeginLine EndColumn EndLine Image Varargs
+ArrayDimensions BeginColumn BeginLine Empty EndColumn EndLine Image Size
+ArrayInitializer BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Length ParenthesisDepth Parenthesized
+ArrayType ArrayDepth BeginColumn BeginLine EndColumn EndLine Image
+ArrayTypeDim BeginColumn BeginLine EndColumn EndLine Image Varargs
+AssertStatement BeginColumn BeginLine DetailMessage EndColumn EndLine Image
+AssignmentExpression BeginColumn BeginLine CompileTimeConstant Compound EndColumn EndLine Expression Image Operator ParenthesisDepth Parenthesized
+Block BeginColumn BeginLine Empty EndColumn EndLine Image Size containsComment
+BooleanLiteral BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image LiteralText ParenthesisDepth Parenthesized True
+BreakStatement BeginColumn BeginLine EndColumn EndLine Image Label
+CastExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+CatchClause BeginColumn BeginLine EndColumn EndLine Image
+CatchParameter BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image Multicatch Name Visibility
+CharLiteral BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image LiteralText ParenthesisDepth Parenthesized
+ClassBody BeginColumn BeginLine Empty EndColumn EndLine Image Size
+ClassDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+ClassLiteral BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+ClassType BeginColumn BeginLine EndColumn EndLine FullyQualified Image PackageQualifier SimpleName
+CompactConstructorDeclaration BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Image Visibility
+CompilationUnit BeginColumn BeginLine Compact EndColumn EndLine Image PackageName
+ConditionalExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+ConstructorCall AnonymousClass BeginColumn BeginLine CompileTimeConstant DiamondTypeArgs EndColumn EndLine Expression Image MethodName ParenthesisDepth Parenthesized QualifiedInstanceCreation
+ConstructorDeclaration Abstract Arity BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image Name Static Varargs Visibility containsComment
+ContinueStatement BeginColumn BeginLine EndColumn EndLine Image Label
+DefaultValue BeginColumn BeginLine EndColumn EndLine Image
+DoStatement BeginColumn BeginLine EndColumn EndLine Image
+EmptyDeclaration BeginColumn BeginLine EndColumn EndLine Image
+EmptyStatement BeginColumn BeginLine EndColumn EndLine Image
+EnumBody BeginColumn BeginLine Empty EndColumn EndLine Image SeparatorSemi Size TrailingComma
+EnumConstant AnonymousClass BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Image MethodName Name Visibility
+EnumDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+ExplicitConstructorInvocation ArgumentCount BeginColumn BeginLine EndColumn EndLine Image MethodName Qualified Super This
+ExpressionStatement BeginColumn BeginLine EndColumn EndLine Image
+ExtendsList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+FieldAccess AccessType BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Name ParenthesisDepth Parenthesized
+FieldDeclaration BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Image Static VariableName Visibility
+FinallyClause BeginColumn BeginLine EndColumn EndLine Image
+ForInit BeginColumn BeginLine EndColumn EndLine Image
+ForStatement BeginColumn BeginLine EndColumn EndLine Image
+ForUpdate BeginColumn BeginLine EndColumn EndLine Image
+ForeachStatement BeginColumn BeginLine EndColumn EndLine Image
+FormalParameter BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image Varargs Visibility
+FormalParameters BeginColumn BeginLine Empty EndColumn EndLine Image Size
+Guard BeginColumn BeginLine EndColumn EndLine Image
+IfStatement BeginColumn BeginLine Else EndColumn EndLine Image
+ImplementsList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+ImplicitClassDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+ImportDeclaration BeginColumn BeginLine EndColumn EndLine Image ImportOnDemand ImportedName ImportedSimpleName ModuleImport PackageName Static
+InfixExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Operator ParenthesisDepth Parenthesized
+Initializer BeginColumn BeginLine EndColumn EndLine Image Static
+IntersectionType BeginColumn BeginLine EndColumn EndLine Image
+LabeledStatement BeginColumn BeginLine EndColumn EndLine Image Label
+LambdaExpression Arity BeginColumn BeginLine BlockBody CompileTimeConstant EndColumn EndLine ExplicitlyTyped Expression ExpressionBody Image ParenthesisDepth Parenthesized
+LambdaParameter BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image TypeInferred Visibility
+LambdaParameterList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+LocalClassStatement BeginColumn BeginLine EndColumn EndLine Image
+LocalVariableDeclaration BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image TypeInferred Visibility
+MemberValueArrayInitializer BeginColumn BeginLine EndColumn EndLine Image
+MemberValuePair BeginColumn BeginLine EndColumn EndLine Image Name Shorthand
+MethodCall BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image MethodName ParenthesisDepth Parenthesized
+MethodDeclaration Abstract Arity BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Final Image MainMethod Name Overridden Static Varargs Visibility Void
+MethodReference BeginColumn BeginLine CompileTimeConstant ConstructorReference EndColumn EndLine Expression Image MethodName ParenthesisDepth Parenthesized
+ModifierList BeginColumn BeginLine EffectiveModifiers EndColumn EndLine ExplicitModifiers Image
+ModuleDeclaration BeginColumn BeginLine EndColumn EndLine Image Name Open
+ModuleExportsDirective BeginColumn BeginLine EndColumn EndLine Image PackageName
+ModuleName BeginColumn BeginLine EndColumn EndLine Image Name
+ModuleOpensDirective BeginColumn BeginLine EndColumn EndLine Image PackageName
+ModuleProvidesDirective BeginColumn BeginLine EndColumn EndLine Image
+ModuleRequiresDirective BeginColumn BeginLine EndColumn EndLine Image Static Transitive
+ModuleUsesDirective BeginColumn BeginLine EndColumn EndLine Image
+NullLiteral BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image LiteralText ParenthesisDepth Parenthesized
+NumericLiteral Base BeginColumn BeginLine CompileTimeConstant DoubleLiteral EndColumn EndLine Expression FloatLiteral Image IntLiteral Integral LiteralText LongLiteral ParenthesisDepth Parenthesized ValueAsDouble ValueAsFloat ValueAsInt ValueAsLong
+PackageDeclaration BeginColumn BeginLine EndColumn EndLine Image Name
+PatternExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+PatternList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+PermitsList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+PrimitiveType BeginColumn BeginLine EndColumn EndLine Image Kind
+ReceiverParameter BeginColumn BeginLine EndColumn EndLine Image
+RecordBody BeginColumn BeginLine Empty EndColumn EndLine Image Size
+RecordComponent BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Image Varargs Visibility
+RecordComponentList BeginColumn BeginLine Empty EndColumn EndLine Image Size Varargs
+RecordDeclaration Abstract Annotation Anonymous BeginColumn BeginLine BinaryName CanonicalName EffectiveVisibility EndColumn EndLine Enum Final Image Interface Local Nested PackageName Record RegularClass RegularInterface SimpleName Static TopLevel UnnamedToplevelClass Visibility
+RecordPattern BeginColumn BeginLine EndColumn EndLine Image
+Resource BeginColumn BeginLine ConciseResource EndColumn EndLine Image StableName
+ResourceList BeginColumn BeginLine Empty EndColumn EndLine Image Size TrailingSemiColon
+ReturnStatement BeginColumn BeginLine EndColumn EndLine Image
+StatementExpressionList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+StringLiteral BeginColumn BeginLine CompileTimeConstant ConstValue Empty EndColumn EndLine Expression Image Length LiteralText ParenthesisDepth Parenthesized TextBlock
+SuperExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+SwitchArrowBranch BeginColumn BeginLine Default EndColumn EndLine Image
+SwitchExpression BeginColumn BeginLine CompileTimeConstant DefaultCase EndColumn EndLine EnumSwitch Exhaustive ExhaustiveEnumSwitch Expression FallthroughSwitch Image ParenthesisDepth Parenthesized
+SwitchFallthroughBranch BeginColumn BeginLine Default EndColumn EndLine Image
+SwitchLabel BeginColumn BeginLine Default EndColumn EndLine Image PatternLabel
+SwitchStatement BeginColumn BeginLine DefaultCase EndColumn EndLine EnumSwitch Exhaustive ExhaustiveEnumSwitch FallthroughSwitch Image
+SynchronizedStatement BeginColumn BeginLine EndColumn EndLine Image
+ThisExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+ThrowStatement BeginColumn BeginLine EndColumn EndLine Image
+ThrowsList BeginColumn BeginLine Empty EndColumn EndLine Image Size
+TryStatement BeginColumn BeginLine EndColumn EndLine Image TryWithResources
+TypeArguments BeginColumn BeginLine Diamond Empty EndColumn EndLine Image Size
+TypeExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image ParenthesisDepth Parenthesized
+TypeParameter BeginColumn BeginLine EndColumn EndLine Image Name TypeBound
+TypeParameters BeginColumn BeginLine Empty EndColumn EndLine Image Size
+TypePattern BeginColumn BeginLine EffectiveVisibility EndColumn EndLine Image Visibility
+UnaryExpression BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Operator ParenthesisDepth Parenthesized
+UnionType BeginColumn BeginLine EndColumn EndLine Image
+UnnamedPattern BeginColumn BeginLine EndColumn EndLine Image
+VariableAccess AccessType BeginColumn BeginLine CompileTimeConstant EndColumn EndLine Expression Image Name ParenthesisDepth Parenthesized
+VariableDeclarator BeginColumn BeginLine EndColumn EndLine Image Initializer Name
+VariableId ArrayType BeginColumn BeginLine EffectiveVisibility EndColumn EndLine EnumConstant ExceptionBlockParameter Field Final ForLoopVariable ForeachVariable FormalParameter Image LambdaParameter LocalVariable Name PatternBinding RecordComponent ResourceDeclaration Static TypeInferred Unnamed Visibility
+VoidType BeginColumn BeginLine EndColumn EndLine Image
+WhileStatement BeginColumn BeginLine EndColumn EndLine Image
+WildcardType BeginColumn BeginLine EndColumn EndLine Image LowerBound UpperBound
+YieldStatement BeginColumn BeginLine EndColumn EndLine Image

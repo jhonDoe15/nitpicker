@@ -10,7 +10,12 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaReport } from '../../java-diff.mts';
-import type { BuildCommand, StartFolders, StartReport } from '../errorprone-start/start-run.mts';
+import {
+  removeFolders,
+  type BuildCommand,
+  type StartFolders,
+  type StartReport,
+} from '../errorprone-start/start-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -141,8 +146,13 @@ export function checkstyleRun(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  const report = collect(project, { ...build, policy, reportDirectory, environment });
-  return checkstyleRunOf(report, { build, project, reportDirectory });
+  try {
+    const report = collect(project, { ...build, policy, reportDirectory, environment });
+    return checkstyleRunOf(report, { build, project, reportDirectory });
+  } catch (error) {
+    removeFolders([{ folders: [project, reportDirectory] }]);
+    throw error;
+  }
 }
 
-export { removeFolders as removeCheckstyleFolders } from '../errorprone-start/start-run.mts';
+export { removeFolders as removeCheckstyleFolders };

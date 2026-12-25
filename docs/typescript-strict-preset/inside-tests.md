@@ -275,12 +275,15 @@ counts code of another workspace package.
   `Array.of`, `Object.keys`, `values`, `entries`) or on a name declared with an array type, and the same
   in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
   reported: the lines of a text are still the text. A name, member or call also counts as a
-  list when a type, a constant or a function of this file or of another project file shows it: an alias or
-  interface with an array type, a constant that builds an array, a property of a constant object literal
-  without a type, or a function that declares or returns one. Named, default and namespace imports,
-  re-exports and `export *` are followed.
-  Still reported, so declare the type: a function that returns the pieces of a `split`, a `let` without a type,
-  a property of an object literal with a spread or a computed key, and a value whose type comes from an installed package.
+  list when a type, a value or a function of this file or of another project file shows it: an alias or
+  interface with an array type, a variable that starts as an array, or a function that declares or returns one.
+  The list may be a member of an object or an item of another list, at any depth (`report.rows[0].ids`,
+  `const { ids } = reportOf(x)`), through interfaces with what they extend, joined types, `Record`, `Partial`,
+  `Pick`, `Omit` and the like. Named, default and namespace imports, re-exports and `export *` are followed;
+  `export * as name` is not.
+  Still reported, so declare the type: a member that a function makes from the pieces of a `split`, a `let` that
+  starts without a value and a type, in a JavaScript file also a variable that is set again, a property of an object
+  literal with a spread or a computed key, and a value whose type comes from an installed package.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric

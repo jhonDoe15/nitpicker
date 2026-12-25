@@ -115,7 +115,7 @@ describe('Error Prone and the files the engine hands back', () => {
     const findings = [row(second, 'SystemOut'), marker(second, '_MayReport')];
 
     errorProneOnEngine(plan, environment, {
-      run: engineWriting({ findings, syntaxErrorFiles: [first] }),
+      run: engineWriting({ findings, unparsed: [first] }),
     });
 
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([]);

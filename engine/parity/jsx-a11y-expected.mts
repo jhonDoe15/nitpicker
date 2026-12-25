@@ -1,6 +1,7 @@
 // Writes what ESLint reports for a list of files with the eslint-plugin-jsx-a11y-x rules the engine runs, with the
 // options the React preset gives them and no `jsx-a11y-x` settings, for comparison with
-// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`.
+// `nitpicker-engine typescript-lint --files <list> --rules <the same rules>`.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/jsx-a11y-expected.mts <list> <out.json> <rules>
 // `rules` is a comma-separated list of `jsx-a11y/<name>` ids. Each line of the list is the path to read, a tab, and
 // the path to report. A row with suggestions carries them as the engine writes them: two empty places, then

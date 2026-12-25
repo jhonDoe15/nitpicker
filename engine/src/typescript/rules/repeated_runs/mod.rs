@@ -15,6 +15,8 @@ const ITERATION_METHODS: &[&str] = &[
     "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some",
     "sort", "toSorted",
 ];
+/// What holds one value at most: its `map` and `flatMap` run their function once.
+const SINGLE_VALUES: &[&str] = &["Effect", "Either", "Exit", "Layer", "Option", "Result", "TaskEither"];
 const LISTENER_METHODS: &[&str] = &["addEventListener", "addListener", "on", "once", "prependListener", "prependOnceListener", "subscribe"];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -67,6 +69,18 @@ pub fn called_member(call: Node) -> Option<Node> {
     callee.is("MemberExpression").then_some(callee)
 }
 
+/// `mapsOneValue`: `Effect.map(..)` and the like.
+fn maps_one_value(member: Node, method: &str) -> bool {
+    let object = member.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
+    matches!(method, "flatMap" | "map") && object.is_some_and(|name| SINGLE_VALUES.contains(&name.as_ref()))
+}
+
+/// `runsOnOneValue`: a function that such a step runs in place.
+pub fn runs_on_one_value(function: Node) -> bool {
+    let member = outer_of(function).parent().filter(|call| call.is("CallExpression")).and_then(called_member);
+    member.is_some_and(|member| member_name(member).is_some_and(|name| maps_one_value(member, &name)))
+}
+
 /// `callbackRole`, without the recursion role.
 pub fn callback_role(function: Node) -> Option<Role> {
     let outer = outer_of(function);
@@ -74,7 +88,8 @@ pub fn callback_role(function: Node) -> Option<Role> {
     if !call.nodes("arguments").contains(&outer) {
         return None;
     }
-    let name = member_name(called_member(call)?)?;
+    let member = called_member(call)?;
+    let name = member_name(member).filter(|name| !maps_one_value(member, name))?;
     if ITERATION_METHODS.contains(&name.as_str()) {
         return Some(Role::Callback);
     }

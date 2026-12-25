@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { lintReport } from '../../../../../../shared/engine/report/test-support/written-report.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { JAVA_RULES_NOT_RUN_RULE, runCustomRules } from './custom-rules.mts';
 import { typescriptRows, type Pass } from './engine-passes.mts';
@@ -95,7 +96,7 @@ describe('running the custom rules through the engine', () => {
     policy({ sources: ['rules'], languages: ['typescript', 'java'], javaAnalyzer: true });
     engine({
       check: CHECKED,
-      typescript: { out: [['src/a.ts', 'custom/no-eval', 1, 1, 'no eval', 1, 5]] },
+      typescript: { out: lintReport([['src/a.ts', 'custom/no-eval', 1, 1, 'no eval', 1, 5]]) },
       java: { status: 3 },
     });
     expect(
@@ -109,7 +110,7 @@ describe('running the custom rules through the engine', () => {
 
   it('notes the java rules that did not run because the project disables the Java analyzer', () => {
     policy({ sources: ['rules'], languages: ['typescript', 'java'] });
-    engine({ check: CHECKED, typescript: { out: [] }, java: { status: 3 } });
+    engine({ check: CHECKED, typescript: { out: lintReport([]) }, java: { status: 3 } });
     expect(runCustomRules(optionsFor())).toEqual([
       {
         tool: 'custom-rules',
@@ -128,7 +129,7 @@ describe('running the custom rules through the engine', () => {
     policy({ sources: ['rules'] });
     engine({
       check: { stdout: `${JSON.stringify([TS_RULE])}\n` },
-      typescript: { out: [] },
+      typescript: { out: lintReport([]) },
     });
     expect(runCustomRules(optionsFor())).toEqual([]);
   });
@@ -139,7 +140,7 @@ describe('running the custom rules through the engine', () => {
     policy({ sources: ['rules'] });
     engine({
       check: { stdout: `${JSON.stringify([{ ...TS_RULE, types: true }])}\n` },
-      typescript: { out: [] },
+      typescript: { out: lintReport([]) },
     });
     runCustomRules(optionsFor());
     rmSync(tsconfig);
@@ -250,10 +251,10 @@ describe('the engine passes', () => {
 
   it('gives the typescript pass the compiler only when a rule asks for types', () => {
     const types = { compiler: '/tsc', project: path.join(project, 'tsconfig.json') };
-    engine({ typescript: { out: [] } });
+    engine({ typescript: { out: lintReport([]) } });
     typescriptRows({ ...passFor([RULE]), types }, () => ['src/a.ts']);
     expect(calls()[0]).not.toContain('--compiler');
-    engine({ typescript: { out: [] } });
+    engine({ typescript: { out: lintReport([]) } });
     typescriptRows({ ...passFor([{ ...RULE, types: true }]), types }, () => ['src/a.ts']);
     expect(calls()[0]).toBe(
       [

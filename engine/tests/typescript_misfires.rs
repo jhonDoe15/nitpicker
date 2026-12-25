@@ -108,7 +108,14 @@ fn other_spellings_report_only_the_real_findings() {
 #[test]
 fn types_and_functions_of_other_files_settle_what_a_name_holds() {
     let rules = "no-partial-output-assertion,require-tree-sitter-error-check";
-    let files = ["lists/membership.test.ts", "lists/imported.test.ts", "trees/passed.ts", "trees/walks.ts"];
+    let files = [
+        "lists/membership.test.ts",
+        "lists/imported.test.ts",
+        "lists/held.test.ts",
+        "lists/untyped.test.js",
+        "trees/passed.ts",
+        "trees/walks.ts",
+    ];
     assert_eq!(lint("declared", &files, rules, None), expected("declared.expected.json"));
 }
 

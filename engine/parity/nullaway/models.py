@@ -1,4 +1,6 @@
-"""Writes src/java/errorprone/nullaway/models.rs from NullAway's default library models (LibraryModelsHandler.java, MIT)."""
+"""Writes src/java/errorprone/nullaway/models.rs from NullAway's default library models (LibraryModelsHandler.java, MIT).
+
+Run `cargo fmt` in engine/ after it."""
 import re
 import sys
 

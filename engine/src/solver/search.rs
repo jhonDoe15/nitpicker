@@ -5,18 +5,19 @@ use super::theory::{feasible, never_zero, relaxed, Constraint, Found, Linear, Ou
 use super::Budget;
 use std::rc::Rc;
 
-pub struct Search<'a> {
+pub struct Search<'a, 'w> {
     pub atoms: &'a [Atom],
     pub whole: &'a [bool],
     pub roots: Rc<Vec<Nnf>>,
     pub assigned: Vec<Option<bool>>,
     pub trail: Vec<usize>,
-    pub budget: &'a mut Budget,
+    pub budget: &'a mut Budget<'w>,
     pub model: Option<Vec<Rational>>,
 }
 
-impl Search<'_> {
+impl Search<'_, '_> {
     fn value(&self, formula: &Nnf) -> Option<bool> {
+        self.budget.work.charge(1);
         match formula {
             Nnf::Constant(value) => Some(*value),
             Nnf::Fact(atom, holds) => self.assigned[*atom].map(|assigned| assigned == *holds),
@@ -68,7 +69,17 @@ impl Search<'_> {
         }
     }
 
+    /// The sums the assigned facts say something about, and the ones they keep away from zero.
     pub fn numbers(&self) -> (Vec<Constraint>, Vec<Linear>) {
+        self.numbers_with(|_, _| true)
+    }
+
+    /// The same without the sums that read an unknown no bound mentions: those can always be kept away from zero.
+    fn bound_numbers(&self) -> (Vec<Constraint>, Vec<Linear>) {
+        self.numbers_with(|form, bound| form.terms.keys().all(|unknown| bound[*unknown]))
+    }
+
+    fn numbers_with(&self, is_kept: fn(&Linear, &[bool]) -> bool) -> (Vec<Constraint>, Vec<Linear>) {
         let mut constraints = Vec::new();
         let mut apart = Vec::new();
         for (atom, assigned) in self.atoms.iter().zip(&self.assigned) {
@@ -77,11 +88,16 @@ impl Search<'_> {
                 (_, true) => constraints.push(constraint.clone()),
                 (Relation::AtMost, false) => constraints.push(Constraint { form: constraint.form.negated(), relation: Relation::Below }),
                 (Relation::Below, false) => constraints.push(Constraint { form: constraint.form.negated(), relation: Relation::AtMost }),
-                (Relation::Equal, false) => apart.push(constraint.form.clone()),
+                (Relation::Equal, false) => apart.push(&constraint.form),
             }
         }
-        apart.retain(|form| !never_zero(form, self.whole));
-        (constraints, apart)
+        let mut bound = vec![false; self.whole.len()];
+        constraints.iter().flat_map(|constraint| constraint.form.terms.keys()).for_each(|unknown| bound[*unknown] = true);
+        apart.retain(|form| is_kept(form, &bound) && !never_zero(form, self.whole));
+        let copied = constraints.iter().map(|constraint| &constraint.form).chain(apart.iter().copied());
+        self.budget.work.charge(self.atoms.len() + bound.len());
+        self.budget.work.charge_terms(copied.map(|form| form.terms.len() + 1).sum());
+        (constraints, apart.into_iter().cloned().collect())
     }
 
     fn settled(&mut self) -> Outcome {
@@ -123,7 +139,7 @@ impl Search<'_> {
                     Some(_) => {}
                 }
             }
-            if !changed {
+            if !changed || self.budget.work.is_spent() {
                 return true;
             }
         }
@@ -133,8 +149,11 @@ impl Search<'_> {
         if !self.propagated(&mut numeric) {
             return Outcome::Unsatisfiable;
         }
+        if self.budget.work.is_spent() {
+            return Outcome::Unknown;
+        }
         if numeric {
-            let (constraints, apart) = self.numbers();
+            let (constraints, apart) = self.bound_numbers();
             if relaxed(&Problem { whole: self.whole, constraints, apart }, self.budget) == Outcome::Unsatisfiable {
                 return Outcome::Unsatisfiable;
             }
@@ -168,7 +187,13 @@ impl Search<'_> {
         outcome
     }
 
+    /// Formulas that hold before the first choice hold whatever is chosen, so they are looked at once.
     pub fn run(&mut self) -> Outcome {
+        if !self.propagated(&mut false) {
+            return Outcome::Unsatisfiable;
+        }
+        let open = self.roots.iter().filter(|root| self.value(root) != Some(true)).cloned().collect();
+        self.roots = Rc::new(open);
         self.explored(true)
     }
 }

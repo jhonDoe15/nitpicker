@@ -44,7 +44,7 @@ nitpicker-engine [java] <folder or file>... [flags]
   --audit-calls <file or list>
   --dump                      print the syntax tree of the first file
   --out <file>                write the report there instead of stdout
-  --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the output before schemaVersion 1"),
+  --format json|sarif         the findings report (default) or SARIF 2.1.0"),
     public("typescript-lint", "TypeScript and JavaScript rules on listed files", "\
 nitpicker-engine typescript-lint --files <list> [flags]
   --files <list>              one line per file: path, tab, reported path, tab, key=value settings
@@ -55,7 +55,7 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --typed-sessions <n>        without that server, share the files out between up to n compilers (default 1)
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
-  --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1
+  --format json|sarif         the findings report (default) or SARIF 2.1.0
   --out <file>"),
     public("rust", "built-in and custom rules and token duplicates on Rust source folders or a file list", "\
 nitpicker-engine rust <folder or file>... [flags]

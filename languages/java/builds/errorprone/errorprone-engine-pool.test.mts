@@ -11,6 +11,7 @@ import {
   type ErrorProneEnginePlan,
 } from './errorprone-engine.mts';
 import { poolWidth } from './engine-sets.mts';
+import { javaReportWith } from '../../../../shared/engine/report/test-support/written-report.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-pool-');
 const SETS = ['main', 'test', 'integration'];
@@ -59,7 +60,7 @@ function reportOf(source: string, set: string): string {
     column: 24,
     message: `[SystemOut] ${set}`,
   };
-  return JSON.stringify({ findings: [row] });
+  return JSON.stringify(javaReportWith({ findings: [row] }));
 }
 
 // An engine whose main set is the slowest, so the other sets finish first. Each call appends its
@@ -77,7 +78,7 @@ function slowMainEngine({ root, source }: Sets): Record<string, string> {
       `appendFileSync(${JSON.stringify(trace)}, 'start ' + set + '\\n');`,
       'setTimeout(() => {',
       `  const row = { file: ${JSON.stringify(source)}, rule: 'SystemOut', line: 3, column: 24, message: '[SystemOut] ' + set };`,
-      '  writeFileSync(out, JSON.stringify({ findings: [row] }));',
+      '  writeFileSync(out, JSON.stringify({ schemaVersion: 1, findings: [row], handBacks: [] }));',
       `  appendFileSync(${JSON.stringify(trace)}, 'end ' + set + '\\n');`,
       `}, set === 'main' ? ${String(SLOW_MS)} : 0);`,
     ].join('\n'),

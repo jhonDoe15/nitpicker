@@ -146,12 +146,11 @@ pub fn structure(rest: &[String]) {
 /// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
 /// `testing-library/fallback-utils-module=<suffix>` is the module for a file under `--testing-library-scope` that
 /// reaches no helper through its imports (empty for none); the scope check stays on.
-/// A row of the output is file, rule, line, column and message, then the end line and column of a reported range (null
-/// for a point), then, when the finding holds only if the caller agrees, the `[kind, value]` questions to ask.
+/// A finding that holds only if the caller agrees has the `[kind, value]` questions to ask in `data.conditions`.
 /// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
 /// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
 /// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
-/// file gets a `!types` row, and so does every file when the compiler's types are not available. With `--server`,
+/// file is handed back with `no-types`, and so does every file when the compiler's types are not available. With `--server`,
 /// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
 /// is given; otherwise up to `--typed-sessions` compilers of the call's own, 1 unless given, share the files out.
 pub fn lint(rest: &[String]) {
@@ -211,11 +210,7 @@ pub fn lint(rest: &[String]) {
     };
     let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
     let written = typescript::rules::written(&findings, |findings| {
-        let written = match format {
-            report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
-            format => lint_report(findings, &typed, format),
-        };
-        serde_json::to_string(&written).expect("json")
+        serde_json::to_string(&lint_report(findings, &typed, format)).expect("json")
     });
     args::emit(out.as_deref(), &written);
     crate::custom::typescript::write_stats();
@@ -262,21 +257,6 @@ pub fn typed_serve(rest: &[String]) {
         Args::new("typescript-typed-serve", rest).unknown(argument);
     }
     typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout()).expect("typed server pipe");
-}
-
-fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {
-    let found = &reported.finding;
-    let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
-    let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
-    let conditions = match reported.conditions.is_empty() {
-        true => serde_json::Value::Null,
-        false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
-    };
-    row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
-    while row.last().is_some_and(serde_json::Value::is_null) {
-        row.pop();
-    }
-    serde_json::Value::Array(row)
 }
 
 /// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it, a

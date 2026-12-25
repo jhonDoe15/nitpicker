@@ -1,5 +1,4 @@
 import { NETWORK_RULE } from '../../catalog/rules/review-rule-names.mts';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   blankLiterals,
@@ -10,9 +9,9 @@ import {
   isIntegrationTest,
   isSpringBootTest,
 } from '../../adapters/test-times/integration-tests.mts';
+import { sourceLocator, type Locate } from '../../adapters/source-locator/source-locator.mts';
 import { dropClearedPmdFindings } from './cleared-findings.mts';
 
-type Locate = (directory: string, fileName: string) => string | undefined;
 type IsolationFinding = { readonly tool: string; readonly rule: string; readonly path: string };
 
 const PACKAGE = /^\s*package\s+([\w.]+)/mu;
@@ -54,13 +53,6 @@ function isIntegrationTestFile({
     classNamesOf(file, text).some((className) => isIntegrationTest({ className, unitSource })) ||
     isSpringBootTest(text, { locate, projectRoot })
   );
-}
-
-function sourceLocator(projectRoot: string, roots: readonly string[]): Locate {
-  return (directory, fileName) =>
-    roots
-      .map((root) => [root, directory, fileName].filter(Boolean).join('/'))
-      .find((candidate) => existsSync(pathInside(projectRoot, candidate)));
 }
 
 export function integrationTestFiles(

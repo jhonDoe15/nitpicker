@@ -7,6 +7,7 @@ mod matches;
 pub(crate) mod runs;
 pub(crate) mod scans;
 mod sorted_extreme;
+mod tables;
 
 use super::fixes::{sets::set_fix, suggesting};
 use crate::typescript::rules::Context;
@@ -53,6 +54,12 @@ fn nested_lookup(name: &str, key: &str) -> String {
     )
 }
 
+fn rebuilt_table(table: &str, list: &str) -> String {
+    format!(
+        "`{table}` is built again for every item although `{list}` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. {EXCEPTION}"
+    )
+}
+
 fn sort_for_extreme(method: &str) -> String {
     format!(
         "`{method}` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. {EXCEPTION}"
@@ -67,6 +74,9 @@ pub fn no_costly_collection_form(context: &mut Context) {
     for node in view.nodes() {
         if let Some((name, key)) = matches::nested_lookup::nested_lookup(&module, text, node) {
             found.push((node, nested_lookup(&name, &key), Fixes::default()));
+        }
+        if let Some(rebuilt) = tables::rebuilt_table(&module, text, node) {
+            found.push((node, rebuilt_table(&rebuilt.table, &rebuilt.list), Fixes::default()));
         }
         if node.is("VariableDeclarator") {
             if let Some((identifier, name, method)) = array_membership::array_membership(scopes, node) {

@@ -109,7 +109,11 @@ fn can_leave_zero(whole: &[bool], kept: &[Constraint], form: &Linear, budget: &m
 /// A quick way to rule a branch out: equalities are solved exactly, the rest is asked with whole numbers allowed to
 /// be fractions and each `apart` form looked at alone.
 pub fn relaxed(problem: &Problem, budget: &mut Budget) -> Outcome {
-    let Some(reduced) = without_equalities(problem.whole, &problem.constraints, &problem.apart) else { return Outcome::Unsatisfiable };
+    let reduced = match without_equalities(problem, budget.work) {
+        None => return Outcome::Unknown,
+        Some(None) => return Outcome::Unsatisfiable,
+        Some(Some(reduced)) => reduced,
+    };
     if reduced.apart.iter().any(|form| form.terms.is_empty() && form.constant.is_zero()) {
         return Outcome::Unsatisfiable;
     }

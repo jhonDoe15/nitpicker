@@ -1,9 +1,12 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
+  calledMember,
   callbackRole,
   memberChain,
+  outerOf,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
+import { mapsOneValue } from '../../collections/costly-forms/matches/single-values.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 import { ancestorsOf, contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
@@ -47,6 +50,12 @@ function repeatsChild(loop: TSESTree.Node, child: TSESTree.Node): boolean {
   return isLoop(loop) && child === loop.body;
 }
 
+export function runsOnOneValue(fn: TSESTree.Node): boolean {
+  const call = outerOf(fn).parent;
+  const member = call?.type === AST_NODE_TYPES.CallExpression ? calledMember(call) : undefined;
+  return member !== undefined && mapsOneValue(member);
+}
+
 export function innermostRepeat(node: TSESTree.Node): Repeat | undefined {
   const chain = [node, ...ancestorsOf(node)];
   for (const [index, ancestor] of chain.entries()) {
@@ -54,7 +63,7 @@ export function innermostRepeat(node: TSESTree.Node): Repeat | undefined {
     if (child !== undefined && repeatsChild(ancestor, child)) {
       return { node: ancestor, kind: 'loop' };
     }
-    if (index > 0 && isFunction(ancestor)) {
+    if (index > 0 && isFunction(ancestor) && !runsOnOneValue(ancestor)) {
       return callbackRole(ancestor) === 'callback'
         ? { node: ancestor, kind: 'callback' }
         : undefined;

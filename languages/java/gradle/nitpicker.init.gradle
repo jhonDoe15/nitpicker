@@ -1262,8 +1262,7 @@ allprojects {
                     .generatedSourceOutputDirectory.asFile.orNull
                 def generatedRoots = (mainSources.files.findAll { isGeneratedRoot(project, it) } +
                     [processorOutput]).findAll { it != null && it.exists() }
-                // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
-                // SpotBugs reads all come from the Java sources javac compiled.
+                // The patterns nitpicker's engine has rebuilt run on it, from the sources compileJava compiled.
                 def projectJava = projectJavaHomeOf()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
@@ -1272,9 +1271,21 @@ allprojects {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
                 }
                 def modulePath = relativeToRoot(projectDir) ?: rootProject.name
+                // Class folders of another language, such as Kotlin's, are only read by SpotBugs itself. The engine
+                // takes the Java classes next to them (#6865), unless SpotBugs was asked for or the other language's
+                // compiler also compiled Java files, as Groovy's and Scala's do for the ones in their folders.
+                def javaClasses = compileTask.destinationDirectory.get().asFile
+                def otherClasses = classDirs.findAll { it != javaClasses }
+                def javaCompiledElsewhere = {
+                    def compiled = compileTask.source.files
+                    sourceSets.main.allJava.files.any { it.name.endsWith('.java') && !compiled.contains(it) }
+                }
+                def spotbugsReadsAll = {
+                    System.getenv('NITPICKER_SPOTBUGS_JVM')?.trim() || javaCompiledElsewhere()
+                }
                 def left = kotlinPreset ? [cause: 'kotlin']
                     : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
-                    : classDirs.toList() != [compileTask.destinationDirectory.get().asFile]
+                    : !classDirs.contains(javaClasses) || (otherClasses && spotbugsReadsAll())
                         ? [cause: 'classes', module: modulePath]
                     : processorArgument != null
                         ? [cause: 'processors', detail: processorArgument, module: modulePath] : null
@@ -1286,11 +1297,11 @@ allprojects {
                     enginePlan.text = groovy.json.JsonOutput.toJson([
                         reportDir    : directory.absolutePath,
                         sources      : outsideBuild(project, compileTask.source).files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
-                        classpath    : sourceSets.main.compileClasspath.files
-                            .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
+                        classpath    : (otherClasses + sourceSets.main.compileClasspath.files
+                            .findAll { it.exists() && !classDirs.contains(it) })*.absolutePath,
                         // The entries SpotBugs loads (-auxclasspathFromFile): the engine hides classes of the rest.
-                        auxiliary    : auxiliary*.absolutePath,
-                        classes      : classDirs*.absolutePath,
+                        auxiliary    : (otherClasses + auxiliary)*.absolutePath,
+                        classes      : [javaClasses.absolutePath],
                         processorPath: (compileTask.options.annotationProcessorPath?.files ?: [])*.absolutePath,
                         projectArguments: compileTask.options.allCompilerArgs.collect { it.toString() },
                         processorOutputs: [compileTask.options.generatedSourceOutputDirectory.asFile.orNull]
