@@ -68,7 +68,11 @@ function isPackageProductionFile(file: string): boolean {
   return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
 }
 
+export function packageProductionFile(importer: string, source: string): string | undefined {
+  const target = resolveModuleSpecifier(source, importer).path;
+  return target !== undefined && isPackageProductionFile(target) ? target : undefined;
+}
+
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {
-  const target = resolveModuleSpecifier(source, testFile).path;
-  return target !== undefined && isPackageProductionFile(target);
+  return packageProductionFile(testFile, source) !== undefined;
 }

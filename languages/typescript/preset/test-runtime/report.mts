@@ -3,7 +3,6 @@ import { printLine, writeReport } from '../../../../shared/report-output/report-
 import { cruise as untypedCruise } from '../dependency-graph/cruise.mts';
 import { existingRoots } from '../dependency-graph/typed/graph-views.mts';
 import { analyzeTestRuntime, loadModuleSources } from './analyze.mts';
-import { workspaceSourceIn } from './workspace-sources/workspace-sources.mts';
 import { readLayout as untypedReadLayout } from '../head-policy.mts';
 import type { AnalysisLayout, Graph } from './analysis-types.mts';
 
@@ -24,7 +23,7 @@ const report = {
     analyzeTestRuntime(graph, {
       layout,
       productionRoots: layout.sourceRoots,
-      isWorkspaceSource: workspaceSourceIn(projectRoot),
+      projectRoot,
       sourceTexts: await loadModuleSources(graph, projectRoot, layout),
     }))()),
 };

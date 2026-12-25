@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { workspaceSourceIn } from './workspace-sources.mts';
+import { workspaceImportsIn, workspaceSourceIn } from './workspace-sources.mts';
 
 vi.mock('node:fs', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs')>();
@@ -69,5 +69,29 @@ describe('a project folder that does not exist', () => {
     });
 
     expect(() => isWorkspaceSource('../lib/src/uniq.ts')).toThrow('disk failure');
+  });
+});
+
+describe('a test that names a sibling package', () => {
+  const lib = path.join(root, 'packages/lib');
+
+  it('finds the sibling production code, and whether the import runs it', () => {
+    writeFileSync(path.join(lib, 'package.json'), '{"name":"@scope/lib","main":"src/uniq.ts"}');
+    writeFileSync(path.join(project, 'package.json'), '{"name":"app"}');
+    writeFileSync(
+      path.join(project, 'src/a.test.ts'),
+      [
+        "import { uniq } from '@scope/lib';",
+        "import type { Uniq } from '@scope/lib/src/uniq';",
+        "import { helper } from '@scope/lib/test/helpers';",
+        "import pad from 'left-pad';",
+        "import { a } from './a';",
+      ].join('\n'),
+    );
+
+    expect(workspaceImportsIn(project)('src/a.test.ts')).toEqual([
+      { specifier: '@scope/lib', target: '../lib/src/uniq.ts', runtime: true },
+      { specifier: '@scope/lib/src/uniq', target: '../lib/src/uniq.ts', runtime: false },
+    ]);
   });
 });
