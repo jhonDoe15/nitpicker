@@ -1,0 +1,204 @@
+{
+  "id": "lost-update-java",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 12,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "transfer-pair",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "e5ee1ef28ae3",
+          "rule": "LostUpdate",
+          "file": "ledger-service/src/main/java/com/lockstep/ledger/service/TransferService.java",
+          "line": 65,
+          "message": "TransferService.transfer|Account.balanceCents",
+          "verdict": "true"
+        },
+        {
+          "key": "57e92a37e58a",
+          "rule": "LostUpdate",
+          "file": "ledger-service/src/main/java/com/lockstep/ledger/service/TransferService.java",
+          "line": 66,
+          "message": "TransferService.transfer|Account.balanceCents",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "transfer-through-entity-methods",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c53b0dddb19b",
+          "rule": "LostUpdate",
+          "file": "transaction-service/src/main/java/com/finflow/transaction_service/service/TransferService.java",
+          "line": 112,
+          "message": "TransferService.executeTransfer|Account.balance",
+          "verdict": "true"
+        },
+        {
+          "key": "c2c2b0826dec",
+          "rule": "LostUpdate",
+          "file": "transaction-service/src/main/java/com/finflow/transaction_service/service/TransferService.java",
+          "line": 113,
+          "message": "TransferService.executeTransfer|Account.balance",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "wallet-credit-debit",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "42a08be12e82",
+          "rule": "LostUpdate",
+          "file": "eWallet/src/main/java/uet/com/eWallet/business/service/WalletService.java",
+          "line": 87,
+          "message": "WalletService.credit|Wallet.balance",
+          "verdict": "true"
+        },
+        {
+          "key": "e73142f073d9",
+          "rule": "LostUpdate",
+          "file": "eWallet/src/main/java/uet/com/eWallet/business/service/WalletService.java",
+          "line": 102,
+          "message": "WalletService.debit|Wallet.balance",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "loyalty-points",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "645d8c547d90",
+          "rule": "LostUpdate",
+          "file": "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+          "line": 57,
+          "message": "LoyaltyService.earnPoints|LoyaltyAccount.pointsBalance",
+          "verdict": "true"
+        },
+        {
+          "key": "ca4da021e3e1",
+          "rule": "LostUpdate",
+          "file": "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+          "line": 58,
+          "message": "LoyaltyService.earnPoints|LoyaltyAccount.lifetimePoints",
+          "verdict": "true"
+        },
+        {
+          "key": "dfe759d3e968",
+          "rule": "LostUpdate",
+          "file": "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+          "line": 91,
+          "message": "LoyaltyService.redeemPoints|LoyaltyAccount.pointsBalance",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "no-transaction",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "76486edbfe10",
+          "rule": "LostUpdate",
+          "file": "src/main/java/net/ayushcodes/banking/service/implementation/AccountServiceImplementation.java",
+          "line": 42,
+          "message": "AccountServiceImplementation.deposit|Account.balance",
+          "verdict": "true"
+        },
+        {
+          "key": "fa942e2d575a",
+          "rule": "LostUpdate",
+          "file": "src/main/java/net/ayushcodes/banking/service/implementation/AccountServiceImplementation.java",
+          "line": 57,
+          "message": "AccountServiceImplementation.withdraw|Account.balance",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mongodb-document",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b4a17e9b8cc2",
+          "rule": "LostUpdate",
+          "file": "src/main/java/com/austin/walletapp/services/impl/WalletServiceImpl.java",
+          "line": 29,
+          "message": "WalletServiceImpl.updateWallet|Wallet.balance",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "version-column",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
