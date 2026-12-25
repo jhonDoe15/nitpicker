@@ -30,6 +30,8 @@ that query and that gets the item.
   write records what was sent. A write under another condition is reported. So is a lookup that asks elsewhere on a miss.
 - **A skipped item.** A write is left when an earlier call for the same item can fail and then skips it
   (`if let Err(e) = store.delete(id).await { continue; }`), and so is a sea-orm insert whose `last_insert_id` is read.
+- **The item's own store.** A method on a value that is taken from the item (`let store = stores.of(&item.shard)`) is
+  left: each item may ask another database.
 - **Names.** A path, function or list named after set-up work (`migrate`, `seed`, `config`, `schema`, `table`, `args`,
   `lock` and others in `ONE_OFF`), a function named as a per-row fallback, and lists of owners, admins or roles are
   left. So is every file that mentions SQLite, where a query is no round trip, and a function declared twice.
@@ -54,8 +56,9 @@ HTTP requests are not reported: a batch endpoint does not show in the code.
 `no-repeated-keyed-scan` uses it for a function or method that searches a list by a key it is given
 (`loops/keyed_scan/searched.rs`): reported at the search when a loop calls it with a key from each item while the list
 stays the same. The key must be required for a match (`a == key && ..`), not one of several ways to match. Left alone:
-an array of fixed size, a list the loop changes, a `&mut` list parameter, and a caller that walks one value or a few
-written-out items.
+an array of fixed size, a list that the loop changes or that the search itself reorders or shortens, a `&mut` list
+parameter, a test that also compares the start or end of a text, and a caller that walks one value or a few written-out
+items.
 
 `no-http-client-per-call` still leaves a method that takes `self` by value, also when it is followed this way.
 
