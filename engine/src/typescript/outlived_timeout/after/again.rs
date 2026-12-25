@@ -85,7 +85,7 @@ impl<'w> World<'w> {
             name.uses().into_iter().any(|used| {
                 around.holds(used)
                     && !is_handled(used)
-                    && matches!(used.parent().kind(), AstKind::AssignmentExpression(_))
+                    && matches!(used.parent().kind(), AstKind::AssignmentExpression(it) if it.operator.is_assign())
             })
         };
         leaves || test.is_some_and(|test| test.names().into_iter().any(sets))
@@ -124,6 +124,7 @@ impl<'w> World<'w> {
                 if is_head(declared, around) {
                     return true;
                 }
+                open.extend(name.uses().into_iter().filter_map(filled_with));
                 if let AstKind::VariableDeclarator(it) = declared.kind()
                     && let Some(init) = it.init.as_ref().map(|init| declared.to(init))
                     && !self.is_lent(init)
@@ -143,6 +144,15 @@ impl<'w> World<'w> {
         let taken = [Lib::PgConnection, Lib::MysqlConnection, Lib::TypeormRunner, Lib::PgClient, Lib::RedisClient];
         self.thing(init).is_some_and(|thing| taken.contains(&thing.lib))
     }
+}
+
+/// What a use of a list adds to it.
+fn filled_with(used: At<'_>) -> Option<At<'_>> {
+    let (list, name) = used.up().member()?;
+    let call = list.up().parent();
+    (matches!(name, "push" | "unshift") && matches!(call.kind(), AstKind::CallExpression(_)))
+        .then(|| call.argument(0))
+        .flatten()
 }
 
 /// A variable that the head of the loop declares.
