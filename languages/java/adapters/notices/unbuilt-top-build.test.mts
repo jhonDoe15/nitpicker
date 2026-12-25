@@ -34,8 +34,8 @@ describe('a top build without a Java project', () => {
     expect(unbuiltTopBuildNote(NO_TASK, project({}), 'java')).toEqual({
       tool: 'java',
       message:
-        'The top Gradle build was not checked: no project of it applies a Java or Kotlin plugin ' +
-        'nitpicker can check. Java or Kotlin files outside its included builds are not checked.',
+        'Not checked: the top Gradle build, since no project of it applies a Java or Kotlin ' +
+        'plugin nitpicker can check. Java or Kotlin files outside its included builds are not checked.',
     });
   });
 

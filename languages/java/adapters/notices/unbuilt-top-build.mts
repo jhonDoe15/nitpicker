@@ -4,6 +4,7 @@ import {
   includedSourceBuilds,
   includesSubprojects,
 } from '../../catalog/discovery/included-builds.mts';
+import { NOT_CHECKED_PREFIX } from '../../../../core/diff/comparison/run-notes/run-notes.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 
 const NO_JAVA_PROJECT = /Task 'nitpickerJava' not found|found no Gradle project that applies/u;
@@ -25,8 +26,8 @@ export function unbuiltTopBuildNote(
     ? {
         tool: preset,
         message:
-          'The top Gradle build was not checked: no project of it applies a Java or Kotlin plugin ' +
-          'nitpicker can check. Java or Kotlin files outside its included builds are not checked.',
+          `${NOT_CHECKED_PREFIX}the top Gradle build, since no project of it applies a Java or Kotlin ` +
+          'plugin nitpicker can check. Java or Kotlin files outside its included builds are not checked.',
       }
     : undefined;
 }

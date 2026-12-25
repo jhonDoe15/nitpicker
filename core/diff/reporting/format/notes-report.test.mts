@@ -233,3 +233,18 @@ describe('red-base notes in the reports', () => {
     });
   });
 });
+
+describe('a note that code was not checked', () => {
+  const note = {
+    ...JAVA_NOTE,
+    snapshot: 'head',
+    rule: 'run-note',
+    message: 'Not checked: the top build.',
+  };
+
+  it('is shown once in the console summary, beside other run notes that are not', () => {
+    const notes = [note, { ...note, snapshot: 'base' }, { ...note, message: 'A quiet note.' }];
+
+    expect(noteSummaryLines(notes)).toEqual(['Not checked: the top build.']);
+  });
+});
