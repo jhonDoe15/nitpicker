@@ -24,6 +24,20 @@ const POSITIONAL = [
   'addFirst',
   'addLast',
   'listIterator',
+  'removeFirstOrNull',
+  'removeLastOrNull',
+  'poll',
+  'pollFirst',
+  'pollLast',
+  'peek',
+  'peekFirst',
+  'peekLast',
+  'element',
+  'pop',
+  'push',
+  'offer',
+  'offerFirst',
+  'offerLast',
 ];
 const FOR_HEADER = /\bfor\s*\([\w\s,()]*$/;
 
@@ -66,6 +80,7 @@ function usesIn(scope: ListScope): { appends: Located[]; positional: Located[]; 
     ],
     positional: [
       ...callsOn(scope, POSITIONAL),
+      ...callsOn(scope, ['remove']).filter((call) => arityOf(code, call) === 0),
       ...adds.filter((add) => arityOf(code, add) > 1),
       ...offsetsOf(scope, String.raw`(?<![\w.])${name}\s*\[`),
     ],
