@@ -30,6 +30,7 @@ import { unnamedGroups } from './named-anywhere.mts';
 import { nestedCandidates, unnamedNested, type Nested } from './nested/nested-types.mts';
 
 type Reason = { readonly why: string; readonly todo: string };
+type Judgement = { readonly reason: Reason; readonly classification: string };
 type Users = Usages['users'];
 type Judged = {
   readonly groups: readonly (readonly string[])[];
@@ -74,7 +75,7 @@ function usedOnlyBy(member: Declaration, group: readonly Declaration[], users: U
 
 function finding(
   { className, source: { file }, type: { line } }: Declaration,
-  reason: Reason,
+  { reason, classification }: Judgement,
 ): Finding {
   return {
     tool: COUPLING,
@@ -84,7 +85,7 @@ function finding(
     symbol: className,
     location: { line },
     ...messageFields(MESSAGE, { name: className, ...reason, exception: exceptionText(RULE, file) }),
-    classification: 'enforceable',
+    classification,
   };
 }
 
@@ -208,9 +209,16 @@ function judged(build: WholeBuild): Finding[] {
   );
   return [
     ...unused.flatMap((group) =>
-      group.map((member) => finding(member, usedOnlyBy(member, group, users))),
+      group.map((member) =>
+        finding(member, {
+          reason: usedOnlyBy(member, group, users),
+          classification: group.length === 1 ? 'enforceable' : 'descriptive',
+        }),
+      ),
     ),
-    ...unusedNested(build, outers, isFound).map((nested) => finding(nested, UNNAMED)),
+    ...unusedNested(build, outers, isFound).map((nested) =>
+      finding(nested, { reason: UNNAMED, classification: 'descriptive' }),
+    ),
   ];
 }
 

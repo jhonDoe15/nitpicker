@@ -894,7 +894,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   them passes the silent cases below. A dead class that another dead class uses, but not the other way round, is
   reported once the other one is deleted. In a class that is used, a nested class, record, enum or interface that
   nothing names, not even its own file, is reported by the same rules; private ones are left to Error Prone's
-  `UnusedNestedClass`. It is silent when:
+  `UnusedNestedClass`. Groups and nested types are report-only. It is silent when:
   - a module was not analysed, or no module with a Java `main` method or `@SpringBootApplication` uses the
     module of the class, directly or through other modules;
   - the class is public and its module is published, two modules declare it, or its file has a `main` method;

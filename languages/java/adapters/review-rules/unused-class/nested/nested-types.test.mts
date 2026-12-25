@@ -85,6 +85,29 @@ describe('a type inside another', () => {
   });
 });
 
+it('only reports groups and nested types, and fails the run for a single class', () => {
+  const ring = {
+    Leaf: 'class Leaf { Twig next; }\n',
+    Twig: 'class Twig { Leaf next; }\n',
+    Alone: 'class Alone {}\n',
+    Report: 'class Report {\n  record Page(int at) {}\n}\n',
+  };
+  const found = findingsOf(ring, [
+    ['shop.Leaf', 'shop.Twig'],
+    ['shop.Twig', 'shop.Leaf'],
+    ['shop.App', 'shop.Report'],
+  ]);
+
+  expect(
+    Object.fromEntries(found.map(({ symbol, classification }) => [symbol, classification])),
+  ).toEqual({
+    'shop.Alone': 'enforceable',
+    'shop.Leaf': 'descriptive',
+    'shop.Twig': 'descriptive',
+    'shop.Report.Page': 'descriptive',
+  });
+});
+
 describe('the text of a group of classes', () => {
   function ring(names: readonly string[]) {
     const next = (index: number) => names[(index + 1) % names.length] ?? '';
