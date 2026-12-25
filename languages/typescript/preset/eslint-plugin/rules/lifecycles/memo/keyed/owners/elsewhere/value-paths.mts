@@ -70,8 +70,9 @@ function isPassedOn({ parent }: Node): boolean {
 }
 
 function namedStep(name: TypeScript.BindingName, near: Node): Step {
-  const found = boundNames(name).map((each) => usesOf(each, near));
-  return found.includes(undefined) ? LEAVES : goesTo(found.flatMap((uses) => uses ?? []));
+  const names = boundNames(name);
+  const found = names.map((each) => usesOf(each, near)).filter((uses) => uses !== undefined);
+  return found.length < names.length ? LEAVES : goesTo(found.flat());
 }
 
 function localStep(object: Node): Step {

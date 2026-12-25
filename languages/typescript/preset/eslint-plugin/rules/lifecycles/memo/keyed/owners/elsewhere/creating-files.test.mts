@@ -3,6 +3,7 @@ import {
   inClass,
   inFactory,
   HIT,
+  PRELUDE,
   STORE,
 } from '../../../../../../test-support/promises/kept-promise-cases.mts';
 import { rule } from '../../../no-cached-rejection.mts';
@@ -20,6 +21,8 @@ const CLASS = inClass(
   'onLoad(listener: () => void) { listener(); }',
 );
 const FACTORY = inFactory(`return (id: string) => { ${HIT} ${STORE} };`);
+const ARROW_FACTORY = FACTORY.replace('function createLoader()', 'const createLoader = () =>');
+const METHOD = `${PRELUDE}export class Users { reader() { const users = new Map<string, Promise<User>>(); return (id: string) => { ${HIT} ${STORE} }; } }`;
 const DECLARED = `declare function run(value: unknown): Promise<string[]>;
 declare function register(value: unknown): void;
 declare function wrap<T>(value: T): { value: T; load(id: string): Promise<unknown> };
@@ -144,6 +147,16 @@ const SHORT_LIVED: readonly Case[] = [
     title: 'a condition',
     creates:
       "export async function show(id: string) { const loader = new Users(); return loader ? (await loader.load(id)).id : ''; }",
+  },
+  {
+    title: 'a pattern that takes it apart',
+    creates:
+      "export async function show(id: string) { const [first, , ...rest] = [new Users(), 1, 2]; return rest.length ? (await first.load(id)).id : ''; }",
+  },
+  {
+    title: 'a function called in place',
+    creates:
+      'export const show = async (id: string) => { const loader = new Users(); const user = await (async () => loader.load(id))(); return user.id; };',
   },
 ];
 
@@ -309,12 +322,42 @@ const LASTING: readonly Case[] = [
     creates:
       'export function show() { const loader = new Users(); function open(id: string) { return wrap(() => loader.load(id)); } const pages = ids.map(open); return { pages }; }',
   },
+  {
+    title: 'a method taken off and returned',
+    creates: 'export function createPage() { const { load } = new Users(); return { load }; }',
+  },
+  {
+    title: 'an endless for loop',
+    creates:
+      "export async function work() { const loader = new Users(); for (;;) { await loader.load('1'); } }",
+  },
+  {
+    title: 'a stream that is read',
+    creates:
+      'export async function work(all: AsyncIterable<string>) { const loader = new Users(); for await (const id of all) { await loader.load(id); } }',
+  },
+  {
+    title: 'a slot of a list that came in',
+    creates: 'export function fill(all: Users[]) { all[0] = new Users(); }',
+  },
+  {
+    title: 'a local class that uses it',
+    creates:
+      'export function createPage() { const loader = new Users(); return class { show(id: string) { return loader.load(id); } }; }',
+  },
+  { title: 'a wrapper at module level', creates: 'export const page = wrap(new Users());' },
+  { title: 'a function at module level that a call gets', creates: 'wrap(() => new Users());' },
 ];
 
 const IN_USE = 'export const show = (id: string) => new Users().load(id);';
 const KEPT = 'export const kept = new Users();';
 
 const SHORT_LIVED_FACTORIES: readonly Case[] = [
+  {
+    title: 'an arrow function called at each call',
+    owner: ARROW_FACTORY,
+    creates: 'export const show = (id: string) => createLoader()(id);',
+  },
   { title: 'a class that only a test keeps', creates: IN_USE, inTest: KEPT },
   {
     title: 'a factory whose function stays local',
@@ -330,6 +373,16 @@ const SHORT_LIVED_FACTORIES: readonly Case[] = [
 ];
 
 const LASTING_FACTORIES: readonly Case[] = [
+  {
+    title: 'an arrow function called at module level',
+    owner: ARROW_FACTORY,
+    creates: 'export const load = createLoader();',
+  },
+  {
+    title: 'a method nobody in the file calls',
+    owner: METHOD,
+    creates: 'export const show = (id: string) => new Users().reader()(id);',
+  },
   {
     title: 'a class that only a test creates',
     creates: 'export type Loader = Users;',
@@ -353,7 +406,7 @@ const reported = [...LASTING, ...LASTING_FACTORIES];
 function creatingFile({ creates, owner = CLASS }: Case, index: number): string {
   const file = `./case-${String(index + 1)}`;
   const isImported = creates.includes('OWNER');
-  const name = owner === FACTORY ? 'createLoader' : 'Users';
+  const name = owner.includes('createLoader') ? 'createLoader' : 'Users';
   return `${isImported ? '' : `import { ${name} } from '${file}';\n`}${creates.replaceAll('OWNER', file)}`;
 }
 

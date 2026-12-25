@@ -5,11 +5,12 @@ import { holdersOf } from './value-paths.mts';
 export function isMadePerOperation(program: TypeScript.Program, owner: TypeScript.Node): boolean {
   const makers = new Set([owner]);
   for (const maker of makers) {
-    const held = creationsOf(program, maker)?.map(holdersOf);
-    if (held === undefined || held.includes(undefined)) {
+    const creations = creationsOf(program, maker) ?? [];
+    const held = creations.map(holdersOf).filter((holders) => holders !== undefined);
+    if (creations.length === 0 || held.length < creations.length) {
       return false;
     }
-    for (const holder of held.flatMap((holders) => holders ?? [])) {
+    for (const holder of held.flat()) {
       makers.add(holder);
     }
   }
