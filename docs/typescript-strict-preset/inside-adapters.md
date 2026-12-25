@@ -176,8 +176,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   function builds is read when returning it is all the function does; it can be in another file, and
   what the call passes to it counts as if it was written there. A value that a function builds is read
   in the same way. A method is not followed.
+  When the filter has a condition (`a ? b : c`, `a && b`), each way it can go has to give one row.
+  Rows grouped by columns that the filter fixes are one row too.
   `id` counts as a key unless the declaration states another primary key.
-  The unique columns of a Prisma schema or a TypeORM entity are not read. A chain
+  In Prisma, a list of a relation
+  with `take: 1` has one row when its `where` and the parent row fix a unique key; the keys come from
+  the schema in a folder above the file. The unique columns of a TypeORM entity are not read. A chain
   that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
   function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin
