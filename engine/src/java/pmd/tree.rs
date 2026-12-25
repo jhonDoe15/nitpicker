@@ -156,6 +156,10 @@ pub(crate) fn unicode_unescaped(written: &str) -> String {
     String::from_utf16_lossy(&out)
 }
 
+fn engine_only(key: &str) -> bool {
+    key.starts_with(char::is_lowercase)
+}
+
 fn flag(value: bool) -> Value {
     Value::Flag(value)
 }
@@ -249,11 +253,11 @@ impl<'t> PmdTree<'t> {
     /// The name of an attribute as the tree keeps it, when the node has it.
     pub fn attribute_key(&self, id: u32, name: &str) -> Option<&'static str> {
         let node = &self.nodes[id as usize];
-        node.attributes.iter().map(|(key, _)| *key).chain(PLACES).chain(["Image"]).find(|key| *key == name)
+        node.attributes.iter().map(|(key, _)| *key).filter(|key| !engine_only(key)).chain(PLACES).chain(["Image"]).find(|key| *key == name)
     }
 
     pub fn attribute_names(&self, id: u32) -> Vec<&'static str> {
-        let mut names: Vec<&'static str> = self.nodes[id as usize].attributes.iter().map(|(key, _)| *key).collect();
+        let mut names: Vec<&'static str> = self.nodes[id as usize].attributes.iter().map(|(key, _)| *key).filter(|key| !engine_only(key)).collect();
         names.extend(["BeginLine", "BeginColumn", "EndLine", "EndColumn"]);
         names
     }
@@ -285,6 +289,8 @@ impl<'a, 't> Builder<'a, 't> {
     }
 
     fn set(&mut self, id: u32, key: &'static str, value: Value) {
+        let name = self.nodes[id as usize].name;
+        debug_assert!(engine_only(key) || super::xpath::attributes::pmd_has(name, key), "{name} has no @{key} in PMD");
         let attributes = &mut self.nodes[id as usize].attributes;
         match attributes.iter_mut().find(|(known, _)| *known == key) {
             Some(slot) => slot.1 = value,
@@ -984,7 +990,9 @@ impl<'a, 't> Builder<'a, 't> {
             }
         }
         self.set(id, "Visibility", text(visibility));
-        self.set(id, "Final", flag(effective.contains(&"final")));
+        if self.nodes[id as usize].name != "RecordComponent" {
+            self.set(id, "Final", flag(effective.contains(&"final")));
+        }
     }
 
     fn formal_parameters(&mut self, parent: u32, node: Node<'t>) -> (usize, bool) {
@@ -1046,7 +1054,6 @@ impl<'a, 't> Builder<'a, 't> {
                     self.declarator(id, declarator, true, fixed, visibility, last);
                 }
                 self.set(id, "Static", flag(fixed));
-                self.set(id, "Final", flag(last));
                 self.set(id, "Visibility", text(visibility));
             }
             "method_declaration" | "annotation_type_element_declaration" => {
@@ -2071,7 +2078,7 @@ impl<'a, 't> Builder<'a, 't> {
                 let sign = children(node).into_iter().find(|part| !part.is_named()).map(|sign| self.text(sign)).unwrap_or_default();
                 let operand = kids(node).first().copied();
                 self.set(id, "Operator", text(sign));
-                self.set(id, "Prefix", flag(operand.is_none_or(|operand| operand.start_byte() > node.start_byte())));
+                self.set(id, "prefix", flag(operand.is_none_or(|operand| operand.start_byte() > node.start_byte())));
                 if let Some(operand) = operand {
                     self.expr(id, operand);
                 }

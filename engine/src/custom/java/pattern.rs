@@ -32,7 +32,7 @@ pub type Env<'p> = Vec<(&'p str, Bound)>;
 
 /// Attributes that the code writes, as against those PMD works out from where the node sits.
 pub(crate) const WRITTEN: &[&str] = &[
-    "Name", "MethodName", "SimpleName", "Operator", "Image", "Kind", "ImportedName", "ImportOnDemand", "Label", "Prefix", "Diamond",
+    "Name", "MethodName", "SimpleName", "Operator", "Image", "Kind", "ImportedName", "ImportOnDemand", "Label", "prefix", "Diamond",
     "Varargs", "ArrayDepth", "True", "LowerBound", "Default",
 ];
 
