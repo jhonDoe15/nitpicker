@@ -35,7 +35,7 @@ describe('a project that is a test root as a whole', () => {
     vi.stubEnv(HEAD_POLICY_ENV, policy);
     const facts = new Map(TEST_ENGINE_RULES).get('integration-test-uses-approved-harness')?.facts;
 
-    const found = facts?.(`${CWD}/integration/a.test.ts`, [], { root: CWD });
+    const found = facts?.(`${CWD}/integration/a.test.ts`, [], { root: CWD, environment: {} });
     vi.unstubAllEnvs();
     rmSync(folder, { recursive: true });
 

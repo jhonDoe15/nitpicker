@@ -178,6 +178,13 @@ function rootsToDerive(
     : undefined;
 }
 
+function setsTestRoots(
+  declared: Record<string, unknown> | undefined,
+  config: NitpickerConfig | undefined,
+): boolean {
+  return (fieldOf(declared, 'testRoots') ?? config?.layout?.['testRoots']) !== undefined;
+}
+
 function withSourceRoots(
   overlay: ProjectOverlay | undefined,
   roots: readonly string[],
@@ -186,8 +193,7 @@ function withSourceRoots(
   const settings = overlay?.settings ?? {};
   const declared = fieldOf(settings, 'layout');
   const declaredLayout = isPlainObject(declared) ? declared : undefined;
-  const declaredTests = fieldOf(declaredLayout, 'testRoots') ?? config?.layout?.['testRoots'];
-  const testPackage = isTestPackage(folder) && declaredTests === undefined;
+  const testPackage = isTestPackage(folder) && !setsTestRoots(declaredLayout, config);
   const layout = testPackage
     ? { ...declaredLayout, sourceRoots: ['.'], testRoots: ['.'] }
     : { ...declaredLayout, sourceRoots: roots };
