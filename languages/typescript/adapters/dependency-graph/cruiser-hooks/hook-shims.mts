@@ -126,7 +126,7 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
       module: KEPT_VALIDATION,
       original: DEFAULT_ORIGINAL,
       imports: 'withKeptValidation',
-      body: 'export default withKeptValidation(original, { validator: ORIGINAL_URL });',
+      body: 'export default withKeptValidation(original, { validator: ORIGINAL_URL, environment: process.env });',
     },
   ],
   [
@@ -169,7 +169,7 @@ export function shimUrl(name: string, originalUrl: string): string | undefined {
     `import ${shim.original} from ${JSON.stringify(originalUrl)};`,
     `import { ${shim.imports} } from ${JSON.stringify(replacementModule(shim.module))};`,
     ...siblingImports(shim, originalUrl),
-    shim.body.replace('ORIGINAL_URL', JSON.stringify(originalUrl)),
+    shim.body.replace('ORIGINAL_URL', () => JSON.stringify(originalUrl)),
     '',
   ].join('\n');
 

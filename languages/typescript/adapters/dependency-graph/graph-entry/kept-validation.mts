@@ -8,7 +8,7 @@ import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 
 type Validate = (ruleSet: unknown) => unknown;
 
-type Origin = { readonly validator: string; readonly environment?: Environment };
+type Origin = { readonly validator: string; readonly environment: Environment };
 
 function written(_key: string, value: unknown): unknown {
   return value instanceof RegExp || typeof value === 'function' ? String(value) : value;
@@ -42,7 +42,7 @@ function unchecked(ruleSet: unknown, kept: Kept) {
 
 export function withKeptValidation(
   validate: Validate,
-  { validator, environment = process.env }: Origin,
+  { validator, environment }: Origin,
 ): Validate {
   return (ruleSet) => {
     const folder = environment[RUN_SCRATCH_ENVIRONMENT];
