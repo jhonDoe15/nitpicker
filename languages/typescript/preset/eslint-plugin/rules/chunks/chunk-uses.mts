@@ -159,9 +159,12 @@ function matcherName(text: TSESTree.Node): string | undefined {
 
 function searchesOneByte(
   sourceCode: Readonly<TSESLint.SourceCode>,
-  call: TSESTree.CallExpression,
+  call: TSESTree.Node | undefined,
   rawChunk: boolean,
 ): boolean {
+  if (call?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
   const [separator, ...rest] = call.arguments.map(
     (argument) => ASTUtils.getStaticValue(argument, sourceCode.getScope(argument))?.value,
   );
@@ -174,19 +177,6 @@ function searchesOneByte(
   return typeof separator === 'string' && separator.length === 1 && separator <= '\x7f';
 }
 
-function isOneByteSearch(
-  sourceCode: Readonly<TSESLint.SourceCode>,
-  method: string,
-  call: TSESTree.Node | undefined,
-  rawChunk: boolean,
-): boolean {
-  return (
-    PLAIN_SEARCHES.has(method) &&
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    searchesOneByte(sourceCode, call, rawChunk)
-  );
-}
-
 function matchedUse(
   sourceCode: Readonly<TSESLint.SourceCode>,
   text: TSESTree.Node,
@@ -197,7 +187,7 @@ function matchedUse(
   if (node === undefined || method === undefined) {
     return undefined;
   }
-  return isOneByteSearch(sourceCode, method, node.parent, rawChunk)
+  return PLAIN_SEARCHES.has(method) && searchesOneByte(sourceCode, node.parent, rawChunk)
     ? undefined
     : { kind: 'matched', node, method };
 }
