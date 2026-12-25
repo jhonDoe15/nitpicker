@@ -1,8 +1,9 @@
 //! `coercions/guard-facts.mts`: what the tests around a coercion tell that still holds when the coercion runs.
+use crate::typescript::rules::support::nodes::is_function;
 use super::chain_operands;
 use super::facts::Fact;
 use super::flow::sites::{CoercionSite, Guard};
-use super::scan::{is_function, Scan};
+use super::scan::Scan;
 use crate::typescript::rules::support::view::Node;
 
 fn run_before(node: Node) -> Vec<Node> {

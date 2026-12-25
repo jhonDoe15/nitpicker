@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SpawnFunction } from '../../../execution/typed/process-types.mts';
 import { createScratch } from '../../../test-support/scratch.mts';
-import { createToolContext } from '../../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../../python-tools.mts';
 import { parseToml } from '../../layers/project-tool-layers.mts';
 import { optionsOverNitpickerRules, ruffLintConfig } from '../ruff-lint-config.mts';
 

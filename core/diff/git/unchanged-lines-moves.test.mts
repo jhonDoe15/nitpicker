@@ -1,11 +1,8 @@
-import type { LineSource } from './line-types.mts';
+import type { LineSource, ChangedFile } from './line-types.mts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeRepositories, lines } from './test-support/projects/changes-between.mts';
-import {
-  type ChangedFile,
-  changedFile,
-  lineMapOf,
-} from './test-support/projects/changed-lines-views.mts';
+import { changedFile } from './test-support/projects/changed-lines-views.mts';
+import { lineMapOf } from './unchanged-lines.mts';
 
 const repositories = changeRepositories();
 

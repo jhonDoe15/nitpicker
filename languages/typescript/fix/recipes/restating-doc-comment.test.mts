@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { typescriptRestatingDocCommentRecipe as recipe } from './restating-doc-comment.mts';
+import { typescriptRestatingDocCommentRecipe } from './restating-doc-comment.mts';
 
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 type PlannedFix = { readonly edits: readonly Edit[]; readonly finding: { readonly line: number } };
@@ -9,11 +9,8 @@ type PlanInput = {
   readonly inputs: Readonly<Record<string, unknown>>;
 };
 
-const recipePlan: { plan: (input: PlanInput) => { readonly fixes: readonly PlannedFix[] } } =
-  recipe;
-
 function plan(input: PlanInput): { readonly fixes: readonly PlannedFix[] } {
-  return recipePlan.plan(input);
+  return typescriptRestatingDocCommentRecipe.plan(input);
 }
 
 function apply(name: string, text: string, inputs: Readonly<Record<string, unknown>> = {}) {
@@ -56,7 +53,12 @@ function helper() {}
 
 describe('typescriptRestatingDocCommentRecipe', () => {
   it('is a safe recipe for the typescript preset and the no-comments rule', () => {
-    expect([recipe.presets, recipe.safety, recipe.scope, recipe.rules]).toEqual([
+    expect([
+      typescriptRestatingDocCommentRecipe.presets,
+      typescriptRestatingDocCommentRecipe.safety,
+      typescriptRestatingDocCommentRecipe.scope,
+      typescriptRestatingDocCommentRecipe.rules,
+    ]).toEqual([
       ['typescript'],
       'safe',
       'file',

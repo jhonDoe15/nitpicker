@@ -1,0 +1,2 @@
+@lib.Gone
+package c;

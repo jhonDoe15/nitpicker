@@ -50,7 +50,7 @@ fn safety(safe: bool) -> Safety {
 }
 
 /// `calleeNameOf(unwrapped(node))`.
-fn plain_name(node: Node) -> Option<String> {
+pub fn plain_name(node: Node) -> Option<String> {
     let callee = unwrapped(node);
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());

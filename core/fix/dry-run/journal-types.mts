@@ -1,11 +1,3 @@
-import { applyFixes as untypedApplyFixes } from '../engine/edits/apply-edits.mts';
-import { sourceOf as untypedSourceOf } from '../engine/edits/check-fixes.mts';
-import { checkRealPath as untypedCheckRealPath } from '../engine/edits/real-paths.mts';
-import {
-  indexListing as untypedIndexListing,
-  restoreIndex as untypedRestoreIndex,
-} from '../engine/edits/untrack.mts';
-import { trackCleanup as untypedTrackCleanup } from '../../tooling/temporary-files.mts';
 import { fieldOf, listOf, numberOr, parseJson, textOf } from '../../../shared/values/readers.mts';
 import type { FixEntry, RecipeEdit, Snapshot } from '../typed/edit-types.mts';
 import type { PlannedFix } from '../typed/fix-types.mts';
@@ -23,7 +15,7 @@ export type JournalEdit = RecipeEdit;
 
 export type JournalEntry = FixEntry;
 
-export type ApplyResult<Entry extends JournalEntry = JournalEntry> = {
+type ApplyResult<Entry extends JournalEntry = JournalEntry> = {
   readonly applied: Entry[];
   readonly changedMeanwhile: string[];
   readonly errors: string[];
@@ -59,18 +51,6 @@ export type JournalWriter = {
     tool?: string,
   ) => ApplyResult<Entry>;
 };
-
-export const applyFixes: <Entry extends JournalEntry>(
-  projectRoot: string,
-  snapshot: Snapshot,
-  entries: readonly Entry[],
-) => ApplyResult<Entry> = untypedApplyFixes;
-export const sourceOf: (edit: JournalEdit) => string = untypedSourceOf;
-export const checkRealPath: (projectRoot: string, name: string) => string = untypedCheckRealPath;
-export const indexListing: (projectRoot: string, name: string) => string = untypedIndexListing;
-export const restoreIndex: (projectRoot: string, listings: readonly string[]) => void =
-  untypedRestoreIndex;
-export const trackCleanup: (cleanup: () => void) => () => void = untypedTrackCleanup;
 
 type SavedJournal = {
   readonly projectRoot: string;

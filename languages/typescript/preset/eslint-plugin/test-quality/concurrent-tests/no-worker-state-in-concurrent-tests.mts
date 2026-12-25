@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { createRunnerApis, runnerApiVisitors } from '../../rules/runner-apis/runner-apis.mts';
-import { ancestorsOf, contains } from '../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../rules/analysis/ancestry/ancestry.mts';
 import { callbackOf, chainHasProperty, isSuiteCall, testCallback } from '../test-calls.mts';
 import { envWrite, workerStateCall } from './worker-state.mts';
 

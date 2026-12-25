@@ -1,8 +1,9 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name
-from orm.models import class_assignments, constant, keyword, relation_target
+from collections import namedtuple
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments, relation_target
 
 Field = namedtuple(
     "Field",
@@ -15,7 +16,7 @@ NOT_COLUMNS = {"GenericForeignKey", "GenericRelation"}
 
 
 def is_true(call, name):
-    return constant(keyword(call, name)) is True
+    return constant_value(keyword_value(call, name)) is True
 
 
 def field_type(call, context):
@@ -36,7 +37,7 @@ def relation_kind(type_name):
 
 
 def string_keyword(call, name):
-    value = constant(keyword(call, name))
+    value = constant_value(keyword_value(call, name))
     return value if isinstance(value, str) else None
 
 
@@ -60,8 +61,8 @@ def field_of(name, call, type_name, relation):
         is_true(call, "blank"),
         is_true(call, "unique") or one_to_one or is_true(call, "primary_key"),
         is_true(call, "primary_key"),
-        any(keyword(call, key) is not None for key in DEFAULT_KEYWORDS),
-        keyword(call, "choices"),
+        any(keyword_value(call, key) is not None for key in DEFAULT_KEYWORDS),
+        keyword_value(call, "choices"),
         relation,
     )
 

@@ -13,14 +13,12 @@ import {
   gradleClasspath,
   pinnedKotlinCompiler,
   writeSources,
-} from '../test-support/views/kotlin-psi-views.mts';
-import { findingFactory as untypedFindingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
+} from '../../test-support/kotlin/kotlin-psi-program.mts';
+import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { unusedOptionFindings as untypedUnusedOptionFindings } from '../../kotlin/review-rules/main/unused-options/unused-options.mts';
 import { forwardingWrapperFindings as untypedForwardingWrapperFindings } from '../../kotlin/review-rules/main/forwarding/forwarding-wrappers.mts';
 
 type Identified = { identity: string }[];
-
-const findingFactory: () => unknown = untypedFindingFactory;
 function unusedOptionFindings(
   files: unknown,
   options: { finding: unknown; mentionedInJava: () => boolean },
@@ -71,7 +69,7 @@ function factsOf(project: string): unknown {
   const result = spawnSync(
     path.join(assigned(java, 'java'), 'bin/java'),
     [
-      `-Dnitpicker.kotlinCompiler=${String(pinnedKotlinCompiler())}`,
+      `-Dnitpicker.kotlinCompiler=${pinnedKotlinCompiler()}`,
       '-cp',
       `${assigned(classpath, 'classpath')}${path.delimiter}${assigned(classes, 'classes')}`,
       'nitpicker.kotlinpsi.KotlinPsi',

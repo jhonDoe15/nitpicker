@@ -1,5 +1,6 @@
 //! The pieces of AssertThrowsMinimizer's fix: the hoisted variables' types as javac prints them, and the `throws` it
 //! adds to the method.
+use crate::java::types::model::mentions;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
@@ -134,15 +135,6 @@ fn variable(kind: &Type) -> bool {
 pub(super) fn generic_scope(node: Node) -> bool {
     std::iter::successors(crate::engine::source::parent(node), |at| crate::engine::source::parent(*at))
         .any(|at| children(at).into_iter().any(|part| part.kind() == "type_parameters"))
-}
-
-fn mentions(kind: &Type, variable: &str) -> bool {
-    match kind {
-        Type::Variable(name) => name == variable,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
-        _ => false,
-    }
 }
 
 /// Whether the engine infers a generic call's type arguments as javac does: each from the arguments, all of one type.

@@ -1,5 +1,6 @@
 //! Whether a loop body or its function skips the special keys. Ported from `key-guards.mts`.
-use super::loops::{is_function, name_is};
+use crate::typescript::rules::support::nodes::is_function;
+use super::loops::name_is;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;

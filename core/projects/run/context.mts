@@ -13,9 +13,6 @@ import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import type { MonorepoCli, MonorepoPlan, PlanProject, SelectionCli } from '../project-types.mts';
 
-const enabled: (analyzers: readonly Analyzer[], config: NitpickerConfig) => readonly Analyzer[] =
-  applyDisable;
-
 type BaseQuery = {
   readonly repositoryRoot: string;
   readonly configuredBase: string | undefined;
@@ -46,7 +43,7 @@ function analyzerNamesOf(
   });
   return [
     ...withRepositoryChecks(
-      enabled(presetAnalyzers(config, injected, environment), config),
+      applyDisable(presetAnalyzers(config, injected, environment), config),
       project.overlay,
     ).map(({ name }) => name),
     ...(config.analyzers ?? []).map(({ name }) => name),

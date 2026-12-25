@@ -1,9 +1,9 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.names import decorator_names
 from reach.callees import callee_key
 from reach.flow import walk_scope
-from signatures.annotations import decorator_names
 
 ITERATOR_BUILTINS = {"map", "filter", "zip", "iter", "reversed", "enumerate"}
 ITERTOOLS = "itertools."

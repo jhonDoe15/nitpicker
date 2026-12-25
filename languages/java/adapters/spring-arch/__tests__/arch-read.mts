@@ -1,13 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { SPRING_ARCH_REPORT } from '../spring-arch.mts';
-import {
-  type ArchFinding,
-  type ArchResolve,
-  type ArchViolation,
-  readSpringArchFindings,
-} from '../../spring/__tests__/spring-arch-project.mts';
+import { SPRING_ARCH_REPORT, readSpringArchFindings } from '../spring-arch.mts';
+import type { ArchFinding, ArchViolation } from '../spring-arch-types.mts';
+import type { ArchResolve } from '../../spring/__tests__/spring-arch-project.mts';
 
 const { temporaryRoot } = useGitFixtures();
 

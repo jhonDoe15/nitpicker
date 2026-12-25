@@ -5,6 +5,7 @@ pub mod single_pass;
 
 use crate::typescript::rules::patterns::syntax::unwrapped;
 use crate::typescript::rules::security_values::{resolve_constant, variable_of};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::CONSTANT_NAME;
@@ -29,11 +30,6 @@ pub fn is_list_word(name: Option<&str>) -> bool {
 /// `isLoop`.
 pub fn is_loop(node: Node) -> bool {
     LOOPS.contains(&node.kind())
-}
-
-/// `nameOf`.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `referencesOf`: `variable.references`, the default value of a parameter as a write.

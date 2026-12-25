@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseChangedLines as untypedParseChangedLines } from '../../../../core/diff/git/patches/changed-lines.mts';
+import { parseChangedLines } from '../../../../core/diff/git/patches/changed-lines.mts';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { run } from '../execution/go-process.mts';
@@ -12,11 +12,7 @@ import type { GoContext } from '../go-types.mts';
 import type { ChangedRange, LineScope, Mutant, Scope, Tested } from './mutation-types.mts';
 import { DIFF_SECTION_START } from '../../../../shared/patterns/text-patterns.mts';
 
-type ChangedFile = { path: string; ranges: readonly ChangedRange[] };
 type Targets = { all: boolean; files: Readonly<Record<string, readonly ChangedRange[]>> };
-
-const parseChangedLines: (diff: string) => ReadonlyMap<string, ChangedFile> =
-  untypedParseChangedLines;
 
 const GO_SOURCE = /(?<!_test)\.go$/u;
 const GO_TEST = /_test\.go$/u;

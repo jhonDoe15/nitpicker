@@ -82,49 +82,6 @@ const COMPILER_DEPENDENCIES: &[&str] = &[
     "@tsrx/ripple",
 ];
 
-/// `typescript-knip-unused-files --dir <workspace> [--config <knip config JSON file>] [--production]`: one JSON object,
-/// `{"files": [...], "handBack": null}` with the workspace-relative paths of knip's unused files, or `{"handBack":
-/// [reasons]}` when knip has to answer.
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("typescript-knip-unused-files", args);
-    let mut dir = None;
-    let mut config = Value::Object(Default::default());
-    let mut production = false;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dir" => dir = Some(arguments.value("--dir")),
-            "--config" => {
-                let file = arguments.value("--config");
-                config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
-                    crate::cli::fail(&format!("typescript-knip-unused-files: {file} is not JSON: {problem}"))
-                });
-            }
-            "--production" => production = true,
-            other => arguments.unknown(other),
-        }
-    }
-    let dir = arguments.required(dir, "--dir");
-    println!("{}", unused_files(Path::new(&dir), &config, production));
-}
-
-/// The `files` issues of knip for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons
-/// it cannot say.
-pub fn unused_files(dir: &Path, config: &Value, production: bool) -> Value {
-    match find(dir, config, production) {
-        Ok(files) => json!({ "files": files, "handBack": null }),
-        Err(reasons) => json!({ "handBack": reasons }),
-    }
-}
-
-fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Hand> {
-    for key in ["include", "exclude"] {
-        if config.get(key).is_some() {
-            return hand(format!("config {key}"));
-        }
-    }
-    unused(&analysed(dir, config, production)?, config)
-}
-
 /// The project files that no entry reaches; none when the rule for them is off.
 pub(super) fn unused(analysed: &Analysed, config: &Value) -> Result<Vec<String>, Hand> {
     if config["rules"]["files"] == "off" {
@@ -158,11 +115,8 @@ pub(super) struct Analysed {
     pub resolver: Resolver,
 }
 
-pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<Analysed, Hand> {
-    if production {
-        return hand("production");
-    }
-    let plugins = super::workspace_plugins(dir, config, production);
+pub(super) fn analysed(dir: &Path, config: &Value) -> Result<Analysed, Hand> {
+    let plugins = super::workspace_plugins(dir, config, false);
     incomplete(&plugins)?;
     let manifest = manifest_of(dir);
     unsupported(dir, config, &manifest, &plugins)?;

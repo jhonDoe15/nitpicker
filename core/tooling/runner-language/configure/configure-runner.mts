@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { textOf } from '../../../../shared/values/readers.mts';
-import {
-  withInventory,
-  type ConfigureOptions,
-  type InvocationContext,
-  type LanguageConfiguration,
-  type RunnerAnalyzer,
+import type {
+  ConfigureOptions,
+  InvocationContext,
+  LanguageConfiguration,
+  RunnerAnalyzer,
 } from './configure-types.mts';
+import { withLegacyInventory } from '../../../../shared/inventory/legacy-inventory.mts';
 import { runnerArguments } from './runner-options.mts';
 
 type ProjectConfigs = {
@@ -126,5 +126,7 @@ export function configureRunnerAnalyzer<Options extends ConfigureOptions>(
       };
     },
   };
-  return legacyInventory === undefined ? configured : withInventory(configured, legacyInventory);
+  return legacyInventory === undefined
+    ? configured
+    : withLegacyInventory(configured, legacyInventory);
 }

@@ -1,5 +1,5 @@
 import type { Edit } from '../../../extract-types.mts';
-import { indentOf } from '../../../jvm-views.mts';
+import { indentOf } from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import { present } from '../../syntax.mts';
 import {
   type ExtractedFunction,

@@ -490,6 +490,11 @@
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
     },
     {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/java/builds/reuse-ahead/reuse-ahead.integration.test.mts"],
+      "reason": "The test kills the process group of a run and checks that its helper processes end and remove their folder, which only a real process with a group of its own can show."
+    },
+    {
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["shared/processes/process-log/process-log.mts"],
       "reason": "A deliberate per-process singleton: the counts belong to the process that writes its one log line at exit, and the exit listener has no caller to receive them from."

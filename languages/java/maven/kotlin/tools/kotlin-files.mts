@@ -1,9 +1,7 @@
 import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 
-const endingWith: (directories: readonly string[], extension: string) => string[] = filesEndingWith;
-
 export function kotlinFiles(roots: readonly string[]): string[] {
-  return endingWith(roots, '.kt');
+  return filesEndingWith(roots, '.kt');
 }
 
 export function lintedRoots({

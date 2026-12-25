@@ -16,7 +16,6 @@ pub struct Host {
     pub(super) limits: StoreLimits,
     pub names: Names,
     pub(super) offered: Option<Offered<'static>>,
-    pub host_calls: u64,
     pub(super) memory: Option<Memory>,
     pub(super) realloc: Option<TypedFunc<(i32, i32, i32, i32), i32>>,
     pub(super) in_realloc: bool,
@@ -37,12 +36,11 @@ fn charge(caller: &mut Call, units: usize) -> Result<(), Error> {
     }
 }
 
-/// Counts and charges the call, and stops a plugin that calls the host from inside its own `cabi_realloc`.
+/// Charges the call, and stops a plugin that calls the host from inside its own `cabi_realloc`.
 fn enter(caller: &mut Call) -> Result<(), Error> {
     if caller.data().in_realloc {
         return Err(trap("cabi_realloc called a host function".into()));
     }
-    caller.data_mut().host_calls += 1;
     charge(caller, CALL_FUEL as usize)
 }
 

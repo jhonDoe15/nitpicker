@@ -27,8 +27,6 @@ type PeerOptions = {
 };
 
 type ProjectTypeScript = { readonly version: unknown; readonly source: string };
-
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
 const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
 const redirects: (versions: NodeJS.ProcessVersions) => boolean = typescriptRuntime.supportsRedirect;
 const minimumNode: readonly number[] = typescriptRuntime.MINIMUM_NODE;
@@ -93,7 +91,7 @@ export function requiredNodePeers(testRunner: string | undefined): string[] {
 }
 
 function installedManifest(projectRoot: string, name: string): unknown {
-  const found = ancestorsOf(projectRoot)
+  const found = ancestorDirectories(projectRoot)
     .map((directory) => path.join(directory, 'node_modules', name, 'package.json'))
     .find((file) => existsSync(file));
   return found === undefined ? undefined : JSON.parse(readFileSync(found, 'utf8'));

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { flatText, ruleEntry } from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { flatText } from '../../../shared/reference/build/text.mts';
+import { ruleEntry } from '../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import type { ErrorProneText, ToolText } from './typed/tool-text-types.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
 import { readToolText } from './tool-text/tool-text.mts';

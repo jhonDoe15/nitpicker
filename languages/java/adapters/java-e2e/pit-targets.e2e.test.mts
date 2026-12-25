@@ -3,13 +3,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 const roots: string[] = [];
 
 const SOURCES = {

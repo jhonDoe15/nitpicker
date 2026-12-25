@@ -1,15 +1,12 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.values import keyword_value
 from security.resolve.classes import attribute_values
 from security.resolve.scopes import lookup
 
 BOOLEAN_CALLS = {"bool", "strtobool", "getboolean", "as_bool", "to_bool", "str2bool"}
 MAX_DEPTH = 6
-
-
-def keyword(call, name):
-    return next((k.value for k in call.keywords if k.arg == name), None)
 
 
 def is_boolean_shaped(node, where):
@@ -19,7 +16,7 @@ def is_boolean_shaped(node, where):
         return True
     if isinstance(node, ast.Call):
         name = dotted_name(node.func, where.context.aliases) or ""
-        cast = keyword(node, "cast")
+        cast = keyword_value(node, "cast")
         return (
             name.rsplit(".", 1)[-1] in BOOLEAN_CALLS
             or name.endswith("env.bool")

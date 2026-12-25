@@ -1,9 +1,11 @@
 import ast
 
 from checks.common import finding
-from persistence.memory.check import enclosing, is_skipped
+from nodes.enclosing import enclosing
+from nodes.values import unwrap_await
+from persistence.memory.check import is_skipped
 from persistence.memory.models import model_columns
-from persistence.memory.results import is_session_like, method_call, unawaited
+from persistence.memory.results import is_session_like, method_call
 from persistence.updates.hooks import class_chain
 from persistence.updates.loops import commits
 from persistence.updates.rows import SQLALCHEMY, rows_of
@@ -19,7 +21,7 @@ SAVED = {"add", "merge"}
 
 def single_row(node):
     call = method_call(node, ONE_ROW)
-    return unawaited(call.func.value) if call is not None and not call.args else node
+    return unwrap_await(call.func.value) if call is not None and not call.args else node
 
 
 def keyed_model(node, context):
@@ -32,7 +34,7 @@ def keyed_model(node, context):
 
 
 def loaded_model(node, context):
-    node = unawaited(node)
+    node = unwrap_await(node)
     keyed = keyed_model(node, context)
     if keyed is not None:
         return keyed

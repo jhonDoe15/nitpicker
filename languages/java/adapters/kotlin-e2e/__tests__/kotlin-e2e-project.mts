@@ -7,7 +7,7 @@ import { runJavaDiff as typedRunJavaDiff } from '../../java-diff.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { findingsOf } from '../../kotlin/rules/test-support/findings-list.mts';
-import { schemaChecked as untypedSchemaChecked } from '../../../../../core/diff/comparison/test-support/findings-schema-check.mts';
+import { schemaChecked } from '../../../../../core/diff/comparison/test-support/findings-schema-check.mts';
 import { summarize } from '../../../../../shared/test-support/findings-by-rule.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
@@ -48,7 +48,6 @@ export function runJavaDiff(input: DiffInput): DiffResult {
     failed: fieldOf(result, 'failed') === true,
   };
 }
-const schemaChecked: (result: DiffResult) => DiffResult = untypedSchemaChecked;
 
 const GIT_TIMEOUT_MS = 30_000;
 const CHECKOUT = 'checkout';
@@ -233,5 +232,3 @@ tasks.matching { it.name == "nitpickerDetekt" }.configureEach {
     }
 }
 `;
-
-export { summarize };

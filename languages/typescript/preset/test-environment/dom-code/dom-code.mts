@@ -5,12 +5,9 @@ import type { Linter } from 'eslint';
 import { restrictedBrowserGlobals as untypedRestrictedBrowserGlobals } from '../../eslint-config/react/react-rules.mts';
 import { productionScope } from '../../eslint-config/scope-support.mts';
 import { domainGlobsFor } from '../../eslint-config/strict/strict-domain.mts';
-import { escapedGlob as untypedEscapedGlob } from '../../test-runner/test-files/test-file-patterns.mts';
-import { isDomEnvironment as untypedIsDomEnvironment } from '../files/environments.mts';
-import {
-  hasDomDirective as untypedHasDomDirective,
-  projectText as untypedProjectText,
-} from './directives/dom-tests.mts';
+import { escapedGlob } from '../../test-runner/test-files/test-file-patterns.mts';
+import { isDomEnvironment } from '../files/environments.mts';
+import { hasDomDirective, projectText } from './directives/dom-tests.mts';
 import type { EnvironmentScope, Environments } from '../typed/environment-types.mts';
 import type { ResolvedLayout } from '../../typed/layout-types.mts';
 
@@ -28,10 +25,6 @@ const restrictedBrowserGlobals: Linter.RuleEntry = [
   'error',
   ...untypedRestrictedBrowserGlobals.slice(1),
 ];
-const escapedGlob: (file: string) => string = untypedEscapedGlob;
-const isDomEnvironment: (environment: string | undefined) => boolean = untypedIsDomEnvironment;
-const hasDomDirective: (projectRoot: string, file: string) => boolean = untypedHasDomDirective;
-const projectText: (projectRoot: string, file: string) => string = untypedProjectText;
 
 const RELATIVE_IMPORT = /\b(?:from|import|require)[\s(]*['"](?<specifier>\.{1,2}\/[^'"\n]*)['"]/gu;
 const SCRIPT_EXTENSION = /\.(?:[cm]?js|jsx)$/u;

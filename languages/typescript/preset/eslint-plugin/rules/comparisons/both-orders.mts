@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
-import { depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isPropertyName } from '../react/react-effects.mts';
 import { firstDecision, numberOf, type Branch, type Comparator } from './comparator-outcomes.mts';
 import { missingOperand, parts, presentOperand } from './missing-checks.mts';

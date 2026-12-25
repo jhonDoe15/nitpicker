@@ -29,10 +29,6 @@ type Finding = {
   readonly location?: { readonly line: number };
 };
 
-const lineIdentity: (prefix: string, projectRoot: string) => Identity = createLineIdentity;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const sourceBlanked: (source: string) => string = blanked;
-
 const FORBIDDEN_APIS_TOOL = 'forbiddenapis';
 const FORBIDDEN_REPORT = 'forbidden-apis.txt';
 const VIOLATION = /^ERROR: Forbidden [\w/ ]+: (.+?) \[([a-z-]+): (.+)\]$/;
@@ -206,8 +202,8 @@ export function readForbiddenApiFindings(
   if (!existsSync(report)) {
     return [];
   }
-  const identity = lineIdentity('forbidden', projectRoot);
-  const source = cachedSources((file) => projectFileOf(projectRoot, file), sourceBlanked);
+  const identity = createLineIdentity('forbidden', projectRoot);
+  const source = cachedSources((file) => projectFile(projectRoot, file), blanked);
   const located: ForbiddenUse[] = parseForbiddenApiUses(readFileSync(report, 'utf8')).flatMap(
     (use) => {
       const packageDirectory = use.className.split('.').slice(0, -1).join('/');

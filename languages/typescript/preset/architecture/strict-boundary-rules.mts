@@ -1,8 +1,8 @@
 import { rootPattern } from '../layout/source-root/root-paths.mts';
 import { layoutFeatures, layoutFeaturesFor, testFilePaths } from './strict-layout.mts';
 import { isTypeOnlyDependency } from '../dependency-graph/cruise.mts';
-import { canonicalRule as untypedCanonicalRule } from '../../../../shared/exceptions/rule-names.mts';
-import { globToRegExpSource as untypedGlobToRegExpSource } from '../../../../shared/paths/glob.mts';
+import { canonicalRule } from '../../../../shared/exceptions/rule-names.mts';
+import { globToRegExpSource } from '../../../../shared/paths/glob.mts';
 import { perLayout, readHeadPolicy } from '../head-policy.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
@@ -20,8 +20,6 @@ import type {
   ReachViolation,
 } from './typed/rule-types.mts';
 
-const canonicalRule: (rule: string) => string = untypedCanonicalRule;
-const globToRegExpSource: (glob: string) => string = untypedGlobToRegExpSource;
 type RuleLayout = { readonly sourceRoots: readonly string[]; readonly javascript: boolean };
 
 type LayoutRules = { readonly domain: { readonly path: string }; readonly rules: BoundaryRule[] };

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, contains, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
 
 export type Candidate = {

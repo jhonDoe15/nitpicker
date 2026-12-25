@@ -8,13 +8,11 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../shared/messages/troubleshooting.mts';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
-import { detectedPreset, markerFilesIn } from './project-check-views.mts';
+import { chainOf } from '../../../shared/traversal.mts';
+import { detectedPreset } from './preset-detection.mts';
+import { markerFilesIn } from './project-markers.mts';
 import { uvWorkspaceOf } from './uv-workspace.mts';
 import { fieldOf, optionalText } from '../../../shared/values/readers.mts';
-
-const chainOf: (start: string, next: (current: string) => string | undefined) => string[] =
-  untypedChainOf;
 
 const PROJECT_MARKERS = ['package.json', CONFIG_FILE_NAME];
 

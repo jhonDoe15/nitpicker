@@ -1,13 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  depthFirst,
-  nameOf,
-  nodeChildren,
-  variableNamed,
-  type SourceCode,
-} from '../typed/node-views.mts';
+import { nameOf, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isStreamSource, unwrapped } from './stream-sources.mts';
 
 type Reference = TSESLint.Scope.Reference;

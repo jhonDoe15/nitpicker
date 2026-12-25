@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding, own_nodes
+from nodes.values import is_none, unwrap_await
 from processes.subprocess_calls import (
     ASYNC_EXEC_CALLS,
     ASYNC_OPEN_CALLS,
@@ -29,10 +30,6 @@ def is_check_true(call, where):
             resolved, _ = resolve_expr(value, place)
             return isinstance(resolved, ast.Constant) and resolved.value is True
     return False
-
-
-def unwrap_await(node):
-    return node.value if isinstance(node, ast.Await) else node
 
 
 def call_dotted(node, aliases):
@@ -130,10 +127,6 @@ def is_one(node):
     return isinstance(node, ast.Constant) and node.value == 1 and not isinstance(node.value, bool)
 
 
-def is_none_const(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def is_neg_one(node):
     return (
         isinstance(node, ast.UnaryOp)
@@ -181,7 +174,7 @@ def checks_none(node, parent):
         and isinstance(parent.ops[0], (ast.Is, ast.IsNot))
     ):
         other = parent.comparators[0] if parent.left is node else parent.left
-        return is_none_const(other)
+        return is_none(other)
     if isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name):
         return parent.func.id == "isinstance" and bool(parent.args) and parent.args[0] is node
     return False

@@ -40,17 +40,13 @@ type JavaAnalyzer = {
   readonly inputs: unknown;
   readonly createInvocation: (context: InvocationContext) => Invocation;
 };
-
-const sourcePath: (file: string) => string = checkoutModulePath;
-const closureOf: (files: readonly string[], root: string) => Map<string, string> = importClosure;
-const javaBinary: (name: string) => string = javaCommand;
 import { HEAD_TESTS_TOOL } from './red-base/tests-failed.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts';
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 import { present } from '../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
-const runnerPath = sourcePath(path.join(import.meta.dirname, 'java-runner.mjs'));
+const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'java-runner.mjs'));
 const ENTRY_FILES = [
   'languages/java/adapters/java-analyzer.mjs',
   'languages/java/adapters/java-runner.mjs',
@@ -138,7 +134,7 @@ function programFiles(): string[] {
 }
 
 function configurationContents(): Map<string, string> {
-  return closureOf([...ENTRY_FILES, ...RESOURCE_FILES, ...programFiles()], packageRoot);
+  return importClosure([...ENTRY_FILES, ...RESOURCE_FILES, ...programFiles()], packageRoot);
 }
 
 export function configurationFiles(): string[] {
@@ -155,7 +151,7 @@ function readPinnedVersions(): string {
 }
 
 export function javaRuntimeVersion(spawn: JavaSpawn = spawnSync): string {
-  const java = javaBinary('java');
+  const java = javaCommand('java');
   const result = spawn(java, ['-version'], { encoding: 'utf8', timeout: 60_000 });
   if (result.status !== 0) {
     return `jdk:unavailable(${java})`;

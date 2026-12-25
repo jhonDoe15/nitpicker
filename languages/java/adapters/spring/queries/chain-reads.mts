@@ -1,5 +1,5 @@
 import type { ChainReads } from './query-types.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const LAMBDA_PARAMETERS = /(?:\(([^()]*)\)|(?<![\w$.])([A-Za-z_$][\w$]*))\s*->/gu;
 const GETTER_REFERENCE = /(?<![\w$.])([A-Za-z_$][\w$.]*)\s*::\s*((?:get|is)\p{Lu}[\w$]*)/gu;

@@ -10,7 +10,6 @@ mod grammar;
 pub mod repeats;
 pub mod rules;
 mod standing;
-pub mod starts;
 pub mod structure;
 pub mod test_modules;
 pub mod tree;

@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 export { plainText } from '../typed/node-views.mts';
 
 const FILTERS = new Set(['filter', 'find', 'findLast', 'some', 'every']);

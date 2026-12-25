@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readKotlinMetrics, type Metrics } from '../kotlin/kotlin-metrics.mts';
+import { readKotlinMetrics } from '../kotlin/kotlin-metrics.mts';
 import { readStructureFunctions } from '../../../../shared/function-reports/structure-report.mts';
 import {
   declarationLine,
@@ -29,25 +29,15 @@ type UnitContext = { readonly reportRoot: string; readonly kotlin: boolean };
 type LocatorContext = UnitContext & { readonly projectRoot: string };
 type FileSource = { readonly lines: string[]; readonly units: FunctionUnit[] };
 
-const structureUnits: (reportRoot: string) => FunctionUnit[] = readStructureFunctions;
-const metricsUnits: (reportRoot: string) => Metrics = readKotlinMetrics;
-const declaredUnits: (file: string, text: string) => FunctionUnit[] = javaDeclarationUnits;
-const enclosing: (
-  units: readonly FunctionUnit[],
-  file: string,
-  line: number,
-) => FunctionUnit | undefined = enclosingFunction;
-const hashOf: (value: string) => string = hash;
-const bodyHash: (body: string, name: string) => string = nameFreeHash;
-const firstLine: (body: string) => string = declarationLine;
-
 export function structureFunctions({ reportRoot, kotlin }: UnitContext): FunctionUnit[] {
-  const withBody = structureUnits(reportRoot).filter((unit) => unit['declaration'] !== true);
-  return [...withBody, ...(kotlin ? metricsUnits(reportRoot).functions : [])];
+  const withBody = readStructureFunctions(reportRoot).filter(
+    (unit) => unit['declaration'] !== true,
+  );
+  return [...withBody, ...(kotlin ? readKotlinMetrics(reportRoot).functions : [])];
 }
 
 export function declarationUnits(file: string, text: string): FunctionUnit[] {
-  return file.endsWith('.java') ? declaredUnits(file, text) : [];
+  return file.endsWith('.java') ? javaDeclarationUnits(file, text) : [];
 }
 
 export function sourceTextReader(projectRoot: string): (file: string) => string | undefined {
@@ -71,8 +61,8 @@ function unitOf(unit: FunctionUnit, lines: readonly string[]): UnitLocation {
     .join('\n');
   return {
     name: unit.name,
-    anchorHash: bodyHash(body, unit.name),
-    declarationHash: hashOf(unit.signature ?? firstLine(body)),
+    anchorHash: nameFreeHash(body, unit.name),
+    declarationHash: hash(unit.signature ?? declarationLine(body)),
   };
 }
 
@@ -101,7 +91,7 @@ function unitLocatorOver(functions: readonly FunctionUnit[], projectRoot: string
       sources.set(file, source);
     }
     const { lines, units } = source;
-    const unit = enclosing(units, file, line);
+    const unit = enclosingFunction(units, file, line);
     return unit === undefined ? undefined : unitOf(unit, lines);
   };
 }

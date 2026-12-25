@@ -1,12 +1,12 @@
 import type { Finding } from '../../static-checks/shared.mts';
-import { hash } from '../typed/repository.mts';
 import {
   type Mutant,
   type MutationFile,
   type MutationReport,
   exceptionRoute,
-  mutantRuleId,
 } from '../typed/mutation.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import { mutantRuleId } from '../../../../../shared/policy.mts';
 import { type Hunk, baseLineOf } from './line-shifts.mts';
 
 import { addToGroup } from '../../../../../shared/lists/lists.mts';

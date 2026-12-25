@@ -881,7 +881,8 @@ fn mark_method(method: &mut Method, marks: &[Mark], (descriptor, written): (&[u8
     }
     method.detail.nullable_types = marks.iter().filter(|mark| typemarks::shown_nullable(mark)).map(|mark| (mark.index, mark.path.clone())).collect();
     method.detail.nullness_marks = typemarks::marked_parameters(marks, 0x01, 0x12) || typemarks::marked_parameters(marks, typemarks::RESULT, typemarks::PARAMETER);
-    if method.name != "<init>" && marks.iter().any(|mark| mark.target == typemarks::PARAMETER) {
+    method.detail.parameter_marks = marks.iter().any(|mark| mark.target == typemarks::PARAMETER);
+    if method.name != "<init>" && method.detail.parameter_marks {
         method.detail.marked = typemarks::shown_parameters(written, method.varargs, marks, inner).unwrap_or_default();
     }
 }
@@ -1197,6 +1198,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     result_marks: Vec::new(),
                     immutable_type_parameters,
                     nullness_marks: false,
+                    parameter_marks: false,
                     generated: false,
                     halts: found.halts,
                 },

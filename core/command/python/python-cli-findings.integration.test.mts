@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
-import { jscpdVersion as readJscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
+import { jscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { pickFields } from '../test-support/report-readers.mts';
@@ -15,8 +15,6 @@ import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['python']);
 
-const jscpdVersion: () => string = readJscpdVersion;
-
 const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
 
 const FAILING_SUMMARY = [
@@ -26,11 +24,11 @@ const FAILING_SUMMARY = [
   '✖ 2 new enforceable violations',
   '  by area: format 1 · lint 1',
   '  by label: bug 1 · style 1 (focus with --label <label>)',
-  '  ruff/B006: Do not use mutable data structures for argument defaults. Default to `None` and create the value inside the function, or use an immutable default such as a tuple.',
-  '    src/demo/a.py:2:1',
-  '    If this is intended, add {"rule":"B006","paths":["src/demo/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
-  `  ruff-format/format: File is not formatted with ruff (detected; set "python.formatter" if wrong). ${RUFF_FORMAT_ADVICE}`,
-  '    src/demo/a.py',
+  '  src/demo/a.py',
+  '    line 2: Do not use mutable data structures for argument defaults. Default to `None` and create the value inside the function, or use an immutable default such as a tuple. [ruff/B006]',
+  '    Style:',
+  `      File is not formatted with ruff (detected; set "python.formatter" if wrong). ${RUFF_FORMAT_ADVICE} [ruff-format/format]`,
+  '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
   'Full diagnostics: <path>',
   '',
 ].join('\n');

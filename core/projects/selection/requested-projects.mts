@@ -16,27 +16,24 @@ type Request = {
 const MAX_SUGGESTIONS = 5;
 const GLOB = /[*?{[]/u;
 
-const matcherOf: (glob: string) => { readonly test: (value: string) => boolean } = globMatcher;
-const normalized: (value: string) => string = normalizeProjectPath;
-
 function relativeToCurrent(value: string, request: Request): string | undefined {
   const current = request.workingDirectory ?? process.cwd();
   const relative = path.relative(request.root, path.resolve(current, value));
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return undefined;
   }
-  return normalized(relative.split(path.sep).join('/'));
+  return normalizeProjectPath(relative.split(path.sep).join('/'));
 }
 
 function globMatches(value: string, named: readonly Named[]): string[] {
-  const matcher = matcherOf(value);
+  const matcher = globMatcher(value);
   return named
     .filter((entry) => matcher.test(entry.path) || entry.names.some((name) => matcher.test(name)))
     .map((entry) => entry.path);
 }
 
 function pathMatch(value: string, request: Request, named: readonly Named[]): string | undefined {
-  const fromTop = normalized(value);
+  const fromTop = normalizeProjectPath(value);
   const fromCurrent = relativeToCurrent(value, request);
   const paths = new Set(named.map((entry) => entry.path));
   return [fromTop, fromCurrent].find(

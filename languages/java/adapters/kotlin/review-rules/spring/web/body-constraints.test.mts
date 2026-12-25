@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   file,
-  findingFactory,
   fn,
   importOf,
   klass,
   parameter,
-  springFindings,
   type Loose,
-} from '../test-support/spring-test-facts.mts';
+} from '../../test-support/loose-facts.mts';
+import { findingFactory } from '../../finding/review-finding.mts';
+import { springFindings } from '../test-support/spring-test-facts.mts';
 
 const IMPORTS = [
   importOf('org.springframework.web.bind.annotation', { all: true }),

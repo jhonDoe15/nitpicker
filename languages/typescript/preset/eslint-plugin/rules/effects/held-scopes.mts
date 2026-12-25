@@ -4,9 +4,12 @@ import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { isOwned } from '../support/flow/scope-owners.mts';
 import { estreeRunsWithCaller } from '../support/flow/sync-callbacks.mts';
-import { estreeCallView, type CallView } from '../support/io/call-views.mts';
+import { estreeCallView } from '../support/io/call-views.mts';
+import type { CallView } from '../support/io/views/call-shapes.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-import { ancestorsOf, chainOf, contains, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 import { BEGIN_TEXT, END_TEXT, SCOPES, SQL_METHODS, TRANSACTION } from './scopes/scope-words.mts';
 import type {

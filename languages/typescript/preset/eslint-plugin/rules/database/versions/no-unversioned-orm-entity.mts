@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, staticKey, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { unversionedEntity, type VersionForm } from './entity-versions.mts';
 
 const LOADERS = new Set([

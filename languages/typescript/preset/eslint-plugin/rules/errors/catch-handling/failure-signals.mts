@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
-import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
+import { isNode } from '../../typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../../../shared/traversal.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { lastName } from '../silent-catch/support/names.mts';
 import { propertyName } from './catch-shapes.mts';

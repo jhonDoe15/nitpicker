@@ -1,7 +1,7 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { ruleNamed, withHint } from './typed/rule-views.mts';
-import { withoutFixes } from './rule-hints.mts';
+import { ruleNamed } from './typed/rule-views.mts';
+import { withoutFixes, withHint } from './rule-hints.mts';
 
 const hint = ' Add an exception.';
 

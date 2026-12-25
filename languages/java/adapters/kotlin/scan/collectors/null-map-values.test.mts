@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { kotlinSourceRules as untypedKotlinSourceRules } from './null-map-values.mts';
-
-const kotlinSourceRules: { main: Check<Ruled>[] } = untypedKotlinSourceRules;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { kotlinSourceRules } from './null-map-values.mts';
 
 function found(lines: string[]) {
   const source = `class Tags(private val rows: List<Row>) {\n${lines.join('\n')}\n}\n`;

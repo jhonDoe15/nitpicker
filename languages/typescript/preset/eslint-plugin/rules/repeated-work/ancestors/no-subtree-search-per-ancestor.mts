@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callbackRole, someNode } from '../../collections/costly-forms/repeated-runs.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
-import { ancestorsOf, contains } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import { readsMemo } from '../support/loop-invariance.mts';
 import { climbingName } from './parent-steps.mts';
 import { searchShown, subtreeSearches } from './subtree-searches.mts';

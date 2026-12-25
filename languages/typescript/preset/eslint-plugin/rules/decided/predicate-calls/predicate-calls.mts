@@ -1,17 +1,15 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  foldTerm,
-  isSideEffectFree,
-  type Range,
-  type Term,
-} from '../../analysis/logic/term-views.mts';
-import { scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import type { Range, Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import {
   isCallExpression,
   soleReturnedValue,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
-import { inside, rangeKey } from '../syntax.mts';
+import { inside } from '../syntax.mts';
+import { foldTerm, rangeKey } from '../../../../../../../shared/logic/terms.mts';
+import { isSideEffectFree } from '../../../../../../../shared/logic/purity.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 
 type PredicateDefinition = {
   readonly name: string;

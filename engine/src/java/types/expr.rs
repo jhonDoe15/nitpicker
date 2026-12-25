@@ -2,7 +2,7 @@
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use std::rc::Rc;
-use super::constant::{Constant, cast, char_value, infix, literal, unary};
+use super::constant::{Constant, cast, char_value, literal, unary};
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
 use std::collections::HashMap;
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
@@ -1807,12 +1807,8 @@ impl<'a> Resolver<'a> {
         (!kind.open() && kind != Type::Primitive("void")).then_some(kind)
     }
 
-    /// The parameter counts a method reference can stand for: a method named through a type may also take its receiver.
-    fn reference_arities(&self, reference: Node) -> Vec<usize> {
-        self.reference_forms(reference).into_iter().map(|(count, _)| count).collect()
-    }
-
-    /// The parameter counts of the methods a method reference can stand for, each with whether that method is void.
+    /// The parameter counts of the methods a method reference can stand for, each with whether that method is void. A
+    /// method named through a type may also take its receiver.
     fn reference_forms(&self, reference: Node) -> Vec<(usize, bool)> {
         if self.file.text_of(reference).replace(' ', "").ends_with("[]::new") {
             return vec![(1, false)];
@@ -1962,6 +1958,8 @@ impl<'a> Resolver<'a> {
                 wait(pattern, &mut pending);
                 continue;
             };
+            // A captured wildcard gives its upper bound, never the bound of a `? super`.
+            let actual = self.plain(actual);
             let pattern = match (pattern, &actual) {
                 (Type::Array(element), kind) if method.varargs && position + 1 == arguments.len() && !matches!(kind, Type::Array(_)) => element,
                 (other, _) => other,

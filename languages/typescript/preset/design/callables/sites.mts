@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { ts, depthFirst, syntaxChildren } from '../syntax/typed.mts';
+import { ts, depthFirst } from '../syntax/typed.mts';
+import { syntaxChildren } from '../../syntax/children.mts';
 import { wrappedFunction } from '../syntax/function-values.mts';
 import { isClosure, lineOf, unwrap } from '../syntax/nodes.mts';
 import { scopedStatements } from '../syntax/scopes.mts';

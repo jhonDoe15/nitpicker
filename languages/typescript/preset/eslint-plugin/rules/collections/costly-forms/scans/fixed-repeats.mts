@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  variableNamed,
-  type Ranged,
-  type SourceCode,
-} from '../../../typed/node-views.mts';
+import type { Ranged, SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeats, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
 import { isShortList } from '../receivers/written/short-lists.mts';

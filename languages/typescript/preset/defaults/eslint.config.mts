@@ -4,63 +4,65 @@ import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import {
-  UNUSED_PARAMETERS,
-  analyzedProjectRoot,
   applyJavascriptDialect,
   applyRuleExceptions,
   booleanCastScopeConfigFor,
-  assertionFunctionNames,
   carriedPolicyConfigFor,
-  detachedWorkRunnerNames,
   domProductionConfigFor,
-  errorWrappingPolicy,
-  existingRoots,
   fileNameRuleOptions,
-  i18nRuleIds,
   i18nScopeConfigFor,
   literalGlob,
-  isI18nProject,
-  isNestProject,
-  isReactProject,
-  isServerProject,
   logicConfigFor,
   nestScopeConfigFor,
   nitpickerRules,
-  policyTestRunner,
-  ormsOf,
-  precedenceLayers,
   productionLayoutConfigFor,
-  projectOpensTransactions,
-  reactRuleIds,
   reactScopeConfigFor,
-  reactTestRuleIds,
-  readDependencyNames,
   readHeadPolicy,
-  readLayout,
-  routeAuthEntries,
   scriptRuleEntries,
-  securityFactsFor,
-  serverRuleIds,
   serverScopeConfigFor,
-  setupFilesBesideTestsIn,
-  setupFilesIn,
-  softDeleteFilterEntries,
   strictPresetConfig,
-  stubRestoresIn,
-  mockClearingScopes,
   testEnvironmentConfigFor,
-  testEnvironmentsFromVariables,
   testHonestyConfigFor,
   testRunnerLintConfig,
   usesBrowserAppTool,
-  typeImportFixStyle,
   readableSpacingLevel,
   untypedJavascriptConfig,
-  usesRouteHandlerFramework,
-  withRunnerTestPaths,
   type Entry,
   type ParserOptions,
 } from './eslint-inputs.mts';
+import {
+  UNUSED_PARAMETERS,
+  usesRouteHandlerFramework,
+} from '../eslint-config/policy/production-policy.mts';
+import { analyzedProjectRoot, isReactProject } from '../eslint-config/react/react-scope.mts';
+import { assertionFunctionNames } from '../../conventions/measures/assertion-functions.mts';
+import { detachedWorkRunnerNames } from '../../conventions/measures/detached-work-runners.mts';
+import { errorWrappingPolicy } from '../eslint-config/policies/error-wrapping-policy.mts';
+import { existingRoots } from '../layout.mts';
+import { i18nRuleIds } from '../eslint-config/i18n/i18n-rules.mts';
+import { isI18nProject } from '../eslint-config/i18n/i18n-scope.mts';
+import { isNestProject } from '../eslint-config/nest/nest-project.mts';
+import { isServerProject } from '../eslint-config/server/server-scope.mts';
+import { policyTestRunner } from '../test-runner/policy-runner.mts';
+import { ormsOf } from '../eslint-plugin/rules/support/orm/orms.mts';
+import { precedenceLayers } from '../../../../shared/conventions/tool-precedence.mts';
+import { projectOpensTransactions } from '../../conventions/measures/database/transactions.mts';
+import { reactRuleIds, reactTestRuleIds } from '../eslint-config/react/react-rules.mts';
+import { readDependencyNames } from '../eslint-config/scope-support.mts';
+import { readLayout } from '../head-policy.mts';
+import { routeAuthEntries } from '../../conventions/measures/routes/route-auth.mts';
+import { securityFactsFor } from '../eslint-config/policy/security-facts.mts';
+import { serverRuleIds } from '../eslint-config/server/server-rules.mts';
+import {
+  setupFilesBesideTestsIn,
+  setupFilesIn,
+} from '../eslint-config/test-honesty/setup-files.mts';
+import { softDeleteFilterEntries } from '../../conventions/measures/database/soft-delete-filters.mts';
+import { stubRestoresIn } from '../eslint-config/test-honesty/stub-restores.mts';
+import { mockClearingScopes } from '../eslint-config/test-honesty/mock-clearing/mock-clearing.mts';
+import { testEnvironmentsFromVariables } from '../test-environment/test-environment-config.mts';
+import { typeImportFixStyle } from '../../conventions/type-import-style.mts';
+import { withRunnerTestPaths } from '../test-runner/test-files/test-file-patterns.mts';
 import { tseslint } from '../eslint-config/registry/policy-plugins.mts';
 
 const policy = readHeadPolicy();

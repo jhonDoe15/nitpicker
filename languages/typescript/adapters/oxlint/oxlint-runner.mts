@@ -1,7 +1,10 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 import type { LintEngineOptions, RunEslintCli } from '../lint-engine/typed/tools.mts';
 import {
   type LintResult,

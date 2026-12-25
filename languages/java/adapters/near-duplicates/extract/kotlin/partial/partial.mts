@@ -1,7 +1,8 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, Edit, Span } from '../../../extract-types.mts';
 import type { KotlinRequest } from '../request.mts';
-import { lastSegment, withLineEndingOf } from '../../../jvm-views.mts';
+import { lastSegment } from '../../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import {
   codeParts,
   descendants,

@@ -12,9 +12,6 @@ type ParsedConfig =
 
 export type ExistingConfig = ParsedConfig | { readonly kind: 'missing' };
 
-const plainObject: (value: unknown) => boolean = isPlainObject;
-const configName: string = CONFIG_FILE_NAME;
-
 const DEFAULT_PRESET = 'typescript';
 const PRESET_ENTRY = /("preset"\s*:\s*)"(?:[^"\\]|\\.)*"/u;
 const NEXT_LINE_INDENT = /^[ \t]*\n([ \t]*)/u;
@@ -30,14 +27,16 @@ export function renderConfig(config: Config): string {
 function parsedConfig(text: string): ParsedConfig {
   try {
     const config: unknown = JSON.parse(withoutByteOrderMark(text));
-    return plainObject(config) ? { kind: 'parsed', config: fieldsOf(config) } : { kind: 'invalid' };
+    return isPlainObject(config)
+      ? { kind: 'parsed', config: fieldsOf(config) }
+      : { kind: 'invalid' };
   } catch (error) {
     return { kind: 'invalid', error };
   }
 }
 
 export function existingConfig(root: string): ExistingConfig {
-  const text = projectFileText(root, configName);
+  const text = projectFileText(root, CONFIG_FILE_NAME);
   return text === undefined ? { kind: 'missing' } : parsedConfig(text);
 }
 
@@ -92,7 +91,7 @@ function revision(text: string, preset: string): Revision | undefined {
 export function placeConfig(root: string, preset: string, settings: Config = {}): Placed {
   return placeFile({
     root,
-    relative: configName,
+    relative: CONFIG_FILE_NAME,
     content: renderConfig({ preset, ...settings }),
     revise: (current) => revision(current, preset),
   });

@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { ancestorsOf } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../rules/analysis/ancestry/ancestry.mts';
 
 const DEADLINE_CALLEE = /timeout|deadline|race|abort|\.any$/iu;
 

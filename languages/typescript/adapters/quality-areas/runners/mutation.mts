@@ -16,7 +16,6 @@ import {
   redirectedForChecker,
 } from './stryker/project-typescript.mts';
 import { withProcessListing } from './stryker/ps-stand-in.mts';
-import { readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -54,8 +53,9 @@ import {
   type MutationOutcome,
   type MutationReport,
   layeredStrykerConfig,
-  withoutProjectIgnoredMutants,
 } from '../typed/mutation.mts';
+import { readHeadPolicy, readLayout } from '../../../preset/head-policy.mts';
+import { withoutProjectIgnoredMutants } from '../../../preset/project-configs/stryker-project-config.mts';
 import type { StrykerConfig } from '../../../preset/project-configs/project-config-types.mts';
 import { normalizeMutation, withUnreachedMutantsUncovered } from '../reporting/tests.mts';
 import { withMutationSourceHashes } from '../reporting/source-hashes.mts';

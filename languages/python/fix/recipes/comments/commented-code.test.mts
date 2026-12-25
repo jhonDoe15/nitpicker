@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pythonCommentedCodeRecipe as recipe } from '../typed/recipe-views.mts';
-import type { TextEdit } from '../typed/recipe-views.mts';
+import { pythonCommentedCodeRecipe as recipe } from './commented-code.mts';
+import type { TextEdit } from '../../typed/fix-types.mts';
 
 const NAME = 'shop/a.py';
 

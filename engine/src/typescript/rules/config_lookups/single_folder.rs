@@ -1,6 +1,7 @@
 //! `no-single-folder-config-lookup`: looking for a tool config file in one folder and falling back to a default,
 //! where the tool itself searches the parent folders.
-use super::walk_up::{enclosing_function, every_node, function_binding, searches_parents, walks_up};
+use crate::typescript::rules::support::nodes::{enclosing_function, unwrap};
+use super::walk_up::{every_node, function_binding, searches_parents, walks_up};
 use super::{first_argument, name, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
@@ -8,7 +9,6 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-single-folder-config-lookup";
 const MESSAGE: &str = "This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.";

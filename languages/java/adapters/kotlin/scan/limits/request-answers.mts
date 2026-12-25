@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, enclosingOpen, openBrackets } from '../kotlin-source.mts';
 import { matchesFrom } from '../kotlin-brackets.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';

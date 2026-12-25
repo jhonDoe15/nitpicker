@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readOptional } from '../../../../shared/filesystem.mts';
-import { escapeRegExp } from '../typed/tooling.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import type { Rerun, TestOptions, TestRun } from '../test-runners/typed/runner-types.mts';
 import type { TestRunTime } from './slow-test-rules.mts';
 import { runProjectTests } from '../test-runners/run-project-tests.mts';

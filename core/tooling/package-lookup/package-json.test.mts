@@ -5,18 +5,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  findPackageJSON as untypedFindPackageJSON,
-  findPackageJsonByWalking as untypedFindPackageJsonByWalking,
-  selectFindPackageJson as untypedSelectFindPackageJson,
+  findPackageJSON,
+  findPackageJsonByWalking,
+  selectFindPackageJson,
 } from './package-json.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../tool-resolution.mts';
 
 type Finder = (specifier: string, base: string | URL) => string | undefined;
-
-const findPackageJSON: unknown = untypedFindPackageJSON;
-const findPackageJsonByWalking: Finder = untypedFindPackageJsonByWalking;
-const selectFindPackageJson: (moduleApi: object) => Finder = untypedSelectFindPackageJson;
 const nativeFindPackageJson: Finder = nodeModule.findPackageJSON;
 
 function outcome(find: Finder, specifier: string, base: string | URL) {

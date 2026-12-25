@@ -81,7 +81,7 @@ describe('emptySourcesErrors', () => {
         path: '',
         message:
           'No TypeScript or JavaScript files under src; nothing was analyzed. Set "layout.sourceRoots" ' +
-          `(this repository has TypeScript files under packages/a/src). ${String(linkSentence('emptySourceRoots'))}`,
+          `(this repository has TypeScript files under packages/a/src). ${linkSentence('emptySourceRoots')}`,
       },
     ]);
   });

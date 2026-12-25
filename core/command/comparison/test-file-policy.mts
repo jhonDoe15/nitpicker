@@ -1,4 +1,5 @@
-import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { configureAnalyzers } from '../../configuration/configure-analyzers.mts';
 import { resolveProjectHeadPolicy } from '../../conventions/project-head-policy.mts';
 import { requestedAnalyzers } from './analyzers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
@@ -34,7 +35,10 @@ export function configuredWithTestFiles(
   const detectedPolicy = resolveProjectHeadPolicy(config, currentProjectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
-  const configured = configureAll(presetSet, config, { headPolicy: detectedPolicy, environment });
+  const configured = configureAnalyzers(presetSet, config, {
+    headPolicy: detectedPolicy,
+    environment,
+  });
   const headPolicy = withSelectedJavaAnalyzer(
     typescriptRuntime.withProjectTestFiles(fieldsOf(detectedPolicy), {
       projectRoot: currentProjectRoot,
@@ -46,6 +50,6 @@ export function configuredWithTestFiles(
   return {
     presetSet,
     headPolicy,
-    analyzers: configureAll(presetSet, config, { headPolicy, environment }),
+    analyzers: configureAnalyzers(presetSet, config, { headPolicy, environment }),
   };
 }

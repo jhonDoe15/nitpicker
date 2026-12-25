@@ -1,6 +1,7 @@
 //! The function helpers of `close-scopes.mts` and the cleanup-function test of `cleanup-steps.mts`.
+use crate::typescript::rules::support::nodes::{key_name, literal_string};
 use crate::typescript::rules::runtime::walk::name_of;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 
 const CLOSE_NAMES: &[&str] = &[
     "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy", "onApplicationShutdown",
@@ -9,45 +10,6 @@ const CLOSE_NAMES: &[&str] = &[
 const TEST_HOOKS: &[&str] = &["afterAll", "afterEach", "after"];
 const SHUTDOWN_HOOKS: &[&str] = &["onClose", "onShutdown", "onExit"];
 const SIGNALS: &[&str] = &["SIGTERM", "SIGINT", "SIGHUP", "beforeExit"];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
-/// `unwrapExpression`: the node under `as`, `satisfies`, `!` and optional chains.
-pub fn unwrap_expression(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "ChainExpression") {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The value of a string literal.
-pub fn literal_string(node: Node) -> Option<String> {
-    if !node.is("Literal") {
-        return None;
-    }
-    match node.get("value") {
-        value @ Value::Text(..) => node.view.text(value).map(|text| text.into_owned()),
-        _ => None,
-    }
-}
-
-fn key_name(key: Node, computed: bool) -> Option<String> {
-    if key.is("Identifier") && !computed {
-        return name_of(Some(key));
-    }
-    if let Some(text) = literal_string(key) {
-        return Some(text);
-    }
-    if key.is("MemberExpression") && name_of(key.node("object")).as_deref() == Some("Symbol") {
-        return matches!(name_of(key.node("property")).as_deref(), Some("dispose" | "asyncDispose")).then(|| "dispose".to_string());
-    }
-    None
-}
 
 /// `functionName`.
 pub fn function_name(function: Node) -> Option<String> {

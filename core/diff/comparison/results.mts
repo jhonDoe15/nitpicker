@@ -2,6 +2,7 @@ import { policyHash as hashOf, sortByToolAndPath as sorted } from '../reporting/
 import type { DeclaredMoves } from './moved-names/declared/move-types.mts';
 import type { TouchedCode } from './model/finding-types.mts';
 import { attachFixes } from './fixes/attach-fixes.mts';
+import { withEnclosingFunctions } from '../reporting/enclosing/enclosing-functions.mts';
 import { runNoteEntries } from './run-notes/run-notes.mts';
 import {
   type AnalyzerOutcome,
@@ -80,19 +81,8 @@ type BuildContext = Omit<ReportContext, 'additionalToolErrors'> & {
 };
 
 const labelsOf = findingLabeler({ areaOf });
-
-const withFixes: (
-  findings: Finding[],
-  root: string | undefined,
-  recipes: unknown[] | undefined,
-) => Finding[] = attachFixes;
-const skippedFields: (context: {
-  readonly skippedAnalyzers?: readonly string[] | undefined;
-}) => object = skippedSummary;
 const withSharedDirectives: (run: ComparisonRun, analyzers: readonly unknown[]) => ComparisonRun =
   typescriptRuntime.withSharedUnusedDirectives;
-const profileSummary: (context: { readonly quick: unknown; readonly staged: unknown }) => object =
-  runProfileSummary;
 
 export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   const { additionalToolErrors, policies = {} } = context;
@@ -127,7 +117,10 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   });
   return {
     ...report,
-    newFindings: withFixes(report.newFindings, context.headRoot, context.fixRecipes),
+    newFindings: withEnclosingFunctions(
+      attachFixes(report.newFindings, context.headRoot, context.fixRecipes),
+      context.headRoot,
+    ),
   };
 }
 
@@ -200,7 +193,7 @@ function labelCountsOf(findings: readonly Finding[]): object {
 function runAndScopeSummary(context: BuildContext, outcomes: readonly ScopedOutcome[]): object {
   const outside = outcomes.reduce((total, { outside: count }) => total + (count ?? 0), 0);
   return {
-    ...profileSummary({ quick: context.quick, staged: context.staged }),
+    ...runProfileSummary({ quick: context.quick, staged: context.staged }),
     ...scopedSummary(context.scope, outside),
     ...labelRun(context.labels, context.hidden ?? 0),
   };
@@ -220,7 +213,7 @@ function buildReport(context: BuildContext): DiffReport {
       configOverrides,
       notices: [...notices, ...skippedCheckNotices(outcomes)],
       ...runAndScopeSummary(context, outcomes),
-      ...skippedFields(context),
+      ...skippedSummary(context),
       tools: outcomes.map(({ tool }) => tool),
       exclusions: declaredExclusions(context.policyAnalyzers ?? analyzers),
       renamedPaths: context.baseToHeadRenames.size,

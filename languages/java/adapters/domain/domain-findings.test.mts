@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { readClassGraph } from '../features/class-graph.mts';
 import { featureProjects, javaSources, rows } from '../features/test-support/feature-project.mts';
 import { domainFindings } from './domain-findings.mts';
@@ -31,8 +31,6 @@ function findings({
     projectRoot: project.root,
   });
 }
-
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
 
 function hint(rule: string, file: string = ORDER_FILE): string {
   return exceptionHint(`coupling/${rule}`, file);

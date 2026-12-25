@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../typed/node-views.mts';
-import { limitedList as untypedLimitedList } from '../../../../../../../shared/messages/format/limited-list.mts';
+import { limitedList } from '../../../../../../../shared/messages/format/limited-list.mts';
 import {
   firstRelease,
   isCleanupFunction,
@@ -12,7 +12,6 @@ import { isFunctionNode, unwrapExpression } from '../scope/close-scopes.mts';
 
 const EXCEPTION_ROUTE =
   ' An exception fits only when a failed release should abort the remaining ones.';
-const limitedList: (items: readonly string[], limit: number) => string = untypedLimitedList;
 const MAX_NAMED = 3;
 
 function promiseAll(call: TSESTree.CallExpression): boolean {

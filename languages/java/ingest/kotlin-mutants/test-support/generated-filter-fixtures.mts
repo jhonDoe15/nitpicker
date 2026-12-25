@@ -25,15 +25,10 @@ const emptyFile = {
 
 type MutantFilter = (mutant: unknown, filePath?: string) => string | undefined;
 
-const generatedFilter: (facts: {
-  files: unknown[];
-}) => (mutants: unknown[]) => (mutant: unknown, filePath?: string) => unknown =
-  createGeneratedFilter;
-
 export type Fields = Readonly<Record<string, unknown>>;
 
 export function filterFor(file: Fields = {}, mutants: unknown[] = []): MutantFilter {
-  const filter = generatedFilter({ files: [{ ...emptyFile, ...file }] })(mutants);
+  const filter = createGeneratedFilter({ files: [{ ...emptyFile, ...file }] })(mutants);
   return (mutant, filePath) => {
     const rule = filter(mutant, filePath);
     return typeof rule === 'string' ? rule : undefined;

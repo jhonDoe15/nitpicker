@@ -1,10 +1,9 @@
 import { readProjectFile } from '../project-files.mts';
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import type { DependencyEntry, DependencySource } from '../typed/dependency-types.mts';
 import { groupOf, requirementEntries } from './requirement-names.mts';
 
 const SETUP_PY = 'setup.py';
-const escapeRegExp: (value: string) => string = untypedEscape;
 const PAIRS = { '[': ']', '{': '}', '(': ')' };
 const CLOSERS = Object.values(PAIRS);
 const STRING = /(["'])((?:(?!\1).)+)\1/gu;

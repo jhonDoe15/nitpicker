@@ -7,7 +7,7 @@ import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import { collectImports } from '../analysis/python-coupling.mts';
-import { createToolContext } from '../test-support/typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type {
   ImportsReport,
@@ -16,18 +16,13 @@ import type {
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
 import {
-  pythonFeatureAnalysis as untypedAnalysis,
+  pythonFeatureAnalysis,
   pythonImportFacts as untypedFacts,
 } from './python-feature-facts.mts';
 import { cycleFindings } from './python-import-rules.mts';
-import type { FeatureView } from './typed/import-rule-types.mts';
 
 type Row = Readonly<Record<string, unknown>>;
 type FactOptions = { readonly isGenerated?: (file: string) => boolean };
-type AnalysisOptions = {
-  readonly policy?: Row | undefined;
-  readonly persistence?: Map<string, string>;
-};
 
 function pythonImportFacts(
   report: ImportsReport,
@@ -39,10 +34,6 @@ function pythonImportFacts(
     imports: listOf(fieldOf(facts, 'imports')).map(fieldsOf),
   };
 }
-const pythonFeatureAnalysis: (
-  report: ImportsReport,
-  options?: AnalysisOptions,
-) => FeatureView & { findings: IngestedFinding[] } = untypedAnalysis;
 
 const FEATURES = 'src/app/features';
 

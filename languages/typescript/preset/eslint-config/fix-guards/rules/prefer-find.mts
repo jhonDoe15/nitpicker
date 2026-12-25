@@ -4,9 +4,10 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { toTerm } from '../../../eslint-plugin/rules/analysis/logic/estree-terms.mts';
-import { isSideEffectFree } from '../../../eslint-plugin/rules/analysis/logic/term-views.mts';
 import { outsideFunctions } from '../../../eslint-plugin/rules/decided/syntax.mts';
-import { depthFirst, nodeChildren } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import { nodeChildren } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import { isSideEffectFree } from '../../../../../../shared/logic/purity.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isCallback, soleReturnedValue } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 import { ts } from '../../../eslint-plugin/rules/typed/typescript-views.mts';
 import {

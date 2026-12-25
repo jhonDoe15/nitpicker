@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { type RunnerApis, kindOfObject } from '../../rules/runner-apis/runner-apis.mts';
-import { chainOf } from '../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { callbackOwner, isSuiteCall } from '../test-calls.mts';
 import { isMockCreation } from './mock-sites.mts';
 

@@ -1,9 +1,9 @@
 import ast
 
-from checks.common import dotted_name, finding
+from checks.common import dotted_name, finding, has_imported_root, string_value
 from library_versions.behaviours import behaviour_answer
 from security.resolve.booleans import can_be_false, can_be_true, is_none, is_true
-from security.resolve.calls import argument, effective_calls, keyword_entries, text_of
+from security.resolve.calls import argument, effective_calls, keyword_entries
 from security.resolve.scopes import MAX_HOPS, definition, values_of, where_of
 from security.support import exempt
 
@@ -57,18 +57,11 @@ def loader_is_safe(node, where, hops=0):
 
 def ruamel_unsafe(kind):
     values = kind.elts if isinstance(kind, (ast.List, ast.Tuple)) else [kind]
-    return any(text_of(value) in UNSAFE_TYPES for value in values)
+    return any(string_value(value) in UNSAFE_TYPES for value in values)
 
 
 def options_of(entries):
     return {key: (value, place) for key, value, place in entries.items}
-
-
-def is_imported(node, aliases):
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    names, modules = aliases[:2]
-    return isinstance(node, ast.Name) and (node.id in names or node.id in modules)
 
 
 def passes_pickler(options, call, where):
@@ -77,7 +70,7 @@ def passes_pickler(options, call, where):
     if pickler is None or isinstance(pickler, ast.Starred) or is_none(pickler, place):
         return False
     is_reference = isinstance(pickler, (ast.Name, ast.Attribute))
-    return not is_reference or is_imported(pickler, place.context.aliases)
+    return not is_reference or has_imported_root(pickler, place.context.aliases)
 
 
 def torch_unpickles(call, where):

@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runFixCommand } from '../../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { gradleTarget } from '../../../adapters/gradle-wrapper/gradle-command.mts';
-import { INIT_SCRIPT as untypedInitScript } from '../../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -21,7 +21,6 @@ export type PatchRun = {
 export type PatchRoots = { readonly patchRoot: string; readonly reportRoot: string };
 
 const GRADLE_FLAGS = ['--console=plain', '--quiet', '--no-configuration-cache'];
-const INIT_SCRIPT: string = untypedInitScript;
 
 export function patchFlags({
   checks,

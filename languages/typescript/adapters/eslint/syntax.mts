@@ -1,22 +1,14 @@
 import { createHash } from 'node:crypto';
 import type TypeScript from 'typescript';
 import {
-  formatAgnosticTokens as untypedFormatAgnosticTokens,
-  sourceLanguage as untypedSourceLanguage,
+  formatAgnosticTokens,
+  sourceLanguage,
 } from '../../../../shared/source-text/format-tokens.mts';
 import { chainOf, parentOf, typescriptApi } from '../typed/typescript-program.mts';
-import { nameFreeHash as untypedNameFreeHash } from '../../../../shared/rules/finding-parts.mts';
+import { nameFreeHash } from '../../../../shared/rules/finding-parts.mts';
 
 type Node = TypeScript.Node;
 type SourceFile = TypeScript.SourceFile;
-
-const formatAgnosticTokens: (
-  text: string,
-  language: unknown,
-  options: { readonly comments: boolean },
-) => readonly { readonly text: string }[] = untypedFormatAgnosticTokens;
-const sourceLanguage: (filePath: string) => unknown = untypedSourceLanguage;
-const nameFreeHash: (text: string, name: string) => string = untypedNameFreeHash;
 
 const ts = typescriptApi();
 

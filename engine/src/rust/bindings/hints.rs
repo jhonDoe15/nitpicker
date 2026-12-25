@@ -9,42 +9,16 @@ use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::support::{View, callee, receiver};
 use std::collections::HashMap;
 
-/// A guard a lock, borrow or span hands out, held until it is dropped.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Guard {
-    Mutex,
-    Read,
-    Write,
-    Ref,
-    RefMut,
-    /// The `Ref` of a Tokio `watch::Receiver`.
-    WatchRef,
-    /// A `tracing` span entered with `enter()` or `entered()`.
-    Span,
-}
-
 /// What the source says about the type of a value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hint {
     /// A type the source names: an annotation, parameter, field, static or return type, or the type a
     /// constructor call or macro names. Its paths are resolved by the crate model where it can.
     Written(String),
-    /// A guard a lock or borrow method returned, with the type of what it was taken from.
-    Guard(Guard, String),
+    /// A guard that a lock, borrow or span method returned, held until it is dropped.
+    Guard,
     /// The source does not say.
     Unknown,
-}
-
-impl Hint {
-    /// The guard the hint names: one a method returned, or a written guard type such as
-    /// `MutexGuard<'_, T>`.
-    pub fn guard(&self) -> Option<Guard> {
-        match self {
-            Hint::Guard(guard, _) => Some(*guard),
-            Hint::Written(text) => written_guard(text),
-            Hint::Unknown => None,
-        }
-    }
 }
 
 const MUTEX: &str = "Mutex";
@@ -52,41 +26,25 @@ const RW_LOCK: &str = "RwLock";
 const REF_CELL: &str = "RefCell";
 const RECEIVER: &str = "Receiver";
 const SPAN: &str = "Span";
-const WATCH: &str = "watch::";
-
-/// Guard types by the name their written type ends in.
-const GUARD_TYPES: &[(&str, Guard)] = &[
-    ("MutexGuard", Guard::Mutex),
-    ("OwnedMutexGuard", Guard::Mutex),
-    ("MappedMutexGuard", Guard::Mutex),
-    ("RwLockReadGuard", Guard::Read),
-    ("OwnedRwLockReadGuard", Guard::Read),
-    ("RwLockWriteGuard", Guard::Write),
-    ("OwnedRwLockWriteGuard", Guard::Write),
-    ("Ref", Guard::Ref),
-    ("RefMut", Guard::RefMut),
-    ("Entered", Guard::Span),
-    ("EnteredSpan", Guard::Span),
-];
 
 /// The methods that return a guard, by the name the receiver's type ends in.
-const GUARD_METHODS: &[(&str, &str, Guard)] = &[
-    ("lock", MUTEX, Guard::Mutex),
-    ("try_lock", MUTEX, Guard::Mutex),
-    ("blocking_lock", MUTEX, Guard::Mutex),
-    ("lock_owned", MUTEX, Guard::Mutex),
-    ("read", RW_LOCK, Guard::Read),
-    ("try_read", RW_LOCK, Guard::Read),
-    ("blocking_read", RW_LOCK, Guard::Read),
-    ("write", RW_LOCK, Guard::Write),
-    ("try_write", RW_LOCK, Guard::Write),
-    ("blocking_write", RW_LOCK, Guard::Write),
-    ("borrow", REF_CELL, Guard::Ref),
-    ("borrow_mut", REF_CELL, Guard::RefMut),
-    ("borrow", RECEIVER, Guard::WatchRef),
-    ("borrow_and_update", RECEIVER, Guard::WatchRef),
-    ("enter", SPAN, Guard::Span),
-    ("entered", SPAN, Guard::Span),
+const GUARD_METHODS: &[(&str, &str)] = &[
+    ("lock", MUTEX),
+    ("try_lock", MUTEX),
+    ("blocking_lock", MUTEX),
+    ("lock_owned", MUTEX),
+    ("read", RW_LOCK),
+    ("try_read", RW_LOCK),
+    ("blocking_read", RW_LOCK),
+    ("write", RW_LOCK),
+    ("try_write", RW_LOCK),
+    ("blocking_write", RW_LOCK),
+    ("borrow", REF_CELL),
+    ("borrow_mut", REF_CELL),
+    ("borrow", RECEIVER),
+    ("borrow_and_update", RECEIVER),
+    ("enter", SPAN),
+    ("entered", SPAN),
 ];
 
 /// Calls that hand on the value they are called on, or panic: a guard passes through them.
@@ -106,13 +64,6 @@ const CONSTRUCTORS: &[&str] = &["new", "with_capacity", "default", "from", "from
 
 /// Macros whose expansion has a fixed type.
 const MACROS: &[(&str, &str)] = &[("vec", "std::vec::Vec"), ("format", "std::string::String")];
-
-fn written_guard(text: &str) -> Option<Guard> {
-    let name = base(text);
-    let guard = GUARD_TYPES.iter().find(|(written, _)| *written == name).map(|(_, guard)| *guard)?;
-    let watched = guard == Guard::Ref && text.contains(WATCH);
-    Some(if watched { Guard::WatchRef } else { guard })
-}
 
 /// Reads the type the source gives a value, from the items of the file and, through `known`, the
 /// hints of the bindings an identifier reads.
@@ -199,7 +150,7 @@ impl<'v, 'f> Typer<'v, 'f> {
     }
 
     /// The guard a call returns: a lock or borrow method on a value whose written type it fits.
-    pub fn guard(&self, call: u32, known: Known) -> Option<Hint> {
+    fn guard(&self, call: u32, known: Known) -> Option<Hint> {
         let view = self.view;
         if view.kind(call) != "call_expression" {
             return None;
@@ -207,9 +158,7 @@ impl<'v, 'f> Typer<'v, 'f> {
         let method = callee(view, call)?;
         let Hint::Written(of) = self.value(receiver(view, call)?, known) else { return None };
         let name = base(&of);
-        let found = GUARD_METHODS.iter().find(|(called, ty, _)| *called == method && *ty == name);
-        let guard = found.map(|(_, _, guard)| *guard)?;
-        Some(Hint::Guard(guard, of))
+        GUARD_METHODS.iter().any(|(called, ty)| *called == method && *ty == name).then_some(Hint::Guard)
     }
 
     /// The value under parentheses, `?`, `.await` and `unwrap`-like calls, with whether it was

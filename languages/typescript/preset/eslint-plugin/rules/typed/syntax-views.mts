@@ -1,6 +1,8 @@
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf, nameOf } from './node-views.mts';
+import { nameOf } from './node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 export type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -28,13 +30,7 @@ export const ASSERTION_FORMS = [
   AST_NODE_TYPES.TSNonNullExpression,
 ];
 export const ASSERTION_WRAPPERS = [...TYPE_ASSERTIONS, AST_NODE_TYPES.TSNonNullExpression];
-export const TYPE_WRAPPERS = [
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
-  AST_NODE_TYPES.ChainExpression,
-];
+export const TYPE_WRAPPERS = [...ASSERTION_WRAPPERS, AST_NODE_TYPES.ChainExpression];
 export const NULLISH_WRAPPERS = [
   AST_NODE_TYPES.ChainExpression,
   AST_NODE_TYPES.TSNonNullExpression,

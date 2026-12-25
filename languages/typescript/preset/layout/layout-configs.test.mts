@@ -16,16 +16,18 @@ import {
 import { customLayout, trackTemporaryRoot } from './test-support/layout-config-loading.mts';
 import {
   compareText,
+  layoutTransformFor,
+  resolveLayout,
+  sortedUnique,
+} from './test-support/layout-views.mts';
+import {
   isCustomLayout,
   layoutJscpdConfig,
   layoutKnipConfig,
   layoutStrykerTsconfig,
-  layoutTransformFor,
   layoutTsconfig,
-  resolveHeadPolicy,
-  resolveLayout,
-  sortedUnique,
-} from './test-support/layout-views.mts';
+} from '../project-configs/typescript/layout-rewrites.mts';
+import { resolveHeadPolicy } from '../head-policy.mts';
 
 const { gitCheckout } = useGitCheckouts();
 

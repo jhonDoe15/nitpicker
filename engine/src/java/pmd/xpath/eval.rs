@@ -485,7 +485,7 @@ impl<'a, 't> Machine<'a, 't> {
                     inner.extend(lambda.parameters.iter().copied().zip(arguments.into_iter().map(Bound::Now)));
                     self.eval(&lambda.body, &NOWHERE, &mut inner)
                 }
-                Function::Named(name, _) => self.call(name, arguments, &NOWHERE, env),
+                Function::Named(name) => self.call(name, arguments, &NOWHERE, env),
             },
             Item::Map(entries) => {
                 let key = arguments.first().and_then(|key| self.atoms(key).into_iter().next());
@@ -627,7 +627,7 @@ impl<'a, 't> Machine<'a, 't> {
                 }
             }
             Expr::Inline(lambda) => Seq::One(Item::Function(Arc::new(Function::Inline(lambda.0.clone(), env.clone())))),
-            Expr::Reference(name, arity) => Seq::One(Item::Function(Arc::new(Function::Named(name.0.clone(), *arity)))),
+            Expr::Reference(name, _) => Seq::One(Item::Function(Arc::new(Function::Named(name.0.clone())))),
             Expr::Map(entries) => {
                 let mut built = Vec::with_capacity(entries.len());
                 for (key, value) in entries {

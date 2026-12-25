@@ -7,7 +7,6 @@ import { parseRatchet } from './schema/ratchet-field.mts';
 import { parseRunNotes } from './run-notes/run-notes.mts';
 import { parseEntryList } from './run-notes/entry-list.mts';
 import {
-  expandMetricEntries,
   finiteNumber,
   isRecord,
   normalizeFindingPath,
@@ -15,9 +14,11 @@ import {
   requiredRecord,
   requiredString,
 } from './schema/values.mts';
-import { withoutAnsi as untypedWithoutAnsi } from '../../../shared/messages/terminal/terminal-text.mts';
+import { withoutAnsi } from '../../../shared/messages/terminal/terminal-text.mts';
 
-import { problemsOf, routeFieldsOf } from './model/advice-views.mts';
+import { expandMetricFindings } from '../../../shared/report-output/metric-groups.mts';
+import { adviceProblems } from '../../../shared/messages/advice/finding-advice.mts';
+import { routeFields } from '../../../shared/messages/exception-sentence.mts';
 import type {
   Advice,
   Anchor,
@@ -27,8 +28,6 @@ import type {
 } from './model/finding-types.mts';
 import type { Finding } from '../../../shared/values/findings.mts';
 import type { Cause, CauseUnit } from '../../../shared/rules/stability/stability-types.mts';
-
-const withoutAnsi: (text: string) => string = untypedWithoutAnsi;
 
 const CLASSIFICATIONS = new Set(['enforceable', 'descriptive', 'tool-error']);
 const HTTP_URL = /^https?:\/\/\S+$/u;
@@ -40,7 +39,7 @@ export function parseAnalyzerReport(value: unknown, analyzerName: string): Parse
   }
 
   return {
-    findings: expandMetricEntries(value['findings']).map((finding, index) =>
+    findings: expandMetricFindings(value['findings']).map((finding, index) =>
       parseFinding(finding, `${analyzerName} findings[${String(index)}]`),
     ),
     ...parseModuleImports(value['moduleImports'], `${analyzerName} moduleImports`),
@@ -140,10 +139,10 @@ function parseAdvice(
           allowedForm: requiredString(value['allowedForm'], `${context}.allowedForm`),
         }),
     ...(value['exception'] === undefined && value['exceptionList'] === undefined
-      ? routeFieldsOf(message)
+      ? routeFields(message)
       : { exception: value['exception'], exceptionList: value['exceptionList'] }),
   };
-  const [problem] = problemsOf({
+  const [problem] = adviceProblems({
     message,
     allowedForm: advice.allowedForm,
     exception: advice.exception,

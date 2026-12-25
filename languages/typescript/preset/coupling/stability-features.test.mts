@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { libraryProject as untypedLibraryProject } from '../../../../shared/rules/stability/test-support/library-project.mts';
+import { libraryProject } from '../../../../shared/rules/stability/test-support/library-project.mts';
 import { analyzeCoupling, type CouplingOptions } from './test-support/analyze-view.mts';
 import { LIBRARY_ROOT, libraryGraph } from './test-support/library-graph.mts';
-
-const libraryProject: (options?: {
-  readonly withFines?: boolean;
-  readonly adaptersImplementFace?: boolean;
-}) => { readonly uses: string[][] } = untypedLibraryProject;
 
 const FIX =
   "Depend on the other side's public face, or move the code that joins them into the composition root.";

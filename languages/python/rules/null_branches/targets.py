@@ -1,4 +1,6 @@
 import ast
+from nodes.enclosing import enclosing_function_in
+from nodes.values import is_none
 
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 
@@ -13,10 +15,6 @@ def target_key(node):
     ):
         return f"self.{node.attr}"
     return None
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def compared_key(test):
@@ -65,17 +63,10 @@ def is_store(node):
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def enclosing_function(node, parents):
-    parent = parents.get(id(node))
-    while parent is not None and not isinstance(parent, FUNCTIONS):
-        parent = parents.get(id(parent))
-    return parent
-
-
 def is_shared(key, node, parents):
     if key.startswith("self."):
         return True
-    function = enclosing_function(node, parents)
+    function = enclosing_function_in(node, parents)
     if function is None:
         return True
     arguments = function.args

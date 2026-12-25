@@ -4,29 +4,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-values.mts';
-import { ingestSarif as ingestSarifUntyped } from '../../../../../../shared/ingest/sarif.mts';
+import { ingestSarif } from '../../../../../../shared/ingest/sarif.mts';
 import { withPmdLevels } from '../../../reporting/sarif/pmd-levels.mts';
 import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../catalog/java-build.mts';
-import { writeRulesets as writeRulesetsUntyped } from '../../../tool-config/pmd-wrappers.mts';
+import { INIT_SCRIPT } from '../../../../catalog/java-build.mts';
+import { writeRulesets } from '../../../tool-config/pmd-wrappers.mts';
 import { pmdSafeRulesets } from '../../../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { pmdRulesNotRun } from '../../../reporting/sarif/processing/load/pmd-rules-not-run.mts';
-import { appendSentence, exceptionRoute } from '../views/java-e2e-views.mts';
+import { appendSentence } from '../../../../../../shared/messages/exception-sentence.mts';
+import { exceptionRoute } from '../views/java-e2e-views.mts';
 import { parseJson, textOf } from '../../../../../../shared/values/readers.mts';
-
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
-const ingestSarif: (
-  log: unknown,
-  options: { tool: string; root: string },
-) => { findings: JavaFinding[] } = ingestSarifUntyped;
-const writeRulesets: (options: {
-  module: { basedir: string; sourceRoots: string[]; testSourceRoots: string[] };
-  reportDir: string;
-  configs: { pmd: { projectWins: boolean } };
-  spring: boolean;
-  springData: boolean;
-  springRules: undefined;
-}) => { mainRuleset: string; testsRuleset: string } = writeRulesetsUntyped;
 
 const ruleset = path.resolve(import.meta.dirname, '../../../../gradle/pmd-ruleset.xml');
 

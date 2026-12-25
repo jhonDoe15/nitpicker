@@ -1,6 +1,7 @@
 //! What the rule visits (functions and signatures, variable declarators, class properties) and the compiler node
 //! typescript-estree maps each checked ESTree node to: the node `getTypeImmutabilityOfNode` reads `.type` from, or
 //! asks the type of.
+use crate::typescript::rules::support::nodes::is_function;
 use super::shapes::{Data, NodeRef, is_error_type};
 use super::{Cache, Found, below, rate, readonly_suggestion};
 use crate::typescript::rules::support::view::Node;
@@ -88,15 +89,11 @@ fn immutability_at(types: &mut Types, cache: &mut Cache, node: Option<NodeRef>) 
     Some(rate(types, cache, Data { kind, node: None }, false))
 }
 
-fn is_function_like(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
 /// `isInFunctionBody`: some function holds the node in its body.
 fn is_in_function_body(node: Node) -> bool {
     let mut child = node;
     for ancestor in node.ancestors() {
-        if is_function_like(ancestor) && ancestor.node("body") == Some(child) {
+        if is_function(ancestor) && ancestor.node("body") == Some(child) {
             return true;
         }
         child = ancestor;
@@ -169,7 +166,7 @@ fn return_type(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec
         found.extend(below("Return type", immutability, annotation));
         return;
     }
-    if !is_function_like(node) {
+    if !is_function(node) {
         return;
     }
     let Some(declared) = compiler_node(types, Some(function_compiler_kind(node)), node) else {
@@ -235,4 +232,3 @@ fn variable(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<Fo
         found.extend(below(what, immutability, element));
     }
 }
-

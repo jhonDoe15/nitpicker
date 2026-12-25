@@ -15,13 +15,11 @@ import type {
   Pom,
   Script,
 } from './declared-types.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import { gradleStatements, quotedGroups } from '../../../builds/narrowing/gradle-script.mts';
 import { buildFiles } from '../../../conventions/build-style/build-files.mts';
 import { appendAll } from '../../../../../shared/lists/items.mjs';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',

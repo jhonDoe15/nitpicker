@@ -49,9 +49,6 @@ type Planned = { readonly plan: MonorepoPlan; readonly files: readonly string[] 
 type Entry = { readonly cli: MonorepoCli; readonly currentProjectRoot: string };
 type MonorepoResult = { readonly exitCode?: ExitCode; readonly extraCli?: object };
 
-const memberOf: (plan: MonorepoPlan, directory: string | undefined) => PlanProject | undefined =
-  memberProjectOf;
-
 function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): string[] {
   const { outputRoot, comparison } = prepared;
   const listFile = writeUndeclaredProjects(outputRoot, plan.undeclared, plan.root);
@@ -221,7 +218,7 @@ export function runMonorepo({
     return aroundMember(inspection, { cli, currentProjectRoot }, runProject);
   }
   const member =
-    cli.currentProjectRoot === undefined ? memberOf(plan, cli.workingDirectory) : undefined;
+    cli.currentProjectRoot === undefined ? memberProjectOf(plan, cli.workingDirectory) : undefined;
   if (member !== undefined && !requestsProjects(cli)) {
     rejectPathScope(plan, cli.scope, cli.options);
     return { exitCode: runMember({ plan, files, member }, cli, runProject) };

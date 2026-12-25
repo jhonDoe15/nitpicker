@@ -1,7 +1,4 @@
-import {
-  lineHunks as untypedLineHunks,
-  linesOf as untypedLinesOf,
-} from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
+import { lineHunks, linesOf } from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
 import type { FixFile } from '../../../../../core/fix/typed/fix-types.mts';
 import type { Touched } from '../patch/select-hunks.mts';
 
@@ -12,12 +9,6 @@ type TouchedFiles = {
   readonly live: Sources;
   readonly allFiles: boolean;
 };
-
-const linesOf: (text: string) => string[] = untypedLinesOf;
-const lineHunks: (
-  a: readonly string[],
-  b: readonly string[],
-) => readonly { readonly bStart: number; readonly bEnd: number }[] = untypedLineHunks;
 
 export function touchedLinesOf(base: string, live: string): Set<number> {
   return new Set(

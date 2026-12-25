@@ -1,14 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SPRING_ARCH_REPORT } from './spring-arch.mts';
-import { CONTRACT_RULE } from './contract-types.mts';
-import {
-  type ArchFinding,
-  type ArchViolation,
-  featureFaceMatcher,
-  readSpringArchFindings,
-} from '../spring/__tests__/spring-arch-project.mts';
+import { SPRING_ARCH_REPORT, readSpringArchFindings } from './spring-arch.mts';
+import { CONTRACT_RULE, featureFaceMatcher } from './contract-types.mts';
+import type { ArchFinding, ArchViolation } from './spring-arch-types.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 

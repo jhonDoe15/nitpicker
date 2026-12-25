@@ -30,13 +30,6 @@ def enclosing_scopes(node, context):
     return chain
 
 
-def enclosing_class(node, context):
-    current = context.parents.get(id(node))
-    while current is not None and not isinstance(current, ast.ClassDef):
-        current = context.parents.get(id(current))
-    return current
-
-
 def bind_target(target, entry, add):
     if isinstance(target, ast.Name):
         add(target.id, entry)

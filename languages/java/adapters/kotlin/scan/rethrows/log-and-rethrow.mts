@@ -1,6 +1,6 @@
 import { LOG_AND_RETHROW } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, enclosingOpen, splitArguments } from '../kotlin-source.mts';
 import { failureLogCalls } from '../log-calls.mts';
 import type { ReportedCall } from '../log-calls.mts';

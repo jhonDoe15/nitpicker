@@ -62,6 +62,13 @@ function validate(config: NitpickerConfig): void {
 export const descriptor = {
   validate,
   isTouchedRule: isJavaTouchedRule,
+  spanCommands: [
+    {
+      command: 'java-structure',
+      extensions: ['.java'],
+      input: 'paths' as const,
+    },
+  ],
   conventions: (preset: string): readonly ConventionDefinition[] =>
     preset === KOTLIN ? [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS] : JAVA_CONVENTIONS,
   settings: {

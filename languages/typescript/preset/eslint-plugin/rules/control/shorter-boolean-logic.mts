@@ -4,7 +4,8 @@ import { renderSkeleton } from '../../../../../../shared/logic/shorter/render.mt
 import { skeletonOf } from '../../../../../../shared/logic/shorter/skeleton.mts';
 import { isNot } from '../../../../../../shared/logic/terms.mts';
 import { conditionTerm } from '../decided/facts.mts';
-import { chainOf, depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 import { booleanParts } from './boolean-leaves.mts';
 import { isNarrowingLeaf } from './narrowing-leaf.mts';
 import { isTestOf } from './test-positions.mts';

@@ -287,3 +287,10 @@ def type_checking_nodes(tree, aliases):
         if is_type_checking_block(node, aliases):
             inside.update(id(child) for part in node.body for child in ast.walk(part))
     return inside
+
+
+def has_imported_root(node, aliases):
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    names, modules = aliases[:2]
+    return isinstance(node, ast.Name) and (node.id in names or node.id in modules)

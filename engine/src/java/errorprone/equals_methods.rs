@@ -1,5 +1,6 @@
 //! EqualsHashCode, EqualsUsingHashCode, ThrowableEqualsHashCode and NonOverridingEquals.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::fixes::Fix;
 use super::nodes::{is_variable_use, name_position, position, token};
 use super::Context;
@@ -19,10 +20,6 @@ pub(super) fn formals(method: Node) -> Vec<Node> {
     method.child_by_field_name("parameters").map(named_children).unwrap_or_default().into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).collect()
 }
 
-pub(super) fn name_of<'a>(context: &'a Context, method: Node) -> &'a str {
-    method.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 fn returns_boolean(context: &Context, method: Node, boxed: bool) -> bool {
     let Some(kind) = method.child_by_field_name("type").and_then(|kind| context.resolver.written(kind, true)) else { return false };
     kind == Type::Primitive("boolean") || (boxed && kind == Type::class("java.lang.Boolean"))
@@ -37,7 +34,7 @@ fn takes_exactly_object(context: &Context, parameter: Node) -> bool {
 
 /// Error Prone's `Matchers.equalsMethodDeclaration`.
 pub fn equals_declaration(context: &Context, method: Node) -> bool {
-    if method.tag() != "method_declaration" || name_of(context, method) != "equals" || !is_public(method) {
+    if method.tag() != "method_declaration" || name_text(context, method) != "equals" || !is_public(method) {
         return false;
     }
     let parameters = formals(method);
@@ -46,7 +43,7 @@ pub fn equals_declaration(context: &Context, method: Node) -> bool {
 
 pub(super) fn hash_code_declaration(context: &Context, method: Node) -> bool {
     method.kind() == "method_declaration"
-        && name_of(context, method) == "hashCode"
+        && name_text(context, method) == "hashCode"
         && is_public(method)
         && formals(method).is_empty()
         && method.child_by_field_name("type").and_then(|kind| context.resolver.written(kind, true)) == Some(Type::Primitive("int"))
@@ -134,7 +131,7 @@ const NON_OVERRIDING: &str = "equals method doesn't override Object.equals";
 fn overrides_equals(context: &Context, class: Node) -> bool {
     members(class).into_iter().any(|member| {
         member.kind() == "method_declaration"
-            && name_of(context, member) == "equals"
+            && name_text(context, member) == "equals"
             && returns_boolean(context, member, false)
             && !has_modifier(member, "static")
             && matches!(formals(member).as_slice(), [only] if takes_exactly_object(context, *only))
@@ -174,7 +171,7 @@ fn covariant_fix(context: &Context, method: Node, parameter: Node) -> Fix {
 }
 
 pub fn non_overriding_equals(context: &Context, node: Node) {
-    if node.tag() != "method_declaration" || name_of(context, node) != "equals" || !returns_boolean(context, node, true) {
+    if node.tag() != "method_declaration" || name_text(context, node) != "equals" || !returns_boolean(context, node, true) {
         return;
     }
     let parameters = formals(node);
@@ -200,4 +197,3 @@ pub fn non_overriding_equals(context: &Context, node: Node) {
     }
     context.report_fixed("NonOverridingEquals", node, at, NON_OVERRIDING, &[covariant_fix(context, node, *parameter)]);
 }
-

@@ -1,4 +1,5 @@
 //! `shared/naming/time-units`: which unit a name carries, and the words the messages are made of.
+use crate::typescript::strings::is_space;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -153,16 +154,8 @@ pub fn unit_factor(from: Unit, to: Unit) -> f64 {
     if ratio >= 1.0 { ratio } else { 1.0 / ratio }
 }
 
-pub fn is_js_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
-}
-
 pub fn conversion_example(value: &str, from: Unit, to: Unit) -> String {
     let factor = unit_factor(from, to);
-    let operand = if value.chars().any(is_js_space) { format!("({value})") } else { value.to_string() };
+    let operand = if value.chars().any(is_space) { format!("({value})") } else { value.to_string() };
     if from.scale() > to.scale() { format!("{operand} * {factor}") } else { format!("{operand} / {factor}") }
 }

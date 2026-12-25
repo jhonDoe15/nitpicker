@@ -1,4 +1,5 @@
-import { editDistance, prefixesOf } from '../typed/shared-views.mts';
+import { editDistance } from '../../../../../shared/messages/closest-match.mts';
+import { prefixesOf } from '../../../../../shared/paths/prefixes.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import type {
   ClasspathMetadata,

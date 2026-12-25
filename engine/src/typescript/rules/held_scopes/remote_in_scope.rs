@@ -1,6 +1,7 @@
 //! `no-remote-call-in-transaction` and `no-remote-call-under-lock`: a call whose effects include a remote call,
 //! made while a database transaction is open (when the scope also proves a connection by a database call) or
 //! while a lock is held (unless the call fills state once).
+use crate::typescript::rules::support::nodes::chained_call;
 use super::fill_once::is_fill_once;
 use super::owners::compiler_call;
 use super::scopes::{Held, HeldScope, ScopeKind, held_scope};
@@ -24,16 +25,10 @@ fn effects_of(types: &mut Types, state: &mut State, call: Node) -> Option<std::r
     Some(state.call_effects(types, &compiler))
 }
 
-/// `chainOuterCall`: the call a call's result is a link of (`a.b().c()` for `a.b()`).
-fn outer_call(call: Node) -> Option<Node> {
-    let member = call.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(call))?;
-    member.parent().filter(|outer| outer.is("CallExpression") && outer.node("callee") == Some(member))
-}
-
 fn remote_path(types: &mut Types, state: &mut State, call: Node) -> Option<Vec<String>> {
     let effects = effects_of(types, state, call)?;
     let path = get(&effects, "remote").cloned();
-    let repeated = outer_call(call).and_then(|outer| effects_of(types, state, outer)).is_some_and(|effects| has(&effects, "remote"));
+    let repeated = chained_call(call).and_then(|outer| effects_of(types, state, outer)).is_some_and(|effects| has(&effects, "remote"));
     if repeated { None } else { path }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldAt } from '../../../../scripts/json/fields.mts';
-import { parseAnalyzerReport, parseFinding } from '../test-support/parsed-findings.mts';
+import { parseAnalyzerReport, parseFinding } from '../finding-schema.mts';
 import { findingsSchemaErrors } from '../test-support/findings-schema-check.mts';
 
 const VALID = {

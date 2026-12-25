@@ -173,11 +173,11 @@ describe('runHistoryCli', () => {
   it.each([
     [
       ['--check', 'nope', '--project-root', '/'],
-      `History check failed: Unknown history check: nope. ${linkSentence('analyzerCrashed') ?? ''}\n`,
+      `History check failed: Unknown history check: nope. ${linkSentence('analyzerCrashed')}\n`,
     ],
     [
       ['--nope', 'x'],
-      `History check failed: Invalid history argument: --nope. ${linkSentence('analyzerCrashed') ?? ''}\n`,
+      `History check failed: Invalid history argument: --nope. ${linkSentence('analyzerCrashed')}\n`,
     ],
   ])('exits 2 with the cause for %j', (commandArguments, stderr) => {
     expect(run(commandArguments, {})).toEqual({ status: 2, stdout: '', stderr });

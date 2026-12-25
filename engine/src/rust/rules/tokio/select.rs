@@ -3,7 +3,7 @@ use super::{in_tokio, uses_tokio};
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::bindings::{Bindings, BodyKind};
+use crate::rust::bindings::Bindings;
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::per_item::graph::{Site, declared, declared_twice};
 use crate::rust::rules::per_item::io::finding;
@@ -100,7 +100,7 @@ fn around(view: &View, branch: u32) -> Option<u32> {
 fn helpers(view: &View, bindings: &Bindings, facts: &mut Facts) {
     let awaited = |call: u32| view.parent(call).is_some_and(|outer| view.kind(outer) == "await_expression");
     for call in view.all().filter(|node| view.kind(*node) == "call_expression" && awaited(*node)) {
-        let Some(body) = bindings.body(call).filter(|body| body.kind == BodyKind::AsyncFn) else { continue };
+        let Some(body) = bindings.body(call).filter(|body| body.is_async_function) else { continue };
         let Some(name) = declared(view, body.node) else { continue };
         let target = target(view, bindings, call);
         if let Some(cause) = cause(view, call) {

@@ -1,16 +1,16 @@
 import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
-import { excludedBy } from '../../../core/fix/tool-steps/fix-files.mts';
-import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
 import {
+  excludedBy,
   changedFiles,
   collectFixFiles,
-  linkNote,
   readBytes,
   rewrittenPaths,
-  runRecipes,
-  sharedInputs,
-} from '../../../core/fix/typed/views/fix-views.mts';
-import type { Bytes } from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
+import { linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { runRecipes } from '../../../core/fix/engine/run-recipes.mts';
+import { sharedInputs } from '../../../core/fix/recipes/shared-inputs.mts';
+import type { Bytes } from '../../../core/fix/typed/command-types.mts';
 import type {
   FixFile,
   FixOutcome,
@@ -42,9 +42,6 @@ const JAVA_FILE = /\.java$/u;
 const KOTLIN_FILE = /\.kt$/u;
 const GRADLE_BUILD_FILE = /(?:^|\/)build\.gradle(?:\.kts)?$/u;
 const UNRUN_TESTS_RULE = 'test-runtime/test-not-run';
-const springConfigFile: RegExp = SPRING_CONFIG_FILE;
-const jvmRecipes: readonly unknown[] = JVM_RECIPES;
-const sharedRecipes: readonly unknown[] = SHARED_RECIPES;
 
 function patchAttempt(
   settings: JvmSettings,
@@ -72,8 +69,8 @@ function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
   const recipes =
     settings.recipes ??
     callUntyped(defineRecipes, [
-      ...jvmRecipes,
-      ...sharedRecipes,
+      ...JVM_RECIPES,
+      ...SHARED_RECIPES,
       ...errorProneRecipes(patchEntries),
     ]);
   const run = runRecipes({
@@ -104,7 +101,7 @@ function acceptsOf({
   }
   return function accepts(name: string): boolean {
     return (
-      (springConfigFile.test(name) && !isExcluded(name)) ||
+      (SPRING_CONFIG_FILE.test(name) && !isExcluded(name)) ||
       (withBuildFiles && GRADLE_BUILD_FILE.test(name) && !isExcluded(name)) ||
       ((JAVA_FILE.test(name) || (withKotlin && KOTLIN_FILE.test(name))) &&
         !isExcluded(name) &&

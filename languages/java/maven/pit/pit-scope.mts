@@ -19,9 +19,6 @@ type ScopedTargets = PitScope & {
   readonly sourceRoots: readonly string[];
 };
 
-const posixPath: (file: string) => string = posix;
-const compareCodeUnits: (left: string, right: string) => number = byCodeUnits;
-
 const PACKAGE_DECLARATION = /^\s*(?:@file:\S+\s+)*package\s+([\w.`]+)/mu;
 const SOURCE_FILE = /\.(?:java|kt)$/u;
 const CLASS_FILE = /\.class$/u;
@@ -55,10 +52,7 @@ function scopedSourceKeys({
     sourceRoots
       .flatMap((root) => filesUnder(root, SOURCE_FILE))
       .filter((file) =>
-        isInMutationScope(
-          posixPath(path.relative(projectRoot, file)),
-          mutationScopeOf(mutationScope),
-        ),
+        isInMutationScope(posix(path.relative(projectRoot, file)), mutationScopeOf(mutationScope)),
       )
       .map(sourceKey),
   );
@@ -76,11 +70,11 @@ function classKey(relative: string, buffer: Buffer): string | undefined {
 export function scopedPitTargets({ classDirectory, ...scope }: ScopedTargets): string[] {
   const keys = scopedSourceKeys(scope);
   return filesUnder(classDirectory, CLASS_FILE)
-    .map((file) => ({ file, relative: posixPath(path.relative(classDirectory, file)) }))
+    .map((file) => ({ file, relative: posix(path.relative(classDirectory, file)) }))
     .filter(({ relative }) => !DESCRIPTOR_CLASS.test(relative))
     .filter(({ file, relative }) => keys.has(classKey(relative, readFileSync(file)) ?? ''))
     .map(({ relative }) => relative.replace(CLASS_FILE, '').replaceAll('/', '.'))
-    .toSorted(compareCodeUnits);
+    .toSorted(byCodeUnits);
 }
 
 export function pitTargets(classDirectory: string): string[] {
@@ -109,7 +103,7 @@ export function pitTargets(classDirectory: string): string[] {
         })),
     );
   }
-  return [...targets].toSorted(compareCodeUnits);
+  return [...targets].toSorted(byCodeUnits);
 }
 
 export function pitRunTargets(

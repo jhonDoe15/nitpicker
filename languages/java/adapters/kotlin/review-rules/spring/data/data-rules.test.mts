@@ -1,17 +1,13 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findingFactory } from '../../finding/review-finding.mts';
 import {
-  findingFactory,
   fixtureFacts,
-  fn,
-  klass,
-  parameter,
-  property,
   scope,
   sourceFile,
   springFindings,
-  type Loose,
 } from '../test-support/spring-test-facts.mts';
+import { fn, klass, parameter, property, type Loose } from '../../test-support/loose-facts.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');
 const PROJECT = path.join(FIXTURES, 'kotlin-spring-project');

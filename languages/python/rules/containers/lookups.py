@@ -1,7 +1,7 @@
 import ast
 
-from checks.common import finding
-from checks.loop_scope import ancestors
+from checks.common import finding, parameter_names
+from checks.loop_scope import chain_from
 from containers.scope import (
     changes_in_place,
     contains,
@@ -9,10 +9,10 @@ from containers.scope import (
     is_name,
     is_self_field,
     name_stores,
-    parameter_names,
     repeating_scopes,
     store_targets,
 )
+from nodes.names import mentions
 
 RULE = "linear-lookup-in-loop"
 LOOKUPS = {"next", "any"}
@@ -28,10 +28,6 @@ def key_path(node, target):
     if isinstance(node, ast.Name) and node.id == target:
         return node.id
     return None
-
-
-def mentions(node, name):
-    return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(node))
 
 
 def compared_key(test, target):
@@ -79,7 +75,7 @@ def lookup_of(call):
 
 def self_field_is_fixed(receiver, parents):
     owner = next(
-        (n for n in ancestors(receiver, parents) if isinstance(n, ast.ClassDef)), None
+        (n for n in chain_from(receiver, parents) if isinstance(n, ast.ClassDef)), None
     )
     if owner is None:
         return False

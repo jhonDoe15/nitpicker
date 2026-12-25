@@ -40,10 +40,6 @@ type LintOptions = {
   readonly module?: { moduleDir?: string; modulePath?: string } | undefined;
 };
 
-const lineIdentity: (prefix: string, projectRoot: string) => Identity = createLineIdentity;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const hintFor: (rule: string, path: string) => string = exceptionHint;
-
 const LINT_TOOL = 'javac';
 const LINT_NOT_RUN = 'lint-not-run';
 const MAIN_SET: SourceSet = {
@@ -118,7 +114,7 @@ function lintNotRun({ set, failure, roots, module }: SetReport): LintFinding[] {
         `No javac lint report from the lint compile (${firstError.trim()}), so ${set.checked} ` +
         'were not checked. ' +
         `Fix what that compile reports (${set.sources} and Lombok). ` +
-        hintFor(`${LINT_TOOL}/${LINT_NOT_RUN}`, '**'),
+        exceptionHint(`${LINT_TOOL}/${LINT_NOT_RUN}`, '**'),
       classification: 'descriptive',
       ...(scope.length === 0 ? {} : { toolNotRun: true, notRunScope: scope }),
     },
@@ -129,7 +125,7 @@ function projectFileCheck(projectRoot: string): (file: string) => boolean {
   const known = new Map<string, boolean>();
   return (file) => {
     if (!known.has(file)) {
-      const absolute = projectFileOf(projectRoot, file);
+      const absolute = projectFile(projectRoot, file);
       known.set(file, absolute !== undefined && existsSync(absolute));
     }
     return known.get(file) === true;
@@ -152,7 +148,7 @@ function sourceSetFindings({
 
 export function readLintFindings(reportRoot: string, options: LintOptions): LintFinding[] {
   const { projectRoot, sourceRoots = [], testRoots = [], module } = options;
-  const identity = lineIdentity('javac', projectRoot);
+  const identity = createLineIdentity('javac', projectRoot);
   const inProject = projectFileCheck(projectRoot);
   function read(report: string): LintFinding[] {
     return parseLintWarnings(readFileSync(report, 'utf8'))

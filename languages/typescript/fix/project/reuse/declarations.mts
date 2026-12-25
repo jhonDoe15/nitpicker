@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import type { ReplaceEdit } from '../typed/project-types.mts';
-import { replaceEdit } from '../typed/project-views.mts';
+import { replaceEdit } from '../edits/text-edits.mts';
 
 const ts = typescriptApi();
 

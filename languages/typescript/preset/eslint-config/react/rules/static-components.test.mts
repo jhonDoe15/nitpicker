@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../../layout.mts';
-import { lintFixture } from '../../../failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
 import { reactSyntaxConfigFor } from '../react-scope.mts';
 
 const config = [

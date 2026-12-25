@@ -12,11 +12,10 @@ import {
   withRootSourceRoots,
   withTestsFailures,
 } from './tests-failed.mts';
-import { linkSentence as linkSentenceUntyped } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
-const linkSentence: (key: string) => string | undefined = linkSentenceUntyped;
 type FakeGradle = { readonly root: string; readonly script: string };
 
 const { temporaryRoot } = useGitFixtures();

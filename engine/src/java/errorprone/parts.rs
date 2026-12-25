@@ -1,15 +1,9 @@
 //! Small pieces of tree shape that checks on calls and declarations share.
 use super::Context;
-use crate::engine::source::named_children;
+pub use crate::java::helpers::arguments;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
-
-/// The arguments of a call or class creation, without comments.
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 /// javac puts a method call at its opening parenthesis.
 pub fn open_paren(call: Node) -> usize {
@@ -20,8 +14,8 @@ pub fn new_keyword(creation: Node) -> usize {
     crate::engine::source::children(creation).into_iter().find(|part| part.kind() == "new").map_or(creation.start_byte(), |new| new.start_byte())
 }
 
-pub fn name_text<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
+pub fn name_text<'f>(context: &'f Context, named: Node) -> &'f str {
+    named.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
 }
 
 pub fn enclosing_class(context: &Context, node: Node) -> Option<String> {

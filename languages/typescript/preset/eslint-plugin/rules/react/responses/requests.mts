@@ -1,12 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  depthFirst,
-  memberRoot,
-  nameOf,
-  nodeChildren,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { memberRoot, nameOf, nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import {
   calleeNameOf,
   descendantsOf,

@@ -1,7 +1,8 @@
-import { gitCheckout, nestedCheckout } from '../test-support/git-checkout-views.mts';
+import { gitCheckout } from '../test-support/git-checkout-views.mts';
+import { nestedCheckout } from '../../../../../core/diff/git/test-support/git-checkout.mts';
 import { describe, expect, it } from 'vitest';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
-import { exceptionHint } from './test-support/kotlin-finding-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { useTempProjects } from './test-support/temp-projects.mts';
 import { findingsOf } from './test-support/findings-list.mts';

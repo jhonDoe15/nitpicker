@@ -1,7 +1,5 @@
-import { projectFilesUnder as untypedFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
-
-const projectFilesUnder: (root: string) => string[] = untypedFilesUnder;
 
 export function javaFiles(roots: readonly string[]): string[] {
   return roots

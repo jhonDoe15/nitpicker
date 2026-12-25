@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { firstGroups } from '../../../../shared/lists/match-pairs.mts';
 import { readTextInside } from '../../discovery/repository-files.mts';
 import type { DependencyUnit } from '../../project-types.mts';
@@ -11,14 +11,6 @@ const { includedBuilds, projectFiles } = DESCRIPTORS.java.discovery;
 
 type Coordinates = { readonly names: string[]; readonly needs: string[] };
 type Resolve = (value: string | undefined) => string | undefined;
-
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (folder: string) => string },
-) => string = untypedContainedPath;
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const MAVEN_PATHS = /<(?:module|relativePath)>\s*([^<\s]+)\s*<\/(?:module|relativePath)>/gu;
 const BUILD_FILE = /^(?:pom\.xml|build\.gradle(?:\.kts)?)$/u;

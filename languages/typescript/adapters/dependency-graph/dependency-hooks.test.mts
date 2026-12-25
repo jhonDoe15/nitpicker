@@ -11,7 +11,7 @@ import {
 } from './dependency-install/test-support/fake-package-binaries.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../test-support/link-sentence.mts';
-import { explainedError } from './typed/outside-views.mts';
+import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 
 const git = useGitFixtures();
 const { temporaryRoot } = git;

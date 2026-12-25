@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, resolveFunction } from '../analysis/constant-resolution.mts';
 import { isGlobalFetch } from '../security/http/http-modules.mts';
 import { memberName, type Context } from '../security/security-values.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { clientSpec } from './client-modules.mts';
 import {
   createOrigins,

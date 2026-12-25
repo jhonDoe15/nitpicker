@@ -3,13 +3,12 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 const PATTERNS = ['src/**/*.ts'];
 const RULES = JSON.stringify(checkoutModuleUrl(new URL('./logic-rules.mjs', import.meta.url)).href);
 const CONFIG = `import { logicConfigFor } from ${RULES};

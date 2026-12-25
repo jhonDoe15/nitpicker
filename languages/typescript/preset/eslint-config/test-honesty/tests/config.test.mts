@@ -1,14 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout as untypedResolveLayout } from '../../../layout.mts';
-import type { ResolvedLayout } from '../../typed/config-types.mts';
+import { resolveLayout } from '../../../layout.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
 import { testHonestyConfigFor } from '../index.mts';
 import { setupFilesBesideTestsIn, setupFilesIn } from '../setup-files.mts';
 import { stubRestoresIn } from '../stub-restores.mts';
 
-const resolveLayout: () => ResolvedLayout = untypedResolveLayout;
 const layout = resolveLayout();
 const { projectWith } = useTemporaryProjects('nitpicker-test-honesty-');
 

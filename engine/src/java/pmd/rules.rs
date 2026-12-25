@@ -55,7 +55,7 @@ pub struct Property {
 
 pub struct XPathRules {
     prepared: std::sync::Arc<Prepared>,
-    /// With `NP_XPATH_VOUCHED_OUT`: where to write what the rules used, and what they have used so far.
+    /// With `--debug xpath-vouched-out`: where to write what the rules used, and what they have used so far.
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,

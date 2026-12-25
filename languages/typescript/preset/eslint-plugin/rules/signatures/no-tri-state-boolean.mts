@@ -1,11 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
+import { nameOf } from '../typed/node-views.mts';
 import {
-  jsdocOptionSchema,
   triStateBooleanTags,
   withJsdoc,
-  type JsdocOptions,
-} from '../typed/jsdoc-views.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+} from '../../../../../javascript/preset/documentation/jsdoc.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type FunctionLike =

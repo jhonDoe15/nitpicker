@@ -2,6 +2,7 @@
 //! enums, windows of a constant size and the chunks of a chunking helper.
 use crate::typescript::rules::lookups::fixed::explicit_size;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, unwrapped};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -26,10 +27,6 @@ pub fn skipped(node: Option<Node>) -> Option<Node> {
         }
     }
     Some(current)
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn numeric_parts(target: Node) -> Option<Vec<Option<Node>>> {

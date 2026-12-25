@@ -3,12 +3,9 @@ import { utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
-import { captureWorkingTree as captureWorkingTreeJs, resolveComparison } from './git.mts';
+import { captureWorkingTree, resolveComparison } from './git.mts';
 import { commitOf, resolveBase } from './base-ref.mts';
 import { GitCommandError } from './command.mts';
-
-const captureWorkingTree: (repositoryRoot: string, headSha: string) => string =
-  captureWorkingTreeJs;
 
 const { createGitRepository } = useGitFixtures();
 

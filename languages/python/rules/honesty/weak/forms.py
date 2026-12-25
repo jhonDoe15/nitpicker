@@ -2,6 +2,7 @@ import ast
 from collections import namedtuple
 
 from honesty.assertions import is_len, is_number
+from nodes.values import is_none
 
 Form = namedtuple("Form", ["narrowed"], defaults=[None])
 
@@ -21,10 +22,6 @@ COMPARING = {
 
 def is_operand(node):
     return isinstance(node, OPERANDS)
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def is_call_attribute(node, names):

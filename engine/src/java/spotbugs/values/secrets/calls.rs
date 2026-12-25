@@ -1,5 +1,6 @@
 //! Calls in ConstantPasswordDetector's view: the JDK sinks of `sinks.tsv`, which match on the class the compiled call
 //! names (a call on a subclass of `KeyStore` is not checked), and the string methods that keep a value hard-coded.
+use crate::java::helpers::arguments;
 use super::flow::{Values, Visit};
 use super::{Hard, Held, KEY, Kind, Origin, PASSWORD};
 use crate::java::flow::cfg::unwrap;
@@ -38,10 +39,6 @@ fn counts(parameter: &str, hard: &Hard) -> bool {
         Hard::Marked(kind) => matches!((parameter, kind), ("char[]", Kind::Chars) | ("byte[]", Kind::Bytes) | ("java.math.BigInteger", Kind::Number)),
         _ => false,
     }
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// The place SpotBugs names for a hard-coded argument: a field an argument of the call was read from, else the

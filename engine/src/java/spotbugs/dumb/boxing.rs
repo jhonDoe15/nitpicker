@@ -15,11 +15,12 @@
 //! - DM_NEW_FOR_GETCLASS: `getClass()` on a `new` object (not an array), also through casts; priority 2, on the call's line.
 //! - DM_STRING_TOSTRING is priority 3 only, which `-medium` hides. Of two findings of a method the better
 //!   priority is kept.
+use crate::java::helpers::arguments;
 use super::super::observed::local_values;
 use super::super::taint::lines::line as invoke_line;
 use super::super::idioms::Compiled;
 use super::super::{Context, names, place};
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::parent;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
@@ -68,10 +69,6 @@ fn primitive(context: &Context, node: Node) -> Option<&'static str> {
         Type::Primitive(kind) if kind != "void" => Some(kind),
         _ => None,
     }
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
 }
 
 fn named<'a>(context: &'a Context, node: Node) -> Option<&'a str> {
