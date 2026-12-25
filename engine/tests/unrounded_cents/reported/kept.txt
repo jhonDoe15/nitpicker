@@ -1,0 +1,86 @@
+=== a helper that turns a price into cents
+--- src/money.ts
+export const toCents = (price: number) => «price * 100»;
+export function dollarsToCents(dollars: number): number {
+  return «dollars * 100»;
+}
+=== a helper named after the payment service
+--- src/format.ts
+export function formatAmountForStripe(amount: number) {
+  return «amount * 100»;
+}
+=== a helper in a class
+--- src/money.ts
+export class Money {
+  constructor(private readonly amount: number) {}
+  toMinorUnits() {
+    return «this.amount * 100»;
+  }
+  get cents() {
+    return «this.amount * 100»;
+  }
+}
+=== other names for a hundredth
+--- src/units.ts
+export const toKobo = (naira: number) => «naira * 100»;
+export const toPence = (pounds: number) => «pounds * 100»;
+export const inPaise = (rupees: number) => «rupees * 100»;
+export const inCentavos = (price: number) => «price * 100»;
+=== cents that are stored with an order
+--- src/orders.ts
+import { db } from './db';
+export const save = (cart: { total: number }) => db.order.create({ data: { totalCents: «cart.total * 100» } });
+export async function update(id: string, price: number) {
+  const priceInCents = «price * 100»;
+  await db.product.update({ where: { id }, data: { priceInCents } });
+}
+=== a number that BigInt refuses
+--- src/square.ts
+import { randomUUID } from 'node:crypto';
+import { client } from './client';
+export const pay = (sourceId: string, price: number) =>
+  client.payments.create({
+    sourceId,
+    idempotencyKey: randomUUID(),
+    amountMoney: { amount: «BigInt(price * 100)», currency: 'USD' },
+  });
+=== a paid amount compared with the order
+--- src/webhook.ts
+import type Stripe from 'stripe';
+export function matches(session: Stripe.Checkout.Session, order: { total: number }) {
+  return session.amount_total === «order.total * 100»;
+}
+export function check(intent: Stripe.PaymentIntent, order: { total: number }) {
+  if («order.total * 100» !== intent.amount_received) {
+    throw new Error('Wrong amount');
+  }
+}
+=== a paid amount compared by name
+--- src/verify.js
+export function verify(payment, price) {
+  if (payment.amountInCents != «price * 100») {
+    return false;
+  }
+  return true;
+}
+=== an old price kept beside the new one, both in cents
+--- src/product.ts
+export const toView = (product: { price: number; oldPrice: number }) => ({
+  priceCents: «product.price * 100»,
+  oldPriceCents: Math.round(product.oldPrice * 100),
+});
+=== a price for a month or a seat is still a price
+--- src/plans.ts
+export const toRow = (plan: { pricePerMonth: number; pricePerSeat: number }) => ({
+  monthlyCents: «plan.pricePerMonth * 100»,
+  seatCents: «plan.pricePerSeat * 100»,
+});
+=== a price added to other cents
+--- src/due.ts
+export const due = (price: number, shippingCents: number) => ({ totalCents: «price * 100» + shippingCents });
+=== a tax without any rounding is never whole
+--- src/tax.ts
+export const tax = (price: number, taxRate: number) => ({ taxCents: «price * taxRate * 100» });
+=== a loose comparison
+--- src/verify.js
+export const isPaid = (intent, order) => intent.amount_received == «order.total * 100»;
