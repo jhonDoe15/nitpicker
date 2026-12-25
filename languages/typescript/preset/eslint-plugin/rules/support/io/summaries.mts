@@ -153,10 +153,17 @@ export function programMayPublish(program: TypeScript.Program): boolean {
   );
 }
 
+export function referencedFunction(
+  node: TypeScript.Node,
+  program: TypeScript.Program,
+): TsFunction | undefined {
+  const declaration = calleeDeclaration(stateOf(program).checker, node);
+  return declaration === undefined ? undefined : functionLike(declaration);
+}
+
 export function typedReferenceEffects(node: TypeScript.Node, program: TypeScript.Program): Effects {
   const state = stateOf(program);
-  const declaration = calleeDeclaration(state.checker, node);
-  const fn = declaration === undefined ? undefined : functionLike(declaration);
+  const fn = referencedFunction(node, program);
   if (fn === undefined) {
     return new Map<string, string[]>();
   }

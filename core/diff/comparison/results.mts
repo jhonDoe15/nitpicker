@@ -151,7 +151,12 @@ export function allSkippedReport(context: Parameters<typeof noChangesReport>[0])
   return { ...report, summary: { ...summary, skippedAll: noChanges } };
 }
 
-const SKIPPED_CHECK_RULES = new Set(['race-not-checked', 'mutation-skipped', 'build-skipped']);
+const SKIPPED_CHECK_RULES = new Set([
+  'race-not-checked',
+  'mutation-skipped',
+  'build-skipped',
+  'rule-not-run',
+]);
 
 function skippedCheckNotices(outcomes: readonly ScopedOutcome[]): string[] {
   const findings = [...collect(outcomes, 'newFindings'), ...collect(outcomes, 'unchangedFindings')];
