@@ -561,6 +561,9 @@ NITPICKER_TEST_RESULTS=test-results npx nitpicker --analyzer coverage --analyzer
   showing as uncovered.
 - Record the results in the same checkout path the gate runs in: the paths in both files are moved
   from the checkout into the snapshot nitpicker builds, and other paths are left alone.
+- An added or edited test that the results show as too slow is run once more, alone, in the
+  checkout itself, so the checkout needs its dependencies installed
+  ([slow tests](typescript-strict-preset/slow-tests.md)).
 - Results that record a failing test are a `tests-failed` tool error; nitpicker does not run the
   tests again to name them.
 - A base that is not run is not cached, so a later run without `NITPICKER_TEST_RESULTS` still runs
