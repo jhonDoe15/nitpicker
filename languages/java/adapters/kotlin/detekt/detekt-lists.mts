@@ -73,10 +73,6 @@ export function listEntriesOf(text: string, list: ListSpec): ListEntry[] {
   return entriesIn(parseOrEmpty(text), list);
 }
 
-export function forbiddenMethodsOf(text: string): ListEntry[] {
-  return listEntriesOf(text, METHODS);
-}
-
 export function mergeForbiddenMethods(
   nitpickerEntries: ListEntry[],
   projectEntries: ListEntry[],

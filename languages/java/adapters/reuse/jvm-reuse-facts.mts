@@ -233,10 +233,6 @@ function baselineOf(
     : undefined;
 }
 
-export function readJvmReuseFindings(projectRoot: string, options: ReuseOptions): JavaFinding[] {
-  return readJvmReuse(projectRoot, options).findings;
-}
-
 export function readReusePart(
   projectRoot: string,
   { projects, kotlin = false, policy = {}, decisionWorkers = toolSlots() }: ReuseOptions,
@@ -283,11 +279,4 @@ export function withSharedUsage(
     }),
   );
   return { findings: [...findings, ...shared, ...entryFindings], imports: usage.imports };
-}
-
-export function readJvmReuse(
-  projectRoot: string,
-  options: ReuseOptions,
-): { findings: JavaFinding[]; imports: unknown } {
-  return withSharedUsage(readReusePart(projectRoot, options), options);
 }

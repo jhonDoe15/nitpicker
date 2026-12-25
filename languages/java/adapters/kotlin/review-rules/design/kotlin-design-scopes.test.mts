@@ -3,8 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import type { DesignFinding } from './design-support.mts';
-import { callText, callsOf, designFindings, recordedFacts } from './design-support.mts';
+import type { DesignFinding } from './test-support/design-support.mts';
+import {
+  callText,
+  callsOf,
+  designFindings,
+  recordedFacts,
+} from './test-support/design-support.mts';
 
 const RECORDED = recordedFacts('kotlin-design');
 const SHOP = 'src/shop';

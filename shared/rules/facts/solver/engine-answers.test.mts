@@ -6,7 +6,7 @@ import { findEngine } from '../../../engine/engine-binary.mts';
 import { decide } from '../../../logic/decide.mts';
 import { decidedAhead } from '../../../logic/sync/ahead/decided-ahead.mts';
 import { decideSync } from '../../../logic/sync/decide-sync.mts';
-import { countQuestions } from '../../../logic/test-support/build.mts';
+import { binary, countQuestions, name, number } from '../../../logic/test-support/build.mts';
 import type { DecisionQuestion } from '../../../logic/typed/solver-types.mts';
 import { findNearDuplicates } from '../../../near-duplicates/engine.mts';
 import { proveSameLogicWith } from '../../../near-duplicates/proof/prove.mts';
@@ -107,6 +107,22 @@ describe('solverAnswers', () => {
     },
   );
 
+  it.skipIf(!withEngine)('shows a number that breaks the claim, or proves there is none', () => {
+    const answer = solverAnswers({ ...process.env, NITPICKER_SOLVER_ENGINE: 'on' });
+    const count = name('count');
+    const claims = [binary('>', count, number('20')), binary('>', count, number('5'))];
+    const conditions = [binary('===', count, number('10'))];
+    const requests = claims.map((query, index): [string, DecisionQuestion] => [
+      `claim ${String(index)}`,
+      { explain: true, conditions, query, options: {} },
+    ]);
+
+    expect(answer?.(requests)).toEqual([
+      ['claim 0', 'name:"count" = 10.0'],
+      ['claim 1', 'none'],
+    ]);
+  });
+
   it('is not there when the engine is switched off', () => {
     expect(solverAnswers({ NITPICKER_SOLVER_ENGINE: 'off' })).toBeUndefined();
   });
@@ -140,13 +156,20 @@ describe('solverAnswers with a stub engine', () => {
   it('keeps the settled answers of the verdict questions, in the order asked', () => {
     const answer = solverAnswers(engineAt(stubEngine(['true', 7, 'open', 'false'])));
 
-    expect(answer?.(requestsOf('stub', 1))).toEqual([['question 1', 'true']]);
+    expect(answer?.(requestsOf('stub'))).toEqual([
+      ['question 0', 'true'],
+      ['question 3', 'false'],
+    ]);
   });
 
-  it('asks the engine nothing when every question wants a counterexample', () => {
-    const answer = solverAnswers(engineAt(stubEngine([], 1), REQUIRED));
+  it('keeps the counterexamples and the proofs that there is none, but not the open ones', () => {
+    const answer = solverAnswers(engineAt(stubEngine(['name:"x" = 3.0', 'none', 'open', ''])));
 
-    expect(answer?.(requestsOf('explained', 4))).toEqual([]);
+    expect(answer?.(requestsOf('explained', 4))).toEqual([
+      ['question 0', 'name:"x" = 3.0'],
+      ['question 1', 'none'],
+      ['question 3', ''],
+    ]);
   });
 
   it('leaves every question to Z3 when the engine fails, and fails when it is required', () => {
