@@ -37,7 +37,7 @@ fn error_prone_messages_and_suggestions_match_error_prone() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join("errorprone");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-errorprone-messages-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
@@ -48,10 +48,10 @@ fn error_prone_messages_and_suggestions_match_error_prone() {
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let findings = report["findings"].as_array().expect("findings");
-    let handed = handed::handed_back(findings, &prefix);
+    let handed = handed::handed_back(&report, &prefix);
     let listed = std::fs::read_to_string(root.join("expected").join("errorprone-handed-back.json")).expect("handed back");
     assert_eq!(handed, serde_json::from_str::<BTreeSet<(String, String)>>(&listed).expect("pairs"), "files whose checks go back to Error Prone");
-    let kept = |file: &str, rule: &str| rule != "NullAway" && rule != "_HandBack" && !handed.contains(&(file.to_string(), rule.to_string()));
+    let kept = |file: &str, rule: &str| rule != "NullAway" && !handed.contains(&(file.to_string(), rule.to_string()));
     let found = counted(findings.iter().filter(|finding| {
         let file = finding["file"].as_str().expect("file");
         kept(file.strip_prefix(&prefix).unwrap_or(file), finding["rule"].as_str().expect("rule"))
@@ -83,7 +83,7 @@ fn deeply_nested_at_small_depths_reports_where_error_prone_does() {
     let cases: BTreeMap<String, serde_json::Value> = serde_json::from_str(&listed).expect("cases");
     for (depth, case) in cases {
         let out = std::env::temp_dir().join(format!("nitpicker-engine-deeply-nested-{depth}-{}.json", std::process::id()));
-        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+        let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
             .arg(&source)
             .args(["--rules", "_ErrorProne", "--out"])
             .arg(&out)
@@ -96,7 +96,7 @@ fn deeply_nested_at_small_depths_reports_where_error_prone_does() {
         let _ = std::fs::remove_file(&out);
         let prefix = format!("{}/", source.display());
         let findings = report["findings"].as_array().expect("findings");
-        let handed: BTreeSet<String> = handed::handed_back(findings, &prefix).into_iter().map(|(file, _)| file).collect();
+        let handed: BTreeSet<String> = handed::handed_back(&report, &prefix).into_iter().map(|(file, _)| file).collect();
         let wanted: BTreeSet<String> = serde_json::from_value(case["handed"].clone()).expect("handed");
         assert_eq!(handed, wanted, "files handed back at depth {depth}");
         let found: BTreeSet<(String, i64, i64)> = findings

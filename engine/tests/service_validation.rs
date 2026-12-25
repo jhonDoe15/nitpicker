@@ -10,7 +10,6 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
         files.len()
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .args(files.iter().map(|file| fixtures.join(file)))
         .args(["--rules", "ServiceConstraintsNotValidated", "--out"])
         .arg(&out)

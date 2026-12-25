@@ -1,6 +1,7 @@
 //! JSpecifyUnrecognizedAnnotationLocation on the engine: the rows NullAway 0.14.2 reports with
 //! `-Xep:JSpecifyUnrecognizedAnnotationLocation:WARN` on the fixture folder (`expected/nullaway-locations.json`), each
 //! as many times as Error Prone reports it, and nothing while the check is not selected.
+mod handed;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -24,7 +25,7 @@ fn report_on(source: &Path, selected: bool) -> serde_json::Value {
     let name = source.file_name().and_then(|name| name.to_str()).unwrap_or_default();
     let out = std::env::temp_dir().join(format!("nitpicker-engine-locations-{}-{name}-{selected}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]).arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
+    command.arg(source).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
     if selected {
         command.args(["--errorprone-only", CHECK]);
     }
@@ -70,13 +71,6 @@ fn stays_silent_unless_selected() {
 fn hands_back_the_files_it_cannot_read_as_javac_does() {
     let source = folder("nullaway-locations-handed");
     let report = report_on(&source, true);
-    let mut handed: Vec<String> = report["findings"]
-        .as_array()
-        .expect("findings")
-        .iter()
-        .filter(|row| row["rule"] == "_HandBack" && row["message"].as_str().is_some_and(|checks| checks.split(',').any(|check| check == CHECK)))
-        .filter_map(|row| Path::new(row["file"].as_str()?).file_name()?.to_str().map(str::to_string))
-        .collect();
-    handed.sort();
+    let handed: Vec<String> = handed::handed_back(&report, &format!("{}/h/", source.display())).into_iter().filter(|(_, check)| check == CHECK).map(|(file, _)| file).collect();
     assert_eq!(handed, ["Brackets.java", "ForEachVar.java", "Spread.java"]);
 }

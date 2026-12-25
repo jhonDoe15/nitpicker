@@ -7,7 +7,6 @@ fn only_a_class_that_bypasses_what_it_is_handed_is_reported() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bypassed");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-bypassed-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "BypassedCollaborator", "--out"])
         .arg(&out)
