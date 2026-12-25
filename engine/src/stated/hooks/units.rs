@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const MINIMUM_TOKENS: usize = 30;
 
-fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
+pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
     let scoping = semantic.scoping();
     let mut imported = HashMap::new();
     for statement in &file.program.body {
@@ -172,8 +172,9 @@ impl Unit<'_, '_, '_> {
             })
             .collect();
         let (line, column) = place(group[0].span.start);
+        let (end_line, _) = place(group.iter().map(|member| member.span.end).max().unwrap_or_default());
         let key = tokens::canonical(unordered, ordered);
-        (length >= MINIMUM_TOKENS).then(|| Block { unit: unit.to_string(), names, key, line, column })
+        (length >= MINIMUM_TOKENS).then(|| Block { unit: unit.to_string(), names, key, line, column, end_line })
     }
 }
 

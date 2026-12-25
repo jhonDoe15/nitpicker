@@ -1,0 +1,22 @@
+diff --git a/packages/playwright-core/src/server/webview/webViewPage.ts b/packages/playwright-core/src/server/webview/webViewPage.ts
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/packages/playwright-core/src/server/webview/webViewPage.ts
+@@ -0,0 +1,16 @@
++import * as dom from '../dom';
++
++import type * as frames from '../frames';
++import type * as types from '../types';
++
++export class WebViewPage {
++  readonly _contexts = new Map<string, dom.FrameExecutionContext>();
++
++  contextCreated(id: string, frame: frames.Frame, delegate: dom.ExecutionContextDelegate, main: boolean) {
++    const worldName: types.World = main ? 'main' : 'utility';
++    const context = new dom.FrameExecutionContext(delegate, frame, worldName);
++    if (worldName)
++      frame.contextCreated(worldName, context);
++    this._contexts.set(id, context);
++  }
++}

@@ -20,6 +20,7 @@ pub mod repository;
 pub mod responses;
 pub mod serde;
 pub mod shape;
+pub mod sort_keys;
 pub mod sql;
 pub mod state;
 pub mod support;
@@ -74,6 +75,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(files::UnbufferedFileIo::default()),
         Box::new(clients::HttpClientPerCall::default()),
         Box::new(dropped::SilentErrorDrop::default()),
+        Box::new(sort_keys::AllocatingSortKey),
     ];
     rules.extend(locks::rules());
     rules
