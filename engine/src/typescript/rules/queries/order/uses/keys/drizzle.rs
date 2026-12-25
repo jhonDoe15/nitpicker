@@ -12,7 +12,7 @@ const PRIMARY_KEY: &str = "primaryKey";
 const UNIQUE_COLUMN: [&str; 2] = [PRIMARY_KEY, "unique"];
 const UNIQUE_BUILDERS: [&str; 2] = ["uniqueIndex", "unique"];
 const ALIASES: [&str; 2] = ["alias", "aliasedTable"];
-const DECLARED: Tables = Tables { module: None, wanted: None, known: Vec::new() };
+const DECLARED: Tables = Tables { module: None, passed: Vec::new(), depth: 0, wanted: None, known: Vec::new() };
 
 /// `only` are the conditions of a partial index.
 #[derive(Clone, Debug)]

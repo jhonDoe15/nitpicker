@@ -574,6 +574,10 @@
                         "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation",
+                        "unrounded-cents",
+                        "structure/unrounded-cents",
+                        "ignored-falsy-value",
+                        "structure/ignored-falsy-value",
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request"
                       ]
@@ -1843,6 +1847,8 @@
                     "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value",
                     "payment-amount-from-request"
                   ]
                 }
@@ -2157,6 +2163,8 @@
                     "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value",
                     "payment-amount-from-request"
                   ]
                 }
@@ -2326,6 +2334,10 @@
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request"
                         ]
@@ -2751,6 +2763,10 @@
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request"
                         ]
@@ -3061,6 +3077,7 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/SwallowedRollback",
                             "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
@@ -4326,6 +4343,10 @@
         "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation",
+        "unrounded-cents",
+        "structure/unrounded-cents",
+        "ignored-falsy-value",
+        "structure/ignored-falsy-value",
         "payment-amount-from-request",
         "structure/payment-amount-from-request"
       ]

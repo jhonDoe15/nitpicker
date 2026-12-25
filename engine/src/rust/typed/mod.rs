@@ -80,14 +80,14 @@ pub fn each<T: Send>(files: &[Listed], tests: &TestModules, work: impl Fn(&Opene
         .par_iter()
         .filter(|listed| !tests.holds(&listed.path))
         .filter_map(|listed| {
-            let file = engine::runner::parse(&listed.path, &Rust)?;
+            let file = listed.file()?;
             let root = file.tree.root_node();
-            if !engine::guard::within_limit(&file.tree) || Rust.broken(&file) || inner_test(&file, root) {
+            if !engine::guard::within_limit(&file.tree) || Rust.broken(file) || inner_test(file, root) {
                 return None;
             }
             let _parents = ParentTable::of(root);
             let written = !is_test_file(&listed.shown) && !is_generated(&file.text);
-            let opened = Opened { file: &file, shown: &listed.shown, model: Model::of(&file), written };
+            let opened = Opened { file, shown: &listed.shown, model: Model::of(file), written };
             engine::guard::file(PASS, &listed.shown, || work(&opened)).ok()
         })
         .collect()

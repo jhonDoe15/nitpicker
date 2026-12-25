@@ -10,6 +10,10 @@ const origin = path.join(root, 'origin');
 const shallow = path.join(root, 'shallow');
 const commits = { main: '', branch: '', merge: '' };
 
+function pullRequest(number: number, mergeCommit: string, title = 'A title', branch = 'topic') {
+  return { number, mergeCommit, title, branch };
+}
+
 function git(directory: string, ...args: string[]): string {
   return fixtureGit(directory, args).trim();
 }
@@ -21,7 +25,22 @@ function commit(message: string): string {
 
 beforeAll(() => {
   git(root, 'init', '-q', '-b', 'main', origin);
-  commits.main = commit('start');
+  git(origin, 'commit', '--allow-empty', '-m', 'start');
+  git(origin, 'checkout', '-q', '-b', 'rewritten');
+  commit('rewritten work');
+  git(origin, 'checkout', '-q', 'main');
+  git(
+    origin,
+    'merge',
+    '-q',
+    '--no-ff',
+    '-m',
+    'Merge pull request #5 from o/claude/five',
+    'rewritten',
+  );
+  commit('Squashed title (#1) (#8)');
+  commit('Follow-up to it (#8)');
+  commits.main = commit('Merge pull request #9 from o/not-a-merge');
   git(origin, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(origin, 'checkout', '-q', '-b', 'topic');
   commit('First change\n\nFixes #1');
@@ -57,10 +76,25 @@ describe('local history', () => {
     expect(history.messagesOfMerge(commits.merge, commits.main)).toBeUndefined();
   });
 
-  it('knows which commits are on main', () => {
+  it('knows which pull requests are on main by their merge commit', () => {
     const history = localHistory(origin);
-    expect(history.onMain(commits.main)).toBe(true);
-    expect(history.onMain(commits.merge)).toBe(false);
+    expect(history.onMain(pullRequest(3, commits.main))).toBe(true);
+    expect(history.onMain(pullRequest(7, commits.merge))).toBe(false);
+  });
+
+  it.each([
+    ['a merge of its branch', pullRequest(5, 'gone', 'Any', 'claude/five'), true],
+    ['a commit with its title and number', pullRequest(8, 'gone', 'Squashed title (#1)'), true],
+    ['a later commit with its title and number', pullRequest(8, 'gone', 'Follow-up to it'), true],
+    ['only a merge of another branch', pullRequest(5, 'gone', 'Any', 'claude/other'), false],
+    ['only another title with its number', pullRequest(8, 'gone', 'Different'), false],
+    ['only its title with another number', pullRequest(2, 'gone', 'Squashed title'), false],
+    ['no title to compare', pullRequest(8, 'gone', ''), false],
+    ['no merge commit at all', pullRequest(2, ''), false],
+    ['a merge subject on a plain commit', pullRequest(9, 'gone', 'Any', 'not-a-merge'), false],
+    ['a merge that is not on main', pullRequest(7, 'gone'), false],
+  ])('finds a rewritten pull request by %s', (_name, gone, expected) => {
+    expect(localHistory(origin).onMain(gone)).toBe(expected);
   });
 
   it('refuses a shallow clone, where ancestry is wrong', () => {

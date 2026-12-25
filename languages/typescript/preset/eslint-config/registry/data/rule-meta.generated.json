@@ -1368,6 +1368,7 @@
               "domainReduce": "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
               "domainLoopObject": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
               "domainLoopArray": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+              "loopProperty": "Spreading `{{name}}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `{{name}}` once after the loop. An exception fits only when the input stays small.",
               "pushOntoArray": "Declare the array const and push onto it in the loop instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop."
             }
           }
@@ -1386,6 +1387,8 @@
             "messages": {
               "concat": "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
               "copy": "Copying the accumulator with `{{copy}}` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+              "loopCopy": "This loop copies `{{name}}` with `{{copy}}` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+              "joinBytes": "`Buffer.concat` copies all of `{{name}}` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
               "pushOntoArray": "Push onto the array in place instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.",
               "loopConcat": "This loop copies `{{name}}` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny."
             }
@@ -1856,8 +1859,10 @@
             "schema": [],
             "messages": {
               "arrayAsSet": "`{{name}}` is appended to and searched with `{{method}}`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
-              "groupInLoop": "`{{name}}.filter` compares `{{key}}` against every item, once per iteration, item or event. Group the items by `{{key}}` once, outside the loop (`Map.groupBy({{name}}, (item) => item.{{key}})`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+              "groupInLoop": "`{{name}}.filter` compares `{{key}}` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
               "scanInLoop": "`{{name}}.{{method}}({{value}})` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+              "listAsMap": "`{{name}}` is appended to and searched by `{{key}}`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `{{key}}`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+              "nestedLookup": "This loop walks all of `{{name}}` for every element only to find the items whose `{{key}}` matches. Build a `Map` keyed by `{{key}}` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
               "lookupInLoop": "`{{name}}.{{method}}` compares `{{key}}` against every item, once per iteration, item or event. Build a `Map` keyed by `{{key}}` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
               "useMap": "Build a `Map` by the key once before the loop and use `get` (a `Set` of keys and `has` for `some`).",
               "useReduce": "Take the first or last in one `reduce` pass, starting from `undefined`, instead of sorting the whole array.",
@@ -2277,6 +2282,18 @@
             }
           }
         },
+        "no-full-list-for-early-answer": {
+          "file": "rules/equal-forms/no-full-list-for-early-answer.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report a list filtered, mapped or reversed to the end before a question that a few elements answer",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
+          }
+        },
         "no-generic-name": {
           "file": "rules/naming/no-generic-name.mjs",
           "meta": {
@@ -2557,6 +2574,18 @@
               "batchWrite": "Run the statement once per 500 keys instead of once per item. A chunk now succeeds or fails as a whole, and a column that the database sets on write (such as an update date) gets one value for the chunk. Entity listeners and subscribers run once per statement instead of once per item.",
               "batchInsert": "Insert the rows 100 at a time with one statement instead of one statement per item. A row that fails now fails its whole chunk, and the result of each insert is no longer available."
             }
+          }
+        },
+        "no-key-list-lookup": {
+          "file": "rules/equal-forms/no-key-list-lookup.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report every key of an object, map or set listed on each pass to test for one",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
           }
         },
         "no-keyword-regex-over-source": {

@@ -50,7 +50,7 @@ pub enum Use<'t> {
 }
 
 /// Every use of the variable that `matched` declares, in the order of the tree below `root`.
-pub fn variable_uses<'t>(context: &Context, root: Node<'t>, matched: Node, name_node: Node) -> Vec<Use<'t>> {
+pub fn variable_uses<'t>(context: &Context<'t>, root: Node<'t>, matched: Node, name_node: Node) -> Vec<Use<'t>> {
     let name = context.text(name_node);
     let mut uses = Vec::new();
     // A record component is a private field too: `spans.width` reads it from anywhere in the nest.
@@ -60,22 +60,22 @@ pub fn variable_uses<'t>(context: &Context, root: Node<'t>, matched: Node, name_
     let declared = parent(matched).is_some_and(member);
     let field = component || declared;
     let class = if field { declaring_class(context, matched) } else { None };
-    walk(root, |node| match node.tag() {
-        "identifier" if node.id() != name_node.id() && context.text(node) == name && value_name(node) => {
-            if names_declaration(named(context, node), matched) {
-                uses.push(Use::Name(node));
+    let inside = |node: &&Node| node.start_byte() >= root.start_byte() && node.end_byte() <= root.end_byte();
+    for &node in context.scopes.uses(name).iter().filter(inside) {
+        match node.tag() {
+            "identifier" if node.id() != name_node.id() && value_name(node) => {
+                if names_declaration(named(context, node), matched) {
+                    uses.push(Use::Name(node));
+                }
             }
+            "field_access" if field => {
+                if let Some(object) = node.child_by_field_name("object").filter(|_| field_use(context, node, &class)) {
+                    uses.push(Use::Select(node, object));
+                }
+            }
+            _ => {}
         }
-        "field_access" if field => {
-            if node.child_by_field_name("field").is_none_or(|selected| context.text(selected) != name) {
-                return;
-            }
-            if let Some(object) = node.child_by_field_name("object").filter(|_| field_use(context, node, &class)) {
-                uses.push(Use::Select(node, object));
-            }
-        }
-        _ => {}
-    });
+    }
     uses
 }
 

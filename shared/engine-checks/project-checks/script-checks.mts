@@ -69,6 +69,18 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.unroundedCents,
+    label: 'the check for prices turned into cents without rounding',
+    unchecked: 'Prices turned into cents without rounding',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.ignoredFalsyValue,
+    label: 'the check for given values that are ignored as missing',
+    unchecked: 'Given values that are ignored as missing',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.paymentAmountFromRequest,
     label: 'the check for payments whose amount the buyer sets',
     unchecked: 'Payment amounts that come from the request',

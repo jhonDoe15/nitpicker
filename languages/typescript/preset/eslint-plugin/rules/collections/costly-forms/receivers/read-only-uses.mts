@@ -1,4 +1,5 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import { memberName, methodCallOn, outerOf, unwrapped } from '../repeated-runs.mts';
 
 const READ_METHODS = new Set([
@@ -80,9 +81,22 @@ function isCopyingUse(parent: TSESTree.Node | undefined, outer: TSESTree.Node): 
   );
 }
 
+export function isHookDependency(parent: TSESTree.Node | undefined): boolean {
+  if (parent?.type !== AST_NODE_TYPES.ArrayExpression) {
+    return false;
+  }
+  const call = parent.parent;
+  return (
+    call.type === AST_NODE_TYPES.CallExpression &&
+    call.arguments[1] === parent &&
+    call.callee.type === AST_NODE_TYPES.Identifier &&
+    /^use[A-Z]/u.test(call.callee.name)
+  );
+}
+
 export function isReadOnlyUse(node: TSESTree.Node): boolean {
   const outer = outerOf(node);
-  if (isCopyingUse(outer.parent, outer)) {
+  if (isCopyingUse(outer.parent, outer) || isHookDependency(outer.parent)) {
     return true;
   }
   const method = methodCallOn(node);
@@ -124,7 +138,7 @@ export function isPrivateField(classBody: TSESTree.ClassBody, field: string): bo
 }
 
 export function isDedupeComparison(
-  call: TSESTree.CallExpression,
+  call: TSESTree.Node,
   isIndexParameter: (identifier: TSESTree.Identifier) => boolean,
 ): boolean {
   const outer = outerOf(call);
@@ -144,4 +158,16 @@ export function fieldNameOf(member: TSESTree.MemberExpression): string | undefin
     return `#${member.property.name}`;
   }
   return memberName(member);
+}
+
+export function indexParameterOf(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.Node | undefined {
+  const definition = variableNamed(sourceCode, identifier)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Parameter &&
+    'params' in definition.node &&
+    definition.node.params[1] === definition.name
+    ? definition.node
+    : undefined;
 }

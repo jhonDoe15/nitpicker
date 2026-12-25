@@ -192,6 +192,10 @@ nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
 nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
+    internal("ignored-falsy-value", "a given 0, false or empty text treated as not given (not built yet)", "\
+nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
+    internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
+nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\

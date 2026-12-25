@@ -1,0 +1,1 @@
+class Bus { #rows; constructor() { this.#rows = load(); } run(es) { for (const e of es) { this.#rows.find((r) => r.id === e); } } }

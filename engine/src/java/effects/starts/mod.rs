@@ -20,6 +20,8 @@ mod spring;
 mod tasks;
 mod values;
 
+pub(crate) use spring::proxied;
+
 use super::flow::method::MethodFlow;
 use super::flow::program::{self, Program};
 use super::kinds::imports::Which;

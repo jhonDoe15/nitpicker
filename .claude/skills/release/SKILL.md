@@ -15,7 +15,9 @@ A release follows these steps in order. Don't skip ahead: each one needs the one
    Never turn on auto-merge for that pull request, and merge it with a merge commit, never squash or
    rebase, so the merged pull requests stay ancestors of `main`.
    After the merge, check that the `fixed-on-integration` workflow run on `main` closed the issues
-   labelled `status: fixed-on-integration`, or run `git fetch origin` in a full clone and then
+   labelled `status: fixed-on-integration`. A run writes at most 400 times and says how many
+   issues are left for a later run; the hourly runs do the rest. To do it sooner, run
+   `git fetch origin` in a full clone and then
    `node scripts/release/fixed-on-integration/cli.mts close --apply` yourself.
 3. **Cut the release from `main`**, following [docs/releasing.md](../../../docs/releasing.md):
    bump the version, write the changelog entry, test, tag, and create the GitHub release. Publishing
@@ -31,6 +33,7 @@ A release follows these steps in order. Don't skip ahead: each one needs the one
 
    This is the one routine big measurement. Outside it, big benchmark runs happen only when the
    maintainers ask (see [AGENTS.md](../../../AGENTS.md#measurements)).
+
 5. **Start an optimisation round.** Look for speed and memory savings in the new numbers, prototype
    and verify them, and file each one as an issue with its evidence and an impact label. A round is
    due while the static part of a big project's run still takes more than about a minute, or its

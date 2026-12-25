@@ -12,6 +12,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
   importedStateChange: 'no-imported-state-change',
+  unroundedCents: 'unrounded-cents',
+  ignoredFalsyValue: 'ignored-falsy-value',
   paymentAmountFromRequest: 'payment-amount-from-request',
 };
 
@@ -60,6 +62,23 @@ function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEnt
       ...IN_SCRIPTS,
       limit:
         'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
+    },
+  ];
+}
+
+function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.unroundedCents,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
+    },
+    {
+      id: ids.ignoredFalsyValue,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
     },
   ];
 }
@@ -120,6 +139,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
     },
+    ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
   ];
 }

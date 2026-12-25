@@ -37,7 +37,7 @@ impl Machine<'_, '_> {
             }
             at = self.parent(at);
         }
-        self.climbs_out(node, outermost)
+        !self.jumps_from(node, outermost) && self.climbs_out(node, outermost)
     }
 
     fn children(&self, node: u32) -> &[u32] {

@@ -37,17 +37,26 @@ function takesSoleElement(id: TSESTree.BindingName): boolean {
   );
 }
 
+function chainTakesEnd(call: TSESTree.CallExpression): boolean {
+  const method = methodCallOn(call);
+  if (method?.member !== undefined) {
+    return isFirstElementRead(method.member);
+  }
+  if (method?.call === undefined) {
+    return false;
+  }
+  const callee = calledMember(method.call);
+  const called = callee !== undefined && method.name === undefined && isFirstElementRead(callee);
+  return called || callsForEnd(method.name, method.call.arguments);
+}
+
 function takesEnd(call: TSESTree.CallExpression): boolean {
   const outer = outerOf(call);
   const { parent } = outer;
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === outer) {
     return takesSoleElement(parent.id);
   }
-  const method = methodCallOn(call);
-  if (method?.member !== undefined) {
-    return isFirstElementRead(method.member);
-  }
-  return method?.call !== undefined && callsForEnd(method.name, method.call.arguments);
+  return chainTakesEnd(call);
 }
 
 function callsForEnd(name: string | undefined, args: TSESTree.CallExpressionArgument[]): boolean {
