@@ -452,10 +452,10 @@ project's library, which is read from the form itself. A new pair whose conditio
 cases, and no new code. `equal-forms.test.mts` runs both forms of every row on 4,000 generated inputs (order,
 duplicates, `NaN`, `-0`, holes, missing lists, recorded effects, throwing callbacks), then drops each condition in
 turn and expects a difference; the conditions that are about cost or types only (`not-short`, `reads-once`,
-`no-narrowing`, `can-be-long`, `line-break`) are listed there. The three TypeScript rules on the table have no
-second implementation in the ESLint plugin: their plugin rules replay the engine's findings and report nothing
-without it. Rust has one row in `rust.json`, read by `engine/src/rust/rules/sort_keys/`, whose unit test sorts
-2,000 generated lists with both forms.
+`no-narrowing`) are listed there. The two TypeScript rules on the table have no second implementation in the ESLint
+plugin: their plugin rules replay the engine's findings and report nothing without it. Rust has one row in
+`rust.json`, read by `engine/src/rust/rules/sort_keys/`, whose unit test sorts 2,000 generated lists with both
+forms.
 
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
 

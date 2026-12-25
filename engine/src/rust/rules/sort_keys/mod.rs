@@ -1,6 +1,7 @@
 //! `no-allocating-sort-key` (#6099): `sort_by_key` with a key that is built on the heap, which it builds again for both
 //! sides of every comparison. The forms and their conditions are the rows of the shared table of equal forms
 //! (`crate::equal_forms`). What cannot be seen counts as not met. No clippy lint covers it.
+mod effects;
 mod keys;
 #[cfg(test)]
 mod tests;

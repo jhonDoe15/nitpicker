@@ -1,4 +1,5 @@
 //! The conditions on the key of a sort: a closure over one item, without effects, that builds a value on the heap.
+use super::effects::{is_pure, macro_name};
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 use serde::Deserialize;
 
@@ -16,123 +17,12 @@ pub enum Condition {
     Allocates,
 }
 
-/// Methods of the standard library without effects; a method of the project with another name is not known.
-const PURE: &[&str] = &[
-    "all",
-    "any",
-    "as_bytes",
-    "as_deref",
-    "as_os_str",
-    "as_path",
-    "as_ref",
-    "as_slice",
-    "as_str",
-    "bytes",
-    "chars",
-    "clone",
-    "cloned",
-    "cmp",
-    "collect",
-    "components",
-    "concat",
-    "contains",
-    "copied",
-    "count",
-    "display",
-    "ends_with",
-    "eq",
-    "extension",
-    "file_name",
-    "file_stem",
-    "filter",
-    "filter_map",
-    "first",
-    "get",
-    "into_owned",
-    "into_string",
-    "is_empty",
-    "is_none",
-    "is_some",
-    "iter",
-    "join",
-    "last",
-    "len",
-    "lines",
-    "map",
-    "map_or",
-    "max",
-    "min",
-    "next",
-    "nth",
-    "parent",
-    "partial_cmp",
-    "path",
-    "repeat",
-    "replace",
-    "rev",
-    "skip",
-    "split",
-    "split_once",
-    "split_whitespace",
-    "starts_with",
-    "strip_prefix",
-    "strip_suffix",
-    "take",
-    "to_ascii_lowercase",
-    "to_ascii_uppercase",
-    "to_lowercase",
-    "to_owned",
-    "to_path_buf",
-    "to_str",
-    "to_string",
-    "to_string_lossy",
-    "to_uppercase",
-    "to_vec",
-    "trim",
-    "trim_end",
-    "trim_end_matches",
-    "trim_start",
-    "trim_start_matches",
-    "unwrap",
-    "unwrap_or",
-    "unwrap_or_default",
-    "zip",
-];
-const PURE_FUNCTIONS: &[&str] =
-    &["Some", "Ok", "Err", "Reverse", "cmp::Reverse", "std::cmp::Reverse", "String::from", "Path::new", "String::new"];
-const PURE_MACROS: &[&str] = &["format", "matches", "vec"];
-const EFFECTS: &[&str] = &[
-    "assignment_expression",
-    "async_block",
-    "await_expression",
-    "compound_assignment_expr",
-    "mutable_specifier",
-    "return_expression",
-    "unsafe_block",
-];
 /// Types whose clone copies what they hold on the heap.
 const OWNERS: &[&str] =
     &["String", "PathBuf", "OsString", "Vec<", "Box<str>", "BTreeMap<", "HashMap<", "Option<String>"];
 
 fn body(view: &View, closure: u32) -> Option<u32> {
     view.field(closure, "body").filter(|_| view.kind(closure) == "closure_expression")
-}
-
-fn macro_name<'f>(view: &View<'f>, node: u32) -> &'f str {
-    view.field(node, "macro").map_or("", |name| view.text(name)).rsplit("::").next().unwrap_or_default()
-}
-
-fn is_pure(view: &View, node: u32) -> bool {
-    match view.kind(node) {
-        "macro_invocation" => PURE_MACROS.contains(&macro_name(view, node)),
-        "call_expression" if receiver(view, node).is_some() => {
-            callee(view, node).is_some_and(|name| PURE.contains(&name))
-        }
-        "call_expression" => {
-            view.field(node, "function").is_some_and(|called| PURE_FUNCTIONS.contains(&view.text(called)))
-        }
-        kind => !EFFECTS.contains(&kind),
-    }
 }
 
 /// Whether every struct of the file that has a field of this name declares it with a type that owns heap memory.
@@ -155,6 +45,12 @@ fn copies_field(view: &View, call: u32) -> bool {
     field.and_then(|on| view.field(on, "field")).is_some_and(|name| is_owner_field(view, view.text(name)))
 }
 
+/// Whether a call follows a method that gives a part of a text, so that owning it copies the part.
+fn cuts_text(view: &View, call: u32) -> bool {
+    let cut = receiver(view, call).filter(|on| view.kind(*on) == "call_expression");
+    cut.and_then(|cut| callee(view, cut)).is_some_and(|name| matches!(name, "trim" | "trim_start" | "trim_end"))
+}
+
 /// Whether the text that a method such as `to_lowercase` gives is a `String`, not the characters of one `char`.
 fn is_of_text(view: &View, call: u32, key: u32) -> bool {
     let mut at = call;
@@ -171,7 +67,8 @@ fn is_of_text(view: &View, call: u32, key: u32) -> bool {
 
 fn allocates(view: &View, node: u32, key: u32) -> bool {
     if view.kind(node) == "macro_invocation" {
-        return macro_name(view, node) == "format";
+        let is_filled = || view.children(node).last().is_some_and(|items| !view.children(*items).is_empty());
+        return macro_name(view, node) == "format" || macro_name(view, node) == "vec" && is_filled();
     }
     if view.kind(node) != "call_expression" {
         return false;
@@ -183,6 +80,11 @@ fn allocates(view: &View, node: u32, key: u32) -> bool {
     match name {
         "to_string" | "into_owned" | "to_path_buf" | "to_vec" | "concat" => given == 0,
         "to_lowercase" | "to_uppercase" => is_of_text(view, node, key),
+        "collect" => {
+            let called = view.field(node, "function").map_or("", |called| view.text(called));
+            called.ends_with("::<String>") || called.contains("::<Vec<")
+        }
+        "to_owned" if cuts_text(view, node) => true,
         "clone" | "to_owned" | "to_ascii_lowercase" | "to_ascii_uppercase" => copies_field(view, node),
         "join" | "repeat" => given == 1,
         "replace" => given == 2,
@@ -190,9 +92,28 @@ fn allocates(view: &View, node: u32, key: u32) -> bool {
     }
 }
 
+/// Whether a block gives nothing: the body of a loop, or of a function without a return type.
+fn gives_nothing(view: &View, block: u32) -> bool {
+    view.parent(block).is_some_and(|owner| match view.kind(owner) {
+        "for_expression" | "while_expression" => true,
+        "function_item" => view.field(owner, "return_type").is_none(),
+        _ => false,
+    })
+}
+
 fn is_sorted_in_place(view: &View, list: u32) -> bool {
     let call = view.parent(list).and_then(|member| view.parent(member));
-    call.and_then(|call| view.parent(call)).is_some_and(|outer| view.kind(outer) == "expression_statement")
+    call.and_then(|call| view.parent(call)).is_some_and(|outer| match view.kind(outer) {
+        "expression_statement" => true,
+        "block" => gives_nothing(view, outer),
+        _ => false,
+    })
+}
+
+/// Whether the parameters are one pattern. A `_` is no node of its own, so the text beside the pattern counts too.
+fn takes_one(view: &View, parameters: u32) -> bool {
+    let written = view.text(parameters).trim_matches('|').trim().trim_end_matches(',').trim_end();
+    matches!(view.children(parameters), [only] if view.text(*only) == written)
 }
 
 fn is_key(view: &View, closure: u32, is_met: impl Fn(u32) -> bool) -> bool {
@@ -203,9 +124,7 @@ impl Condition {
     pub fn is_met(self, view: &View, node: u32) -> bool {
         match self {
             Condition::SortedInPlace => is_sorted_in_place(view, node),
-            Condition::OneItem => {
-                view.field(node, "parameters").is_some_and(|parameters| view.children(parameters).len() == 1)
-            }
+            Condition::OneItem => view.field(node, "parameters").is_some_and(|parameters| takes_one(view, parameters)),
             Condition::Silent => is_key(view, node, |body| view.below(body).all(|part| is_pure(view, part))),
             Condition::Allocates => is_key(view, node, |body| view.below(body).any(|part| allocates(view, part, node))),
         }

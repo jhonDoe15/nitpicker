@@ -33,6 +33,17 @@ fn a_key_built_on_the_heap_is_reported() {
         "rows.sort_by_key(|Row { name, .. }| name.to_lowercase());",
         "rows.sort_by_key(|row| { let name = row.name.trim(); name.to_lowercase() });",
         "rows[1..].sort_by_key(|row| row.name.clone());",
+        "rows.sort_by_key(|row| format!(\"{}{}\", row.name.trim(), row.tags.len()));",
+        "rows.sort_by_key(|row| vec![row.rank]);",
+        "rows.sort_by_key(|row| row.name.trim_start().to_owned());",
+        "rows.sort_by_key(|row| row.name.chars().rev().collect::<String>());",
+        "rows.sort_by_key(|row| row.tags.iter().map(String::as_str).collect::<Vec<_>>());",
+        "rows.sort_by_key(|row| (row.name.clone(), row.name.split('.').next().map(str::to_lowercase)));",
+        "names.sort_by_key(|name| name.to_lowercase().len());",
+        "names.sort_by_key(|name| name.replace(SEPARATOR, \"\"));",
+        "names.sort_by_key(|name| name.to_lowercase())",
+        "names.sort_by_key(|name: &String| name.to_lowercase());",
+        "for list in lists { list.sort_by_key(|name| name.to_lowercase()) }",
     ];
     assert_eq!(wrong(&reported, true), Vec::<&str>::new());
 }
@@ -61,7 +72,35 @@ fn a_cheap_key_or_one_that_is_not_understood_is_not() {
         "for entry in WalkDir::new(root).sort_by_key(|entry| entry.file_name().to_string_lossy().to_string()) {}",
         "let walk = WalkDir::new(root).sort_by_key(|entry| entry.file_name().to_string_lossy().to_string());",
         "map.sort_by_key(|key, value| key.to_lowercase());",
+        "map.sort_by_key(|key, _| key.to_lowercase());",
+        "map.sort_by_key(|_, value| value.to_lowercase());",
         "names.iter().min_by_key(|name| name.to_lowercase());",
+    ];
+    assert_eq!(wrong(&silent, false), Vec::<&str>::new());
+}
+
+#[test]
+fn a_key_that_may_have_an_effect_is_not() {
+    let silent = [
+        "rows.sort_by_key(|row| (cell.replace(1), row.name.clone()));",
+        "rows.sort_by_key(|row| cell.take().to_string());",
+        "rows.sort_by_key(|row| row.log.get(&row.name).to_string());",
+        "rows.sort_by_key(|row| row.log.next().to_string());",
+        "rows.sort_by_key(|row| (counter.next(), row.name.clone()));",
+        "names.sort_by_key(|name| name.chars().map(record).collect::<String>());",
+        "names.sort_by_key(|name| name.chars().map(Self::record).collect::<String>());",
+        "names.sort_by_key(|name| name.chars().map(self.record).collect::<String>());",
+        "names.sort_by_key(|name| name.trim_start_matches(f).to_lowercase());",
+        "names.sort_by_key(|name| name.trim_start_matches(crate::is_seen).to_lowercase());",
+        "rows.sort_by_key(|row| format!(\"{}{}\", cell.replace(1), row.name));",
+        "rows.sort_by_key(|row| format!(\"{}{}\", row.name, next_id()));",
+        "rows.sort_by_key(|row| format!(\"{}\", (row.rank, next_id())));",
+        "rows.sort_by_key(|row| format!(\"{}\", { seen += 1; seen }));",
+        "rows.sort_by_key(|row| format!(\"{}\", next!()));",
+        "rows.sort_by_key(|row| vec![next_id()]);",
+        "rows.sort_by_key(|row| vec![]);",
+        "names.sort_by_key(|name| name.chars().collect::<ArrayString<8>>());",
+        "let sorted = { list.sort_by_key(|name| name.to_lowercase()) };",
     ];
     assert_eq!(wrong(&silent, false), Vec::<&str>::new());
 }
@@ -85,7 +124,7 @@ fn test_code_is_left_alone() {
 #[test]
 fn the_message_names_the_list() {
     let found = messages(&AllocatingSortKey, "fn f() { self.names.sort_by_key(|name| name.to_lowercase()); }");
-    assert!(found[0].starts_with("The sort key of `self.names` is a new value on the heap"), "{found:?}");
+    assert!(found[0].starts_with("Building the sort key of `self.names` allocates"), "{found:?}");
 }
 
 /// Texts that are often equal once in lower case, with their place in the list, from a small generator.

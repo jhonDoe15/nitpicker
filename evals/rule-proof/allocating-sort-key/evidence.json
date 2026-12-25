@@ -26,7 +26,7 @@
           "rule": "no-allocating-sort-key",
           "file": "core/src/optim/cnn_layout/mincut.rs",
           "line": 255,
-          "message": "The sort key of `list` is a new value on the heap, built again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "message": "Building the sort key of `list` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
           "verdict": "true"
         }
       ],
@@ -47,7 +47,7 @@
           "rule": "no-allocating-sort-key",
           "file": "src/skeleton/mod.rs",
           "line": 71,
-          "message": "The sort key of `serialised_manifests` is a new value on the heap, built again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "message": "Building the sort key of `serialised_manifests` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
           "verdict": "true"
         }
       ],
@@ -68,7 +68,7 @@
           "rule": "no-allocating-sort-key",
           "file": "src/cli/metadata/package.rs",
           "line": 44,
-          "message": "The sort key of `targets` is a new value on the heap, built again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
+          "message": "Building the sort key of `targets` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`.",
           "verdict": "true"
         }
       ],
