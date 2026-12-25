@@ -1,7 +1,13 @@
 mod ascii;
+mod callers;
 mod guard;
+mod lengths;
+#[cfg(test)]
+mod tests;
 
+pub use callers::passed;
 pub use guard::guarded;
+pub use lengths::{leads_back, leads_on};
 
 use crate::rust::rules::support::{Origin, View, arguments, callee, declaration, origin, outer_function, receiver};
 
@@ -210,7 +216,7 @@ pub fn assigned(view: &View, scope: u32, name: &str, before: usize) -> bool {
     view.below(scope).any(|node| {
         let writes = matches!(view.kind(node), "assignment_expression" | "compound_assignment_expr");
         let target = writes.then(|| view.field(node, "left")).flatten();
-        view.nodes[node as usize].start < before && target.is_some_and(|left| view.text(left) == name)
+        view.nodes[node as usize].end <= before && target.is_some_and(|left| view.text(left) == name)
     })
 }
 
@@ -226,12 +232,6 @@ pub fn bound_value(view: &View, used: u32, name: &str) -> Option<u32> {
     }
     let at = view.children(pattern).iter().position(|part| view.text(*part).trim_start_matches("mut ") == name)?;
     view.children(value).get(at).copied()
-}
-
-pub fn holds_bytes(view: &View, used: u32, name: &str) -> bool {
-    bound_value(view, used, name).is_some_and(|value| {
-        view.kind(value) == "call_expression" && callee(view, value) == Some("as_bytes")
-    })
 }
 
 fn is_bytes_of(view: &View, node: u32, base: &str) -> bool {

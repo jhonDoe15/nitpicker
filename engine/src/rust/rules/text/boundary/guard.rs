@@ -1,4 +1,4 @@
-use super::{ascii, assigned, is_base, is_bytes_of, names};
+use super::{ascii, assigned, bound_value, is_base, is_bytes_of, names};
 use crate::rust::rules::support::{View, callee, declaration, receiver};
 
 fn split<'f>(view: &View<'f>, offset: u32) -> Option<(&'f str, usize)> {
@@ -14,25 +14,42 @@ fn split<'f>(view: &View<'f>, offset: u32) -> Option<(&'f str, usize)> {
     }
 }
 
+/// The pair in `(at, c)` or `Some((at, c))`.
+fn pair_of(view: &View, pattern: u32) -> Option<u32> {
+    match view.kind(pattern) {
+        "tuple_pattern" => Some(pattern),
+        "tuple_struct_pattern" => {
+            let [constructor, pair] = view.children(pattern)[..] else { return None };
+            (view.text(constructor) == "Some" && view.kind(pair) == "tuple_pattern").then_some(pair)
+        }
+        _ => None,
+    }
+}
+
 fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Option<&'f str> {
     let holder = declaration(view, at, name)?;
-    let pattern = view.field(holder, "pattern").filter(|pattern| view.kind(*pattern) == "tuple_pattern")?;
+    let pattern = pair_of(view, view.field(holder, "pattern")?)?;
     let [offset, element] = names(view, pattern)[..] else { return None };
     let mut chain = view.field(holder, "value")?;
     let mut enumerated = false;
-    while view.kind(chain) == "call_expression" {
+    loop {
+        if view.kind(chain) == "identifier" {
+            chain = bound_value(view, chain, view.text(chain)).filter(|value| view.kind(*value) == "call_expression")?;
+        }
+        if view.kind(chain) != "call_expression" {
+            return None;
+        }
         let (method, on) = (callee(view, chain)?, receiver(view, chain)?);
         match method {
             "char_indices" => return (view.text(offset) == name && is_base(view, on, base)).then(|| view.text(element)),
             "enumerate" => enumerated = true,
             "bytes" if enumerated && is_base(view, on, base) => return Some(view.text(element)),
             "iter" if enumerated && is_bytes_of(view, on, base) => return Some(view.text(element)),
-            "skip" | "rev" if !enumerated => {}
+            "skip" | "rev" | "next" | "peekable" if !enumerated => {}
             _ => return None,
         }
         chain = on;
     }
-    None
 }
 
 fn indexes(view: &View, condition: u32, base: &str, name: &str, step: usize) -> bool {
@@ -43,6 +60,14 @@ fn indexes(view: &View, condition: u32, base: &str, name: &str, step: usize) -> 
             && is_bytes_of(view, bytes, base)
             && ascii::tests(view, condition, view.text(index))
     })
+}
+
+/// Whether `value` is `bytes[at]`, the byte of `base` right before `at + 1`.
+fn is_byte_before(view: &View, value: u32, base: &str, name: &str, step: usize) -> bool {
+    let [bytes, offset] = view.children(value)[..] else { return false };
+    view.kind(value) == "index_expression"
+        && split(view, offset).is_some_and(|(found, at)| found == name && at + 1 == step)
+        && is_bytes_of(view, bytes, base)
 }
 
 pub fn guarded(view: &View, slice: u32, offset: u32, base: &str) -> bool {
@@ -57,12 +82,16 @@ pub fn guarded(view: &View, slice: u32, offset: u32, base: &str) -> bool {
                         || indexes(view, condition, base, name, step)
                 })
             }
-            "match_arm" => element.is_some_and(|element| {
+            "match_arm" => {
                 let matched = view.parent(outer).and_then(|block| view.parent(block));
-                let on_element = matched.and_then(|matched| view.field(matched, "value"));
-                on_element.is_some_and(|value| view.text(value).trim_start_matches('*') == element)
-                    && view.field(outer, "pattern").is_some_and(|pattern| ascii::alternatives(view.text(pattern)))
-            }),
+                let value = matched.and_then(|matched| view.field(matched, "value"));
+                let on_element = value.is_some_and(|value| {
+                    element.is_some_and(|element| view.text(value).trim_start_matches('*') == element)
+                        || is_byte_before(view, value, base, name, step)
+                });
+                let pattern = view.field(outer, "pattern").map(|pattern| ascii::unguarded(view, pattern));
+                on_element && pattern.is_some_and(ascii::alternatives)
+            }
             _ => false,
         };
         if held {

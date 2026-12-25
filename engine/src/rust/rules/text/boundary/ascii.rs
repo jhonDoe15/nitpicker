@@ -77,3 +77,11 @@ fn matched(text: &str, element: &str) -> bool {
 pub fn alternatives(pattern: &str) -> bool {
     split(pattern, '|').into_iter().all(character)
 }
+
+/// The text of a pattern without the `if` guard of its arm.
+pub fn unguarded<'f>(view: &View<'f>, pattern: u32) -> &'f str {
+    let whole = view.text(pattern);
+    let guard = view.field(pattern, "condition").filter(|_| view.kind(pattern) == "match_pattern");
+    let guard = guard.map(|guard| view.text(guard)).and_then(|guard| whole.strip_suffix(guard));
+    guard.and_then(|before| before.trim_end().strip_suffix("if")).unwrap_or(whole).trim()
+}
