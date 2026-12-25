@@ -3,6 +3,7 @@ import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { recordedResults } from './check-steps.mts';
+import { ENGINE_WARNINGS_CHECK, buildsTheEngine } from './engine-warnings.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
@@ -75,21 +76,35 @@ function gateArguments(base: string): string[] {
   ];
 }
 
+function upfrontProblem(
+  environment: NodeJS.ProcessEnv,
+  passes: CoverageCheckEffects['passes'],
+  changed: () => readonly string[],
+): string | undefined {
+  const stale = GENERATED_FILE_CHECKS.filter((args) => !passes(args, environment));
+  if (stale.length > 0) {
+    return 'generated files are out of date';
+  }
+  return changed().some(buildsTheEngine) && !passes(ENGINE_WARNINGS_CHECK, environment)
+    ? 'the engine does not build without warnings'
+    : undefined;
+}
+
 export function coverageCheckExitCode(
   [base = DEFAULT_BASE, ...moreTests]: readonly string[],
   environment: NodeJS.ProcessEnv,
   effects: CoverageCheckEffects,
 ): number {
   const { changed, passes, stderr } = effects;
-  const stale = GENERATED_FILE_CHECKS.filter((args) => !passes(args, environment));
-  if (stale.length > 0) {
-    stderr.write('coverage check failed: generated files are out of date\n');
+  const problem = upfrontProblem(environment, passes, () => changed(base));
+  if (problem !== undefined) {
+    stderr.write(`coverage check failed: ${problem}\n`);
     return 1;
   }
   const files = changed(base).filter((file) => MEASURED.test(file) && !UNMEASURED.test(file));
   if (files.length === 0) {
     stderr.write(
-      'coverage check: no TypeScript or JavaScript code changed, only the generated files were checked\n',
+      'coverage check: no TypeScript or JavaScript code changed, no coverage was judged\n',
     );
     return 0;
   }
