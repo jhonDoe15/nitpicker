@@ -38,6 +38,7 @@ describe('the listing of a review process', () => {
       const { projectFilePaths } =
         await import('../../../../shared/project-files/project-files.mts');
       return {
+        plainWarningsOf: () => [],
         computeAheadPart: () => {
           const before = projectFilePaths(root);
           writeFileSync(path.join(root, 'src', 'Second.java'), 'class Second {}\n');

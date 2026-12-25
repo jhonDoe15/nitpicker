@@ -9,7 +9,7 @@ import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.
 import { collectEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
-import { computeAheadPart } from './reuse-ahead-compute.mts';
+import { computeAheadPart, plainWarningsOf } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
   HEARTBEAT_MS,
@@ -22,7 +22,6 @@ import { sourceStamps } from './reuse-request.mts';
 import { plannedRunRequest } from './planned/planned-request.mts';
 
 const COMPUTE = 'compute';
-const PLAIN_WARNING = 'Warning';
 const STOP_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 function writeText(file: string, text: string): void {
@@ -49,12 +48,7 @@ function requestIn(folder: string): string {
 }
 
 async function compute(folder: string): Promise<void> {
-  const warnings: string[] = [];
-  process.on('warning', ({ name, message }) => {
-    if (name === PLAIN_WARNING) {
-      warnings.push(message);
-    }
-  });
+  const warnings = plainWarningsOf(process);
   const request = requestIn(folder);
   const result = withFrozenListings(() => {
     const stamps = sourceStamps(request);
