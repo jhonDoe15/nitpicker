@@ -1,6 +1,6 @@
 //! The keys that the optional spreads of an object set, and which two values are halves of one condition.
-use super::inputs::{Inputs, Part};
 use super::terms::{Kind, Term};
+use crate::typescript::overwritten::inputs::{Inputs, Part};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, LogicalOperator, ObjectExpression, ObjectPropertyKind, PropertyKey, UnaryOperator};
 use oxc_span::{GetSpan, Span};

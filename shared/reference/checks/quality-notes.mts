@@ -31,6 +31,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
     'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.',
   ],
+  'overwritten-merge': [
+    'A key whose value is made from `options.key`, such as merged headers, followed by `...options` in the same object or element.',
+    'The spread sets the key again with the value of the caller alone, so what was merged in, such as a token or a class name, is gone only for callers that pass the key.',
+    'Move the key after the spread, so that defaults before the spread can still be replaced.',
+  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',

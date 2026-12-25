@@ -2255,6 +2255,8 @@ remove it. The same rules run on every preset whose column in the
   showing, and saving, the first record.
 - `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
   key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
+- `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
+  `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never

@@ -1,5 +1,5 @@
 //! What a condition asks for: each of the things that all have to hold for it.
-use super::inputs::{Inputs, Part, Path, named};
+use crate::typescript::overwritten::inputs::{Inputs, Part, Path, named};
 use oxc_ast::ast::{Argument, BinaryExpression, BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use oxc_span::GetSpan;
 

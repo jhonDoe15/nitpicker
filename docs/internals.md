@@ -531,6 +531,23 @@ It stays silent when:
 It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
 statements.
 
+## Merged values that a spread replaces (`engine/src/typescript/overwritten/merges/`)
+
+`nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
+files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
+or a path such as `this.options`, also as `x ?? {}`, and all of these hold:
+
+- The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
+  or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
+  `combine..`, `chain..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String` or `Number`; meant to win, as in `denied || x.disabled`; or a function
+  that calls `x.k` and does something else too.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread.
+- `k` is not set again after the spread.
+
+A fallback such as `x.k ?? d`, a copy with nothing added, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. It does not see `Object.assign({ headers: .. }, options)`.
+
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a

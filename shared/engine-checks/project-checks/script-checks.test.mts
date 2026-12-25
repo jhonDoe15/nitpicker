@@ -29,6 +29,7 @@ describe('scriptCheckFindings', () => {
     'stale-prop-copy',
     'lossy-json-type',
     'overwritten-optional-spread',
+    'overwritten-merge',
     'skipped-request-validation',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
@@ -44,7 +45,12 @@ describe('scriptCheckFindings', () => {
   it.each([
     [
       ['src/env.js'],
-      ['undefined-client-env', 'overwritten-optional-spread', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'overwritten-optional-spread',
+        'overwritten-merge',
+        'skipped-request-validation',
+      ],
     ],
     [
       ['src/api.ts', 'src/api.mts'],
@@ -52,6 +58,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'lossy-json-type',
         'overwritten-optional-spread',
+        'overwritten-merge',
         'skipped-request-validation',
       ],
     ],
@@ -62,6 +69,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'stale-prop-copy',
         'overwritten-optional-spread',
+        'overwritten-merge',
         'skipped-request-validation',
       ],
     ],

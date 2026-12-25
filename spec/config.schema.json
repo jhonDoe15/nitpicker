@@ -565,6 +565,8 @@
                         "structure/lossy-json-type",
                         "overwritten-optional-spread",
                         "structure/overwritten-optional-spread",
+                        "overwritten-merge",
+                        "structure/overwritten-merge",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
                       ]
@@ -1829,6 +1831,7 @@
                     "stale-prop-copy",
                     "lossy-json-type",
                     "overwritten-optional-spread",
+                    "overwritten-merge",
                     "skipped-request-validation"
                   ]
                 }
@@ -2138,6 +2141,7 @@
                     "stale-prop-copy",
                     "lossy-json-type",
                     "overwritten-optional-spread",
+                    "overwritten-merge",
                     "skipped-request-validation"
                   ]
                 }
@@ -2298,6 +2302,8 @@
                           "structure/lossy-json-type",
                           "overwritten-optional-spread",
                           "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -2714,6 +2720,8 @@
                           "structure/lossy-json-type",
                           "overwritten-optional-spread",
                           "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -4277,6 +4285,8 @@
         "structure/lossy-json-type",
         "overwritten-optional-spread",
         "structure/overwritten-optional-spread",
+        "overwritten-merge",
+        "structure/overwritten-merge",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]

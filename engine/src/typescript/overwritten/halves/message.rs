@@ -1,7 +1,7 @@
 //! What a finding says: what is lost, when, and the one value that keeps both.
-use super::inputs::Inputs;
 use super::spreads::{Half, Setter};
 use super::terms::Term;
+use crate::typescript::overwritten::inputs::Inputs;
 use oxc_ast::ast::{BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use oxc_span::GetSpan;
 

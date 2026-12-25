@@ -1,7 +1,9 @@
 //! Which input a piece of code reads, and what an input is made from.
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, ChainElement, Expression, IdentifierReference, StaticMemberExpression};
+use oxc_ast::ast::{
+    BindingPattern, ChainElement, ComputedMemberExpression, Expression, IdentifierReference, StaticMemberExpression,
+};
 use oxc_semantic::SymbolId;
 use oxc_span::{GetSpan, Span};
 use std::collections::HashSet;
@@ -36,8 +38,10 @@ impl<'b> Inputs<'_, 'b> {
             Expression::Identifier(identifier) => Some(self.variable(identifier, left)),
             Expression::ThisExpression(_) => Some(vec![Part::Name("this".to_string())]),
             Expression::StaticMemberExpression(member) => self.member(member, left),
+            Expression::ComputedMemberExpression(member) => self.keyed(member, left),
             Expression::ChainExpression(chain) => match &chain.expression {
                 ChainElement::StaticMemberExpression(member) => self.member(member, left),
+                ChainElement::ComputedMemberExpression(member) => self.keyed(member, left),
                 ChainElement::TSNonNullExpression(cast) => self.followed(&cast.expression, left),
                 _ => None,
             },
@@ -48,6 +52,14 @@ impl<'b> Inputs<'_, 'b> {
     fn member(&self, member: &StaticMemberExpression<'b>, left: usize) -> Option<Path> {
         let mut path = self.followed(&member.object, left)?;
         path.push(Part::Name(member.property.name.to_string()));
+        Some(path)
+    }
+
+    /// A member that is read by a written text.
+    fn keyed(&self, member: &ComputedMemberExpression<'b>, left: usize) -> Option<Path> {
+        let Expression::StringLiteral(name) = &member.expression else { return None };
+        let mut path = self.followed(&member.object, left)?;
+        path.push(Part::Name(name.value.as_str()?.to_string()));
         Some(path)
     }
 
@@ -94,6 +106,7 @@ impl<'b> Inputs<'_, 'b> {
                     }
                 }
                 AstKind::StaticMemberExpression(member) => found.extend(self.member(member, ALIASES)),
+                AstKind::ComputedMemberExpression(member) => found.extend(self.keyed(member, ALIASES)),
                 _ => {}
             }
         }
@@ -127,21 +140,22 @@ impl<'b> Inputs<'_, 'b> {
         }
     }
 
-    /// A condition that reads the variable itself only gives it a default, which makes it from nothing.
-    fn decides(&self, symbol: SymbolId, test: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
-        if !self.nodes.names(test).any(|named| named == symbol) {
-            self.reads(test, seen, found);
-        }
-    }
-
     /// The inputs a piece of code names, without what they are made from.
     pub fn named_in(&self, region: Span) -> Vec<Path> {
         let paths = self.nodes.within(region).filter_map(|(_, kind)| match kind {
             AstKind::IdentifierReference(identifier) => Some(self.variable(identifier, ALIASES)),
             AstKind::StaticMemberExpression(member) => self.member(member, ALIASES),
+            AstKind::ComputedMemberExpression(member) => self.keyed(member, ALIASES),
             _ => None,
         });
         paths.collect()
+    }
+
+    /// A condition that reads the variable itself only gives it a default, which makes it from nothing.
+    fn decides(&self, symbol: SymbolId, test: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
+        if !self.nodes.names(test).any(|named| named == symbol) {
+            self.reads(test, seen, found);
+        }
     }
 
     pub fn uses(&self, region: Span, input: &[Part]) -> bool {

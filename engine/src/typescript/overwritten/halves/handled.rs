@@ -1,6 +1,6 @@
 //! Whether the code around an object shows that both inputs are not given, or that this case is taken care of.
-use super::inputs::{Inputs, Path};
 use super::terms::{Kind, Term};
+use crate::typescript::overwritten::inputs::{Inputs, Path};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, LogicalOperator, ObjectExpression, Statement};
 use oxc_semantic::NodeId;
