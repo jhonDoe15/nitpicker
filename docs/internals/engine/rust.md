@@ -78,6 +78,8 @@ Known limits:
 - An insert whose table name is put into the SQL from a constant (`INSERT INTO {USERS}`) names no table, so its unique
   key is not seen and the place is reported.
 - Unique keys that are only written as attributes of a SeaORM model or in a Diesel `table!` are not read.
+- A saving helper that only inserts, but logs a text that starts with a word such as `update`, counts as one that changes
+  the row, so a refused insert through it is reported.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
