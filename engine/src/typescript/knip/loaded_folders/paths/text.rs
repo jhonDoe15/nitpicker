@@ -1,16 +1,22 @@
 //! A path as far as the code spells it out: what is fixed at its start, and what a run adds to it.
+use super::pattern::alternatives;
 use crate::typescript::knip::files::paths;
 use std::path::Path;
 
-const DATA: [&str; 17] = [
-    "json", "json5", "css", "scss", "sass", "less", "html", "txt", "md", "svg", "png", "jpg", "wasm", "node", "yaml",
-    "yml", "graphql",
+const DATA: [&str; 21] = [
+    "json", "json5", "css", "scss", "sass", "less", "html", "txt", "md", "svg", "png", "jpg", "jpeg", "gif", "webp",
+    "avif", "wasm", "node", "yaml", "yml", "graphql",
 ];
 const GLOB: [char; 6] = ['*', '?', '{', '[', '(', '!'];
 const FILE_URL: &str = "file://";
 
+/// Whether a name ends as one of a file without code.
+pub fn is_data(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, extension)| DATA.contains(&extension.to_ascii_lowercase().as_str()))
+}
+
 /// A parameter that a path starts with: the function, by where it starts, the position, and the property when the
-/// function takes an object apart.
+/// function reads one of an object.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Slot {
     pub function: u32,
@@ -98,7 +104,7 @@ impl Text {
     }
 
     /// `new URL(relative, base)`.
-    pub fn from_base(self, base: Text) -> Text {
+    pub fn against(self, base: Text) -> Text {
         if self.is_absolute() {
             return self;
         }
@@ -117,9 +123,19 @@ impl Text {
         }
     }
 
-    /// The files that a glob pattern matches.
-    pub fn matches(mut self) -> Text {
-        let Some(at) = self.fixed.find(GLOB).filter(|_| self.tail == Tail::None) else { return self };
+    /// The files that a glob pattern matches, by the choices that its braces leave.
+    pub fn matches(self) -> Vec<Text> {
+        if self.tail != Tail::None {
+            return vec![self];
+        }
+        let texts = alternatives(&self.fixed).into_iter().map(|fixed| Text { fixed, ..self.clone() });
+        texts.map(Text::matched).collect()
+    }
+
+    fn matched(mut self) -> Text {
+        let Some(at) = self.fixed.find(GLOB) else {
+            return self;
+        };
         let pattern = self.fixed.split_off(at);
         let is_folder = self.fixed.is_empty() || self.fixed.ends_with('/');
         self.tail =
@@ -138,13 +154,9 @@ impl Text {
         }
     }
 
-    fn is_data(&self) -> bool {
-        self.end.rsplit_once('.').is_some_and(|(_, extension)| DATA.contains(&extension.to_ascii_lowercase().as_str()))
-    }
-
-    /// The absolute start of the paths that are loaded as modules, when a run adds to a fixed folder.
+    /// The absolute start of the paths that are loaded as modules; the whole path when a run adds nothing to it.
     pub fn loaded_from(&self, root: &Path) -> Option<String> {
-        if self.start.is_some() || self.tail == Tail::None || !self.fixed.starts_with('/') || self.is_data() {
+        if self.start.is_some() || !self.fixed.starts_with('/') || is_data(&self.end) {
             return None;
         }
         let start = paths::normalize(&self.fixed);

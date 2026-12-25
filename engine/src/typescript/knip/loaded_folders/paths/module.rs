@@ -3,10 +3,11 @@ use crate::typescript::ParsedFile;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, AssignmentTarget, BindingPattern, Expression, FormalParameters, IdentifierReference, PropertyKey,
+    Argument, AssignmentTarget, BindingPattern, Class, Expression, FormalParameters, IdentifierReference, PropertyKey,
+    StaticMemberExpression,
 };
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::AssignmentOperator;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -52,11 +53,15 @@ impl<'b> Function<'b> {
         }
     }
 
-    pub fn start(self) -> u32 {
+    pub fn span(self) -> Span {
         match self {
-            Function::Plain(function) => function.span.start,
-            Function::Arrow(arrow) => arrow.span.start,
+            Function::Plain(function) => function.span,
+            Function::Arrow(arrow) => arrow.span,
         }
+    }
+
+    pub fn start(self) -> u32 {
+        self.span().start
     }
 
     pub fn params(self) -> &'b FormalParameters<'b> {
@@ -77,13 +82,14 @@ pub fn literal(expression: &Expression) -> Option<String> {
 pub fn key_name(key: &PropertyKey) -> Option<String> {
     match key {
         PropertyKey::StaticIdentifier(name) => Some(name.name.to_string()),
+        PropertyKey::PrivateIdentifier(name) => Some(format!("#{}", name.name)),
         PropertyKey::StringLiteral(name) => name.value.as_str().map(String::from),
         _ => None,
     }
 }
 
 /// The module that `require('source')` or `await import('source')` names.
-fn required(expression: &Expression) -> Option<String> {
+pub fn required(expression: &Expression) -> Option<String> {
     match expression.get_inner_expression() {
         Expression::CallExpression(call) => {
             let is_require = matches!(&call.callee, Expression::Identifier(callee) if callee.name == "require");
@@ -150,17 +156,21 @@ impl<'b> Module<'b> {
         match callee.get_inner_expression() {
             Expression::Identifier(identifier) => self.imported(identifier),
             Expression::StaticMemberExpression(member) => {
-                let mut owner = member.object.get_inner_expression();
-                while let Expression::StaticMemberExpression(inner) = owner {
-                    owner = inner.object.get_inner_expression();
-                }
-                let source = match owner {
-                    Expression::Identifier(owner) => self.imported(owner).map(|(source, _)| source),
-                    other => required(other),
-                };
-                Some((source?, member.property.name.to_string()))
+                Some((self.library_member(member)?, member.property.name.to_string()))
             }
             _ => None,
+        }
+    }
+
+    /// The module that a member such as `path.sep` or `path.posix.sep` belongs to.
+    pub fn library_member(&self, member: &StaticMemberExpression) -> Option<String> {
+        let mut owner = member.object.get_inner_expression();
+        while let Expression::StaticMemberExpression(inner) = owner {
+            owner = inner.object.get_inner_expression();
+        }
+        match owner {
+            Expression::Identifier(owner) => self.imported(owner).map(|(source, _)| source),
+            other => required(other),
         }
     }
 
@@ -188,25 +198,62 @@ impl<'b> Module<'b> {
         }
     }
 
-    pub fn top_function(&self, name: &str) -> Option<Function<'b>> {
-        let scoping = self.semantic.scoping();
-        self.function_of(scoping.get_binding(scoping.root_scope_id(), name.into())?)
-    }
-
-    /// The method `name` of the class around a node.
-    pub fn own_method(&self, id: NodeId, name: &str) -> Option<Function<'b>> {
-        let class = self.semantic.nodes().ancestor_kinds(id).find_map(|kind| match kind {
+    /// The class around a node.
+    pub fn class_around(&self, id: NodeId) -> Option<&'b Class<'b>> {
+        self.semantic.nodes().ancestor_kinds(id).find_map(|kind| match kind {
             AstKind::Class(class) => Some(class),
             _ => None,
-        })?;
-        self.within(class.span()).find_map(|(_, kind)| match kind {
-            AstKind::MethodDefinition(method) if key_name(&method.key).as_deref() == Some(name) => {
-                Some(Function::Plain(&method.value))
-            }
-            AstKind::PropertyDefinition(property) if key_name(&property.key).as_deref() == Some(name) => {
-                Function::written(property.value.as_ref()?)
-            }
-            _ => None,
         })
+    }
+
+    /// The values that a function answers with, or yields.
+    pub fn answers(&self, function: Function<'b>) -> Vec<&'b Expression<'b>> {
+        let (id, span) = match function {
+            Function::Plain(plain) => (plain.node_id.get(), plain.span),
+            Function::Arrow(arrow) => {
+                if let Some(answer) = arrow.body.as_expression() {
+                    return vec![answer];
+                }
+                (arrow.node_id.get(), arrow.span)
+            }
+        };
+        let own = self.within(span).filter_map(|(at, kind)| {
+            let answer = match kind {
+                AstKind::ReturnStatement(answer) => answer.argument.as_ref(),
+                AstKind::YieldExpression(answer) => answer.argument.as_ref(),
+                _ => None,
+            };
+            answer.filter(|_| self.function(at) == Some(id))
+        });
+        own.collect()
+    }
+
+    /// Whether the function is called by its name in its own code.
+    pub fn calls_itself(&self, function: Function<'b>) -> bool {
+        self.within(function.span()).any(|(_, kind)| {
+            let AstKind::CallExpression(call) = kind else { return false };
+            let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return false };
+            let named = self.symbol(callee).and_then(|symbol| self.function_of(symbol));
+            named.is_some_and(|named| named.start() == function.start())
+        })
+    }
+
+    /// The values added to a list by `list.push(..)`, `list.unshift(..)` or, for a set, `list.add(..)`.
+    pub fn added(&self, symbol: SymbolId) -> Vec<&'b Expression<'b>> {
+        let calls = self.uses(symbol).filter_map(|id| {
+            let (member, AstKind::StaticMemberExpression(name)) = self.above(id) else {
+                return None;
+            };
+            let AstKind::CallExpression(call) = self.above(member).1 else {
+                return None;
+            };
+            let is_adding = matches!(name.property.name.as_str(), "push" | "unshift" | "add");
+            (is_adding && call.callee.span().contains_inclusive(name.span)).then_some(&call.arguments)
+        });
+        let given = calls.flatten().filter_map(|argument| match argument {
+            Argument::SpreadElement(spread) => Some(&spread.argument),
+            other => other.as_expression(),
+        });
+        given.collect()
     }
 }

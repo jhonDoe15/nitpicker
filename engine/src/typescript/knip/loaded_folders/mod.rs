@@ -1,23 +1,28 @@
 //! `typescript-loaded-folders --out <file> --project <folder> --files <list>`: the listed files that production code
-//! loads by the folder they are in, so that no import names them: `import()` or `require()` of a path with a fixed
-//! folder, of a path that a function of the project gets a folder for, and the folders that `.sequelizerc` names. The
+//! loads by a path that the code makes, so that no import names them: `import()` or `require()` of a path with a fixed
+//! folder, of a path that a function of the project gets a folder for, the folders that `import.meta.glob` and
+//! `require.context` go through, and those that `.sequelizerc` names. The
 //! answer is `{loaded: [{by, files}]}`, with the file that loads them.
+mod bundler;
 mod exported;
 mod loads;
 mod paths;
 mod sequelize;
+mod wanted;
 
 use crate::cli::typescript::{ListedProject, shown};
 use crate::engine::source::read_text;
 use crate::typescript::EXTENSIONS;
 use crate::typescript::resolve::{mapped_paths, take_unread, with_side_parsed};
+use exported::Exports;
 use loads::{Helpers, completed, handed_on, has_open_load, loads, through_alias};
 use paths::module::Module;
-use paths::text::{Tail, Text};
+use paths::text::Text;
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use wanted::Words;
 
 const COMMAND: &str = "typescript-loaded-folders";
 /// How many functions may hand a folder on before one loads it.
@@ -43,35 +48,13 @@ struct Project<'p> {
     aliases: Aliases,
 }
 
-/// The word that a file calling the function has to contain: its name, or that of its module.
-struct Wanted {
-    words: Vec<String>,
-}
-
-impl Wanted {
-    fn of(helpers: &Helpers) -> Wanted {
-        let words = helpers.keys().flat_map(|(file, start)| {
-            let stem = file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-            let folder = file.parent().and_then(Path::file_name).map(|name| name.to_string_lossy().into_owned());
-            let module = if stem == "index" { folder } else { Some(stem) };
-            let name = read_module(file, |module| exported::name_at(module, *start)).flatten();
-            name.into_iter().chain(module)
-        });
-        Wanted { words: words.collect() }
-    }
-
-    fn is_in(&self, text: &str) -> bool {
-        self.words.iter().any(|word| text.contains(word.as_str()))
-    }
-}
-
 impl Project<'_> {
     /// What `find` answers for every file whose text `is_read` accepts. A file that does not parse loads nothing.
-    fn each(
+    fn each<R: Send>(
         &self,
         is_read: impl Fn(&str) -> bool + Sync,
-        find: impl Fn(&Module) -> Vec<Text> + Sync,
-    ) -> Vec<(PathBuf, Text)> {
+        find: impl Fn(&Module) -> Vec<R> + Sync,
+    ) -> Vec<(PathBuf, R)> {
         let found = self.names.par_iter().flat_map_iter(|name| {
             let file = self.root.join(name);
             let read = || {
@@ -85,10 +68,18 @@ impl Project<'_> {
         found.collect()
     }
 
+    /// The names under which files export what the words name.
+    fn exported(&self, is_read: &(dyn Fn(&str) -> bool + Sync), words: &Words) -> Words {
+        let found = self.each(is_read, |module| wanted::exported(module, words).into_iter().collect());
+        found.into_iter().map(|(_, word)| word).collect()
+    }
+
     fn keep(&self, loader: &Path, text: Text, loaded: &mut Loaded) {
         let by = shown(loader, self.root);
         for text in through_alias(text, &self.aliases) {
-            let Some(start) = text.loaded_from(self.root) else { continue };
+            let Some(start) = text.loaded_from(self.root) else {
+                continue;
+            };
             let files = completed(self.names, self.root, &start, text.tail).into_iter().filter(|name| **name != by);
             loaded.entry(by.clone()).or_default().extend(files.cloned());
         }
@@ -98,6 +89,7 @@ impl Project<'_> {
         let mut loaded = Loaded::new();
         let mut seen: HashSet<(PathBuf, Text)> = HashSet::new();
         let mut found = self.each(has_open_load, |module| loads(module, self.root));
+        let exports = Exports::default();
         for _ in 0..=MAX_ROUNDS {
             let mut helpers = Helpers::new();
             for (file, text) in found {
@@ -112,14 +104,12 @@ impl Project<'_> {
             if helpers.is_empty() {
                 break;
             }
-            let wanted = Wanted::of(&helpers);
-            found = self.each(|text| wanted.is_in(text), |module| handed_on(module, self.root, &helpers));
+            let words = wanted::words(&helpers, |is_read, words| self.exported(is_read, words));
+            found = self
+                .each(|text| wanted::is_in(&words, text), |module| handed_on(module, self.root, &helpers, &exports));
         }
         for (start, tail) in sequelize::loaded(self.root) {
-            let files = match tail {
-                Tail::None => sequelize::named(self.names, self.root, &start),
-                _ => completed(self.names, self.root, &start, tail),
-            };
+            let files = completed(self.names, self.root, &start, tail);
             loaded.entry(sequelize::FILE.to_string()).or_default().extend(files.into_iter().cloned());
         }
         loaded.retain(|_, files| !files.is_empty());

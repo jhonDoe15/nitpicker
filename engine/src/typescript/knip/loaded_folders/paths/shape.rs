@@ -23,13 +23,14 @@ pub fn option<'b>(call: &'b CallExpression<'b>, name: &str) -> Option<&'b Expres
     })
 }
 
+/// Whether `readdir` also reads the folders below.
+pub fn is_deep(call: &CallExpression) -> bool {
+    option(call, "recursive").is_some_and(is_true)
+}
+
 /// The names that `readdir` answers with.
 pub fn listed(call: &CallExpression) -> Text {
-    let is_deep = call.arguments.iter().skip(1).any(|argument| match argument.as_expression() {
-        Some(Expression::ObjectExpression(options)) => property(options, "recursive").is_some_and(is_true),
-        _ => false,
-    });
-    if is_deep { Text::unknown_path() } else { Text::unknown() }
+    if is_deep(call) { Text::unknown_path() } else { Text::unknown() }
 }
 
 /// The value a callback answers with.
