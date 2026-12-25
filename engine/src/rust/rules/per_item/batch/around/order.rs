@@ -21,9 +21,19 @@ pub fn locks_rows(view: &View, around: u32) -> bool {
     statements(view, around).iter().any(|sql| LOCKS.iter().any(|lock| sql.contains(lock)))
 }
 
+pub fn adds_to_what_it_reads(view: &View, around: u32, call: u32) -> bool {
+    let added = plain(view, call).filter(|sql| sql.starts_with("insert into "));
+    let added = added.and_then(|sql| sql::table(&sql).map(str::to_string));
+    added.is_some_and(|table| read_tables(view, around).contains(&table))
+}
+
 pub fn changes_twice(view: &View, around: u32, call: u32) -> bool {
-    let changes = |sql: &String| sql.starts_with("update ") || sql.starts_with("delete from ");
-    let Some(own) = plain(view, call).filter(changes) else { return false };
+    let Some(own) = plain(view, call).filter(|sql| !sql.starts_with("select ")) else { return false };
+    let inserts = own.starts_with("insert into ");
+    let changes = |sql: &String| match inserts {
+        true => sql.starts_with("insert into "),
+        false => sql.starts_with("update ") || sql.starts_with("delete from "),
+    };
     let others = statements(view, around).into_iter().filter(changes);
     others.filter(|other| sql::table(other) == sql::table(&own)).count() > 1
 }
@@ -51,9 +61,24 @@ pub fn feeds_the_next_pass(view: &View, around: u32, inputs: &[u32]) -> bool {
         })
 }
 
+pub fn inserted_tables(view: &View, around: u32) -> Vec<String> {
+    let inserts = statements(view, around).into_iter().filter(|sql| sql.starts_with("insert into "));
+    inserts.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+}
+
 pub fn written_tables(view: &View, around: u32) -> Vec<String> {
     let writes = statements(view, around).into_iter().filter(|sql| !sql.starts_with("select "));
     writes.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+}
+
+pub fn read_tables(view: &View, around: u32) -> Vec<String> {
+    let reads = statements(view, around).into_iter().filter(|sql| sql.starts_with("select "));
+    reads.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+}
+
+pub fn written_table(view: &View, call: u32) -> Option<String> {
+    let write = plain(view, call).filter(|sql| !sql.starts_with("select "))?;
+    sql::table(&write).map(str::to_string)
 }
 
 pub fn read_table(view: &View, call: u32) -> Option<String> {

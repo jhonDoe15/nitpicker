@@ -23,6 +23,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   create(context) {
     const { sourceCode } = context;
     const queryLibrary = importsQueryLibrary(sourceCode.ast);
+    const reported = new Set<TSESTree.Node>();
     function backticked(names: readonly string[]): string {
       return names.map((name) => `\`${name}\``).join(', ');
     }
@@ -46,7 +47,9 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         if (node.id.type !== AST_NODE_TYPES.Identifier) {
           return;
         }
-        for (const { call, names } of missingInputs(sourceCode, node)) {
+        const missing = missingInputs(sourceCode, node).filter(({ call }) => !reported.has(call));
+        for (const { call, names } of missing) {
+          reported.add(call);
           context.report({ node: call, messageId: 'cacheKey', data: { names: backticked(names) } });
         }
       },

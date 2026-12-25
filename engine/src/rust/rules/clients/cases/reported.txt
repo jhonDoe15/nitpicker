@@ -1,0 +1,187 @@
+== in a for loop
+pub async fn statuses(urls: &[String]) -> reqwest::Result<Vec<u16>> {
+    let mut out = Vec::new();
+    for url in urls {
+        let client = reqwest::Client::new(); //~
+        out.push(client.get(url).send().await?.status().as_u16());
+    }
+    Ok(out)
+}
+== the shortcut in a for loop
+pub async fn pages(urls: &[String]) -> reqwest::Result<Vec<String>> {
+    let mut out = Vec::new();
+    for url in urls {
+        out.push(reqwest::get(url).await?.text().await?); //~
+    }
+    Ok(out)
+}
+== built with fixed settings in a loop
+use reqwest::Client;
+use std::time::Duration;
+pub async fn statuses(urls: &[String]) -> reqwest::Result<()> {
+    for url in urls {
+        let client = Client::builder().timeout(Duration::from_secs(5)).build()?; //~
+        client.get(url).send().await?;
+    }
+    Ok(())
+}
+== in the closure of a stream
+use futures::{StreamExt, stream};
+pub async fn statuses(urls: Vec<String>) -> Vec<reqwest::Result<reqwest::Response>> {
+    stream::iter(urls)
+        .map(|url| async move { reqwest::Client::new().get(url).send().await }) //~
+        .buffer_unordered(8)
+        .collect()
+        .await
+}
+== in a task per item
+pub fn notify(hooks: Vec<String>) {
+    for hook in hooks {
+        tokio::spawn(async move {
+            let client = reqwest::Client::new(); //~
+            let _sent = client.post(hook).send().await;
+        });
+    }
+}
+== in a paging loop
+pub async fn pages(mut next: Option<String>) -> reqwest::Result<Vec<Page>> {
+    let mut pages = Vec::new();
+    while let Some(url) = next {
+        let page: Page = reqwest::Client::new().get(url).send().await?.json().await?; //~
+        next = page.next.clone();
+        pages.push(page);
+    }
+    Ok(pages)
+}
+== in a method of a service
+use reqwest::Client;
+pub struct Api { base: String, token: String }
+impl Api {
+    pub async fn user(&self, id: u64) -> reqwest::Result<User> {
+        let client = Client::new(); //~
+        client.get(format!("{}/users/{id}", self.base)).bearer_auth(&self.token).send().await?.json().await
+    }
+}
+== one finding for each method
+pub struct Api { base: String }
+impl Api {
+    pub async fn user(&self, id: u64) -> reqwest::Result<User> {
+        reqwest::Client::new().get(format!("{}/users/{id}", self.base)).send().await?.json().await //~
+    }
+    pub async fn team(&self, id: u64) -> reqwest::Result<Team> {
+        reqwest::Client::new().get(format!("{}/teams/{id}", self.base)).send().await?.json().await //~
+    }
+}
+== settings that the service keeps
+pub struct Api { base: String, limit: std::time::Duration }
+impl Api {
+    pub async fn user(&self, id: u64) -> reqwest::Result<User> {
+        let client = reqwest::Client::builder().timeout(self.limit).build()?; //~
+        client.get(format!("{}/users/{id}", self.base)).send().await?.json().await
+    }
+}
+== in a method of a trait
+pub struct Mail { key: String }
+impl Sender for Mail {
+    async fn send(&self, letter: &Letter) -> anyhow::Result<()> {
+        reqwest::Client::new().post(ENDPOINT).bearer_auth(&self.key).json(letter).send().await?; //~
+        Ok(())
+    }
+}
+== a blocking client in a method
+pub struct Api { base: String }
+impl Api {
+    pub fn user(&self, id: u64) -> reqwest::Result<User> {
+        reqwest::blocking::Client::new().get(format!("{}/users/{id}", self.base)).send()?.json() //~
+    }
+}
+== a ureq agent in a method
+pub struct Api { base: String }
+impl Api {
+    pub fn user(&self, id: u64) -> Result<String, ureq::Error> {
+        let agent = ureq::Agent::new_with_defaults(); //~
+        agent.get(format!("{}/users/{id}", self.base)).call()?.body_mut().read_to_string()
+    }
+}
+== in an axum handler
+use axum::{Router, routing::get};
+async fn weather() -> Result<String, AppError> {
+    let client = reqwest::Client::new(); //~
+    Ok(client.get(URL).send().await?.text().await?)
+}
+pub fn router() -> Router {
+    Router::new().route("/weather", get(weather))
+}
+== in an axum handler registered in another file
+use axum::extract::Path;
+pub async fn weather(Path(city): Path<String>) -> Result<String, AppError> {
+    Ok(reqwest::get(format!("{URL}/{city}")).await?.text().await?) //~
+}
+@@ src/lib.rs
+mod a;
+use axum::{Router, routing::{get, post}};
+pub fn router() -> Router {
+    Router::new().route("/weather/{city}", post(save).get(a::weather))
+}
+== in an actix handler
+#[actix_web::get("/weather")]
+async fn weather() -> actix_web::Result<String> {
+    let client = reqwest::Client::new(); //~
+    Ok(client.get(URL).send().await.map_err(ErrorBadGateway)?.text().await.map_err(ErrorBadGateway)?)
+}
+== in a function that a loop calls
+async fn status(url: &str) -> reqwest::Result<u16> {
+    let client = reqwest::Client::new(); //~
+    Ok(client.get(url).send().await?.status().as_u16())
+}
+pub async fn statuses(urls: &[String]) -> reqwest::Result<Vec<u16>> {
+    let mut out = Vec::new();
+    for url in urls {
+        out.push(status(url).await?);
+    }
+    Ok(out)
+}
+== in a function that a handler of another file calls
+pub async fn forecast(city: &str) -> reqwest::Result<String> {
+    reqwest::Client::new().get(format!("{URL}/{city}")).send().await?.text().await //~
+}
+@@ src/routes.rs
+use axum::{Router, extract::Path, routing::get};
+async fn weather(Path(city): Path<String>) -> Result<String, AppError> {
+    Ok(crate::a::forecast(&city).await?)
+}
+pub fn router() -> Router {
+    Router::new().route("/weather/{city}", get(weather))
+}
+@@ src/lib.rs
+mod a;
+mod routes;
+== in a helper that returns a new client to each method
+pub struct Api { base: String }
+impl Api {
+    fn client(&self) -> reqwest::Client {
+        reqwest::Client::builder().user_agent("shop").build().unwrap_or_default() //~
+    }
+    pub async fn user(&self, id: u64) -> reqwest::Result<User> {
+        self.client().get(format!("{}/users/{id}", self.base)).send().await?.json().await
+    }
+}
+== a struct that builds its own client and ignores it
+pub struct Api { client: reqwest::Client }
+impl Api {
+    pub fn new() -> Self {
+        Self { client: reqwest::Client::new() }
+    }
+    pub async fn status(&self, url: &str) -> reqwest::Result<u16> {
+        Ok(reqwest::Client::new().get(url).send().await?.status().as_u16()) //~
+    }
+}
+== the other ways to get a default client in a loop
+pub async fn all(urls: &[String]) -> anyhow::Result<()> {
+    for url in urls {
+        reqwest::Client::default().get(url).send().await?; //~
+        reqwest::blocking::get(url)?; //~
+        ureq::get(url).call()?; //~
+    }
+    Ok(())
+}

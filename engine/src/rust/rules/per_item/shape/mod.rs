@@ -57,6 +57,10 @@ fn number(view: &View, node: u32) -> bool {
     view.kind(node) == "integer_literal" || constant(view.text(node))
 }
 
+fn bounded(view: &View, range: u32) -> bool {
+    !view.text(range).trim_end().ends_with("..")
+}
+
 fn capped(view: &View, link: u32) -> bool {
     if view.kind(link) == "call_expression" {
         let taken = callee(view, link) == Some("take");
@@ -68,11 +72,13 @@ fn capped(view: &View, link: u32) -> bool {
 }
 
 pub fn few(view: &View, iterable: u32) -> bool {
-    let counted = |link: u32| view.kind(link) == "range_expression" && !view.text(link).contains(".len()");
+    let counted = |link: u32| {
+        view.kind(link) == "range_expression" && bounded(view, link) && !view.text(link).contains(".len()")
+    };
     chain(view, iterable).into_iter().any(|link| capped(view, link) || counted(link))
 }
 
-fn fixed(view: &View, iterable: u32) -> bool {
+pub fn fixed(view: &View, iterable: u32) -> bool {
     let links = chain(view, iterable);
     let text = view.text(iterable).to_ascii_lowercase();
     if calls_any(view, iterable, BATCHES) || BATCHED.iter().any(|word| text.contains(word)) {
@@ -80,7 +86,7 @@ fn fixed(view: &View, iterable: u32) -> bool {
     }
     let Some(&source) = links.last() else { return false };
     match view.kind(source) {
-        "range_expression" => view.children(source).iter().all(|limit| number(view, *limit)),
+        "range_expression" => bounded(view, source) && view.children(source).iter().all(|limit| number(view, *limit)),
         "identifier" | "scoped_identifier" => {
             constant(view.text(source))
                 || declaration(view, source, view.text(source))

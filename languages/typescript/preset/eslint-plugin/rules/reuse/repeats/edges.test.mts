@@ -12,7 +12,6 @@ const flagged = (code: string, filename = '/repo/src/main/orders.ts') => ({
   filename,
   errors: 1,
 });
-const view = (code: string) => flagged(code, '/repo/src/main/order.tsx');
 
 tester.run('reusable-object-per-call: what counts as a short list', rule, {
   valid: [
@@ -32,6 +31,7 @@ tester.run('reusable-object-per-call: what counts as a short list', rule, {
     flagged(mapped('make()')),
     flagged(mapped('rows[pick]()')),
     flagged(mapped('new Array()')),
+    flagged(mapped(`[${'1, '.repeat(21)}]`)),
     flagged(counted('i = 0; i < 3; i++')),
     flagged(counted('let i = 0; more(i); i++')),
     flagged(counted('let i; i < 3; i++')),

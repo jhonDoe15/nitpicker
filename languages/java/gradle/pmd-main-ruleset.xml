@@ -537,6 +537,12 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
 //CatchClause
   [Block/*]
   [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
+  [not(empty(Block//(BreakStatement | ReturnStatement))
+       and parent::TryStatement
+         [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement]
+            /*[not(self::Block)]/descendant-or-self::UnaryExpression[@Operator = '!']/VariableAccess/@Name
+          = Block/*[last()]/self::ExpressionStatement/AssignmentExpression[*[2][self::BooleanLiteral[@True = true()]]]
+              /*[1][self::VariableAccess]/@Name])]
   [not(parent::TryStatement
          [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
                                   or self::ForeachStatement]]
@@ -644,7 +650,8 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                          or pmd-java:typeIs('jakarta.persistence.EntityNotFoundException')
                          or pmd-java:typeIs('org.springframework.dao.EmptyResultDataAccessException')
                          or pmd-java:typeIs('java.util.NoSuchElementException')
-                         or pmd-java:typeIs('java.io.FileNotFoundException')
+                         or (pmd-java:typeIs('java.io.FileNotFoundException')
+                             or pmd-java:typeIs('java.nio.file.NoSuchFileException'))
                             and empty($try/*[self::Block or self::ResourceList]//ConstructorCall[ClassType[pmd-java:typeIs('java.io.FileOutputStream')
                                         or pmd-java:typeIs('java.io.FileWriter')
                                         or pmd-java:typeIs('java.io.PrintWriter')
@@ -654,6 +661,34 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                                       | $try/*[self::Block or self::ResourceList]//MethodCall[starts-with(@MethodName, 'write')
                                                                or contains(@MethodName, 'Output')]))])
          and $lookup)
+     or exists(Block//AssignmentExpression[$own(.)][@Operator = '=']
+           [*[1][self::VariableAccess or self::FieldAccess][not(@Name = $catch/Block//VariableId/@Name)]]
+           /*[2][self::MethodCall]
+             [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault|Invalid$|^new[A-Za-z]*(List|Map|Set)$'))]
+             [not(@MethodName = 'forName' and ArgumentList/StringLiteral)]
+             [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
+     or exists(Block//MethodCall[$own(.)][@MethodName = ('add', 'put', 'addAll')]
+           /*[1][self::VariableAccess or self::FieldAccess][matches(@Name, '(fail|reject|error|problem|invalid|skip)', 'i')])
+     or exists(Block//MethodCall[$own(.)][not(@MethodName = ('log', 'atLevel', 'isLoggable', 'isEnabledForLevel'))]
+           [not(*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+                     or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')])]
+           /ArgumentList/*[$failed(.)])
+     or exists(Block//MethodCall[$own(.)][matches(@MethodName, '^(on|handle)([A-Z][A-Za-z0-9_]*)?(Failure|Error|Failed)$')])
+     or (count($work) le 2 and empty($work[2][not(self::ReturnStatement)])
+         and empty($try/Block//ConstructorCall)
+         and (empty($types[not(pmd-java:typeIs('java.lang.ClassNotFoundException'))])
+              and exists($work[1]//MethodCall[@MethodName = ('forName', 'loadClass')])
+              and empty($try/Block//MethodCall[not(@MethodName = ('forName', 'loadClass', 'currentThread',
+                                                                 'getContextClassLoader', 'getClassLoader',
+                                                                 'getClass', 'of', 'ofNullable'))])
+              or empty($types[not(pmd-java:typeIs('java.nio.file.FileAlreadyExistsException'))])
+              and exists($work[1]//MethodCall[matches(@MethodName, '^create(Directory|Directories|File|Link|SymbolicLink)$')])
+              and empty($try/Block//MethodCall[not(matches(@MethodName, '^create[A-Z]|^(of|get|resolve)$'))])))
+     or (count($work) = 2
+         and empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
+                              or pmd-java:typeIs('java.time.format.DateTimeParseException'))])
+         and exists($work[1]/self::ExpressionStatement/MethodCall[starts-with(@MethodName, 'parse')])
+         and exists($work[2]/self::ReturnStatement/BooleanLiteral[@True = true()]))
      or (empty($returns)
          and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
          and exists($try/following-sibling::*[1][self::IfStatement]
@@ -677,9 +712,134 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
               /*[1][self::FieldAccess][@Name = ('out', 'err')]/*[1][pmd-java:typeIs('java.lang.System')])
          or exists($call/*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
               or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
-              or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')])
+              or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')
+              or pmd-java:typeIs('org.apache.commons.logging.Log')])
+         or exists($call/descendant-or-self::MethodCall[@MethodName = ('atError', 'atWarn', 'atInfo', 'atDebug',
+                                                                     'atTrace', 'atLevel')]
+              /*[1][pmd-java:typeIs('org.slf4j.Logger')])
+       },
+       $own := function($call) as xs:boolean {
+         empty($call/*[not(self::ArgumentList or self::ThisExpression)])
+       },
+       $candidates := function($call) {
+         $catch/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
+             [MethodDeclaration[@Name = $call/@MethodName]][1]
+           /MethodDeclaration[@Name = $call/@MethodName]
+           [FormalParameters/@Size = $call/ArgumentList/@Size]
+           [every $i in 1 to xs:integer($call/ArgumentList/@Size) satisfies
+              exists(FormalParameters/FormalParameter[$i]/ClassType[@SimpleName = 'String'])
+                = exists($call/ArgumentList/*[$i][pmd-java:typeIs('java.lang.String')])]
+       },
+       $named := function($call) as xs:boolean {
+         matches($call/@MethodName, '^log($|[A-Z_0-9])') and not(matches($call/@MethodName, '(And|Or)([A-Z]|$)'))
        }
-   return empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
+   return
+   let $quiet := function($method, $callee) as xs:boolean {
+         (let $given := $method/FormalParameters/FormalParameter/VariableId/@Name
+          return
+          let $taken := ($given, $method/Block//VariableDeclarator
+                           [*[2]/descendant-or-self::VariableAccess[@Name = $given]]/VariableId/@Name)
+          return
+          (every $read in ($method/Block//IfStatement | $method/Block//SwitchStatement)
+                           /*[1]/descendant-or-self::VariableAccess[@Name = $taken]
+          satisfies exists($read/parent::InfixExpression[@Operator = ('==', '!=')][NullLiteral]
+               | $read/parent::MethodCall[@MethodName = ('getMessage', 'getLocalizedMessage', 'getCause',
+                                                          'getStackTrace')]))
+         and empty($method/Block//MethodCall[not(ancestor-or-self::MethodCall[$callee(.)])]
+               [not(ancestor-or-self::*[. is parent::IfStatement/*[1]]
+                      [empty(descendant-or-self::VariableAccess[@Name = $taken])])]
+               [not(matches(@MethodName,
+                  '^(is|has|can|supports|should|get|equals|contains|startsWith|endsWith|toString|valueOf|format|append|name|size|length|join)'))]))
+         and exists($method/Block/* | $method[pmd-java:modifiers() = ('private', 'static', 'final')])
+         and empty($method/Block//ThrowStatement) and empty($method/Block//ReturnStatement[*])
+         and empty($method/Block//InfixExpression[@Operator = 'instanceof'])
+         and empty($method[pmd-java:modifiers() = 'protected'][not(pmd-java:modifiers() = 'final')]
+               [not(matches(@Name, '^log|Log'))][not(ancestor::ClassDeclaration[1][pmd-java:modifiers() = 'final'])])
+         and (every $s in $method/Block//ExpressionStatement satisfies
+                (exists($s/MethodCall[$callee(.)])
+                 or exists($s/UnaryExpression[VariableAccess[@Name = $method//VariableId/@Name]])))
+       },
+       $direct := function($call) as xs:boolean {
+         $reports($call) or $named($call) and not($own($call) and exists($candidates($call)))
+       }
+   return
+   let $first := function($call) as xs:boolean {
+         $direct($call) or $own($call) and exists($candidates($call))
+           and (every $m in $candidates($call) satisfies $quiet($m, $direct))
+       }
+   return
+   let $second := function($call) as xs:boolean {
+         $direct($call) or $own($call) and exists($candidates($call))
+           and (every $m in $candidates($call) satisfies $quiet($m, $first))
+       }
+   return
+   let $sink := function($call) as xs:boolean {
+         $direct($call) or $own($call) and exists($candidates($call))
+           and (every $m in $candidates($call) satisfies $quiet($m, $second))
+       },
+       $inner := Block//VariableId/@Name
+   return
+   let $literals := $catch/Block//VariableDeclarator
+           [*[2][self::StringLiteral or self::NumericLiteral or self::ArrayInitializer or self::ArrayAllocation
+                 or self::ConstructorCall[empty(ArgumentList/(VariableAccess | FieldAccess | MethodCall))]]]
+           /VariableId/@Name
+   return
+   let $made := ($literals, $catch/Block//VariableDeclarator
+           [*[2][self::ConstructorCall[empty(ArgumentList/FieldAccess)]
+                   [empty(ArgumentList/VariableAccess[not(@Name = ($literals, $caught))])]
+                   [empty(ArgumentList/MethodCall[not(*[1]/@Name = $caught)])]
+                 or self::MethodCall[@MethodName = 'append' or matches(@MethodName, '^new[A-Za-z]*(List|Map|Set)$')]]]
+           /VariableId/@Name)
+   return
+   let $derived := function($names) {
+         $catch/Block//VariableDeclarator[*[not(self::VariableId)]/descendant-or-self::VariableAccess[@Name = $names]]
+           /VariableId/@Name,
+         $catch/Block//AssignmentExpression[*[2]/descendant-or-self::VariableAccess[@Name = $names]]
+           /*[1][self::VariableAccess][@Name = $inner]/@Name,
+         $catch/Block//ExpressionStatement[MethodCall][.//VariableAccess[@Name = $names]]
+           //VariableAccess[@Name = $inner]/@Name
+       }
+   return
+   let $once := ($caught, $derived($caught)),
+       $tainted := ($once, $derived($derived($once)), $derived($once))
+   return
+   let $passes := function($call, $value, $made) as xs:boolean {
+         exists($call/*[1][not(self::ArgumentList)]/descendant-or-self::*[. is $value])
+           and not(matches($call/@MethodName, '^(get|is|toString$|printStackTrace$)'))
+           and empty($call[@MethodName = ('append', 'add', 'print', 'println', 'write')]
+                 /*[1]/descendant-or-self::VariableAccess[@Name = $made]
+                 [not($call/@MethodName = 'write'
+                      and $call/ArgumentList/(FieldAccess | VariableAccess[not(@Name = ($made, $caught, $inner))]))])
+         or exists($call/ArgumentList/descendant::*[. is $value])
+           and not(matches($call/@MethodName,
+                 '^(valueOf|format|formatted|toString|join|concat|deepToString|requireNonNullElse|abbreviate|truncate)$|^(get|to)[A-Za-z]*(Message|String|StackTrace|Cause)$'))
+           and empty($call[@MethodName = ('append', 'add', 'print', 'println', 'write')]
+                 /*[1]/descendant-or-self::VariableAccess[@Name = $made])
+       },
+       $quietIf := function($if) as xs:boolean {
+         exists($if/*[1]/descendant-or-self::InfixExpression[@Operator = ('==', '!=')][NullLiteral])
+         and empty($if/*[1]/descendant-or-self::InfixExpression[@Operator = 'instanceof'])
+         and empty($if//(ReturnStatement | BreakStatement | ContinueStatement | ThrowStatement))
+         and (every $s in $if//ExpressionStatement satisfies exists($s/MethodCall[$sink(.)]))
+       }
+   return
+   let $absorbed := function($value, $made) as xs:boolean {
+         let $above := $value/ancestor::*[ancestor::CatchClause[. is $catch]]
+         return empty($value/parent::MethodCall[@MethodName = 'printStackTrace']
+                  /ArgumentList/VariableAccess[@Name = $inner][not(@Name = $made)])
+         and (exists($above/self::MethodCall[$sink(.)])
+           or empty($above/self::MethodCall[$passes(., $value, $made)])
+              and (exists($above/self::VariableDeclarator)
+                   or exists($above/self::AssignmentExpression[*[1][self::VariableAccess][@Name = $inner]])
+                   or exists($above/self::ExpressionStatement/MethodCall)
+                   or exists($above/self::IfStatement[*[1]/descendant-or-self::*[. is $value]][$quietIf(.)])
+                   or exists($above/self::WhileStatement[*[1]/descendant-or-self::*[. is $value]]
+                        [empty(.//(ReturnStatement | ThrowStatement | BreakStatement))]
+                        [every $s in .//ExpressionStatement satisfies
+                           exists($s/AssignmentExpression[*[1][self::VariableAccess][@Name = $inner]])])))
+       }
+   return empty(Block/*[last()]/self::ExpressionStatement/MethodCall[@MethodName = 'exit'])
+     and empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
                                                     or self::LocalClassStatement][ancestor::CatchClause[1] is $catch])])
      and empty(Block//MethodCall[@MethodName = ('status', 'internalServerError', 'badRequest', 'notFound',
                                                 'unprocessableEntity', 'sendError', 'serverError', 'setStatus',
@@ -691,12 +851,15 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
      and empty(Block//MethodCall[ancestor::CatchClause[1] is $catch][not($reports(.))]
        [parent::ReturnStatement or (parent::ExpressionStatement and empty(*[not(self::ArgumentList or self::ThisExpression)]))]
        [not(*[1][self::VariableAccess][@Name = $caught])]
-       [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault'))]
+       [not($sink(.))]
+       [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault|Invalid$|^new[A-Za-z]*(List|Map|Set)$'))]
+             [not(@MethodName = 'forName' and ArgumentList/StringLiteral)]
        [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
      and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
      and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
-     and empty(Block//VariableAccess[@Name = $caught]
-       [not(ancestor::MethodCall[$reports(.)][ancestor::CatchClause[1] is $catch])])]
+     and empty(Block//VariableAccess[@Name = $tainted]
+       [not(parent::AssignmentExpression and empty(preceding-sibling::*))]
+       [not($absorbed(., $made))])]
 ]]></value>
       </property>
     </properties>
@@ -4698,10 +4861,11 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                      or exists($side/self::VariableAccess[@Name = $sizes])))
                  and empty(*[1]/self::NumericLiteral[@Image = ('0', '1')])])
     },
+    $enums := //EnumDeclaration/@SimpleName,
     $few := function($id, $name) {
       exists(($declaredType($id) | $values($id, $name)/self::ConstructorCall/ClassType)/TypeArguments/ClassType
         [pmd-java:typeIsExactly('java.lang.Class') or pmd-java:typeIs('java.lang.Enum')
-         or @SimpleName = //EnumDeclaration/@SimpleName])
+         or @SimpleName = $enums])
     },
     $candidates := (//MethodCall[@MethodName = $searches][ArgumentList/@Size = 1]
                     | //MethodReference[@MethodName = 'contains'])

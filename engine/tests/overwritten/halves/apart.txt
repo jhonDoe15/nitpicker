@@ -1,0 +1,124 @@
+=== a_condition_and_its_opposite
+--- src/users.ts
+export const role = (isAdmin: boolean, limit: number) => ({
+  ...(isAdmin && { level: { gte: limit } }),
+  ...(!isAdmin && { level: { lte: limit } }),
+});
+=== two_values_of_one_variable
+--- src/apps.ts
+import { db } from './db';
+export const apps = (status?: string) => db.app.findMany({
+  where: {
+    ...(status === 'active' && { disabledAt: { in: [null] } }),
+    ...(status === 'disabled' && { disabledAt: { not: null } }),
+  },
+});
+=== two_audiences_that_name_different_relations
+--- src/message.ts
+export const receivers = (audience: string, contestId: string) => ({
+  ...(audience === 'silent' && { submissions: { none: { contestId } } }),
+  ...(audience === 'waiting' && { submissions: { some: { contestId } } }),
+});
+=== every_combination_is_written_out
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  return db.lead.findMany({
+    where: {
+      ...(from && to && { createdAt: { gte: from, lte: to } }),
+      ...(from && !to && { createdAt: { gte: from } }),
+      ...(!from && to && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== the_second_only_counts_without_the_first
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  return db.lead.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }),
+      ...(to && !from && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== both_given_is_refused_before
+--- src/leads.ts
+import { db } from './db';
+export function leads(since?: Date, before?: Date) {
+  if (since && before) throw new Error('Give either since or before.');
+  return db.lead.findMany({
+    where: {
+      ...(since && { createdAt: { gte: since } }),
+      ...(before && { createdAt: { lt: before } }),
+    },
+  });
+}
+=== both_given_is_handled_in_a_branch_of_its_own
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  if (from !== undefined && to !== undefined) {
+    return db.lead.findMany({ where: { createdAt: { gte: from, lte: to } } });
+  }
+  return db.lead.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }),
+      ...(to && { createdAt: { lte: to } }),
+    },
+  });
+}
+=== the_second_value_is_only_set_without_the_first
+--- src/page.ts
+import { db } from './db';
+export function page(query: { after?: string; before?: string }) {
+  const after = query.after;
+  const before = after ? undefined : query.before;
+  return db.message.findMany({
+    where: {
+      ...(after && { id: { gt: after } }),
+      ...(before && { id: { lt: before } }),
+    },
+  });
+}
+=== spreads_in_two_different_objects
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  return db.lead.findMany({
+    where: {
+      AND: [
+        { ...(from && { createdAt: { gte: from } }) },
+        { ...(to && { createdAt: { lte: to } }) },
+      ],
+    },
+  });
+}
+=== one_object_inside_the_other
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  return db.lead.findMany({
+    where: {
+      ...(from && { createdAt: { gte: from } }),
+      orders: { some: { ...(to && { createdAt: { lte: to } }) } },
+    },
+  });
+}
+=== two_different_keys
+--- src/leads.ts
+import { db } from './db';
+export function leads(from?: Date, to?: Date) {
+  return db.lead.findMany({
+    where: {
+      ...(from && { startsAt: { gte: from } }),
+      ...(to && { endsAt: { lte: to } }),
+    },
+  });
+}
+=== keys_that_are_computed_from_two_names
+--- src/leads.ts
+export const range = (first: string, second: string, from?: Date, to?: Date) => ({
+  ...(from && { [first]: { gte: from } }),
+  ...(to && { [second]: { lte: to } }),
+});
