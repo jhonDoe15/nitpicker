@@ -36,6 +36,9 @@ const SILENT = [
   `${HEAD}\nlet req;\nexport function send(url: string) {\n  req = https.get(url, read);\n}\nexport default function () {\n  req.destroy();\n}`,
   'import got from "got";\nexport const run = (url) => got(url, { timeout: { socket: 1000 } });',
   'import got from "got";\nexport const run = (url) => got(url, { timeout: { connect: 100, socket: 1000 } });',
+  client(
+    'again(url: string) {\n    this.req = https.get(url, read);\n  }\n  stop() {\n    this.req.destroy();\n  }',
+  ),
 ];
 
 const REPORTED = [

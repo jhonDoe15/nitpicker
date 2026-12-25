@@ -30,6 +30,7 @@ const SILENT = [
   'class-named-type',
   'class-behind-an-alias',
   'class-or-word',
+  'class-overloaded-function',
   'class-own-interface',
   'class-stated-constant',
   'closed-field-of-a-union',

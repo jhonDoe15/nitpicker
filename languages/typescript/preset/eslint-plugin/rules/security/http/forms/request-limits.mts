@@ -4,9 +4,7 @@ import { ancestorsOf, chainOf, depthFirst, nodeChildren } from '../../../typed/n
 import { memberName, type Context } from '../../security-values.mts';
 import { endsWithoutAnswer } from './request-ends.mts';
 
-type FieldUses = Map<string | undefined, TSESTree.Node[]>;
-
-const fieldsByOwner = new WeakMap<TSESTree.Node, FieldUses>();
+const fieldsByOwner = new WeakMap<TSESTree.Node, TSESTree.MemberExpression[]>();
 const CHAINED_LISTENERS = new Set<string | undefined>([
   'on',
   'once',
@@ -45,27 +43,22 @@ function isOwnField(node: TSESTree.Node): node is TSESTree.MemberExpression {
   );
 }
 
-function ownFields(owner: TSESTree.Node): FieldUses {
-  const uses: FieldUses = new Map();
-  for (const node of depthFirst<TSESTree.Node>(owner, nodeChildren)) {
-    if (isOwnField(node)) {
-      const name = memberName(node);
-      uses
-        .set(name, uses.get(name) ?? [])
-        .get(name)
-        ?.push(node);
-    }
+function ownFields(owner: TSESTree.Node): TSESTree.MemberExpression[] {
+  const known = fieldsByOwner.get(owner);
+  if (known !== undefined) {
+    return known;
   }
-  return uses;
+  const fields = [...depthFirst<TSESTree.Node>(owner, nodeChildren)].filter(isOwnField);
+  fieldsByOwner.set(owner, fields);
+  return fields;
 }
 
 function fieldUses(context: Context, field: TSESTree.MemberExpression): TSESTree.Node[] {
+  const name = memberName(field);
   const owner =
     ancestorsOf(field).find(({ type }) => type === AST_NODE_TYPES.ClassBody) ??
     context.sourceCode.ast;
-  const uses = fieldsByOwner.get(owner) ?? ownFields(owner);
-  fieldsByOwner.set(owner, uses);
-  return uses.get(memberName(field)) ?? [];
+  return ownFields(owner).filter((node) => memberName(node) === name);
 }
 
 function heldUses(context: Context, holder: TSESTree.Node | undefined): TSESTree.Node[] {
