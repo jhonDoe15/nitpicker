@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import { memberName, type Context } from '../../../security/security-values.mts';
+import { exits } from '../../../support/flow/fill-once.mts';
 import { ancestorsOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
 import { skipped } from '../../io-origin.mts';
 import { countOf } from '../fixed-collections.mts';
@@ -27,13 +28,6 @@ function listOf(collection: TSESTree.Node): TSESTree.Node {
     node = skipped(node.callee.object);
   }
   return node;
-}
-
-function exits(node: TSESTree.Statement): boolean {
-  const last = node.type === AST_NODE_TYPES.BlockStatement ? node.body.at(-1) : node;
-  return (
-    last?.type === AST_NODE_TYPES.ReturnStatement || last?.type === AST_NODE_TYPES.ThrowStatement
-  );
 }
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {

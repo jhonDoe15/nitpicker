@@ -108,9 +108,7 @@ function empties(node: TSESTree.Node, list: string): boolean {
 
 function flushes(statements: readonly TSESTree.Node[], list: string): boolean {
   const nodes = statements.flatMap(within);
-  return (
-    nodes.some((part) => waitsFor(part, list)) && nodes.some((part) => empties(part, list))
-  );
+  return nodes.some((part) => waitsFor(part, list)) && nodes.some((part) => empties(part, list));
 }
 
 function onlyContinues(node: TSESTree.Statement): boolean {
@@ -124,7 +122,7 @@ function skipsUntilFull(context: Context, node: TSESTree.IfStatement, loop: Loop
     return false;
   }
   return (
-    (isBelowSize(context, test, loop.list) || isEveryNth(context, test, loop, '!')) &&
+    (isBelowSize(context, test, loop.list) || isEveryNth(context, test, { ...loop, sign: '!' })) &&
     flushes(parent.body.slice(parent.body.indexOf(node) + 1), loop.list)
   );
 }
@@ -135,11 +133,9 @@ function isFlush(context: Context, node: TSESTree.Node, loop: Loop): boolean {
   }
   const full = within(node.test).some(
     (part) =>
-      comparesSize(context, part, loop.list) || isEveryNth(context, part, loop, '='),
+      comparesSize(context, part, loop.list) || isEveryNth(context, part, { ...loop, sign: '=' }),
   );
-  return (
-    (full && flushes([node.consequent], loop.list)) || skipsUntilFull(context, node, loop)
-  );
+  return (full && flushes([node.consequent], loop.list)) || skipsUntilFull(context, node, loop);
 }
 
 export function flushCheck(context: Context): (name: TSESTree.Node) => boolean {

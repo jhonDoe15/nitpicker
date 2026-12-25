@@ -45,12 +45,11 @@ function isRemainder(context: Context, node: TSESTree.Node, loop: Loop): boolean
 export function isEveryNth(
   context: Context,
   node: TSESTree.Node,
-  loop: Loop,
-  sign: keyof typeof OPERATORS,
+  loop: Loop & { readonly sign: keyof typeof OPERATORS },
 ): boolean {
   return (
     node.type === AST_NODE_TYPES.BinaryExpression &&
-    OPERATORS[sign].has(node.operator) &&
+    OPERATORS[loop.sign].has(node.operator) &&
     isRemainder(context, node.left, loop) &&
     countOf(context, node.right)
   );
