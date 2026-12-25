@@ -27,6 +27,9 @@ export function allowedForm(text: string): string {
   return `${ALLOWED_OPEN}${text}${ALLOWED_CLOSE}`;
 }
 
+export const NESTING_FIX =
+  'Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.';
+
 export const UNUSED_OPTION_FIX = 'Remove it, or set it from a real call ({scope}).';
 
 export const UNUSED_OPTION_TEXT = `Option {name} is never set. ${allowedForm(UNUSED_OPTION_FIX)}`;
@@ -37,7 +40,7 @@ const SHARED_IMPORTS_FEATURE_FORM =
 export const BASE_MESSAGES = {
   functionStructure: '{name} has {value} {metric}; limit is {limit}',
   functionStatements: `{name} has {value} statements; limit is {limit}. ${allowedForm('Split by responsibility and name each part for what it checks or does.')}`,
-  functionControlNesting: `{name} nests control flow {value} deep (limit {limit}). ${allowedForm('Return early instead of nesting.')}`,
+  functionControlNesting: `{name} nests control flow {value} deep (limit {limit}). ${allowedForm(NESTING_FIX)}`,
   functionComplexity: `{name} has cyclomatic complexity {value}; limit is {limit}. ${allowedForm('Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup.')}`,
   crapScoreLimit: `{name} has CRAP {crap}; score must be below {limit}. ${allowedForm('Test its uncovered branches, or split a branchy part into its own function.')}`,
   crapScoreLimitCovered: `{name} has CRAP {crap} although tests cover it; score must be below {limit}. ${allowedForm('Reduce its branches: split a branchy part into its own function.')}`,

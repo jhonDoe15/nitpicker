@@ -6,6 +6,7 @@ pub mod cancel;
 pub mod encoding;
 pub mod finding;
 pub mod guard;
+pub mod memory;
 pub mod nodes;
 pub mod report;
 pub mod request;

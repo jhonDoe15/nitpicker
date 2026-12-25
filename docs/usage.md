@@ -254,8 +254,41 @@ TypeScript preset's; for another preset, install the tarball with the peers its 
 `npm install` takes the asset URL directly:
 `https://github.com/jhonDoe15/nitpicker/releases/download/v<version>/nitpicker-<version>.tgz`.
 
-The tarball carries the agent skills; install the one for your preset from `./node_modules/nitpicker`
-as the [README](../README.md) describes.
+The tarball carries the agent skills; [Teach your agent](#teach-your-agent) installs the one for your
+preset from `./node_modules/nitpicker`.
+
+### Without a `package.json`
+
+A Java, Kotlin, Python, Go or Rust project can run the tarball through `npx`. It needs Node.js 22.14 or
+newer:
+
+```sh
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
+```
+
+`init` writes `nitpicker.config.json` and names what is still missing. Run the same command without `init`
+to check a change. The guide of each preset lists what your project provides.
+
+### Teach your agent
+
+The gate finds a problem after the code is written. The agent skill of your preset explains the
+allowed forms before that, so the agent can write them the first time. Install it with
+[skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents, from the
+nitpicker you installed, so the skill matches the rules your gate runs:
+
+```sh
+npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
+```
+
+Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
+it from the release tag of your version, for example
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
+the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
+from the default branch, which can describe rules your version does not run yet. `skills` asks which
+agents to install for and whether to install into this project (commit the result to share it) or
+for your user; `-a claude-code` and `-g` answer those up front. A Kotlin project with Java
+sources adds `nitpicker-java` too. For an agent without skills, add the
+[agent snippet](agents-snippet.md) to your `AGENTS.md`.
 
 ## First run
 
@@ -1815,7 +1848,10 @@ config, or a `build` script that runs one, and no `main`, `module`, `exports` or
 support next to the code (`setupTests.*`, `test-utils`, `testing/`, `test-support/`, `__mocks__/`, `*.stories.*`,
 `.storybook/`), and reports a `package.json` that is not a JSON object. `nitpicker`,
 `vitest`, `@vitest/coverage-v8`, `typescript`, `@types/node`, `jsdom` and `happy-dom` are never
-reported as unused, because nitpicker or Vitest loads them by name. A tool that loads a package by
+reported as unused, because nitpicker or Vitest loads them by name. A package that the project's own
+code loads by a name it works out (`import(name)`, `require.resolve`, `import.meta.resolve`, a path
+into `node_modules`) counts as used when the name can be followed to its text: through constants,
+name tables, parameters and functions of other files. A tool that loads a package by
 name (a plugin in a config file) needs an `unused-dependency` exception for `package.json` that
 names the package:
 `{ "rule": "unused-dependency", "paths": ["package.json"], "packages": ["prettier-plugin-x"], "reason": "Loaded by .prettierrc" }`.
@@ -3033,13 +3069,13 @@ the formatter. Each one reads the rules it fixes from `--fix --rule`; with no ru
 only what is listed as safe. Every decision is recorded in
 [`skills/nitpicker-typescript/SOURCES.md`](../skills/nitpicker-typescript/SOURCES.md).
 
-| Preset                 | Rule                                                        | Fixer               | What it does                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| typescript, javascript | `eslint-lint/<rule>` of a rule that only offers suggestions | ESLint suggestion   | applies the suggestion when the rule offers exactly one; a rule that offers two or more is left alone                                                                        |
-| typescript, javascript | `typescript-typecheck/TS<code>`                             | TypeScript code fix | applies the language service's fix for an allowlisted error code, such as a missing `override` (safe) or a missing import, an unused declaration, a missing `await` (review) |
-| typescript, javascript | `dead-code/unused-dependency`                               | knip `--fix`        | removes an unused dependency from a changed `package.json`                                                                                                                   |
-| typescript, javascript | `dead-code/exports`, `dead-code/types`                      | knip `--fix`        | removes the `export` keyword of an unused export or type, only when `--rule` selects it; the declaration stays, so it may then be reported as unused                         |
-| typescript, javascript | `dead-code/files`                                           | knip `--fix`        | deletes an unused changed file, only when `--rule dead-code/files` selects it                                                                                                |
+| Preset                 | Rule                                                        | Fixer               | What it does                                                                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript, javascript | `eslint-lint/<rule>` of a rule that only offers suggestions | ESLint suggestion   | applies the suggestion when the rule offers exactly one; a rule that offers two or more is left alone                                                                                                          |
+| typescript, javascript | `typescript-typecheck/TS<code>`                             | TypeScript code fix | applies the language service's fix for an allowlisted error code, such as a missing `override` (safe) or a missing import, an unused declaration, a missing `await` (review)                                   |
+| typescript, javascript | `dead-code/unused-dependency`                               | knip `--fix`        | removes an unused dependency from a changed `package.json`. A package that an exception names for one of them, or that code loads by a computed name, stays in all of them; without the engine none is removed |
+| typescript, javascript | `dead-code/exports`, `dead-code/types`                      | knip `--fix`        | removes the `export` keyword of an unused export or type, only when `--rule` selects it; the declaration stays, so it may then be reported as unused                                                           |
+| typescript, javascript | `dead-code/files`                                           | knip `--fix`        | deletes an unused changed file, only when `--rule dead-code/files` selects it                                                                                                                                  |
 
 A fix marked review changes behaviour on purpose, so it runs only when its rule is selected with
 `--rule`. knip runs on a temporary copy of the project, and only edits to changed files are written

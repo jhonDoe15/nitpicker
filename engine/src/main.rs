@@ -134,6 +134,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-dependencies" => typescript::knip::dependencies::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-loaded-folders" => typescript::knip::loaded_folders::run(rest),
+        "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
         "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),

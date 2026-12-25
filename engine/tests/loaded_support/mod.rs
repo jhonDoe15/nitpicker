@@ -27,6 +27,11 @@ pub const NODE: &str = "import fs from 'node:fs';\nimport path from 'node:path';
 pub const COMMON: &str = "const fs = require('fs');\nconst path = require('path');\n";
 
 pub fn loaded(files: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
+    found("typescript-loaded-folders", "files", files)
+}
+
+/// What a command finds loaded, by the file that names it.
+pub fn found(command_name: &str, field: &str, files: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let work = std::env::temp_dir().join(format!("nitpicker-engine-loaded-{}-{run}", std::process::id()));
     let project = work.join("project");
@@ -40,14 +45,14 @@ pub fn loaded(files: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
     let (list, out) = (work.join("files.txt"), work.join("loaded.json"));
     std::fs::write(&list, names.join("\n")).expect("file list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["typescript-loaded-folders", "--out"]).arg(&out);
+    command.args([command_name, "--out"]).arg(&out);
     command.arg("--project").arg(&project).arg("--files").arg(&list);
     assert!(command.status().expect("engine runs").success());
     let answer: Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("output")).expect("json");
     std::fs::remove_dir_all(&work).expect("clean up");
     let text = |value: &Value| value.as_str().expect("text").to_string();
     let rows = answer["loaded"].as_array().expect("rows").iter();
-    rows.map(|row| (text(&row["by"]), row["files"].as_array().expect("files").iter().map(text).collect())).collect()
+    rows.map(|row| (text(&row["by"]), row[field].as_array().expect("files").iter().map(text).collect())).collect()
 }
 
 pub fn by_main(files: &[(&str, &str)]) -> Vec<String> {
