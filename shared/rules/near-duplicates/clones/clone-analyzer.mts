@@ -32,15 +32,12 @@ function cloneTokensMinimum([here, other]: NearPair): number {
   return left === right ? CLONE_ANALYZER_MINIMUM.exactTokens : CLONE_ANALYZER_MINIMUM.tokens;
 }
 
-function nameLengths({ tree }: NearSide): number[] {
-  return [...depthFirst<TreeNode>(tree, ({ children }) => children)]
+function nameLengths({ tree }: NearSide): string {
+  const body = present(tree.children.at(-1));
+  return [...depthFirst<TreeNode>(body, ({ children }) => children)]
     .filter(({ kind }) => kind === 'name')
-    .map(({ text = '' }) => text.split(NAME_SEPARATOR).length);
-}
-
-function spellNamesAlike([here, other]: NearPair): boolean {
-  const lengths = nameLengths(other);
-  return nameLengths(here).every((length, index) => length === lengths[index]);
+    .map(({ text = '' }) => text.split(NAME_SEPARATOR).length)
+    .join(' ');
 }
 
 export function isLeftToCloneAnalyzer(finding: NearFinding, pair: NearPair): boolean {
@@ -52,6 +49,6 @@ export function isLeftToCloneAnalyzer(finding: NearFinding, pair: NearPair): boo
       ({ start, end, tokens }) =>
         end - start + 1 >= CLONE_ANALYZER_MINIMUM.lines && tokens >= minimum,
     ) &&
-    spellNamesAlike(pair)
+    nameLengths(pair[0]) === nameLengths(pair[1])
   );
 }

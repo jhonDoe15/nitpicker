@@ -152,10 +152,10 @@ describe('copies that differ in a method reference', () => {
   });
 });
 
-function mergeClass(name: string, objects: string, head = ''): string {
-  return `${head}\n${javaClass(
+function mergeClass(name: string, objects: string, extra = ''): string {
+  return `import java.util.Objects;\n${javaClass(
     name,
-    `  int merge(Order left, Order right, int limit) {
+    `  int merge(Order left, Order right, int limit${extra}) {
     int first = ${objects}.hash(left.id(), right.id());
     int second = ${objects}.hash(left.owner(), right.owner());
     if (!${objects}.equals(left.shop(), right.shop())) {
@@ -170,13 +170,14 @@ function mergeClass(name: string, objects: string, head = ''): string {
 
 describe('copies that spell a class name differently', () => {
   it.each([
-    ['the same class', 'java.util.Objects', ['B.merge(Order,Order,int)']],
-    ['another class of that name', 'com.shop.util.Objects', ['B.merge(Order,Order,int)']],
-    ['the same short name', 'Objects', []],
-  ])('are reported unless the clone analyzer sees them: %s', (_, written, symbols) => {
+    ['the same class', 'java.util.Objects', '', ['B.merge(Order,Order,int)']],
+    ['another class of that name', 'com.shop.util.Objects', '', ['B.merge(Order,Order,int)']],
+    ['the same short name', 'Objects', '', []],
+    ['the same short name and one more parameter', 'Objects', ', int unused', []],
+  ])('are reported unless the clone analyzer sees them: %s', (_, written, extra, symbols) => {
     const files = {
-      'src/demo/A.java': mergeClass('A', 'Objects', 'import java.util.Objects;'),
-      'src/demo/B.java': mergeClass('B', written, 'import java.util.Objects;'),
+      'src/demo/A.java': mergeClass('A', 'Objects'),
+      'src/demo/B.java': mergeClass('B', written, extra),
     };
     const units = Object.entries(files)
       .flatMap(([file, text]) => present(parse)(text, file))
