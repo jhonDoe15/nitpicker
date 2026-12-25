@@ -131,22 +131,39 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `OFFSET` or `FETCH` and no `ORDER BY` at the same level. The second form is a list built by
   `array_agg`, `json_agg` or `jsonb_agg` without `ORDER BY` inside, Kysely `fn.jsonAgg` or
   `fn.agg('array_agg', ...)` without `.orderBy(...)`, and `jsonArrayFrom` over a subquery with
-  no `orderBy`. `limit(1)` (or `LIMIT 1`) is allowed when the query selects only a constant or a
-  count; a chain that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to
-  another function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
+  no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
+  `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
+  not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
+  only a constant or a count, or that asks for one row by its `id`; rows that are only counted or
+  tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
+  uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
+  the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
+  `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. A chain
+  that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
+  function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin
   `UnorderedQuery` and Python `unordered-query`.
 - `nitpicker/no-unbounded-query-array` (all production code): a runtime array expanded into one
   bound parameter per element: Kysely and Knex `where(column, 'in' | 'not in', array)` (also the
   expression builder `eb(column, 'in', array)`), Knex `whereIn`/`whereNotIn`, TypeORM `In(array)`
   and `whereInIds`, Drizzle `inArray`/`notInArray`, and multi-row inserts (Kysely and Drizzle
-  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). An empty array is a syntax
+  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). It also reads placeholders built by
+  hand (`` `in (${ids.map(() => '?').join(',')})` ``, also `$1`, `$2`) and TypeORM's
+  `where('u.id IN (:...ids)', { ids })`. An empty array is a syntax
   error or a thrown error, and PostgreSQL rejects more than 65,535 parameters in one statement.
   Allowed: the enclosing function reads the array's `length` (or the length of the array it was
-  mapped, filtered or copied from), the array is a chunk (`for (const part of chunk(ids, 1000))`, a
-  callback of a helper whose name says chunk, batch or partition, or a method decorated with one),
-  a literal or fixed-size window (`ids.slice(0, 100)`), a subquery, and one array parameter
-  (`` sql`id = any(${ids}::uuid[])` ``). Inserts are reported only when the value is known to be
+  mapped, filtered or copied from), the array is a chunk (`for (const part of chunk(ids, 1000))`,
+  also when a variable holds the chunks, a callback of a helper whose name says chunk, batch or
+  partition, a method decorated with one, or the keys of a `DataLoader` with a `maxBatchSize`),
+  a literal, a choice between literals, an imported constant (`ROLES`) or a fixed-size window
+  (`ids.slice(0, 100)`), a list whose elements are an enum or a union of literals, a list from a
+  query of the same function with a `limit` or `take` (also the rows of `findAndCount`), a value
+  parsed by a zod schema of the same file whose array has `.max(...)` or `.length(...)`, the parameter
+  of a function that is not exported and only gets chunks from its callers in the file, a subquery, and one array parameter
+  (`` sql`id = any(${ids}::uuid[])` ``). A list put together from parts (`[id, ...ids]`,
+  `flag ? ids : []`, or one that grows by `push`, `unshift`, `splice` or a set's `add`) is allowed
+  only when every part is, and a list that grows in a loop only when it is a `for...of` loop or a `for`
+  loop that counts to a number or a constant (`step < 10`). Inserts are reported only when the value is known to be
   an array (its type, an array annotation, or a `map`/`filter` result). Same rule as Java and
   Kotlin `UnboundedQueryArray` and Python `unbounded-query-array`.
 - Untrusted input is parsed once, at the boundary, with a schema library (zod by default). Hand-written

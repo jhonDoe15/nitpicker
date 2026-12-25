@@ -114,7 +114,7 @@ fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Opti
                 visit(module, stated, steps.clone());
             }
         }
-        Declared::Here(module, definition) if definition.node.is("TSInterfaceDeclaration") => {
+        Declared::Here(module, definition) if matches!(definition.node.kind(), "TSEnumDeclaration" | "TSInterfaceDeclaration") => {
             visit(module, definition.node, steps.clone());
         }
         _ => {}
@@ -202,22 +202,28 @@ fn named_member(node: Node) -> Option<Member> {
     Some(Member { name, is_string: stated.is_some_and(|stated| unparenthesized_type(stated).is("TSStringKeyword")) })
 }
 
+/// Visits the type a member of an object type is stated with, or gives false when a part of the type is not known.
+fn member_type(module: Module, node: Node, step: &Step, visit: &mut dyn FnMut(Module, Node)) -> bool {
+    let mut first = true;
+    members(module, node, &mut MAX_PARTS.clone(), &mut |module, member| {
+        let named = named_member(member).is_some_and(|named| *step == Step::Member(named.name));
+        if !named || !std::mem::take(&mut first) || !member.is("TSPropertySignature") {
+            return;
+        }
+        if let Some(stated) = member.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation")) {
+            visit(module, stated);
+        }
+    })
+}
+
 fn object_type(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<DeclaredType> {
     let Some((step, rest)) = steps.split_first() else {
         let mut listed = Vec::new();
         let known = members(module, node, &mut MAX_PARTS.clone(), &mut |_, member| listed.extend(named_member(member)));
         return known.then_some(DeclaredType::Members(listed));
     };
-    let (mut answer, mut first) = (None, true);
-    let known = members(module, node, &mut MAX_PARTS.clone(), &mut |module, member| {
-        let named = named_member(member).is_some_and(|named| *step == Step::Member(named.name));
-        if !named || !std::mem::take(&mut first) || !member.is("TSPropertySignature") {
-            return;
-        }
-        if let Some(stated) = member.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation")) {
-            answer = reached(module, stated, rest.to_vec(), left);
-        }
-    });
+    let mut answer = None;
+    let known = member_type(module, node, step, &mut |module, stated| answer = reached(module, stated, rest.to_vec(), left));
     answer.filter(|_| known)
 }
 
@@ -235,4 +241,54 @@ fn reached(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<
 /// `declaredTypeOf`.
 pub fn declared_type_of(module: Module, expression: Node) -> Option<DeclaredType> {
     reached(module, expression, Vec::new(), MAX_STEPS)
+}
+
+fn is_const_value(module: Module, name: Node) -> bool {
+    let mut constant = false;
+    declaration_of(module, name, &mut |declared| {
+        let Declared::Here(_, definition) = declared else { return };
+        let init = definition.node.node("init").filter(|init| definition.node.is("VariableDeclarator") && init.is("TSAsExpression"));
+        constant = init.is_some_and(is_const_assertion);
+    });
+    constant
+}
+
+/// Whether a type has few values: an enum, a literal, or the keys or items of a constant.
+fn is_choice(module: Module, node: Node) -> bool {
+    match node.kind() {
+        "TSBooleanKeyword" | "TSEnumDeclaration" | "TSLiteralType" | "TSUndefinedKeyword" | "TSNullKeyword" => true,
+        "TSTypeOperator" => {
+            let kept = node.node("typeAnnotation").map(unparenthesized_type);
+            node.text("operator").as_deref() == Some("keyof") && kept.is_some_and(|kept| kept.is("TSTypeQuery"))
+        }
+        "TSIndexedAccessType" => {
+            let list = node.node("objectType").map(unparenthesized_type).filter(|list| list.is("TSTypeQuery"));
+            list.and_then(|list| list.node("exprName")).is_some_and(|name| is_const_value(module, name))
+        }
+        _ => false,
+    }
+}
+
+fn reaches_choice(module: Module, node: Node, steps: Vec<Step>, left: usize) -> bool {
+    let Some(left) = left.checked_sub(1) else { return false };
+    let node = unparenthesized_type(node);
+    if steps.is_empty() && is_choice(module, node) {
+        return true;
+    }
+    if steps.is_empty() && node.is("TSUnionType") {
+        return node.nodes("types").into_iter().all(|member| reaches_choice(module, member, Vec::new(), left));
+    }
+    let mut answer = false;
+    if is_object_type(node) {
+        let Some((step, rest)) = steps.split_first() else { return false };
+        let known = member_type(module, node, step, &mut |module, stated| answer = reaches_choice(module, stated, rest.to_vec(), left));
+        return known && answer;
+    }
+    next(module, node, steps, &mut |module, node, steps| answer = reaches_choice(module, node, steps, left));
+    answer
+}
+
+/// Whether the items of a list have an enum or a union of literals as their type.
+pub fn has_choice_items(module: Module, list: Node) -> bool {
+    reaches_choice(module, list, vec![Step::Element], MAX_STEPS)
 }

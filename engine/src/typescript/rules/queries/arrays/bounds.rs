@@ -1,20 +1,21 @@
 //! `arrays/array-bounds.mts`: whether an expression holds an array whose length is only known at run time, and
 //! whether the code around a call checks that array's size or splits it into chunks first.
-use super::fixed::is_fixed_collection;
+use super::grown::grown_parts;
+use super::sources::chunks::{chunked_callback, chunked_loop, const_init, decorated, has, is_limited_loader};
+use super::sources::fixed_lists::is_fixed_list;
 use crate::typescript::rules::queries::chains::chain_steps;
 use crate::typescript::rules::security_values::{call_name, defs, is_function_node, member_name, unwrapped};
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::database::modules::ModuleScope;
-use regex::Regex;
-use std::sync::LazyLock;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
+use std::collections::HashSet;
 
 const FLAT_MAP: &str = "flatMap";
 const ARRAY_MAKERS: [&str; 8] = ["map", "filter", FLAT_MAP, "flat", "concat", "split", "toSorted", "toReversed"];
 const ARRAY_STATICS: [&str; 4] = ["from", "keys", "values", "entries"];
 const SIZE_KEEPING: [&str; 7] = ["map", "filter", FLAT_MAP, "toSorted", "toReversed", "sort", "reverse"];
-const ITERATING: [&str; 6] = ["map", "forEach", FLAT_MAP, "reduce", "every", "some"];
+const VALUE_KEEPING: [&str; 6] = ["filter", "toSorted", "toReversed", "sort", "reverse", "slice"];
 const EVIDENT_TYPES: [&str; 4] = ["Identifier", "MemberExpression", "CallExpression", "ArrayExpression"];
 const ARRAY_TYPE_NAMES: [&str; 2] = ["Array", "ReadonlyArray"];
 const SIZE_MEMBERS: [&str; 2] = ["length", "size"];
@@ -22,10 +23,12 @@ const MAX_SOURCES: usize = 6;
 const EMPTY_CHECKS: [&str; 4] = ["isEmpty", "isNotEmpty", "isNonEmpty", "isEmptyArray"];
 const QUERY_STEPS: [&str; 5] = ["selectFrom", "select", "from", "createQueryBuilder", "subQuery"];
 
-static CHUNK_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)chunk|batch|partition|paginat").expect("pattern"));
-
-fn has(names: &[&str], name: Option<String>) -> bool {
-    name.is_some_and(|name| names.contains(&name.as_str()))
+/// What shows that a value is a list: nothing for a spread one, its form for a query value, its type for rows.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Evidence {
+    Spread,
+    Value,
+    Rows,
 }
 
 fn annotation_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
@@ -38,14 +41,6 @@ fn has_array_annotation<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> bo
     let Some(annotation) = annotation_of(scopes, identifier) else { return false };
     let reference = annotation.node("typeName").filter(|_| annotation.is("TSTypeReference"));
     annotation.is("TSArrayType") || has(&ARRAY_TYPE_NAMES, reference.and_then(|reference| reference.name()).map(|name| name.into_owned()))
-}
-
-/// `constInit`: what a `const` name is declared with.
-pub fn const_init<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
-    let definition = defs(scopes, identifier).into_iter().next().filter(|definition| definition.kind == DefKind::Variable)?;
-    let direct = definition.node.node("id").is_some_and(|id| id.is("Identifier"));
-    let constant = definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
-    if direct && constant { definition.node.node("init").map(unwrapped) } else { None }
 }
 
 fn is_array_making(node: Option<Node>) -> bool {
@@ -69,16 +64,16 @@ fn is_subquery<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
 }
 
 /// `isRuntimeArray`: whether `node` holds an array whose length is only known at run time.
-pub fn is_runtime_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, needs_evidence: bool) -> bool {
+pub fn is_runtime_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, evidence: Evidence) -> bool {
     let target = unwrapped(node);
-    if is_subquery(scopes, target) || is_fixed_collection(scopes, target) {
+    if is_subquery(scopes, target) || is_fixed_list(scopes, target) {
         return false;
     }
     if target.is("ArrayExpression") && !is_array_making(Some(target)) {
         return false;
     }
-    if !needs_evidence {
-        return EVIDENT_TYPES.contains(&target.kind());
+    if evidence != Evidence::Rows {
+        return evidence == Evidence::Spread || EVIDENT_TYPES.contains(&target.kind());
     }
     if target.is("Identifier") {
         return has_array_annotation(scopes, target) || is_array_making(const_init(scopes, target));
@@ -92,10 +87,18 @@ fn copied_source(call: Node) -> Option<Node> {
     call.nodes("arguments").first().copied().map(unwrapped).filter(|source| !source.is("ObjectExpression"))
 }
 
-fn same_size_source(node: Node) -> Option<Node> {
+pub fn same_size_source(node: Node) -> Option<Node> {
+    source_kept_by(&SIZE_KEEPING, node)
+}
+
+pub fn same_values_source(node: Node) -> Option<Node> {
+    source_kept_by(&VALUE_KEEPING, node)
+}
+
+fn source_kept_by<'s>(methods: &[&str], node: Node<'s>) -> Option<Node<'s>> {
     if node.is("CallExpression") {
         let callee = unwrapped(node.node("callee")?);
-        return if callee.is("MemberExpression") && has(&SIZE_KEEPING, member_name(callee)) { callee.node("object").map(unwrapped) } else { copied_source(node) };
+        return if callee.is("MemberExpression") && has(methods, member_name(callee)) { callee.node("object").map(unwrapped) } else { copied_source(node) };
     }
     if node.is("ArrayExpression") {
         let elements = node.list("elements");
@@ -112,68 +115,42 @@ fn same_size_source(node: Node) -> Option<Node> {
     node.nodes("arguments").first().copied().map(unwrapped)
 }
 
-fn sources_of<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Vec<String> {
-    let mut pending = vec![unwrapped(node)];
-    let mut at = 0;
-    while at < pending.len() {
-        let current = pending[at];
-        at += 1;
-        let next = if current.is("Identifier") { const_init(module.scopes, current) } else { same_size_source(current) };
-        if let Some(next) = next.filter(|_| pending.len() < MAX_SOURCES) {
-            pending.push(next);
+fn checked_list(child: Node) -> Option<Node> {
+    if child.is("MemberExpression") {
+        return child.node("object").map(unwrapped).filter(|_| has(&SIZE_MEMBERS, member_name(child)));
+    }
+    if !child.is("CallExpression") || !has(&EMPTY_CHECKS, call_name(child)) {
+        return None;
+    }
+    child.nodes("arguments").first().copied().map(unwrapped).filter(|_| child.nodes("arguments").len() == 1)
+}
+
+fn enclosing_functions(call: Node) -> Vec<Node> {
+    call.ancestors().filter(|ancestor| is_function_node(*ancestor)).collect()
+}
+
+fn checked_lists<'m>(module: &'m ModuleScope, call: Node) -> HashSet<&'m str> {
+    let bodies = enclosing_functions(call).into_iter().filter_map(|function| function.node("body"));
+    bodies.flat_map(|body| body.descendants()).filter_map(checked_list).map(|list| module.source(list)).collect()
+}
+
+/// `checkedParts`: the lists added to an array whose size, or that of the list it is made from, the code checks.
+pub fn checked_parts<'s>(module: &ModuleScope<'_, '_, 's>, call: Node<'s>, array: Node<'s>) -> Option<Vec<Node<'s>>> {
+    let checked = checked_lists(module, call);
+    let mut source = unwrapped(array);
+    let mut parts = Vec::new();
+    for _ in 0..MAX_SOURCES {
+        if checked.contains(module.source(source)) {
+            return Some(parts);
         }
+        parts.extend(grown_parts(module.scopes, source)?);
+        source = if source.is("Identifier") { const_init(module.scopes, source) } else { same_size_source(source) }?;
     }
-    pending.into_iter().map(|current| module.source(current).to_string()).collect()
+    None
 }
 
-fn checks_size(module: &ModuleScope, function: Node, texts: &[String]) -> bool {
-    let named = |node: Option<Node>| node.is_some_and(|node| texts.iter().any(|text| text == module.source(unwrapped(node))));
-    let body = function.node("body").map(|body| body.descendants()).unwrap_or_default();
-    body.into_iter().any(|child| {
-        let sized = child.is("MemberExpression") && has(&SIZE_MEMBERS, member_name(child)) && named(child.node("object"));
-        let arguments = child.nodes("arguments");
-        let checked = child.is("CallExpression") && has(&EMPTY_CHECKS, call_name(child)) && arguments.len() == 1 && named(arguments.first().copied());
-        sized || checked
-    })
-}
-
-fn is_chunk_call(node: Option<Node>) -> bool {
-    let target = node.map(unwrapped).filter(|target| target.is("CallExpression"));
-    target.is_some_and(|target| CHUNK_NAME.is_match(&call_name(target).unwrap_or_default()))
-}
-
-fn chunked_callback<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression") && call.nodes("arguments").contains(&function)) else { return false };
-    if is_chunk_call(Some(call)) {
-        return true;
-    }
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression") && has(&ITERATING, member_name(*callee))) else { return false };
-    let Some(owner) = callee.node("object").map(unwrapped) else { return false };
-    is_chunk_call(Some(owner)) || (owner.is("Identifier") && is_chunk_call(const_init(scopes, owner)))
-}
-
-fn chunked_loop(node: Node) -> bool {
-    node.ancestors().any(|ancestor| ancestor.is("ForOfStatement") && is_chunk_call(ancestor.node("right")))
-}
-
-fn decorator_name(decorator: Node) -> String {
-    let Some(expression) = decorator.node("expression").map(unwrapped) else { return String::new() };
-    let callee = if expression.is("CallExpression") { expression.node("callee").map(unwrapped) } else { Some(expression) };
-    let name = callee.and_then(|callee| if callee.is("MemberExpression") { member_name(callee) } else { callee.name().map(|name| name.into_owned()) });
-    name.unwrap_or_default()
-}
-
-fn decorated(function: Node) -> bool {
-    let method = function.parent().filter(|parent| parent.is("MethodDefinition"));
-    method.is_some_and(|method| method.nodes("decorators").into_iter().any(|decorator| CHUNK_NAME.is_match(&decorator_name(decorator))))
-}
-
-/// `isBounded`: the code around `call` checks the array's size or splits it into chunks first.
-pub fn is_bounded<'s>(module: &ModuleScope<'_, '_, 's>, call: Node<'s>, array: Node<'s>) -> bool {
-    let texts = sources_of(module, array);
-    chunked_loop(call)
-        || call
-            .ancestors()
-            .filter(|ancestor| is_function_node(*ancestor))
-            .any(|function| checks_size(module, function, &texts) || chunked_callback(module.scopes, function) || decorated(function))
+/// `isChunked`: `call` only gets chunks of a list.
+pub fn is_chunked<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
+    chunked_loop(scopes, call)
+        || enclosing_functions(call).into_iter().any(|function| chunked_callback(scopes, function) || is_limited_loader(scopes, function) || decorated(function))
 }
