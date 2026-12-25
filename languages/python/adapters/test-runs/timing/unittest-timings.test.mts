@@ -6,7 +6,7 @@ import { pythonUsable } from '../../../metrics/test-support/metrics-project.mts'
 import { UNITTEST_SCRIPT } from '../../execution/python-test-runner.mts';
 import { JUNIT_REPORT, RERUN_REPORT } from '../junit-results.mts';
 import { readJunit } from '../../test-support/views/test-views.mts';
-import { readSlowTestFindings } from '../../typed/report/report-views.mts';
+import { readSlowTestFindings } from '../slow-tests.mts';
 import { retimeSlowTests } from './slow-retime.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { retimeContext } from './test-support/retime-context.mts';

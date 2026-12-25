@@ -22,7 +22,7 @@ import {
 } from './test-sources.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { required } from '../../../../shared/values/required.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import { completeProjects } from '../typed/complete-projects.mts';
 
 type Judged = {
@@ -133,22 +133,19 @@ export function readTestRuntimeFindings(
   if (declared.length === 0) {
     return [];
   }
-  const report: unknown = callUntyped(testRuntimeReport, {
+  const report = testRuntimeReport({
     tests: judged.map(({ node }) => node).toSorted(),
     excluded,
     classify: (node: string) =>
-      callUntyped(classifyTestRuntime, node, {
+      classifyTestRuntime(node, {
         edges: graph.edges,
         isProduction: graph.isProduction,
         bridgesOf: graph.bridgesOf,
         bridgeCategory: FRAMEWORK_BRIDGE,
       }),
   });
-  return findingsOf(
-    callUntyped(
-      evaluateTestRuntime,
-      { summary: fieldOf(report, 'summary'), findings: findingsByFile(report, judged) },
-      TEST_RUNTIME_ANALYZER,
-    ),
+  return evaluateTestRuntime(
+    { summary: fieldOf(report, 'summary'), findings: findingsByFile(report, judged) },
+    TEST_RUNTIME_ANALYZER,
   );
 }

@@ -15,7 +15,7 @@ export function fanOutFindings(input: {
 }
 
 export function withKotlinRuleMessage(finding: Finding): Finding {
-  const [first] = findingsOf([callUntyped(untypedWithKotlinRuleMessage, finding)]);
+  const [first] = findingsOf([untypedWithKotlinRuleMessage(finding)]);
   if (first === undefined) {
     throw new TypeError('The rule message was not applied');
   }

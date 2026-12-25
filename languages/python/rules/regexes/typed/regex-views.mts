@@ -2,7 +2,6 @@ import {
   REGEX_DIALECTS,
   patternDefects,
 } from '../../../../../core/tooling/regex-patterns/pattern-defects.mts';
-import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type RegexEntry = {
@@ -31,7 +30,7 @@ export function regexDefects(
   dialectName: 'python' | 'pythonAscii',
 ): RegexDefect[] {
   const dialect = REGEX_DIALECTS[dialectName];
-  const found = callUntyped(patternDefects, site.pattern, {
+  const found = patternDefects(site.pattern, {
     flags: site.flags.replace('a', ''),
     dialect,
   });

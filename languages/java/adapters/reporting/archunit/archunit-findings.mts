@@ -25,7 +25,7 @@ type ReportContext = Readonly<Record<string, unknown>> & {
 
 function classLocator(context: ReportContext): unknown {
   const { manifest } = context;
-  return callUntyped(sourceLocator, context.projectRoot, [
+  return sourceLocator(context.projectRoot, [
     ...textsOf(context['sourceRoots']),
     ...textsOf(fieldOf(manifest, 'testSourceRoots')),
     ...textsOf(fieldOf(manifest, 'kotlinSourceRoots')),

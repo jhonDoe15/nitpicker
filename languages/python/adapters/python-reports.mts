@@ -5,19 +5,23 @@ import { ingestCoverageBranches } from '../ingest/coverage-reports/coverage-bran
 import { ingestCoverageJson } from '../ingest/coverage-reports/coverage-json.mts';
 import { withoutLineNumbers } from '../ingest/identities.mts';
 import { ingestRulesReport } from '../ingest/rules-report.mts';
-import { RULES_TOOL } from '../rules/rule-hints.mts';
+import { applyRuleHints, RULES_TOOL } from '../rules/rule-hints.mts';
 import { PYTHON_ANALYZER_NAME } from './python-analyzer.mts';
 import { applyPythonExceptions } from './configuration/python-exceptions.mts';
 import type { ExceptionEntry } from './configuration/python-exceptions.mts';
-import { RULES_REPORT, readRegexSites } from './analysis/python-ast-rules.mts';
+import {
+  RULES_REPORT,
+  readAllowances,
+  readRegexSites,
+  readTestFiles,
+} from './analysis/python-ast-rules.mts';
 import { FORMAT_REPORT, MANIFEST_REPORT, RUFF_REPORT } from './python-tools.mts';
 import { COVERAGE_REPORT } from './execution/test-step.mts';
 import { TYPES_REPORT } from './python-types.mts';
 import { isGeneratedPython } from '../libraries/generated-files.mts';
-import { readFactImports } from './facts/python-facts.mts';
+import { readFactFindings, readFactImports } from './facts/python-facts.mts';
 import { formatFindings, noTestsFinding, typeFindings } from './typed/report/report-ingest.mts';
 import type {
-  AllowedSite,
   CrapInput,
   FindingsReport,
   IngestedFinding,
@@ -29,48 +33,47 @@ import type {
   SarifResult,
   ShapeInput,
 } from './typed/report/report-types.mts';
+import type { KeepsOwner } from '../rules/filters/typed/allowed-form-types.mts';
+import { readManifest, readTypesReport } from './typed/report/report-views.mts';
+import type { UnitName } from '../../../shared/ingest/typed/report-types.mts';
+import { withUtf16Columns } from '../../../shared/ingest/columns/utf16-columns.mts';
+import { readTestRuntimeFindings } from './analysis/test-runtime/python-test-runtime.mts';
+import { readSlowTestFindings } from './test-runs/slow-tests.mts';
+import { readPythonCrapFindings } from './mutation/python-crap.mts';
+import { readDependencyFindings } from './dependencies/dependency-findings.mts';
+import { readConsoleFindings } from './test-results/console-output.mts';
+import { pythonPersistence } from './persistence/python-persistence.mts';
+import { pythonFeatureAnalysis } from './imports/python-feature-facts.mts';
+import { ingestSarif, prepareSarif } from '../../../shared/ingest/sarif.mts';
+import { listProductionModules } from './analysis/python-sources.mts';
+import { designFindings } from './analysis/design/python-design.mts';
+import { cycleFindings, outsideRootsFindings } from './imports/python-import-rules.mts';
+import { withoutFrameworkForms } from './dependencies/python-frameworks.mts';
+import { withoutAllowedForms } from '../rules/filters/ruff-allowed-forms.mts';
+import { testFailureFindings } from './test-runs/test-failures.mts';
+import { readStructureFunctions } from '../../../shared/function-reports/structure-report.mts';
 import {
-  applyRuleHints,
-  cycleFindings,
-  designFindings,
-  detectLibraries,
-  listProductionModules,
-  moduleImportsSection,
-  outsideRootsFindings,
-  prepareSarif,
-  pythonClassLimitFindings,
-  pythonFeatureAnalysis,
   pythonFileLimitFindings,
-  pythonFolderDepthFindings,
-  pythonPersistence,
-  readAllowances,
-  readClassesReport,
-  readConsoleFindings,
-  readCouplingFindings,
-  readDependencyFindings,
-  readDuplicateFindings,
-  readFactFindings,
-  readImportLinterFindings,
-  readImportsReport,
-  readManifest,
-  readPythonCrapFindings,
-  pytestStyle,
   readPythonFunctions,
   readPythonStructureFindings,
-  readSlowTestFindings,
-  readStructureFunctions,
-  readTestFiles,
-  readTestRuntimeFindings,
-  readTypesReport,
-  sarifFindings,
-  testFailureFindings,
-  withUtf16Columns,
-  withoutAllowedForms,
-  withoutFrameworkForms,
-} from './typed/report/report-views.mts';
+} from './analysis/python-structure.mts';
+import { pytestStyle } from '../rules/libraries/pytest-style.mts';
+import { readImportLinterFindings } from './analysis/python-import-linter.mts';
+import { readDuplicateFindings } from './analysis/python-duplicates.mts';
+import { readCouplingFindings, readImportsReport } from './analysis/python-coupling.mts';
+import {
+  pythonClassLimitFindings,
+  pythonFolderDepthFindings,
+  readClassesReport,
+} from './size/python-size.mts';
+import { moduleImportsSection } from '../../../shared/history/co-change/dependencies/module-imports.mts';
+import { detectLibraries } from '../rules/libraries/project-libraries.mts';
 import { withoutShadowedFindings } from '../rules/filters/shadowed-findings.mts';
 
-const COLUMN_UNITS = { ruff: 'code-points', mypy: 'ascii-only' };
+const COLUMN_UNITS: Readonly<Record<string, UnitName>> = {
+  ruff: 'code-points',
+  mypy: 'ascii-only',
+};
 
 function readReport(reportRoot: string, name: string): string {
   return readFileSync(containedPath(reportRoot, name), 'utf8');
@@ -249,8 +252,8 @@ function sourceLine(projectRoot: string, file: string, line: number): string | u
 
 const RUFF_CODE = /^[A-Z]+\d+$/u;
 
-function ownerSurvives(exceptions: readonly ExceptionEntry[]) {
-  return ({ owner, path: file, line }: AllowedSite): boolean =>
+function ownerSurvives(exceptions: readonly ExceptionEntry[]): KeepsOwner {
+  return ({ owner, path: file, line }) =>
     owner === undefined ||
     applyPythonExceptions(
       [
@@ -258,6 +261,7 @@ function ownerSurvives(exceptions: readonly ExceptionEntry[]) {
           tool: RUFF_CODE.test(owner) ? 'ruff' : RULES_TOOL,
           rule: owner,
           path: file,
+          identity: '',
           location: { line },
         },
       ],
@@ -282,7 +286,7 @@ export function ruffFindings(
     projectRoot,
     identityKey: (result: SarifResult) => withoutLineNumbers(result.message?.text ?? ''),
   });
-  return withoutAllowedForms(sarifFindings(prepared), {
+  return withoutAllowedForms(ingestSarif(prepared, { tool: 'ruff' }).findings, {
     testFiles,
     supportFiles,
     allowed,

@@ -17,7 +17,7 @@ import {
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { formatterJava } from '../../maven/jdk/maven-jdk.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { type Classpaths, resolveToolClasspaths } from '../tools/tool-classpath.mts';
 import type { FormatterPlan } from './formatter-run.mts';
@@ -68,7 +68,7 @@ function javaStep(
   const { headPolicy, executeFixCommand } = settings;
   const conventions = fieldOf(headPolicy, CONVENTIONS);
   const style = textOf(javaStyle(conventions));
-  const version = fieldOf(callUntyped(javaFormatterSettings, conventions), 'version');
+  const version = javaFormatterSettings(conventions).version;
   const plan = javaFormatterPlan(style, pinned, version);
   if (plan === undefined) {
     return style === 'spring' ? BUILD_JAVA_FORMATTER : NO_JAVA_FORMATTER;
@@ -83,7 +83,7 @@ function javaStep(
     formatWith: (classpaths: Classpaths) => {
       const format = javaFormat({
         style,
-        flags: textsOf(callUntyped(javaFormatterFlags, conventions)),
+        flags: javaFormatterFlags(conventions),
         classpath: classpaths['java-format'],
         java: callUntyped(formatterJava, {
           tool: plan.label,
@@ -176,7 +176,7 @@ function kotlinStep(
 }
 
 function fixerErrors(tool: string, error: unknown): FixStep {
-  return { toolErrors: [callUntyped(fixerError, tool, error)], notes: [] };
+  return { toolErrors: [fixerError(tool, error)], notes: [] };
 }
 
 function planned(tool: string, build: () => FormatStep | string): Planned {

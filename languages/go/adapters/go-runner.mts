@@ -9,10 +9,10 @@ import { GO_ANALYZER_NAME, GO_MUTATION_ANALYZER_NAME } from './go-analyzer.mts';
 import { goRouteRule, readGoFindings } from './go-findings.mts';
 import {
   applyFindingPolicy,
-  describeError,
   parseSharedArguments,
   readHeadPolicyFile,
 } from './typed/runner-readers.mts';
+import { describeError } from '../../../shared/messages/error-chain.mts';
 import { createGoContext, runGoSteps } from './go-steps.mts';
 import { readMutationFindings } from './mutation/go-mutation.mts';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';

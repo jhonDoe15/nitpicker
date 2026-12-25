@@ -6,9 +6,8 @@ import { afterEach, expect } from 'vitest';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { run } from '../../execution/processes/python-process.mts';
 import { createToolContext } from '../../python-tools.mts';
-import { FACTS_REPORT } from '../python-facts.mts';
+import { FACTS_REPORT, readFactFindings } from '../python-facts.mts';
 import type { IngestedFinding } from '../../typed/report/report-types.mts';
-import { readFactFindings } from '../../typed/report/report-views.mts';
 import { collectFacts, type FactsReport } from '../../test-support/views/test-views.mts';
 
 type FactsProject = {

@@ -10,8 +10,7 @@ import type {
   SpawnResult,
 } from './typed/process-types.mts';
 import { PYTEST_SCRIPT } from './python-test-runner.mts';
-import { mutationVersions, toolVersions } from '../python-tools.mts';
-import { runPythonTools } from '../typed/runner/runner-views.mts';
+import { mutationVersions, toolVersions, runPythonTools } from '../python-tools.mts';
 import {
   callsLog,
   contextFor,

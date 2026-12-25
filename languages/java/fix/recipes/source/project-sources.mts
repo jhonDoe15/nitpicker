@@ -1,7 +1,5 @@
 import path from 'node:path';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
-import { textsOf } from '../../../../../shared/values/readers.mts';
 import { GENERATED } from '../logic/tree-fix-recipe.mts';
 import { sourceOf, type Source } from './java-source.mts';
 
@@ -17,7 +15,7 @@ export function projectSources(
   projectRoot: string,
   read: (name: string) => string | undefined,
 ): ProjectSources {
-  const names = textsOf(callUntyped(untypedProjectFilesUnder, projectRoot))
+  const names = untypedProjectFilesUnder(projectRoot)
     .map((file) => path.relative(projectRoot, file).split(path.sep).join('/'))
     .filter((name) => !GENERATED.test(name));
   const texts = names.flatMap((name) => {
@@ -38,7 +36,7 @@ export function projectTexts(
   projectRoot: string,
   read: (name: string) => string | undefined,
 ): { readonly path: string; readonly text: string }[] {
-  return textsOf(callUntyped(untypedProjectFilesUnder, projectRoot))
+  return untypedProjectFilesUnder(projectRoot)
     .map((file) => path.relative(projectRoot, file).split(path.sep).join('/'))
     .filter((name) => CONFIGURED_TEXT.test(name) && !GENERATED.test(name))
     .flatMap((name) => {
