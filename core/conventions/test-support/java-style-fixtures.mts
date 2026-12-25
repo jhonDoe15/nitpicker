@@ -5,7 +5,7 @@ import { wrappedCall } from '../../../languages/java/conventions/measures/test-s
 import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
 import { comparedConventions, followedConventions } from './compare-policy.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import type { ComparedResult } from '../typed/convention-types.mts';
+import type { ComparedResult } from './compare-policy.mts';
 
 export type Files = Readonly<Record<string, string>>;
 

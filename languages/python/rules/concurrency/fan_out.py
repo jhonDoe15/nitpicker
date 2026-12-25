@@ -13,6 +13,7 @@ from concurrency.functions import (
     resolve_callee,
 )
 from concurrency.remote import remote_of, text_of
+from concurrency.short.lists import stated_short
 
 RULE = "unbounded-fan-out"
 SEPARATOR = "\x1f"
@@ -47,7 +48,9 @@ def reported_sites(context):
         if not isinstance(node, ast.Call):
             continue
         for site in sites_of(node, context):
-            if fixed_size(site.collection, scope, context):
+            if fixed_size(site.collection, scope, context) or stated_short(
+                site, context
+            ):
                 continue
             work = work_of(site, context)
             if work is None:

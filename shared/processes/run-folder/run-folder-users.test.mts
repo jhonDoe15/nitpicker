@@ -41,7 +41,6 @@ const OUTSIDE_A_RUN = [
   'languages/python/fix/python-fix-session.mts',
   'languages/typescript/fix/dead-code/knip-fix-step.mts',
   'languages/typescript/fix/eslint-fix.mts',
-  'languages/typescript/preset/eslint-config/react/rules/filters/react-project-lint.mts',
   'languages/typescript/reference/eslint-inventory.mts',
 ];
 

@@ -1,6 +1,6 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from '../no-accumulating-spread.mts';
-import { reported, silent } from '../costly-forms/forms/marked-cases.mts';
+import { reported, silent } from '../costly-forms/forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 const property = (name: string) => ({ messageId: 'loopProperty', data: { name } });

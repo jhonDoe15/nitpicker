@@ -174,30 +174,10 @@ func relates(condition ast.Expr, subtraction *ast.BinaryExpr, count ast.Expr) bo
 	return found
 }
 
-func leaves(body *ast.BlockStmt) bool {
-	found := false
-	ast.Inspect(body, func(node ast.Node) bool {
-		switch statement := node.(type) {
-		case *ast.ReturnStmt, *ast.BranchStmt:
-			found = true
-		case *ast.CallExpr:
-			if ident, ok := statement.Fun.(*ast.Ident); ok && ident.Name == "panic" {
-				found = true
-			}
-		}
-		return !found
-	})
-	return found
-}
-
 type site struct {
 	call        *ast.CallExpr
 	subtraction *ast.BinaryExpr
 	count       ast.Expr
-}
-
-func within(block ast.Node, call *ast.CallExpr) bool {
-	return block.Pos() <= call.Pos() && call.End() <= block.End()
 }
 
 func objectOf(pass *analysis.Pass, ident *ast.Ident) types.Object {
@@ -211,7 +191,7 @@ func guarded(cursor inspector.Cursor, at site) bool {
 	for each := range cursor.Enclosing((*ast.IfStmt)(nil), (*ast.BlockStmt)(nil)) {
 		switch node := each.Node().(type) {
 		case *ast.IfStmt:
-			branch := within(node.Body, at.call) || (node.Else != nil && within(node.Else, at.call))
+			branch := support.Contains(node.Body, at.call) || (node.Else != nil && support.Contains(node.Else, at.call))
 			if branch && relates(node.Cond, at.subtraction, at.count) {
 				return true
 			}
@@ -227,7 +207,8 @@ func guarded(cursor inspector.Cursor, at site) bool {
 func exitedBefore(block *ast.BlockStmt, at site) bool {
 	for _, statement := range block.List {
 		branch, ok := statement.(*ast.IfStmt)
-		if ok && branch.End() <= at.call.Pos() && leaves(branch.Body) && relates(branch.Cond, at.subtraction, at.count) {
+		if ok && branch.End() <= at.call.Pos() && support.LeavesEarly(branch.Body) &&
+			relates(branch.Cond, at.subtraction, at.count) {
 			return true
 		}
 	}

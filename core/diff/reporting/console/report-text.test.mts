@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderTextReport } from '../text.mts';
+import { textReport } from '../test-support/report-reading.mts';
 import type { Finding, ReportData, ReportEntry } from '../../../../shared/values/findings.mts';
 import {
   type Preset,
@@ -53,7 +53,7 @@ function diffReport(
 
 describe.each(Object.entries(PRESETS))('the diff report.txt for %s findings', (_name, preset) => {
   it('lists the failing findings first, then the report-only ones with their values', () => {
-    const lines = renderTextReport(diffReport(preset)).split('\n');
+    const lines = textReport(diffReport(preset)).split('\n');
     const failing = lines.indexOf('New failing findings:');
     const reportOnly = lines.indexOf('New report-only findings:');
 
@@ -73,7 +73,7 @@ describe.each(Object.entries(PRESETS))('the diff report.txt for %s findings', (_
       ...metricFinding(preset, 4, 12),
       metric: { name: 'fanIn', value: 12, limit: 10 },
     };
-    const lines = renderTextReport(diffReport(preset, { metrics: [limited] })).split('\n');
+    const lines = textReport(diffReport(preset, { metrics: [limited] })).split('\n');
 
     expect(lines.filter((line) => line.includes(`fanIn for ${preset.file(4)}`))).toEqual([
       `${preset.metricTool}/${preset.metricRule} ${preset.file(4)} fanIn for ${preset.file(4)} (fanIn 12, limit 10)`,
@@ -90,7 +90,7 @@ describe.each(Object.entries(PRESETS))('the diff report.txt for %s findings', (_
       headValue,
       delta: headValue - baseValue,
     });
-    const lines = renderTextReport(
+    const lines = textReport(
       diffReport(preset, {
         changedMetrics: [changed(1, 0.6667), changed(0.1, 0.2), changed(4, 7), changed(5, 2)],
       }),
@@ -106,7 +106,7 @@ describe.each(Object.entries(PRESETS))('the diff report.txt for %s findings', (_
   });
 
   it('keeps the per-tool rows with counts and counts the clean analyzers', () => {
-    const lines = renderTextReport(diffReport(preset)).split('\n');
+    const lines = textReport(diffReport(preset)).split('\n');
     const start = lines.indexOf('Per-tool counts:');
 
     expect(lines.slice(start + 1, start + 4).map((line) => line.split(':')[0])).toEqual([
@@ -118,7 +118,7 @@ describe.each(Object.entries(PRESETS))('the diff report.txt for %s findings', (_
   });
 
   it('keeps a skipped analyzer in the table', () => {
-    const lines = renderTextReport(
+    const lines = textReport(
       diffReport(preset, {
         tools: [toolCount('coverage'), toolCount('crap', { skippedBecause: 'coverage' })],
       }),

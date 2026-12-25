@@ -15,10 +15,6 @@ const PASSES = Array.from({ length: MAX_PASSES }, (_, index) => index);
 const ON_EXPRESSIONS = [...EXPRESSION_REWRITES, ...ORDERING_REWRITES];
 const ALL_REWRITES: RewriteSet = { expressions: ON_EXPRESSIONS, statements: STATEMENT_REWRITES };
 
-export const REWRITE_NAMES = [
-  ...new Set([...ON_EXPRESSIONS, ...STATEMENT_REWRITES].map(({ name }) => name)),
-];
-
 export function normalize(
   node: Term,
   options: NormalizeOptions = {},
@@ -31,10 +27,6 @@ export function normalize(
   const [only] = normal.children;
   const result = wrapped && normal.children.length === 1 && only !== undefined ? only : normal;
   return { term: result, key: key(result), rewrites: applied };
-}
-
-export function sameCondition(a: Term, b: Term): boolean {
-  return normalize(a, { booleanContext: true }).key === normalize(b, { booleanContext: true }).key;
 }
 
 function toFixedPoint(

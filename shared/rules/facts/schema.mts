@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   isBoolean,
   isCount,
@@ -19,7 +18,7 @@ import {
   type DesignList,
 } from '../design/schema/design-shapes.mts';
 import { designReferenceProblem } from '../design/schema/design-references.mts';
-import { fieldOf, listOf, messageOf } from '../../values/readers.mts';
+import { fieldOf, listOf } from '../../values/readers.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Facts } from './typed/fact-types.mts';
 
@@ -250,17 +249,4 @@ function assertFacts(facts: unknown): asserts facts is Facts {
 export function validateFacts(facts: unknown): Facts {
   assertFacts(facts);
   return facts;
-}
-
-function parsedFacts(file: string): unknown {
-  const text = readFileSync(file, 'utf8');
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new SyntaxError(messageOf(error), { cause: error });
-  }
-}
-
-export function readFactsFile(file: string): Facts {
-  return validateFacts(parsedFacts(file));
 }

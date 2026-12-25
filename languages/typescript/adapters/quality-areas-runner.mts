@@ -11,7 +11,6 @@ import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-o
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { hasProjectTests } from './test-runners/selection/project-test-files.mts';
-import type { Finding } from './static-checks/shared.mts';
 import {
   BASE_TEST_RESULTS_VARIABLE,
   TEST_RESULTS_VARIABLE,
@@ -55,10 +54,6 @@ export async function runQualityAreaReport(options: QualityAreaOptions): Promise
   return Array.isArray(result)
     ? { findings: applyAreaExceptions(result) }
     : { ...result, findings: applyAreaExceptions(result.findings) };
-}
-
-export async function runQualityArea(options: QualityAreaOptions): Promise<readonly Finding[]> {
-  return (await runQualityAreaReport(options)).findings;
 }
 
 export function hostedRun(

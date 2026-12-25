@@ -10,7 +10,8 @@ import { compactGraphText } from '../shared-graph/compact-graph.mts';
 import {
   type GraphEntryRequest,
   cruiserNodeArguments,
-  withGraphRequest,
+  GRAPH_ENTRY,
+  withGraphRequestFile,
 } from '../shared-graph/cruiser-process.mts';
 
 type Run = { readonly status: number | null; readonly stdout: string; readonly stderr: string };
@@ -89,14 +90,19 @@ function cliArguments({ patterns, config: file, exclude, includeOnly }: Case): s
   ];
 }
 
-function bothRuns(request: Case, switches = OWN_STEPS): { readonly cli: Run; readonly entry: Run } {
+async function bothRuns(
+  request: Case,
+  switches = OWN_STEPS,
+): Promise<{ readonly cli: Run; readonly entry: Run }> {
   const entryRequest = {
     ...request,
     cruiser: CRUISER,
     projectRoot: root,
     config: path.join(root, request.config),
   };
-  const entry = withGraphRequest(entryRequest, (spawnArguments) => run(spawnArguments, switches));
+  const entry = await withGraphRequestFile(entryRequest, async (requestFile) =>
+    run([...cruiserNodeArguments(), GRAPH_ENTRY, requestFile], switches),
+  );
   return { cli: run(cliArguments(request), switches), entry };
 }
 
@@ -115,16 +121,16 @@ describe('graph entry', () => {
     { patterns: ['src'], config: 'collapsed.mjs' },
     { patterns: ['src', 'test'], config: 'cached.mjs' },
     { patterns: ['.'], config: 'based.mjs' },
-  ])('writes the report the dependency-cruiser CLI writes for %o', (request) => {
-    const { cli, entry } = bothRuns(request);
+  ])('writes the report the dependency-cruiser CLI writes for %o', async (request) => {
+    const { cli, entry } = await bothRuns(request);
 
     expect(cli.status).toBe(0);
     expect([entry.status, entry.stderr]).toEqual([0, cli.stderr]);
     expect(withoutRevision(entry.stdout)).toEqual(withoutRevision(compactGraphText(cli.stdout)));
   });
 
-  it("runs dependency-cruiser's own cruise when the engine switch is off", () => {
-    const { cli, entry } = bothRuns(
+  it("runs dependency-cruiser's own cruise when the engine switch is off", async () => {
+    const { cli, entry } = await bothRuns(
       { patterns: ['src', 'test'], config: 'base.mjs' },
       CLI_FALLBACK,
     );
@@ -133,15 +139,15 @@ describe('graph entry', () => {
     expect(withoutRevision(entry.stdout)).toEqual(withoutRevision(compactGraphText(cli.stdout)));
   });
 
-  it('fails the way the CLI fails on an input that does not exist', () => {
-    const { cli, entry } = bothRuns({ patterns: ['src', 'missing'], config: 'base.mjs' });
+  it('fails the way the CLI fails on an input that does not exist', async () => {
+    const { cli, entry } = await bothRuns({ patterns: ['src', 'missing'], config: 'base.mjs' });
 
     expect(cli.status).toBe(1);
     expect(entry).toEqual({ status: 1, stdout: '', stderr: cli.stderr });
   });
 
-  it('fails the way the CLI fails on an invalid rule set', () => {
-    const { cli, entry } = bothRuns({ patterns: ['src'], config: 'package.json' });
+  it('fails the way the CLI fails on an invalid rule set', async () => {
+    const { cli, entry } = await bothRuns({ patterns: ['src'], config: 'package.json' });
 
     expect(cli.status).toBe(1);
     expect(entry).toEqual({ status: 1, stdout: '', stderr: cli.stderr });

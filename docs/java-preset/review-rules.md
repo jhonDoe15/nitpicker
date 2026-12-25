@@ -692,7 +692,18 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   while a count read from a collection's size stays a fan-out over that collection; a body that
   waits for the task (`join`, `get`, `Thread.join`) before the next element; and a stream whose
   next lazy stage joins the futures (`.map(CompletableFuture::join)` before any
-  `collect`/`toList`). A task started per batch of `Lists.partition(items, 20)` is reported, since
+  `collect`/`toList`). So does a collection or array whose size was checked earlier in the method:
+  an `if` before the loop, in the same block or one around it, that ends in `return` or `throw`
+  when `size()` or `length` is over a limit (`>`, `>=` or mirrored, alone or one side of `||`).
+  After that check the method must not assign the name, declare it again, call a method on it
+  whose name starts with `add`, `put`, `offer`, `push`, `insert`, `compute` or `merge` (or pass
+  such a method as a reference), or pass it first to `addAll`; an alias or a helper that fills it
+  is not followed. A written limit counts when it is a number from 2 to 100 (101 with `>=`), or a
+  variable or field of the same file holding one. A limit the rule cannot read, such as a
+  parameter, a method call or a field set elsewhere, counts too. Arithmetic (`10 * 10`,
+  `1 << 20`), `MAX_VALUE` and a limit read from another collection's size do not. A list declared
+  as a constant in another class is still reported, since the rule reads one file at a time.
+  A task started per batch of `Lists.partition(items, 20)` is reported, since
   the number of batches grows with the collection. The message names the iterated collection and
   the call that starts the tasks (`messages/fan-out/fan-out-details.mjs`), read from the source at the
   reported line. Limits: a `while (it.hasNext())` loop, a list of callables filled in a loop and
