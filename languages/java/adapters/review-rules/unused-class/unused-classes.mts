@@ -1,12 +1,7 @@
-import {
-  TEST_ONLY_TOOL as COUPLING,
-  UNUSED_CLASS_RULE,
-} from '../../../catalog/rules/review-rule-names.mts';
+import { UNUSED_CLASS_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { reachableFrom } from '../../../../../shared/lists/lists.mts';
-import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
-import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { EXCEPTION_HINT, allowedForm } from '../../../../../shared/policy.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
-import type { JavaFinding } from '../../typed/java-values.mts';
 import { libraryShaped } from '../needless-public/framework-shapes.mts';
 import { scannedSubtypes } from '../test-only/scanned-subtypes.mts';
 import {
@@ -17,6 +12,7 @@ import {
   type ReadProject,
 } from '../test-only/test-only-classes.mts';
 import { classKey, type Resolve, type Usages } from '../test-only/test-only-usage.mts';
+import { classFinding, type ClassFinding } from '../whole-build/class-finding.mts';
 import {
   wholeBuildFindings,
   type Checked,
@@ -25,26 +21,61 @@ import {
 } from '../whole-build/whole-build.mts';
 import { findsEveryClass, foundWithoutName } from './found-without-name.mts';
 import { hasOnlyInertAnnotations } from './inert-annotations.mts';
-import { unnamed } from './named-anywhere.mts';
+import { deadGroups } from './groups/class-groups.mts';
+import { unnamedGroups } from './named-anywhere.mts';
 
-type Finding = JavaFinding & { readonly location: { readonly line: number } };
+type Reason = { readonly why: string; readonly todo: string };
+type Judgement = {
+  readonly reason: Reason;
+  readonly classification: 'enforceable' | 'descriptive';
+};
+type Users = Usages['users'];
+type Judged = {
+  readonly groups: readonly (readonly string[])[];
+  readonly users: Users;
+};
 
-const RULE = `${COUPLING}/${UNUSED_CLASS_RULE}`;
-const MESSAGE = `Class {name} is not used: no code, test or project file names it. ${allowedForm('Delete it.')} Code outside this build is not seen. ${EXCEPTION_HINT}`;
+const LISTED = 4;
+const UNNAMED: Reason = {
+  why: 'no code, test or project file names it',
+  todo: allowedForm('Delete it.'),
+};
+const MESSAGE = `Class {name} is not used: {why}. {todo} Code outside this build is not seen. ${EXCEPTION_HINT}`;
 const REGISTERED_BY_NAME =
   /^java\.(?!beans\.|net\.(?:URLStreamHandler|ContentHandler)|.*(?:ResourceBundle|Provider|Spi)$)|\.\w*Servlet$/u;
 
-function finding({ className, source: { file }, type: { line } }: Declaration): Finding {
+function listed(names: readonly string[]): string {
+  const shown = names.length > LISTED ? names.slice(0, LISTED - 1) : names;
+  const rest = names.length - shown.length;
+  const parts = rest === 0 ? shown : [...shown, `${String(rest)} more`];
+  return [parts.slice(0, -1).join(', '), ...parts.slice(-1)].filter(Boolean).join(' and ');
+}
+
+function usedOnlyBy(member: Declaration, group: readonly Declaration[], users: Users): Reason {
+  const others = group.filter((other) => other !== member).map(({ className }) => className);
+  const [only] = others;
+  const using = users.get(keyOf(member)) ?? new Set();
+  if (only === undefined) {
+    return UNNAMED;
+  }
+  const direct = group.filter((other) => using.has(keyOf(other))).map(({ className }) => className);
   return {
-    tool: COUPLING,
-    rule: UNUSED_CLASS_RULE,
-    path: file,
-    identity: `class:${className}`,
-    symbol: className,
-    location: { line },
-    ...messageFields(MESSAGE, { name: className, exception: exceptionText(RULE, file) }),
-    classification: 'enforceable',
+    why:
+      others.length === 1
+        ? `only ${only} uses it, and nothing uses ${only} otherwise`
+        : `only ${listed(direct)} ${direct.length === 1 ? 'uses' : 'use'} it, and nothing outside this group uses ${listed(others)}`,
+    todo: allowedForm('Delete these classes together.'),
   };
+}
+
+function finding(
+  { className, source: { file }, type: { line } }: Declaration,
+  { reason, classification }: Judgement,
+): ClassFinding {
+  return classFinding(
+    { className, file, line },
+    { rule: UNUSED_CLASS_RULE, message: MESSAGE, values: reason, classification },
+  );
 }
 
 function modulesRunByApplications(
@@ -74,10 +105,12 @@ function declaredOnce(build: WholeBuild): Declaration[] {
   });
 }
 
+function isRegisteredByName(supertype: string): boolean {
+  return REGISTERED_BY_NAME.test(supertype);
+}
+
 function removable(build: WholeBuild): Declaration[] {
-  const shaped = libraryShaped(build.declarations(), (supertype) =>
-    REGISTERED_BY_NAME.test(supertype),
-  );
+  const shaped = libraryShaped(build.declarations(), isRegisteredByName);
   return declaredOnce(build).filter(
     ({ className, source, type }) =>
       !source.hasMain &&
@@ -91,40 +124,65 @@ function keyOf({ className, source }: Declaration): string {
   return classKey(source.project.qualifier, className);
 }
 
-function unusedDeclarations(build: WholeBuild): Declaration[] {
+function judgedKeys(build: WholeBuild, candidates: readonly Declaration[]): Judged {
   const { projects } = build;
   const resolve = resolver(ownersOf(projects));
   const tested = testUsages(projects, resolve);
-  const candidates = removable(build);
   const entries = build
     .sources()
     .flatMap(({ hasMain, project }) => (hasMain ? [project.qualifier] : []));
-  function unused({ production, wired, applications }: Usages): string[] {
+  function withoutFramework({ wired, applications }: Usages): string[] {
     const running = modulesRunByApplications(projects, resolve, [
       ...new Set([...applications, ...entries]),
     ]);
     return candidates
       .filter(({ source }) => running.has(source.project.qualifier))
       .map(keyOf)
-      .filter((key) => !(tested.has(key) || production.has(key) || wired.has(key)));
+      .filter((key) => !wired.has(key));
   }
-  const keys = new Set(unusedKeys(projects, resolve, unused).keys);
-  return candidates.filter((candidate) => keys.has(keyOf(candidate)));
+  function groupsOf(usages: Usages): string[][] {
+    const { users } = usages;
+    return deadGroups(
+      withoutFramework(usages).filter((key) => !tested.has(key)),
+      users,
+    );
+  }
+  const { usages } = unusedKeys(projects, resolve, withoutFramework);
+  return {
+    groups: groupsOf(usages),
+    users: usages.users,
+  };
 }
 
-function judged(build: WholeBuild): Declaration[] {
-  const unused = unusedDeclarations(build);
-  if (unused.length === 0 || findsEveryClass(build.texts())) {
+function judged(build: WholeBuild): ClassFinding[] {
+  const candidates = removable(build);
+  const { groups, users } = judgedKeys(build, candidates);
+  const byKey = new Map(candidates.map((candidate) => [keyOf(candidate), candidate]));
+  const dead = groups.map((group) =>
+    group.map((key) => byKey.get(key)).filter((member) => member !== undefined),
+  );
+  if (dead.length === 0 || findsEveryClass(build.texts())) {
     return [];
   }
   const scanned = scannedSubtypes(build.texts());
-  const isFound = foundWithoutName(build.texts(), build.declarations());
-  return unnamed(
-    unused.filter((declaration) => !(scanned.has(declaration.simpleName) || isFound(declaration))),
-    { projectRoot: build.projectRoot, texts: build.texts() },
+  const byText = foundWithoutName(build.texts(), build.declarations());
+  function isFound(declaration: Declaration): boolean {
+    return scanned.has(declaration.simpleName) || byText(declaration);
+  }
+  const unused = unnamedGroups(
+    dead.filter((group) => !group.some(isFound)),
+    build,
+  );
+  return unused.flatMap((group) =>
+    group.map((member) =>
+      finding(member, {
+        reason: usedOnlyBy(member, group, users),
+        classification: group.length === 1 ? 'enforceable' : 'descriptive',
+      }),
+    ),
   );
 }
 
-export function readUnusedClassFindings(build: WholeBuild, options: Checked): Finding[] {
-  return wholeBuildFindings(build, options, (read) => judged(read).map(finding));
+export function readUnusedClassFindings(build: WholeBuild, options: Checked): ClassFinding[] {
+  return wholeBuildFindings(build, options, judged);
 }

@@ -1,0 +1,14 @@
+diff --git a/packages/utils/src/goalGraph.ts b/packages/utils/src/goalGraph.ts
+index 0158515b..b3e94ab4 100644
+--- a/packages/utils/src/goalGraph.ts
++++ b/packages/utils/src/goalGraph.ts
+@@ -71,7 +71,8 @@ export const experimentStatus = (graph: Graph, node: GoalGraphNode): GoalNodeSta
+     return node.status;
+   const members = experimentMembers(graph, node.id);
+   const work = graph.nodes.filter(
+-    (item) => members.has(item.id) && ['task', 'decision'].includes(item.kind),
++    (item) =>
++      experimentMembers(graph, node.id).has(item.id) && ['task', 'decision'].includes(item.kind),
+   );
+   if (!work.length) return 'proposed';
+   const emptyBranch = graph.nodes.some(
