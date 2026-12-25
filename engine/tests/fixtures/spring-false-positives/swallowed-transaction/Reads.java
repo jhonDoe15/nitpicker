@@ -16,6 +16,9 @@ class Reads {
   private EntityManager entities;
   private Lookups lookups;
   private RowMapper<String> mapper;
+  private AuditedTemplate audited;
+  private AuditedOperations operations;
+  private OrderMapper generated;
 
   String oneRow(String key) {
     try {
@@ -73,5 +76,37 @@ class Reads {
     }
   }
 
+  void subclassOfTheTemplate(String key) {
+    try {
+      audited.queryForObject("select", String.class, key);
+    } catch (EmptyResultDataAccessException e) { // reported: its own query method may write
+      clear();
+    }
+    try {
+      operations.queryOrCreate(key);
+    } catch (EmptyResultDataAccessException e) { // reported: a project interface
+      clear();
+    }
+  }
+
+  void mapperOfUnknownType(String key) {
+    try {
+      jdbc.queryForObject("select", generated, key);
+    } catch (EmptyResultDataAccessException e) { // reported: a generated mapper
+      clear();
+    }
+    try {
+      jdbc.queryForObject("select", OrderMapper.INSTANCE, key);
+    } catch (EmptyResultDataAccessException e) { // reported: a generated singleton
+      clear();
+    }
+  }
+
   private void clear() {}
+}
+
+class AuditedTemplate extends JdbcTemplate {}
+
+interface AuditedOperations extends org.springframework.jdbc.core.JdbcOperations {
+  String queryOrCreate(String key);
 }

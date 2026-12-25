@@ -1,11 +1,15 @@
 //! The `catch` clauses of Spring's empty result exceptions around code that can only read with JDBC. No proxy is on
 //! the way, so nothing marks the transaction and `SpringNoSwallowedTransactionException` is wrong there.
+mod library;
+
 use super::facts::{Facts, Kind};
 use super::tx::targets;
+use library::Taken;
 use crate::java::bytecode::code::TryCatch;
+use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::report::Report;
@@ -24,18 +28,6 @@ const TEMPLATES: &[&str] = &[
 /// The callbacks a query runs, which must be shown by the code around the call.
 const CALLBACKS: &[&str] =
     &["RowMapper;", "ResultSetExtractor;", "RowCallbackHandler;", "PreparedStatementSetter;", "PreparedStatementCreator;"];
-const HARMLESS: &[&str] = &[
-    "java/",
-    "org/slf4j/",
-    "org/apache/logging/log4j/",
-    "org/apache/commons/lang3/",
-    "com/google/common/",
-    "org/springframework/util/",
-];
-/// Parts of the JDK that run code of the project.
-const RUNS_CODE: &[&str] =
-    &["java/util/function/", "java/util/concurrent/", "java/lang/reflect/", "java/lang/invoke/", "java/lang/Runnable"];
-
 fn template(program: &Program, call: &Member) -> bool {
     TEMPLATES.iter().any(|kind| program.index.is_subtype(&call.owner, kind))
 }
@@ -54,8 +46,7 @@ impl Reads<'_, '_> {
         let program = self.facts.program;
         let made = program.lambdas(flow);
         if let Some(one) = made.iter().find(|one| one.index == at) {
-            let library = one.reference.as_ref().is_none_or(|target| harmless(&target.owner));
-            return library && one.bodies.iter().all(|body| self.body(body));
+            return one.bodies.iter().all(|body| self.body(body));
         }
         let Some(call) = flow.call(at) else { return true };
         if call.owner.starts_with("org/springframework/jdbc/") && template(program, call) {
@@ -63,37 +54,54 @@ impl Reads<'_, '_> {
         }
         match self.facts.site(flow, at).as_deref().map(|site| &site.kind) {
             Some(Kind::Body { body, proxied: false, .. }) => self.body(body),
-            Some(Kind::Library(_)) => {
-                harmless(&call.owner) && (targets::direct(flow, at) || program.index.implementations(&call.owner).is_empty())
-            }
+            Some(Kind::Library(_)) => self.harmless(flow, at, call),
             _ => false,
         }
     }
 
     fn callbacks_shown(&mut self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
-        let program = self.facts.program;
         let operands = flow.operands(at);
-        let made = program.lambdas(flow);
         let callbacks = descriptor::arguments(&call.desc)
             .into_iter()
             .enumerate()
             .filter(|(_, kind)| CALLBACKS.iter().any(|one| kind.ends_with(one)));
-        callbacks.into_iter().all(|(position, _)| {
-            let identity = Origins::new(flow).identity(operands.get(position + 1).copied());
-            identity.parameters.items().is_empty()
-                && identity.terminals.items().iter().all(|node| {
-                    let node = *node as usize;
-                    match made.iter().find(|one| one.index == node) {
-                        Some(one) => !one.bodies.is_empty() && one.bodies.iter().all(|body| self.body(body)),
-                        None => flow.call(node).is_some_and(|source| harmless_factory(source)),
-                    }
-                })
+        callbacks.into_iter().all(|(position, _)| self.followed(flow, operands.get(position + 1).copied()))
+    }
+
+    fn harmless(&mut self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
+        let program = self.facts.program;
+        let fixed = flow.is(at, INVOKESTATIC);
+        let replaced = !targets::direct(flow, at)
+            && !call.owner.starts_with("java/util/")
+            && !program.index.implementations(&call.owner).is_empty();
+        if replaced || !library::receiver(flow, at, call, fixed) {
+            return false;
+        }
+        let operands = flow.operands(at);
+        let first = usize::from(!fixed);
+        descriptor::arguments(&call.desc).into_iter().enumerate().all(|(position, kind)| {
+            let given = operands.get(first + position).copied();
+            match library::taken(kind) {
+                Taken::Plain => true,
+                Taken::Collection => library::made_here(flow, given),
+                Taken::Code => self.followed(flow, given),
+            }
         })
     }
-}
 
-fn harmless(owner: &str) -> bool {
-    HARMLESS.iter().any(|start| owner.starts_with(start)) && !RUNS_CODE.iter().any(|start| owner.starts_with(start))
+    /// Whether the value can only be a function that the walk follows, or one of Spring's JDBC library.
+    fn followed(&mut self, flow: &MethodFlow, given: Option<Sources<'_>>) -> bool {
+        let made = self.facts.program.lambdas(flow);
+        let identity = Origins::new(flow).identity(given);
+        identity.parameters.items().is_empty()
+            && identity.terminals.items().iter().all(|node| {
+                let node = *node as usize;
+                match made.iter().find(|one| one.index == node) {
+                    Some(one) => !one.bodies.is_empty() && one.bodies.iter().all(|body| self.body(body)),
+                    None => flow.call(node).is_some_and(|source| harmless_factory(source)),
+                }
+            })
+    }
 }
 
 fn harmless_factory(source: &Arc<Member>) -> bool {
@@ -117,16 +125,28 @@ fn handlers(blocks: &[TryCatch]) -> BTreeMap<u32, Vec<(u32, u32)>> {
 
 pub fn run(program: &Program, report: &mut Report) {
     let mut facts = None;
+    let (mut quiet, mut loud) = (Vec::new(), HashSet::new());
     for flow in program.summarised() {
         let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
-        for (handler, ranges) in handlers(blocks) {
-            let facts = facts.get_or_insert_with(|| Facts::new(program));
-            let mut reads = Reads { facts, seen: HashSet::new() };
-            let mut covered = ranges.iter().flat_map(|(start, end)| *start as usize..*end as usize);
-            if flow.analyzed() && covered.all(|at| reads.node(&flow, at)) {
-                let first = (handler as usize..flow.len()).find(|at| flow.insn(*at).is_some());
-                first.inspect(|first| report.cover(RULE, &flow, *first, "none", "catch", false));
+        let caught = handlers(blocks);
+        for block in blocks.iter().filter(|block| block.kind.is_some()) {
+            let handler = block.handler as usize;
+            let Some(first) = (handler..flow.len()).find(|at| flow.insn(*at).is_some()) else { continue };
+            let line = (flow.owner_name().to_string(), flow.line(first));
+            let reads_only = caught.get(&block.handler).is_some_and(|ranges| {
+                let facts = facts.get_or_insert_with(|| Facts::new(program));
+                let mut reads = Reads { facts, seen: HashSet::new() };
+                let mut covered = ranges.iter().flat_map(|(start, end)| *start as usize..*end as usize);
+                flow.analyzed() && covered.all(|at| reads.node(&flow, at))
+            });
+            if reads_only {
+                quiet.push((line, flow.clone(), first));
+            } else {
+                loud.insert(line);
             }
         }
+    }
+    for (_, flow, first) in quiet.into_iter().filter(|(line, ..)| !loud.contains(line)) {
+        report.cover(RULE, &flow, first, "none", "catch", false);
     }
 }

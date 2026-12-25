@@ -378,12 +378,14 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   constructor or for-each loop, and every resource is created by such a call. A `catch` of only
   `NoResultException` or `NonUniqueResultException` also allows `EntityManager` and query calls, and
   a `catch` of only `EmptyResultDataAccessException` or `IncorrectResultSizeDataAccessException`
-  allows the `query` methods of a JDBC template that are given no row mapper or extractor object.
-  Every other call keeps the finding, also a `REQUIRES_NEW` method of another class. With compiled
-  classes, the effects engine also reads across files: it leaves alone such a JDBC catch when the
-  row mappers are lambdas of the method, and everything the `try` runs, in this class or another,
-  is a JDBC query or JDK, logging, commons-lang or Guava code, with no proxy on the way. A class
-  from a library that is not on that list keeps the finding.
+  allows the `query` methods of Spring's own JDBC template types when every argument is a literal,
+  an array or a value of a plain type such as `String`, `Long` or `UUID`, so no mapper object of
+  the project can be among them. Every other call keeps the finding, also a `REQUIRES_NEW` method
+  of another class. With compiled classes, the effects engine also reads across files: it leaves
+  alone such a JDBC catch when everything the `try` runs, in this class or another, is a JDBC query
+  whose mappers are lambdas, or a library call that can run no project code it has not read, with no
+  proxy on the way. A function, stream, iterator or view that it cannot follow keeps the finding,
+  and so does a second catch on the same line that it cannot clear.
   Not looked at: code those allowed calls run on an argument, such as a getter Jackson reads or a
   `toString` that a log message calls. `effects/SwallowedRollback` follows those across files.
 - `SpringAnnotationBeforeProxy` reports `@Transactional` (Spring, jakarta or javax), `@Async`,
