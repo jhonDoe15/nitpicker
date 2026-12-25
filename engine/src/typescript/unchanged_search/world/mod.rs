@@ -50,6 +50,7 @@ pub struct World {
     modules: RefCell<Vec<Arc<Module>>>,
     known: RefCell<HashMap<PathBuf, Option<usize>>>,
     types: RefCell<HashMap<(usize, Id), Typed>>,
+    homes: RefCell<HashMap<(usize, String), Option<(usize, String)>>>,
     steps: Cell<usize>,
 }
 
@@ -75,6 +76,7 @@ impl World {
             modules: RefCell::new(vec![Arc::new(code::module(parsed))]),
             known: RefCell::new(HashMap::from([(PathBuf::from(parsed.path), Some(0))])),
             types: RefCell::default(),
+            homes: RefCell::default(),
             steps: Cell::new(0),
         }
     }
@@ -148,7 +150,23 @@ impl World {
     }
 
     /// The module that declares a type, and its name there.
-    pub fn type_home(&self, module: usize, name: &str, links: usize) -> Option<(usize, String)> {
+    pub fn type_home(&self, module: usize, name: &str) -> Option<(usize, String)> {
+        self.home_of_type(module, name, 0)
+    }
+
+    fn home_of_type(&self, module: usize, name: &str, links: usize) -> Option<(usize, String)> {
+        let key = (module, name.to_string());
+        if let Some(known) = self.homes.borrow().get(&key) {
+            return known.clone();
+        }
+        let found = self.declaring(module, name, links);
+        if found.is_some() || links == 0 {
+            self.homes.borrow_mut().insert(key, found.clone());
+        }
+        found
+    }
+
+    fn declaring(&self, module: usize, name: &str, links: usize) -> Option<(usize, String)> {
         let code = self.module(module);
         if code.types.contains_key(name) {
             return Some((module, name.to_string()));
@@ -158,7 +176,7 @@ impl World {
         }
         let follow = |source: &str, name: &str| {
             let file = Modules::shared().followed(source, Path::new(&code.path))?;
-            self.type_home(self.load(file)?, name, links + 1)
+            self.home_of_type(self.load(file)?, name, links + 1)
         };
         if let Some((source, imported)) = code.imports.get(name) {
             return follow(source, imported.as_deref()?);
@@ -166,7 +184,7 @@ impl World {
         match code.exports.get(name) {
             Some(Export::From(source, Some(name))) => return follow(source, name),
             Some(Export::Symbol(symbol)) if code.symbols[*symbol].name != name => {
-                return self.type_home(module, &code.symbols[*symbol].name, links + 1);
+                return self.home_of_type(module, &code.symbols[*symbol].name, links + 1);
             }
             _ => {}
         }

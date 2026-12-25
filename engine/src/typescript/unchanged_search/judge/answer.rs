@@ -2,7 +2,7 @@
 use super::Judge;
 use super::loops::Turn;
 use crate::typescript::unchanged_search::code::types::Type;
-use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Kind, Symbol, Turns};
+use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Kind, Operator, Symbol, Turns};
 use crate::typescript::unchanged_search::world::calls::{Called, changes, fills, runs_for_each};
 use std::collections::HashSet;
 
@@ -118,6 +118,9 @@ impl Uses<'_, '_> {
         let code = world.module(self.module);
         let above = code.parent(id);
         match code.kind(above) {
+            Kind::Binary { operator: Operator::Same | Operator::Different, left, right } => {
+                world.is_plain(self.module, if *left == id { *right } else { *left })
+            }
             Kind::List(_) | Kind::Not(_) | Kind::Unary(_) | Kind::Binary { .. } | Kind::Template(_) => true,
             Kind::If { .. } | Kind::Switch { .. } => true,
             Kind::Loop { turns, .. } => match turns {
@@ -219,7 +222,8 @@ impl Uses<'_, '_> {
                     return false;
                 }
                 let own = Some((module, function, place));
-                if self.judge.flow.effects_of(module, function).writes.iter().any(|root| root.parameter() == own) {
+                let effects = self.judge.flow.effects_of(module, function);
+                if effects.is_unread || effects.writes.iter().any(|root| root.parameter() == own) {
                     return false;
                 }
                 match self.judge.only_reads(module, function, place) {

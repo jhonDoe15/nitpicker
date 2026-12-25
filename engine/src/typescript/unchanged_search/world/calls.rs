@@ -21,6 +21,8 @@ const CHANGES: [&str; 13] = [
 ];
 /// Methods that put their arguments into what they are called on.
 const FILLS: [&str; 6] = ["push", "unshift", "splice", "fill", "set", "add"];
+/// Methods that stores of packages have too.
+const KEYED: [&str; 6] = ["get", "has", "set", "add", "delete", "clear"];
 /// List methods that run their callback for each element.
 const EACH: [&str; 14] = [
     "forEach",
@@ -43,8 +45,8 @@ findLastIndex flat flatMap forEach get has includes indexOf join keys lastIndexO
 normalize padEnd padStart reduce reduceRight repeat replace replaceAll search slice some split startsWith substr \
 substring test exec toFixed toPrecision toISOString toString toLocaleString toLocaleDateString toLocaleTimeString \
 toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toSorted toReversed toSpliced trim trimEnd trimStart \
-values valueOf with hasOwnProperty union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom \
-getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset \
+values valueOf with hasOwnProperty union intersection difference symmetricDifference isSubsetOf isSupersetOf \
+isDisjointFrom getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset \
 getUTCFullYear getUTCMonth getUTCDate getUTCDay getUTCHours getUTCMinutes getUTCSeconds ";
 /// Types whose methods are the ones above.
 const HOLDERS: [&str; 10] =
@@ -263,8 +265,20 @@ impl World {
         {
             return false;
         }
+        if KEYED.contains(&name) && self.is_of_library(module, object) {
+            return false;
+        }
         let owner = self.type_of(module, object);
         self.holds_values(&owner.written, name)
+    }
+
+    /// The object is what a function of an installed package gives, so its methods may be the package's own.
+    fn is_of_library(&self, module: usize, object: Id) -> bool {
+        let Meaning::Value(home, call) = self.meaning(module, object) else { return false };
+        match self.module(home).kind(call) {
+            Kind::Call { callee, .. } => matches!(self.meaning(home, *callee), Meaning::Library),
+            _ => false,
+        }
     }
 
     fn holds_values(&self, written: &Type, name: &str) -> bool {

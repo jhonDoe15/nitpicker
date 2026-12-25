@@ -1,11 +1,14 @@
 //! The code of one module in a small form of its own: only what decides which values a loop reads and writes. It owns
 //! its parts, so a function of another file can be read without keeping that file's syntax tree.
 mod lower;
+mod members;
 pub mod types;
 mod walk;
 
 pub use lower::module;
+use members::Members;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 use types::{Declared, Type};
 
 pub type Id = usize;
@@ -208,8 +211,12 @@ pub struct Class {
     pub node: Id,
     pub fields: Vec<Field>,
     pub methods: Vec<(String, FunctionId)>,
+    /// Getters and setters.
+    pub accessors: Vec<(String, FunctionId)>,
     pub constructor: Option<FunctionId>,
     pub extends: bool,
+    /// The class of the same module that it extends.
+    pub base: Option<Symbol>,
 }
 
 #[derive(Debug, Clone)]
@@ -276,4 +283,5 @@ pub struct Module {
     pub imports: HashMap<String, (String, Option<String>)>,
     pub exports: HashMap<String, Export>,
     pub stars: Vec<String>,
+    members: OnceLock<Members>,
 }

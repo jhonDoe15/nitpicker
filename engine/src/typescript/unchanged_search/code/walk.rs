@@ -164,3 +164,13 @@ impl Module {
         }
     }
 }
+
+impl super::Source {
+    /// The value that a variable is set to, or is taken out of.
+    pub fn value(&self) -> Option<Id> {
+        match self.from {
+            super::From::Value(id) | super::From::Element(id) => Some(id),
+            _ => None,
+        }
+    }
+}

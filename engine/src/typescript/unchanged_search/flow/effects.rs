@@ -20,19 +20,22 @@ pub struct Effects {
     pub calls: BTreeSet<(usize, FunctionId, usize)>,
     pub is_unread: bool,
     pub waits: bool,
+    /// Hands over an element and goes on when the next one is asked for.
+    pub yields: bool,
     pub logs: bool,
     /// Reads the clock or chance.
     pub varies: bool,
 }
 
 impl Effects {
+    /// Code that cannot be followed. Nothing else is said about it, because it may do anything.
     fn unread() -> Effects {
         Effects { is_unread: true, ..Effects::default() }
     }
 
     /// Everything it does can be followed.
     pub fn is_known(&self) -> bool {
-        !self.is_unread && !self.waits && self.calls.is_empty()
+        !self.is_unread && !self.waits && !self.yields && self.calls.is_empty()
     }
 }
 
@@ -46,6 +49,7 @@ impl Grows for Effects {
         self.hands_on_this |= other.hands_on_this;
         self.is_unread |= other.is_unread;
         self.waits |= other.waits;
+        self.yields |= other.yields;
         self.logs |= other.logs;
         self.varies |= other.varies;
     }
@@ -61,12 +65,15 @@ impl Flow {
         self.solved(|| self.summary(module, function))
     }
 
-    fn region(&self, module: usize, region: Id) -> Effects {
+    pub(super) fn region(&self, module: usize, region: Id) -> Effects {
         self.deeper(Effects::unread(), || {
             let code = self.world.module(module);
             let mut found = Effects::default();
             for id in code.run_in(region) {
                 self.node(module, id, &mut found);
+                if found.is_unread {
+                    return Effects::unread();
+                }
             }
             found
         })
@@ -92,9 +99,9 @@ impl Flow {
             Kind::Assign { target, .. } | Kind::Step(target) | Kind::Delete(target) => {
                 self.written(module, *target, found);
             }
-            Kind::Loop { turns: Turns::Of { waits: true, .. }, .. } | Kind::Await(_) | Kind::Yield(_) => {
-                found.waits = true;
-            }
+            Kind::Loop { turns: Turns::Of { waits: true, .. }, .. } | Kind::Await(_) => found.waits = true,
+            Kind::Yield(_) => found.yields = true,
+            Kind::Member { object, name } => self.accessed(module, *object, name, found),
             Kind::Unread(_) => found.is_unread = true,
             Kind::Name(symbol) => {
                 if !matches!(code.symbols[*symbol].role, Role::Function(_) | Role::Class(_)) {
@@ -248,7 +255,8 @@ impl Flow {
             let function_code = code.function(function);
             let node = function_code.node;
             let mut found = self.region(module, node);
-            found.waits |= function_code.waits || function_code.yields;
+            found.waits |= function_code.waits;
+            found.yields |= function_code.yields;
             found
                 .writes
                 .retain(|root| !matches!(root, Root::Made(home, made) if *home == module && code.holds(node, *made)));

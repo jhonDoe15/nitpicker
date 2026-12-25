@@ -33,7 +33,7 @@ impl Flow {
             None => parameter.and_then(|parameter| parameter.default).map_or_else(Value::default, |default| {
                 let made = self.value_at(to.0, default);
                 let foreign = |root: &Root| !matches!(root, Root::Made(..));
-                if made.all().iter().any(foreign) { Value::outside() } else { Value::one(Root::Made(module, call)) }
+                if made.all().iter().any(foreign) { Value::outside() } else { Value::whole(Root::Made(module, call)) }
             }),
         }
     }
@@ -112,6 +112,9 @@ impl Flow {
             Called::Project { module: home, function, .. } => {
                 let mine = Some((home, function, place));
                 let summary = self.summary(home, function);
+                if summary.is_unread {
+                    return true;
+                }
                 let code = self.world.module(module);
                 let Kind::Call { given, .. } = code.kind(call) else { return true };
                 let is_plain = |(at, item): (usize, &Item)| at == place || self.world.is_plain(module, item.value);

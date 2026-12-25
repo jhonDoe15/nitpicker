@@ -1,18 +1,8 @@
 //! Values that the code writes out in full.
 use super::Seen;
-use crate::typescript::unchanged_search::code::{From, Id, Kind, Module, Role, Symbol};
+use crate::typescript::unchanged_search::code::{From, Id, Kind, Role, Symbol};
 use crate::typescript::unchanged_search::world::calls::Called;
 use crate::typescript::unchanged_search::world::{Meaning, World};
-
-/// Nothing is in it yet, so other code may fill it.
-fn is_empty(code: &Module, id: Id) -> bool {
-    match code.kind(id) {
-        Kind::Array(items) => items.is_empty(),
-        Kind::Object(entries) => entries.is_empty(),
-        Kind::Call { given, makes, .. } => *makes && given.is_empty(),
-        _ => false,
-    }
-}
 
 impl World {
     /// Whether a value is written out in the code, all of it.
@@ -67,13 +57,13 @@ impl World {
         }
         match (&named.role, named.sources.as_slice()) {
             (Role::Import(..), _) => match self.symbol_meaning(module, symbol) {
-                Meaning::Value(home, value) => !is_empty(&self.module(home), value) && self.fixed(home, value, seen),
+                Meaning::Value(home, value) => !self.module(home).is_new(value) && self.fixed(home, value, seen),
                 Meaning::Function(..) => true,
                 _ => false,
             },
             (Role::Function(_) | Role::Class(_) | Role::Enum, _) => true,
             (_, [only]) => match only.from {
-                From::Value(value) => !is_empty(&code, value) && self.fixed(module, value, seen),
+                From::Value(value) => !code.is_new(value) && self.fixed(module, value, seen),
                 From::Element(list) => self.fixed(module, list, seen),
                 _ => false,
             },

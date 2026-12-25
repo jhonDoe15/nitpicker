@@ -2,6 +2,7 @@
 mod answer;
 mod exits;
 mod gates;
+mod lazy;
 mod loops;
 mod steady;
 

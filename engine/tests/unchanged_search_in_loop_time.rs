@@ -94,3 +94,17 @@ fn many_loops_in_loops() {
     );
     assert_eq!(found_in_time("loops", &code), 1);
 }
+
+#[test]
+fn a_class_with_many_methods_that_call_each_other() {
+    let methods = lines(3000, |i| {
+        let next = i % 3000 + 1;
+        format!(
+            "  private m{i}(id: string) {{ this.count = this.m{next}(id) + this.m{next}(id); return this.count; }}\n"
+        )
+    });
+    let run = "  run(links: Map<string, string[]>, ids: string[], a: string) {
+    return ids.filter((id) => this.m1(id) > 0 && below(links, a).has(id));
+  }\n";
+    assert_eq!(found_in_time("methods", &format!("export class T {{\n  private count = 0;\n{methods}{run}}}\n")), 0);
+}

@@ -3,7 +3,7 @@ use super::super::types::key_name;
 use super::super::{Class, Field, From, Function, FunctionId, Id, Kind, Parameter};
 use super::{Builder, annotation};
 use oxc_ast::ast::{
-    self, ArrowFunctionExpression, ClassElement, FormalParameters, MethodDefinitionKind, TSAccessibility,
+    self, ArrowFunctionExpression, ClassElement, Expression, FormalParameters, MethodDefinitionKind, TSAccessibility,
 };
 use oxc_span::GetSpan;
 
@@ -109,14 +109,21 @@ impl Builder<'_> {
             }
             return;
         }
+        if let Some(name) = name.as_ref().filter(|_| method.kind != MethodDefinitionKind::Method && !method.r#static) {
+            self.module.classes[class].accessors.push((name.clone(), index));
+        }
         let plain = method.kind == MethodDefinitionKind::Method && !method.r#static;
         let kept = name.filter(|_| plain).unwrap_or_else(|| "?".to_string());
         self.module.classes[class].methods.push((kept, index));
     }
 
     pub fn class(&mut self, written: &ast::Class) -> Id {
+        let base = match written.heritage.as_ref().map(|heritage| &heritage.expression) {
+            Some(Expression::Identifier(name)) => self.symbol(name),
+            _ => None,
+        };
         let extends = written.heritage.is_some();
-        self.module.classes.push(Class { extends, ..Class::default() });
+        self.module.classes.push(Class { extends, base, ..Class::default() });
         let class = self.module.classes.len() - 1;
         for element in &written.body.body {
             match element {

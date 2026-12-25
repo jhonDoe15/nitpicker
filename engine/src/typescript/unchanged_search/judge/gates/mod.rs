@@ -160,12 +160,12 @@ impl Judge<'_> {
 
     /// A filter before the loop lets one element through.
     fn list_is_pinned(&self, turn: &Turn) -> bool {
-        let mut at = turn.list;
-        while let Some(list) = at {
+        let (mut at, mut seen) = (turn.list, HashSet::new());
+        while let Some(list) = at.filter(|list| seen.insert(*list)) {
             at = match self.code.kind(list) {
                 Kind::Name(symbol) => match self.code.symbols[*symbol].sources.as_slice() {
                     [only] if only.path.is_empty() => match only.from {
-                        From::Value(value) => Some(value).filter(|value| *value != list),
+                        From::Value(value) => Some(value),
                         _ => None,
                     },
                     _ => None,

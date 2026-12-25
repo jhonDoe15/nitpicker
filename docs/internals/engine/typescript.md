@@ -312,12 +312,14 @@ JavaScript file at a time, together with the modules of the project it imports, 
 of these hold:
 
 1. The function it calls, or one that hands on what it was given, searches a graph or tree: a recursion over the links
-   of a node, a list of work that grows while it is read, a climb from parent to parent, or passes that repeat until
-   nothing changes. One pass over a list is not a search, and neither is following a single link.
+   of a node, a list of work that grows while it is read, or a climb from parent to parent. One
+   pass over a list is not a search, and neither is following a single link.
 2. The search gives the same answer on every turn. What the call is given and what the functions behind it read are
    traced to the objects they come from, and nothing the loop does may write one of these. A call whose code cannot be
    read may write everything, unless it is a built-in that is known not to. An `await` or a `yield` lets
-   other code run, so it silences the loop too.
+   other code run, so it silences the loop too. A generator that the loop goes through runs between the
+   turns, so what it does counts as part of the loop. So does a getter or setter of a class, when the type of its object
+   is known.
 3. The loop can take many turns and the graph can grow: lists and graphs written out in the code are small.
 4. Many turns reach the call: no `return`, `break` or test in front of it lets only one or a few through.
 5. The turns can share one answer: nobody changes it, keeps it as an object of its own, or compares it by identity.
@@ -334,7 +336,13 @@ Known limits:
 
 - A library function whose code is not read, such as lodash `isEqual`, silences every loop that calls it.
 - Loops that wait for something on each turn are not reported.
-- A search written in the loop itself, not in a function, is not reported.
+- A search written in the loop itself, not in a function, is not reported. Neither are passes over a list that repeat
+  until nothing changes.
+- A method that a class of another file overrides, or a function of an exported object that another file replaces, is
+  read as it is written where it is declared.
+- `get`, `find`, `push` and the like are taken for the built-in ones on an object whose type is not written down. Only
+  `get`, `has`, `set`, `add`, `delete` and `clear` of what a function of a package gives are not.
+- A getter or setter of an object whose type is not known is taken for a plain field.
 - Test files, stories, mocks, declaration files and minified files are not looked at.
 
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)

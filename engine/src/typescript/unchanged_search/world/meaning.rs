@@ -85,21 +85,20 @@ impl World {
 
     pub fn method(&self, module: usize, class: usize, name: &str) -> Option<FunctionId> {
         let code = self.module(module);
-        let class = &code.classes[class];
-        let replaced = || {
-            code.nodes.iter().any(|node| match node.kind {
-                Kind::Assign { target, .. } => {
-                    matches!(code.kind(target), Kind::Member { object, name: written }
-                        if written == name && matches!(code.kind(*object), Kind::This))
-                }
-                _ => false,
-            })
-        };
-        let mut found = class.methods.iter().filter(|(known, _)| known == name);
+        let mut found = code.classes[class].methods.iter().filter(|(known, _)| known == name);
         match (found.next(), found.next()) {
-            (Some((_, function)), None) => (!replaced()).then_some(*function),
+            (Some((_, function)), None) => (!code.replaces(name) && !code.overrides(class, name)).then_some(*function),
             _ => None,
         }
+    }
+
+    /// The getters and setters of a class that a member stands for.
+    pub fn accessors(&self, module: usize, object: Id, name: &str) -> Vec<(usize, FunctionId)> {
+        let owner = self.type_of(module, object);
+        let Type::Instance(class) = owner.written else { return Vec::new() };
+        let code = self.module(owner.module);
+        let named = code.classes[class].accessors.iter().filter(|(known, _)| known == name);
+        named.map(|(_, function)| (owner.module, *function)).collect()
     }
 
     fn member(&self, module: usize, object: Id, name: &str, links: usize) -> Meaning {

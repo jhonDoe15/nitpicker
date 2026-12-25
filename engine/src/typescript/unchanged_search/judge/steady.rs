@@ -143,23 +143,32 @@ impl Judge<'_> {
             }
             writes.extend(done.writes);
         }
+        let Some(between) = self.between_turns(turn) else { return false };
+        if between.assigns.iter().any(|symbol| read.contains(symbol)) {
+            return false;
+        }
+        writes.extend(between.writes);
+        if writes.is_empty() {
+            return true;
+        }
+        let here = read.iter().filter(|(home, _)| *home == 0);
+        let mut reached: BTreeSet<Root> =
+            here.flat_map(|(_, symbol)| self.flow.symbol_value(0, *symbol).all()).collect();
         let harmless = |root: &Root| match root {
             Root::Made(..) => true,
-            Root::Field(..) => !search.hands_on_this && !search.fields.contains(root),
+            Root::Field(..) => {
+                let named = search.hands_on_this || reached.contains(&Root::This);
+                !named && !search.fields.contains(root)
+            }
             _ => false,
         };
         if !writes.iter().all(harmless) {
             return false;
         }
-        let made: BTreeSet<Root> = writes.into_iter().filter(is_made).collect();
-        if made.is_empty() {
-            return true;
+        if writes.iter().any(is_made) {
+            reached.extend(self.given_away(turn));
         }
-        let mut reached = self.given_away(turn);
-        for (_, symbol) in read.iter().filter(|(home, _)| *home == 0) {
-            reached.extend(self.flow.symbol_value(0, *symbol).all());
-        }
-        made.is_disjoint(&reached)
+        writes.is_disjoint(&reached)
     }
 
     pub fn finds_the_same(&self, call: Id, turn: &Turn, effects: &Effects) -> bool {

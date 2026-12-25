@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 const PLAIN: &str = " has includes indexOf lastIndexOf findIndex findLastIndex some every join trim trimStart trimEnd \
 toFixed toPrecision toString toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toLocaleString \
 toLocaleDateString toLocaleTimeString toISOString padStart padEnd repeat replace replaceAll startsWith endsWith \
-substr substring charAt charCodeAt codePointAt localeCompare search test normalize getTime valueOf forEach push unshift \
-delete clear hasOwnProperty isSubsetOf isSupersetOf isDisjointFrom ";
+substr substring charAt charCodeAt codePointAt localeCompare search test normalize getTime valueOf forEach push \
+unshift delete clear hasOwnProperty isSubsetOf isSupersetOf isDisjointFrom ";
 const PARTS: [&str; 7] = ["get", "find", "findLast", "at", "pop", "shift", "exec"];
 const ITSELF: [&str; 6] = ["sort", "reverse", "fill", "copyWithin", "set", "add"];
 
@@ -49,6 +49,11 @@ impl Root {
 impl Value {
     pub fn one(root: Root) -> Value {
         Value { top: BTreeSet::from([root]), inner: BTreeSet::new() }
+    }
+
+    /// A new object that is new in all its parts.
+    pub fn whole(root: Root) -> Value {
+        Value { inner: BTreeSet::from([root]), ..Value::one(root) }
     }
 
     pub fn outside() -> Value {
@@ -103,6 +108,9 @@ impl Flow {
     }
 
     pub(super) fn value_at(&self, module: usize, id: Id) -> Value {
+        if self.world.is_plain(module, id) {
+            return Value::default();
+        }
         self.deeper(Value::outside(), || self.read(module, id))
     }
 
@@ -120,6 +128,9 @@ impl Flow {
             Kind::Name(symbol) => self.variable(module, *symbol),
             Kind::Global(_) | Kind::Unread(_) => Value::outside(),
             Kind::This => Value::one(Root::This),
+            Kind::Member { object, name } if !self.world.accessors(module, *object, name).is_empty() => {
+                self.value_at(module, *object).part().joined(Value::outside())
+            }
             Kind::Member { object, name } => match self.own_field(module, *object, name) {
                 Some(field) => Value { top: BTreeSet::from([field]), inner: BTreeSet::from([Root::Outside]) },
                 None => self.value_at(module, *object).part(),
@@ -266,13 +277,19 @@ impl Flow {
                     self.callback_answer(module, given.get(1), first().part()).held_by(made)
                 }
                 "Object.create" => Value::outside(),
-                name if name.starts_with("JSON.") || name == "structuredClone" => Value::one(made),
+                name if name.starts_with("JSON.") || name == "structuredClone" => Value::whole(made),
                 _ => {
                     let first = first();
                     first.clone().joined(first.part().part()).joined(self.items(module, given).part()).held_by(made)
                 }
             },
-            Called::Class { .. } => self.items(module, given).held_by(made),
+            Called::Class { module: home, class } => {
+                let own = if self.is_self_made(home, class) { Value::whole(made) } else { Value::outside() };
+                Value {
+                    inner: own.inner.union(&self.items(module, given).all()).copied().collect(),
+                    ..Value::one(made)
+                }
+            }
             Called::Project { module: home, function, receiver } => {
                 let answer = self.answer(home, function);
                 self.translated(module, id, (home, function), receiver, &answer)

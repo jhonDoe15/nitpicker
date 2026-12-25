@@ -31,7 +31,7 @@ impl World {
         match written {
             Type::Named(name, given) => {
                 let first = || given.first().cloned().unwrap_or(Type::Unknown);
-                if let Some((home, name)) = self.type_home(module, name, 0) {
+                if let Some((home, name)) = self.type_home(module, name) {
                     return self.declared(home, &name, depth);
                 }
                 match name.as_str() {
