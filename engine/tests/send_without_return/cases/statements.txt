@@ -1,0 +1,368 @@
+=== a_loop_with_a_name
+app.post('/orders', async (req, res) => {
+  search: for (const order of req.body.orders) {
+    for (const item of order.items) {
+      if (!item.price) {
+        res.status(400).json({ error: 'No price' });
+        break search;
+      }
+      if (item.free) continue search;
+      if (item.last) break;
+      if (item.hidden) continue;
+    }
+  }
+});
+
+=== the_rest_after_a_loop_with_a_name
+app.post('/orders', async (req, res) => {
+  search: for (const order of req.body.orders) {
+    if (!order.price) {
+      res.status(400).json({ error: 'No price' }); //~ if res response
+      break search;
+    }
+  }
+  await saveOrders(req.body.orders);
+});
+
+=== a_block_with_a_name
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  check: {
+    if (req.body.checked) break check;
+    await saveOrder(req.body);
+  }
+});
+
+=== a_loop_that_ends_only_with_a_break
+app.post('/orders', async (req, res) => {
+  while (true) {
+    const order = nextOrder();
+    if (!order.price) {
+      res.status(400).json({ error: 'No price' }); //~ if res response
+      break;
+    }
+    if (order.last) break;
+  }
+  await saveOrders(req.body.orders);
+});
+
+=== a_loop_that_never_ends
+app.post('/orders', async (req, res) => {
+  for (;;) {
+    const order = nextOrder();
+    if (!order.price) {
+      res.status(400).json({ error: 'No price' });
+      return;
+    }
+  }
+  await saveOrders(req.body.orders);
+});
+
+=== loops_of_every_kind_after_the_answer
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  for (let place = 0; place < 3; place++) {
+    await saveOrder(place);
+  }
+  for (place = 1; place < 3; ) {
+    place += 1;
+  }
+  do {
+    await saveOrder(place);
+  } while (place < 5);
+  while (place < 7) {
+    place += 1;
+  }
+});
+
+=== the_answer_stands_in_a_loop_that_runs_once
+app.post('/orders', async (req, res) => {
+  do {
+    if (!req.user) {
+      res.status(401).json({ error: 'Sign in first' }); //~ if res response
+    }
+  } while (!req.body);
+  await saveOrder(req.body);
+});
+
+=== a_try_with_only_a_finally
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  try {
+    await saveOrder(req.body);
+  } finally {
+    stopTimer();
+  }
+});
+
+=== a_parameter_that_the_try_was_to_set
+async function create(req, res, order) {
+  try {
+    order = await readOrder(req);
+  } catch (error) {
+    res.status(400).json({ error: error.message }); //~ catch res response
+  }
+  if (order) {
+    await saveOrder(order);
+  }
+}
+
+=== a_function_declared_after_the_answer
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  function save() {
+    return saveOrder(req.body);
+  }
+});
+
+=== a_throw_after_the_answer
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  throw new Error('Not built yet');
+});
+
+=== the_work_stands_in_one_arm_of_a_choice
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  req.user ? await saveOrder(req.body) : undefined;
+  const saved = !req.user ? undefined : await saveOrder(req.body);
+});
+
+=== the_work_stands_behind_an_and
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  req.user && (await saveOrder(req.body));
+  !req.user || (await saveOrder(req.body));
+});
+
+=== the_work_stands_behind_a_missing_value
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  const order = req.body ?? (await readOrder(req));
+});
+
+=== plain_values_are_no_work
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  const now = new Date();
+  const total = Math.max(1, req.body.amount);
+  let count = 0;
+  count++;
+  [count] = [total];
+  count = parseInt('4', 10);
+});
+
+=== a_value_made_of_work
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  const orders = new Set(readOrders(req.user));
+});
+
+=== an_object_made_for_the_others
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  const order = new Order(req.body);
+});
+
+=== a_waited_for_value_is_work
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  await saving;
+});
+
+=== a_counter_outside_the_handler
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  orders++;
+});
+
+=== a_member_of_what_a_call_gives
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  ({}).seen = true;
+});
+
+=== an_item_of_what_a_literal_gives
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  [][0] = true;
+});
+
+=== a_member_of_this
+class Orders {
+  create(req, res) {
+    if (!req.user) {
+      res.status(401).json({ error: 'Sign in first' }); //~ if res response
+    }
+    this.count = 1;
+  }
+}
+
+=== an_imported_counter
+import { totals } from './totals';
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  totals.orders = 1;
+});
+
+=== a_log_line_that_waits
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  logger.info(await saveOrder(req.body));
+});
+
+=== clean_up_of_a_closed_connection
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  req.destroy();
+});
+
+=== something_else_is_destroyed
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  makeSession().destroy();
+});
+
+=== the_uploaded_file_is_removed
+app.post('/orders', async (req, res) => {
+  const { file } = req;
+  const picture = req.files.picture;
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  unlinkSync(file.path);
+  fs.unlinkSync(picture.path);
+});
+
+=== another_file_is_removed
+app.post('/orders', async (req, res) => {
+  const { order } = req;
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  unlinkSync(order.path);
+});
+
+=== nothing_is_named_for_removal
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  remove();
+  makeRemover()();
+});
+
+=== the_answer_is_closed_afterwards
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  res.end();
+});
+
+=== a_promise_that_is_settled_with_work
+function readOrder(id) {
+  return new Promise((resolve, reject) => {
+    if (!id) {
+      reject(new Error('No id'));
+    }
+    resolve(cache[id]);
+  });
+}
+
+=== a_callback_refuses_inside_a_promise
+function readOrder(id, callback) {
+  return new Promise((resolve) => {
+    if (!id) {
+      callback(new Error('No id')); //~ if callback()
+    }
+    resolve(findOrder(id));
+  });
+}
+
+=== a_loop_without_a_start
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  for (; hasOrder(); ) {
+    await saveOrder(req.body);
+  }
+});
+
+=== the_answer_stands_in_a_finally
+app.post('/orders', async (req, res) => {
+  try {
+    startTimer();
+  } finally {
+    if (!req.user) {
+      res.status(401).json({ error: 'Sign in first' }); //~ if res response
+    }
+  }
+  await saveOrder(req.body);
+});
+
+=== the_work_depends_on_something_else
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  req.body.items && (await saveOrder(req.body));
+});
+
+=== a_query_written_as_a_template
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  sql`insert into orders values (${req.body.id})`;
+});
+
+=== a_loop_without_an_end_after_the_answer
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  for (;;) {
+    if (!hasOrder()) break;
+    await saveOrder(req.body);
+  }
+});
