@@ -19,6 +19,7 @@ import type { State } from '../run/state.mts';
 import { isQuiet, isValue } from './quiet.mts';
 
 const { DefinitionType } = TSESLint.Scope;
+const FAILS = 'fails';
 const THROWS_ON_NOTHING = new Set(['JSON.parse', 'Buffer.from']);
 const SWITCHED = new Set(['true', 'false']);
 const ALWAYS_WORK = new Set<string>([
@@ -38,14 +39,14 @@ function chosenOf({ file, state }: Look, node: TSESTree.Node): readonly TSESTree
     const verdict = verdictOf(file, node.test, state);
     return [
       node.test,
-      ...(verdict === 'fails' ? [] : [node.consequent]),
+      ...(verdict === FAILS ? [] : [node.consequent]),
       ...(verdict === 'holds' ? [] : [node.alternate]),
     ];
   }
   if (node.type !== AST_NODE_TYPES.LogicalExpression || node.operator === '??') {
     return syntaxChildren(node);
   }
-  const isDone = verdictOf(file, node.left, state) === (node.operator === '||' ? 'holds' : 'fails');
+  const isDone = verdictOf(file, node.left, state) === (node.operator === '||' ? 'holds' : FAILS);
   return isDone ? [node.left] : [node.left, node.right];
 }
 
@@ -59,7 +60,7 @@ function endsStep({ file, answer, state }: Look, call: TSESTree.CallExpression):
     continuationOwner(file, callee) !== undefined &&
     error?.type === AST_NODE_TYPES.Identifier &&
     others.length === 0 &&
-    verdictOf(file, error, state) === 'fails'
+    verdictOf(file, error, state) === FAILS
   );
 }
 

@@ -12,6 +12,7 @@ import {
 } from '../file-view.mts';
 
 const STATUS = 'status';
+const WRITE_HEAD = 'writeHead';
 const SENDERS = new Set([
   'send',
   'json',
@@ -31,13 +32,13 @@ const CHAINED = new Set([
   'type',
   'contentType',
   'cookie',
-  'writeHead',
+  WRITE_HEAD,
   'setHeader',
   'append',
   'clearCookie',
 ]);
-const WITH_STATUS = new Set([STATUS, 'code', 'writeHead', 'sendStatus']);
-const BEGINNINGS = new Set(['writeHead', 'write', 'flushHeaders']);
+const WITH_STATUS = new Set([STATUS, 'code', WRITE_HEAD, 'sendStatus']);
+const BEGINNINGS = new Set([WRITE_HEAD, 'write', 'flushHeaders']);
 const SUCCESSES = new Set([
   'OK',
   'CREATED',

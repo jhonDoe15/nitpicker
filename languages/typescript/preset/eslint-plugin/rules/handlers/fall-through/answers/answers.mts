@@ -98,6 +98,22 @@ export function handsOn(file: File, argument: TSESTree.Node): boolean {
   });
 }
 
+function answerByFunction(
+  file: File,
+  call: TSESTree.CallExpression,
+  callee: TSESTree.Identifier,
+): Answer | undefined {
+  const { name } = callee;
+  const error = nameOf(call.arguments[0]);
+  if (settledPlace(file, callee) === 1) {
+    return { text: `${name}()`, name, channel: 'rejection', weight: 'refusal', error };
+  }
+  const weight = continuationWeight(file, call, callee);
+  return weight === undefined
+    ? undefined
+    : { text: `${name}()`, name, channel: 'continuation', weight, error };
+}
+
 export function answerOf(file: File, expression: TSESTree.Node): Answer | undefined {
   const call = callOf(expression);
   if (call === undefined) {
@@ -108,17 +124,7 @@ export function answerOf(file: File, expression: TSESTree.Node): Answer | undefi
     const weight = responseWeight(file, call, root);
     return { text: `${root} response`, name: root, channel: 'response', weight, error: undefined };
   }
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const { name } = callee;
-  const error = nameOf(call.arguments[0]);
-  if (settledPlace(file, callee) === 1) {
-    return { text: `${name}()`, name, channel: 'rejection', weight: 'refusal', error };
-  }
-  const weight = continuationWeight(file, call, callee);
-  return weight === undefined
-    ? undefined
-    : { text: `${name}()`, name, channel: 'continuation', weight, error };
+  return call.callee.type === AST_NODE_TYPES.Identifier
+    ? answerByFunction(file, call, call.callee)
+    : undefined;
 }

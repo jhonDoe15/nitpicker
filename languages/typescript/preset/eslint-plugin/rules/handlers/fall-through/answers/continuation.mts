@@ -57,7 +57,8 @@ export function continuationOwner(file: File, node: TSESTree.Identifier): Functi
   if (place === undefined || place.index !== place.fn.params.length - 1) {
     return undefined;
   }
-  const isGivingBack = node.name === 'done' && isIdentifierNamed(place.fn.params.at(-2), 'client');
+  const before = place.fn.params.slice(0, place.index).at(-1);
+  const isGivingBack = node.name === 'done' && isIdentifierNamed(before, 'client');
   return isGivingBack ? undefined : place.fn;
 }
 

@@ -6,7 +6,7 @@ import { ancestorsOf, depthFirst, nameOf, type SourceCode } from '../../typed/no
 import { enclosingFunction, isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
-export const RESPONSES = new Set<string>(['res', 'response', 'reply']);
+export const RESPONSES: ReadonlySet<string> = new Set(['res', 'response', 'reply']);
 const WRAPPERS = new Set<string>([
   AST_NODE_TYPES.TSAsExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,

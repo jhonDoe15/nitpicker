@@ -30,14 +30,20 @@ const AT_ONCE = new Set<string | undefined>([
 
 type Needed = { readonly flag: TSESTree.Node; readonly value: boolean };
 
-function neededParts(test: TSESTree.Node, value: boolean): Needed[] {
-  const flag = bare(test);
-  if (flag.type === AST_NODE_TYPES.UnaryExpression && flag.operator === '!') {
-    return neededParts(flag.argument, !value);
+function neededParts(test: TSESTree.Node): Needed[] {
+  const needed: Needed[] = [];
+  const pending: Needed[] = [{ flag: test, value: true }];
+  for (const { flag: part, value } of pending) {
+    const flag = bare(part);
+    if (flag.type === AST_NODE_TYPES.UnaryExpression && flag.operator === '!') {
+      pending.push({ flag: flag.argument, value: !value });
+    } else if (value && flag.type === AST_NODE_TYPES.LogicalExpression && flag.operator === '&&') {
+      pending.push({ flag: flag.left, value }, { flag: flag.right, value });
+    } else {
+      needed.push({ flag, value });
+    }
   }
-  return value && flag.type === AST_NODE_TYPES.LogicalExpression && flag.operator === '&&'
-    ? [flag.left, flag.right].flatMap((side) => neededParts(side, value))
-    : [{ flag, value }];
+  return needed;
 }
 
 function runsLater(write: TSESTree.Node, flag: TSESTree.Node): boolean {
@@ -80,15 +86,15 @@ function isTooLateCheck(file: File, { kind, node, arm }: Branch, { name }: Answe
     return false;
   }
   const isOwn = enclosingFunction(node)?.params.some((param) => isIdentifierNamed(param, name));
-  return neededParts(node.test, true).some((needed) => {
+  return neededParts(node.test).some((needed) => {
     const isOfObject = objectOf(needed.flag)?.type === AST_NODE_TYPES.ThisExpression;
     const isKnown = isOfObject ? isOwn !== true : isUnswitched(file, needed);
     return isKnown && isSwitchedElsewhere(file, needed);
   });
 }
 
-function mentions(node: TSESTree.Node | null, name: string): boolean {
-  return node !== null && subtree(node).some((inner) => isIdentifierNamed(inner, name));
+function mentions(node: TSESTree.Node | undefined, name: string): boolean {
+  return node !== undefined && subtree(node).some((inner) => isIdentifierNamed(inner, name));
 }
 
 function dealsWith(link: TSESTree.Node, error: string): boolean {
@@ -96,7 +102,7 @@ function dealsWith(link: TSESTree.Node, error: string): boolean {
   if (parent?.type === AST_NODE_TYPES.IfStatement) {
     return parent.consequent === link && mentions(parent.test, error);
   }
-  return parent?.type === AST_NODE_TYPES.CatchClause && mentions(parent.param, error);
+  return parent?.type === AST_NODE_TYPES.CatchClause && mentions(parent.param ?? undefined, error);
 }
 
 function failureAround(branch: TSESTree.Node, error: string): TSESTree.Node | undefined {

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../../../typed/node-views.mts';
+import { chainOf, nameOf } from '../../../typed/node-views.mts';
 import {
   bare,
   definitionOf,
@@ -33,11 +33,16 @@ export function isOpenCheck(file: File, node: TSESTree.Node): boolean {
   );
 }
 
-export function saysAnswered(file: File, condition: TSESTree.Node, holds: boolean): boolean {
-  const test = bare(condition);
+function negated(test: TSESTree.Node): TSESTree.Node | undefined {
   return test.type === AST_NODE_TYPES.UnaryExpression && test.operator === '!'
-    ? saysAnswered(file, test.argument, !holds)
-    : holds && isOpenCheck(file, test);
+    ? bare(test.argument)
+    : undefined;
+}
+
+export function saysAnswered(file: File, condition: TSESTree.Node, holds: boolean): boolean {
+  const tests = chainOf<TSESTree.Node>(bare(condition), negated);
+  const isPlain = tests.length % 2 === 1;
+  return holds === isPlain && tests.slice(-1).some((test) => isOpenCheck(file, test));
 }
 
 function givenBy(statement: TSESTree.Node): TSESTree.Node | undefined {
