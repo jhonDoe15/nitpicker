@@ -5,7 +5,7 @@ import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture
 import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
 import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { createdFilesTracker, installStrykerTsconfig } from './stryker-config.mts';
 
 const { temporaryRoot } = useGitFixtures();

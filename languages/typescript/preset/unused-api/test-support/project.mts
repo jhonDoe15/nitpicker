@@ -8,7 +8,8 @@ import {
 } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
-import { analyzeUnusedApi } from '../analyze.mts';
+import { unusedApiPlan } from '../analyze.mts';
+import { runTypedPlan } from '../engine/typed-plans.mts';
 
 type Files = Readonly<Record<string, unknown>>;
 type Policy = Readonly<Record<string, unknown>>;
@@ -62,12 +63,13 @@ export function analyzeProject(
     const transform = layoutTransformFor(TYPESCRIPT_CONFIG, resolveLayoutFor(fullPolicy));
     const source = readFileSync(path.join(packageRoot, TYPESCRIPT_CONFIG), 'utf8');
     writeFileSync(configPath, configSource ?? transform?.(source, configPath) ?? source);
-    return analyzeUnusedApi({
+    const plan = unusedApiPlan({
       projectRoot: root,
       configPath,
       analyzerName: 'structure',
       environment,
     });
+    return runTypedPlan(plan, environment);
   });
 }
 

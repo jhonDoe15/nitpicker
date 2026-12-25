@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { RULE_IDS } from '../../../../../../shared/policy.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
-import { casesOf, filesOf, markedLines, type Reader, reportedLines } from './limit-cases.mts';
+import {
+  casesOf,
+  filesOf,
+  markedLines,
+  type Reader,
+  reportedLines,
+} from './test-support/limit-cases.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-jsx-signatures-');
 const READERS: readonly Reader[] =

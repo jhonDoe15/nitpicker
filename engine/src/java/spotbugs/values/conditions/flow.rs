@@ -161,10 +161,10 @@ fn apply(context: &Context, state: &mut State, step: Node) {
             }
         }
         "method_invocation" | "object_creation_expression" if state.has_fields() && super::calls::changes(context, step) => {
-            state.call(super::calls::rewritten(context));
+            state.call(&crate::java::spotbugs::stored_anywhere::stores(context.project, context.elsewhere).rewritten);
         }
         "parenthesized_expression" if state.has_fields() && parent(step).is_some_and(|holder| holder.kind() == "synchronized_statement") => {
-            state.call(super::calls::rewritten(context));
+            state.call(&crate::java::spotbugs::stored_anywhere::stores(context.project, context.elsewhere).rewritten);
         }
         "binary_expression" => {
             if let Some(found) = test(context, step) {

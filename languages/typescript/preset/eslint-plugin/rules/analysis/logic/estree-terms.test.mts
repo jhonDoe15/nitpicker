@@ -1,11 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
-import { normalize, sameCondition } from '../../../../../../../shared/logic/normalize.mts';
+import { normalize } from '../../../../../../../shared/logic/normalize.mts';
 import { print } from '../../../../../../../shared/logic/print.mts';
 import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 import { probed } from '../../../test-support/probes/probe.mts';
 import { programOf } from '../../../test-support/parser-program.mts';
 import { toTerm, type TermOptions } from './estree-terms.mts';
+
+function sameCondition(...terms: readonly [Term, Term]): boolean {
+  const [left, right] = terms.map((term) => normalize(term, { booleanContext: true }).key);
+  return left === right;
+}
 
 function parsed(code: string, options: TermOptions = {}) {
   const ast = programOf(code);

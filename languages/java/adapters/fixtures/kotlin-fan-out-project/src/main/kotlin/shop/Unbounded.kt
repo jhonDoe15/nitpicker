@@ -112,5 +112,28 @@ class Unbounded(
         requests.map { async { sharedClient.send(it, HttpResponse.BodyHandlers.ofString()) } }.awaitAll()
     }
 
+    suspend fun cappedTooHigh(urls: List<String>) = coroutineScope {
+        require(urls.size <= 5000)
+        urls.map { async { pages.page(it) } }.awaitAll()
+    }
+
+    suspend fun cappedThenGrown(urls: MutableList<String>, more: List<String>) = coroutineScope {
+        require(urls.size <= 20)
+        urls.addAll(more)
+        urls.map { async { pages.page(it) } }.awaitAll()
+    }
+
+    suspend fun cappedOnAnotherList(urls: List<String>, names: List<String>) = coroutineScope {
+        require(names.size <= 20)
+        urls.map { async { pages.page(it) } }.awaitAll()
+    }
+
+    suspend fun warnedOnly(urls: List<String>) = coroutineScope {
+        if (urls.size > 20) {
+            println("Many pages")
+        }
+        urls.map { async { pages.page(it) } }.awaitAll()
+    }
+
     private fun fetch(url: String): String = pages.page(url)
 }

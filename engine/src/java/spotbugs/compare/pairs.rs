@@ -56,14 +56,7 @@ pub fn common_superclass(context: &Context, one: &str, two: &str) -> Option<Stri
     if !class(one) || !class(two) || one == super::values::BOOLEAN || two == super::values::BOOLEAN {
         return None;
     }
-    let mut at = Some(one.to_string());
-    while let Some(current) = at {
-        if index.is_subtype_seen(two, &current) {
-            return Some(current);
-        }
-        at = index.get(&current).and_then(|info| info.superclass.clone());
-    }
-    None
+    index.superclasses(one).into_iter().find(|current| index.is_subtype_seen(two, current))
 }
 
 /// The type of `c ? a : b` when both sides are numbers and of different types: javac unboxes and promotes them.

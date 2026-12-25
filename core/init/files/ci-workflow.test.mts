@@ -8,7 +8,7 @@ import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import { describePackageManager } from '../support/install-commands.mts';
 import { readText, useProjects } from '../test-support/projects.mts';
 import { unifiedDiff } from './line-diff.mts';
-import { placeWorkflow, renderWorkflow, workflowPath } from './ci-workflow.mts';
+import { placeWorkflow, workflowDocument, workflowPath } from './ci-workflow.mts';
 
 const project = useProjects();
 const VERSION = '1.2.3';
@@ -22,6 +22,10 @@ const PINNED = { package: 'nitpicker@1.2.3' };
 
 function projectOf(project: Partial<InitProject> & { readonly family: string }): InitProject {
   return { preset: '', summary: '', notes: [], ...project };
+}
+
+function renderWorkflow(projectRoot: string, context: WorkflowContext): string {
+  return workflowDocument(projectRoot, context).content;
 }
 
 function workflowOf(text: string): unknown {

@@ -1,4 +1,7 @@
-import { reported, silent } from '../../collections/costly-forms/forms/marked-cases.mts';
+import {
+  reported,
+  silent,
+} from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
 import { rule } from './react-no-unstable-memo-props.mts';
 
