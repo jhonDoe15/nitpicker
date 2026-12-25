@@ -34,10 +34,12 @@ function loadedBy(file: string, root: string): string[] {
   const loaded: string[] = [];
   const visit = (node: ts.Node): void => {
     const specifier = specifierOf(node);
-    if (specifier !== undefined && ts.isStringLiteralLike(specifier)) {
-      if (specifier.text.startsWith('.')) {
-        loaded.push(path.posix.join(path.posix.dirname(file), specifier.text));
-      }
+    if (
+      specifier !== undefined &&
+      ts.isStringLiteralLike(specifier) &&
+      specifier.text.startsWith('.')
+    ) {
+      loaded.push(path.posix.join(path.posix.dirname(file), specifier.text));
     }
     ts.forEachChild(node, visit);
   };

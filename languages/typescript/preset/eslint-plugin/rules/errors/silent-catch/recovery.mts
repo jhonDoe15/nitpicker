@@ -173,6 +173,10 @@ function isNegated(node: TSESTree.Node): boolean {
   return node.parent?.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '!';
 }
 
+function isNamed(node: TSESTree.Node, name: string): boolean {
+  return node.type === AST_NODE_TYPES.Identifier && node.name === name;
+}
+
 function headerOf(attempt: TSESTree.TryStatement): TSESTree.Node | undefined {
   const round = attempt.parent.parent;
   return round?.type === AST_NODE_TYPES.WhileStatement ||
@@ -198,9 +202,7 @@ export function retriesUntilFlagFlips(clause: TSESTree.CatchClause): boolean {
   }
   const { name } = set.left;
   const value = set.right.value;
-  const flips = (node: TSESTree.Node): boolean =>
-    node.type === AST_NODE_TYPES.Identifier && node.name === name;
-  const waits = subtree(header).some((node) => flips(node) && isNegated(node) === value);
+  const waits = subtree(header).some((node) => isNamed(node, name) && isNegated(node) === value);
   const leaves = subtree(clause).some(
     (node) =>
       node.type === AST_NODE_TYPES.BreakStatement || node.type === AST_NODE_TYPES.ReturnStatement,
