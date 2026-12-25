@@ -1,5 +1,5 @@
-import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
-import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
+import { IO_PACKAGES } from '../projects/io-packages.mts';
+import { typedIoProject } from '../projects/typed-io-project.mts';
 
 const KNEX = [
   'export interface QueryBuilder extends Promise<any[]> {',
