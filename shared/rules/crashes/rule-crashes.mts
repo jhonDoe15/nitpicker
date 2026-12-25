@@ -1,5 +1,6 @@
 import type { Finding } from '../../values/findings.mts';
 import { addToGroup } from '../../lists/lists.mts';
+import { TROUBLESHOOTING_ANCHORS, withTroubleshooting } from '../../messages/troubleshooting.mts';
 import { listedUpTo } from '../../text-order/listed-up-to.mts';
 
 export type RuleCrash = {
@@ -42,7 +43,7 @@ export function crashFindings(crashes: readonly RuleCrash[], analyzerName: strin
     rule: RULE_CRASHED,
     path: group[0].file,
     identity: `${RULE_CRASHED}:${group[0].rule}`,
-    message: crashMessage(group),
+    message: withTroubleshooting(crashMessage(group), TROUBLESHOOTING_ANCHORS.ruleCrashes),
     classification: 'tool-error',
   }));
 }
