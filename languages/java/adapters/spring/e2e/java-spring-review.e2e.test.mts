@@ -53,6 +53,7 @@ const FAN_OUT_LEADS: [string, string?][] = [
   ['getUrls()', 'CompletableFuture.supplyAsync'],
   ['urls', 'CompletableFuture.supplyAsync'],
   ['getUrls()', 'CompletableFuture.supplyAsync'],
+  ['urls', 'CompletableFuture.supplyAsync'],
 ];
 
 function fanOutRest(): string {
