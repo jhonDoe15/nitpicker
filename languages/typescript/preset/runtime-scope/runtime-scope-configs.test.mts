@@ -3,17 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Layout } from '../../adapters/typed/head-policy.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { resolveLayoutFor as untypedResolveLayoutFor } from '../layout.mts';
-
-const sourcePath: (file: string) => string = checkoutModulePath;
-
-const resolveLayoutFor: (policy: {
-  layout: { sourceRoots: string[] };
-  exclude: string[];
-  generatedFiles: string[];
-}) => Layout = untypedResolveLayoutFor;
+import { resolveLayoutFor } from '../layout.mts';
 
 const importDefault: (url: string) => Promise<{ default: Record<string, string[]> }> = (url) =>
   import(url);
@@ -39,7 +30,9 @@ async function loadDefault(name: string): Promise<Record<string, string[]>> {
   vi.stubEnv('NITPICKER_POLICY', policyFile);
   try {
     imports.count += 1;
-    const url = pathToFileURL(sourcePath(path.join(import.meta.dirname, '../defaults', name)));
+    const url = pathToFileURL(
+      checkoutModulePath(path.join(import.meta.dirname, '../defaults', name)),
+    );
     url.search = `policy=${String(imports.count)}`;
     return (await importDefault(url.href)).default;
   } finally {

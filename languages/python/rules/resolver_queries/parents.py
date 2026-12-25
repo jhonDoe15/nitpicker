@@ -1,6 +1,7 @@
 import ast
 import re
 
+from checks.common import last_name
 from resolver_queries.resolvers import (
     GRAPHENE,
     STRAWBERRY,
@@ -29,12 +30,6 @@ CONNECTION_NODE = "node"
 STRING_LIST = re.compile(r"\b(?:" + "|".join(sorted(LIST_HEADS)) + r")\[\s*['\"]?(\w+)")
 
 
-def head_name(node):
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return node.id if isinstance(node, ast.Name) else None
-
-
 def names_inside(node):
     found = set()
     for inner in ast.walk(node):
@@ -48,7 +43,7 @@ def names_inside(node):
 def annotation_names(node):
     found = set()
     for inner in ast.walk(node):
-        if isinstance(inner, ast.Subscript) and head_name(inner.value) in LIST_HEADS:
+        if isinstance(inner, ast.Subscript) and last_name(inner.value) in LIST_HEADS:
             found |= names_inside(inner.slice)
         elif isinstance(inner, ast.Constant) and isinstance(inner.value, str):
             found |= set(STRING_LIST.findall(inner.value))
@@ -71,7 +66,7 @@ def connection_nodes(node):
 
 
 def field_names(node):
-    if isinstance(node, ast.Call) and head_name(node.func) in LIST_FIELDS:
+    if isinstance(node, ast.Call) and last_name(node.func) in LIST_FIELDS:
         return set().union(*(names_inside(argument) for argument in node.args), set())
     return set()
 

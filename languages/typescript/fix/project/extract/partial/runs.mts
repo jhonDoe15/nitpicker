@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { childrenOf, typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import type { LineSpan, Run, RunRegion, UnitNode } from '../typed/extract-types.mts';
-import { statementWindows } from '../typed/typed-views.mts';
+import { statementWindows } from '../../../../../../shared/fix/recipes/extract/windows.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();

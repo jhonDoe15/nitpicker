@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { term, type Term } from '../../analysis/logic/term-views.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import { term } from '../../../../../../../shared/logic/terms.mts';
 import { toTerm } from '../../analysis/logic/estree-terms.mts';
 import { partsOf } from '../../analysis/narrowing/type-parts.mts';
 import type { SourceCode } from '../../typed/node-views.mts';

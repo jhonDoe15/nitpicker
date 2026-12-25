@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
+import { isNode } from '../../typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../../../shared/traversal.mts';
 import {
   isFunctionNode,
   resolveConstant,

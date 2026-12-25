@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { lintFixture } from '../failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../failure-messages/test-support/harness.mts';
 import { strictAdaptersTypedConfig } from './strict-adapters.mts';
 import { strictSyntaxConfig } from './strict.mts';
 import { strictAdaptersConfig } from './test-support/strict-scopes.mts';

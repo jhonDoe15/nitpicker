@@ -1,15 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../../shared/filesystem.mts';
-import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
-import { readLayout } from '../../../typed/policy-views.mts';
-
-const resolveModuleSpecifier: (
-  written: string,
-  containingFile: string,
-) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
+import { ancestorDirectories } from '../../../../../../../../shared/filesystem.mts';
+import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
+import { readLayout } from '../../../../../head-policy.mts';
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;

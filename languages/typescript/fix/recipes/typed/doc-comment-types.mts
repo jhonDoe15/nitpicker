@@ -1,4 +1,4 @@
-export type Finding = {
+type Finding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
@@ -16,7 +16,7 @@ export type DeletionFix = {
   }[];
 };
 
-export type PlanInputs = Readonly<Record<string, unknown>>;
+type PlanInputs = Readonly<Record<string, unknown>>;
 
 export type PlanContext = {
   readonly files: readonly { readonly path: string; readonly text: string }[];

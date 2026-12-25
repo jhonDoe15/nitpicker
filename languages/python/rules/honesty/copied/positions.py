@@ -1,15 +1,12 @@
 import ast
 
-from checks.common import dotted_name
+from checks.common import dotted_name, last_name
+from nodes.values import is_text
 
 BODY_FIELDS = {"body", "orelse", "finalbody", "handlers", "cases"}
 IDENTITY_KEYWORDS = {"pytest.mark.parametrize": "ids", "pytest.param": "id"}
 PARAMETRIZE = "pytest.mark.parametrize"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-
-def is_text(node):
-    return isinstance(node, ast.Constant) and isinstance(node.value, str)
 
 
 def identity_arguments(call, aliases):
@@ -52,14 +49,6 @@ def enclosing(node, parents):
     return current
 
 
-def identifier(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
-
-
 def named_in(scope):
     names = set()
     if scope is None:
@@ -70,5 +59,5 @@ def named_in(scope):
             continue
         for item in value if isinstance(value, list) else [value]:
             if isinstance(item, ast.AST):
-                names.update(identifier(child) for child in ast.walk(item))
+                names.update(last_name(child) for child in ast.walk(item))
     return names

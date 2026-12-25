@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { nameOf, outermostWrapper } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 

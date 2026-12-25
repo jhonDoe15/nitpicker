@@ -9,19 +9,16 @@ import type {
   ProjectRecipe,
   ReplaceEdit,
 } from '../typed/project-types.mts';
-import { isReactProject } from '../typed/policy-views.mts';
-import { declined, replaceEdit, verifyEdits } from '../typed/project-views.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 import { recordPlan } from '../plan/record-plan.mts';
-import {
-  collectReferences,
-  collectTargets,
-  createContext,
-  exceptionMatcher,
-  loadPackages,
-  registerWrapperAliases,
-  unusedApiFindings,
-  withSymbol,
-} from '../typed/reuse-views.mts';
+import { collectTargets, unusedApiFindings, withSymbol } from '../typed/reuse-views.mts';
+import { isReactProject } from '../../../preset/eslint-config/scope-support.mts';
+import { collectReferences } from '../../../preset/unused-api/references/references.mts';
+import { createContext } from '../../../preset/unused-api/context.mts';
+import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
+import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts';
+import { registerWrapperAliases } from '../../../preset/unused-api/syntax/declarations.mts';
 import type {
   PlanResult,
   ToolFinding,

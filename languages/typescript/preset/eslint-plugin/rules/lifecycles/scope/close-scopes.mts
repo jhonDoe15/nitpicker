@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunction as isFunctionNode, type FunctionNode } from '../../typed/syntax-views.mts';
-import { nameOf, nodeChildren, scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 export type NonRoot = Exclude<TSESTree.Node, TSESTree.Program>;

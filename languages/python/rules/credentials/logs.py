@@ -1,7 +1,14 @@
 import ast
 import re
 
-from checks.common import dotted_name, finding, is_log_call, last_name, words_of
+from checks.common import (
+    dotted_name,
+    finding,
+    is_log_call,
+    last_name,
+    string_value,
+    words_of,
+)
 from credentials.sources import ENVIRONMENT_READERS
 from credentials.values import is_secret_name
 
@@ -20,19 +27,13 @@ OUTPUT_FUNCTIONS = {
 RECEIVER = re.compile(r"tokenizer$", re.IGNORECASE)
 
 
-def string_key(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
 def read_key(node, aliases):
     if not isinstance(node, ast.Call) or not node.args:
         return None
     function = node.func
     reads = dotted_name(function, aliases) in ENVIRONMENT_READERS
     gets = isinstance(function, ast.Attribute) and function.attr == "get"
-    return string_key(node.args[0]) if reads or gets else None
+    return string_value(node.args[0]) if reads or gets else None
 
 
 def own_names(node, aliases):
@@ -41,7 +42,7 @@ def own_names(node, aliases):
     if isinstance(node, ast.Attribute):
         receiver = last_name(node.value) or ""
         return [] if RECEIVER.search(receiver) else [(node.attr, False)]
-    if isinstance(node, ast.Subscript) and string_key(node.slice) is not None:
+    if isinstance(node, ast.Subscript) and string_value(node.slice) is not None:
         return [(node.slice.value, True)]
     key = read_key(node, aliases)
     return [(key, True)] if key is not None else []
@@ -91,7 +92,7 @@ def paired_keys(node, aliases):
     return [
         (key.value, True)
         for key, value in zip(node.keys, node.values)
-        if string_key(key) is not None and names_a_value(value, aliases)
+        if string_value(key) is not None and names_a_value(value, aliases)
     ]
 
 

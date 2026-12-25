@@ -6,7 +6,8 @@ import {
 } from '../../analysis/constant-resolution.mts';
 import { memberName, staticKey, unwrapped, type Context } from '../../security/security-values.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { ancestorsOf, chainOf, contains } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import {
   assignmentTo,

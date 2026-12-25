@@ -1,7 +1,8 @@
 import type { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { projectEntries, projectLayerValue } from './test-support/engine-views.mts';
+import { projectEntries } from './project-loader.mts';
+import { projectLayerValue } from './project-layer.mts';
 import { temporaryProjects } from './test-support/layered-project.mts';
 
 const projects = temporaryProjects();

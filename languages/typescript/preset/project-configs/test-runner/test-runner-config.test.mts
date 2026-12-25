@@ -1,8 +1,9 @@
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { validateConfig, withHeadCheckoutFacts } from '../test-support/policy-views.mts';
+import { validateConfig } from '../../../../../core/configuration/validate.mts';
+import { withHeadCheckoutFacts } from '../../head-policy.mts';
 import { retryValues, vitestRetryArguments } from './test-retry.mts';
-import { runArea } from './test-support/runner-views.mts';
+import { runArea } from '../../../adapters/test-runners/test-support/runner-project.mts';
 import { projectTestRetry } from './test-runner-config.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { OPT_IN, TESTS_FAILED, createRetryProjects } from './test-support/retry-projects.mts';
@@ -213,7 +214,7 @@ describe('the retry captured from the head checkout', () => {
     [
       'no Vitest config',
       () => projects.vitestProject({}),
-      `"tools.tests.precedence" lists "project" but a vitest.config.* or vite.config.* is missing: create it, or remove "project" from tools.tests.precedence. ${String(linkSentence('projectToolConfigMissing'))}`,
+      `"tools.tests.precedence" lists "project" but a vitest.config.* or vite.config.* is missing: create it, or remove "project" from tools.tests.precedence. ${linkSentence('projectToolConfigMissing')}`,
     ],
     [
       'a Vitest config that throws',
@@ -248,7 +249,7 @@ describe('the retry captured from the head checkout', () => {
     [
       'no Mocha config',
       () => projects.mochaProject({}),
-      `"tools.tests.precedence" lists "project" but a .mocharc.* file or a "mocha" key in package.json is missing: create it, or remove "project" from tools.tests.precedence. ${String(linkSentence('projectToolConfigMissing'))}`,
+      `"tools.tests.precedence" lists "project" but a .mocharc.* file or a "mocha" key in package.json is missing: create it, or remove "project" from tools.tests.precedence. ${linkSentence('projectToolConfigMissing')}`,
     ],
     [
       'Mocha retries that are not a count',

@@ -1,5 +1,4 @@
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { readLayout } from '../typed/head-policy.mts';
 import { UNUSED_PARAMETER_HINT } from '../../preset/eslint-config/policy/unused-parameters.mts';
 import { immutableTypesParts } from './immutable-types-hint.mts';
 import { directive, hinted, withStatedForm } from './stated-form.mts';
@@ -10,10 +9,11 @@ import {
   type HintInput,
   type HintedFields,
   type Rewriter,
-  definedField,
-  regexpRuleHints,
   withEslintRoute,
 } from './eslint-routes.mts';
+import { readLayout } from '../../preset/head-policy.mts';
+import { definedField } from '../../../../shared/messages/messages.mts';
+import { regexpRuleHints } from '../../preset/eslint-config/regexp/regexp-rules.mts';
 import { DOMAIN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
 type RewriteInput = Parameters<Rewriter>[0];

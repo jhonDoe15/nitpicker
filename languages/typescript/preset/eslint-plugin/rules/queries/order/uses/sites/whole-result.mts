@@ -7,7 +7,7 @@ import {
 } from '../../../../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../../../../security/security-values.mts';
 import { endsInExit } from '../../../../transactions/exclusive-branches.mts';
-import { ancestorsOf } from '../../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../../analysis/ancestry/ancestry.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 type Amount = { readonly base: string; readonly offset: number };

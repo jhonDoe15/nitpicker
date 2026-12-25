@@ -3,7 +3,7 @@ import type { ESLint, Linter } from 'eslint';
 import { codeExtensions } from '../../layout.mts';
 import { escapeHatchLinterOptions } from '../strict/strict-escape-hatches.mts';
 import { type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
-import { testAreaGlobsFor } from '../typed/glob-views.mts';
+import { testAreaGlobsFor } from '../strict-tests.mts';
 import { restrictedMatchers } from './restricted-matchers.mts';
 import { browserTestPlugins, browserTestRuleIds } from './browser-tests/browser-test-rules.mts';
 import type { MockClearingScope } from './mock-clearing/mock-clearing.mts';

@@ -1,15 +1,13 @@
-import { hash } from '../typed/repository.mts';
-import {
-  type BranchMapEntry,
-  type CoverageReport,
-  type CrapEntry,
-  type CrapReport,
-  type FileCoverage,
-  type Point,
-  type Span,
-  declarationLine,
-  nameFreeHash,
+import type {
+  BranchMapEntry,
+  CoverageReport,
+  CrapEntry,
+  CrapReport,
+  FileCoverage,
+  Point,
+  Span,
 } from '../typed/reporting.mts';
+import { hash, declarationLine, nameFreeHash } from '../../../../../shared/rules/finding-parts.mts';
 import { functionIdentity } from '../../exceptions/function-identity.mts';
 import type { FunctionIdentity } from '../../exceptions/function-units.mts';
 import { objectOf } from '../../../../../shared/values/readers.mts';

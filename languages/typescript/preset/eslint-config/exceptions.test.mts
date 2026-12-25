@@ -5,11 +5,12 @@ import presetConfig from '../defaults/eslint.config.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import errorsConfig from './policies/errors.config.mts';
 import {
+  RULE_EXCEPTION_ENTRY,
   applyMatchingRuleExceptions,
   applyRuleExceptions,
   checkExceptionRules,
-  resolveHeadPolicy,
-} from './typed/policy-views.mts';
+} from './exceptions.mts';
+import { resolveHeadPolicy } from '../head-policy.mts';
 
 const rule = 'nitpicker/preserve-error-cause';
 const exception = { rule, paths: ['src/legacy/**'], reason: 'Legacy rewrite' };
@@ -111,7 +112,7 @@ describe('strict rule exceptions', () => {
     const config = applyRuleExceptions(presetConfig, [unknown], { projectRules: true });
 
     expect(config.at(-1)).toEqual({
-      name: 'nitpicker/rule-exception',
+      name: RULE_EXCEPTION_ENTRY,
       files: ['src/legacy/**'],
       rules: { 'no-alert': 'off' },
     });

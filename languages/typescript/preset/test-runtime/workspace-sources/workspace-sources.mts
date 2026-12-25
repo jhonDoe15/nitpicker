@@ -1,12 +1,9 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { packageProductionFile } from '../../eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.mts';
-import { moduleReferencesOf as untypedModuleReferencesOf } from '../../modules/module-sources.mts';
+import { moduleReferencesOf } from '../../modules/module-sources.mts';
 import type { WorkspaceImport } from '../analysis-types.mts';
 
-const moduleReferencesOf: (
-  file: string,
-) => readonly { readonly source: string; readonly runtime: boolean }[] = untypedModuleReferencesOf;
 const RELATIVE_OR_ABSOLUTE = /^[./]/u;
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;

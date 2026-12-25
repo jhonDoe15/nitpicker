@@ -1,13 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
-import { type LibraryChoices } from '../typed/policy-views.mts';
+import { librariesForFile } from '../../../libraries/file-libraries.mts';
+import type { LibraryChoices } from '../typed/policy-views.mts';
 import { type Context, unwrapped } from '../security/security-values.mts';
 import { loggerOf, type Library, type Logger } from './origins/logger-origins.mts';
-
-const librariesForFile: (
-  context: { readonly filename: string; readonly cwd: string },
-  libraries: LibraryChoices | undefined,
-) => { readonly logger?: readonly string[] } | undefined = untypedLibrariesForFile;
 
 const LOG_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 const LIBRARIES: readonly Library[] = ['pino', 'bunyan', 'winston'];

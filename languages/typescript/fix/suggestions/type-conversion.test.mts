@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { applySuggestions } from './apply-suggestions.mts';
 import { lintCases } from './test-support/lint-cases.mts';
-import { suggestionName, type LintMessage } from './typed/suggestion-views.mts';
+import type { LintMessage } from './typed/suggestion-views.mts';
+import { suggestionName } from './suggestion-rules.mts';
 
 const RULE = '@typescript-eslint/no-unnecessary-type-conversion';
 const PRELUDE = 'declare function read(): string;\n\n';

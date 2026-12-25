@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
-import { withReportFilter } from '../../../../typed/rule-views.mts';
+import { withReportFilter } from '../../../../rule-hints.mts';
 import { keepingDecoration } from '../../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 import { nodesOutsideNestedFunctions } from '../../../../../eslint-plugin/rules/react/react-effects.mts';
-import { ancestorsOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../../../eslint-plugin/rules/analysis/ancestry/ancestry.mts';
 
 type Node = TSESTree.Node;
 type FunctionNode =

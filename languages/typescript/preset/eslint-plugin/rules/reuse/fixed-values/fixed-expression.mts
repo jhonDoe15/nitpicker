@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { constantInitializer, nodeChildren } from '../../typed/node-views.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
+import { constantInitializer } from '../../analysis/ancestry/ancestry.mts';
 import { depthFirst, chainEnd } from '../../../../../../../shared/traversal.mts';
 
 type Scan = {

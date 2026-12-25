@@ -7,7 +7,9 @@ import {
   referencesOf,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, chainOf, type FunctionNode } from '../typed/node-views.mts';
+import type { FunctionNode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { constantArguments, constantList, usesDefaultLocale } from './constant-arguments.mts';
 import { builtPerCall, librariesOf, type Libraries } from './fixed-values/built-per-call.mts';
 import { localePerItem } from './fixed-values/locale-per-item.mts';

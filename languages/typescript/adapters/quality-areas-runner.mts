@@ -1,5 +1,5 @@
 import { QUALITY_AREA_RUNNERS } from './quality-areas/registry.mts';
-import { readLayout } from './typed/head-policy.mts';
+import { readLayout } from '../preset/head-policy.mts';
 import type {
   AreaReport,
   AreaResult,

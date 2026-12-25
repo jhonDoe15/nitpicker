@@ -1,10 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { decidingFact } from '../../../../../../../shared/logic/sync/solve-facts.mts';
-import { term, type Term } from '../../analysis/logic/term-views.mts';
+import {
+  decidingFact,
+  relevantFacts,
+  solveFacts,
+} from '../../../../../../../shared/logic/sync/solve-facts.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 import { toTerm } from '../../analysis/logic/estree-terms.mts';
-import { chainOf, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import type { FlowContext } from '../effects.mts';
-import { factOfTerm, relevantFacts, solveFacts, type Fact } from '../facts.mts';
+import { factOfTerm, type Fact } from '../facts.mts';
+import { term } from '../../../../../../../shared/logic/terms.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type Statement = TSESTree.Statement;

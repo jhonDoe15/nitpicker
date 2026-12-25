@@ -1,17 +1,14 @@
 import ast
 
+from nodes.functions import body_without_docstring
+from nodes.names import is_name
 from review.common import (
     FUNCTION_TYPES,
-    body_without_docstring,
     finding,
     positional,
     positional_defaults,
     same_node,
 )
-
-
-def is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
 
 
 def forwarded_call(fn):

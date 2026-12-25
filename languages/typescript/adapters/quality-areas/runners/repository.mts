@@ -12,22 +12,22 @@ import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../typed/checks/static-checks.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { Layout } from '../../typed/head-policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
-import {
-  baselinePathsOf,
-  hash,
-  layoutKnipConfig,
-  graphImports,
-  moduleImportsSection,
-  typescriptStructureProjectFindings,
-  wantsModuleImports,
-} from '../typed/repository.mts';
+import { layoutKnipConfig, graphImports } from '../typed/repository.mts';
 import { spawnedEntryFiles } from '../../dependency-graph/spawned-entries.mts';
 import { runTypedStructure } from './program/typed-structure.mts';
-import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
+import { withPackageEntries } from '../knip/package-entries.mts';
+import { existingRoots } from '../../../preset/layout.mts';
+import { readHeadPolicy, readLayout } from '../../../preset/head-policy.mts';
+import { baselinePathsOf } from '../../../../../shared/rules/facts/baseline.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import {
+  moduleImportsSection,
+  wantsModuleImports,
+} from '../../../../../shared/history/co-change/dependencies/module-imports.mts';
+import { typescriptStructureProjectFindings } from '../../../preset/structure/project-findings.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
 import { loadedFolders } from '../knip/entries/loaded/loaded-folders.mts';
 import { withProjectKnipConfig } from '../knip/knip-run.mts';
@@ -224,9 +224,6 @@ function withSpawnedEntries(config: KnipConfig, projectRoot: string): KnipConfig
     entry: [...listOf(fieldOf(config, 'entry')), ...spawnedEntryFiles(projectRoot)],
   };
 }
-
-const withPackageEntries: (config: KnipConfig, projectRoot: string, layout: Layout) => KnipConfig =
-  untypedWithPackageEntries;
 
 function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig {
   return withPackageEntries(

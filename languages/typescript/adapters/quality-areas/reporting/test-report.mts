@@ -1,8 +1,9 @@
 import {
   TESTS_FAILED_RULE,
   TESTS_NOT_RUN_RULE,
+  testsFailHeadline,
+  testsFailOnBase,
 } from '../../../../../shared/rules/finding-parts.mts';
-import { troubleshootingError, withTroubleshooting } from '../../lint-engine/typed/tools.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Finding, NodeToolResult } from '../../static-checks/shared.mts';
@@ -12,16 +13,18 @@ import type {
   TestFileResult,
   TestReport,
 } from '../../test-runners/typed/runner-types.mts';
-import {
-  type Failure,
-  type FailureContext,
-  type ProcessOutput,
-  type ProjectTestRun,
-  type ToolErrorDetails,
-  testsFailAnchor,
-  testsFailHeadline,
-  testsFailOnBase,
+import type {
+  Failure,
+  FailureContext,
+  ProcessOutput,
+  ProjectTestRun,
+  ToolErrorDetails,
 } from '../typed/reporting.mts';
+import {
+  troubleshootingError,
+  withTroubleshooting,
+  testsFailAnchor,
+} from '../../../../../shared/messages/troubleshooting.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export const TEST_CONSOLE_REPORT_PATH = 'reports/quality/test-console/report.json';

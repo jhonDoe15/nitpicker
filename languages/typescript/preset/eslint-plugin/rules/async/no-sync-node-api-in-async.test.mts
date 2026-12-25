@@ -2,19 +2,18 @@ import type { RuleTester } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-sync-node-api-in-async.mts';
-import { SYNC_FAMILIES, type SyncFamily } from './sync-node-apis.mts';
+import { SYNC_FAMILIES } from './sync-node-apis.mts';
 
 type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 
 const tester = typescriptRuleTester();
-const families: readonly SyncFamily[] = SYNC_FAMILIES;
 const SHELL_ALTERNATIVE =
   '`await promisify(exec)(command)` with `exec` from "node:child_process" and `promisify` from "node:util", which keeps the shell that `execSync` runs the command in (`execFile` runs none, so `&&`, pipes and globs would fail). The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both';
 const FILE_ALTERNATIVE =
   '`await promisify(execFile)(file, args)` with `execFile` from "node:child_process" and `promisify` from "node:util", which runs the file without a shell. The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both';
 
 function alternativeOf(module: string, api: string): string {
-  const alternative = families.find((family) => family.modules.has(module))?.alternative(api);
+  const alternative = SYNC_FAMILIES.find((family) => family.modules.has(module))?.alternative(api);
   if (alternative === undefined) {
     throw new TypeError(`No alternative for ${api} from ${module}.`);
   }

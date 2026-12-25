@@ -6,7 +6,7 @@ import path from 'node:path';
 import { nitpickerRules, tseslint } from '../registry/policy-plugins.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { strictDomainConfig } from '../test-support/strict-scopes.mts';
 import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
 

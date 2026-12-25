@@ -3,20 +3,14 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   FILE_NAME_CASINGS,
-  fileNameComplies as untypedFileNameComplies,
-  fileNameParts as untypedFileNameParts,
-  folderCasing as untypedFolderCasing,
+  fileNameComplies,
+  fileNameParts,
+  folderCasing,
 } from '../../../../conventions/file-name-casing.mts';
-import { readLayout } from '../typed/policy-views.mts';
+import { readLayout } from '../../../head-policy.mts';
 
 type Options = readonly [Readonly<Record<string, unknown>>?];
 type FileContext = { readonly cwd: string; readonly filename: string };
-
-const fileNameComplies: (file: string, casing: string, text: string) => boolean =
-  untypedFileNameComplies;
-const fileNameParts: (file: string) => { readonly name: string } = untypedFileNameParts;
-const folderCasing: (file: string, siblingNames: readonly string[]) => string | undefined =
-  untypedFolderCasing;
 
 const PIN_EXAMPLE = '"conventions": { "typescript.fileNames": "camelCase" }';
 

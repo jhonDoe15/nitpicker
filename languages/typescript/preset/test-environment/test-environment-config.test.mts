@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
 import { rule } from '../eslint-plugin/rules/test-runtime/environment/no-unused-dom-environment.mts';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
-import type { Layout } from '../../adapters/typed/head-policy.mts';
 import type { Environments } from './typed/environment-types.mts';
 import { resolveLayout } from '../layout.mts';
 import {
@@ -12,14 +11,7 @@ import {
 } from './test-environment-config.mts';
 import { TEST_ENVIRONMENTS_VARIABLE } from './resolve-environment.mts';
 
-const resolveLayoutTyped: (
-  config: { sourceRoots: string[]; testRoots: string[] },
-  excluded: string[],
-) => Layout & { readonly runnableTestGlobs: readonly string[] } = resolveLayout;
-
-const layout = resolveLayoutTyped({ sourceRoots: ['src'], testRoots: ['tests'] }, [
-  '**/generated/**',
-]);
+const layout = resolveLayout({ sourceRoots: ['src'], testRoots: ['tests'] }, ['**/generated/**']);
 const logic = "it('adds', () => { expect(1 + 1).toBe(2); });";
 const directive = ['@vitest', 'environment'].join('-');
 const docblock = (name: string) => `/** ${directive} ${name} */`;

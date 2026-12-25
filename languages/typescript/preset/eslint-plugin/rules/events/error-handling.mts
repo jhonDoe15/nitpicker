@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { memberName, staticKey, typeServices, type Context } from '../security/security-values.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { isCall, outermostOf, TYPE_WRAPPERS, type CallLike } from '../typed/syntax-views.mts';
 import {

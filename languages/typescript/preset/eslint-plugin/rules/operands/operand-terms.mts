@@ -1,13 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { toTerm, type Term } from '../analysis/logic/estree-terms.mts';
-import {
-  foldTerm,
-  isSideEffectFree,
-  key,
-  normalize,
-  print,
-} from '../analysis/logic/term-views.mts';
-import { chainOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { foldTerm, key } from '../../../../../../shared/logic/terms.mts';
+import { isSideEffectFree } from '../../../../../../shared/logic/purity.mts';
+import { normalize } from '../../../../../../shared/logic/normalize.mts';
+import { print } from '../../../../../../shared/logic/print.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const TESTED = new Set<string>([
   'IfStatement',

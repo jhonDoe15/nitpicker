@@ -9,10 +9,6 @@ AttributeSite = namedtuple(
 )
 
 
-def is_dunder(name):
-    return name.startswith("__") and name.endswith("__")
-
-
 def class_statement_sites(statement):
     if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
         site = AttributeSite("annotated", statement.value, statement.annotation)

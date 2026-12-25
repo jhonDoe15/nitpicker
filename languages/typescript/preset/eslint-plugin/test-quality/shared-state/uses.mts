@@ -1,12 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
-import {
-  chainOf,
-  depthFirst,
-  isNode,
-  nameOf,
-  objectChildren,
-} from '../../rules/typed/node-views.mts';
+import { isNode, nameOf } from '../../rules/typed/node-views.mts';
+import { chainOf, depthFirst, objectChildren } from '../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { enclosingFunction } from '../test-calls.mts';
 

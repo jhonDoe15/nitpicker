@@ -9,20 +9,13 @@ import { withEngineNotices } from '../../../../shared/engine/notices/notice-scop
 import { analyzePublicContractUsage } from '../architecture/public-contract-usage.mts';
 import { analyzeRuntimeBoundaries } from '../architecture/runtime-dependency-boundaries.mts';
 import { analyzeProductionCallbacks } from '../callback-protocols/analyze.mts';
-import { readLayout, type ProjectLayout } from '../callback-protocols/typed/project-layout.mts';
+import type { ProjectLayout } from '../callback-protocols/typed/project-layout.mts';
 import {
   DEFAULT_LEGACY_INVENTORY,
-  compareSignals as untypedCompareSignals,
-  readOptionalInventory as untypedReadOptionalInventory,
+  compareSignals,
+  readOptionalInventory,
 } from '../../../../shared/inventory/legacy-inventory.mts';
-
-const compareSignals: (actual: readonly Signal[], allowed: readonly Allowance[]) => Allowance[] =
-  untypedCompareSignals;
-
-const readOptionalInventory: (
-  root: string,
-  relativePath: string,
-) => { readonly sites: Allowance[] } = untypedReadOptionalInventory;
+import { readLayout } from '../head-policy.mts';
 
 const projectRoot = path.resolve(import.meta.dirname, '../../../..');
 const defaultLegacyInventoryPath = path.join(projectRoot, DEFAULT_LEGACY_INVENTORY);

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, variableNamed, type Ranged, type SourceCode } from '../typed/node-views.mts';
+import type { Ranged, SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import {
   isExportedStatement,
   isFunction,

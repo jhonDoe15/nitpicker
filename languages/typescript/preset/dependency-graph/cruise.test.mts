@@ -16,24 +16,8 @@ import {
   internalEdges,
   isGraph,
   parseGraph,
-  projectImports as untypedProjectImports,
+  projectImports,
 } from './cruise.mts';
-
-type ImportGraph = {
-  readonly modules: readonly {
-    readonly source: string;
-    readonly dependencies?: readonly {
-      readonly resolved?: string;
-      readonly module?: string;
-      readonly coreModule?: boolean;
-    }[];
-  }[];
-};
-
-const projectImports: (
-  graph: ImportGraph,
-  isProduction: (file: string) => boolean,
-) => { readonly from: string; readonly to: string }[] = untypedProjectImports;
 
 const { emptyProject } = useTemporaryProjects('nitpicker-diff-', { resolveSymlinks: true });
 

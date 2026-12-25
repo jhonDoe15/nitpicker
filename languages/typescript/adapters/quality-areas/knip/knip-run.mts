@@ -5,38 +5,31 @@ import { fileURLToPath } from 'node:url';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { messageOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { toolBinaryPath, trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
+import { toolBinaryPath } from '../../typed/tooling.mts';
 import {
-  hasEncodedRegExp as untypedHasEncodedRegExp,
-  revivedExpression as untypedRevivedExpression,
+  hasEncodedRegExp,
+  revivedExpression,
 } from '../../../preset/project-tools/config-values.mts';
-import { projectToolLayer as untypedProjectToolLayer } from '../../../preset/project-tools/project-tool-policy.mts';
+import { projectToolLayer } from '../../../preset/project-tools/project-tool-policy.mts';
 import { KNIP_TOOL } from '../../../preset/project-tools/project-config-files.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import type { KnipConfig } from '../typed/policy.mts';
-import type { KnipReport } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
-import type { ToolSettings } from '../../../preset/typed/head-policy-types.mts';
-import { readHeadPolicy } from '../../typed/head-policy.mts';
+import type {
+  KnipConfig,
+  KnipReport,
+} from '../../../preset/unused-api/test-only/typed/knip-types.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
+import { readHeadPolicy } from '../../../preset/head-policy.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { runOnRunHost } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { runNodeTool } from '../typed/tooling.mts';
-import {
-  type KnipLayer,
-  layeredKnipConfig,
-  withoutTemporaryFiles,
-  writtenKnipConfig,
-} from './knip-layers.mts';
+import { layeredKnipConfig, withoutTemporaryFiles, writtenKnipConfig } from './knip-layers.mts';
 import { KNIP_JSON_REPORTER_VARIABLE } from './knip-reporter.mts';
 import { engineKnipReports } from './engine/engine-reports.mts';
 import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
-
-const hasEncodedRegExp: (value: KnipConfig) => boolean = untypedHasEncodedRegExp;
-const revivedExpression: (value: KnipConfig) => string = untypedRevivedExpression;
-const projectToolLayer: (
-  tool: string,
-  settings: ToolSettings | undefined,
-) => KnipLayer | undefined = untypedProjectToolLayer;
 
 const RUNS_ENTRY = fileURLToPath(checkoutModuleUrl(new URL('runs/knip-runs.mjs', import.meta.url)));
 

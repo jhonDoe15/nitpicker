@@ -1,7 +1,6 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule, taggedForm as untypedTaggedForm } from './no-sql-string-building.mts';
+import { rule, taggedForm } from './no-sql-string-building.mts';
 
-const taggedForm: (library?: string) => string = untypedTaggedForm;
 const tester = typescriptRuleTester();
 const built = (kind: string, library?: string) => [
   { messageId: 'sqlBuilt', data: { kind, tagged: taggedForm(library) } },

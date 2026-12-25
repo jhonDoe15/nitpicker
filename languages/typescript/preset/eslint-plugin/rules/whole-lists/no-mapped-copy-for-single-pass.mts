@@ -4,7 +4,8 @@ import {
   resolveFunction,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isFunction, isNamedMember, onlySpread } from '../typed/syntax-views.mts';
 import { isLoop, isUnboundedList } from './unbounded-lists.mts';
 

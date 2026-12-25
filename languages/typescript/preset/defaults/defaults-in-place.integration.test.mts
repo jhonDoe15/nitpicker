@@ -8,7 +8,7 @@ import { createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
 import { createEslintAnalyzer } from '../../adapters/eslint/analyzer.mts';
 import { createStaticCheckAnalyzer } from '../../adapters/static-checks/analyzer.mts';
 import { createQualityAreaAnalyzer } from '../../adapters/quality-areas/analyzer.mts';
-import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { runAnalyzers, type AnalyzerRun } from '../../../../core/diff/execution/run-analyzers.mts';
 import {
   entryPointsCheck,
@@ -36,7 +36,6 @@ const POLICY_PATHS = [
   'languages/typescript/conventions/file-name-casing.mjs',
   'languages/typescript/conventions/layout-measures.mjs',
   'languages/typescript/conventions/measures',
-  'languages/typescript/conventions/typed/measure-views.mjs',
   'languages/typescript/conventions/prettier-conventions.mjs',
   'languages/typescript/conventions/print-width.mjs',
   'languages/typescript/conventions/type-import-style.mjs',
@@ -97,7 +96,6 @@ const POLICY_PATHS = [
   'shared',
 ];
 const temporaryRoots: string[] = [];
-const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
 
 type Run = AnalyzerRun & { temporaryPolicyLinks?: string[] };
 
@@ -112,7 +110,6 @@ function checkNamed<T extends { readonly name: string }>(checks: readonly T[], n
   }
   return check;
 }
-const packagedPath: (file: string) => string = checkoutModulePath;
 
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
@@ -356,7 +353,7 @@ function createProject(files: Readonly<Record<string, string>> = oldLayoutFiles(
   temporaryRoots.push(temporaryRoot);
   const projectRoot = path.join(temporaryRoot, 'base');
   for (const relativePath of POLICY_PATHS) {
-    const source = packagedPath(path.join(packageRoot, relativePath));
+    const source = checkoutModulePath(path.join(packageRoot, relativePath));
     cpSync(source, path.join(projectRoot, path.relative(packageRoot, source)), {
       recursive: true,
     });

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calledMember } from '../../../collections/costly-forms/repeated-runs.mts';
 import { endsByLeaving } from '../../../support/flow/guard-forms.mts';
-import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import {
   filterOf,
   isFixedTable,

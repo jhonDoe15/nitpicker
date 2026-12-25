@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { referencesOf, type SourceContext } from '../analysis/constant-resolution.mts';
 import type { ModuleBindings } from '../analysis/subprocess-calls.mts';
 import { trackedBindings } from '../processes/process-callees.mts';
-import { ancestorsOf, contains } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { childStarter, stepCall, type ChildStarter } from './child-steps.mts';
 
 type Step = {

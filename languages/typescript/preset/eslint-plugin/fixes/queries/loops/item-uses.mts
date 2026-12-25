@@ -3,7 +3,7 @@ import { descendants } from '../../../rules/loops/shapes/loop-shapes.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../../rules/support/checked-types.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
-import { ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { MUTATING_METHODS } from './invariants.mts';
 import { constDefinition } from '../../../rules/analysis/constants/const-definitions.mts';
 import { visibleVariable } from '../../support/scope.mts';

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { shellCommands as untypedShellCommands } from '../../../../../shared/started-files/shell-commands.mts';
+import { shellCommands } from '../../../../../shared/started-files/shell-commands.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { ASSIGNMENT_PREFIX } from '../../../../../shared/patterns/text-patterns.mts';
@@ -7,8 +7,6 @@ import { ASSIGNMENT_PREFIX } from '../../../../../shared/patterns/text-patterns.
 type Found = { entryPoints: string[]; defaultExports: string[] };
 type ScanStep = Found & { skip: number; stop: boolean };
 type Segment = { readonly tokens: readonly string[]; readonly directory: string };
-
-const shellCommands: (command: string, baseDirectory?: string) => Segment[] = untypedShellCommands;
 
 const RUNNERS = new Set([
   'node',

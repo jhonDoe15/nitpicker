@@ -1,10 +1,10 @@
 import {
   type Policy,
   type VitestConfig,
-  resolveHeadPolicy,
   type VitestConfigFactory,
   resolveLayout,
 } from './layout-views.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { onTestFinished, vi } from 'vitest';
@@ -14,10 +14,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { containedPath as untypedContainedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
-
-const sourcePath: (file: string) => string = checkoutModulePath;
-const containedPath: (root: string, name: string) => string = untypedContainedPath;
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 
 export const defaults = path.join(fileURLToPath(new URL('../../', import.meta.url)), 'defaults');
 
@@ -60,7 +57,7 @@ export async function loadConfig<Result>(
 ): Promise<Result> {
   setPolicyEnvironment(policy);
   const url = pathToFileURL(
-    sourcePath(path.join(fileURLToPath(new URL('../../', import.meta.url)), relativePath)),
+    checkoutModulePath(path.join(fileURLToPath(new URL('../../', import.meta.url)), relativePath)),
   );
   url.search = `policy=${randomUUID()}`;
   const loaded: unknown = await import(url.href);

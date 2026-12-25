@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Term } from '../analysis/logic/estree-terms.mts';
-import { isLogical, key, print } from '../analysis/logic/term-views.mts';
-import { depthFirst, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { isLogical, key } from '../../../../../../shared/logic/terms.mts';
+import { print } from '../../../../../../shared/logic/print.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import {
   comparisonVerdict,

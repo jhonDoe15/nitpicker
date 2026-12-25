@@ -8,7 +8,8 @@ import {
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { chainOf, nameOf, type FileContext } from '../../../typed/node-views.mts';
+import { nameOf, type FileContext } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import type { Step } from '../../query-chains.mts';
 
 type MaybeNode = TSESTree.Node | undefined;

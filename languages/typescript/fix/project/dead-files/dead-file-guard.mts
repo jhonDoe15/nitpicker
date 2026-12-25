@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { Project } from '../typed/project-types.mts';
 
@@ -14,11 +14,6 @@ type ProjectSettings = {
 };
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-
-function modulePath(module: string): string {
-  return checkoutModulePath(fileURLToPath(new URL(module, import.meta.url)));
-}
 
 type ProjectModel = {
   readonly withProject: <T>(settings: ProjectSettings, work: (project: Project) => T) => T;
@@ -29,7 +24,9 @@ type Declines = {
 
 function loadedModel(): ProjectModel {
   return moduleExporting<ProjectModel>(
-    require(modulePath('../model/project-model.mjs')),
+    require(
+      checkoutModulePath(fileURLToPath(new URL('../model/project-model.mjs', import.meta.url))),
+    ),
     'withProject',
     'The project model does not load',
   );
@@ -37,7 +34,7 @@ function loadedModel(): ProjectModel {
 
 function loadedDeclines(): Declines {
   return moduleExporting<Declines>(
-    require(modulePath('../edits/declines.mjs')),
+    require(checkoutModulePath(fileURLToPath(new URL('../edits/declines.mjs', import.meta.url)))),
     'fileReferenceProblem',
     'The edit declines do not load',
   );

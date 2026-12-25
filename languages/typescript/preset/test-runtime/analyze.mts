@@ -13,18 +13,13 @@ import type {
 } from './analysis-types.mts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  classifier,
-  containedPath,
-  defaultLayout,
-  depthFirst,
-  escapeRegExp,
-  isExcludedPath,
-  isTypeOnlyDependency,
-  normalizePath,
-  reporter,
-  syntaxChildren,
-} from './analysis-views.mts';
+import { classifier, isTypeOnlyDependency, reporter } from './analysis-views.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { isExcludedPath, normalizePath } from '../dependency-graph/cruise.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { workspaceImportsIn, workspaceSourceIn } from './workspace-sources/workspace-sources.mts';
 
 function dynamicImportSpecifier(node: TypeScript.Node): string | undefined {
@@ -182,7 +177,7 @@ function modulesOf(graph: Graph | undefined): readonly GraphModule[] {
 export async function loadModuleSources(
   graph: Graph | undefined,
   rootDirectory: string,
-  layout: AnalysisLayout = defaultLayout,
+  layout: AnalysisLayout = defaultResolvedLayout,
 ): Promise<Map<string, string>> {
   const entries = await Promise.all(
     modulesOf(graph)
@@ -205,7 +200,7 @@ function defaultBridges(layout: AnalysisLayout): string[] {
 export function analyzeTestRuntime(
   graph: Graph | undefined,
   {
-    layout = defaultLayout,
+    layout = defaultResolvedLayout,
     productionRoots = [layout.sourceRoot],
     projectRoot,
     sourceTexts = new Map<string, string>(),

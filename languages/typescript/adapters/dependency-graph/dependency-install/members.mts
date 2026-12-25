@@ -1,6 +1,6 @@
 import { existsSync, lstatSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths } from '../typed/outside-views.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { containedPath } from './contained-path.mts';
 
 const DEPENDENCY_DIRECTORY = 'node_modules';

@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, own_nodes, root_name
+from nodes.values import unwrap_await
 
 FIRST_CALLS = {"first", "one_or_none", "scalar_one_or_none", "fetchone", "scalar"}
 CLIENT_WORDS = ("client", "api", "http")
@@ -40,10 +41,6 @@ EXTERNAL_RECEIVERS = (
     "message",
 )
 AGGREGATE = "count("
-
-
-def unwrapped(value):
-    return value.value if isinstance(value, ast.Await) else value
 
 
 def is_manager(receiver):
@@ -94,7 +91,7 @@ def get_source(call, function):
 
 
 def read_source(value, function):
-    value = unwrapped(value)
+    value = unwrap_await(value)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
         name = value.func.attr
         if name == "get":
@@ -109,7 +106,7 @@ def read_source(value, function):
 
 
 def client_source(value, aliases):
-    value = unwrapped(value)
+    value = unwrap_await(value)
     if not isinstance(value, ast.Call):
         return None
     if isinstance(value.func, ast.Attribute) and value.func.attr == "json":

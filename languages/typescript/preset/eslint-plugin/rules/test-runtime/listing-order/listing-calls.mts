@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  type SourceCode,
-  memberRoot,
-  nameOf,
-  requiredLiteral,
-  variableNamed,
-} from '../../typed/node-views.mts';
+import { type SourceCode, memberRoot, nameOf, requiredLiteral } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 
 const { ScopeType } = TSESLint.Scope;
 const GLOBBY = 'globby';

@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf, nameOf } from '../rules/typed/node-views.mts';
+import { nameOf } from '../rules/typed/node-views.mts';
+import { ancestorsOf } from '../rules/analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import {
   findVariable,
   isFunctionNode,

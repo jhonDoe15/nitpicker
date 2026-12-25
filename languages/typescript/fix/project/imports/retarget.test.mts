@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lazyTypeScriptApi } from '../../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { composed } from '../edits/text-edits.mts';
 import { inMemory, memoryContext, type MemoryFiles } from '../test-support/memory-project.mts';
 import type { ProjectGraph } from '../typed/reuse-views.mts';

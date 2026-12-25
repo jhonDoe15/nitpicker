@@ -1,5 +1,4 @@
 import type TypeScript from 'typescript';
-import { chainOf, depthFirst } from '../../typed/node-views.mts';
 import { aliasedSymbolAt, ts } from '../../typed/typescript-views.mts';
 import {
   isFactoryHolderName,
@@ -15,10 +14,11 @@ import {
   functionsOfSymbol,
   includesNode,
   parentNode,
-  syntaxChildren,
   unwrapExpression,
   type ResolvedFunction,
 } from './function-shapes.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
+import { syntaxChildren } from '../../../../syntax/children.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 export type RegistrationContext = {

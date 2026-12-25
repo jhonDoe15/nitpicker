@@ -8,7 +8,7 @@ import {
 } from '../../adapters/lint-engine/project-layer.mts';
 import type { ToolSettings } from '../../preset/typed/head-policy-types.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import type { FixFile, FixSettings } from '../../../../core/fix/typed/fix-types.mts';
 import type { LinkedPolicyFile } from '../../adapters/typed/tooling.mts';
 import type { Reported } from '../selection/write-planned.mts';
@@ -18,8 +18,6 @@ import { runFixCommand } from '../../../../core/fix/tool-steps/commands/fix-comm
 import type { Layout } from '../typed/fix-views.mts';
 import { selectedEslintRules } from '../selection/selected-fixes.mts';
 import { SELECTED_RULES_VARIABLE, selectedRulesValue } from '../lint-worker/fix-selection.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 export type EslintSettings = Pick<
   FixSettings,

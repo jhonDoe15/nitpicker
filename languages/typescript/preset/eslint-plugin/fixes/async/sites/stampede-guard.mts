@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { ancestorsOf, contains, memberRoot } from '../../../rules/typed/node-views.mts';
+import { memberRoot } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { containsNode } from '../../support/nodes.mts';
 import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 

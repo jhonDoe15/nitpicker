@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { constantNumber, propertyKeyName } from '../../analysis/test-code-analysis.mts';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isTestFunctionChain } from '../../../test-quality/test-calls.mts';
 import { isExemptBinding } from './port-exemptions.mts';
 import { TEST_HOOKS } from '../assertions/no-raised-test-timeout.mts';

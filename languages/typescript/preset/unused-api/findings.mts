@@ -7,14 +7,13 @@ import {
   registryData,
 } from './engine/registry-data.mts';
 import type { FileInfo, Reference, Registry } from './typed/context-types.mts';
+import { MESSAGES, messageFields } from '../../../../shared/policy.mts';
 import {
-  MESSAGES,
   UNUSED_API_RULE_IDS,
   UNUSED_OPTION_SCOPES,
-  exceptionText,
-  messageFields,
-  occurrenceCounter,
-} from './typed/finding-views.mts';
+} from '../../../../shared/unused-api/unused-api-policy.mts';
+import { exceptionText } from '../../../../shared/rules/exceptions.mts';
+import { occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import { platformVariants, unreadMembers, type Variants } from './unread/unread-props.mts';
 
 type IsExcepted = (rule: string, ...candidates: readonly unknown[]) => boolean;

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf, contains } from '../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../rules/analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 const TEARDOWNS = new Set(['after', 'afterAll', 'afterEach']);
