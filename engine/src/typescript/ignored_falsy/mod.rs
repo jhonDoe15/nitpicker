@@ -11,7 +11,7 @@ use field::{Fields, Lazy};
 use origin::Origins;
 use oxc_span::Span;
 use std::cell::LazyCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 type Deferred<'n, T> = LazyCell<T, Box<dyn FnOnce() -> T + 'n>>;
 
@@ -22,6 +22,7 @@ pub struct Context<'n, 'b> {
     pub stores: Deferred<'n, Vec<Span>>,
     pub emptied: Deferred<'n, Vec<(Span, &'b str)>>,
     pub zero_refused: Deferred<'n, Vec<(Span, &'b str)>>,
+    pub zeros: Deferred<'n, HashSet<&'b str>>,
 }
 
 impl Context<'_, '_> {
@@ -39,6 +40,7 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
         stores: LazyCell::new(Box::new(|| destination::store::users(&nodes))),
         emptied: LazyCell::new(Box::new(|| forms::emptied(&nodes))),
         zero_refused: LazyCell::new(Box::new(|| forms::zero_refused(&nodes))),
+        zeros: LazyCell::new(Box::new(|| field::zeros::zeros(&nodes))),
     };
     forms::all(&context)
 }

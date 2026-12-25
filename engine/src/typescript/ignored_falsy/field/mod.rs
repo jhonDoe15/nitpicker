@@ -2,6 +2,7 @@ pub mod built;
 mod limits;
 pub mod names;
 pub mod shapes;
+pub mod zeros;
 
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, with_side_parsed};

@@ -746,10 +746,11 @@ TypeScript types and enums from the file and the modules it imports.
 
 A declared limit decides first, then the declared type, then the name. A price, discount, stock, quantity or position
 can be `0` by its name. Any other number needs a sign that `0` is a value: a limit that allows it, a default of `0`, an
-enum with a member `0`, a schema comment that says what `0` means, or a comparison with or a value of `0` for the same
-name in the file. The declared type `number` alone is no sign. Numbers and flags from an address, a form or a multipart
-body arrive as text and are left alone. Ids, pages, limits, durations and a number called a type are never meant as `0`
-unless a limit allows it. Text counts only in a change to a stored record.
+enum with a member `0`, a schema comment that says what `0` means, or code in the file that compares the same name with
+`0`, falls back to it or passes it to a call. A local counter or object of the file is no such sign. The declared type
+`number` alone is no sign. Numbers and flags from an address, a form or a multipart body arrive as text and are left
+alone. Ids, pages, limits, durations and a number called a type are never meant as `0` unless a limit allows it. Text
+counts only in a change to a stored record.
 
 It does not see a middleware for forms that the file does not import or name, a value handed through another module
 before it is written, or a field whose meaning neither a declaration nor its name shows. A finding of

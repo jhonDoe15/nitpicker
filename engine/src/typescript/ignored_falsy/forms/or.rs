@@ -112,7 +112,7 @@ pub fn expression<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, ki
     let field = place.field.clone().or_else(|| name.map(String::from)).unwrap_or_default();
     if matches!(last.without_parentheses(), Expression::BooleanLiteral(found) if found.value) {
         let name = name.unwrap_or_default();
-        if names::is_flag(name) || names::is_flag(&field) {
+        if rest.len() == 1 && (names::is_flag(name) || names::is_flag(&field)) {
             rows.entry(span.start).or_insert(message::always(written, context.text(tested)));
         }
         return;
@@ -174,6 +174,10 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
         if !target.new {
             rows.entry(found.span.start).or_insert(message::left_out(found.written, tested, empty));
         }
+        return;
+    }
+    let one = matches!(last.without_parentheses(), Expression::NumericLiteral(found) if found.value == 1.0);
+    if one && names::is_quantity(&found.field) {
         return;
     }
     let old = found.rest.iter().any(|other| old_value(context, other, &found.field));

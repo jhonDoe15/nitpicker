@@ -160,6 +160,22 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
     }
 }
 
+fn sets_a_status(around: AstKind) -> bool {
+    let AstKind::ObjectExpression(object) = around else { return false };
+    object.properties.iter().any(|property| match property {
+        ObjectPropertyKind::ObjectProperty(property) => {
+            key_name(&property.key).is_some_and(|key| key == "status" || key == "state")
+                && match property.value.without_parentheses() {
+                    Expression::StringLiteral(_) => true,
+                    Expression::StaticMemberExpression(member) => matches!(&member.object,
+                        Expression::Identifier(owner) if owner.name.starts_with(|c: char| c.is_ascii_uppercase())),
+                    _ => false,
+                }
+        }
+        ObjectPropertyKind::SpreadProperty(_) => false,
+    })
+}
+
 pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread: &'b SpreadElement<'b>) {
     let (test, object) = match spread.argument.without_parentheses() {
         Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
@@ -183,6 +199,7 @@ pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread
     if sorts {
         return;
     }
+    let moves = sets_a_status(context.nodes.above(id).1);
     for value in tested(context, test) {
         let written = context.text(value.expression);
         let field = object.properties.iter().find_map(|property| match property {
@@ -194,6 +211,9 @@ pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread
         let Some(field) = field else { continue };
         let Some(target) = destination::of_object(context.nodes, &context.fields, id, 0) else { continue };
         let Some(empty) = context.empty(&value, &field, target.shape, target.usage) else { continue };
+        if moves && empty == Empty::Text {
+            continue;
+        }
         let default = target.shape.and_then(|shape| shape.get(&field)?.default.as_deref());
         if target.new && !default.is_some_and(|default| !is_empty_value(default, empty) && default != "0") {
             continue;

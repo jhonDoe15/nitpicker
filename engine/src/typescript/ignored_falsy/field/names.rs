@@ -36,6 +36,10 @@ pub fn is_amount(name: &str) -> bool {
     ends_in(name, &AMOUNTS)
 }
 
+pub fn is_quantity(name: &str) -> bool {
+    ends_in(name, &["quantity", "qty"])
+}
+
 pub fn is_required_amount(name: &str) -> bool {
     ends_in(name, &REQUIRED_AMOUNTS)
 }

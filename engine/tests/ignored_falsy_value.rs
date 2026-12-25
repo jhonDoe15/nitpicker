@@ -33,6 +33,7 @@ cases!(right_and_wrong_places_of_a_nest_app_are_told_apart, "mixed/nest-tasks");
 cases!(shapes_found_by_review_are_told_apart, "mixed/seen-in-review");
 cases!(more_shapes_found_by_review_are_told_apart, "mixed/seen-in-review-2");
 cases!(shapes_found_by_a_second_review_are_told_apart, "mixed/seen-in-review-3");
+cases!(shapes_found_by_a_third_review_are_told_apart, "mixed/seen-in-review-4");
 
 fn said(group: &str, code: &str) -> String {
     let text = format!(

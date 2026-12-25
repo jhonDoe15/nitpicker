@@ -1,0 +1,158 @@
+=== zero belongs to another object
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { rows?: number };
+const cursor = { rows: 0 };
+export const save = (id: string, body: Hall) =>
+  prisma.hall.update({ where: { id }, data: { rows: body.rows || 10, seen: cursor.rows } });
+=== a guard that zero is refused
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { span?: number };
+export async function save(id: string, body: Hall) {
+  if (body.span !== undefined && body.span <= 0) throw new Error('span must be positive');
+  if (body.span) await prisma.hall.update({ where: { id }, data: { span: body.span } });
+}
+=== a strict equality that refuses zero
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { span?: number };
+export async function save(id: string, body: Hall) {
+  if (body.span === 0) throw new Error('span must be positive');
+  if (body.span) await prisma.hall.update({ where: { id }, data: { span: body.span } });
+}
+=== zero only in a comment
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { rows?: number };
+// an old layout had rows: 0
+export const save = (id: string, body: Hall) =>
+  prisma.hall.update({ where: { id }, data: { rows: body.rows || undefined } });
+=== a counter that starts at zero
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { rows?: number };
+export async function count() { let rows = 0; for (const h of await
+  prisma.hall.findMany()) rows += h.rows; return rows; }
+export const save = (id: string, body: Hall) =>
+  prisma.hall.update({ where: { id }, data: { rows: body.rows || undefined } });
+=== tested for being given
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { price?: number };
+export const save = (id: string, body: Body) =>
+  prisma.item.update({ where: { id }, data: { ...(body.price !== undefined && { price: body.price }) } });
+=== zero is put back afterwards
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { stock?: number };
+export const save = (id: string, body: Body) => prisma.item.update({ where: { id }, data: { stock: body.stock || 0 } });
+=== handled in the else branch
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { stock?: number };
+export async function save(id: string, body: Body) {
+  if (body.stock) await prisma.item.update({ where: { id }, data: { stock: body.stock } });
+  else if (body.stock === 0) await prisma.item.update({ where: { id }, data: { stock: 0, soldOut: true } });
+}
+=== flag only switched on
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { archived?: boolean };
+export async function save(id: string, body: Body) {
+  if (body.archived) await prisma.item.update({ where: { id }, data: { archivedAt: new Date() } });
+}
+=== flag off handled by a second test
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { isActive?: boolean };
+export async function save(id: string, body: Body) {
+  if (body.isActive) await prisma.item.update({ where: { id }, data: { isActive: true } });
+  if (body.isActive === false) await prisma.item.update({ where: { id }, data: { isActive: false } });
+}
+=== not a flag column default false on create
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { isActive?: boolean };
+export const add = (body: Body) => prisma.item.create({ data: { isActive: body.isActive || false } });
+=== real: flag kept
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { isActive?: boolean };
+export async function save(id: string, body: Body) {
+  const old = await prisma.item.findUniqueOrThrow({ where: { id } });
+  await prisma.item.update({ where: { id }, data: { isActive: «body.isActive || old.isActive» } });
+}
+=== real: discount skipped
+--- src/a.ts
+import express from 'express';
+import { Item } from './item.model';
+const app = express(); app.use(express.json());
+app.put('/items/:id', async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if («req.body.discount») item.discount = req.body.discount;
+  await item.save(); res.json(item);
+});
+--- src/item.model.ts
+import { Schema, model } from 'mongoose';
+export const Item = model('Item', new Schema({ discount: Number }));
+=== price of a trade that cannot be zero
+--- src/a.ts
+import { prisma } from './prisma';
+import { z } from 'zod';
+const Order = z.object({ price: z.number().positive().optional() });
+export async function save(id: string, raw: unknown) {
+  const body = Order.parse(raw);
+  if (body.price) await prisma.order.update({ where: { id }, data: { price: body.price } });
+}
+=== greater than zero through refine
+--- src/a.ts
+import { prisma } from './prisma';
+import { z } from 'zod';
+const Order = z.object({ price: z.number().gt(0).optional() });
+export async function save(id: string, raw: unknown) {
+  const body = Order.parse(raw);
+  if (body.price) await prisma.order.update({ where: { id }, data: { price: body.price } });
+}
+=== always true from numbers with a comment
+--- src/a.ts
+export function make(stock: number, images: string[]) {
+  const isActive = stock > 0 || images.length > 0 || true;
+  return { isActive };
+}
+=== always true from built text
+--- src/a.js
+export function row(op) {
+  const paramInputs = build(op.params);
+  const bodyInput = buildBody(op);
+  const hasTry = paramInputs || bodyInput || true;
+  return hasTry;
+}
+=== order line for a payment
+--- src/a.js
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K);
+app.post('/pay', express.json(), async (req, res) => {
+  const { items } = req.body;
+  await
+  stripe.checkout.sessions.create({ mode: 'payment', line_items: items.map((item) => ({
+    price: item.priceId, quantity: item.qty || 1 })) });
+});
+=== order line of a new order
+--- src/a.js
+import Order from './models/order.model.js';
+export const createOrder = async (req, res) => {
+  const { products } = req.body;
+
+  const order = new Order({ products: products.map((product) => ({
+    product: product._id, quantity: product.quantity || 1 })) });
+  await order.save();
+};
+=== a note given with a payment
+--- src/a.ts
+import { db, payouts } from './db';
+import { eq } from 'drizzle-orm';
+export const markPaid = (input: { id: string; note?: string }) =>
+  db.update(payouts)
+  .set({ status: 'paid', paidAt: new Date(), ...(input.note ? { note: input.note } : {}) })
+    .where(eq(payouts.id, input.id));
