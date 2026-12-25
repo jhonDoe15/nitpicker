@@ -461,3 +461,23 @@ async function ask(content: string) {
   return answer;
 }
 export const answer = (content: string) => withTimeout(ask(content), 30_000);
+=== a_function_that_calls_itself_after_a_timeout_by_its_message
+--- src/app.ts
+import nodemailer from 'nodemailer';
+import { withTimeout } from './timeout';
+const transport = nodemailer.createTransport(process.env.SMTP_URL);
+async function again<T>(work: () => Promise<T>, left = 3): Promise<T> {
+  try {
+    return await withTimeout(work(), 5_000);
+  } catch (error) {
+    const reason = String((error as Error).message).toLowerCase();
+    if (reason === 'request_timeout') {
+      if (left > 0) return again(work, left - 1);
+      throw error;
+    }
+    if (left > 0 && reason.includes('network')) return again(work, left - 1);
+    throw error;
+  }
+}
+export const send = (text: string) =>
+  again(() => transport.sendMail({ to: 'a@example.org', text })); //~ done-twice transport.sendMail

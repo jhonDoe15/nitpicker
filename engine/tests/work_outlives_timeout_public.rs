@@ -115,6 +115,7 @@ cases! {
     hours_and_prices_that_are_booked_twice
     a_row_that_is_made_when_the_lookup_gave_none
     a_model_that_only_goes_on_when_it_was_cut_off
+    a_function_that_calls_itself_after_a_timeout_by_its_message
 }
 
 cases! {
