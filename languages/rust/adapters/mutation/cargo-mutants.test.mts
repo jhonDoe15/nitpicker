@@ -162,4 +162,44 @@ describe('runMutants', () => {
       ['cargo mutants exited null:\nno diagnostic output', FAILED],
     ]);
   });
+
+  it.each([
+    [0, true],
+    [1, false],
+  ])('cleans the workspace members out of the kept build, status %i', (status, kept) => {
+    const { context: given, target } = fake(reply(0));
+    const build = path.join(target, 'mutants-target');
+    const calls: unknown[] = [];
+    const spawn: Spawn = (_program, [subcommand], options) => {
+      calls.push([subcommand, options.env?.['CARGO_TARGET_DIR'], existsSync(build)]);
+      writeFiles(build, { 'debug/deps/libserde.rlib': '' });
+      return reply(subcommand === 'clean' ? status : 0);
+    };
+    const context = { ...given, spawn };
+    const shop = { name: 'shop', manifestPath: '', edition: '2021', targets: [] };
+    const project = { workspaceRoot: WORK, packages: [shop] };
+
+    runMutants(context, project);
+    runMutants(context, project);
+
+    expect(calls).toEqual([
+      ['mutants', build, false],
+      ['clean', build, true],
+      ['mutants', build, kept],
+    ]);
+  });
+
+  it('leaves the build folder to copies that build at the same time', () => {
+    const { context } = fake(reply(0));
+    const folders: unknown[] = [];
+    const spawn: Spawn = (_program, _args, options) => {
+      folders.push(options.env?.['CARGO_TARGET_DIR']);
+      return reply(0);
+    };
+
+    const environment = { CARGO_MUTANTS_JOBS: '2' };
+    runMutants({ ...context, spawn, environment }, workspace(WORK));
+
+    expect(folders).toEqual([undefined]);
+  });
 });

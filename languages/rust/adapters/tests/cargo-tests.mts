@@ -125,7 +125,7 @@ export function runTests(given: RustContext, workspace: CargoWorkspace): TestRun
   const nextest = hasNextest(context);
   const branch = hasBranchCoverage(context);
   rmSync(junitFile(context), { force: true });
-  forgetLastBuild(context.targetDirectory, workspace);
+  forgetLastBuild(path.join(context.targetDirectory, 'llvm-cov-target'), workspace);
   run(context, CLEAN_COMMAND, { rule: TEST_RULE });
   const command = testCommand(context, { workspace, nextest, branch });
   const result = execute(context, command);

@@ -21,9 +21,12 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
   which removes what the last one built of the workspace, to the coverage report, which reads every object file and
   every count in the folder (`languages/rust/adapters/tests/shared/`). After a tenth of its time limit, or on a disk
   without locks, the crate builds in its own `<hash>/head` or `<hash>/base`.
-- `<hash>/tests/workspace-members.json`: the packages the last test build knew. The clean-up of `cargo llvm-cov` knows
-  the current ones only, so when one is gone, or the file cannot be read, the whole `llvm-cov-target` is removed. Its
-  `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.
+- `<hash>/head/mutants-target`: the Cargo target folder of `cargo mutants`. Cargo takes a member of another copy for
+  fresh by its file times, so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
+  folder. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
+- `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
+  clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
+  Its `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.
 - `folders.lock`: held while a folder is marked as used and unused ones are renamed to `<hash>.unused`. They are
   deleted after it is released.
 
