@@ -58,7 +58,7 @@ const sliceLike = [
   'toSpliced(0, 1)',
 ];
 
-tester.run('spread copy fix of a new array', rule, {
+tester.run('no-wasted-collection-step: spread copy fix of a new array', rule, {
   valid: [typed(program('[...xs]')), typed(program('[...xs, 1]')), typed(program('[...pair]'))],
   invalid: [
     fixes('[...Object.keys(rec)]', 'Object.keys(rec)'),
@@ -140,7 +140,7 @@ const shadowedCases: [string, string, Kind][] = [
   ['Array', 'Array.from([...set])', 'iterable'],
 ];
 
-tester.run('spread copy fix of a shadowed global', rule, {
+tester.run('no-wasted-collection-step: spread copy fix of a shadowed global', rule, {
   valid: [],
   invalid: shadowedCases.map(([name, body, kind]) => ({
     ...typed(shadowed(name, body), errors(kind)),
@@ -148,7 +148,7 @@ tester.run('spread copy fix of a shadowed global', rule, {
   })),
 });
 
-tester.run('spread copy fix of an iterable argument', rule, {
+tester.run('no-wasted-collection-step: spread copy fix of an iterable argument', rule, {
   valid: [
     typed(program('new Set(set)')),
     typed(program('Array.from([...set], (n) => n)')),
@@ -184,7 +184,7 @@ tester.run('spread copy fix of an iterable argument', rule, {
 
 const looseProgram = (expression: string) => program(expression);
 
-loose.tester.run('spread copy fix without strict null checks', rule, {
+loose.tester.run('no-wasted-collection-step: spread copy fix without strict null checks', rule, {
   valid: [],
   invalid: [
     {
@@ -213,7 +213,7 @@ const untypedCases: [string, string | null, Kind][] = [
   ['async function f() { return Promise.all([...tasks]); }', null, 'iterable'],
 ];
 
-untyped.run('spread copy fix without types', rule, {
+untyped.run('no-wasted-collection-step: spread copy fix without types', rule, {
   valid: [
     'const a = [...xs.slice(1)];',
     'const a = [...xs.concat(ys)];',

@@ -176,6 +176,15 @@ typescriptRuleTester().run('reusable-object-per-call hoist', rule, {
     declines(
       'export function show(v: number) { return new Intl.NumberFormat("en-US", /* style */ {}).format(v); }',
     ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("en-US", { useGrouping: "bogus" }).format(v); }',
+    ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("en-US", { useGrouping: 2 }).format(v); }',
+    ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("\u017fe").format(v); }',
+    ),
     declines('export function show() { return String(new Intl.NumberFormat("en-US")); }'),
     declines(
       'export function show(v: number) { return new Intl.NumberFormat("en-US")["format"](v); }',

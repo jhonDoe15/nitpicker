@@ -6,7 +6,7 @@ import { declines, fixes } from './test-support/sync-fs-cases.mts';
 const READ = "import { readFileSync } from 'node:fs';\n";
 const PROMISES = "import { readFile } from 'node:fs/promises';\n";
 
-typescriptRuleTester().run('named fs import fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: named fs import fixes', rule, {
   valid: [],
   invalid: [
     fixes(
@@ -64,7 +64,7 @@ typescriptRuleTester().run('named fs import fixes', rule, {
   ],
 });
 
-typescriptRuleTester().run('named fs import declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: named fs import declines', rule, {
   valid: [],
   invalid: [
     declines(
@@ -105,7 +105,7 @@ typescriptRuleTester().run('named fs import declines', rule, {
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', parser: tseslint.parser },
-}).run('named fs fixes in CommonJS', rule, {
+}).run('no-sync-node-api-in-async: named fs fixes in CommonJS', rule, {
   valid: [],
   invalid: [
     declines(

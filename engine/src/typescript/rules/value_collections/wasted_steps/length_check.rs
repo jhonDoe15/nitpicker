@@ -1,7 +1,11 @@
 //! `lengthCheck` of `array-steps.mts`.
 use super::method_call;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::fixes::fixing;
+use crate::typescript::rules::value_collections::fixes::steps::length_check_fix;
 use crate::wording::mirrored_comparison;
 
 const NON_EMPTY: &[&str] = &[">0", "!==0", "!=0", ">=1"];
@@ -74,7 +78,8 @@ fn length_test<'a>(node: Node, text: &'a str) -> Option<(&'a str, String)> {
     ))
 }
 
-pub fn length_check<'v>(logical: Node<'v>, text: &str) -> Option<(Node<'v>, String)> {
+pub fn length_check<'v>(context: &Context, logical: Node<'v>) -> Option<(Node<'v>, String, Fixes)> {
+    let text = context.file.text;
     let operator = logical.text("operator")?;
     if operator == "??" {
         return None;
@@ -95,6 +100,7 @@ pub fn length_check<'v>(logical: Node<'v>, text: &str) -> Option<(Node<'v>, Stri
                 "`{method}` already answers {} for an empty array, so this length check adds nothing. Drop it.",
                 !and
             ),
+            fixing(length_check_fix(context, logical, called)),
         )
     })
 }

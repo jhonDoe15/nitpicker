@@ -1,11 +1,13 @@
 import { RuleTester, type Linter, type Rule } from 'eslint';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-
-type RuleTests = Parameters<RuleTester['run']>[2];
+import type { Fields } from '../../../../../shared/values/readers.mts';
+import type { RuleTests } from './engine-cases/answers/engine-case.mts';
+import { runOnEngine } from './engine-cases/run-on-engine.mts';
 
 export type TypedRuleTester = {
-  run(name: string, rule: unknown, tests: RuleTests): void;
+  run(name: string, rule: unknown, tests: RuleTests, policy?: Fields): void;
+  runWithoutEngine(name: string, rule: unknown, tests: RuleTests): void;
 };
 
 function isRuleModule(value: unknown): value is Rule.RuleModule {
@@ -24,9 +26,14 @@ export function ruleModule(value: unknown): Rule.RuleModule {
   return value;
 }
 
-function typedRuleTester(tester: RuleTester): TypedRuleTester {
+function typedRuleTester(tester: RuleTester, config: Linter.Config): TypedRuleTester {
   return {
-    run(name, rule, tests) {
+    run(name, rule, tests, policy = {}) {
+      const checked = ruleModule(rule);
+      tester.run(name, checked, tests);
+      runOnEngine({ tester, title: name, rule: checked, config, tests, policy });
+    },
+    runWithoutEngine(name, rule, tests) {
       tester.run(name, ruleModule(rule), tests);
     },
   };
@@ -42,7 +49,7 @@ export function configuredRuleTester(config: Linter.Config): TypedRuleTester {
     it,
     itOnly: it.only,
   });
-  return typedRuleTester(new RuleTester(config));
+  return typedRuleTester(new RuleTester(config), config);
 }
 
 export function typescriptRuleTester(parserOptions?: Linter.ParserOptions): TypedRuleTester {

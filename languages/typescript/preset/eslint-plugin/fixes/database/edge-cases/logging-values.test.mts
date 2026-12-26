@@ -14,7 +14,7 @@ const prisma = (options: string) =>
   `${PRISMA} export const prisma = new PrismaClient({ ${options} });`;
 const declined = (code: string, form: string) => ({ code, errors: [report(form)] });
 
-typescriptRuleTester().run('logging values that have no safe rewrite', rule, {
+typescriptRuleTester().run('no-orm-query-logging: logging values that have no safe rewrite', rule, {
   valid: [],
   invalid: [
     declined(typeorm('logging: ["query", , "error"]'), 'logging'),

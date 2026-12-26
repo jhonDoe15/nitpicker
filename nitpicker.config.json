@@ -124,6 +124,21 @@
       "reason": "Test support: each reader is chosen by handing the analysis the environment of the test process, which has no composition root."
     },
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts",
+        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/run-on-engine.mts"
+      ],
+      "reason": "Test support: the engine and its settings are found in the environment of the test process, which has no composition root."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts"
+      ],
+      "reason": "Test support: the joined name is the hexadecimal hash of the policy, in a temporary folder made for the run."
+    },
+    {
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/typescript/preset/structure/analyze.mts"],
       "reason": "A callback is measured by measuring the callbacks written inside it, so the depth is bounded by how deeply the source nests them."

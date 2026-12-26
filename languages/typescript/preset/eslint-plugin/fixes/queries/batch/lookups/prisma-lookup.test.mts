@@ -38,7 +38,7 @@ const REWRITTEN = [
 `,
 ];
 
-project.tester.run('prisma lookups', ioInLoop, {
+project.tester.run('no-io-in-loop: prisma lookups', ioInLoop, {
   valid: REWRITTEN.map((code) => clean(code)),
   invalid: [
     pair(

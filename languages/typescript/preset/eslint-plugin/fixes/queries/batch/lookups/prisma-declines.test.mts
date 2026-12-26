@@ -10,7 +10,7 @@ const unversioned = prismaCases(
   ormProject('prisma-unversioned', { prismaManifest: 'unversioned' }),
 );
 
-project.tester.run('prisma lookups that stay as they are', ioInLoop, {
+project.tester.run('no-io-in-loop: prisma lookups that stay as they are', ioInLoop, {
   valid: [],
   invalid: [
     declines(`export async function run() {
@@ -164,22 +164,22 @@ function lookup(model: string, items: string) {
   ].join('\n');
 }
 
-mysql.project.tester.run('prisma lookups on MySQL', ioInLoop, {
+mysql.project.tester.run('no-io-in-loop: prisma lookups on MySQL', ioInLoop, {
   valid: [],
   invalid: [mysql.declines(lookup('team', 'teamIds'))],
 });
 
-prisma5.project.tester.run('prisma lookups before Prisma 6', ioInLoop, {
+prisma5.project.tester.run('no-io-in-loop: prisma lookups before Prisma 6', ioInLoop, {
   valid: [],
   invalid: [prisma5.declines(lookup('user', 'ids'))],
 });
 
-unversioned.project.tester.run('prisma lookups with an unknown Prisma version', ioInLoop, {
+unversioned.project.tester.run('no-io-in-loop: lookups, unknown Prisma version', ioInLoop, {
   valid: [],
   invalid: [unversioned.declines(lookup('user', 'ids'))],
 });
 
-typescriptRuleTester().run('prisma lookups without type information', ioInLoop, {
+typescriptRuleTester().run('no-io-in-loop: prisma lookups without type information', ioInLoop, {
   valid: [],
   invalid: [{ code: `${PRISMA_HEAD}${lookup('user', 'ids')}`, errors: [{ messageId: 'query' }] }],
 });

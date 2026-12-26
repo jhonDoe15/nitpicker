@@ -99,6 +99,11 @@ impl<'a, 's> Scopes<'a, 's> {
         self
     }
 
+    /// The compiler's answers for the file, where a rule may ask for them.
+    pub fn types(&self) -> Option<&'s RefCell<Types>> {
+        self.types
+    }
+
     /// The answer to a question about types, or the answer for "unknown" where nothing can be asked.
     pub fn ask<T: Default>(&self, question: impl FnOnce(&mut Types) -> T) -> T {
         self.types

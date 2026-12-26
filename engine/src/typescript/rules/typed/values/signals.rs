@@ -30,7 +30,7 @@ fn supplies_signal(argument: Option<Node>) -> bool {
 
 impl Types {
     fn has_signal_property(&mut self, kind: &Type) -> bool {
-        let parts = self.union_members(kind);
+        let parts = self.union_parts(kind);
         parts.iter().filter(|part| part.flags & NOTHING == 0).any(|part| {
             let Some(property) = self
                 .property(part, SIGNAL)

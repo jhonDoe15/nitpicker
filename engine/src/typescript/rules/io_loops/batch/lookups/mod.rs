@@ -6,7 +6,6 @@ pub mod plan;
 pub(super) use finders::{extends_client, has_no_middleware};
 use std::borrow::Cow;
 
-use super::imports::ImportEdit;
 use super::loops::effects::is_always_reached;
 use super::loops::invariants::{Repeated, is_invariant};
 use super::loops::result_uses::ResultKind;
@@ -17,6 +16,7 @@ use super::text::{CHUNK, indent_of, is_typescript_file, plural_of};
 use super::{Ask, Batch};
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::has_comment_in;
+use crate::typescript::rules::support::fixes::imports::Importer;
 use crate::typescript::rules::support::view::Node;
 use plan::{Lookup, Site};
 
@@ -103,10 +103,8 @@ impl<'v> Ask<'_, '_, 'v> {
         if site.orm.orm != Orm::Typeorm {
             return Some(None);
         }
-        match self.importing_name(&[site.orm.package.as_str()], "In", &[site.call])? {
-            ImportEdit::Present => Some(None),
-            ImportEdit::Added(edit) => Some(Some(edit)),
-        }
+        let imported = Importer::of(self.context)?.name(&[site.orm.package.as_str()], "In", &[site.call])?;
+        Some(imported.edits().pop())
     }
 
     fn lookup_fix(&self, site: &Site<'_, 'v>, lookup: &Lookup) -> Option<Vec<Edit>> {

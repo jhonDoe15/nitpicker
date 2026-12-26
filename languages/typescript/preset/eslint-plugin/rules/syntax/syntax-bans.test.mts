@@ -54,7 +54,7 @@ const BANS = [
   { selector: 'DebuggerStatement', message: 'No debugger.' },
 ];
 
-typescriptRuleTester().run('a syntax ban', syntaxBan('Bans what the options select'), {
+typescriptRuleTester().runWithoutEngine('a syntax ban', syntaxBan('Bans what the options select'), {
   valid: [{ code: 'run();', options: BANS }, 'debugger;'],
   invalid: [
     {

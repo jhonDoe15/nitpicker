@@ -78,7 +78,7 @@ const QUERY = 'db("t").where({})';
 const BUILT: readonly [string, string] = ['database', '`db().where()`'];
 const INSERTED: readonly [string, string] = ['database', '`db().where()`'];
 
-tester.run('consumed builders', effectsProbe, {
+tester.runWithoutEngine('consumed builders', effectsProbe, {
   valid: [
     run(`use(${QUERY});`),
     run(`rows.unshift(${QUERY});`),
@@ -95,7 +95,7 @@ tester.run('consumed builders', effectsProbe, {
   ],
 });
 
-tester.run('typed library calls', effectsProbe, {
+tester.runWithoutEngine('typed library calls', effectsProbe, {
   valid: [run('db2.close();'), run('await producer.connect();')],
   invalid: [
     reports('db2.prepare("x").run();', ['database', '`db2.prepare().run()`']),
@@ -115,7 +115,7 @@ tester.run('typed library calls', effectsProbe, {
 
 const POOL = 'which calls `pool.query()`';
 
-tester.run('effects through helpers', effectsProbe, {
+tester.runWithoutEngine('effects through helpers', effectsProbe, {
   valid: [
     run('await store.registered();'),
     run('await store.keyed([]);'),
@@ -136,7 +136,7 @@ tester.run('effects through helpers', effectsProbe, {
   ],
 });
 
-tester.run('retried references that cannot be followed', noUnsafeRetry, {
+tester.run('no-retry-without-idempotency: unfollowed references', noUnsafeRetry, {
   valid: [
     'declare const task: () => Promise<void>; await pRetry(task);',
     'await pRetry(missing);',

@@ -19,7 +19,7 @@ const loop = (statement: string, head = '') =>
   run(`for (const id of ids) {\n${statement}\n}`, head);
 const lookup = 'const user = await repo.findOneBy({ id });\nconsole.log(user);';
 
-typeorm.project.tester.run('typeorm lookups that stay one at a time', ioInLoop, {
+typeorm.project.tester.run('no-io-in-loop: typeorm lookups that stay one at a time', ioInLoop, {
   valid: [],
   invalid: [
     typeorm.declines(
@@ -43,7 +43,7 @@ typeorm.project.tester.run('typeorm lookups that stay one at a time', ioInLoop, 
   ],
 });
 
-prisma.project.tester.run('prisma lookups that stay one at a time', ioInLoop, {
+prisma.project.tester.run('no-io-in-loop: prisma lookups that stay one at a time', ioInLoop, {
   valid: [],
   invalid: [
     prisma.declines(loop('const user = await prisma.user.findUnique({ select: { id: true } });')),
@@ -52,7 +52,7 @@ prisma.project.tester.run('prisma lookups that stay one at a time', ioInLoop, {
 
 const get = 'const value = await redis.get(id);\nuse(value);';
 
-redis.project.tester.run('redis reads that stay one at a time', ioInLoop, {
+redis.project.tester.run('no-io-in-loop: redis reads that stay one at a time', ioInLoop, {
   valid: [],
   invalid: [
     redis.declines(loop(get, `${taken('keys')}\n`)),
@@ -63,7 +63,7 @@ redis.project.tester.run('redis reads that stay one at a time', ioInLoop, {
 const insert = (body: string, head = '') => `${INSERT_HEAD}${head}${run(body)}`;
 const inserting = (data: string) => `for (const row of rows) {\nawait repo.insert(${data});\n}`;
 
-writes.project.tester.run('writes that stay one at a time', ioInLoop, {
+writes.project.tester.run('no-io-in-loop: writes that stay one at a time', ioInLoop, {
   valid: [],
   invalid: [
     writes.declines(loop('await repo.delete(...[id]);')),
@@ -76,7 +76,7 @@ writes.project.tester.run('writes that stay one at a time', ioInLoop, {
   ],
 });
 
-inserts.project.tester.run('inserts that stay one at a time', ioInLoop, {
+inserts.project.tester.run('no-io-in-loop: inserts that stay one at a time', ioInLoop, {
   valid: [],
   invalid: ['{ name: delete row.name }', '{ name: row.name }'].map((data, index) => ({
     ...inserts.project.typed(insert(inserting(data), index === 0 ? '' : `${taken('part')}\n`)),

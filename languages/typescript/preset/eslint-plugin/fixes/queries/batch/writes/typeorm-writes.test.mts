@@ -4,7 +4,7 @@ import { WRITE_HEAD_WITH_IN, writeCases } from '../../../../test-support/queries
 
 const { project, pair, fixes, clean } = writeCases(ormProject('typeorm-writes'));
 
-project.tester.run('typeorm deletes and updates per item', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm deletes and updates per item', ioInLoop, {
   valid: [
     clean(`export async function run() {
   for (const id of ids) {

@@ -2,8 +2,8 @@
 //! input. The calls are matched by name; no file is read.
 use super::inputs::callee_name;
 use crate::typescript::rules::runtime::walk::{name_of, walk};
+use crate::typescript::rules::support::nodes::imported_name;
 use crate::typescript::rules::support::view::Node;
-use std::borrow::Cow;
 
 const READS: &[&str] = &["readFile", "readFileSync"];
 const PARSER_MODULES: &[&str] = &[
@@ -21,15 +21,6 @@ const PARSER_MODULES: &[&str] = &[
     "@typescript-eslint/typescript-estree",
 ];
 const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-pub fn imported_name(specifier: Node) -> Option<String> {
-    let imported = specifier.node("imported")?;
-    if imported.is("Identifier") {
-        name_of(Some(imported))
-    } else {
-        imported.text("value").map(Cow::into_owned)
-    }
-}
 
 fn imported_from_parser(call: Node, local: &str, member: bool) -> bool {
     let Some(program) = call.ancestors().find(|ancestor| ancestor.is("Program")) else {

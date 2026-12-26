@@ -73,7 +73,7 @@ const rejected = [
   "'a' | undefined",
 ];
 
-tester.run('fallback spread fix', rule, {
+tester.run('no-wasted-collection-step: fallback spread fix', rule, {
   valid: [],
   invalid: [
     ...spreadable.flatMap((type) => [
@@ -136,7 +136,7 @@ const [genericFix, genericDecline, constrainedDecline, constrainedFix] = [
   `export {}; export function f<T extends { a: 1 } | undefined>(x: T) { return { ...(x ?? {}) }; }`,
 ];
 
-tester.run('fallback spread fix on type parameters', rule, {
+tester.run('no-wasted-collection-step: fallback spread fix on type parameters', rule, {
   valid: [],
   invalid: [
     {
@@ -152,7 +152,7 @@ tester.run('fallback spread fix on type parameters', rule, {
   ],
 });
 
-untyped.run('fallback spread fix without types', rule, {
+untyped.run('no-wasted-collection-step: fallback spread fix without types', rule, {
   valid: [
     'export const a = [...(x ?? [])];',
     'export const a = { ...(x ?? { y: 1 }) };',

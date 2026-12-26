@@ -108,7 +108,7 @@ impl Types {
         if self.is_tuple_type(&kind) {
             return Some(ListKind::Tuple);
         }
-        self.union_members(&kind)
+        self.union_parts(&kind)
             .iter()
             .any(|member| self.is_array_type(member))
             .then_some(ListKind::Array)
@@ -138,6 +138,6 @@ impl Types {
             return false;
         }
         let element = self.number_index_type(&kind);
-        element.is_some_and(|element| self.union_members(&element).iter().all(is_numeric))
+        element.is_some_and(|element| self.union_parts(&element).iter().all(is_numeric))
     }
 }

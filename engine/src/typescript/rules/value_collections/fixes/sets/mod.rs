@@ -1,6 +1,6 @@
-//! `setFix` (`costly-forms/fixes/set/set-fix.mts`) without types: a `const` empty array with an element type becomes a
+//! `setFix` (`costly-forms/fixes/set/set-fix.mts`): a `const` empty array with an element type becomes a
 //! `Set`, its guarded `push` calls `add`, its `includes` tests `has`, its `length` `size` and its final return a copy.
-//! A strict test (`some` or `indexOf`) needs the element type to exclude `NaN`, which only the checker proves.
+//! A strict test (`some` or `indexOf`) needs the element type to exclude `NaN`.
 mod guards;
 mod membership;
 
@@ -12,6 +12,7 @@ use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_declare
 use crate::typescript::rules::support::nodes::{enclosing_function, unparenthesized_type};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::typed::values::shapes::name_extent;
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
 use crate::typescript::rules::value_collections::costly_forms::runs::{eslint_references, method_call_on};
 use guards::is_guarded_push;
@@ -206,7 +207,11 @@ pub fn set_fix(context: &Context, declarator: Node) -> Option<Vec<Edit>> {
     let commented = changes
         .iter()
         .any(|change| has_comment_in(context, change.start, change.end));
-    if overlap(&changes[1..]) || changes.iter().any(|change| change.strict) || commented {
+    if overlap(&changes[1..]) || commented {
+        return None;
+    }
+    let strict = changes.iter().any(|change| change.strict);
+    if strict && !scopes.ask(|types| types.items_exclude_nan(name_extent(id))) {
         return None;
     }
     Some(

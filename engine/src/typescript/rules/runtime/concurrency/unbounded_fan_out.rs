@@ -1,14 +1,17 @@
 //! `unbounded-fan-out`: `Promise.all`, `Promise.allSettled` or `pMap` that start a remote call for every element of a
-//! collection at once. Ported from `unbounded-fan-out.mts`; the suggestions of the rule are not carried.
+//! collection at once. Ported from `unbounded-fan-out.mts`.
+use super::fixes::{limit_wrap_fix, map_to_p_map_fix, p_map_fix};
 use super::project_functions::ProjectFunctions;
-use super::report::{Group, Scope, report_sites};
+use super::report::{Group, Reporting, Scope, report_sites};
 use super::sites::{Site, combinator_name, mappings};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::io::worker_of;
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::View;
 
 const RULE: &str = "unbounded-fan-out";
+const P_MAP: &str = "pMap";
 const MESSAGE: &str = "{{combinator}} starts {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.";
 
 fn groups<'v>(env: &Env<'_, '_, 'v>, scope: &Scope<'_, '_, 'v>, view: &'v View) -> Vec<Group<'v>> {
@@ -27,7 +30,7 @@ fn groups<'v>(env: &Env<'_, '_, 'v>, scope: &Scope<'_, '_, 'v>, view: &'v View) 
                 }],
                 _ => Vec::new(),
             };
-            ("pMap".to_string(), sites)
+            (P_MAP.to_string(), sites)
         } else {
             continue;
         };
@@ -41,6 +44,14 @@ fn groups<'v>(env: &Env<'_, '_, 'v>, scope: &Scope<'_, '_, 'v>, view: &'v View) 
     groups
 }
 
+fn fixes_of<'v>(context: &Context<'_, 'v>, group: &Group<'v>) -> Fixes {
+    match group.data.1.as_str() {
+        "Promise.all" => Fixes::suggesting("usePMap", map_to_p_map_fix(context, group.node)),
+        P_MAP => Fixes::suggestion("addConcurrency", p_map_fix(context, group.node)),
+        _ => Fixes::suggesting("useLimit", limit_wrap_fix(context, group.node)),
+    }
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let env = Env {
@@ -48,14 +59,13 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let scope = Scope::new(env, view.program());
+    let reporting = Reporting {
+        rule: RULE,
+        text_of: &|collection| env.text(collection).to_string(),
+        fixes_of: &fixes_of,
+    };
     for group in &groups(&env, &scope, view) {
-        report_sites(
-            context,
-            &scope,
-            group,
-            (&|collection| env.text(collection).to_string(), RULE),
-            None,
-        );
+        report_sites(context, &scope, group, &reporting, None);
     }
 }
 
@@ -77,13 +87,18 @@ pub fn check_other_files(context: &mut Context) {
     let Some(mut calls) = ProjectFunctions::of(types, env, setting.as_deref()) else {
         return;
     };
+    let reporting = Reporting {
+        rule: RULE,
+        text_of: &|collection| env.text(collection).to_string(),
+        fixes_of: &fixes_of,
+    };
     let reported = context.findings.len();
     for group in &groups {
         report_sites(
             context,
             &scope,
             group,
-            (&|collection| env.text(collection).to_string(), RULE),
+            &reporting,
             Some(&mut |call, depth| calls.reached(call, depth)),
         );
     }

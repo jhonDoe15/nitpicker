@@ -37,7 +37,7 @@ function answers(declaration: string, expression: string, answer: string) {
   return typed(`${PROBE} ${declaration} probe(${expression});`, reported(answer));
 }
 
-tester.run('type answers', rule, {
+tester.runWithoutEngine('type answers', rule, {
   valid: [],
   invalid: [
     answers(
@@ -68,7 +68,7 @@ tester.run('type answers', rule, {
   ],
 });
 
-typescriptRuleTester().run('type answers without types', rule, {
+typescriptRuleTester().runWithoutEngine('type answers without types', rule, {
   valid: [],
   invalid: [
     {

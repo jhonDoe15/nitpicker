@@ -34,7 +34,7 @@ typescriptRuleTester({ ecmaFeatures: { jsx: true } }).run('no-ui-framework-in-do
     { filename, code: "import '../../../shared/deep/link0';" },
     { filename, code: 'import Alias = Namespace.Member;' },
     { filename, code: 'run();' },
-    { filename: 'domain/total.ts', code: "import { local } from './local';" },
+    { filename: path.join(root, 'domain/total.ts'), code: "import { local } from './local';" },
     { filename: jsxFilename, code: 'const parts = [1];' },
   ],
   invalid: [

@@ -32,7 +32,7 @@ function declines(before: string) {
   return { ...typed(program(before), mapFlat), output: null };
 }
 
-tester.run('map flat fix', rule, {
+tester.run('no-wasted-collection-step: map flat fix', rule, {
   valid: [
     typed(program('xs.map(split).flat(2)')),
     typed(program('xs.map(split).flat(Infinity)')),
@@ -82,7 +82,7 @@ tester.run('map flat fix', rule, {
   ],
 });
 
-untyped.run('map flat fix without types', rule, {
+untyped.run('no-wasted-collection-step: map flat fix without types', rule, {
   valid: [],
   invalid: [
     {

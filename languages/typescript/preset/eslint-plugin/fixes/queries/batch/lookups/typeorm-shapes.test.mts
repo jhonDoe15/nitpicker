@@ -4,7 +4,7 @@ import { typeormCases } from '../../../../test-support/queries/batch-cases.mts';
 
 const { project, pair, fixes } = typeormCases(ormProject('typeorm-shapes'));
 
-project.tester.run('typeorm lookups in other shapes', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups in other shapes', ioInLoop, {
   valid: [],
   invalid: [
     pair(
