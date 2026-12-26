@@ -48,7 +48,7 @@ fn lines(name: &str, store: &str, users: &[(&str, &str)], published: bool) -> Ve
         &root,
         "inbox",
         &requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     );
     let found = built.report["fixedPaths"]
         .as_array()

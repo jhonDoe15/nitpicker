@@ -93,7 +93,7 @@ impl Sizes<'_> {
             });
         }
         let getter = descriptor::argument_count(&call.desc) == 0 && many(self, call);
-        let sent = getter && self.sent_in_request(flow, flow.receiver(at)) && self.plain_getter(call);
+        let sent = getter && Self::sent_in_request(flow, flow.receiver(at)) && self.plain_getter(call);
         sent.then(|| Size::data("request body", false))
     }
 
@@ -148,7 +148,7 @@ impl Sizes<'_> {
                 && self.query_root(flow, flow.receiver(at)) == Some(root);
             if limits {
                 let always = (root..at).all(|from| flow.jump(from).is_none());
-                let fixed = always && self.constant(flow, flow.argument(at, 0));
+                let fixed = always && Self::constant(flow, flow.argument(at, 0));
                 return if fixed { Size::Fixed } else { Size::Unknown };
             }
             let arguments = 0..descriptor::argument_count(&call.desc);
@@ -169,25 +169,25 @@ impl Sizes<'_> {
     }
 
     fn query_root(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
-        let mut at = self.single_call(flow, value)?;
+        let mut at = Self::single_call(flow, value)?;
         for _ in 0..12 {
             let call = flow.call(at)?;
             if !STEPS.contains(&&*call.name) {
                 return Some(at);
             }
-            at = self.single_call(flow, flow.receiver(at))?;
+            at = Self::single_call(flow, flow.receiver(at))?;
         }
         None
     }
 
-    pub(super) fn single_call(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
+    pub(super) fn single_call(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
         let terminals = Origins::new(flow).identity(value).terminals;
         let [single] = terminals.items() else { return None };
         let at = *single as usize;
         flow.call(at).map(|_| at)
     }
 
-    fn constant_of(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<Const> {
+    fn constant_of(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<Const> {
         let terminals = Origins::new(flow).identity(value).terminals;
         let [single] = terminals.items() else { return None };
         match &flow.insn(*single as usize)?.operand {
@@ -197,14 +197,14 @@ impl Sizes<'_> {
     }
 
     pub(super) fn text(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
-        match self.constant_of(flow, value)? {
+        match Self::constant_of(flow, value)? {
             Const::Text(text) => Some(text.to_string()),
             _ => None,
         }
     }
 
     fn array_class(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
-        matches!(self.constant_of(flow, value), Some(Const::Class(name)) if name.starts_with('['))
+        matches!(Self::constant_of(flow, value), Some(Const::Class(name)) if name.starts_with('['))
     }
 }
 

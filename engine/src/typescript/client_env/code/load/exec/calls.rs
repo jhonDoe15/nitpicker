@@ -76,7 +76,7 @@ impl<'b> Eval<'_, 'b> {
     }
 
     /// Runs a function, whose names end with it.
-    fn run(&mut self, called: Called<'b>, given: &[Val]) -> Evaluated {
+    fn run(&mut self, called: &Called<'b>, given: &[Val]) -> Evaluated {
         if self.depth >= MAX_DEPTH {
             return Ok(Val::unknown());
         }
@@ -104,7 +104,7 @@ impl<'b> Eval<'_, 'b> {
 
     pub fn inline(&mut self, function: &'b Expression<'b>, given: &[Val]) -> Evaluated {
         match of_expression(function) {
-            Some(called) => self.run(called, given),
+            Some(called) => self.run(&called, given),
             None => Ok(Val::unknown()),
         }
     }
@@ -123,6 +123,6 @@ impl<'b> Eval<'_, 'b> {
             }
             _ => None,
         };
-        called.map_or_else(|| Ok(Val::unknown()), |called| self.run(called, given))
+        called.map_or_else(|| Ok(Val::unknown()), |called| self.run(&called, given))
     }
 }

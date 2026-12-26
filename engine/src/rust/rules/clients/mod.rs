@@ -125,7 +125,7 @@ fn read(view: &View, found: &mut PerFile) {
         known: Known::of(view),
         seen: HashMap::new(),
     };
-    found.commands = functions.known.commands.clone();
+    found.commands.clone_from(&functions.known.commands);
     for node in view.all() {
         if view.kind(node) == "function_item" {
             if !in_test(view, node) {

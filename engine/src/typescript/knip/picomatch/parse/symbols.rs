@@ -72,7 +72,7 @@ impl Parser {
             && self.parens == extglob.parens + 1
         {
             let extglob = self.extglobs.pop()?;
-            return close_kind(self, extglob);
+            return close_kind(self, &extglob);
         }
         let output = if self.parens != 0 { ")" } else { "\\)" };
         self.push(Token::new("paren", ")", Some(output)));

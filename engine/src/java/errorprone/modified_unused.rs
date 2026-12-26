@@ -59,7 +59,7 @@ fn collections() -> Vec<String> {
     all
 }
 
-fn type_descends(context: &Context, kind: &Option<Type>, owners: &[String]) -> bool {
+fn type_descends(context: &Context, kind: Option<&Type>, owners: &[String]) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if is_descendant(context, name, owners))
 }
 
@@ -367,8 +367,8 @@ fn variable(context: &Context, declaration: Node, declarator: Node) {
             .child_by_field_name("value")
             .and_then(|value| context.resolver.type_of(value)),
     };
-    let collection = type_descends(context, &kind, &collections());
-    if !collection && !type_descends(context, &kind, &[MESSAGE_BUILDER.to_string()]) {
+    let collection = type_descends(context, kind.as_ref(), &collections());
+    if !collection && !type_descends(context, kind.as_ref(), &[MESSAGE_BUILDER.to_string()]) {
         return;
     }
     let mut assignments = 0;

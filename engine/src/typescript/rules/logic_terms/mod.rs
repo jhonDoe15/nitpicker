@@ -1,5 +1,7 @@
 //! The expression terms of `shared/logic`: an ESTree expression read as operators over leaves, the key two equal
 //! terms share, and the rewrites that bring a condition to one normal form.
+use std::fmt::Write as _;
+
 pub mod estree;
 pub mod normalize;
 pub mod print;
@@ -170,9 +172,13 @@ pub fn json_units(units: &[u16]) -> String {
             Ok('\n') => quoted.push_str("\\n"),
             Ok('\r') => quoted.push_str("\\r"),
             Ok('\t') => quoted.push_str("\\t"),
-            Ok(control) if (control as u32) < 0x20 => quoted.push_str(&format!("\\u{:04x}", control as u32)),
+            Ok(control) if (control as u32) < 0x20 => {
+                let _ = write!(quoted, "\\u{:04x}", control as u32);
+            }
             Ok(other) => quoted.push(other),
-            Err(lone) => quoted.push_str(&format!("\\u{:04x}", lone.unpaired_surrogate())),
+            Err(lone) => {
+                let _ = write!(quoted, "\\u{:04x}", lone.unpaired_surrogate());
+            }
         }
     }
     quoted.push('"');

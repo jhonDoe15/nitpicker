@@ -55,7 +55,7 @@ pub fn untrimmed_field(tree: &Tree, node: Node, name: &str) -> Option<String> {
         .node("property")
         .filter(|property| object.name().as_deref() == Some(name) && property.is("Identifier"))?;
     tree.ask(|types| types.is_untrimmed_text(node, property))
-        .then(|| property.name().map(|name| name.into_owned()))
+        .then(|| property.name().map(std::borrow::Cow::into_owned))
         .flatten()
 }
 

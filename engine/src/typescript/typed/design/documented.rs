@@ -204,10 +204,7 @@ impl Reading {
 
 /// `@typedef {Object[]} Carts` with properties: a list only in the JavaScript compiler.
 fn defines_list(t: T, typedef: u32) -> bool {
-    let text = t
-        .parent(typedef)
-        .map(|comment| t.node_text(comment))
-        .unwrap_or_default();
+    let text = t.parent(typedef).map_or_default(|comment| t.node_text(comment));
     let lists = |tag: &str| {
         let kind = tag.split_once('{').and_then(|(_, kind)| kind.split_once('}'));
         kind.is_some_and(|(kind, _)| kind.replace(char::is_whitespace, "").eq_ignore_ascii_case("object[]"))

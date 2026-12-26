@@ -78,10 +78,10 @@ impl<'v> Values<'_, '_, 'v> {
             return Some(None);
         }
         if let Some(called) = called_by(parent) {
-            return Some(Some(called).filter(|_| !ONE_ITEM_METHODS.contains(&callee_name(Some(parent)).as_str())));
+            return Some((!ONE_ITEM_METHODS.contains(&callee_name(Some(parent)).as_str())).then_some(called));
         }
         let listed = self.is_list_property(parent)?;
-        Some(Some(parent).filter(|_| listed))
+        Some(listed.then_some(parent))
     }
 
     /// `isWholePart`: the reference is not read for one item, its length or another single value.
@@ -115,7 +115,7 @@ impl<'v> Values<'_, '_, 'v> {
             "CallExpression" | "NewExpression" => self.takes_whole(parent, node),
             _ => is_wrapped(node, parent),
         };
-        Some(Some(parent).filter(|_| holds))
+        Some(holds.then_some(parent))
     }
 
     /// `isMadeFrom`: the value is the part itself or something made from the whole of it.

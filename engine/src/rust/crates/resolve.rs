@@ -213,7 +213,7 @@ impl<'f> Model<'f> {
     }
 
     /// The scope a position climbs to next: the next block or module around a block; nothing past a module.
-    fn outer(&self, here: &Position<'f>) -> Option<Position<'f>> {
+    fn outer(here: &Position<'f>) -> Option<Position<'f>> {
         match here {
             Position::Lexical(node) if !module_holder(*node) => holder(parent(*node)?).map(Position::Lexical),
             _ => None,
@@ -225,7 +225,7 @@ impl<'f> Model<'f> {
         let mut at = Some(here.clone());
         while let Some(position) = at {
             match self.in_scope(&position, name, depth) {
-                Lookup::Absent => at = self.outer(&position),
+                Lookup::Absent => at = Self::outer(&position),
                 found => return found,
             }
         }
@@ -234,7 +234,7 @@ impl<'f> Model<'f> {
 
     /// A name in one scope only: its items, its imports, then its globs.
     fn in_scope(&self, here: &Position<'f>, name: &str, depth: usize) -> Lookup {
-        let key = (self.key(here), name.to_string());
+        let key = (Self::key(here), name.to_string());
         let known = self.trail.borrow_mut().known(&self.cache.lasting.borrow(), &key, depth);
         if let Some(known) = known {
             return known;
@@ -245,7 +245,7 @@ impl<'f> Model<'f> {
             .map_or(Lookup::Unknown, |scope| self.in_scope_of(here, &scope, name, depth));
         self.trail
             .borrow_mut()
-            .leave(&mut self.cache.lasting.borrow_mut(), key, depth, mark, &found);
+            .leave(&mut self.cache.lasting.borrow_mut(), key, depth, &mark, &found);
         found
     }
 
@@ -269,7 +269,7 @@ impl<'f> Model<'f> {
         if unknown { Lookup::Unknown } else { Lookup::Absent }
     }
 
-    fn key(&self, here: &Position<'f>) -> String {
+    fn key(here: &Position<'f>) -> String {
         match here {
             Position::Lexical(node) => {
                 let (start, end, kind) = cache_key(*node);
@@ -283,7 +283,7 @@ impl<'f> Model<'f> {
 
     /// The module a glob imports from, resolved once per scope and glob.
     fn target(&self, here: &Position<'f>, glob: &[String], depth: usize) -> Option<Place> {
-        let key = (self.key(here), glob.join("::"));
+        let key = (Self::key(here), glob.join("::"));
         let known = self.cache.targets.borrow().get(&key).cloned();
         if let Some(known) = known {
             return known;

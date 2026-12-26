@@ -669,9 +669,9 @@ impl<'s> Collector<'s> {
         let file = self.file;
         if let Some(maps) = self.maps_of_local(local) {
             if imported == DEFAULT {
-                add(&mut maps.re_export, DEFAULT, file)
+                add(&mut maps.re_export, DEFAULT, file);
             } else {
-                add_alias(&mut maps.re_export_as, &imported, DEFAULT, file)
+                add_alias(&mut maps.re_export_as, &imported, DEFAULT, file);
             }
         }
     }
@@ -905,9 +905,9 @@ impl<'s> Collector<'s> {
             let exported = export_name(&specifier.exported);
             let maps = self.facts.internal.entry(target.clone()).or_default();
             if *imported == exported {
-                add(&mut maps.re_export, imported, file)
+                add(&mut maps.re_export, imported, file);
             } else {
-                add_alias(&mut maps.re_export_as, imported, &exported, file)
+                add_alias(&mut maps.re_export_as, imported, &exported, file);
             }
         }
     }
@@ -1308,7 +1308,7 @@ impl<'a> Visit<'a> for Collector<'_> {
             for end in 1..=parts.len() {
                 let path = parts[..end].join(".");
                 if self.locals.contains_key(&name) {
-                    self.add_ref(&name, format!("{name}.{path}"))
+                    self.add_ref(&name, format!("{name}.{path}"));
                 } else {
                     self.member_refs.insert((name.clone(), path));
                 }

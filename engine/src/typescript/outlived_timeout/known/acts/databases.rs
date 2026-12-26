@@ -48,9 +48,9 @@ pub fn sql<'w>(world: &World<'w>, call: At<'w>) -> Option<String> {
     let held = world
         .object(first)
         .and_then(|object| world.property(object, "text").or(world.property(object, "sql")));
-    let code = match world.value(held.unwrap_or(first)) {
-        crate::typescript::outlived_timeout::world::names::Value::Code(code) => code,
-        _ => return None,
+    let crate::typescript::outlived_timeout::world::names::Value::Code(code) = world.value(held.unwrap_or(first))
+    else {
+        return None;
     };
     written(code)
 }

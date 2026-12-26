@@ -44,7 +44,7 @@ impl Queries<'_> {
         found
     }
 
-    fn query_of(&self, flow: &MethodFlow, call: usize) -> Option<usize> {
+    fn query_of(flow: &MethodFlow, call: usize) -> Option<usize> {
         let mut at = call;
         for _ in 0..LONGEST_CHAIN {
             let from = Origins::new(flow).identity(flow.receiver(at)).terminals;
@@ -64,7 +64,7 @@ impl Queries<'_> {
     pub fn set_one_by_one(&self, flow: &Rc<MethodFlow>) -> Vec<Limit> {
         let mut queries: BTreeMap<usize, Vec<(String, Id, usize)>> = BTreeMap::new();
         for index in (0..flow.len()).filter(|index| flow.calls_one_of(*index, &["setParameter"])) {
-            let Some(query) = self.query_of(flow, index) else {
+            let Some(query) = Self::query_of(flow, index) else {
                 continue;
             };
             let of = self.eval.operands(flow, index);

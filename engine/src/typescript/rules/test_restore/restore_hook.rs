@@ -58,7 +58,7 @@ pub fn restore_hook_fix(context: &Context, scopes: &Scopes, call: Node, method: 
     let anchor = suite_statement(call)?;
     let restore = restore_of(method)?;
     let name = subject.name()?;
-    if !(is_declared(scopes, call, "afterEach") || !is_declared(scopes, call, &name)) {
+    if !is_declared(scopes, call, "afterEach") && is_declared(scopes, call, &name) {
         return None;
     }
     let column = context.file.lines.column_utf16(context.file.text, anchor.start()) as usize;

@@ -160,7 +160,9 @@ impl<'a> Rules<'a> for Judge {
 
     fn opaque(&mut self, name: &str, arguments: &[Value<'a>]) {
         if !words::only_stores_or_answers(name) {
-            arguments.iter().for_each(|argument| self.mark(argument));
+            for argument in arguments {
+                self.mark(argument);
+            }
         }
     }
 

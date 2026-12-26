@@ -159,7 +159,7 @@ impl AsyncBlocking<'_> {
             let returned = flow.operands(index).first().copied();
             for source in origins.identity(returned).terminals.items() {
                 let source = *source as usize;
-                let Some(call) = flow.call(source).filter(|call| self.completed_call(call)) else {
+                let Some(call) = flow.call(source).filter(|call| Self::completed_call(call)) else {
                     continue;
                 };
                 let Some(blocking) = self.blocking(flow, &origins, source) else {
@@ -176,7 +176,7 @@ impl AsyncBlocking<'_> {
         }
     }
 
-    fn completed_call(&self, call: &Member) -> bool {
+    fn completed_call(call: &Member) -> bool {
         listed(COMPLETED_CALLS, call) && descriptor::argument_count(&call.desc) == 1
     }
 

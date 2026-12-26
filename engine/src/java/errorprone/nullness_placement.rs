@@ -395,10 +395,7 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
         let shown = only.shown(context);
         let deleted = Fix::new().delete(only.start, only.end);
         let parts = children(wildcard);
-        let bound = named_children(wildcard)
-            .into_iter()
-            .filter(|part| !is_annotation(*part))
-            .next_back();
+        let bound = named_children(wildcard).into_iter().rfind(|part| !is_annotation(*part));
         if parts.iter().any(|part| part.kind() == "extends") {
             if let Some(bound) = bound {
                 let annotated_bound =

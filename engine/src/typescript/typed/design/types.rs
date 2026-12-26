@@ -1,5 +1,8 @@
 //! The project's types: classes, interfaces, object type aliases, enums and each file as a module.
-use super::syntax::*;
+use super::syntax::{
+    T, descendants, expression, has_modifier, heritage_clauses, is_assignment_operator, is_function_value, is_step,
+    line_of, name_of, operator_token, own_text, text, unary_operator, unwrap,
+};
 use super::{At, Cx, Found, TypeEntry, wiring};
 use crate::typescript::typed::design::syntax::type_name;
 use crate::typescript::types::nodes::ROOT;
@@ -554,7 +557,7 @@ fn binding_names(t: T, name: u32) -> Vec<u32> {
     names
 }
 
-fn field(name: String, mutable: bool, private: bool) -> Value {
+fn field(name: &str, mutable: bool, private: bool) -> Value {
     let mut fact = json!({ "name": name });
     if mutable {
         fact["mutable"] = json!(true);
@@ -586,7 +589,7 @@ fn module_fields(t: T, file: u32, exported: &HashSet<At>) -> Vec<Value> {
                 let name = own_text(t, name);
                 let mutable = is_mutable_value(t, initializer) && (constant || !assigned.contains(&name));
                 fields.push(field(
-                    name,
+                    &name,
                     mutable,
                     !exported.contains(&At {
                         file,
@@ -668,7 +671,7 @@ fn property_fields(cx: &mut Cx, index: usize) -> Found<Vec<Value>> {
         let private = declared_name_node(t, declared).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER)
             || t.has_effective_modifier(declared, K::PRIVATE_KEYWORD)
             || t.has_effective_modifier(declared, K::PROTECTED_KEYWORD);
-        fields.push(field(name, mutable, private));
+        fields.push(field(&name, mutable, private));
     }
     Ok(fields)
 }

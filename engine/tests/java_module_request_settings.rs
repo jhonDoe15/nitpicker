@@ -45,7 +45,7 @@ fn found(out: &Path, report: &str) -> Vec<String> {
     rows
 }
 
-fn module(out: &Path, families: Vec<Value>) -> std::process::Output {
+fn module(out: &Path, families: &[Value]) -> std::process::Output {
     let request = out.join("request.json");
     std::fs::write(
         &request,
@@ -60,7 +60,7 @@ fn module(out: &Path, families: Vec<Value>) -> std::process::Output {
         .expect("engine")
 }
 
-fn family(name: &str, arguments: Vec<String>) -> Value {
+fn family(name: &str, arguments: &[String]) -> Value {
     json!({ "name": name, "command": "java", "arguments": arguments })
 }
 
@@ -94,16 +94,16 @@ fn each_family_has_its_own_xpath_rules_and_suppress_marker() {
     };
     let ran = module(
         &out,
-        vec![
+        &[
             family(
                 "skipped",
-                given("skipped.json", &rules_a, &["--suppress-marker", "SKIP"]),
+                &given("skipped.json", &rules_a, &["--suppress-marker", "SKIP"]),
             ),
-            family("b", given("b.json", &rules_b, &[])),
-            family("a", given("a.json", &rules_a, &[])),
+            family("b", &given("b.json", &rules_b, &[])),
+            family("a", &given("a.json", &rules_a, &[])),
             family(
                 "a-again",
-                given("a-again.json", &rules_a, &["--suppress-marker", "OTHER"]),
+                &given("a-again.json", &rules_a, &["--suppress-marker", "OTHER"]),
             ),
         ],
     );
@@ -141,19 +141,19 @@ fn the_custom_rules_root_decides_what_a_files_glob_matches() {
     };
     let ran = module(
         &out,
-        vec![
+        &[
             family(
                 "rooted",
-                given("rooted.json", &["--custom-rules-root", &text(&project)]),
+                &given("rooted.json", &["--custom-rules-root", &text(&project)]),
             ),
             family(
                 "elsewhere",
-                given("elsewhere.json", &["--custom-rules-root", &text(&out)]),
+                &given("elsewhere.json", &["--custom-rules-root", &text(&out)]),
             ),
-            family("default", given("default.json", &[])),
+            family("default", &given("default.json", &[])),
             family(
                 "unnormalized",
-                given(
+                &given(
                     "unnormalized.json",
                     &["--custom-rules-root", &format!("{}/src/..", text(&project))],
                 ),
@@ -208,7 +208,7 @@ fn the_xpath_rules_and_the_custom_rules_of_one_module_share_a_process_and_keep_t
         "--out",
         &text(&out.join("custom.json")),
     ]);
-    let together = module(&out, vec![family("pmd", pmd.clone()), family("custom", custom.clone())]);
+    let together = module(&out, &[family("pmd", &pmd), family("custom", &custom)]);
     assert!(
         together.status.success(),
         "{}",

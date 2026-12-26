@@ -132,7 +132,7 @@ pub fn members(body: &FunctionBody) -> (Vec<Member>, Vec<Rest>) {
                 for declarator in &declaration.declarations {
                     let init = declarator.init.as_ref();
                     if let Some(held) = init.and_then(|init| member(init, declarator.span, &setters)) {
-                        found.push(held)
+                        found.push(held);
                     } else {
                         let hook = init.is_some_and(hook_call);
                         let other = if hook { Other::Hook } else { Other::Declared };

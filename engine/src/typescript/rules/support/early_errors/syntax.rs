@@ -3,7 +3,14 @@
 //! `instanceof` or `**`, where TypeScript reads an operator, decorators on exports that are not classes, `let` or
 //! `await` as a `for...in` target, a reserved word naming a type predicate, and the `await` forms in parameters that
 //! TypeScript reads as a name. A file with any of them is `!parse`, as ESLint cannot lint it either.
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    AccessorProperty, ArrowFunctionExpression, AwaitExpression, BinaryExpression, BinaryOperator, BindingPattern,
+    Class, Decorator, Expression, ForInStatement, ForOfStatement, ForStatementLeft, FormalParameter,
+    FormalParameterRest, FormalParameters, Function, IdentifierReference, JSXAttribute, JSXAttributeValue,
+    LabelIdentifier, MethodDefinition, MethodDefinitionKind, NumericLiteral, ObjectProperty, Program,
+    PropertyDefinition, PropertyKey, Statement, StaticBlock, StringLiteral, TSEnumMember, TSEnumMemberName,
+    TSTypePredicate, TSTypePredicateName,
+};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::scope::ScopeFlags;

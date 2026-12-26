@@ -72,7 +72,7 @@ fn file(row: &Row) -> &str {
 }
 
 /// The rows of the files no rule threw on, sorted, and the files whose regexp rules were handed back.
-fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
+fn split(rows: &[Row]) -> (Vec<String>, Vec<String>) {
     let left: Vec<String> = rows
         .iter()
         .filter(|row| rule(row).starts_with('!') || rule(row) == "_HandBack")
@@ -120,8 +120,8 @@ fn expected(name: &str) -> Vec<Row> {
 
 #[test]
 fn regexp_rules_match_the_plugin() {
-    let (engine, left) = split(engine_rows("typescript-regexp", &FILES, ""));
-    let (plugin, thrown) = split(expected("typescript-regexp"));
+    let (engine, left) = split(&engine_rows("typescript-regexp", &FILES, ""));
+    let (plugin, thrown) = split(&expected("typescript-regexp"));
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.js"]);
     assert_eq!(thrown, ["handback.js"]);
@@ -137,19 +137,19 @@ fn a_hand_back_names_only_the_regexp_rules_and_keeps_the_file() {
 
 #[test]
 fn regexp_rules_follow_the_declared_global_objects() {
-    let (engine, _) = split(engine_rows(
+    let (engine, _) = split(&engine_rows(
         "typescript-regexp",
         &["sources.js"],
         "\tregexp/globals=RegExp,globalThis,window,self,global",
     ));
-    let (plugin, _) = split(expected("typescript-regexp-globals"));
+    let (plugin, _) = split(&expected("typescript-regexp-globals"));
     assert_eq!(engine, plugin);
 }
 
 #[test]
 fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
-    let (engine, left) = split(engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
-    let (plugin, thrown) = split(expected("typescript-regexp-analysis"));
+    let (engine, left) = split(&engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
+    let (plugin, thrown) = split(&expected("typescript-regexp-analysis"));
     assert_eq!(engine, plugin);
     assert_eq!(left, ["endless.js"]);
     assert_eq!(thrown, ["endless.js"]);
@@ -157,7 +157,7 @@ fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
 
 #[test]
 fn duplicate_disjunctions_match_the_plugin_and_overlaps_go_back() {
-    let (engine, left) = split(engine_rows_of(
+    let (engine, left) = split(&engine_rows_of(
         &DISJUNCTIONS,
         "typescript-regexp-disjunctions",
         &["cases.js", "overlap.js"],
@@ -167,7 +167,7 @@ fn duplicate_disjunctions_match_the_plugin_and_overlaps_go_back() {
         .into_iter()
         .filter(|row| file(row) != "overlap.js")
         .collect();
-    let (plugin, thrown) = split(rows);
+    let (plugin, thrown) = split(&rows);
     assert_eq!(engine, plugin);
     assert_eq!(left, ["overlap.js"]);
     assert!(thrown.is_empty());

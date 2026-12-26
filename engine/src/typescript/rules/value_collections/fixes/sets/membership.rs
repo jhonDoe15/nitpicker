@@ -40,8 +40,8 @@ fn identity_element(callback: Option<Node>) -> Option<Node> {
 /// `String(numberValue(...))` for the two numbers the comparisons name.
 fn number_text(node: Option<Node>) -> Option<&'static str> {
     match number_value(node) {
-        Some(value) if value == 0.0 => Some("0"),
-        Some(value) if value == -1.0 => Some("-1"),
+        Some(0.0) => Some("0"),
+        Some(-1.0) => Some("-1"),
         _ => None,
     }
 }

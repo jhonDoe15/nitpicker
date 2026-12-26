@@ -99,7 +99,9 @@ fn binding_leaves<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
                 } else {
                     Some(property)
                 };
-                inner.into_iter().for_each(|inner| binding_leaves(inner, found));
+                if let Some(inner) = inner {
+                    binding_leaves(inner, found);
+                }
             }
         }
         _ => {}

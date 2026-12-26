@@ -9,6 +9,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::{class_members, declarators, has_modifier, modifiers};
 use crate::java::types::model::{Type, flag};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const INJECT: [&str; 3] = [
@@ -184,7 +185,7 @@ pub fn assisted_parameters(context: &Context, constructor: Node) {
             text.push('\n');
             text.push_str(&super::futures::printed(kind));
             if !value.is_empty() {
-                text.push_str(&format!(", @Assisted(\"{value}\")"));
+                let _ = write!(text, ", @Assisted(\"{value}\")");
             }
             let names: Vec<&str> = list
                 .iter()
@@ -272,7 +273,7 @@ fn assigned_field(context: &Context, target: Node) -> Option<(String, String)> {
             crate::java::types::expr::Binding::Field(_, info, field) => {
                 (info.name.clone(), field.flags & flag::STATIC != 0)
             }
-            _ => return None,
+            crate::java::types::expr::Binding::Local(_) => return None,
         }
     } else {
         let object = target.child_by_field_name("object")?;

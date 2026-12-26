@@ -61,9 +61,9 @@ fn real<T: std::fmt::Display + std::fmt::LowerExp>(value: T, size: f64, nan: boo
     format!("{digits}E{exponent}")
 }
 
-fn number(found: Option<(Const, bool)>) -> Option<(Constant, bool)> {
+fn number(found: Option<&(Const, bool)>) -> Option<(Constant, bool)> {
     match found {
-        Some((Const::Number(number), constant)) => Some((number, constant)),
+        Some((Const::Number(number), constant)) => Some((*number, *constant)),
         _ => None,
     }
 }
@@ -86,7 +86,7 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
         "BooleanLiteral" => literal_value(Some(Const::Number(Constant::Bool(ctx.flag(id, "True"))))),
         "VariableAccess" => return variable(ctx, id, depth),
         "FieldAccess" => return field(ctx, id, depth),
-        "UnaryExpression" => number(operand(0)?).and_then(|(found, constant)| {
+        "UnaryExpression" => number(operand(0)?.as_ref()).and_then(|(found, constant)| {
             unary(&ctx.text(id, "Operator"), found).map(|found| (Const::Number(found), constant))
         }),
         "CastExpression" => {
@@ -95,7 +95,7 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
             };
             let Some(kind) = ctx.nth(id, 0) else { return Ok(None) };
             let cast_value = if ctx.is(kind, "PrimitiveType") {
-                number(Some((found, constant)))
+                number(Some(&(found, constant)))
                     .and_then(|(found, _)| cast(&ctx.text(kind, "Kind"), found))
                     .map(Const::Number)
             } else if ctx.type_is_exactly(kind, "java.lang.String") {
@@ -176,6 +176,7 @@ fn field(ctx: &Ctx, access: u32, depth: usize) -> Folded {
 
 fn outside(ctx: &Ctx, access: u32) -> Option<(Const, bool)> {
     use crate::java::types::expr::Binding;
+    use crate::java::types::model::Type;
     let source = ctx.tree.nodes[access as usize].source?;
     let resolver = ctx.machine.resolver;
     let name = ctx.text(access, "Name");
@@ -188,7 +189,6 @@ fn outside(ctx: &Ctx, access: u32) -> Option<(Const, bool)> {
         let owner = ctx.type_of(ctx.nth(access, 0)?)?;
         resolver.index.field(&owner.erased().name(), &name)?.1
     };
-    use crate::java::types::model::Type;
     let found = match (&field.constant, field.number, &field.kind) {
         (Some(text), _, _) => Const::Text(text.clone()),
         (None, Some(number), Type::Primitive(kind)) => Const::Number(match *kind {

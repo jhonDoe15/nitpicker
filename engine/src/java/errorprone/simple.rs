@@ -108,6 +108,7 @@ fn mutations<'t>(context: &Context<'t>, declarator: Node<'t>, name: &str) -> (bo
 }
 
 pub fn non_final_static_field(context: &Context, node: Node) {
+    const AVOID: &[&str] = &["Captor", "Inject", "LazyInit", "Mock", "TestParameter"];
     if node.tag() != "field_declaration" {
         return;
     }
@@ -124,7 +125,6 @@ pub fn non_final_static_field(context: &Context, node: Node) {
     if parent(node).is_some_and(|body| matches!(body.kind(), "interface_body" | "annotation_type_body")) {
         return;
     }
-    const AVOID: &[&str] = &["Captor", "Inject", "LazyInit", "Mock", "TestParameter"];
     if annotation_simple_names(context, node)
         .iter()
         .any(|name| AVOID.contains(name))
@@ -166,8 +166,7 @@ fn final_fix(context: &Context, field: Node, declarator: Node) -> Fix {
     }
     let last = children(field)
         .into_iter()
-        .filter(|part| part.kind() == "variable_declarator")
-        .next_back()
+        .rfind(|part| part.kind() == "variable_declarator")
         .is_some_and(|last| last.id() == declarator.id());
     let end = if last { field.end_byte() } else { declarator.end_byte() };
     let initial = match context.resolver.declared_type(field, Some(declarator)) {

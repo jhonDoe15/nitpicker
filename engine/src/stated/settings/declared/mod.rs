@@ -210,7 +210,7 @@ impl<'a> Reader<'_, 'a> {
         self.schema(&member.object, &mut read.keys).then_some((read, wrapped))
     }
 
-    fn within(&self, span: Span, at: usize) -> bool {
+    fn within(span: Span, at: usize) -> bool {
         (span.start as usize..span.end as usize).contains(&at)
     }
 
@@ -250,15 +250,15 @@ impl<'a> Reader<'_, 'a> {
             }
             let own = |at: usize| {
                 let passed =
-                    |value: &Property<'a>| value.key.is_specific_static_name(&name) && self.within(value.span, at);
-                self.within(property.span, at)
+                    |value: &Property<'a>| value.key.is_specific_static_name(&name) && Self::within(value.span, at);
+                Self::within(property.span, at)
                     || read.values.iter().any(&passed)
                     || self
                         .file
                         .program
                         .comments
                         .iter()
-                        .any(|comment| self.within(comment.span, at))
+                        .any(|comment| Self::within(comment.span, at))
             };
             let mentioned = words(self.file.text).any(|(at, word)| word == name && !own(at));
             keys.push(Key {

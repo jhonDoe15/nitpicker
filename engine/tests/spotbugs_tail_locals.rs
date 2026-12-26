@@ -49,14 +49,14 @@ fn run_self_assignment(name: &str, java: &str) -> Vec<(String, u64, String, u64)
 
 #[test]
 fn issue_2779_reproducers_report_sa_local_self_assignment() {
-    let java = r#"package p;
+    let java = r"package p;
 public class X {
     void m11(int[] a) { int x = 0; x = x += 1; }
     void m12(int[] a) { int x = 0; x = x -= 1; }
     void m14(int[] a) { int x = 0; x = x++; }
     void m15(int[] a) { int x = 0; x = (x += 1); }
 }
-"#;
+";
     let found: Vec<(String, u64, String)> = run_self_assignment("issue_2779", java)
         .into_iter()
         .map(|(rule, line, message, _)| (rule, line, message))
@@ -90,7 +90,7 @@ public class X {
 
 #[test]
 fn compound_and_increment_variants_match_javac_load_store_bytecode() {
-    let java = r#"package p;
+    let java = r"package p;
 public class X {
     void preInc(int[] a) { int x = 0; x = ++x; }
     void postDec(int[] a) { int x = 0; x = x--; }
@@ -102,7 +102,7 @@ public class X {
     void parens() { int x = 0; (x) = ((x++)); }
     void forUpdate() { int x = 0; for (int i = 0; i < 3; x = x += 1) { i++; } }
 }
-"#;
+";
     let found: Vec<(String, u64, String)> = run_self_assignment("variants", java)
         .into_iter()
         .map(|(rule, line, message, _)| (rule, line, message))
@@ -185,7 +185,7 @@ public class X {
 
 #[test]
 fn field_shadowing_and_parameter_priority() {
-    let java = r#"package p;
+    let java = r"package p;
 public class X {
     int f;
     void shadow(int f) { f = f += 1; }
@@ -193,7 +193,7 @@ public class X {
     void paramBig(int x) { x = x += 40000; }
     void paramShort(short x) { x = ++x; }
 }
-"#;
+";
     let found = run_self_assignment("field_and_priority", java);
     assert_eq!(
         found,

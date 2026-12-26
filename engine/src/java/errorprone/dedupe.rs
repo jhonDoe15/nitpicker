@@ -156,7 +156,9 @@ impl Scanner<'_, '_> {
             "line_comment" | "block_comment" => {}
             "block" | "constructor_body" => {
                 self.scopes.push(Scope::default());
-                children(node).into_iter().for_each(|part| self.scan(part));
+                for part in children(node) {
+                    self.scan(part);
+                }
                 self.scopes.pop();
             }
             "field_declaration" => declarators(node)
@@ -228,9 +230,9 @@ impl Scanner<'_, '_> {
                 for field in ["parameters", "body"] {
                     if let Some(part) = node.child_by_field_name(field) {
                         if field == "parameters" {
-                            named_children(part)
-                                .into_iter()
-                                .for_each(|parameter| self.parameter(parameter));
+                            for parameter in named_children(part) {
+                                self.parameter(parameter);
+                            }
                         } else {
                             self.scan(part);
                         }

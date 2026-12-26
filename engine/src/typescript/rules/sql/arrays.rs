@@ -39,8 +39,8 @@ pub fn array_of(node: Option<Node>) -> Obligation {
     }
 }
 
-fn has_name(name: &Option<String>, names: &[&str]) -> bool {
-    name.as_deref().is_some_and(|name| names.contains(&name))
+fn has_name(name: Option<&str>, names: &[&str]) -> bool {
+    name.is_some_and(|name| names.contains(&name))
 }
 
 fn is_array_from(call: Node) -> bool {
@@ -70,7 +70,8 @@ pub fn is_index_parameter<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> 
     let is_callback = if is_array_from(call) {
         arguments.get(1).copied().flatten() == Some(function)
     } else {
-        has_name(&member_name(callee), &INDEX_CALLBACKS) && arguments.first().copied().flatten() == Some(function)
+        has_name(member_name(callee).as_deref(), &INDEX_CALLBACKS)
+            && arguments.first().copied().flatten() == Some(function)
     };
     is_callback && function.list("params").get(1).copied().flatten() == Some(definition.name)
 }
@@ -162,7 +163,7 @@ fn local_array_obligations<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) ->
     let [definition] = definitions.as_slice() else {
         return None;
     };
-    let declarator = Some(definition.node).filter(|_| definition.kind == DefKind::Variable)?;
+    let declarator = (definition.kind == DefKind::Variable).then_some(definition.node)?;
     let init = declarator
         .node("init")
         .filter(|_| declarator.node("id").is_some_and(|id| id.is("Identifier")))?;
@@ -190,13 +191,13 @@ fn method_obligations(call: Node) -> Obligations {
             callback_obligations(second)
         };
     }
-    if has_name(&name, &MAPPERS) {
+    if has_name(name.as_deref(), &MAPPERS) {
         return callback_obligations(first);
     }
     if name.as_deref() == Some("fill") {
         return first.map(|first| vec![text_of(Some(first))]);
     }
-    has_name(&name, &PRESERVING).then(|| vec![array_of(callee.node("object"))])
+    has_name(name.as_deref(), &PRESERVING).then(|| vec![array_of(callee.node("object"))])
 }
 
 /// `arrayObligations`: what the elements of an array must be for its text to be inert.

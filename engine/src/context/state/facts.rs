@@ -260,7 +260,9 @@ pub fn each(steps: &[Step], visit: &mut dyn FnMut(&Step)) {
             Step::Loop(body) => each(body, visit),
             Step::Try { body, handlers, last } => {
                 each(body, visit);
-                handlers.iter().for_each(|handler| each(handler, visit));
+                for handler in handlers {
+                    each(handler, visit);
+                }
                 each(last, visit);
             }
             _ => {}

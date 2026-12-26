@@ -1725,11 +1725,11 @@ impl<'a> Resolver<'a> {
     /// `Field::number` keeps: the value itself, or its IEEE bits for a `float` or `double`. Names in the
     /// initializer count once the index knows their fields, which the later member passes provide.
     fn field_number(&self, kind: &Type, value: Node) -> Option<i64> {
+        use super::constant::Constant;
         let Type::Primitive(name) = kind else { return None };
         if !matches!(*name, "byte" | "short" | "int" | "char" | "long" | "float" | "double") {
             return None;
         }
-        use super::constant::Constant;
         Some(match super::constant::cast(name, self.constant_number(value)?)? {
             Constant::Int(number) => i64::from(number),
             Constant::Long(number) => number,

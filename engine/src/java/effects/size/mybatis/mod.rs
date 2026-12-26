@@ -126,7 +126,7 @@ impl Sizes<'_> {
             && kinds.iter().enumerate().any(|(position, kind)| {
                 !kind.starts_with("Ljava/")
                     && kind.starts_with('L')
-                    && !self.built_here(flow, at, flow.argument(at, position))
+                    && !Self::built_here(flow, at, flow.argument(at, position))
             })
     }
 }

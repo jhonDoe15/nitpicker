@@ -105,7 +105,9 @@ impl Lookup {
     pub fn new(bound: Vec<FileFacts>) -> Lookup {
         let bound: Vec<Rc<FileFacts>> = bound.into_iter().map(Rc::new).collect();
         let files = Files::default();
-        bound.iter().for_each(|facts| files.keep(facts.clone()));
+        for facts in &bound {
+            files.keep(facts.clone());
+        }
         Lookup {
             bound,
             files,

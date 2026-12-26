@@ -5,7 +5,10 @@ mod seen;
 use super::bulk::ENTITY;
 use super::keys;
 use crate::java::bytecode::class::{ACC_ENUM, ACC_STATIC};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ARETURN, ASTORE, CHECKCAST, DUP, GETFIELD, IFNONNULL, IFNULL, INSTANCEOF, INVOKESTATIC, MONITORENTER, MONITOREXIT,
+    NOP, POP, PUTFIELD,
+};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::Annotated;

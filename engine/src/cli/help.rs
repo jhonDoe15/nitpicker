@@ -1,5 +1,7 @@
 //! `--help` and `--version`: what each subcommand takes and the exit statuses, in one place.
 
+use std::fmt::Write as _;
+
 pub struct Command {
     pub name: &'static str,
     pub summary: &'static str,
@@ -250,11 +252,11 @@ fn settings() -> String {
         "Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n",
     );
     for (flag, help) in &flags {
-        text.push_str(&format!("  {flag:width$}  {help}\n"));
+        let _ = writeln!(text, "  {flag:width$}  {help}");
     }
     text.push_str("\nDebug switches: --debug <name>[=<value>],...\n");
     for switch in DEBUG {
-        text.push_str(&format!("  {}{}\n", switch.name, switch.help));
+        let _ = writeln!(text, "  {}{}", switch.name, switch.help);
     }
     text
 }

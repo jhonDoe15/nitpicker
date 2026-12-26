@@ -75,9 +75,8 @@ impl Parser {
                             last_bits: false,
                         };
                         continue;
-                    } else {
-                        self.at -= 1;
                     }
+                    self.at -= 1;
                 }
                 '\0' if self.at >= self.length => return self.unclosed(),
                 ']' if items.node || items.bits => {

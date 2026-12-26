@@ -11,7 +11,7 @@ impl<'w> World<'w> {
     /// Whether a row sets a column to a value that is the same on each try.
     fn sets(&self, row: At<'w>, column: &str, call: At<'w>) -> bool {
         self.property(row, column).is_some_and(|value| {
-            let is_new = self.held(value, call).is_some_and(|made| self.is_fresh(made));
+            let is_new = Self::held(value, call).is_some_and(Self::is_fresh);
             !is_new && value.name().is_none_or(|name| !name.is_mutated())
         })
     }
@@ -27,8 +27,8 @@ impl<'w> World<'w> {
         let names = call
             .all()
             .filter(|at| at.is_name())
-            .filter_map(|name| self.held(name, call));
-        self.is_fresh(call) || names.into_iter().any(|made| self.is_fresh(made))
+            .filter_map(|name| Self::held(name, call));
+        Self::is_fresh(call) || names.into_iter().any(Self::is_fresh)
     }
 
     /// `db.insert(notes).values({ id, text })`, `db('notes').insert({ id, text })` and `from('notes').insert({ id })`.

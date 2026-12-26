@@ -118,7 +118,7 @@ impl<'s> Check<'_, '_, '_, 's> {
         if self.is_path_of(left) {
             Some(right)
         } else {
-            Some(left).filter(|_| self.is_path_of(right))
+            self.is_path_of(right).then_some(left)
         }
     }
 

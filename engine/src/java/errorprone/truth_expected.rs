@@ -46,7 +46,7 @@ fn expected_value(context: &Context, call: Node) -> bool {
             _ => None,
         });
     let throwable = kind.is_some_and(|name| {
-        name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
+        name == *"java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
     });
     name.contains("expected") && !name.contains("actual") && !throwable
 }

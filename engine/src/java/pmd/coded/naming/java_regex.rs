@@ -3,6 +3,8 @@
 //! a case-insensitive part is written with both cases and the Rust pattern carries no `i` flag. Java's shorthand and
 //! POSIX classes are ASCII only, where the Rust engine's are Unicode.
 
+use std::fmt::Write as _;
+
 /// Classes as the Rust regex writes them; `case` marks those whose meaning changes under `(?i)` in Java.
 const CLASSES: &[(&str, &str, bool)] = &[
     ("w", "[0-9A-Za-z_]", false),
@@ -294,7 +296,7 @@ impl Reader<'_> {
                         return None;
                     }
                     out.push('-');
-                    out.push_str(&format!("\\x{{{:X}}}", u32::from(high)));
+                    let _ = write!(out, "\\x{{{:X}}}", u32::from(high));
                     if self.folds() {
                         out.push_str(&other_case(low, high));
                     }
@@ -348,7 +350,7 @@ fn other_case(low: char, high: char) -> String {
         let (start, end) = (low.max(from), high.min(to));
         if start <= end {
             let moved = |character: char| char::from_u32((character as i32 + shift) as u32).unwrap_or(character);
-            out.push_str(&format!("{}-{}", moved(start), moved(end)));
+            let _ = write!(out, "{}-{}", moved(start), moved(end));
         }
     }
     out

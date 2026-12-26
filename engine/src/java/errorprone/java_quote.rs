@@ -1,5 +1,7 @@
 //! Java string and character literals: decoding a character literal and quoting text the way a fix writes it back.
 
+use std::fmt::Write as _;
+
 /// The escapes a fix writes: control characters and quotes with a backslash, printable ASCII as it is, the rest as `\uXXXX`.
 pub fn quote(text: &str) -> String {
     let mut quoted = String::new();
@@ -14,7 +16,9 @@ pub fn quote(text: &str) -> String {
             0x22 => quoted.push_str("\\\""),
             0x5c => quoted.push_str("\\\\"),
             0x20..=0x7e => quoted.push(char::from(unit as u8)),
-            _ => quoted.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(quoted, "\\u{unit:04x}");
+            }
         }
     }
     quoted

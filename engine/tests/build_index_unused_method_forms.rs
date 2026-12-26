@@ -17,7 +17,7 @@ fn unused(shop: &str, user: &str) -> Vec<String> {
         &[],
     );
     let request = json!({ "id": "core", "published": false, "sets": [set(&root, "main", "core")] });
-    let built = build(&root, "inbox", &[request], json!([{ "id": "core" }]));
+    let built = build(&root, "inbox", &[request], &json!([{ "id": "core" }]));
     let _ = std::fs::remove_dir_all(&root);
     let rows = built.report["findings"].as_array().expect("rows").clone();
     let symbol = |row: &Value| row["symbol"].as_str().expect("symbol").to_string();

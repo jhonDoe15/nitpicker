@@ -1,6 +1,7 @@
 //! Runs `cpd` on each fixture folder in `tests/fixtures/` and compares every token (image, start, end) and every
 //! duplication with what PMD 7.16.0 gave through nitpicker's `CpdReport` (100 tokens, identifiers and literals
 //! anonymized). `parity/cpd/` holds the scripts that wrote `tests/expected/<fixture>.txt` and `<fixture>-tokens.txt`.
+use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
@@ -23,31 +24,33 @@ fn summary(xml: &str, prefix: &str) -> String {
     for line in xml.lines().map(str::trim) {
         if line.starts_with("<duplication ") {
             in_duplication = true;
-            out.push_str(&format!(
-                "duplication lines={} tokens={}\n",
+            let _ = writeln!(
+                out,
+                "duplication lines={} tokens={}",
                 attribute(line, "lines"),
                 attribute(line, "tokens")
-            ));
+            );
         } else if line.starts_with("</duplication>") {
             in_duplication = false;
         } else if line.starts_with("<error ") {
             let text = |name: &str| unescaped(attribute(line, name)).replace(prefix, "");
-            out.push_str(&format!("error {} {}\n", text("filename"), text("msg")));
+            let _ = writeln!(out, "error {} {}", text("filename"), text("msg"));
         } else if line.starts_with("<file ") {
             let path = attribute(line, "path").replace(prefix, "");
             if in_duplication {
                 let at = |name: &str| attribute(line, name).to_string();
-                out.push_str(&format!(
-                    "  {path} {}:{}-{}:{} tokens {}-{}\n",
+                let _ = writeln!(
+                    out,
+                    "  {path} {}:{}-{}:{} tokens {}-{}",
                     at("line"),
                     at("column"),
                     at("endline"),
                     at("endcolumn"),
                     at("begintoken"),
                     at("endtoken")
-                ));
+                );
             } else {
-                out.push_str(&format!("file {path} {}\n", attribute(line, "totalNumberOfTokens")));
+                let _ = writeln!(out, "file {path} {}", attribute(line, "totalNumberOfTokens"));
             }
         }
     }

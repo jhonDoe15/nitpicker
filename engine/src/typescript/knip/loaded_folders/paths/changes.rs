@@ -71,7 +71,7 @@ impl<'b> Module<'b> {
             inner = kind.span();
             (at, kind) = self.above(at);
             if is_deeper {
-                return self.set_at(kind, inner).map(|_| Change { target, value: None });
+                return Self::set_at(kind, inner).map(|_| Change { target, value: None });
             }
         }
         if let AstKind::CallExpression(call) = kind {
@@ -83,11 +83,11 @@ impl<'b> Module<'b> {
                 value: None,
             });
         }
-        self.set_at(kind, inner).map(|value| Change { target, value })
+        Self::set_at(kind, inner).map(|value| Change { target, value })
     }
 
     /// The value that the node gives to its target `inner`, when it is one.
-    fn set_at(&self, kind: AstKind<'b>, inner: Span) -> Option<Option<&'b Expression<'b>>> {
+    fn set_at(kind: AstKind<'b>, inner: Span) -> Option<Option<&'b Expression<'b>>> {
         match kind {
             AstKind::AssignmentExpression(set) => {
                 holds(set.left.span(), inner).then(|| assigned(set.operator, &set.right))

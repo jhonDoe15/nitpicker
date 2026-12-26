@@ -4,7 +4,9 @@
 use super::beans;
 use super::repositories::Repositories;
 use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    GOTO, IFEQ, IFLE, IFLT, IFNE, IFNONNULL, IFNULL, LOOKUPSWITCH, MONITORENTER, TABLESWITCH,
+};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations;
 use crate::java::effects::classes::index::{ACC_PUBLIC, ACC_SYNCHRONIZED};
@@ -118,7 +120,7 @@ impl CheckThenWrite<'_> {
     }
 
     fn decided(&self, flow: &MethodFlow, origins: &Origins<'_>, read: &Site, write: &Site) -> bool {
-        let jumps = self.deciding_jumps(flow, origins, read.index, write.index);
+        let jumps = Self::deciding_jumps(flow, origins, read.index, write.index);
         let from_read = |operand: &&[u32]| origins.depends_on(Some(operand), |source| source == read.index);
         let derived = flow.operands(write.index).iter().any(from_read);
         let versioned = self
@@ -129,7 +131,7 @@ impl CheckThenWrite<'_> {
             .any(|jump| !derived || (!versioned && !self.absence(flow, origins, *jump, read.index)))
     }
 
-    fn deciding_jumps(&self, flow: &MethodFlow, origins: &Origins<'_>, read: usize, write: usize) -> Vec<usize> {
+    fn deciding_jumps(flow: &MethodFlow, origins: &Origins<'_>, read: usize, write: usize) -> Vec<usize> {
         let branch = |index: usize| {
             (flow.jump(index).is_some() && !flow.is(index, GOTO))
                 || flow.is(index, TABLESWITCH)

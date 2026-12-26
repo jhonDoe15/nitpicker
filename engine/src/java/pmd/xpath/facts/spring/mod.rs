@@ -12,7 +12,7 @@ impl Machine<'_, '_> {
     }
 
     pub fn declares_bean(&self, node: u32) -> bool {
-        let Some(class) = self.class_name(self.node_type(node)) else {
+        let Some(class) = Self::class_name(self.node_type(node)) else {
             return false;
         };
         let index = self.resolver.index;
@@ -47,7 +47,7 @@ impl Machine<'_, '_> {
             .any(|name| name == ASYNC);
         let body = self.parent(method);
         let owner = if body == ROOT { None } else { self.owner_of(body) };
-        let Some(class) = owner.and_then(|owner| self.class_name(self.node_type(owner))) else {
+        let Some(class) = owner.and_then(|owner| Self::class_name(self.node_type(owner))) else {
             return own;
         };
         let index = self.resolver.index;

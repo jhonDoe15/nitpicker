@@ -63,17 +63,16 @@ impl Summaries {
         let fixed: Fixed = passed.iter().map(slot).collect();
         let memo = (body.key.clone(), fixed, depth);
         let known = self.pruned.borrow().get(&memo).cloned();
-        let (sum, seen) = match known {
-            Some(known) => known,
-            None => {
-                let outer = self.trace.borrow_mut().as_mut().map(std::mem::take);
-                let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
-                let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
-                let sum = found?;
-                let seen: Rc<[Seen]> = own.map_or_default(Trace::flat);
-                self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
-                (sum, seen)
-            }
+        let (sum, seen) = if let Some(known) = known {
+            known
+        } else {
+            let outer = self.trace.borrow_mut().as_mut().map(std::mem::take);
+            let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
+            let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
+            let sum = found?;
+            let seen: Rc<[Seen]> = own.map_or_default(Trace::flat);
+            self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
+            (sum, seen)
         };
         if let Some(trace) = self.trace.borrow_mut().as_mut() {
             trace.take_in(&seen);

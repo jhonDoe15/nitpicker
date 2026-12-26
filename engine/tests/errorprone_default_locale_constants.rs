@@ -28,7 +28,7 @@ fn lines(source: &str) -> Vec<u64> {
         })
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
-    rows.sort();
+    rows.sort_unstable();
     rows
 }
 

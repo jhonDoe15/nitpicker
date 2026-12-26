@@ -32,19 +32,19 @@ pub fn whole(pattern: &str) -> Regex {
     Regex::new(&format!("\\A(?:{ascii})\\z")).expect("the patterns of kinds.json are valid")
 }
 
-fn hit(pattern: &Option<Regex>, name: &str) -> Option<bool> {
-    pattern.as_ref().map(|pattern| pattern.is_match(name).unwrap_or(false))
+fn hit(pattern: Option<&Regex>, name: &str) -> Option<bool> {
+    pattern.map(|pattern| pattern.is_match(name).unwrap_or(false))
 }
 
 impl Entry {
     /// `Entry.allows`: the name is not excluded.
     pub fn allows(&self, name: &str) -> bool {
-        hit(&self.exclude, name) != Some(true)
+        hit(self.exclude.as_ref(), name) != Some(true)
     }
 
     /// `Entry.matches`: the name is included, when the row includes names, and not excluded.
     pub fn matches(&self, name: &str) -> bool {
-        hit(&self.include, name) != Some(false) && self.allows(name)
+        hit(self.include.as_ref(), name) != Some(false) && self.allows(name)
     }
 }
 
@@ -75,13 +75,13 @@ type Rows = Arc<[&'static Entry]>;
 pub fn rows_for(name: &str) -> Rows {
     static KNOWN: OnceLock<RwLock<FxHashMap<String, Rows>>> = OnceLock::new();
     let known = KNOWN.get_or_init(RwLock::default);
-    let read = known.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let read = known.read().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(rows) = read.get(name) {
         return rows.clone();
     }
     drop(read);
     let rows: Rows = entries().iter().filter(|entry| entry.matches(name)).collect();
-    let mut kept = known.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut kept = known.write().unwrap_or_else(std::sync::PoisonError::into_inner);
     kept.insert(name.to_string(), rows.clone());
     rows
 }

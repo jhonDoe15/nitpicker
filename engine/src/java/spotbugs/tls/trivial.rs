@@ -74,18 +74,17 @@ const BOXES: &[&str] = &[
     "java.lang.Double",
 ];
 
-fn boxed(kind: &Option<Type>) -> bool {
-    kind.as_ref()
-        .is_some_and(|kind| BOXES.contains(&kind.erased().name().as_str()))
+fn boxed(kind: Option<&Type>) -> bool {
+    kind.is_some_and(|kind| BOXES.contains(&kind.erased().name().as_str()))
 }
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(name)) if *name != "void")
 }
 
 /// Whether a value moves between a primitive and its box, which javac does with a call.
 fn converts(target: Option<Type>, value: Option<Type>) -> bool {
-    (boxed(&target) && primitive(&value)) || (primitive(&target) && boxed(&value))
+    (boxed(target.as_ref()) && primitive(value.as_ref())) || (primitive(target.as_ref()) && boxed(value.as_ref()))
 }
 
 fn boxes(context: &Context, member: Node, node: Node) -> bool {
@@ -108,7 +107,7 @@ fn boxes(context: &Context, member: Node, node: Node) -> bool {
         "binary_expression" | "unary_expression" | "update_expression" => children(node)
             .into_iter()
             .filter(Node::is_named)
-            .any(|part| boxed(&type_of(Some(part)))),
+            .any(|part| boxed(type_of(Some(part)).as_ref())),
         _ => false,
     }
 }
@@ -156,10 +155,7 @@ fn declared_in(context: &Context, member: Node, name: &str) -> bool {
     let mut found = false;
     walk(member, |node| {
         let named = match node.kind() {
-            "type_pattern" => children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "identifier")
-                .next_back(),
+            "type_pattern" => children(node).into_iter().rfind(|part| part.kind() == "identifier"),
             _ => node
                 .child_by_field_name("name")
                 .filter(|named| named.kind() == "identifier"),

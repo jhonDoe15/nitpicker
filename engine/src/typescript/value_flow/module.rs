@@ -59,16 +59,16 @@ impl<'a> Module<'a> {
         let names: Vec<String> = match declaration {
             Declaration::FunctionDeclaration(function) => {
                 let name = name_of(declaration);
-                name.iter().for_each(|name| {
+                if let Some(name) = &name {
                     self.tops.insert(name.clone(), Top::Function(function));
-                });
+                }
                 name.into_iter().collect()
             }
             Declaration::ClassDeclaration(class) => {
                 let name = name_of(declaration);
-                name.iter().for_each(|name| {
+                if let Some(name) = &name {
                     self.tops.insert(name.clone(), Top::Class(class));
-                });
+                }
                 name.into_iter().collect()
             }
             Declaration::VariableDeclaration(variables) => {

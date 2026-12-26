@@ -3,6 +3,7 @@ use super::graph::Entry;
 use super::module::Value;
 use crate::typescript::strings::is_space;
 use std::cmp::Ordering;
+use std::fmt::Write as _;
 
 const MINIMUM_STRING_LENGTH: usize = 3;
 const SMALL_COUNT: f64 = 10.0;
@@ -62,7 +63,9 @@ pub fn json_string(text: &str) -> String {
             '\n' => quoted.push_str("\\n"),
             '\r' => quoted.push_str("\\r"),
             '\t' => quoted.push_str("\\t"),
-            control if (control as u32) < 0x20 => quoted.push_str(&format!("\\u{:04x}", control as u32)),
+            control if (control as u32) < 0x20 => {
+                let _ = write!(quoted, "\\u{:04x}", control as u32);
+            }
             other => quoted.push(other),
         }
     }

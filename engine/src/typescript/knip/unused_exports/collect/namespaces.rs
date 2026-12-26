@@ -113,7 +113,7 @@ impl Collector<'_> {
                 let name = format!("{prefix}{name}");
                 let tags = self.tags.at(export.span.start);
                 if let Some(existing) = members.iter_mut().find(|member| member.spot.name == name) {
-                    existing.tags.extend(tags)
+                    existing.tags.extend(tags);
                 } else {
                     let spot = self.lines.spot(self.text, &name, at);
                     members.push(Member {

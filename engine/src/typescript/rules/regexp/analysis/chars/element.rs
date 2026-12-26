@@ -154,7 +154,7 @@ impl Builder<'_> {
                         others.iter().fold(created, |union, other| union.union(other))
                     }
                 };
-                if node.negate { negated(set)? } else { set }
+                if node.negate { negated(&set)? } else { set }
             }
             Kind::ClassIntersection => self
                 .unicode_set(node.children[0])?
@@ -164,7 +164,7 @@ impl Builder<'_> {
                 .without(&self.unicode_set(node.children[1])?),
             Kind::ExpressionCharacterClass => {
                 let set = self.unicode_set(node.children[0])?;
-                if node.negate { negated(set)? } else { set }
+                if node.negate { negated(&set)? } else { set }
             }
             Kind::ClassStringDisjunction => {
                 let mut singles = Vec::new();
@@ -204,7 +204,7 @@ impl Builder<'_> {
 }
 
 /// A class negated: refa throws when it holds strings.
-fn negated(set: UnicodeSet) -> Option<UnicodeSet> {
+fn negated(set: &UnicodeSet) -> Option<UnicodeSet> {
     set.words.is_empty().then(|| UnicodeSet::of_chars(set.chars.negate()))
 }
 

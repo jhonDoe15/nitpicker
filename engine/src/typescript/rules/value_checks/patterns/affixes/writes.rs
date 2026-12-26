@@ -28,7 +28,7 @@ fn pattern_writes<'v>(name: Node<'v>, found: &mut Vec<Node<'v>>) {
     match holder.kind() {
         "VariableDeclarator" if holder.node("id") == Some(current) => {
             if let Some(init) = holder.node("init") {
-                found.push(init)
+                found.push(init);
             } else {
                 let declaration = holder.parent();
                 let statement = declaration.and_then(|declaration| declaration.parent());

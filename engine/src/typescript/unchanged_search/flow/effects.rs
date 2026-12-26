@@ -201,9 +201,9 @@ impl Flow {
                     Does::Nothing => {}
                 }
                 let callback = given.get(1).filter(|_| name == "Array.from");
-                callback
-                    .into_iter()
-                    .for_each(|item| self.run(module, item, true, found));
+                if let Some(item) = callback {
+                    self.run(module, item, true, found);
+                }
                 let written = given.iter().filter(is_function).filter(|_| callback.is_none());
                 written.for_each(|item| self.run(module, item, true, found));
             }

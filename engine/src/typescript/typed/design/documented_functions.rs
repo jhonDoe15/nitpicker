@@ -165,9 +165,7 @@ pub fn documents_rest(t: T, variadic: u32) -> bool {
     let function = tag
         .and_then(|tag| t.parent(tag))
         .and_then(|comment| documented_function(t, comment));
-    let parameters = function
-        .map(|function| t.listed(function, "parameters"))
-        .unwrap_or_default();
+    let parameters = function.map_or_default(|function| t.listed(function, "parameters"));
     parameters.into_iter().any(|parameter| {
         t.child(parameter, "dotDotDotToken").is_some()
             && t.child(parameter, "name")

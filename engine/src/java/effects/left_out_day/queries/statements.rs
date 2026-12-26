@@ -169,11 +169,11 @@ impl Queries<'_> {
     fn of_a_method(&self, flow: &Rc<MethodFlow>, index: usize, method: &Method, text: &Text) -> Vec<Limit> {
         let limits = self.of_a_text(text);
         let mut named: Vec<&str> = Vec::new();
-        limits.iter().for_each(|one| {
+        for one in &limits {
             if !named.contains(&one.name.as_str()) {
                 named.push(&one.name);
             }
-        });
+        }
         let kinds = descriptor::arguments(&method.desc);
         let given: Vec<usize> = (0..kinds.len())
             .filter(|at| object_name(kinds[*at]).is_none_or(|kind| !PAGES.contains(&kind)))

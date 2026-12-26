@@ -63,7 +63,7 @@ impl Access<'_> {
             if sets {
                 found.extend(given(body.top(at)));
             } else if !stored.is_empty() {
-                self.handed_on(node, &body, at, stored)
+                Self::handed_on(node, &body, at, stored)
                     .into_iter()
                     .for_each(|value| found.extend(given(value)));
             }
@@ -74,7 +74,6 @@ impl Access<'_> {
 
     /// The arguments of a call that a private method of the class is known to store.
     fn handed_on<'b>(
-        &self,
         node: &Arc<Loaded>,
         body: &'b MethodFlow,
         at: usize,

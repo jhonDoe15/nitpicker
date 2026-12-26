@@ -81,9 +81,9 @@ fn rows_with(fixture: &str, with_classes: bool, settings: &[&str]) -> BTreeMap<R
 
 /// The rows of a run and the files it leaves checks to Error Prone in.
 fn run(fixture: &str, with_classes: bool, settings: &[&str]) -> (BTreeMap<Row, usize>, BTreeSet<String>) {
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join(fixture);
-    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));

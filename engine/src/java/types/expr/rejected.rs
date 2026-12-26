@@ -52,7 +52,7 @@ impl Resolver<'_> {
                 .filter(|at| self.applicable(candidates[*at].1, &formals[*at], &shapes, phase))
                 .collect();
             match applicable.as_slice() {
-                [] => continue,
+                [] => {}
                 [_] => return false,
                 several => return phase < 2 && self.ambiguous(&candidates, &formals, several),
             }

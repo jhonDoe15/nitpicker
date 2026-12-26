@@ -95,13 +95,13 @@ pub fn is_emitter_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
 
 /// Whether the class of a `new` is an emitter by its type. A class this file does not declare or import is a global
 /// one, and no emitter is.
-fn is_declared_emitter<'a, 'v>(env: &Env<'a, 'v>, creation: Node<'v>) -> bool {
+fn is_declared_emitter<'v>(env: &Env<'_, 'v>, creation: Node<'v>) -> bool {
     let callee = creation.node("callee").map(unwrapped);
     let is_global = callee.is_some_and(|callee| callee.is("Identifier") && env.scopes.variable_named(callee).is_none());
     !is_global && env.scopes.ask(|types| types.is_emitter_instance(creation))
 }
 
-fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
+fn is_direct_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
     let target = unwrapped(node);
     match target.kind() {
         "CallExpression" => source_of(env, target, SourceField::Factories),

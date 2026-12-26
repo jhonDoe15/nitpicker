@@ -160,7 +160,7 @@ fn argument(node: Node) -> Argument {
 
 /// `estreeCallView(call, undefined)`: no constants resolved. `textual` is left false: only the untyped
 /// guess by names reads it (see `resolved_call_view`).
-pub fn call_view<'v>(call: Node<'v>) -> Option<CallView<Node<'v>>> {
+pub fn call_view(call: Node<'_>) -> Option<CallView<Node<'_>>> {
     view_with(call, argument)
 }
 

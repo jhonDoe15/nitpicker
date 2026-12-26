@@ -138,7 +138,7 @@ pub fn inputs_from_known_bins(scripts: &[Value], origin: &ScriptsOrigin) -> Opti
 
 fn origin_inputs(scripts: &[Value], origin: &ScriptsOrigin, known_bins_only: bool) -> Option<Inputs> {
     let mut context = context(origin.dir, origin.manifest);
-    context.containing_file = origin.containing_file.clone();
+    context.containing_file.clone_from(&origin.containing_file);
     context.known_bins_only = known_bins_only;
     let lists: Option<Vec<Inputs>> = scripts.iter().map(|script| script_inputs(script, &context)).collect();
     lists.map(|lists| lists.concat())

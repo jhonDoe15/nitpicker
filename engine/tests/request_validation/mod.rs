@@ -1,5 +1,5 @@
 //! Small NestJS applications for the tests of `skipped-request-validation`.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test target uses only some of these helpers")]
 pub mod cases;
 pub mod messages;
 

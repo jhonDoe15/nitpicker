@@ -216,7 +216,7 @@ impl<'f> Model<'f> {
                     .then(|| self.start(&inner, &longer, true, depth + 1))
                     .flatten();
             }
-            position = self.outer(&inner);
+            position = Self::outer(&inner);
         }
         if in_use && self.edition_at(here) == FIRST_EDITION {
             let (home, _) = self.module_path(here)?;

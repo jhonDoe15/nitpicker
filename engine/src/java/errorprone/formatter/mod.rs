@@ -1,5 +1,7 @@
 //! What `String.format` does with a format string and arguments of known kinds, written from the
 //! `java.util.Formatter` documentation and checked against the JDK by `tests/formatter.rs`.
+use std::fmt::Write as _;
+
 #[cfg(test)]
 mod cases;
 pub mod float;
@@ -58,13 +60,13 @@ impl Spec {
         let mut text = String::from("%");
         text.push_str(&Flags(self.flags.0 & !Flags::UPPER.0).text());
         if self.index > 0 {
-            text.push_str(&format!("{}$", self.index));
+            let _ = write!(text, "{}$", self.index);
         }
         if self.width != -1 {
             text.push_str(&self.width.to_string());
         }
         if self.precision != -1 {
-            text.push_str(&format!(".{}", self.precision));
+            let _ = write!(text, ".{}", self.precision);
         }
         let upper = self.flags.has(Flags::UPPER);
         if self.date {

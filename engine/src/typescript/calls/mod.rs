@@ -92,5 +92,5 @@ pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
         scripts.extend(file.scripts);
         lost.extend(file.lost);
     }
-    (link::facts(request, scanned, &scripts, &lost), hand_backs)
+    (link::facts(request, &scanned, &scripts, &lost), hand_backs)
 }

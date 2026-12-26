@@ -53,10 +53,9 @@ impl<'t> Scopes<'t> {
             scopes.list(file, node);
             let name = match node.kind() {
                 "instanceof_expression" => node.child_by_field_name("name"),
-                "type_pattern" | "record_pattern_component" => children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() == "identifier")
-                    .next_back(),
+                "type_pattern" | "record_pattern_component" => {
+                    children(node).into_iter().rfind(|part| part.kind() == "identifier")
+                }
                 "local_variable_declaration" => {
                     for declarator in declarators(node) {
                         if let Some(name) = declarator.child_by_field_name("name") {

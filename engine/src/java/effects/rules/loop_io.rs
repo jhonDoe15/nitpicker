@@ -150,7 +150,7 @@ impl Visitor for LoopIo<'_> {
             .filter(per_item)
             .any(|found| found.repeats(at));
         let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
-        let parts = self.over_parts(flow, lambda);
+        let parts = Self::over_parts(flow, lambda);
         for body in &lambda.bodies {
             self.outer.insert(body.id, outer);
             let all = descriptor::argument_count(&body.def().desc);
@@ -176,7 +176,7 @@ impl Visitor for LoopIo<'_> {
 
 impl LoopIo<'_> {
     /// Whether the lambda is run over the parts of a known partition.
-    fn over_parts(&self, flow: &MethodFlow, lambda: &Use) -> bool {
+    fn over_parts(flow: &MethodFlow, lambda: &Use) -> bool {
         let steps = ["forEach", "forEachOrdered", "map", "flatMap"];
         lambda
             .consumer
@@ -314,7 +314,7 @@ impl LoopIo<'_> {
             query.push(previous);
             query.extend(terminals(previous).into_iter().map(|at| at as usize));
             first |= &*step.name == "setFirstResult" && self.advancing_argument(flow, &origins, previous, step);
-            max |= &*step.name == "setMaxResults" && !self.single(flow, &origins, previous);
+            max |= &*step.name == "setMaxResults" && !Self::single(flow, &origins, previous);
             current = previous;
         }
         (first && max) || repeat.is_some_and(|repeat| repeat.slices(index, &query))
@@ -326,7 +326,7 @@ impl LoopIo<'_> {
         (0..descriptor::argument_count(&step.desc)).any(moves)
     }
 
-    fn single(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
+    fn single(flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
         let terminals = origins.identity(flow.argument(index, 0)).terminals;
         !terminals.is_empty() && terminals.items().iter().all(|at| flow.is(*at as usize, ICONST_1))
     }

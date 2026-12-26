@@ -192,7 +192,7 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
                     attempt: end,
                     state: comment_state(text, at),
                 };
-                return Err(stopped(tokens, comments, stop));
+                return Err(Box::new(stopped(tokens, comments, stop)));
             };
             comments.push(Comment {
                 start: at,
@@ -204,7 +204,7 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
         }
         let (kind, length, next) = match token_at(text, at) {
             Ok(found) => found,
-            Err(stop) => return Err(stopped(tokens, comments, stop)),
+            Err(stop) => return Err(Box::new(stopped(tokens, comments, stop))),
         };
         tokens.push(Token {
             kind,
@@ -218,11 +218,11 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
     Ok(Lexed { tokens, comments })
 }
 
-fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, stop: Stop) -> Box<Stopped> {
-    Box::new(Stopped {
+fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, stop: Stop) -> Stopped {
+    Stopped {
         before: Lexed { tokens, comments },
         stop,
-    })
+    }
 }
 
 fn token_at(text: &[u16], at: usize) -> Result<(Kind, usize, usize), Stop> {

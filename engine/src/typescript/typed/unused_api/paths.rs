@@ -34,9 +34,7 @@ fn normalize(path: &str) -> String {
     if out.is_empty() && !absolute {
         out.push('.');
     }
-    if trailing && !out.is_empty() && out != "." {
-        out.push('/');
-    } else if trailing && out == "." {
+    if trailing && !out.is_empty() {
         out.push('/');
     }
     if absolute { format!("/{out}") } else { out }

@@ -3,6 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::java_text::java_scientific;
 use crate::engine::nodes::java_kinds::Tag;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Floating point literal loses precision";
@@ -91,7 +92,7 @@ fn big_decimal_string(java: &str) -> String {
         out.push_str(&unscaled[1..]);
     }
     if adjusted != 0 {
-        out.push_str(&format!("E{}{adjusted}", if adjusted > 0 { "+" } else { "" }));
+        let _ = write!(out, "E{}{adjusted}", if adjusted > 0 { "+" } else { "" });
     }
     out
 }

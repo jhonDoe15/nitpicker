@@ -134,9 +134,9 @@ fn adjacent_problem(operands: &[Node]) -> Option<Problem> {
     })
 }
 
-fn check_text(context: &mut Context, node: Node, operands: &[Node], text: String) {
-    let complete = is_complete(node, &text);
-    if let Some(problem) = query_text_problem(&text, complete).or_else(|| adjacent_problem(operands)) {
+fn check_text(context: &mut Context, node: Node, operands: &[Node], text: &str) {
+    let complete = is_complete(node, text);
+    if let Some(problem) = query_text_problem(text, complete).or_else(|| adjacent_problem(operands)) {
         context.report_range(RULE, node.start(), Some(node.end()), message(&problem));
     }
 }
@@ -159,6 +159,6 @@ pub fn check(context: &mut Context) {
         }
     }
     for (node, operands, text) in found {
-        check_text(context, node, &operands, text);
+        check_text(context, node, &operands, &text);
     }
 }

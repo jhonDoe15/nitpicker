@@ -2,6 +2,7 @@
 //! the helper a call was read through, so the type checker's answers about a node can be put on its term.
 use crate::typescript::rules::logic_terms::{Term, ValueModel, estree, key};
 use crate::typescript::rules::support::view::Node;
+use std::fmt::Write as _;
 use std::rc::Rc;
 
 pub type Range = (u32, u32);
@@ -148,7 +149,7 @@ pub fn helper_note(terms: &[&Built]) -> String {
     for helper in found {
         if !seen.contains(&helper.name.as_str()) {
             seen.push(&helper.name);
-            note.push_str(&format!(", and `{}` tests `{}`", helper.name, helper.text));
+            let _ = write!(note, ", and `{}` tests `{}`", helper.name, helper.text);
         }
     }
     note

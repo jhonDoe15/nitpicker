@@ -80,7 +80,9 @@ impl Gates {
             [first, second] => self.and(*first, *second),
             _ => {
                 let made = self.sat.variable();
-                kept.iter().for_each(|part| self.sat.require(&[!made, *part]));
+                for part in &kept {
+                    self.sat.require(&[!made, *part]);
+                }
                 let broken: Vec<Lit> = kept.iter().map(|part| !*part).chain([made]).collect();
                 self.sat.require(&broken);
                 made

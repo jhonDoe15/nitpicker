@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 mod conditions;
 mod steps;
 
@@ -16,7 +18,7 @@ fn report(name: &str, files: &[(&str, &str)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(&path, text).expect("fixture");
         if file.ends_with(".rs") {
-            listed.push_str(&format!("{}\t{file}\n", path.display()));
+            let _ = writeln!(listed, "{}\t{file}", path.display());
         }
     }
     let (list, out) = (root.join("list.txt"), root.join("out.json"));

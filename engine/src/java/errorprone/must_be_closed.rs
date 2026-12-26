@@ -34,7 +34,7 @@ fn inspect(context: &Context, node: Node) {
                     context,
                     node,
                     node.child_by_field_name("body"),
-                    name.clone(),
+                    name,
                     node.child_by_field_name("name")
                         .map_or(node.start_byte(), |name| keyword_of(node, name)),
                 );
@@ -204,8 +204,8 @@ fn check(context: &Context, call: Node, names: &mut Names) -> Option<Change> {
     Some(change)
 }
 
-fn class(context: &Context, tree: Node, body: Option<Node>, name: String, at: usize) {
-    if !closeable(context, &name) {
+fn class(context: &Context, tree: Node, body: Option<Node>, name: &str, at: usize) {
+    if !closeable(context, name) {
         return;
     }
     let Some(body) = body else { return };
@@ -217,7 +217,7 @@ fn class(context: &Context, tree: Node, body: Option<Node>, name: String, at: us
         if let Some(superclass) = context
             .resolver
             .index
-            .get(&name)
+            .get(name)
             .and_then(|info| info.superclass.clone())
             && implicit_super_annotated(context, &superclass)
         {
@@ -232,7 +232,7 @@ fn class(context: &Context, tree: Node, body: Option<Node>, name: String, at: us
         return;
     }
     for constructor in members {
-        if declared_annotated(context, constructor) || !invoked_constructor_annotated(context, constructor, &name) {
+        if declared_annotated(context, constructor) || !invoked_constructor_annotated(context, constructor, name) {
             continue;
         }
         let name_node = constructor.child_by_field_name("name").unwrap_or(constructor);

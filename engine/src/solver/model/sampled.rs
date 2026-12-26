@@ -44,9 +44,9 @@ fn constants(formula: &Bool, found: &mut Vec<BigInt>) {
         Bool::Not(operand) => constants(operand, found),
         Bool::All(parts) | Bool::Any(parts) => parts.iter().for_each(|part| constants(part, found)),
         Bool::Choice(test, when_true, when_false) => {
-            [test, when_true, when_false]
-                .into_iter()
-                .for_each(|part| constants(part, found));
+            for part in [test, when_true, when_false] {
+                constants(part, found);
+            }
         }
         Bool::Compared(_, left, right) => {
             constants_of(left, found);
@@ -74,7 +74,9 @@ fn constants_of(arith: &Arith, found: &mut Vec<BigInt>) {
 
 fn pool(facts: &[Rc<Bool>], asked: &Bool) -> Vec<BigInt> {
     let mut written = Vec::new();
-    facts.iter().for_each(|fact| constants(fact, &mut written));
+    for fact in facts {
+        constants(fact, &mut written);
+    }
     constants(asked, &mut written);
     let mut pool: Vec<BigInt> = SMALL.into_iter().map(BigInt::from).collect();
     for bits in EDGES {
@@ -146,7 +148,7 @@ fn tried(encoding: &Encoding, question: &Question, dice: &mut Dice) -> Option<Mo
         earlier.push(value.clone());
         let halved = !encoding.whole[free.unknown] && dice.below(8) == 0;
         numbers[free.unknown] = if halved {
-            Rational::new(value * 2 + 1, BigInt::from(2))
+            Rational::new(&(value * 2 + 1), &BigInt::from(2))
         } else {
             Rational::of_integer(value)
         };

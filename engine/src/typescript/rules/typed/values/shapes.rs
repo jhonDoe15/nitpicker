@@ -57,7 +57,7 @@ impl Types {
     /// Whether a function, or a name of one, stands where a callback is wanted that takes an error first.
     pub fn is_passed_an_error(&mut self, callback: Node) -> bool {
         let wanted = self.contextual_type(function_kind(callback), callback.start(), callback.end());
-        let parts = wanted.map(|wanted| self.union_parts(&wanted)).unwrap_or_default();
+        let parts = wanted.map_or_default(|wanted| self.union_parts(&wanted));
         let signatures: Vec<_> = parts.iter().flat_map(|part| self.call_signatures(part)).collect();
         signatures.iter().any(|signature| {
             let first = self.signature_parameters(signature).into_iter().next();
@@ -133,15 +133,8 @@ impl Types {
             kinds.extend(self.parts(&kind).iter().cloned());
         }
         kinds.iter().find_map(|kind| {
-            let mut declarations = self
-                .symbol(kind)
-                .map(|symbol| symbol.declarations.clone())
-                .unwrap_or_default();
-            declarations.extend(
-                self.alias_symbol(kind)
-                    .map(|alias| alias.declarations)
-                    .unwrap_or_default(),
-            );
+            let mut declarations = self.symbol(kind).map_or_default(|symbol| symbol.declarations.clone());
+            declarations.extend(self.alias_symbol(kind).map_or_default(|alias| alias.declarations));
             declarations
                 .iter()
                 .find_map(|declaration| package_of(declaration, wanted))

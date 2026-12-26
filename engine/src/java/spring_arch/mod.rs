@@ -12,6 +12,8 @@
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
 //! class path (the Gradle step puts the test classes on it).
+use std::fmt::Write as _;
+
 mod beans;
 mod contracts;
 mod ddd;
@@ -132,7 +134,9 @@ fn quote(text: &str) -> String {
                 out.push('\\');
                 out.push(letter);
             }
-            letter if (letter as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", letter as u32)),
+            letter if (letter as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", letter as u32);
+            }
             letter => out.push(letter),
         }
     }

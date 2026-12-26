@@ -410,6 +410,6 @@ fn lint_report(
     }
     match format {
         report::Format::Sarif => report::sarif(&listed, hand_backs.list()),
-        _ => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
+        report::Format::Report => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
     }
 }

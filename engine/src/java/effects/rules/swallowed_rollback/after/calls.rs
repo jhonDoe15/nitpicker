@@ -4,7 +4,7 @@ use super::super::tx::managers::MANAGER;
 use super::super::tx::targets::{self, Bodies};
 use super::values::onward;
 use crate::java::bytecode::class::Method;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{ATHROW, IRETURN, RETURN};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;

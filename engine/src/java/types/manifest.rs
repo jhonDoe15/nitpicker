@@ -12,7 +12,7 @@ fn main_attributes(text: &str) -> Vec<(String, String)> {
             break;
         }
         if let (Some(more), Some((_, value))) = (line.strip_prefix(' '), found.last_mut()) {
-            value.push_str(more)
+            value.push_str(more);
         } else {
             let (name, value) = line.split_once(':').unwrap_or((line, ""));
             found.push((name.to_string(), value.strip_prefix(' ').unwrap_or(value).to_string()));

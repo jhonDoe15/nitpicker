@@ -56,7 +56,7 @@ fn through(file: &str, origin: &Path, project: &Path) -> String {
 
 impl Findings {
     /// A read that gives the browser nothing.
-    pub fn read(&mut self, app: &App, project: &Path, origin: &Path, found: Found) {
+    pub fn read(&mut self, app: &App, project: &Path, origin: &Path, found: &Found) {
         let file = shown(Path::new(&found.file), project);
         if found.kind == Kind::Computed && self.0.keys().any(|(at, place, _)| *at == file && *place == found.place) {
             return;

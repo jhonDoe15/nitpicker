@@ -305,7 +305,9 @@ fn captures<'m>(
     match matcher {
         Matcher::Pattern(pattern) => found.extend(metavariables::captured(pattern)),
         Matcher::All(list) | Matcher::Any(list) => {
-            list.iter().for_each(|inner| captures(inner, define, visited, found));
+            for inner in list {
+                captures(inner, define, visited, found);
+            }
         }
         Matcher::Relation(_, related) => {
             if let Some(inner) = &related.matcher {

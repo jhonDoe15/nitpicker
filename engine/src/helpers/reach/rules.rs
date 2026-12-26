@@ -28,7 +28,7 @@ fn specifier(from: &str, to: &str) -> String {
     format!("{lead}{}", to[shared..].join("/"))
 }
 
-fn renamed(names: &Option<Vec<(String, String)>>, found: &str) -> Option<String> {
+fn renamed(names: Option<&[(String, String)]>, found: &str) -> Option<String> {
     match names {
         None => (found != "default").then(|| found.to_string()),
         Some(names) => names
@@ -56,7 +56,7 @@ fn exports(reach: &Reach, entry: &str, helper: &Row, name: &str, depth: usize) -
     let source = reach.sources.get(entry).filter(|_| depth < 8)?;
     let through = |reexport: &Reexport| {
         let found = exports(reach, &reexport.target, helper, name, depth + 1)?;
-        renamed(&reexport.names, &found)
+        renamed(reexport.names.as_deref(), &found)
     };
     let (stars, listed): (Vec<&Reexport>, Vec<&Reexport>) =
         source.reexports.iter().partition(|reexport| reexport.names.is_none());

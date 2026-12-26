@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 mod project_check;
 
 use project_check::{assert_cases, reported};
@@ -148,7 +150,7 @@ fn types_and_values_that_hold_are_fine() {
 fn a_type_with_many_ways_to_the_same_name_ends() {
     let mut body = "interface A0 { at: Date }\n".to_string();
     for at in 1..8 {
-        body += &format!("interface A{at} {{ l: A{0}; r: A{0} }}\n", at - 1);
+        let _ = writeln!(body, "interface A{at} {{ l: A{0}; r: A{0} }}", at - 1);
     }
     body += "export const load = (t: string) => JSON.parse(t) as A7;";
     assert_eq!(found("wide", &body).len(), 1);
@@ -158,7 +160,7 @@ fn a_type_with_many_ways_to_the_same_name_ends() {
 fn a_name_that_is_set_from_itself_ends() {
     let mut body = "export const load = (t: string) => { let a0 = JSON.parse(t);\n".to_string();
     for at in 1..3000 {
-        body += &format!("const a{at} = a{};\n", at - 1);
+        let _ = writeln!(body, "const a{at} = a{};", at - 1);
     }
     body += "const again = again;\nconst last: Event = again; return a2999 as Event; };";
     assert!(found("chain", &body).is_empty());

@@ -273,7 +273,7 @@ fn report(lint: &Lint, line: usize, at: Node, removal: bool, class: &str, method
         method_shown(lint.index, class, method, &[])
     };
     match shown {
-        Some(symbol) => lint.warn(line, at, removal, symbol, class_shown(lint.index, class)),
+        Some(symbol) => lint.warn(line, at, removal, &symbol, &class_shown(lint.index, class)),
         None => lint.hand_back(&[DEPRECATION, super::REMOVAL], at, "parameter types not known"),
     }
 }

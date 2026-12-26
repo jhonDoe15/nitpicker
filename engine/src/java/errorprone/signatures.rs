@@ -53,8 +53,8 @@ fn uses(context: &Context, node: Node, found: &mut Vec<(usize, String)>) {
     let mut check = |written: Node, at: usize| {
         let text: String = context.text(written).split_whitespace().collect();
         let plain = !text.contains(['<', '@']);
-        if let Some(name) = Some(text)
-            .filter(|_| plain)
+        if let Some(name) = plain
+            .then_some(text)
             .and_then(|text| context.resolver.class_name(written, &text))
             .filter(|name| hidden_class(context, name))
         {

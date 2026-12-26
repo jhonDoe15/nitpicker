@@ -14,6 +14,7 @@
 //!   `XMLInputFactory`: a call named `setProperty` with two arguments, the second `false` (a constant, `Boolean.FALSE`
 //!   or `Boolean.valueOf` of one), whose argument list was last preceded by `javax.xml.stream.supportDTD` or
 //!   `javax.xml.stream.isSupportingExternalEntities`. The rest does not count, `setFeature` and the calls above neither.
+//!
 //! "Last preceded by" is the last `ldc` javac writes before the call: a string constant (not a part of a joined
 //! string, a `case` label or an annotation value), an `int` outside the `short` range, a `float` other than 0, 1
 //! and 2, or a class literal replace the one before. A name in a local that is not `final` is the constant of the
@@ -137,7 +138,7 @@ pub(super) fn loads<'a>(context: &Context, nodes: &[Node<'a>]) -> Vec<(usize, No
         let inside = found.last().is_some_and(|(_, whole, _)| {
             whole.start_byte() <= node.start_byte() && node.end_byte() <= whole.end_byte()
         });
-        if let Some(wanted) = Some(node).filter(|_| !inside).and_then(|node| load(context, node)) {
+        if let Some(wanted) = (!inside).then_some(node).and_then(|node| load(context, node)) {
             found.push((index, node, wanted));
         }
     }

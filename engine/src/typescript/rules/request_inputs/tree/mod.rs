@@ -145,9 +145,7 @@ impl<'v> Tree<'v> {
 
     /// The answer to a question about types, or the answer for "unknown" where nothing can be asked.
     pub fn ask<A: Default>(&self, question: impl FnOnce(&mut Types) -> A) -> A {
-        self.types
-            .map(|types| question(&mut types.borrow_mut()))
-            .unwrap_or_default()
+        self.types.map_or_default(|types| question(&mut types.borrow_mut()))
     }
 
     /// The node a field holds, as the compiler holds it: with its parentheses.

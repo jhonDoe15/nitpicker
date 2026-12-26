@@ -21,7 +21,7 @@ fn decorated_list_name(node: Node) -> Option<String> {
     let arrow = Some(node).filter(|node| node.is("ArrowFunctionExpression") && is_schema_decorator_call(*node))?;
     let body = arrow.node("body").filter(|body| body.is("ArrayExpression"))?;
     match body.list("elements")[..] {
-        [Some(only)] if only.is("Identifier") => only.name().map(|name| name.into_owned()),
+        [Some(only)] if only.is("Identifier") => only.name().map(std::borrow::Cow::into_owned),
         _ => None,
     }
 }
@@ -34,8 +34,7 @@ fn cooked(quasi: Node) -> String {
         .view
         .at(index)
         .text("cooked")
-        .map(|text| text.into_owned())
-        .unwrap_or_default()
+        .map_or_default(std::borrow::Cow::into_owned)
 }
 
 fn written_text(node: Node) -> Option<String> {

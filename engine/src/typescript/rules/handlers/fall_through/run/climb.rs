@@ -148,14 +148,14 @@ impl<'s> Run<'_, '_, 's> {
                 for case in after("cases") {
                     self.go_on(&case.nodes("consequent"), flow);
                 }
-                let caught = self.caught(holder, flow, false);
+                let caught = Self::caught(holder, flow, false);
                 flow.next.extend(caught);
             }
             "TryStatement" if holder.node("finalizer") != Some(link) => {
                 let done = self.finish(holder, std::mem::take(flow));
                 *flow = done;
             }
-            "LabeledStatement" => *flow = self.after_label(holder, std::mem::take(flow)),
+            "LabeledStatement" => *flow = Self::after_label(holder, std::mem::take(flow)),
             kind if LOOPS.contains(&kind) => {
                 let ended = std::mem::take(&mut flow.next);
                 flow.next = self.after_loop(holder, flow, ended);

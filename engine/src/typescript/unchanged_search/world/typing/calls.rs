@@ -29,14 +29,14 @@ impl World {
     fn callback_type(&self, module: usize, callback: Option<Id>) -> Typed {
         match callback.map(|callback| self.meaning(module, callback)) {
             Some(Meaning::Function(home, function)) => self.answer_type(home, function),
-            _ => self.unknown(),
+            _ => Self::unknown(),
         }
     }
 
     pub(super) fn call_type(&self, module: usize, id: Id) -> Typed {
         let code = self.module(module);
         let Kind::Call { callee, given, .. } = code.kind(id) else {
-            return self.unknown();
+            return Self::unknown();
         };
         let first = given.first().map(|item| item.value);
         let list_of = |element: Typed| Typed {
@@ -72,7 +72,7 @@ impl World {
                         if matches!(inner.written, Type::List(_)) {
                             inner
                         } else {
-                            list_of(self.unknown())
+                            list_of(Self::unknown())
                         }
                     }
                     "split" | "match" => Typed {
@@ -97,7 +97,7 @@ impl World {
                         Some(start) => self.type_of(module, start.value),
                         None => self.element(&owner),
                     },
-                    _ => self.unknown(),
+                    _ => Self::unknown(),
                 }
             }
             Called::Global { name, .. } => match name.as_str() {
@@ -107,7 +107,7 @@ impl World {
                 },
                 "Object.values" | "Object.entries" => {
                     let Some(object) = first.map(|first| self.type_of(module, first)) else {
-                        return self.unknown();
+                        return Self::unknown();
                     };
                     let value = match object.written {
                         Type::Record(_, value) | Type::Shape { index: Some(value), .. } => *value,
@@ -125,17 +125,16 @@ impl World {
                 }
                 "Array.from" => match given.get(1) {
                     Some(callback) => list_of(self.callback_type(module, Some(callback.value))),
-                    None => first.map_or_else(
-                        || self.unknown(),
-                        |first| list_of(self.element(&self.type_of(module, first))),
-                    ),
+                    None => first.map_or_else(Self::unknown, |first| {
+                        list_of(self.element(&self.type_of(module, first)))
+                    }),
                 },
                 "Object.assign" | "Object.freeze" => {
-                    first.map_or_else(|| self.unknown(), |first| self.type_of(module, first))
+                    first.map_or_else(Self::unknown, |first| self.type_of(module, first))
                 }
                 "Set" => match first.map(|first| self.element(&self.type_of(module, first))) {
                     Some(element) => list_of(element),
-                    None => list_of(self.unknown()),
+                    None => list_of(Self::unknown()),
                 },
                 "Map" | "WeakMap" | "WeakSet" | "Date" | "RegExp" => {
                     if matches!(code.kind(*callee), Kind::Global(_)) {
@@ -144,7 +143,7 @@ impl World {
                             written: Type::Named(name, Vec::new()),
                         }
                     } else {
-                        self.unknown()
+                        Self::unknown()
                     }
                 }
                 name if name.starts_with("Math.")
@@ -152,14 +151,14 @@ impl World {
                 {
                     plain()
                 }
-                "path.parse" => self.unknown(),
+                "path.parse" => Self::unknown(),
                 name if name.starts_with("path.") => plain(),
                 "JSON.stringify" | "Date.now" | "Number.parseInt" | "Number.parseFloat" | "Array.isArray" => plain(),
-                _ => self.unknown(),
+                _ => Self::unknown(),
             },
             Called::Parameter(function, index) => match &code.function(function).parameters[index].written {
                 Some(Type::Function(back)) => self.settled(module, back),
-                _ => self.unknown(),
+                _ => Self::unknown(),
             },
             Called::Unread => self.unread_type(module, id),
         }
@@ -168,7 +167,7 @@ impl World {
     fn unread_type(&self, module: usize, id: Id) -> Typed {
         let code = self.module(module);
         let Kind::Call { callee, given, .. } = code.kind(id) else {
-            return self.unknown();
+            return Self::unknown();
         };
         let named = match code.kind(*callee) {
             Kind::Name(symbol) => code.symbols[*symbol].name.as_str(),
@@ -181,7 +180,7 @@ impl World {
         let function = self.type_of(module, *callee);
         match &function.written {
             Type::Function(back) => self.settled(function.module, back),
-            _ => self.unknown(),
+            _ => Self::unknown(),
         }
     }
 }

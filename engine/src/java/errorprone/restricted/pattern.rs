@@ -6,6 +6,8 @@
 //! back references the engine cannot number for sure, and every syntax error) gives `None`, and the caller lets
 //! Error Prone decide; so does a match that runs out of `fancy_regex`'s backtracking budget.
 
+use std::fmt::Write as _;
+
 /// Escapes in and out of classes that stand for an ASCII class.
 fn class_escape(letter: char) -> Option<&'static str> {
     Some(match letter {
@@ -151,9 +153,15 @@ impl Parser<'_> {
                     return None;
                 }
                 match (low, high) {
-                    (low, Some(high)) if low == high => out.push_str(&format!("{{{low}}}")),
-                    (low, Some(high)) => out.push_str(&format!("{{{low},{high}}}")),
-                    (low, None) => out.push_str(&format!("{{{low},}}")),
+                    (low, Some(high)) if low == high => {
+                        let _ = write!(out, "{{{low}}}");
+                    }
+                    (low, Some(high)) => {
+                        let _ = write!(out, "{{{low},{high}}}");
+                    }
+                    (low, None) => {
+                        let _ = write!(out, "{{{low},}}");
+                    }
                 }
             }
             _ => return Some(()),
@@ -175,7 +183,7 @@ impl Parser<'_> {
             ':' | '=' | '!' | '>' => Some(self.next()?),
             '<' if matches!(self.chars.get(self.at + 1), Some('=' | '!')) => {
                 self.at += 2;
-                out.push_str(&format!("(?<{}", self.chars[self.at - 1]));
+                let _ = write!(out, "(?<{}", self.chars[self.at - 1]);
                 return Some(Group::Plain);
             }
             '<' => {
@@ -185,13 +193,13 @@ impl Parser<'_> {
                     return None;
                 }
                 self.names.push(name.clone());
-                out.push_str(&format!("(?P<{name}>"));
+                let _ = write!(out, "(?P<{name}>");
                 return Some(Group::Capturing(Some(name)));
             }
             _ => None,
         };
         if let Some(kind) = kind {
-            out.push_str(&format!("(?{kind}"));
+            let _ = write!(out, "(?{kind}");
             return Some(Group::Plain);
         }
         out.push_str("(?");
@@ -297,7 +305,7 @@ impl Parser<'_> {
                     if !self.closed_names.contains(&name) {
                         return None;
                     }
-                    out.push_str(&format!("\\k<{name}>"));
+                    let _ = write!(out, "\\k<{name}>");
                     return Some(());
                 }
                 if let Some(number) = letter.to_digit(10).filter(|number| *number > 0) {
@@ -307,15 +315,15 @@ impl Parser<'_> {
                     if number as usize > self.closed {
                         return None;
                     }
-                    out.push_str(&format!("\\{number}"));
+                    let _ = write!(out, "\\{number}");
                     return Some(());
                 }
                 if let Some(class) = class_escape(letter) {
-                    out.push_str(&format!("[{class}]"));
+                    let _ = write!(out, "[{class}]");
                 } else if let Some(class) =
                     class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase())
                 {
-                    out.push_str(&format!("[^{class}]"));
+                    let _ = write!(out, "[^{class}]");
                 } else {
                     literal(char_escape(letter)?, out);
                 }

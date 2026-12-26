@@ -6,6 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 const RULE: &str = "no-repeated-string-literal";
 const SHOWN_LENGTH: usize = 30;
@@ -185,9 +186,13 @@ fn json_quoted(units: &[u16]) -> String {
             Ok('\n') => quoted.push_str("\\n"),
             Ok('\r') => quoted.push_str("\\r"),
             Ok('\t') => quoted.push_str("\\t"),
-            Ok(control) if (control as u32) < 0x20 => quoted.push_str(&format!("\\u{:04x}", control as u32)),
+            Ok(control) if (control as u32) < 0x20 => {
+                let _ = write!(quoted, "\\u{:04x}", control as u32);
+            }
             Ok(other) => quoted.push(other),
-            Err(lone) => quoted.push_str(&format!("\\u{:04x}", lone.unpaired_surrogate())),
+            Err(lone) => {
+                let _ = write!(quoted, "\\u{:04x}", lone.unpaired_surrogate());
+            }
         }
     }
     quoted.push('"');

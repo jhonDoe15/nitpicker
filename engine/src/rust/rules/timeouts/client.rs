@@ -174,11 +174,7 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let Found { waiting, calls } = self
-            .0
-            .lock()
-            .map(|mut found| std::mem::take(&mut *found))
-            .unwrap_or_default();
+        let Found { waiting, calls } = self.0.lock().map_or_default(|mut found| std::mem::take(&mut *found));
         if waiting.values().all(Vec::is_empty) {
             return;
         }

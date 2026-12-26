@@ -96,7 +96,7 @@ impl Selector {
         let types = analyze(&parsed, &mut complex)?;
         Some(Selector {
             types,
-            complex: Some(parsed).filter(|_| complex),
+            complex: complex.then_some(parsed),
         })
     }
 

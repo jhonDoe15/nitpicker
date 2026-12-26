@@ -138,9 +138,9 @@ fn every_file_says_that_it_has_no_types_without_the_compiler() {
 /// Hands each connection's job line to the server and its answer line back, and tells `jobs` what it handed on.
 #[cfg(unix)]
 fn relay(
-    listener: std::os::unix::net::UnixListener,
+    listener: &std::os::unix::net::UnixListener,
     mut server: std::process::Child,
-    jobs: std::sync::mpsc::Sender<String>,
+    jobs: &std::sync::mpsc::Sender<String>,
 ) {
     use std::io::{BufRead, BufReader, Write};
     let mut input = server.stdin.take().expect("stdin");
@@ -176,7 +176,7 @@ fn the_shared_server_runs_the_typed_rules_as_the_call_itself_would() {
         .expect("server");
     let pid = server.id();
     let (sender, jobs) = std::sync::mpsc::channel();
-    std::thread::spawn(move || relay(listener, server, sender));
+    std::thread::spawn(move || relay(&listener, server, &sender));
 
     let alone = lint(&[std::ffi::OsStr::new("--compiler"), compiler.as_os_str()], "alone");
     let served = [

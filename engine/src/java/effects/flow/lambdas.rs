@@ -35,12 +35,8 @@ fn consumer(flow: &MethodFlow, created: usize) -> (Option<usize>, usize) {
         }
         let operands = flow.operands(index);
         let offset = usize::from(!flow.is(index, INVOKESTATIC));
-        for position in offset..operands.len() {
-            if origins
-                .identity(Some(operands[position]))
-                .terminals
-                .contains(created as u32)
-            {
+        for (position, operand) in operands.iter().enumerate().skip(offset) {
+            if origins.identity(Some(*operand)).terminals.contains(created as u32) {
                 return (Some(index), position - offset);
             }
         }

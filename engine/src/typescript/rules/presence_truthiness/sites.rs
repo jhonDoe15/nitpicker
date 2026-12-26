@@ -144,5 +144,5 @@ pub fn filter_call(node: Node) -> Option<(Node, Node)> {
     let [predicate] = node.list("arguments")[..] else {
         return None;
     };
-    Some((callee.node("object")?, predicate?)).filter(|_| named)
+    named.then_some((callee.node("object")?, predicate?))
 }

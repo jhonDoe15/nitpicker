@@ -26,7 +26,7 @@ impl<'a> Walk<'_, 'a> {
             "update_expression" => {
                 let target = named_children(node).into_iter().next();
                 if target.is_some_and(|target| {
-                    super::convert::converts(&self.type_of(target), &Some(Type::Primitive("int")))
+                    super::convert::converts(self.type_of(target).as_ref(), Some(&Type::Primitive("int")))
                 }) {
                     self.converting();
                 }
@@ -126,8 +126,8 @@ impl<'a> Walk<'_, 'a> {
                 let value = match node.child_by_field_name("value") {
                     Some(value) => {
                         let kept = self.expression(value, state);
-                        let converted = self.convert(value, &declared);
-                        let kept = self.widened(kept, value, &declared);
+                        let converted = self.convert(value, declared.as_ref());
+                        let kept = self.widened(kept, value, declared.as_ref());
                         self.converted(kept, converted)
                     }
                     None => self.numbers.fresh(),
@@ -290,15 +290,15 @@ impl<'a> Walk<'_, 'a> {
         let value = self.expression(right, state);
         let target = self.type_of(left);
         let converted = if plain {
-            self.convert(right, &target)
+            self.convert(right, target.as_ref())
         } else {
-            super::convert::converts(&target, &Some(Type::Primitive("int")))
+            super::convert::converts(target.as_ref(), Some(&Type::Primitive("int")))
         };
         if converted && !plain {
             self.converting();
         }
         let value = if plain {
-            self.widened(value, right, &target)
+            self.widened(value, right, target.as_ref())
         } else {
             value
         };

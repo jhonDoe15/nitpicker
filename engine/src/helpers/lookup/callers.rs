@@ -44,9 +44,9 @@ impl<'i> Callers<'i> {
                 "typescript" => source.origins.values().cloned().collect(),
                 language => calls(&source.text, language == "java").collect(),
             };
-            found
-                .into_iter()
-                .for_each(|one| spelled.entry(one).or_default().push(at));
+            for one in found {
+                spelled.entry(one).or_default().push(at);
+            }
         }
         Callers { index, spelled }
     }

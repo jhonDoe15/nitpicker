@@ -97,7 +97,7 @@ fn is_matched(view: &View, value: u32, pattern: u32, offset: &Offset) -> bool {
         return offset.is_read_by(view, value, pattern);
     }
     let parts = pattern.strip_prefix('(').and_then(|rest| rest.strip_suffix(')'));
-    let parts = parts.map(|parts| ascii::split(parts, ',')).unwrap_or_default();
+    let parts = parts.map_or_default(|parts| ascii::split(parts, ','));
     let values = view.children(value);
     values.len() == parts.len()
         && values

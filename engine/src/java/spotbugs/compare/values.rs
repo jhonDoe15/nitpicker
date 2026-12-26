@@ -100,7 +100,7 @@ impl Walk<'_, '_> {
 
     /// A parameter of the method: a `String` one is a parameter string.
     pub fn parameter(&mut self, kind: Option<Type>) -> Value {
-        let parameter = kinds::is_string(&kind).then_some(Kind::Parameter);
+        let parameter = kinds::is_string(kind.as_ref()).then_some(Kind::Parameter);
         (self.kinded(Origin::Plain, parameter), kind)
     }
 
@@ -240,7 +240,7 @@ impl Walk<'_, '_> {
     pub fn captured(&mut self, name: &str, kind: Option<Type>, at: Node) -> Value {
         match self.frame {
             Frame::Lambda(count) => {
-                let parameter = kinds::is_string(&kind).then_some(Kind::Parameter);
+                let parameter = kinds::is_string(kind.as_ref()).then_some(Kind::Parameter);
                 let value = self.kinded(Origin::Plain, parameter);
                 let shared = kind.clone().map(Rc::new);
                 let at = count.min(self.env.locals.len());
@@ -272,7 +272,7 @@ impl Walk<'_, '_> {
                     return (load.3, kind);
                 }
                 let constant = kind.as_ref().is_some_and(|kind| kind.name() == BOOLEAN);
-                let fixed = kinds::is_string(&kind).then_some(Kind::Static);
+                let fixed = kinds::is_string(kind.as_ref()).then_some(Kind::Static);
                 let value = self.kinded(Origin::Field(field.clone(), binary.clone(), constant), fixed);
                 self.env.loads.push((Some(0), binary, field, value));
                 (value, kind)

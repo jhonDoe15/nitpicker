@@ -1,6 +1,8 @@
 //! Type text that does not depend on the compiler's release: the members of every union
 //! and the members of every object type in a fixed order (one release lists them as it met them, the next
 //! sorts them). Mirrors nitpicker's `withSortedUnions`.
+use std::fmt::Write as _;
+
 const CUTS: &[&str] = &[" is ", " extends ", " in ", " as ", "=>", ";", ",", "?", ":"];
 
 fn quoted_end(text: &[char], start: usize) -> usize {
@@ -26,7 +28,9 @@ fn push_units(units: &mut Vec<u16>, result: &mut String) {
     for decoded in char::decode_utf16(units.drain(..)) {
         match decoded {
             Ok(character) => result.push(character),
-            Err(lone) => result.push_str(&format!("\\u{:04X}", lone.unpaired_surrogate())),
+            Err(lone) => {
+                let _ = write!(result, "\\u{:04X}", lone.unpaired_surrogate());
+            }
         }
     }
 }

@@ -150,16 +150,12 @@ fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
         Some(Value::Node(at)) => node.view.at(at).text("cooked"),
         _ => None,
     };
-    let mut text = cooked(0)
-        .map(Cow::into_owned)
-        .unwrap_or_else(|| "undefined".to_string());
+    let mut text = cooked(0).map_or_else(|| "undefined".to_string(), Cow::into_owned);
     for (index, expression) in expressions.iter().enumerate() {
         text = calls::joined(text, &string_of(&primitive(expression)?)?)?;
         text = calls::joined(
             text,
-            &cooked(index + 1)
-                .map(Cow::into_owned)
-                .unwrap_or_else(|| "undefined".to_string()),
+            &cooked(index + 1).map_or_else(|| "undefined".to_string(), Cow::into_owned),
         )?;
     }
     Some(Js::Str(text))

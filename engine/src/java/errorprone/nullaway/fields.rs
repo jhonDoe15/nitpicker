@@ -1,6 +1,9 @@
 //! NullAway's field initialization checks: a field that must not be null has to be given a value by its
 //! declaration, by every constructor, or by an initializer block or method, and may not be read before that.
-use super::*;
+use super::{
+    Binding, Context, Flow, HashMap, NONNULL, Node, Store, children, flag, join, named_children, parent, read, sites,
+    unmarked, walk,
+};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::java::errorprone::hierarchy;
 use crate::java::helpers::{has_modifier, is_this_call, marked_nullable};
@@ -226,7 +229,7 @@ impl<'t> Flow<'_, 't> {
                 let node = self.cfg.blocks[block].steps[position];
                 if reads && let Some(read) = self.field_read(node, unit, &store) {
                     if let Some(at) = seen.get(&node.id()) {
-                        summary.reads[*at].known &= read.known
+                        summary.reads[*at].known &= read.known;
                     } else {
                         seen.insert(node.id(), summary.reads.len());
                         summary.reads.push(read);

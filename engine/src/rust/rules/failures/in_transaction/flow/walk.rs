@@ -44,14 +44,14 @@ impl Walker<'_, '_> {
                 let inner = self.in_order(view.children(node), in_handler);
                 let name = view.field(node, "macro").map_or("", |name| view.text(name));
                 let last = name.rsplit("::").next().unwrap_or(name);
-                self.ended(inner, STOPS.contains(&last), last == "bail")
+                Self::ended(inner, STOPS.contains(&last), last == "bail")
             }
             "call_expression" => self.called(node, in_handler),
             _ => self.in_order(view.children(node), in_handler),
         }
     }
 
-    fn ended(&self, inner: Flow, stops: bool, gives_error: bool) -> Flow {
+    fn ended(inner: Flow, stops: bool, gives_error: bool) -> Flow {
         if inner.is_final() || !stops {
             inner
         } else {
@@ -265,7 +265,7 @@ impl Walker<'_, '_> {
         }
         if is_one_enough || is_let_go {
             let unless = flows.iter().flat_map(|flow| flow.unless.clone()).collect();
-            return self.closed(&flows, unless);
+            return Self::closed(&flows, unless);
         }
         self.either(&flows)
     }
@@ -278,10 +278,10 @@ impl Walker<'_, '_> {
             _ if is_sure => vec![Doubt::Each(open.iter().map(|flow| flow.unless.clone()).collect())],
             _ => Vec::new(),
         };
-        self.closed(flows, unless)
+        Self::closed(flows, unless)
     }
 
-    fn closed(&self, flows: &[Flow], unless: Vec<Doubt<u32>>) -> Flow {
+    fn closed(flows: &[Flow], unless: Vec<Doubt<u32>>) -> Flow {
         let stops = flows.iter().all(|flow| flow.stops);
         let reached = |flow: &&Flow| flow.commit.is_some() || flow.returns;
         let ways: Vec<&Flow> = flows.iter().filter(reached).collect();

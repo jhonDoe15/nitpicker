@@ -366,7 +366,7 @@ fn an_overloaded_default_export_starts_at_function() {
         ("src/index.ts", "import './a';\n"),
         ("src/a.ts", library),
     ];
-    let found = answer("flow-overload", &files, json!({}));
+    let found = answer("flow-overload", &files, &json!({}));
     let expected = json!([{ "name": "default", "line": 1, "col": 16, "pos": 15 }]);
     assert_eq!(found["issues"][0]["exports"], expected);
 }
@@ -379,7 +379,7 @@ fn jsx_in_a_js_file_goes_back() {
         ("src/index.ts", "import './a.js';\n"),
         ("src/a.js", "export const App = () => <p />;\n"),
     ];
-    let found = answer("flow-jsx", &files, json!({}));
+    let found = answer("flow-jsx", &files, &json!({}));
     assert!(
         found["handBack"][0]
             .as_str()

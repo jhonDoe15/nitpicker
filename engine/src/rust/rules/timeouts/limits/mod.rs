@@ -251,8 +251,7 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         };
         let taken = view
             .field(item, "parameters")
-            .map(|list| view.children(list))
-            .unwrap_or_default();
+            .map_or_default(|list| view.children(list));
         let taken = taken.iter().filter(|one| view.kind(**one) == "parameter").nth(at);
         let Some(taken) = taken
             .and_then(|one| view.field(*one, "pattern"))

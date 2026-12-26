@@ -134,9 +134,9 @@ impl LazyRelation<'_> {
             }
             for (position, relations) in self.touched(&call.owner, &call.name, &call.desc) {
                 let parameter = parameter(flow, &origins, flow.argument(index, position));
-                relations
-                    .into_iter()
-                    .for_each(|found| self.touch(&key, parameter, found));
+                for found in relations {
+                    self.touch(&key, parameter, found);
+                }
             }
         }
     }

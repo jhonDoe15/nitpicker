@@ -1,7 +1,7 @@
 //! Two of NullAway's finer points about lambdas. Its stream handler: what a `filter` lambda proves about its
 //! parameter also holds for the parameter of the lambda that takes the stream's elements next. And a lambda
 //! parameter whose type is an anonymous class given in the same call: the methods that class declares decide.
-use super::*;
+use super::{Context, Flow, NONNULL, Node, Store, Type, children, join, named_children, parent, read, unwrap};
 
 const STREAM: &str = "java.util.stream.Stream";
 const FILTERS: &[&str] = &["filter", "takeWhile"];

@@ -218,7 +218,7 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
         )
     }
 
-    fn method_of(&self, callee: Node<'v>) -> Option<Node<'v>> {
+    fn method_of(callee: Node<'v>) -> Option<Node<'v>> {
         let member = skipped(callee);
         let this_call =
             member.is("MemberExpression") && member.node("object").is_some_and(|object| object.is("ThisExpression"));
@@ -240,7 +240,7 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
         let helper = self
             .env()
             .resolve_function(Some(callee))
-            .or_else(|| self.method_of(callee));
+            .or_else(|| Self::method_of(callee));
         helper.filter(|helper| is_function_node(*helper))
     }
 

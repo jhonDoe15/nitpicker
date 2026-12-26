@@ -619,8 +619,7 @@ fn written_lower_is_safe(
     }
     let lower = crate::engine::source::named_children(wildcard)
         .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .next_back();
+        .rfind(|part| !part.kind().ends_with("comment"));
     let Some(Type::Class(lower, arguments)) = lower.and_then(|lower| resolver.generic_type_node(lower)) else {
         return false;
     };

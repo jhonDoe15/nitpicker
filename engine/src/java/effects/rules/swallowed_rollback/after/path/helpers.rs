@@ -5,7 +5,7 @@ use super::super::values::{self, Value};
 use super::{Paths, Start, read};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{GETFIELD, IFNONNULL, IFNULL};
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
@@ -28,7 +28,6 @@ impl Paths<'_> {
     /// The operands of the call with the slots of the parameters they go to. Those of a `function` object come after
     /// the values it was made with.
     fn passed<'f>(
-        &self,
         flow: &'f MethodFlow,
         at: usize,
         (body, function): &(Rc<MethodFlow>, bool),
@@ -80,7 +79,7 @@ impl Paths<'_> {
             ..Changed::default()
         };
         helpers.iter().any(|helper| {
-            let passed = self.passed(flow, at, helper);
+            let passed = Self::passed(flow, at, helper);
             let mut changed = state.clone();
             for (position, (slot, value)) in passed.iter().enumerate().filter(|_| inside) {
                 let object = position == 0 && !helper.1 && flow.receiver(at).is_some();
@@ -125,7 +124,7 @@ impl Paths<'_> {
                     .filter(|next| next.0.id != body.id)
                     .any(|next| {
                         let mut inner = changed.of_the_object();
-                        for (slot, value) in self.passed(body, node, next) {
+                        for (slot, value) in Self::passed(body, node, next) {
                             let this = slot == 0 && Origins::new(body).identity(Some(value)).parameters.contains(0);
                             let other = !this || changed.keys.contains(&Key::Parameter(0));
                             if other && changed.shows(self.program, body, value) {

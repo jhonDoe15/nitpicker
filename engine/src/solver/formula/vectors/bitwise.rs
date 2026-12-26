@@ -161,7 +161,7 @@ fn both(encoding: &mut Encoding, left: &Ranged, right: &Ranged) -> Ranged {
     encoding.follows_from(mark);
     let mut result = weighted(&kept);
     result.least = BigInt::zero();
-    result.most = (&left.most).min(&right.most).clone();
+    result.most.clone_from((&left.most).min(&right.most));
     result
 }
 

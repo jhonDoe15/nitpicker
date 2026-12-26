@@ -42,9 +42,7 @@ fn foreach(ctx: &Ctx, out: &mut Vec<Hit>) {
         let name = ctx.text(variable, "Name");
         let mut ignore_next = behavior == "firstOnly";
         for &usage in ctx.usages().of_variable(variable) {
-            if !written(ctx, usage) {
-                ignore_next = false;
-            } else if ignore_next {
+            if ignore_next || !written(ctx, usage) {
                 ignore_next = false;
             } else {
                 out.push(hit_with(usage, &[&name]));
@@ -145,8 +143,8 @@ impl Roam<'_, '_, '_, '_, '_> {
         self.statements(flow, &statements, out)
     }
 
-    fn exits(&self, label: String, hidden: bool) -> bool {
-        !label.is_empty() && self.labels.contains(&label) || !hidden
+    fn exits(&self, label: &str, hidden: bool) -> bool {
+        !label.is_empty() && self.labels.contains(label) || !hidden
     }
 
     fn statements(&self, flow: &mut Flow, statements: &[u32], out: &mut Vec<Hit>) -> bool {
@@ -154,8 +152,8 @@ impl Roam<'_, '_, '_, '_, '_> {
         for &statement in statements {
             match ctx.name(statement) {
                 "ThrowStatement" | "ReturnStatement" => return true,
-                "BreakStatement" => return self.exits(ctx.text(statement, "Label"), flow.break_hidden),
-                "ContinueStatement" => return self.exits(ctx.text(statement, "Label"), flow.continue_hidden),
+                "BreakStatement" => return self.exits(&ctx.text(statement, "Label"), flow.break_hidden),
+                "ContinueStatement" => return self.exits(&ctx.text(statement, "Label"), flow.continue_hidden),
                 name if LOOPS.contains(&name) => {
                     let body = if ctx.is(statement, "DoStatement") {
                         ctx.nth(statement, 0)

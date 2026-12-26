@@ -4,7 +4,15 @@ use super::references::Span;
 pub use crate::near::units::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, flat, is_space, none};
 use crate::typescript::ParsedFile;
 use crate::typescript::strings::{self, Halves};
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    Argument, ArrayExpressionElement, ArrowFunctionBody, ArrowFunctionExpression, AssignmentTarget,
+    AssignmentTargetMaybeDefault, AssignmentTargetProperty, BindingPattern, BindingRestElement, BlockStatement,
+    CallExpression, ChainElement, ComputedMemberExpression, Expression, ForStatementInit, ForStatementLeft,
+    FormalParameters, Function, FunctionBody, JSXAttribute, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement,
+    JSXFragment, LabelIdentifier, ObjectProperty, ObjectPropertyKind, PrivateFieldExpression, PropertyKey,
+    PropertyKind, SimpleAssignmentTarget, Statement, StaticMemberExpression, TSThisParameter, TSTypeAnnotation,
+    TemplateLiteral, VariableDeclaration,
+};
 use oxc_span::GetSpan;
 use oxc_syntax::number::ToJsString;
 use std::collections::{HashMap, HashSet};
@@ -666,11 +674,11 @@ impl<'a> Trees<'_, 'a> {
             }
             Expression::JSXElement(element) => self.jsx_element(element),
             Expression::JSXFragment(fragment) => self.jsx_fragment(fragment),
-            _ => self.opaque("expression", "Unknown", span),
+            Expression::V8IntrinsicExpression(_) => self.opaque("expression", "Unknown", span),
         }
     }
 
-    fn binding_element(&self, key: String, span: Span, value: &BindingPattern<'a>) -> TreeNode {
+    fn binding_element(&self, key: &str, span: Span, value: &BindingPattern<'a>) -> TreeNode {
         let children = match value {
             BindingPattern::AssignmentPattern(with) => vec![self.pattern(&with.left), self.expression(&with.right)],
             other => vec![self.pattern(other), none()],
@@ -700,7 +708,7 @@ impl<'a> Trees<'_, 'a> {
                             (false, true) => "[]".to_string(),
                             (false, false) => self.key(&property.key).unwrap_or_else(|| "[]".to_string()),
                         };
-                        self.binding_element(key, sp(property), &property.value)
+                        self.binding_element(&key, sp(property), &property.value)
                     })
                     .collect();
                 children.extend(object.rest.as_ref().map(|rest| self.rest_element(rest)));
@@ -711,9 +719,9 @@ impl<'a> Trees<'_, 'a> {
                     .elements
                     .iter()
                     .map(|element| {
-                        element.as_ref().map_or_else(none, |element| {
-                            self.binding_element(String::new(), sp(element), element)
-                        })
+                        element
+                            .as_ref()
+                            .map_or_else(none, |element| self.binding_element("", sp(element), element))
                     })
                     .collect();
                 children.extend(array.rest.as_ref().map(|rest| self.rest_element(rest)));

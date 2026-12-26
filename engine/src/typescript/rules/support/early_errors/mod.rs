@@ -88,11 +88,7 @@ pub fn refused(built: &SemanticBuilderReturn) -> Option<String> {
         .diagnostics
         .iter()
         .find(|diagnostic| {
-            let spans: Vec<u32> = diagnostic
-                .labels
-                .iter()
-                .filter_map(|label| u32::try_from(label.offset()).ok())
-                .collect();
+            let spans: Vec<u32> = diagnostic.labels.iter().map(oxc_span::LabeledSpan::offset).collect();
             let redeclared = diagnostic.message.ends_with("has already been declared");
             let message = diagnostic.message.as_ref();
             let placement = CHECKED_PLACEMENTS.contains(&message)

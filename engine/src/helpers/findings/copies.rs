@@ -143,8 +143,8 @@ fn told(choice: &Choice) -> Option<Value> {
     subject.sort_unstable();
     Some(finding(
         (COPY, &first.file, i64::from(first.line)),
-        message,
-        subject.join(" "),
+        &message,
+        &subject.join(" "),
     ))
 }
 

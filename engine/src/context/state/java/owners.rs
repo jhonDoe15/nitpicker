@@ -203,7 +203,7 @@ fn one<'f>(
     let full_name = project.and_then(|project| declared_name(file, project.scope, declaration));
     let mut lower = Lower::new(file, name.clone(), fields);
     lower.targets = project.map(|project| project.targets);
-    lower.full_name = full_name.clone();
+    lower.full_name.clone_from(&full_name);
     let names = Names {
         scope,
         project: project.map(|project| project.index),

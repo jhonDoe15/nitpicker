@@ -24,7 +24,7 @@ pub enum Propagation {
 
 impl Propagation {
     pub fn parse(name: &str) -> Option<Propagation> {
-        use Propagation::*;
+        use Propagation::{Mandatory, Nested, Never, NotSupported, Required, RequiresNew, Supports};
         let all = [
             ("REQUIRED", Required),
             ("SUPPORTS", Supports),
@@ -69,9 +69,9 @@ impl Attribute {
         let texts = |names: &[&str]| -> Vec<String> {
             let mut found = Vec::new();
             for name in names {
-                values
-                    .iter()
-                    .for_each(|one| found.extend(annotations::strings(Some(*one), name)));
+                for one in values {
+                    found.extend(annotations::strings(Some(*one), name));
+                }
             }
             found
         };

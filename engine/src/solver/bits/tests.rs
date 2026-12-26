@@ -262,7 +262,9 @@ fn pigeons(birds: usize, holes: usize) -> Sat {
     let sits: Vec<Vec<Lit>> = (0..birds)
         .map(|_| (0..holes).map(|_| sat.variable()).collect())
         .collect();
-    sits.iter().for_each(|bird| sat.require(bird));
+    for bird in &sits {
+        sat.require(bird);
+    }
     for hole in 0..holes {
         for bird in 0..birds {
             (0..bird).for_each(|other| sat.require(&[!sits[bird][hole], !sits[other][hole]]));

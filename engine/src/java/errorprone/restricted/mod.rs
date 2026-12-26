@@ -59,8 +59,8 @@ enum Use {
     Unknown,
 }
 
-fn key(found: &Option<Restriction>) -> Option<(String, String)> {
-    found.as_ref().map(|one| (one.class.clone(), one.method.clone()))
+fn key(found: Option<&Restriction>) -> Option<(String, String)> {
+    found.map(|one| (one.class.clone(), one.method.clone()))
 }
 
 /// Whether the receiver's supertypes hold another abstract interface method of the same signature with a different
@@ -70,7 +70,7 @@ fn ambiguous(
     receiver: &str,
     declaring: &str,
     method: &Method,
-    chosen: &Option<Restriction>,
+    chosen: Option<&Restriction>,
 ) -> bool {
     let index = context.resolver.index;
     if !method.is_abstract || !index.get(declaring).is_some_and(|info| info.is_interface) {
@@ -89,7 +89,7 @@ fn ambiguous(
                 other.name == method.name
                     && other.is_abstract
                     && other.parameters == method.parameters
-                    && key(&restriction(context, &info.name, other)) != key(chosen)
+                    && key(restriction(context, &info.name, other).as_ref()) != key(chosen)
             })
         })
 }
@@ -97,7 +97,13 @@ fn ambiguous(
 fn of_call(context: &Context, call: Option<Call>) -> Use {
     let Some(call) = call else { return Use::Unknown };
     let found = restriction(context, &call.declaring, &call.method);
-    if ambiguous(context, &call.receiver.name(), &call.declaring, &call.method, &found) {
+    if ambiguous(
+        context,
+        &call.receiver.name(),
+        &call.declaring,
+        &call.method,
+        found.as_ref(),
+    ) {
         return Use::Unknown;
     }
     Use::Known(found)
@@ -126,7 +132,7 @@ fn of_reference(context: &Context, node: Node) -> Use {
         .iter()
         .map(|(class, method)| restriction(context, &class.name, method))
         .collect();
-    if found.is_empty() || found.iter().any(|one| key(one) != key(&found[0])) {
+    if found.is_empty() || found.iter().any(|one| key(one.as_ref()) != key(found[0].as_ref())) {
         return Use::Unknown;
     }
     let receiver = context
@@ -135,7 +141,7 @@ fn of_reference(context: &Context, node: Node) -> Use {
         .map_or_default(|(owner, _)| owner.name());
     if candidates
         .iter()
-        .any(|(class, method)| ambiguous(context, &receiver, &class.name, method, &found[0]))
+        .any(|(class, method)| ambiguous(context, &receiver, &class.name, method, found[0].as_ref()))
     {
         return Use::Unknown;
     }

@@ -124,7 +124,7 @@ impl<'b> Judge<'_, 'b> {
     }
 
     /// The same things are removed by a condition of their own, or somebody looks what is left.
-    fn is_made_up_for(&self, events: &[Event<'b>], event: &Event<'b>, skipped: &Called) -> bool {
+    fn is_made_up_for(events: &[Event<'b>], event: &Event<'b>, skipped: &Called) -> bool {
         events
             .iter()
             .filter(|other| other.meets(event) || other.because)
@@ -147,7 +147,7 @@ impl<'b> Judge<'_, 'b> {
             let What::Skipped { called, list } = &event.what else {
                 return None;
             };
-            if self.is_made_up_for(events, event, called) {
+            if Self::is_made_up_for(events, event, called) {
                 return None;
             }
             let harm = |relied: u32| Harm::Skipped {

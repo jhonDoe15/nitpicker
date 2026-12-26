@@ -62,8 +62,7 @@ pub fn is_kept_by(table: &NodeTable, access: u32) -> bool {
 pub fn is_kept_by_name(table: &NodeTable, access: u32) -> bool {
     let given = table
         .parent(access)
-        .map(|call| table.listed(call, "arguments"))
-        .unwrap_or_default();
+        .map_or_default(|call| table.listed(call, "arguments"));
     given
         .first()
         .is_some_and(|first| matches!(table.kind(*first), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION))

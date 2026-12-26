@@ -82,7 +82,7 @@ pub fn literal_class(node: Node) -> Option<&'static str> {
         }
         return match node.get("value") {
             Value::Text(start, end, false) if start == end => Some(STRING_CLASS),
-            Value::Number(number) if number == 0.0 => Some(NUMBER_CLASS),
+            Value::Number(0.0) => Some(NUMBER_CLASS),
             Value::Bool(false) => Some(BOOLEAN_CLASS),
             _ => None,
         };

@@ -213,8 +213,7 @@ pub(super) fn combinable<'t>(
 fn comments(context: &Context, declaration: Node, declarator: Node) -> Vec<String> {
     let last = children(declaration)
         .into_iter()
-        .filter(|part| part.kind() == "variable_declarator")
-        .next_back();
+        .rfind(|part| part.kind() == "variable_declarator");
     let end = if last.is_some_and(|last| last.id() == declarator.id()) {
         declaration.end_byte()
     } else {

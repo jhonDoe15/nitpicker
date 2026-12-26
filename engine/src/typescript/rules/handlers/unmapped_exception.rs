@@ -397,15 +397,15 @@ fn children_of(node: &At) -> Vec<At> {
         .collect()
 }
 
-fn without_parentheses(node: At) -> At {
-    nodes::without_parentheses(&node)
+fn without_parentheses(node: &At) -> At {
+    nodes::without_parentheses(node)
 }
 
 fn thrown_class(types: &mut Types, node: &At) -> Option<At> {
     if !node.is(k::THROW_STATEMENT) {
         return None;
     }
-    let expression = without_parentheses(node.child("expression")?);
+    let expression = without_parentheses(&node.child("expression")?);
     let class = if expression.is(k::NEW_EXPRESSION) {
         class_declaration_of(types, Some(&expression))
     } else {
@@ -508,7 +508,7 @@ fn handler_of(types: &mut Types, start: u32, end: u32) -> Option<(At, At)> {
     routed.then_some((method, owner))
 }
 
-fn is_mapped(types: &mut Types, thrown: &At, filters: &[At], coverage: &mut Vec<Option<Vec<At>>>) -> bool {
+fn is_mapped(types: &mut Types, thrown: &At, filters: &[At], coverage: &mut [Option<Vec<At>>]) -> bool {
     let chain = ancestors_of(types, thrown);
     if has_framework_status(&chain) || has_opaque_base(&chain) {
         return true;

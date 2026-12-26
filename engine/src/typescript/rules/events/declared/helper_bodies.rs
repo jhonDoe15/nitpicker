@@ -54,7 +54,7 @@ impl Body<'_> {
 
     fn name_of(&self, node: u32) -> Option<String> {
         if self.table.kind(node) == kind::IDENTIFIER {
-            self.table.text(node).map(|name| name.into_owned())
+            self.table.text(node).map(std::borrow::Cow::into_owned)
         } else {
             self.access(node).map(|(_, name)| name)
         }

@@ -193,7 +193,7 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
         }
         let list = names.join(", ");
         if let Some(last) = throws.and_then(|list| named_children(list).into_iter().last()) {
-            fix = fix.insert(last.end_byte(), format!(", {list}"))
+            fix = fix.insert(last.end_byte(), format!(", {list}"));
         } else {
             let body = method.child_by_field_name("body")?;
             fix = fix.insert(body.start_byte(), format!("throws {list}"));

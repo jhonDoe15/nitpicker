@@ -1,5 +1,7 @@
 //! What `Pattern.compile` throws for a regular expression, written from the `java.util.regex.Pattern`
 //! documentation and observed JDK behaviour, and checked against the JDK by `cases.rs`.
+use std::fmt::Write as _;
+
 mod canonical;
 #[cfg(test)]
 pub mod cases;
@@ -97,7 +99,7 @@ pub fn syntax_error(pattern: &str, flags: u32, jdk: u32) -> Option<String> {
 fn message(description: &str, index: i64, pattern: &str) -> String {
     let mut text = description.to_string();
     if index >= 0 {
-        text.push_str(&format!(" near index {index}"));
+        let _ = write!(text, " near index {index}");
     }
     text.push('\n');
     text.push_str(pattern);
