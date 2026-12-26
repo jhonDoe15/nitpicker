@@ -67,9 +67,7 @@ fn bindings(context: &Context, condition: Node, negated: bool, out: &mut Vec<Var
     let operator = field("operator").map_or("", |operator| context.text(operator));
     match condition.kind() {
         "instanceof_expression" if !negated => {
-            if let Some(name) = field("name") {
-                out.push(Var::local(context, name, condition));
-            }
+            out.extend(field("name").map(|name| Var::local(context, name, condition)));
             if let Some(pattern) = field("pattern") {
                 record_bindings(context, pattern, out);
             }

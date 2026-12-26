@@ -180,23 +180,12 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
     if !uses::threaded(context, &own, &members) {
         return;
     }
-    let mut methods = Vec::new();
-    for member in members.iter().filter(|member| member.kind() == "method_declaration") {
-        let Some(code) = member
-            .child_by_field_name("body")
-            .filter(|_| member_label(context, &own, class, *member).is_some())
-        else {
-            continue;
-        };
-        let mut nodes = Vec::new();
-        own_code(code, &mut nodes);
-        methods.push(Method {
-            declaration: *member,
-            nodes,
-            held: locks::Held::of(context, code),
-            synchronized: synchronized(context, *member),
-        });
-    }
+    let methods: Vec<Method> = members
+        .iter()
+        .filter(|member| member.kind() == "method_declaration")
+        .filter(|member| member_label(context, &own, class, **member).is_some())
+        .filter_map(|member| method_of(context, *member))
+        .collect();
     let calls = private_calls(context, &own, &methods);
     let locked = locked_private(&methods, &calls);
     let entries = if super::hardened() {
@@ -218,6 +207,19 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
         own_reads: &own_reads,
     }
     .report();
+}
+
+/// A method with code.
+fn method_of<'a>(context: &Context<'a>, declaration: Node<'a>) -> Option<Method<'a>> {
+    let code = declaration.child_by_field_name("body")?;
+    let mut nodes = Vec::new();
+    own_code(code, &mut nodes);
+    Some(Method {
+        declaration,
+        nodes,
+        held: locks::Held::of(context, code),
+        synchronized: synchronized(context, declaration),
+    })
 }
 
 /// The field of the class itself that a name or `object.name` expression stands for.

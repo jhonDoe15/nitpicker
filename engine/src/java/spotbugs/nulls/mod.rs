@@ -314,15 +314,7 @@ impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
             Some(path) if path.field => format!("member:{}", path.full),
             Some(path) => super::place::variable(label, &path.shown),
             None if copied(unit, first.at) => super::place::variable(label, "?"),
-            None => {
-                let reader = names::binary(context, unit.finder.class);
-                let called = origin.name.as_deref().unwrap_or("?");
-                let package = names::package_of(&reader);
-                let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
-                let in_package = shown.strip_prefix(&format!("{package}."));
-                let shown = in_package.filter(|_| !package.is_empty()).unwrap_or(shown);
-                format!("{}|{package}@{shown}", super::place::function(called))
-            }
+            None => self.called_place(origin.name.as_deref().unwrap_or("?")),
         };
         let message = format!("Possible null pointer dereference in {label} due to return value of called method");
         // SpotBugs gives a result dereferenced whichever way the flow goes the high priority.
@@ -336,6 +328,16 @@ impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
             level,
             vec![label.to_string()],
         );
+    }
+
+    /// The called method, named as the reading class sees it.
+    fn called_place(&self, called: &str) -> String {
+        let reader = names::binary(self.context, self.unit.finder.class);
+        let package = names::package_of(&reader);
+        let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
+        let in_package = shown.strip_prefix(&format!("{package}."));
+        let shown = in_package.filter(|_| !package.is_empty()).unwrap_or(shown);
+        format!("{}|{package}@{shown}", super::place::function(called))
     }
 
     /// A value that is certainly null. SpotBugs keeps one of the findings that name the same place on the same line.

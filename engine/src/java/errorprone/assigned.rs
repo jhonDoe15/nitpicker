@@ -356,13 +356,12 @@ fn only_assignment<'t>(context: &Context, holder: Node<'t>, name: &str) -> Optio
         if at.kind() == "class_body" {
             continue;
         }
-        if target_name(context, at) == Some(name) {
-            let operator = at.child_by_field_name("operator");
-            let is_plain =
-                at.kind() == "assignment_expression" && operator.is_some_and(|operator| context.text(operator) == "=");
-            if !is_plain || found.replace(at).is_some() {
-                return None;
-            }
+        let is_plain = at.kind() == "assignment_expression"
+            && at
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=");
+        if target_name(context, at) == Some(name) && (!is_plain || found.replace(at).is_some()) {
+            return None;
         }
         stack.extend(children(at));
     }

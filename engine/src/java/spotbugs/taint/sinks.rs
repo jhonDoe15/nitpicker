@@ -195,25 +195,26 @@ impl<'a> Checked<'_, '_, 'a> {
             return;
         }
         let mut flow = Flow::new(self.shared, self.own, self.body, self.parameters, Mode::Report).run();
-        let answers = !self.anonymous && context.wants(&["XSS_SERVLET"]) && (self.answers)();
-        if !self.anonymous
-            && let Ok(mut sites) = self.derived.sites.lock()
-        {
-            sites.extend(
-                std::mem::take(&mut flow.sites)
-                    .into_iter()
-                    .map(|site| (self.method.clone(), site, answers)),
-            );
-        }
+        self.note_sites(std::mem::take(&mut flow.sites));
         let mut seen = HashSet::new();
         for (node, sink) in found {
-            let Some(value) = self.unsafe_value(&flow, node, &sink) else {
-                continue;
-            };
             let at = lines::line(context, node);
-            if seen.insert((sink.pattern, at, sink.named.clone(), value.level, value.params)) {
+            if let Some(value) = self.unsafe_value(&flow, node, &sink)
+                && seen.insert((sink.pattern, at, sink.named.clone(), value.level, value.params))
+            {
                 self.report((node, at), &sink, value);
             }
+        }
+    }
+
+    /// Notes the calls through which values reach other methods.
+    fn note_sites(&self, sites: Vec<super::calls::Site>) {
+        if self.anonymous {
+            return;
+        }
+        let answers = self.shared.context.wants(&["XSS_SERVLET"]) && (self.answers)();
+        if let Ok(mut known) = self.derived.sites.lock() {
+            known.extend(sites.into_iter().map(|site| (self.method.clone(), site, answers)));
         }
     }
 
@@ -226,14 +227,14 @@ impl<'a> Checked<'_, '_, 'a> {
         let values = handed(flow, node, resolved(context, node));
         let guard = injection::guard(sink.pattern);
         let open = |value: &Value| *value != Value::SAFE && value.tags & guard == 0;
-        let deciding = sink
+        let value = sink
             .positions
             .iter()
             .rev()
             .filter_map(|position| values.get(*position))
             .find(|value| open(value))
-            .copied();
-        let value = deciding.or_else(|| Some(receiver(flow, node)).filter(|value| sink.receiver && open(value)))?;
+            .copied()
+            .or_else(|| Some(receiver(flow, node)).filter(|value| sink.receiver && open(value)))?;
         let params = value.params & !THIS;
         // A tainted value handed straight to a header makes no finding; one that reaches the method through a
         // parameter does.
@@ -245,41 +246,44 @@ impl<'a> Checked<'_, '_, 'a> {
         } else {
             value.level
         };
-        let harmless = level == Level::Safe && (params == 0 || self.method.is_none());
-        (!harmless).then_some(Value { level, params, ..value })
+        let is_open = level != Level::Safe || (params != 0 && self.method.is_some());
+        is_open.then_some(Value { level, params, ..value })
     }
 
     fn report(&self, (node, at): (Node<'a>, usize), sink: &Sink, value: Value) {
-        let context = self.shared.context;
-        for label in places(context, node) {
-            let message = injection::message(sink.pattern, &sink.named);
-            let Some(finding) = context.finding_listed(
+        for label in places(self.shared.context, node) {
+            let finding = self.shared.context.finding_listed(
                 sink.pattern,
                 node,
                 at,
-                message,
+                injection::message(sink.pattern, &sink.named),
                 place::function(&label),
                 vec![sink.named.clone()],
-            ) else {
-                continue;
-            };
-            let waits = value.params != 0 && value.level != Level::Tainted;
-            if let Some(method) = self.method.as_ref().filter(|_| waits) {
-                if let Ok(mut waiting) = self.derived.waiting.lock() {
-                    waiting.push(Waiting {
-                        method: method.clone(),
-                        pattern: sink.pattern,
-                        params: value.params,
-                        level: value.level,
-                        finding,
-                    });
-                }
-            } else if let Some(priority) = injection::priority(sink.pattern, value.level) {
-                context.out.borrow_mut().push(Finding {
-                    priority: Some(priority),
-                    ..finding
+            );
+            if let Some(finding) = finding {
+                self.push(finding, sink.pattern, value);
+            }
+        }
+    }
+
+    /// Reports a finding, or keeps it until it is known what the method is handed.
+    fn push(&self, finding: Finding, pattern: &'static str, value: Value) {
+        let waits = value.params != 0 && value.level != Level::Tainted;
+        if let Some(method) = self.method.as_ref().filter(|_| waits) {
+            if let Ok(mut waiting) = self.derived.waiting.lock() {
+                waiting.push(Waiting {
+                    method: method.clone(),
+                    pattern,
+                    params: value.params,
+                    level: value.level,
+                    finding,
                 });
             }
+        } else if let Some(priority) = injection::priority(pattern, value.level) {
+            self.shared.context.out.borrow_mut().push(Finding {
+                priority: Some(priority),
+                ..finding
+            });
         }
     }
 
@@ -340,39 +344,45 @@ pub fn injections<'a>(context: &Context<'a>, declared: &[Node<'a>], derived: &De
     if !context.wants(injection::PATTERNS) {
         return;
     }
-    let shared = Shared::new(context);
-    let file = declared
+    let named: Vec<(Node, &String)> = declared
         .iter()
-        .filter_map(|declaration| context.resolver.scope.names.get(&declaration.id()))
-        .find(|name| context.project.sources.contains_key(*name));
-    let Some(file) = file.cloned() else { return };
-    for declaration in declared {
-        let Some(own) = context.resolver.scope.names.get(&declaration.id()) else {
-            continue;
-        };
-        let anonymous = matches!(declaration.kind(), "object_creation_expression" | "enum_constant");
+        .filter_map(|declaration| Some((*declaration, context.resolver.scope.names.get(&declaration.id())?)))
+        .collect();
+    let Some((_, file)) = (named.iter()).find(|(_, name)| context.project.sources.contains_key(*name)) else {
+        return;
+    };
+    let shared = Shared::new(context);
+    for (declaration, own) in &named {
         let gate = std::cell::OnceCell::new();
         let answers = || *gate.get_or_init(|| servlet::answers(context, *declaration));
-        let checked = |body, parameters, method| Checked {
-            shared: &shared,
-            derived,
-            file: &file,
-            own,
-            body,
-            parameters,
-            method,
-            anonymous,
-            answers: &answers,
-        };
-        for (body, parameters, method) in bodies(context, own, *declaration) {
-            if body.kind() != "lambda_expression" {
-                checked(body, parameters, method).check();
-            }
-            for lambda in lambdas(body) {
-                if let Some(inner) = lambda.child_by_field_name("body") {
-                    checked(inner, lambda.child_by_field_name("parameters"), None).check();
-                }
-            }
+        for (body, parameters, method) in codes(context, own, *declaration) {
+            let checked = Checked {
+                shared: &shared,
+                derived,
+                file,
+                own,
+                body,
+                parameters,
+                method,
+                anonymous: matches!(declaration.kind(), "object_creation_expression" | "enum_constant"),
+                answers: &answers,
+            };
+            checked.check();
         }
     }
+}
+
+/// The bodies of a class, each followed by those of the lambdas inside.
+fn codes<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<(Node<'a>, Option<Node<'a>>, Option<Key>)> {
+    let mut codes = Vec::new();
+    for (body, parameters, method) in bodies(context, own, class) {
+        if body.kind() != "lambda_expression" {
+            codes.push((body, parameters, method));
+        }
+        codes.extend(lambdas(body).into_iter().filter_map(|lambda| {
+            let code = lambda.child_by_field_name("body")?;
+            Some((code, lambda.child_by_field_name("parameters"), None))
+        }));
+    }
+    codes
 }

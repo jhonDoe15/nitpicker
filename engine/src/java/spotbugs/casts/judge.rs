@@ -189,61 +189,17 @@ pub fn cast(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &
     if checks.protected || fact.origin == Origin::Other {
         return None;
     }
-    questionable(context, fact, target, at, checks)
-}
-
-/// Judges a cast that can hold.
-fn questionable(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &Checks) -> Option<Verdict> {
     let source = class_of(&fact.kind).filter(|source| *source != OBJECT)?;
-    let wanted = class_of(target)?;
-    let later = if checks.confirmed { 2 } else { 0 } + u8::from(checks.others >= 2);
-    let vague = abstract_or_interface(context, &fact.kind);
-    let mut below = known_subtypes(context, source);
-    let only = vague && below.next().is_some_and(|first| first == wanted) && below.next().is_none();
-    if fact.origin == Origin::Returned {
-        return Some(Verdict {
-            pattern: RETURNED,
-            priority: 3 + later + u8::from(only),
-        });
-    }
-    let plain = at.public && fact.origin == Origin::Parameter;
-    if source == COLLECTION && ABSTRACT_TARGETS.contains(&wanted) {
-        return Some(Verdict {
-            pattern: ABSTRACT,
-            priority: if plain { 1 } else { 2 } + later,
-        });
-    }
-    if COLLECTION_SOURCES.contains(&source) && CONCRETE_TARGETS.contains(&wanted) {
-        let base = if source == COLLECTION { 1 } else { 2 };
-        return Some(Verdict {
-            pattern: CONCRETE,
-            priority: base + u8::from(!plain) + later,
-        });
-    }
-    let mut priority: i32 = 2 + i32::from(!plain) + i32::from(later) + i32::from(interface(context, wanted) || vague);
-    if subtype(context, target, &fact.kind) {
-        priority += i32::from(only);
-    } else {
-        priority -= unrelated_penalty(context, &fact.kind, (source, wanted));
-    }
-    Some(Verdict {
-        pattern: UNCONFIRMED,
-        priority: priority.max(1) as u8,
-    })
-}
-
-/// How much worse a cast is when no known class is of both types.
-fn unrelated_penalty(context: &Context, kind: &Type, (source, wanted): (&str, &str)) -> i32 {
-    let shares = |class: &String| context.resolver.index.is_subtype(class, wanted);
-    if !context.project.sources.contains_key(source) || known_subtypes(context, source).any(shares) {
-        return 0;
-    }
-    if !interface(context, source) && !abstract_or_interface(context, kind) {
-        return 2;
-    }
-    i32::from(
-        !interface(context, source) || !interface(context, wanted) || known_subtypes(context, source).next().is_some(),
-    )
+    let question = Question {
+        context,
+        fact,
+        target,
+        source,
+        wanted: class_of(target)?,
+        later: if checks.confirmed { 2 } else { 0 } + u8::from(checks.others >= 2),
+        is_plain: at.public && fact.origin == Origin::Parameter,
+    };
+    Some(question.judge())
 }
 
 /// Whether a member is public for SpotBugs' priorities: declared so, an interface member, or an initializer.
@@ -252,4 +208,88 @@ pub fn public(class: tree_sitter::Node, member: tree_sitter::Node) -> bool {
     member.kind() == "static_initializer"
         || has_modifier(member, "public")
         || (interface && !has_modifier(member, "private"))
+}
+
+/// A cast that can hold.
+struct Question<'c, 'a> {
+    context: &'c Context<'a>,
+    fact: &'c Fact,
+    target: &'c Type,
+    /// The class of the value.
+    source: &'c str,
+    /// The class of the cast.
+    wanted: &'c str,
+    /// How much the code before the cast lowers the priority.
+    later: u8,
+    /// The value is a parameter of a method others can call.
+    is_plain: bool,
+}
+
+impl Question<'_, '_> {
+    fn judge(&self) -> Verdict {
+        let (source, wanted) = (self.source, self.wanted);
+        if self.fact.origin == Origin::Returned {
+            return self.verdict(RETURNED, 3 + u8::from(self.is_only()));
+        }
+        if source == COLLECTION && ABSTRACT_TARGETS.contains(&wanted) {
+            return self.verdict(ABSTRACT, if self.is_plain { 1 } else { 2 });
+        }
+        if COLLECTION_SOURCES.contains(&source) && CONCRETE_TARGETS.contains(&wanted) {
+            let base = if source == COLLECTION { 1 } else { 2 };
+            return self.verdict(CONCRETE, base + u8::from(!self.is_plain));
+        }
+        self.unconfirmed()
+    }
+
+    fn unconfirmed(&self) -> Verdict {
+        let is_vague = interface(self.context, self.wanted) || abstract_or_interface(self.context, &self.fact.kind);
+        let doubts = u8::from(!self.is_plain) + self.later + u8::from(is_vague);
+        let priority = 2 + i32::from(doubts) + self.shift();
+        Verdict {
+            pattern: UNCONFIRMED,
+            priority: priority.max(1) as u8,
+        }
+    }
+
+    /// What the relation between the two classes adds to the priority.
+    fn shift(&self) -> i32 {
+        if subtype(self.context, self.target, &self.fact.kind) {
+            i32::from(self.is_only())
+        } else {
+            -self.unrelated_penalty()
+        }
+    }
+
+    /// Whether the cast names the one known class below an abstract class or interface.
+    fn is_only(&self) -> bool {
+        abstract_or_interface(self.context, &self.fact.kind)
+            && known_subtypes(self.context, self.source)
+                .take(2)
+                .map(String::as_str)
+                .eq([self.wanted])
+    }
+
+    fn verdict(&self, pattern: &'static str, base: u8) -> Verdict {
+        Verdict {
+            pattern,
+            priority: base + self.later,
+        }
+    }
+
+    /// How much worse the cast is when no known class is of both types.
+    fn unrelated_penalty(&self) -> i32 {
+        let (context, source, wanted) = (self.context, self.source, self.wanted);
+        let shares = |class: &String| context.resolver.index.is_subtype(class, wanted);
+        if !context.project.sources.contains_key(source) || known_subtypes(context, source).any(shares) {
+            return 0;
+        }
+        if !interface(context, source) && !abstract_or_interface(context, &self.fact.kind) {
+            return 2;
+        }
+        i32::from(
+            !interface(context, source)
+                || !interface(context, wanted)
+                || known_subtypes(context, source).next().is_some(),
+        )
+    }
 }

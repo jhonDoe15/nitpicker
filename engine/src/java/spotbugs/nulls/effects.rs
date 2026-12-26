@@ -354,41 +354,54 @@ impl<'c, 'a> Shared<'c, 'a> {
         if let Some(known) = self.summaries.borrow().get(&id) {
             return *known;
         }
-        let (deep, again) = (self.running.borrow().len(), self.running.borrow().contains(&id));
-        if let Some(known) = self.passing.borrow().get(&id) {
+        if let Some(known) = self.for_now(id) {
             self.cut.set(true);
-            return *known;
-        }
-        if again || deep >= DEEPEST {
-            self.cut.set(true);
-            return 0;
+            return known;
         }
         self.running.borrow_mut().push(id);
-        self.built.set(self.built.get() + 1);
         let before = self.cut.replace(false);
-        let bits = declaration
-            .child_by_field_name("body")
-            .filter(|_| self.is_fixed(call) || !self.overridden(call))
-            .map_or(0, |body| {
-                let parameters = Self::parameters(class, declaration);
-                let unit = Unit::build(self, &call.declaring, body, parameters, Mode::Dereferences);
-                dereferenced_parameters(&unit)
-            });
+        let bits = self.sum_up(call, class, declaration);
         self.running.borrow_mut().pop();
-        let cut = self.cut.get();
-        if !cut {
+        let is_outermost = self.running.borrow().is_empty();
+        self.keep(call, (id, bits), is_outermost);
+        self.cut.set(before || (self.cut.get() && !is_outermost));
+        bits
+    }
+
+    /// The answer for a method that is not worked out to the end yet.
+    fn for_now(&self, id: usize) -> Option<u64> {
+        let is_running = self.running.borrow().contains(&id) || self.running.borrow().len() >= DEEPEST;
+        let passing = self.passing.borrow().get(&id).copied();
+        passing.or(is_running.then_some(0))
+    }
+
+    fn sum_up(&self, call: &Call, class: Node<'a>, declaration: Node<'a>) -> u64 {
+        self.built.set(self.built.get() + 1);
+        let body = declaration
+            .child_by_field_name("body")
+            .filter(|_| self.is_fixed(call) || !self.overridden(call));
+        body.map_or(0, |body| {
+            let parameters = Self::parameters(class, declaration);
+            let unit = Unit::build(self, &call.declaring, body, parameters, Mode::Dereferences);
+            dereferenced_parameters(&unit)
+        })
+    }
+
+    /// Keeps what was worked out for a method: for good, or until the outermost method is done when an answer inside
+    /// was cut short.
+    fn keep(&self, call: &Call, (id, bits): (usize, u64), is_outermost: bool) {
+        let is_cut = self.cut.get();
+        if !is_cut {
             self.settled.borrow_mut().push((call.clone(), bits));
         }
-        if !cut || deep == 0 {
+        if !is_cut || is_outermost {
             self.summaries.borrow_mut().insert(id, bits);
         } else {
             self.passing.borrow_mut().insert(id, bits);
         }
-        if deep == 0 && self.built.get() < MOST {
+        if is_outermost && self.built.get() < MOST {
             self.passing.borrow_mut().clear();
         }
-        self.cut.set(before || (cut && deep > 0));
-        bits
     }
 
     /// Whether a call always runs the method it names.
@@ -523,26 +536,39 @@ impl<'c, 'a> Unit<'c, 'a> {
         let mut called = Vec::new();
         let mut waiting = Vec::new();
         for block in 0..self.cfg.blocks.len() {
-            let steps = self.cfg.blocks[block].steps.clone();
-            let mut found = Vec::new();
-            for (position, step) in steps.into_iter().enumerate() {
-                let noted = waiting.len();
-                found.push(self.step(shared, step, &mut called, &mut waiting));
-                for handed in &mut waiting[noted..] {
-                    (handed.block, handed.position) = (block, position);
-                }
-            }
+            let found = self.of_steps(shared, block, (&mut called, &mut waiting));
             self.effects.push(found);
-            let test = match &self.cfg.blocks[block].exit {
-                Exit::Branch(test, holds, fails) if !self.materialized(*holds, *fails) || !self.locks => Some(*test),
-                _ => None,
-            };
-            let test = test.and_then(|test| self.test(test));
+            let test = self.test_of(block);
             self.tests.push(test);
         }
         self.settle(shared, mode, waiting);
         if matches!(mode, Mode::Returns | Mode::Report) {
             self.note_nonnull_calls(shared, called);
+        }
+    }
+
+    fn of_steps(
+        &mut self,
+        shared: &Shared<'c, 'a>,
+        block: usize,
+        (called, waiting): (&mut Vec<(usize, Call)>, &mut Vec<Handed<'a>>),
+    ) -> Vec<Vec<Effect<'a>>> {
+        let mut found = Vec::new();
+        for (position, step) in self.cfg.blocks[block].steps.clone().into_iter().enumerate() {
+            let noted = waiting.len();
+            found.push(self.step(shared, step, called, waiting));
+            for handed in &mut waiting[noted..] {
+                (handed.block, handed.position) = (block, position);
+            }
+        }
+        found
+    }
+
+    /// What the test at the end of a block tells.
+    fn test_of(&mut self, block: usize) -> Option<Test> {
+        match self.cfg.blocks[block].exit {
+            Exit::Branch(test, holds, fails) if !self.materialized(holds, fails) || !self.locks => self.test(test),
+            _ => None,
         }
     }
 
@@ -1055,20 +1081,18 @@ impl<'c, 'a> Unit<'c, 'a> {
         let mut heads = Vec::new();
         let mut pending = vec![self.body];
         while let Some(node) = pending.pop() {
-            for part in children(node) {
-                match part.kind() {
-                    "lambda_expression" | "class_body" => {}
-                    "return_statement" => {
-                        let value = children(part)
-                            .into_iter()
-                            .find(|inner| inner.is_named() && !inner.kind().ends_with("comment"));
-                        if let Some(value) = value {
-                            Self::heads(value, &mut heads);
-                        }
-                    }
-                    _ => pending.push(part),
-                }
+            let mut parts = children(node);
+            parts.retain(|part| !matches!(part.kind(), "lambda_expression" | "class_body"));
+            let (returns, others): (Vec<_>, Vec<_>) =
+                parts.into_iter().partition(|part| part.kind() == "return_statement");
+            let value = |given: Node<'a>| {
+                let mut inside = children(given).into_iter();
+                inside.find(|inner| inner.is_named() && !inner.kind().ends_with("comment"))
+            };
+            for value in returns.into_iter().filter_map(value) {
+                Self::heads(value, &mut heads);
             }
+            pending.extend(others);
         }
         heads
     }
@@ -1155,62 +1179,60 @@ impl<'c, 'a> Unit<'c, 'a> {
         step: Node<'a>,
         (called, waiting): (&mut Vec<(usize, Call)>, &mut Vec<Handed<'a>>),
     ) -> Vec<Effect<'a>> {
-        let resolver = self.finder.context.resolver;
-        let mut found = Vec::new();
-        let call = resolver.resolve_call(step);
+        let call = self.finder.context.resolver.resolve_call(step);
         let name = step.child_by_field_name("name").unwrap_or(step);
         let is_static = call.as_ref().is_some_and(|call| call.method.is_static);
-        let value = step.child_by_field_name("object").filter(|_| !is_static);
-        if let Some(object) = value.filter(|object| !matches!(resolver.receiver(*object), Some(Receiver::Static(_)))) {
-            found.push(self.deref(object, name, How::Call));
-        }
+        let object = self.instance(step).filter(|_| !is_static);
+        let mut found = Vec::new();
+        found.extend(object.map(|object| self.deref(object, name, How::Call)));
         let listed = arguments(step);
         if let Some(call) = &call {
-            let is_required = call.declaring == "java.util.Objects" && call.method.name == "requireNonNull";
-            let first = listed.first().filter(|_| is_required);
-            if !is_required {
+            if call.declaring == "java.util.Objects" && call.method.name == "requireNonNull" {
+                found.extend(listed.first().and_then(|first| self.required(*first, name)));
+            } else {
                 Self::passed(call, step, name, &found, waiting);
-            } else if self.mode == Mode::Dereferences {
-                found.extend(first.map(|first| self.deref(*first, name, How::Parameter)));
-            } else {
-                let path = first.and_then(|first| self.finder.of(*first));
-                found.extend(path.map(|path| Effect::Checked(path, Check::Required)));
             }
-            if shared.marked(call) {
-                let label = Self::callee_label(shared, call);
-                self.nullable_calls.insert(step.id(), label);
-            } else {
-                called.push((step.id(), call.clone()));
-            }
+            called.extend(self.note_call(shared, step, call));
         }
-        found.extend(
-            self.changed_by(step, call.as_ref(), &listed)
-                .into_iter()
-                .map(Effect::Invalidate),
-        );
+        let changed = self.changed_by(step, call.as_ref(), &listed).into_iter();
+        found.extend(changed.map(Effect::Invalidate));
         found
+    }
+
+    /// What the call is made on, unless that is a class.
+    fn instance(&self, step: Node<'a>) -> Option<Node<'a>> {
+        let resolver = self.finder.context.resolver;
+        let is_value = |object: &Node| !matches!(resolver.receiver(*object), Some(Receiver::Static(_)));
+        step.child_by_field_name("object").filter(is_value)
+    }
+
+    /// Notes a call that may give null, or gives it back to be looked at later.
+    fn note_call(&mut self, shared: &Shared<'c, 'a>, step: Node<'a>, call: &Call) -> Option<(usize, Call)> {
+        if !shared.marked(call) {
+            return Some((step.id(), call.clone()));
+        }
+        let label = Self::callee_label(shared, call);
+        self.nullable_calls.insert(step.id(), label);
+        None
+    }
+
+    /// What `requireNonNull` does with its first argument.
+    fn required(&mut self, first: Node<'a>, name: Node<'a>) -> Option<Effect<'a>> {
+        if self.mode == Mode::Dereferences {
+            return Some(self.deref(first, name, How::Parameter));
+        }
+        let path = self.finder.of(first)?;
+        Some(Effect::Checked(path, Check::Required))
     }
 
     /// What the call may have changed: its receiver, the arguments it was given and static fields.
     fn changed_by(&mut self, step: Node<'a>, call: Option<&Call>, listed: &[Node<'a>]) -> Vec<Forget> {
         let context = self.finder.context;
-        let object = step.child_by_field_name("object");
         let is_static = call.is_some_and(|call| call.method.is_static);
         let mut changed = Vec::new();
         if !forget::keeps(context, call) {
-            let is_own = match object {
-                Some(object) => {
-                    matches!(strip(object).kind(), "this" | "super")
-                        || forget::outer_this(context, object, self.finder.class)
-                }
-                None => !is_static,
-            };
-            if is_own {
-                changed.push(Forget::Own);
-            } else {
-                let path = object.filter(|_| !is_static).and_then(|object| self.finder.of(object));
-                changed.extend(path.map(Forget::Value));
-            }
+            let object = step.child_by_field_name("object");
+            changed.extend(self.receiver_changed(object, is_static));
             changed.extend(listed.iter().filter_map(|argument| match strip(*argument).kind() {
                 "this" => Some(Forget::Own),
                 _ => self.finder.of(*argument).map(Forget::Value),
@@ -1224,6 +1246,21 @@ impl<'c, 'a> Unit<'c, 'a> {
             changed.push(Forget::Stores(stored));
         }
         changed
+    }
+
+    fn receiver_changed(&mut self, object: Option<Node<'a>>, is_static: bool) -> Option<Forget> {
+        let Some(object) = object else {
+            return (!is_static).then_some(Forget::Own);
+        };
+        let is_own = matches!(strip(object).kind(), "this" | "super")
+            || forget::outer_this(self.finder.context, object, self.finder.class);
+        if is_own {
+            return Some(Forget::Own);
+        }
+        if is_static {
+            return None;
+        }
+        self.finder.of(object).map(Forget::Value)
     }
 
     fn constructed(

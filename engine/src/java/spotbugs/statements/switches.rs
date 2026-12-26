@@ -219,11 +219,6 @@ struct Ran {
 
 /// Goes through the cases; `joined` is the first case that shares the code of the default.
 fn run_cases(layout: &Layout, groups: &[Node], joined: Option<usize>) -> Ran {
-    let mut state = State {
-        last: Last::Start,
-        alive: true,
-        pending: false,
-    };
     let mut ran = Ran {
         lines: Vec::new(),
         falls_into: vec![false; groups.len() + 1],
@@ -233,38 +228,44 @@ fn run_cases(layout: &Layout, groups: &[Node], joined: Option<usize>) -> Ran {
     for (at, group) in groups.iter().enumerate() {
         let is_joined = at > 0 && joined == Some(at);
         if is_joined {
-            ran.before_default = state.last;
+            ran.before_default = ran.last;
         }
-        if let Last::Runs(line) | Last::Back(line) = state.last
+        if let Last::Runs(line) | Last::Back(line) = ran.last
             && at > 0
             && !is_empty_case(groups[at - 1])
         {
             ran.falls_into[at] = true;
-            if !is_joined {
-                ran.lines.push(line);
-            }
+            ran.lines.extend((!is_joined).then_some(line));
         }
-        state = State {
+        let start = State {
             alive: true,
             pending: false,
-            ..state
+            last: ran.last,
         };
-        if joined.is_none() && at + 2 == groups.len() && empty_null_rule(layout.context, groups[at + 1]) {
-            let body = named_children(*group)
-                .into_iter()
-                .find(|part| part.kind() != "switch_label");
-            let after = body.map_or(state, |body| layout.statement(body, state));
-            if let (true, Last::Runs(line) | Last::Back(line)) = (after.alive, after.last) {
-                ran.lines.push(line);
-                ran.falls_into[at + 1] = true;
-            }
-            state = layout.jump(after, layout.end);
+        let is_before_null = at + 2 == groups.len() && empty_null_rule(layout.context, groups[at + 1]);
+        ran.last = if joined.is_none() && is_before_null {
+            ran.before_null_rule(layout, *group, start)
         } else {
-            state = layout.group(*group, state, at + 1 == groups.len());
-        }
+            layout.group(*group, start, at + 1 == groups.len()).last
+        };
     }
-    ran.last = state.last;
     ran
+}
+
+impl Ran {
+    /// Goes through the case before the last one, when that is an empty one for `null`.
+    fn before_null_rule(&mut self, layout: &Layout, group: Node, start: State) -> Last {
+        let body = named_children(group)
+            .into_iter()
+            .find(|part| part.kind() != "switch_label");
+        let after = body.map_or(start, |body| layout.statement(body, start));
+        if let (true, Last::Runs(line) | Last::Back(line)) = (after.alive, after.last) {
+            self.lines.push(line);
+            let null_rule = self.falls_into.len() - 2;
+            self.falls_into[null_rule] = true;
+        }
+        layout.jump(after, layout.end).last
+    }
 }
 
 /// A field or a local variable a case stores to.

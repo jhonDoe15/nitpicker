@@ -263,10 +263,8 @@ fn receiver_edits(replacement: &str, idents: &[Ident], site: &Site) -> Result<Ve
     }
     for ident in idents.iter().filter(|ident| ident.name == "this") {
         if site.receiver.is_empty() {
-            let next = replacement[ident.end..].chars().next().ok_or(Unknown)?;
-            if !next.is_ascii() {
-                return Err(Unknown);
-            }
+            let next = replacement[ident.end..].chars().next();
+            next.filter(char::is_ascii).ok_or(Unknown)?;
             edits.push((ident.start, ident.end + 1, String::new()));
         } else if !without_this || ident.start != 0 {
             edits.push((ident.start, ident.end, site.receiver.clone()));

@@ -186,8 +186,14 @@ fn report(context: &Context, unit: &flow::Unit, at: &judge::Where, label: &str) 
             continue;
         };
         let verdict = if node.kind() == "cast_expression" {
-            earlier_checks(context, node, unit.body, &checked)
-                .and_then(|checks| judge::cast(context, &fact, &target, at, &checks))
+            earlier_checks(context, node, &checked).and_then(|(confirmed, others)| {
+                let checks = judge::Checks {
+                    confirmed,
+                    others,
+                    protected: protected(context, node, unit.body),
+                };
+                judge::cast(context, &fact, &target, at, &checks)
+            })
         } else {
             judge::instanceof(context, &fact, &target)
         };
@@ -200,7 +206,7 @@ fn report(context: &Context, unit: &flow::Unit, at: &judge::Where, label: &str) 
             fact.arguments.clone().unwrap_or_default()
         ));
         let wanted = strip(facts::printed(context, &target));
-        let (message, arguments) = described(verdict.pattern, source, wanted, label);
+        let (message, arguments) = described(verdict.pattern, (source, wanted), label);
         let place = place_of(context, label, node, &fact, verdict.pattern);
         let line = line_before(context, node, node.end_byte());
         if seen.insert((verdict.pattern, line, message.clone(), place.clone())) {
@@ -244,8 +250,9 @@ fn checked_values(context: &Context, body: Node) -> Vec<Checked> {
     found
 }
 
-/// What the code before a cast checks, or nothing when it already holds the same cast.
-fn earlier_checks(context: &Context, node: Node, body: Node, checked: &[Checked]) -> Option<judge::Checks> {
+/// Whether the code before a cast tests the value against the type, and how often against others; nothing when it
+/// already holds the same cast.
+fn earlier_checks(context: &Context, node: Node, checked: &[Checked]) -> Option<(bool, usize)> {
     let key = key(context, node);
     let earlier = || checked.iter().filter(|other| other.start < node.start_byte());
     let same = |cast: bool| earlier().any(|other| other.cast == cast && Some(&other.key) == key.as_ref());
@@ -259,15 +266,11 @@ fn earlier_checks(context: &Context, node: Node, body: Node, checked: &[Checked]
                 .is_some_and(|key| key.0 == other.key.0 && key.1 != other.key.1)
         })
         .count();
-    Some(judge::Checks {
-        confirmed: same(false),
-        others,
-        protected: protected(context, node, body),
-    })
+    Some((same(false), others))
 }
 
 /// The message of a finding and its arguments.
-fn described(pattern: &str, source: String, wanted: String, label: &str) -> (String, Vec<String>) {
+fn described(pattern: &str, (source, wanted): (String, String), label: &str) -> (String, Vec<String>) {
     let label = label.to_string();
     let message = match pattern {
         judge::ABSTRACT => format!("Questionable cast from Collection to abstract class {wanted} in {label}"),

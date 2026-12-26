@@ -7,6 +7,7 @@
 //! instruction order for a method body as those three kinds of step.
 use super::super::Context;
 use super::super::fields::field_key;
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::declarators;
 use crate::java::types::expr::Binding;
@@ -277,9 +278,7 @@ impl<'a> Code<'_, 'a> {
 
     fn looped(&mut self, node: Node<'a>) {
         let field = |name: &str| node.child_by_field_name(name);
-        let mut cursor = node.walk();
-        let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
-        for part in init {
+        for part in fields(node, "init") {
             if part.kind() == "local_variable_declaration" {
                 self.statement(part);
             } else {
@@ -293,9 +292,7 @@ impl<'a> Code<'_, 'a> {
             self.push(Op::Forget);
         }
         self.statement_of(field("body"));
-        let mut cursor = node.walk();
-        let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-        update.into_iter().for_each(|part| self.effect(part));
+        fields(node, "update").into_iter().for_each(|part| self.effect(part));
         if node.kind() == "do_statement" {
             self.value_of(field("condition"));
         }

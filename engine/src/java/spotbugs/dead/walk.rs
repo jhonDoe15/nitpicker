@@ -27,49 +27,51 @@ fn untyped_parameters(lambda: Node) -> Vec<Node> {
 /// The names a node declares and where they can be used.
 fn introduced<'c>(context: &'c Context, part: Node) -> Vec<Shown<'c>> {
     let holder = parent(part);
-    let mut start = 0;
-    let (names, scope) = match part.kind() {
-        "variable_declarator" => {
-            let local = holder.is_some_and(|holder| holder.kind() == "local_variable_declaration");
-            if local {
-                start = part.start_byte();
-            }
-            let names: Vec<Node> = part.child_by_field_name("name").into_iter().collect();
-            (names, holder.and_then(parent))
-        }
-        "formal_parameter" | "spread_parameter" => {
-            let name = part.child_by_field_name("name").or_else(|| {
-                children(part)
-                    .into_iter()
-                    .find(|inner| inner.kind() == "variable_declarator")
-                    .and_then(|inner| inner.child_by_field_name("name"))
-            });
-            (name.into_iter().collect(), holder.and_then(parent))
-        }
-        "lambda_expression" => (untyped_parameters(part), Some(part)),
-        "catch_formal_parameter" => (part.child_by_field_name("name").into_iter().collect(), holder),
-        kind @ ("enhanced_for_statement"
-        | "resource"
-        | "instanceof_expression"
-        | "type_pattern"
-        | "record_pattern_component") => {
-            start = part.start_byte();
-            let name = if matches!(kind, "type_pattern" | "record_pattern_component") {
-                children(part).into_iter().rfind(|inner| inner.kind() == "identifier")
-            } else {
-                part.child_by_field_name("name")
-            };
-            let scope = crate::engine::source::ancestor(part, &["block", "lambda_expression"]);
-            (name.into_iter().collect(), scope)
-        }
-        _ => return Vec::new(),
+    let is_from_here = match part.kind() {
+        "variable_declarator" => holder.is_some_and(|holder| holder.kind() == "local_variable_declaration"),
+        kind => FROM_HERE.contains(&kind),
+    };
+    let scope = match part.kind() {
+        "variable_declarator" | "formal_parameter" | "spread_parameter" => holder.and_then(parent),
+        "lambda_expression" => Some(part),
+        "catch_formal_parameter" => holder,
+        _ if is_from_here => crate::engine::source::ancestor(part, &["block", "lambda_expression"]),
+        _ => None,
     };
     let Some(scope) = scope else { return Vec::new() };
+    let start = if is_from_here { part.start_byte() } else { 0 };
     let shown = |name| Shown {
         name: context.text(name),
         range: start.max(scope.start_byte())..scope.end_byte(),
     };
-    names.into_iter().map(shown).collect()
+    declared_names(part).into_iter().map(shown).collect()
+}
+
+/// What declares a name that can be used from there on, up to the end of the block.
+const FROM_HERE: &[&str] = &[
+    "enhanced_for_statement",
+    "resource",
+    "instanceof_expression",
+    "type_pattern",
+    "record_pattern_component",
+];
+
+fn declared_names(part: Node) -> Vec<Node> {
+    let name = part.child_by_field_name("name");
+    let name = match part.kind() {
+        "lambda_expression" => return untyped_parameters(part),
+        "type_pattern" | "record_pattern_component" => {
+            children(part).into_iter().rfind(|inner| inner.kind() == "identifier")
+        }
+        "formal_parameter" | "spread_parameter" => name.or_else(|| {
+            children(part)
+                .into_iter()
+                .find(|inner| inner.kind() == "variable_declarator")
+                .and_then(|inner| inner.child_by_field_name("name"))
+        }),
+        _ => name,
+    };
+    name.into_iter().collect()
 }
 
 impl<'a> Walker<'_, 'a> {
@@ -137,23 +139,31 @@ impl<'a> Walker<'_, 'a> {
 
     fn resource(&mut self, resource: Node<'a>) {
         let Some(name) = resource.child_by_field_name("name") else {
-            let parts = named_children(resource);
-            for part in &parts {
-                self.expression(*part);
-            }
-            let copy = self.hide(1);
-            self.count(copy[0], false);
-            if let Some(last) = parts.last() {
-                self.layout.hidden.insert(last.id(), copy);
-            }
-            return;
+            return self.unnamed_resource(resource);
         };
         let ty = resource
             .child_by_field_name("type")
             .and_then(|written| self.context.resolver.type_node(written));
         let index = self.declare(resource, name, ty, Kind::Resource);
+        self.initialize(index, resource.child_by_field_name("value"));
+    }
+
+    fn unnamed_resource(&mut self, resource: Node<'a>) {
+        let parts = named_children(resource);
+        for part in &parts {
+            self.expression(*part);
+        }
+        let copy = self.hide(1);
+        self.count(copy[0], false);
+        if let Some(last) = parts.last() {
+            self.layout.hidden.insert(last.id(), copy);
+        }
+    }
+
+    /// Stores the first value of the local declared last, which the value itself cannot name.
+    pub(super) fn initialize(&mut self, index: usize, value: Option<Node<'a>>) {
         self.scope.pop();
-        if let Some(value) = resource.child_by_field_name("value") {
+        if let Some(value) = value {
             self.expression(value);
         }
         self.scope.push((self.layout.vars[index].name.clone(), Some(index)));

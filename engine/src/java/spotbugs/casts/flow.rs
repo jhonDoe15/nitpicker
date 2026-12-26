@@ -4,6 +4,7 @@ use super::super::{Context, compare, fields, observed};
 use super::facts::{self, Fact, Origin};
 use crate::engine::source::children;
 use crate::java::flow::cfg::{self, Exit};
+use crate::java::flow::worklist::Sweep;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
@@ -69,29 +70,15 @@ impl<'t> Blocks<'_, '_, 't> {
 
     /// What is known at the start of each block that can run.
     fn settle(&self) -> Vec<Option<State>> {
-        let mut entry: Vec<Option<State>> = vec![None; self.graph.blocks.len()];
-        entry[0] = Some(self.start());
-        for _ in 0..64 {
-            let mut changed = false;
-            for block in 0..entry.len() {
-                let Some(before) = entry[block].clone() else {
-                    continue;
-                };
-                for (to, value) in self.after(block, &before) {
-                    let merged = entry[to]
-                        .as_ref()
-                        .map_or_else(|| value.clone(), |old| meet(self.context, old, &value));
-                    if entry[to].as_ref() != Some(&merged) {
-                        entry[to] = Some(merged);
-                        changed = true;
-                    }
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-        entry
+        let sweep = Sweep {
+            blocks: self.graph.blocks.len(),
+            rounds: 64,
+        };
+        sweep.run(
+            self.start(),
+            |block, before| self.after(block, before),
+            |old, value| meet(self.context, old, value),
+        )
     }
 
     /// Runs the steps of a block; hands back the casts and tests among them.

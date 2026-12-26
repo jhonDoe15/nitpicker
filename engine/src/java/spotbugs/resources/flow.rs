@@ -5,6 +5,7 @@
 use super::super::Context;
 use super::super::dead::flow::throws::{Thrown, handled, throws};
 use crate::java::flow::cfg::{Cfg, Exit, unwrap};
+use crate::java::flow::worklist::Sweep;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -318,28 +319,16 @@ struct Flow<'c, 'a, 'g, 't> {
 
 impl<'t> Flow<'_, '_, '_, 't> {
     fn run(&mut self, start: State) {
-        let mut entry: Vec<Option<State>> = vec![None; self.graph.blocks.len()];
-        entry[0] = Some(start);
-        let mut work: Vec<usize> = vec![0];
-        while let Some(block) = work.pop() {
-            let Some(state) = entry[block].clone() else {
-                continue;
-            };
-            for (to, value) in self.block(block, state) {
-                let merged = match &entry[to] {
-                    Some(old) => {
-                        let mut merged = old.clone();
-                        merged.merge(&value);
-                        merged
-                    }
-                    None => value,
-                };
-                if entry[to].as_ref() != Some(&merged) {
-                    entry[to] = Some(merged);
-                    work.push(to);
-                }
-            }
-        }
+        let sweep = Sweep {
+            blocks: self.graph.blocks.len(),
+            rounds: usize::MAX,
+        };
+        let join = |old: &State, value: &State| {
+            let mut merged = old.clone();
+            merged.merge(value);
+            merged
+        };
+        sweep.follow(start, |block, state| self.block(block, state), join);
     }
 
     /// The blocks that follow, each with what is open on the way there.
@@ -353,7 +342,9 @@ impl<'t> Flow<'_, '_, '_, 't> {
             }
             state.keys.note(self.context, *step, self.resource.merges());
             if let Some(thrown) = self.resource.throws(self.context, *step) {
-                next.extend(self.throw(block, &before, &thrown, false));
+                let (reached, is_caught) = self.throw(block, &before, &thrown);
+                next.extend(reached);
+                self.escape(&before, is_caught);
             }
         }
         next.extend(self.leave(block, state));
@@ -361,45 +352,55 @@ impl<'t> Flow<'_, '_, '_, 't> {
     }
 
     fn apply(&mut self, event: Event, step: Node<'t>, state: &mut State) {
-        let merges = self.resource.merges();
         match event {
             Event::Open(key) => {
                 let site = self.site_of[&step.id()];
                 self.opened[site] = key;
                 let is_reached = state.reach[0] || state.reach[1];
-                state.held[site] = if merges { [is_reached, false] } else { state.reach };
+                state.held[site] = if self.resource.merges() {
+                    [is_reached, false]
+                } else {
+                    state.reach
+                };
             }
-            Event::Close(key) => {
-                self.leaks.closes = true;
-                for (site, held) in state.held.iter_mut().enumerate() {
-                    self.leaks.closed_after[site] |= held[0] || held[1];
-                    let opened = &self.opened[site];
-                    let is_hit = *opened == key || merges && state.keys.covers(&key, opened);
-                    if is_hit && !self.resource.parted(self.context, self.leaks.sites[site], step) {
-                        *held = [false, false];
-                    }
-                }
-            }
+            Event::Close(key) => self.close(&key, step, state),
             Event::Wrap { inner, outer } => {
-                for (site, opened) in self.opened.iter_mut().enumerate() {
-                    if !opened.is_empty() && (*opened == inner || state.keys.covers(&inner, opened)) {
-                        opened.clone_from(&outer);
-                        self.leaks.at[site] = step;
-                    }
+                let is_inner =
+                    |opened: &String| !opened.is_empty() && (*opened == inner || state.keys.covers(&inner, opened));
+                let opened = self.opened.iter_mut().enumerate();
+                for (site, opened) in opened.filter(|(_, opened)| is_inner(opened)) {
+                    opened.clone_from(&outer);
+                    self.leaks.at[site] = step;
                 }
             }
         }
     }
 
-    /// The handlers that an exception thrown in the block reaches; the body ends there when none is sure to take it.
-    fn throw(&mut self, block: usize, state: &State, thrown: &Thrown, is_taken: bool) -> Vec<(usize, State)> {
+    fn close(&mut self, key: &str, step: Node<'t>, state: &mut State) {
+        let merges = self.resource.merges();
+        self.leaks.closes = true;
+        for (site, held) in state.held.iter_mut().enumerate() {
+            self.leaks.closed_after[site] |= held[0] || held[1];
+            let opened = &self.opened[site];
+            let is_hit = opened == key || merges && state.keys.covers(key, opened);
+            if is_hit && !self.resource.parted(self.context, self.leaks.sites[site], step) {
+                *held = [false, false];
+            }
+        }
+    }
+
+    /// The handlers that an exception thrown in the block reaches, and whether one of them is sure to take it.
+    fn throw(&self, block: usize, state: &State, thrown: &Thrown) -> (Vec<(usize, State)>, bool) {
         let (handlers, is_caught) = handled(self.context, &self.graph.blocks[block], thrown);
         let out = state.thrown();
-        let next = handlers.into_iter().map(|to| (to, out.clone())).collect();
-        if !is_caught && !is_taken {
-            self.exits.push((out, false));
+        (handlers.into_iter().map(|to| (to, out.clone())).collect(), is_caught)
+    }
+
+    /// Notes that the body ends with an exception, unless a handler takes it.
+    fn escape(&mut self, state: &State, is_taken: bool) {
+        if !is_taken {
+            self.exits.push((state.thrown(), false));
         }
-        next
     }
 
     fn leave(&mut self, block: usize, state: State) -> Vec<(usize, State)> {
@@ -411,8 +412,9 @@ impl<'t> Flow<'_, '_, '_, 't> {
             }
             Exit::End if here.steps.last().is_some_and(|step| step.kind() == "throw_statement") => Vec::new(),
             Exit::End => {
-                let takes_all = takes_all(self.context, here);
-                self.throw(block, &state, &Thrown::Throw(None), takes_all)
+                let (reached, is_caught) = self.throw(block, &state, &Thrown::Throw(None));
+                self.escape(&state, is_caught || takes_all(self.context, here));
+                reached
             }
             Exit::Jump(to) => vec![(*to, state)],
             Exit::Branch(test, holds, fails) => {

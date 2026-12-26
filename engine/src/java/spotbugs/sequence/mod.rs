@@ -202,7 +202,7 @@ fn random_once(context: &Context, methods: &[Compiled]) {
             if let Some(target) = generator_call(context, node).filter(|_| created)
                 && seen.insert(target.clone())
             {
-                report_once(context, node, &target, &method.label);
+                report_once(context, node, (&target, &method.label));
             }
         }
     }
@@ -212,27 +212,31 @@ fn random_once(context: &Context, methods: &[Compiled]) {
 /// member after member.
 fn calls_in_order<'a>(method: &Compiled<'a>) -> Vec<Node<'a>> {
     let mut parts: Vec<usize> = Vec::new();
-    let mut events: Vec<((usize, (usize, usize)), Node)> = Vec::new();
     for node in &method.nodes {
         let root = member_of(*node).map_or(0, |root| root.id());
-        let part = parts.iter().position(|seen| *seen == root).unwrap_or_else(|| {
+        if !parts.contains(&root) {
             parts.push(root);
-            parts.len() - 1
-        });
-        let first = node.kind() == "explicit_constructor_invocation"
-            || ancestor(*node, &["explicit_constructor_invocation"]).is_some();
-        if matches!(
-            node.kind(),
-            "object_creation_expression" | "method_invocation" | "explicit_constructor_invocation"
-        ) {
-            events.push(((if first { 0 } else { part + 1 }, runs_at(*node)), *node));
         }
     }
-    events.sort_by_key(|(at, _)| *at);
-    events.into_iter().map(|(_, node)| node).collect()
+    let part_of = |node: Node| {
+        let is_first = node.kind() == "explicit_constructor_invocation"
+            || ancestor(node, &["explicit_constructor_invocation"]).is_some();
+        let root = member_of(node).map_or(0, |root| root.id());
+        let part = parts.iter().position(|seen| *seen == root);
+        part.filter(|_| !is_first).map(|part| part + 1).unwrap_or_default()
+    };
+    let mut events: Vec<Node> = method.nodes.clone();
+    events.retain(|node| {
+        matches!(
+            node.kind(),
+            "object_creation_expression" | "method_invocation" | "explicit_constructor_invocation"
+        )
+    });
+    events.sort_by_cached_key(|node| (part_of(*node), runs_at(*node)));
+    events
 }
 
-fn report_once(context: &Context, node: Node, target: &str, label: &str) {
+fn report_once(context: &Context, node: Node, (target, label): (&str, &str)) {
     let line = node
         .child_by_field_name("arguments")
         .map_or_else(|| context.line(node), |arguments| context.line(arguments));

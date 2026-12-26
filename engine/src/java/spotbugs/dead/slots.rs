@@ -280,12 +280,8 @@ impl<'a> Walker<'_, 'a> {
                 _ => self.context.resolver.declared_type(node, Some(declarator)),
             };
             let index = self.declare(declarator, name, ty, Kind::Local);
-            if let Some(value) = value {
-                self.scope.pop();
-                self.expression(value);
-                self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
-                let slot = self.layout.vars[index].slot;
-                self.count(slot, false);
+            if value.is_some() {
+                self.initialize(index, value);
             }
             self.layout.vars[index].constant =
                 fixed && super::value::constant_local(self.context, &self.layout, declarator);

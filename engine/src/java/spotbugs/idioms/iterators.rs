@@ -117,31 +117,36 @@ fn literal(context: &Context, node: Node) -> Option<Value> {
 fn combined(operator: &str, left: Value, right: Value) -> Option<Value> {
     match (left, right) {
         (Value::Bool(a), Value::Bool(b)) => match operator {
-            "&&" | "&" => Some(a && b),
-            "||" | "|" => Some(a || b),
-            "==" => Some(a == b),
-            "!=" | "^" => Some(a != b),
-            _ => None,
-        }
-        .map(Value::Bool),
-        (Value::Number(a), Value::Number(b)) => match operator {
-            "==" => Some(Value::Bool(a == b)),
-            "!=" => Some(Value::Bool(a != b)),
-            "<" => Some(Value::Bool(a < b)),
-            ">" => Some(Value::Bool(a > b)),
-            "<=" => Some(Value::Bool(a <= b)),
-            ">=" => Some(Value::Bool(a >= b)),
-            "+" => Some(Value::Number(a + b)),
-            "-" => Some(Value::Number(a - b)),
-            "*" => Some(Value::Number(a * b)),
-            _ => None,
+            "&&" | "&" => Some(Value::Bool(a && b)),
+            "||" | "|" => Some(Value::Bool(a || b)),
+            "^" => Some(Value::Bool(a != b)),
+            _ => is_equal(operator, &a, &b),
         },
-        (Value::Text(a), Value::Text(b)) => match operator {
-            "==" => Some(Value::Bool(a == b)),
-            "!=" => Some(Value::Bool(a != b)),
-            "+" => Some(Value::Text(a + &b)),
-            _ => None,
-        },
+        (Value::Number(a), Value::Number(b)) => of_numbers(operator, a, b),
+        (Value::Text(a), Value::Text(b)) if operator == "+" => Some(Value::Text(a + &b)),
+        (Value::Text(a), Value::Text(b)) => is_equal(operator, &a, &b),
+        _ => None,
+    }
+}
+
+fn of_numbers(operator: &str, left: f64, right: f64) -> Option<Value> {
+    let value = match operator {
+        "<" => Value::Bool(left < right),
+        ">" => Value::Bool(left > right),
+        "<=" => Value::Bool(left <= right),
+        ">=" => Value::Bool(left >= right),
+        "+" => Value::Number(left + right),
+        "-" => Value::Number(left - right),
+        "*" => Value::Number(left * right),
+        _ => return is_equal(operator, &left, &right),
+    };
+    Some(value)
+}
+
+fn is_equal<T: PartialEq>(operator: &str, left: &T, right: &T) -> Option<Value> {
+    match operator {
+        "==" => Some(Value::Bool(left == right)),
+        "!=" => Some(Value::Bool(left != right)),
         _ => None,
     }
 }

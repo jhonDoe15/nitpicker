@@ -285,37 +285,40 @@ impl<'t> Walker<'_, '_, 't> {
     }
 
     fn repeat(&mut self, node: Node<'t>, state: &mut State) {
-        let part = |field: &str| node.child_by_field_name(field);
-        let is_each = node.kind() == "enhanced_for_statement";
-        let is_tested_last = node.kind() == "do_statement";
         let mut declared = Vec::new();
-        match part("init") {
+        match node.child_by_field_name("init") {
             Some(init) if init.kind() == "local_variable_declaration" => declared = self.locals(init, state),
             Some(init) => {
                 self.eval(init, state);
             }
             None => {}
         }
-        if let Some(value) = part("value").filter(|_| is_each) {
+        if let Some(value) = node.child_by_field_name("value") {
             self.eval(value, state);
         }
-        let condition = part("condition");
-        let updates = fields(node, "update");
-        self.looped(state, |walker, inside| {
-            if let Some(condition) = condition.filter(|_| !is_tested_last) {
-                walker.eval(condition, inside);
-            }
-            let each = part("name").filter(|_| is_each);
-            inside.extend(each.map(|name| (walker.text(name).to_string(), Item::Other)));
-            let completes = part("body").is_none_or(|body| walker.exec(body, inside));
-            if completes {
-                walker.eval_all(updates.clone(), inside);
-                walker.eval_all(condition.filter(|_| is_tested_last).into_iter().collect(), inside);
-            }
-            completes
-        });
+        self.looped(state, |walker, inside| walker.round(node, inside));
         for name in declared {
             state.remove(&name);
         }
+    }
+
+    /// Runs a loop once; `false` when that never gets to the next time.
+    fn round(&mut self, node: Node<'t>, state: &mut State) -> bool {
+        let part = |field: &str| node.child_by_field_name(field);
+        let (first, last) = match node.kind() {
+            "do_statement" => (None, part("condition")),
+            _ => (part("condition"), None),
+        };
+        if let Some(condition) = first {
+            self.eval(condition, state);
+        }
+        let each = part("name").map(|name| self.text(name).to_string());
+        state.extend(each.map(|name| (name, Item::Other)));
+        let completes = part("body").is_none_or(|body| self.exec(body, state));
+        if completes {
+            self.eval_all(fields(node, "update"), state);
+            self.eval_all(last.into_iter().collect(), state);
+        }
+        completes
     }
 }

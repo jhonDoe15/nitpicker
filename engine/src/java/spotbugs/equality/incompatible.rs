@@ -215,47 +215,42 @@ pub fn check(context: &Context, shape: &Shape) {
 
 /// Checks the body of one `equals(Object)`.
 fn check_method(context: &Context, shape: &Shape, method: Node) {
-    let name = method
-        .child_by_field_name("parameters")
-        .and_then(|list| {
-            named_children(list)
-                .into_iter()
-                .find(|part| part.kind() == "formal_parameter")
-        })
-        .and_then(|parameter| parameter.child_by_field_name("name"))
-        .map(|name| context.text(name));
-    let (Some(code), Some(name)) = (method.child_by_field_name("body"), name) else {
+    let (Some(code), Some(name)) = (method.child_by_field_name("body"), first_parameter(context, method)) else {
         return;
     };
     let mut nodes = Vec::new();
     super::super::comparators::own_nodes(code, &mut nodes);
     let body = Body { context, nodes };
-    let label = names::method(context, &shape.own, method, None);
     let alias = |node: Option<Node<'_>>| node.is_some_and(|node| body.holds(node, name, 0));
-    let mut reported = HashSet::new();
-    for node in &body.nodes {
-        let Some(kind) = body
-            .tested(*node, &alias)
+    let judged = |node: Node| {
+        let kind = body
+            .tested(node, &alias)
             .and_then(|written| context.resolver.type_node(written))
-            .or_else(|| delegated(context, *node, &alias))
-        else {
-            continue;
-        };
-        let Some((shown, priority)) = incompatible(context, shape, &kind).filter(|(_, priority)| *priority <= 2) else {
-            continue;
-        };
-        if reported.insert(shown.clone()) {
-            context.report_listed(
-                PATTERNS[0],
-                *node,
-                super::super::compare::lines::line(context, *node),
-                format!("{label} checks for operand being a {shown}"),
-                place::function(&label),
-                priority,
-                vec![label.clone(), shown],
-            );
-        }
+            .or_else(|| delegated(context, node, &alias))?;
+        incompatible(context, shape, &kind).filter(|(_, priority)| *priority <= 2)
+    };
+    let mut reported = HashSet::new();
+    let found = body.nodes.iter().filter_map(|node| Some((*node, judged(*node)?)));
+    for (node, (shown, priority)) in found.filter(|(_, (shown, _))| reported.insert(shown.clone())) {
+        let label = names::method(context, &shape.own, method, None);
+        context.report_listed(
+            PATTERNS[0],
+            node,
+            super::super::compare::lines::line(context, node),
+            format!("{label} checks for operand being a {shown}"),
+            place::function(&label),
+            priority,
+            vec![label, shown],
+        );
     }
+}
+
+fn first_parameter<'c>(context: &'c Context, method: Node) -> Option<&'c str> {
+    named_children(method.child_by_field_name("parameters")?)
+        .into_iter()
+        .find(|part| part.kind() == "formal_parameter")
+        .and_then(|parameter| parameter.child_by_field_name("name"))
+        .map(|name| context.text(name))
 }
 
 /// The first child of one of these kinds; a `pattern` stands for the pattern inside it.

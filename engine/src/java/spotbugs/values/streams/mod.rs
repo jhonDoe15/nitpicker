@@ -18,6 +18,7 @@ mod tests;
 use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
+use crate::java::flow::worklist::Sweep;
 use crate::java::helpers::calls_this_first;
 use crate::java::types::expr::Binding;
 use std::collections::{HashMap, HashSet};
@@ -155,35 +156,28 @@ impl<'t> Walk<'_, '_, 't> {
 
     /// What is known at the start of each block that can run, or nothing when that takes too long.
     fn settle(&mut self, graph: &cfg::Cfg<'t>) -> Option<Vec<Option<State>>> {
-        let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
-        entries[0] = Some(State::new());
-        let mut open = vec![0];
-        let mut budget = graph.blocks.len() * 40 + 100;
-        while let Some(at) = open.pop() {
-            budget = budget.saturating_sub(1);
-            if budget == 0 {
-                return None;
-            }
-            let block = &graph.blocks[at];
-            let start = entries[at].clone().unwrap_or_default();
-            let mut state = start.clone();
-            for step in &block.steps {
-                self.step(*step, &mut state);
-            }
-            for to in successors(block) {
-                let handler = block.catches.iter().flatten().any(|catch| catch.block == to);
-                let given = if handler { meet(&start, &state) } else { state.clone() };
-                let merged = match &entries[to] {
-                    None => given,
-                    Some(old) => meet(old, &given),
-                };
-                if entries[to].as_ref() != Some(&merged) {
-                    entries[to] = Some(merged);
-                    open.push(to);
-                }
-            }
+        let sweep = Sweep {
+            blocks: graph.blocks.len(),
+            rounds: graph.blocks.len() * 40 + 99,
+        };
+        sweep.follow(State::new(), |at, start| self.after(&graph.blocks[at], start), meet)
+    }
+
+    /// The blocks that can run after one, each with what is known there.
+    fn after(&mut self, block: &cfg::Block<'t>, start: State) -> Vec<(usize, State)> {
+        let mut state = start.clone();
+        for step in &block.steps {
+            self.step(*step, &mut state);
         }
-        Some(entries)
+        let given = |to: usize| {
+            let is_handler = block.catches.iter().flatten().any(|catch| catch.block == to);
+            if is_handler {
+                meet(&start, &state)
+            } else {
+                state.clone()
+            }
+        };
+        successors(block).into_iter().map(|to| (to, given(to))).collect()
     }
 
     fn step(&mut self, node: Node<'t>, state: &mut State) {

@@ -542,7 +542,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     [source] => Some(source),
                     _ => None,
                 });
-                self.assign(*to, *from, source, store);
+                self.assign(*to, (*from, source), store);
             }
             Effect::Invalidate(forget) => self.invalidate(forget, step, store),
             Effect::Checked(path, Check::Required) => self.dereferences(*path, step, store),
@@ -585,7 +585,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     /// Stores the value of `from` in a path; `source` is the one path it reads.
-    fn assign(&mut self, to: usize, from: Option<Node<'a>>, source: Option<usize>, store: &mut Store) {
+    fn assign(&mut self, to: usize, (from, source): (Option<Node<'a>>, Option<usize>), store: &mut Store) {
         let unit = self.unit;
         let paths = &unit.finder.all;
         let mut value = from.map_or(plain(UNKNOWN), |from| self.value(from));
@@ -599,17 +599,27 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             ..if paths[to].volatile { plain(ABSENT) } else { value }
         };
         if let Some(source) = source.filter(|source| *source != to && !paths[to].volatile && !paths[*source].volatile) {
-            if store[source].tag == ABSENT {
-                store[source] = State {
-                    same: store[source].same,
-                    ..plain(UNKNOWN)
-                };
-            }
-            copies::copy(store, paths, to, source);
+            self.copy(to, source, store);
         }
-        for dependent in &unit.dependents[to] {
-            copies::leave(store, paths, *dependent);
-            store[*dependent] = plain(ABSENT);
+        self.unset(&unit.dependents[to], store);
+    }
+
+    /// Notes that the path now holds what `source` holds.
+    fn copy(&self, to: usize, source: usize, store: &mut Store) {
+        if store[source].tag == ABSENT {
+            store[source] = State {
+                same: store[source].same,
+                ..plain(UNKNOWN)
+            };
+        }
+        copies::copy(store, &self.unit.finder.all, to, source);
+    }
+
+    /// Forgets the paths until they are read again.
+    fn unset(&self, forgotten: &[usize], store: &mut Store) {
+        for path in forgotten {
+            copies::leave(store, &self.unit.finder.all, *path);
+            store[*path] = plain(ABSENT);
         }
     }
 
@@ -620,10 +630,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             self.invalidated = true;
         }
         let (forgotten, reached) = unit.forgotten(forget);
-        for path in &reached {
-            copies::leave(store, paths, *path);
-            store[*path] = plain(ABSENT);
-        }
+        self.unset(&reached, store);
         for path in &forgotten {
             if store[*path].tag == ABSENT {
                 continue;
@@ -879,21 +886,17 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             start,
         };
         arrivals.inputs[0] = Some(arrivals.start.clone());
-        let mut budget = count * 40 + 200;
-        while let Some(block) = arrivals.pending.pop_front() {
-            let Some(mut store) = arrivals.inputs[block].clone() else {
-                continue;
+        for _ in 0..count * 40 + 200 {
+            let Some(block) = arrivals.pending.pop_front() else {
+                return Some(arrivals.inputs);
             };
+            let mut store = arrivals.inputs[block].clone().unwrap_or_default();
             copies::normalize(&mut store, &unit.finder.all);
-            if budget == 0 {
-                return None;
-            }
-            budget -= 1;
             let sent = self.sent(block, store);
             let changed = arrivals.receive(block, sent);
             self.meet(&mut arrivals, changed);
         }
-        Some(arrivals.inputs)
+        arrivals.pending.is_empty().then_some(arrivals.inputs)
     }
 
     /// What the block sends along each of its ways out.
@@ -964,8 +967,13 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         };
         copies::set(held, test.path, on_hold);
         copies::set(failed, test.path, on_fail);
+        self.bind(test, held);
+    }
+
+    /// The locals a pattern binds are not null.
+    fn bind(&mut self, test: &Test, held: &mut Store) {
         for (bound, accessor) in &test.binds {
-            let full = &unit.finder.all[*bound].full;
+            let full = &self.unit.finder.all[*bound].full;
             let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
             let origin = &mut self.origins[known.origin as usize];
             if origin.producer.is_none() {
@@ -983,8 +991,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         let created = origin
             .filter(|origin| origin.kind == Kind::Created)
             .map(|origin| origin.value);
-        let returned = origin.filter(|origin| origin.kind == Kind::Returned);
-        let returned = returned.and_then(|origin| origin.name.clone());
+        let returned = origin
+            .filter(|origin| origin.kind == Kind::Returned)
+            .and_then(|origin| origin.name.clone());
         if before.tag == NONNULL && created.is_none() {
             return before;
         }

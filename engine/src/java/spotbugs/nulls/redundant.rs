@@ -327,36 +327,18 @@ impl<'a> Report<'_, '_, '_, '_, 'a> {
     /// Tests of a value that is known. A test in a `finally` body is compiled once per way out: it is redundant only
     /// if it is in every copy.
     fn tests(&self) {
-        let mut copies: HashMap<usize, Vec<u8>> = HashMap::new();
-        for (_, node, state) in &self.flow.checks {
-            copies.entry(node.id()).or_default().push(state.tag);
-        }
-        let mut seen = HashSet::new();
         let mut found: HashMap<u32, (u32, Candidate<'a>)> = HashMap::new();
-        for (block, node, state) in &self.flow.checks {
-            let is_known =
-                matches!(state.tag, NONNULL | NULL) && copies[&node.id()].iter().all(|tag| *tag == state.tag);
-            if !is_known || !seen.insert(node.id()) {
-                continue;
-            }
-            let Some((path, way)) = self.ruled_out(*block, state) else {
+        for (block, node, state) in self.known_tests() {
+            let Some((path, way)) = self.ruled_out(block, state) else {
                 continue;
             };
             let named = self.named(path, state);
-            if state.tag == NULL {
-                if way == Way::Own {
-                    self.null_check(*node, load_line(self.context, *node), named);
-                }
-                continue;
-            }
-            let Some((value, candidate)) = self.candidate(*node, state, (named, &way)) else {
-                continue;
-            };
-            let known = found
-                .get(&value)
-                .map(|(_, known)| (known.rank, known.node.start_byte()));
-            if known.is_none_or(|known| (candidate.rank, node.start_byte()) < known) {
-                found.insert(value, (state.origin, candidate));
+            if state.tag == NULL && way == Way::Own {
+                self.null_check(node, load_line(self.context, node), named);
+            } else if state.tag != NULL
+                && let Some((value, candidate)) = self.candidate(node, state, (named, &way))
+            {
+                keep_first(&mut found, value, (state.origin, candidate));
             }
         }
         let mut chosen: Vec<_> = found.into_values().collect();
@@ -364,6 +346,24 @@ impl<'a> Report<'_, '_, '_, '_, 'a> {
         for (origin, candidate) in chosen {
             self.nonnull_check(origin, candidate);
         }
+    }
+
+    /// The first copy of each test whose value is known to be null in every copy, or not null in every copy.
+    fn known_tests(&self) -> Vec<(usize, Node<'a>, &State)> {
+        let mut copies: HashMap<usize, Vec<u8>> = HashMap::new();
+        for (_, node, state) in &self.flow.checks {
+            copies.entry(node.id()).or_default().push(state.tag);
+        }
+        let mut seen = HashSet::new();
+        let checks = self.flow.checks.iter();
+        checks
+            .filter(|(_, node, state)| {
+                matches!(state.tag, NONNULL | NULL)
+                    && copies[&node.id()].iter().all(|tag| *tag == state.tag)
+                    && seen.insert(node.id())
+            })
+            .map(|(block, node, state)| (*block, *node, state))
+            .collect()
     }
 
     /// The tested path, and the way out that the known value rules out.
@@ -471,17 +471,14 @@ impl<'a> Report<'_, '_, '_, '_, 'a> {
             let counts = self.flow.read_counts.get(&node.id());
             counts.is_some_and(|(read, known)| read == known)
         };
-        let loads = self.flow.loads.iter();
-        let mut loads: Vec<_> = loads
+        let mut loads: Vec<_> = (self.flow.loads.iter())
             .filter(|(_, node)| is_everywhere(node) && !returned(*node))
             .collect();
         loads.sort_by_key(|(_, node)| node.start_byte());
         let mut named = HashSet::new();
+        loads.retain(|(origin, _)| named.insert(*origin));
         let mut placed = HashSet::new();
         for (origin, node) in loads {
-            if !named.insert(*origin) {
-                continue;
-            }
             let place = match self.flow.origins[*origin].name.as_deref() {
                 Some(name) => super::super::place::variable(label, name),
                 None => super::super::place::value(context, label, *node),
@@ -492,5 +489,13 @@ impl<'a> Report<'_, '_, '_, '_, 'a> {
                 context.report_listed(KNOWN_NULL, *node, line, message, place, 2, vec![label.to_string()]);
             }
         }
+    }
+}
+
+/// Keeps the finding for a value that comes before the one known so far.
+fn keep_first<'a>(found: &mut HashMap<u32, (u32, Candidate<'a>)>, value: u32, new: (u32, Candidate<'a>)) {
+    let rank = |(_, candidate): &(u32, Candidate)| (candidate.rank, candidate.node.start_byte());
+    if found.get(&value).is_none_or(|known| rank(&new) < rank(known)) {
+        found.insert(value, new);
     }
 }

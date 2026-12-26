@@ -113,58 +113,90 @@ fn appends(context: &Context, call: Node, details: &Details) -> bool {
 
 /// Turns the local variable into a builder, when everything done to it allows that; `None` when it does not.
 fn builder_fix(context: &Context, method: Node, declarator: Node, details: &Details) -> Option<Fix> {
-    let name = context.text(declarator.child_by_field_name("name")?);
-    let mut fix = Fix::new();
-    let mut failed = false;
-    let mut turned = false;
+    let mut turning = Turning {
+        context,
+        name: context.text(declarator.child_by_field_name("name")?),
+        declarator,
+        details,
+        fix: Fix::new(),
+        is_turned: false,
+    };
+    let mut is_possible = true;
     walk(method, |part| {
-        if failed {
-            return;
-        }
-        if part.id() == declarator.id() {
-            let value = part.child_by_field_name("value");
-            let is_empty = value.is_some_and(|value| empty_initializer(context, value));
-            let kind = value.and_then(|value| context.resolver.type_of(value));
-            let is_skipped = kind.is_some_and(|kind| !details.skip.is_empty() && under(context, &kind, details.skip));
-            if !is_empty || is_skipped {
-                failed = true;
-                return;
-            }
-            let declaration = parent(part);
-            let written = declaration.and_then(|declaration| declaration.child_by_field_name("type"));
-            if let Some(written) = written.filter(|written| context.text(*written) != "var") {
-                let builder = format!("{}.Builder", details.immutable);
-                let shown = qualify_type(context, part, &builder, &mut fix);
-                fix = std::mem::take(&mut fix).and(
-                    erased_tree(written).start_byte(),
-                    erased_tree(written).end_byte(),
-                    shown,
-                );
-            }
-            if let Some(value) = value {
-                let class = qualify_type(context, part, details.immutable, &mut fix);
-                fix = std::mem::take(&mut fix).and(value.start_byte(), value.end_byte(), format!("{class}.builder()"));
-            }
-            turned = true;
-            return;
-        }
-        if part.kind() != "identifier"
-            || context.text(part) != name
-            || !matches!(named(context, part), Some(Named::Variable(found)) if found.id() == declarator.id())
-        {
-            return;
-        }
-        let Some(holder) = parent(part) else { return };
-        if holder.kind() == "method_invocation" && holder.child_by_field_name("object") == Some(part) {
-            failed |= !appends(context, holder, details);
-        } else if holder.kind() == "field_access" && holder.child_by_field_name("object") == Some(part) {
-        } else if !turned {
-            failed = true;
-        } else if holder.kind() == "return_statement" {
-            fix = std::mem::take(&mut fix).insert(part.end_byte(), ".build()");
-        }
+        is_possible = is_possible
+            && if part.id() == declarator.id() {
+                turning.declare()
+            } else {
+                !turning.is_named(part) || turning.follow(part)
+            };
     });
-    (!failed).then_some(fix)
+    is_possible.then_some(turning.fix)
+}
+
+/// A local variable on the way to becoming a builder.
+struct Turning<'c, 'a> {
+    context: &'c Context<'a>,
+    name: &'c str,
+    declarator: Node<'a>,
+    details: &'c Details,
+    fix: Fix,
+    /// Its declaration was changed.
+    is_turned: bool,
+}
+
+impl Turning<'_, '_> {
+    /// Makes the declaration hold a builder; `false` when what it starts with does not allow that.
+    fn declare(&mut self) -> bool {
+        let (context, part) = (self.context, self.declarator);
+        let Some(value) = part.child_by_field_name("value") else {
+            return false;
+        };
+        let skip = self.details.skip;
+        let is_skipped = |kind: Type| !skip.is_empty() && under(context, &kind, skip);
+        if !empty_initializer(context, value) || context.resolver.type_of(value).is_some_and(is_skipped) {
+            return false;
+        }
+        self.declare_type();
+        let class = qualify_type(context, part, self.details.immutable, &mut self.fix);
+        self.replace(value, format!("{class}.builder()"));
+        self.is_turned = true;
+        true
+    }
+
+    fn declare_type(&mut self) {
+        let (context, part) = (self.context, self.declarator);
+        let written = parent(part).and_then(|declaration| declaration.child_by_field_name("type"));
+        if let Some(written) = written.filter(|written| context.text(*written) != "var") {
+            let builder = format!("{}.Builder", self.details.immutable);
+            let shown = qualify_type(context, part, &builder, &mut self.fix);
+            self.replace(erased_tree(written), shown);
+        }
+    }
+
+    fn replace(&mut self, node: Node, text: String) {
+        self.fix = std::mem::take(&mut self.fix).and(node.start_byte(), node.end_byte(), text);
+    }
+
+    fn is_named(&self, part: Node) -> bool {
+        part.kind() == "identifier"
+            && self.context.text(part) == self.name
+            && matches!(named(self.context, part), Some(Named::Variable(found)) if found.id() == self.declarator.id())
+    }
+
+    /// Follows a use of the variable; `false` when a builder does not allow it.
+    fn follow(&mut self, part: Node) -> bool {
+        let Some(holder) = parent(part) else { return true };
+        let is_object = holder.child_by_field_name("object") == Some(part);
+        match holder.kind() {
+            "method_invocation" if is_object => return appends(self.context, holder, self.details),
+            "field_access" if is_object => return true,
+            "return_statement" if self.is_turned => {
+                self.fix = std::mem::take(&mut self.fix).insert(part.end_byte(), ".build()");
+            }
+            _ => {}
+        }
+        self.is_turned
+    }
 }
 
 /// The details of the first kind of collection the method returns, or none.

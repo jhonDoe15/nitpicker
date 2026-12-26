@@ -136,10 +136,9 @@ fn visible_above<'h>(context: &Context, chain: &'h [String]) -> HashMap<String, 
             visible.entry(other.name.clone()).or_default().push(inherited);
         }
         for other in lombok::written(context, holder).filter(|method| is_static(method)) {
-            if let Some((parameters, returns)) = descriptor_method(&other.descriptor) {
-                let inherited = (holder, parameters, returns.erased());
-                visible.entry(other.name.clone()).or_default().push(inherited);
-            }
+            let inherited = descriptor_method(&other.descriptor)
+                .map(|(parameters, returns)| (holder, parameters, returns.erased()));
+            visible.entry(other.name.clone()).or_default().extend(inherited);
         }
     }
     visible

@@ -191,34 +191,41 @@ fn remove_equals(context: &Context, node: Node, left: Node, right: Node, greater
 }
 
 fn call_fix(context: &Context, node: Node, call: Node, left: Node, right: Node, greater: bool) -> Option<Fix> {
-    let name = call.child_by_field_name("name").map(|name| context.text(name))?;
-    let receiver = call.child_by_field_name("object");
-    if matches!(name, "size" | "length") {
-        let classes: &[&str] = if name == "size" { &SIZE_CLASSES } else { &LENGTH_CLASSES };
-        let owner = receiver_name(context, call, false);
-        let is_own_size = owner.is_some_and(|owner| is_descendant(context, &owner, classes));
-        let iterables = "com.google.common.collect.Iterables";
-        if is_own_size || name == "size" && static_on_class(context, call, iterables, &["size"]) {
-            if !has_is_empty(context, receiver) {
-                return Some(remove_equals(context, node, left, right, greater));
-            }
-            let given = if is_own_size { Vec::new() } else { arguments(call) };
-            let given: Vec<&str> = given.into_iter().map(|argument| context.text(argument)).collect();
-            let text = format!("!{}.isEmpty({})", context.text(receiver?), given.join(","));
-            return Some(Fix::replace(node.start_byte(), node.end_byte(), text));
+    let replace = |text: String| Some(Fix::replace(node.start_byte(), node.end_byte(), text));
+    if let Some(given) = counted(context, call) {
+        let receiver = call.child_by_field_name("object");
+        if !has_is_empty(context, receiver) {
+            return Some(remove_equals(context, node, left, right, greater));
         }
+        return replace(format!("!{}.isEmpty({})", context.text(receiver?), given.join(",")));
     }
-    if is_proto_count(context, call) {
-        let source = context.text(call);
-        let found = proto_count().captures(source)?;
-        let replaced = proto_count().replacen(source, 1, format!("get{}List", &found[1]));
-        return Some(Fix::replace(
-            node.start_byte(),
-            node.end_byte(),
-            format!("!{replaced}.isEmpty()"),
-        ));
+    if !is_proto_count(context, call) {
+        return None;
     }
-    None
+    let source = context.text(call);
+    let found = proto_count().captures(source)?;
+    let replaced = proto_count().replacen(source, 1, format!("get{}List", &found[1]));
+    replace(format!("!{replaced}.isEmpty()"))
+}
+
+/// What the `isEmpty` that fits a call of `size` or `length` takes.
+fn counted<'c>(context: &'c Context, call: Node) -> Option<Vec<&'c str>> {
+    let name = call.child_by_field_name("name").map(|name| context.text(name))?;
+    let classes: &[&str] = match name {
+        "size" => &SIZE_CLASSES,
+        "length" => &LENGTH_CLASSES,
+        _ => return None,
+    };
+    let owner = receiver_name(context, call, false);
+    if owner.is_some_and(|owner| is_descendant(context, &owner, classes)) {
+        return Some(Vec::new());
+    }
+    let iterables = "com.google.common.collect.Iterables";
+    let is_iterables = name == "size" && static_on_class(context, call, iterables, &["size"]);
+    is_iterables.then(|| {
+        let given = arguments(call).into_iter();
+        given.map(|argument| context.text(argument)).collect()
+    })
 }
 
 fn is_known_checked(context: &Context, kind: &Type) -> bool {

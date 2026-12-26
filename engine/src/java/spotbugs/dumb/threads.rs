@@ -328,12 +328,12 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
             if let Some((called, shown)) =
                 thread_passed(context, node).filter(|(called, _)| seen.insert(called.clone()))
             {
-                report_passed(context, node, (&called, &shown), label);
+                report_passed(context, node, &[&called, &shown, label]);
             }
             if node.kind() != "method_invocation" {
                 continue;
             }
-            for (pattern, priority, message) in problems(context, own, method, node) {
+            for (pattern, priority, message) in problems(context, own, (method, node)) {
                 if seen.insert(pattern.to_string()) {
                     context.report_listed(
                         pattern,
@@ -350,7 +350,7 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     }
 }
 
-fn report_passed(context: &Context, node: Node, (called, shown): (&str, &str), label: &str) {
+fn report_passed(context: &Context, node: Node, [called, shown, label]: &[&str; 3]) {
     let line = if node.kind() == "method_invocation" {
         call_line(context, node)
     } else {
@@ -372,49 +372,54 @@ fn report_passed(context: &Context, node: Node, (called, shown): (&str, &str), l
 }
 
 /// What is wrong with a call, each with its priority and message.
-fn problems(context: &Context, own: &str, method: &Compiled, node: Node) -> Vec<(&'static str, u8, String)> {
+fn problems(context: &Context, own: &str, (method, node): (&Compiled, Node)) -> Vec<(&'static str, u8, String)> {
     let label = &method.label;
     let name = method_name(label);
-    let mut found = Vec::new();
-    let skip_gc =
-        name.starts_with("gc") || name.ends_with("gc") || name.starts_with("test") || launcher(context, method);
-    if !skip_gc && collects(context, own, node) {
-        found.push((
-            GC,
-            1,
-            format!("{label} forces garbage collection; extremely dubious except in benchmarking code"),
-        ));
-    }
-    let skip_exit = name.contains("exit") || name.contains("Exit") || name.contains("main");
-    if !skip_exit && static_on(context, node, "java.lang.System", "exit") && !is_static(context, method) {
-        found.push((
-            EXIT,
-            2,
-            format!("{label} invokes System.exit(...), which shuts down the entire virtual machine"),
-        ));
-    }
-    if finalizes(context, node) {
-        found.push((
-            FINALIZERS,
-            1,
-            format!("{label} invokes dangerous method runFinalizersOnExit"),
-        ));
-    }
-    if resizes_scheduled(context, own, node) {
-        found.push((
-            FUTILE,
-            1,
-            format!("Futile attempt to change max pool size of ScheduledThreadPoolExecutor in {label}"),
-        ));
-    }
-    if waits_on_condition(context, node) {
-        found.push((
-            CONDITION_WAIT,
-            1,
-            format!("Monitor wait() called on a Condition in {label}"),
-        ));
-    }
-    found
+    let has = |part: &str| name.contains(part);
+    let may_collect =
+        || name.starts_with("gc") || name.ends_with("gc") || name.starts_with("test") || launcher(context, method);
+    let may_exit = || has("exit") || has("Exit") || has("main") || is_static(context, method);
+    let checks = [
+        (
+            collects(context, own, node) && !may_collect(),
+            (GC, 1),
+            (
+                "",
+                " forces garbage collection; extremely dubious except in benchmarking code",
+            ),
+        ),
+        (
+            static_on(context, node, "java.lang.System", "exit") && !may_exit(),
+            (EXIT, 2),
+            (
+                "",
+                " invokes System.exit(...), which shuts down the entire virtual machine",
+            ),
+        ),
+        (
+            finalizes(context, node),
+            (FINALIZERS, 1),
+            ("", " invokes dangerous method runFinalizersOnExit"),
+        ),
+        (
+            resizes_scheduled(context, own, node),
+            (FUTILE, 1),
+            (
+                "Futile attempt to change max pool size of ScheduledThreadPoolExecutor in ",
+                "",
+            ),
+        ),
+        (
+            waits_on_condition(context, node),
+            (CONDITION_WAIT, 1),
+            ("Monitor wait() called on a Condition in ", ""),
+        ),
+    ];
+    checks
+        .into_iter()
+        .filter(|(is_wrong, ..)| *is_wrong)
+        .map(|(_, (pattern, priority), (before, after))| (pattern, priority, format!("{before}{label}{after}")))
+        .collect()
 }
 
 /// `setMaximumPoolSize` on a `ScheduledThreadPoolExecutor`, not through `super` or a new anonymous class.

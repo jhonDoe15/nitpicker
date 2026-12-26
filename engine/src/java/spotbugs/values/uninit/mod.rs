@@ -235,8 +235,8 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
             statements::member_label(context, own, class, constructor.unwrap_or(class))
         };
         if let Some(label) = label {
-            for read in early_reads(context, own, constructor, &initializers) {
-                report(context, own, (&label, &parameters), &read);
+            for read in early_reads(walk::Walk::new(context, own), constructor, &initializers) {
+                report(context, (own, &label, &parameters), &read);
             }
         }
     }
@@ -244,8 +244,7 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
 
 /// The reads of fields not set yet, when a constructor runs with the initializers of its class.
 fn early_reads<'a>(
-    context: &Context<'a>,
-    own: &str,
+    mut walk: walk::Walk<'_, 'a>,
     constructor: Option<Node<'a>>,
     initializers: &[Node<'a>],
 ) -> Vec<walk::Read<'a>> {
@@ -257,14 +256,13 @@ fn early_reads<'a>(
         .position(|part| part.kind() == "explicit_constructor_invocation")
         .map_or(0, |at| at + 1);
     let rest = statements.split_off(first);
-    let mut walk = walk::Walk::new(context, own);
     for part in statements.into_iter().chain(initializers.iter().copied()).chain(rest) {
         walk.visit(part);
     }
     walk.found
 }
 
-fn report(context: &Context, own: &str, (label, parameters): (&str, &[Parameter]), read: &walk::Read) {
+fn report(context: &Context, (own, label, parameters): (&str, &str, &[Parameter]), read: &walk::Read) {
     let Some((_, field)) = context.resolver.index.field(own, &read.field) else {
         return;
     };

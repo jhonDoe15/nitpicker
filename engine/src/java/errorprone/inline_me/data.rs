@@ -188,37 +188,39 @@ impl Names<'_, '_, '_, '_> {
     }
 
     fn add_ident(&mut self, node: Node) {
-        if self.context.text(node) == "this" {
+        let parent = ident_parent(node);
+        if self.context.text(node) == "this" || parent == Parent::MemberSelect {
             return;
         }
-        let parent = ident_parent(node);
-        let found = sym::ident(self.context, self.scopes, node);
-        let Some(found) = found.filter(|found| found.kind != Kind::Local && parent != Parent::MemberSelect) else {
+        let Some(found) = sym::ident(self.context, self.scopes, node).filter(|found| found.kind != Kind::Local) else {
             return;
         };
         let index = self.context.resolver.index;
-        let owner = found.owner.as_deref();
         let is_created = parent == Parent::NewClass;
-        if !is_created && owner.is_some_and(|owner| index.is_subtype(&self.class, owner)) {
-            let mut qualifier = "this";
-            if found.is_static {
-                add_import(&mut self.imports, &self.class_name);
-                qualifier = self.class_name.rsplit('.').next().unwrap_or_default();
-            }
-            if !no_qualification(parent) {
-                self.qualified.insert(node.id(), qualifier.to_string());
-            }
-            return;
+        if !is_created
+            && let Some(owner) = &found.owner
+            && index.is_subtype(&self.class, owner)
+        {
+            return self.qualify_own(node, found.is_static);
         }
-        let is_created_type = || {
-            let creation = crate::engine::source::parent(node);
-            is_created && creation.and_then(|creation| creation.child_by_field_name("type")) == Some(node)
-        };
-        if !found.is_static || is_created_type() {
+        let is_type = |creation: Node| creation.child_by_field_name("type") == Some(node);
+        if !found.is_static || (is_created && crate::engine::source::parent(node).is_some_and(is_type)) {
             add_import(&mut self.imports, &found.qualified);
         } else {
-            let owner = owner.map_or_default(sym::javac_name);
+            let owner = found.owner.as_deref().map_or_default(sym::javac_name);
             self.static_imports.insert(format!("{owner}.{}", found.qualified));
+        }
+    }
+
+    /// Notes the qualifier that a member of the class itself needs outside it.
+    fn qualify_own(&mut self, node: Node, is_static: bool) {
+        let mut qualifier = "this";
+        if is_static {
+            add_import(&mut self.imports, &self.class_name);
+            qualifier = self.class_name.rsplit('.').next().unwrap_or_default();
+        }
+        if !no_qualification(ident_parent(node)) {
+            self.qualified.insert(node.id(), qualifier.to_string());
         }
     }
 }

@@ -114,44 +114,56 @@ fn check_clone(context: &Context, shape: &Shape, clone: Node) {
     } else {
         lines::method_start(context, clone)
     };
-    let Some(line) = line else { return };
-    let supered = holds(clone, &|node| calls_clone(context, node, true));
-    let cloneable = context
-        .resolver
-        .index
-        .is_subtype_seen(&shape.own, "java.lang.Cloneable");
-    let label = names::method(context, &shape.own, clone, None);
-    let binary = names::binary(context, &shape.own);
-    let (pattern, message, priority, argument) = if !cloneable && !super::singletons::throws_unsupported(context, clone)
-    {
-        let in_clone = shape.class.kind() == "object_creation_expression"
-            && crate::engine::source::ancestor(shape.class, &["method_declaration"])
-                .is_some_and(|around| super::singletons::is_clone(context, around));
-        let certain = supered || covariant(context, clone) || in_clone;
-        (
-            "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
-            format!("{binary} defines clone() but doesn't implement Cloneable"),
-            if certain { 1 } else { 2 },
-            binary,
-        )
-    } else if !supered
-        && shape.class.kind() == "class_declaration"
-        && visible(shape.class)
-        && !never_returns(context, clone)
-        && !has_modifier(shape.class, "final")
-    {
-        let extended = context.project.extended.contains(&shape.own);
-        (
-            "CN_IDIOM_NO_SUPER_CALL",
-            format!("{label} does not call super.clone()"),
-            if extended { 1 } else { 2 },
-            label.clone(),
-        )
+    let index = context.resolver.index;
+    let is_cloneable = index.is_subtype_seen(&shape.own, "java.lang.Cloneable");
+    let problem = if !is_cloneable && !super::singletons::throws_unsupported(context, clone) {
+        Some(not_cloneable(context, shape, clone))
     } else {
-        return;
+        no_super_call(context, shape, clone)
     };
-    let place = place::function(&label);
-    context.report_listed(pattern, clone, line, message, place, priority, vec![argument]);
+    if let (Some(line), Some((pattern, priority, message, argument))) = (line, problem) {
+        let place = place::function(&names::method(context, &shape.own, clone, None));
+        context.report_listed(pattern, clone, line, message, place, priority, vec![argument]);
+    }
+}
+
+/// A pattern with its priority, message and argument.
+type Problem = (&'static str, u8, String, String);
+
+fn not_cloneable(context: &Context, shape: &Shape, clone: Node) -> Problem {
+    let binary = names::binary(context, &shape.own);
+    let is_in_clone = || {
+        shape.class.kind() == "object_creation_expression"
+            && crate::engine::source::ancestor(shape.class, &["method_declaration"])
+                .is_some_and(|around| super::singletons::is_clone(context, around))
+    };
+    let is_certain = calls_super(context, clone) || covariant(context, clone) || is_in_clone();
+    (
+        "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+        if is_certain { 1 } else { 2 },
+        format!("{binary} defines clone() but doesn't implement Cloneable"),
+        binary,
+    )
+}
+
+fn no_super_call(context: &Context, shape: &Shape, clone: Node) -> Option<Problem> {
+    let class = shape.class;
+    let is_open = class.kind() == "class_declaration" && visible(class) && !has_modifier(class, "final");
+    if !is_open || calls_super(context, clone) || never_returns(context, clone) {
+        return None;
+    }
+    let label = names::method(context, &shape.own, clone, None);
+    let is_extended = context.project.extended.contains(&shape.own);
+    Some((
+        "CN_IDIOM_NO_SUPER_CALL",
+        if is_extended { 1 } else { 2 },
+        format!("{label} does not call super.clone()"),
+        label,
+    ))
+}
+
+fn calls_super(context: &Context, clone: Node) -> bool {
+    holds(clone, &|node| calls_clone(context, node, true))
 }
 
 /// Checks a class that implements `Cloneable` but neither defines nor uses `clone()`.

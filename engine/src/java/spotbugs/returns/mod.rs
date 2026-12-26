@@ -26,6 +26,7 @@ pub use {
 };
 
 use super::{Context, names};
+use crate::engine::finding::Finding;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{children, parent};
 use crate::java::types::expr::Call;
@@ -566,7 +567,7 @@ struct Reporter<'r, 'a> {
     context: &'r Context<'a>,
     seen: HashSet<(&'static str, String, String, u8)>,
     /// Findings that only hold once other files have been read.
-    waiting: Vec<(settle::Wait, crate::engine::finding::Finding)>,
+    waiting: Vec<(settle::Wait, Finding)>,
 }
 
 impl Reporter<'_, '_> {
@@ -602,25 +603,13 @@ impl Reporter<'_, '_> {
         if priority > 2 || !self.is_new(NO_SIDE_EFFECT, (label, &callee.full), priority) {
             return;
         }
-        let shown = &callee.shown;
-        let listed = if callee.known.is_some() { shown } else { &callee.full };
-        let place = format!(
-            "function:{}|{}@{shown}",
-            listed.strip_prefix("java.lang.").unwrap_or(listed),
-            context.resolver.scope.package
-        );
-        let message = format!("Return value of {shown} ignored, but method has no side effect");
-        let found = context.finding_listed(
-            NO_SIDE_EFFECT,
-            dropped.node,
-            dropped.line,
-            message,
-            place,
-            vec![shown.clone()],
-        );
-        let Some(mut finding) = found else { return };
-        finding.priority = Some(priority);
-        match callee.known {
+        let Some(finding) = pure_call(context, dropped, callee).map(|finding| Finding {
+            priority: Some(priority),
+            ..finding
+        }) else {
+            return;
+        };
+        match &callee.known {
             Some(known) if known.ignored => match known.named {
                 Some(named) if named != callee.lookup => {
                     self.waiting
@@ -634,4 +623,23 @@ impl Reporter<'_, '_> {
             _ => {}
         }
     }
+}
+
+/// The finding for a dropped result of a call without a side effect.
+fn pure_call(context: &Context, dropped: &Dropped, callee: &Callee) -> Option<Finding> {
+    let shown = &callee.shown;
+    let listed = if callee.known.is_some() { shown } else { &callee.full };
+    let place = format!(
+        "function:{}|{}@{shown}",
+        listed.strip_prefix("java.lang.").unwrap_or(listed),
+        context.resolver.scope.package
+    );
+    context.finding_listed(
+        NO_SIDE_EFFECT,
+        dropped.node,
+        dropped.line,
+        format!("Return value of {shown} ignored, but method has no side effect"),
+        place,
+        vec![shown.clone()],
+    )
 }

@@ -132,36 +132,33 @@ impl<'t> Size<'_, '_, 't> {
                     as i64,
                 ("identifier", Some(None)) => keys.len() as i64 + 1,
                 (_, Some(_)) => return None,
-                (_, None) => match self.context.resolver.constant_number(part)? {
-                    Constant::Int(value) => i64::from(value),
-                    Constant::Char(value) => i64::from(value),
-                    _ => return None,
-                },
+                (_, None) => self.number(part)?,
             };
             keys.push(key);
         }
         Some(keys)
     }
 
+    fn number(&self, node: Node<'t>) -> Option<i64> {
+        match self.context.resolver.constant_number(node)? {
+            Constant::Int(value) => Some(i64::from(value)),
+            Constant::Char(value) => Some(i64::from(value)),
+            _ => None,
+        }
+    }
+
     fn arm(&mut self, arm: Node<'t>, is_last: bool) {
-        let parts: Vec<Node> = named_children(arm)
-            .into_iter()
-            .filter(|part| !matches!(part.kind(), "switch_label" | "line_comment" | "block_comment"))
-            .collect();
-        for (index, part) in parts.iter().enumerate() {
-            if arm.kind() == "switch_rule" {
-                self.statement(*part);
-                if !is_last && completes(*part) {
-                    self.add(3);
-                }
-                continue;
-            }
-            let trailing = is_last
-                && index + 1 == parts.len()
-                && part.kind() == "break_statement"
-                && part.named_child(0).is_none();
-            if !trailing {
-                self.statement(*part);
+        let mut parts = named_children(arm);
+        parts.retain(|part| !matches!(part.kind(), "switch_label" | "line_comment" | "block_comment"));
+        let is_rule = arm.kind() == "switch_rule";
+        let is_plain_break = |part: &Node| part.kind() == "break_statement" && part.named_child(0).is_none();
+        if !is_rule && is_last && parts.last().is_some_and(is_plain_break) {
+            parts.pop();
+        }
+        for part in parts {
+            self.statement(part);
+            if is_rule && !is_last && completes(part) {
+                self.add(3);
             }
         }
     }

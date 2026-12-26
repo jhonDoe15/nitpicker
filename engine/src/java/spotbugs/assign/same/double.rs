@@ -158,10 +158,10 @@ fn store<'a, 'p>(statement: Node<'a>, puts: &'p HashMap<usize, &'p Put<'a>>) -> 
 /// The store into a field a statement ends with, also an increment, a field initializer or the value of the one
 /// local a declaration declares (with that local, whose store follows); none for a default value (`null`, `0`).
 fn first_store<'a, 'p>(
-    context: &Context,
+    context: &'p Context<'a>,
     statement: Node<'a>,
     puts: &'p HashMap<usize, &'p Put<'a>>,
-) -> Option<(&'p Put<'a>, Option<Node<'a>>)> {
+) -> Option<First<'p, 'a>> {
     let (expression, local) = match statement.kind() {
         "expression_statement" => (unwrap(statement.named_child(0)?), None),
         "variable_declarator" => (statement, None),
@@ -172,7 +172,7 @@ fn first_store<'a, 'p>(
         _ => return None,
     };
     let put = puts.get(&expression.id()).copied()?;
-    (!stored_value(put.at).is_some_and(|value| default_value(context, value))).then_some((put, local))
+    (!stored_value(put.at).is_some_and(|value| default_value(context, value))).then_some(First { context, put, local })
 }
 
 /// The line javac gives a store: a field initializer's is the line of its name.
@@ -307,8 +307,8 @@ fn pairs<'a>(
         steps(block, initializers, &mut parts);
         for (at, step) in parts.iter().enumerate() {
             let Step::Statement(node) = step else { continue };
-            if let Some((first, local)) = first_store(context, *node, &puts)
-                && let Some((second, same)) = second_store(context, first, local, &parts[at + 1..], &puts)
+            if let Some(first) = first_store(context, *node, &puts)
+                && let Some((second, same)) = first.second(&parts[at + 1..], &puts)
             {
                 out.push((second.at, same, second.field.clone(), second.qualifying.clone()));
             }
@@ -346,50 +346,6 @@ fn is_bumped(context: &Context, put: &Put) -> bool {
             super::super::super::fields::field_key(context, target).as_ref() == Some(&put.field)
                 && object(target) == put.at.child_by_field_name("left").map_or_default(object)
         })
-}
-
-/// The next store into the field of `first`, with whether it stores the same value, when nothing in between keeps
-/// SpotBugs from seeing the two as one double assignment.
-fn second_store<'p, 'a>(
-    context: &Context<'a>,
-    first: &Put<'a>,
-    local: Option<Node<'a>>,
-    later: &[Step<'a>],
-    puts: &'p HashMap<usize, &'p Put<'a>>,
-) -> Option<(&'p Put<'a>, bool)> {
-    let mut between = Vec::new();
-    for later in later {
-        let (node, after) = match later {
-            Step::Statement(node) => (*node, None),
-            Step::Value(node, after) => (*node, Some(*after)),
-            Step::Jump => return None,
-        };
-        if let Some(second) =
-            store(node, puts).filter(|second| second.field == first.field && second.receiver == first.receiver)
-        {
-            let value = second
-                .at
-                .child_by_field_name("right")
-                .filter(|value| !interrupts(context, *value) && !reads(context, *value, &first.field))?;
-            let lines = super::line(context, second.at).checked_sub(stored_line(context, first.at))?;
-            if lines > 1 || super::super::super::catches::store_gap(context, local, &between, second.at) > WINDOW {
-                return None;
-            }
-            let same = stored_value(first.at)
-                .is_some_and(|one| item(context, one, &first.value) == item(context, value, &second.value));
-            return Some((second, same));
-        }
-        let passes = if after.is_some() {
-            !interrupts(context, node)
-        } else {
-            plain(context, node)
-        };
-        if !passes || reads(context, node, &first.field) {
-            return None;
-        }
-        between.push((node, after));
-    }
-    None
 }
 
 pub fn check<'a>(
@@ -439,4 +395,57 @@ pub fn check<'a>(
         ));
     }
     out
+}
+
+/// The first store of a pair.
+struct First<'p, 'a> {
+    context: &'p Context<'a>,
+    put: &'p Put<'a>,
+    /// The local the statement declares with the stored value.
+    local: Option<Node<'a>>,
+}
+
+impl<'p, 'a> First<'p, 'a> {
+    /// The next store into the field, with whether it stores the same value, when nothing in between keeps SpotBugs
+    /// from seeing the two as one double assignment.
+    fn second(&self, later: &[Step<'a>], puts: &'p HashMap<usize, &'p Put<'a>>) -> Option<(&'p Put<'a>, bool)> {
+        let mut between = Vec::new();
+        for step in later {
+            let (node, after) = match step {
+                Step::Statement(node) => (*node, None),
+                Step::Value(node, after) => (*node, Some(*after)),
+                Step::Jump => return None,
+            };
+            let is_same_field = |put: &&Put| put.field == self.put.field && put.receiver == self.put.receiver;
+            if let Some(second) = store(node, puts).filter(is_same_field) {
+                return Some((second, self.is_repeated_by(second, &between)?));
+            }
+            let passes = match after {
+                Some(_) => !interrupts(self.context, node),
+                None => plain(self.context, node),
+            };
+            if !passes || reads(self.context, node, &self.put.field) {
+                return None;
+            }
+            between.push((node, after));
+        }
+        None
+    }
+
+    /// Whether the second store stores the same value; nothing when the two are too far apart.
+    fn is_repeated_by(&self, second: &Put<'a>, between: &[(Node<'a>, Option<usize>)]) -> Option<bool> {
+        let (context, first) = (self.context, self.put);
+        let value = second
+            .at
+            .child_by_field_name("right")
+            .filter(|value| !interrupts(context, *value) && !reads(context, *value, &first.field))?;
+        let lines = super::line(context, second.at).checked_sub(stored_line(context, first.at))?;
+        let gap = || super::super::super::catches::store_gap(context, self.local, between, second.at);
+        if lines > 1 || gap() > WINDOW {
+            return None;
+        }
+        let is_same = stored_value(first.at)
+            .is_some_and(|one| item(context, one, &first.value) == item(context, value, &second.value));
+        Some(is_same)
+    }
 }

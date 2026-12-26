@@ -86,46 +86,17 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
     let inside = |name: &str| field(name).map_or(Held::Unknown, |value| held_at(context, value, depth + 1));
     match node.kind() {
         "cast_expression" => match field("type").map_or_default(|kind| context.text(kind)) {
-            kind @ ("int" | "long") => {
-                known(inside("value"))
-                    .and_then(|text| text.parse::<i64>().ok())
-                    .map_or(Held::Unknown, |number| {
-                        let number = if kind == "int" {
-                            i64::from(number as i32)
-                        } else {
-                            number
-                        };
-                        Held::Text(number.to_string())
-                    })
-            }
+            kind @ ("int" | "long") => cut_to(kind, inside("value")),
             "String" | "java.lang.String" => inside("value"),
             _ => Held::Unknown,
         },
         "ternary_expression" => match field("condition").and_then(|test| truth(context, test, depth + 1)) {
             Some(true) => inside("consequence"),
             Some(false) => inside("alternative"),
-            None => match (inside("consequence"), inside("alternative")) {
-                (Held::Text(one), Held::Text(other)) if one == other => Held::Text(one),
-                _ => Held::Unknown,
-            },
+            None => agreed(inside("consequence"), inside("alternative")),
         },
         "switch_expression" => arms(context, node, depth),
-        "binary_expression" => {
-            let operator = field("operator").map_or_default(|operator| context.text(operator));
-            if width(context, node).is_some() {
-                return computed(context, node, operator, inside("left"), inside("right"));
-            }
-            if operator != "+" {
-                return Held::Unknown;
-            }
-            let side = |name: &str| field(name).and_then(|side| part(context, side, depth + 1));
-            match (side("left"), side("right")) {
-                (Some(left), Some(right)) if context.resolver.constant_number(node).is_none() => {
-                    Held::Text(left + &right)
-                }
-                _ => Held::Unknown,
-            }
-        }
+        "binary_expression" => binary(context, node, depth),
         "assignment_expression" if field("operator").is_some_and(|operator| context.text(operator) == "=") => {
             inside("right")
         }
@@ -144,6 +115,41 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
         "identifier" | "field_access" => field_key(context, node).map_or(Held::Unknown, Held::Field),
         _ => Held::Unknown,
     }
+}
+
+/// What two ways to a value agree on.
+fn agreed(one: Held, other: Held) -> Held {
+    match (one, other) {
+        (Held::Text(one), Held::Text(other)) if one == other => Held::Text(one),
+        _ => Held::Unknown,
+    }
+}
+
+fn binary(context: &Context, node: Node, depth: usize) -> Held {
+    let field = |name: &str| node.child_by_field_name(name);
+    let operator = field("operator").map_or_default(|operator| context.text(operator));
+    if width(context, node).is_some() {
+        let inside = |name: &str| field(name).map_or(Held::Unknown, |value| held_at(context, value, depth + 1));
+        return computed(context, node, operator, inside("left"), inside("right"));
+    }
+    if operator != "+" {
+        return Held::Unknown;
+    }
+    let side = |name: &str| field(name).and_then(|side| part(context, side, depth + 1));
+    match (side("left"), side("right")) {
+        (Some(left), Some(right)) if context.resolver.constant_number(node).is_none() => Held::Text(left + &right),
+        _ => Held::Unknown,
+    }
+}
+
+/// The number a cast to `int` or `long` makes of a value.
+fn cut_to(kind: &str, value: Held) -> Held {
+    let number = known(value).and_then(|text| text.parse::<i64>().ok());
+    let number = number.map(|number| match kind {
+        "int" => i64::from(number as i32),
+        _ => number,
+    });
+    number.map_or(Held::Unknown, |number| Held::Text(number.to_string()))
 }
 
 /// What a constant expression holds; javac folds it.

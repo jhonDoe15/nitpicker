@@ -70,21 +70,23 @@ pub fn thrown_only(unit: &Unit, node: Node) -> bool {
 pub fn leaving(unit: &Unit) -> Vec<bool> {
     let blocks = &unit.cfg.blocks;
     let mut leaves = vec![false; blocks.len()];
-    let mut grown = true;
-    while grown {
-        grown = false;
+    let mut has_grown = true;
+    while has_grown {
+        has_grown = false;
         for (block, code) in blocks.iter().enumerate() {
-            let is_onward = match &code.exit {
-                Exit::End => true,
-                Exit::Jump(to) => leaves[*to],
-                Exit::Branch(_, holds, fails) => leaves[*holds] || leaves[*fails],
-                Exit::Any(all) => all.iter().any(|to| leaves[*to]),
-            };
-            if is_onward && !leaves[block] {
-                leaves[block] = true;
-                grown = true;
-            }
+            let is_new = !leaves[block] && is_left(&code.exit, &leaves);
+            leaves[block] |= is_new;
+            has_grown |= is_new;
         }
     }
     leaves
+}
+
+fn is_left(exit: &Exit, leaves: &[bool]) -> bool {
+    match exit {
+        Exit::End => true,
+        Exit::Jump(to) => leaves[*to],
+        Exit::Branch(_, holds, fails) => leaves[*holds] || leaves[*fails],
+        Exit::Any(all) => all.iter().any(|to| leaves[*to]),
+    }
 }

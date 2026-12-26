@@ -250,7 +250,7 @@ fn call(context: &Context, node: Node, mode: Mode) {
     let is_static = method.is_static;
     let takes_object = matches!(&method.parameters[..], [Type::Class(parameter, _)] if parameter == OBJECT);
     let handle_all = || args.iter().for_each(|argument| handle(context, node, *argument, mode));
-    if takes_object && is_shown(context, &resolved, name, mode) {
+    if takes_object && is_shown(context, &resolved, mode) {
         handle_all();
     }
     if !is_static && method.parameters.is_empty() && name == "toString" {
@@ -274,7 +274,8 @@ fn call(context: &Context, node: Node, mode: Mode) {
 }
 
 /// Whether the call turns its only argument into text: `String.valueOf`, or printing and appending it.
-fn is_shown(context: &Context, call: &Call, name: &str, mode: Mode) -> bool {
+fn is_shown(context: &Context, call: &Call, mode: Mode) -> bool {
+    let name = call.method.name.as_str();
     if call.method.is_static {
         return name == "valueOf" && call.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type);
     }

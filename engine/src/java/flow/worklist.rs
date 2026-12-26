@@ -49,3 +49,70 @@ impl<S: Clone> Worklist<S> {
         }
     }
 }
+
+/// Works on the blocks of a graph until nothing changes: `run` goes over all of them in order again and again.
+pub struct Sweep {
+    pub blocks: usize,
+    /// How often at most; for `follow`, the blocks to work on.
+    pub rounds: usize,
+}
+
+impl Sweep {
+    /// What is known at the start of each block that can run. `after` gives the blocks that can run after one, with
+    /// what is known there, and `join` what holds on both of two ways to a block.
+    pub fn run<S: Clone + PartialEq>(
+        &self,
+        start: S,
+        after: impl Fn(usize, &S) -> Vec<(usize, S)>,
+        join: impl Fn(&S, &S) -> S,
+    ) -> Vec<Option<S>> {
+        let mut known = vec![None; self.blocks];
+        known[0] = Some(start);
+        for _ in 0..self.rounds {
+            let mut has_changed = false;
+            for block in 0..self.blocks {
+                let next = known[block].as_ref().map_or_default(|before| after(block, before));
+                has_changed |= next.into_iter().fold(false, |has_changed, (to, value)| {
+                    merge_into(&mut known[to], value, &join) || has_changed
+                });
+            }
+            if !has_changed {
+                break;
+            }
+        }
+        known
+    }
+
+    /// As `run`, but goes on from the blocks that changed, the last one first. Nothing when the rounds are not enough.
+    pub fn follow<S: Clone + PartialEq>(
+        &self,
+        start: S,
+        mut after: impl FnMut(usize, S) -> Vec<(usize, S)>,
+        join: impl Fn(&S, &S) -> S,
+    ) -> Option<Vec<Option<S>>> {
+        let mut known = vec![None; self.blocks];
+        known[0] = Some(start);
+        let mut open = vec![0];
+        for _ in 0..self.rounds {
+            let Some(block) = open.pop() else {
+                return Some(known);
+            };
+            let next = known[block].clone().map_or_default(|before| after(block, before));
+            for (to, value) in next {
+                open.extend(merge_into(&mut known[to], value, &join).then_some(to));
+            }
+        }
+        open.is_empty().then_some(known)
+    }
+}
+
+/// Joins a value to what is known, and says whether that changed it.
+pub fn merge_into<S: PartialEq>(known: &mut Option<S>, value: S, join: impl Fn(&S, &S) -> S) -> bool {
+    let merged = match known {
+        Some(old) => join(old, &value),
+        None => value,
+    };
+    let has_changed = known.as_ref() != Some(&merged);
+    *known = Some(merged);
+    has_changed
+}

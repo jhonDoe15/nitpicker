@@ -243,43 +243,43 @@ fn has_value(context: &Context, expression: Node) -> bool {
 /// The declaration of the local variable or parameter a name stands for.
 pub(super) fn declaration_of<'t>(context: &Context, usage: Node<'t>) -> Option<(Node<'t>, Option<Node<'t>>)> {
     let name = context.text(usage);
+    let mut inner = usage;
+    while let Some(at) = parent(inner) {
+        let found = match at.kind() {
+            "block" | "constructor_body" | "switch_block_statement_group" => {
+                local_before(context, inner, name).map(|(statement, declarator)| (statement, Some(declarator)))
+            }
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                let list = at.child_by_field_name("parameters");
+                let is_named = |part: &Node| {
+                    matches!(part.kind(), "formal_parameter" | "spread_parameter")
+                        && parameter_name(context, *part) == name
+                };
+                let holder = list.map_or_default(named_children);
+                holder.into_iter().find(is_named).map(|parameter| (parameter, None))
+            }
+            kind if crate::java::types::scope::TYPE_DECLARATIONS.contains(&kind) => return None,
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+        inner = at;
+    }
+    None
+}
+
+/// The declaration of a local of the name that stands before the statement, in the same block.
+fn local_before<'t>(context: &Context, statement: Node<'t>, name: &str) -> Option<(Node<'t>, Node<'t>)> {
     let is_named = |part: &Node| {
         let written = part.child_by_field_name("name");
         part.kind() == "variable_declarator" && written.is_some_and(|written| context.text(written) == name)
     };
-    let mut inner = usage;
-    let mut current = parent(usage);
-    while let Some(at) = current {
-        match at.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => {
-                let mut before = children(at)
-                    .into_iter()
-                    .take_while(|part| part.start_byte() < inner.start_byte())
-                    .filter(|part| part.kind() == "local_variable_declaration");
-                let found =
-                    before.find_map(|statement| Some((statement, children(statement).into_iter().find(is_named)?)));
-                if let Some((statement, declarator)) = found {
-                    return Some((statement, Some(declarator)));
-                }
-            }
-            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
-                let list = at.child_by_field_name("parameters");
-                let holder = list.map_or_default(named_children);
-                let found = holder.into_iter().find(|part| {
-                    matches!(part.kind(), "formal_parameter" | "spread_parameter")
-                        && parameter_name(context, *part) == name
-                });
-                if let Some(parameter) = found {
-                    return Some((parameter, None));
-                }
-            }
-            kind if crate::java::types::scope::TYPE_DECLARATIONS.contains(&kind) => return None,
-            _ => {}
-        }
-        inner = at;
-        current = parent(at);
-    }
-    None
+    children(parent(statement)?)
+        .into_iter()
+        .take_while(|part| part.start_byte() < statement.start_byte())
+        .filter(|part| part.kind() == "local_variable_declaration")
+        .find_map(|declaration| Some((declaration, children(declaration).into_iter().find(is_named)?)))
 }
 
 fn parameter_name<'f>(context: &'f Context, parameter: Node) -> &'f str {

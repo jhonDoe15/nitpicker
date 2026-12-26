@@ -198,34 +198,43 @@ pub fn chained_assertion_loses_context(context: &Context, call: Node) {
 
 /// Where the assertion is reported, and `check(…)` with what was asserted in its place.
 fn check_fix(context: &Context, call: Node, name: &str) -> Option<(usize, Fix)> {
-    let select_end = call.child_by_field_name("name")?.end_byte();
-    let on_select = |text: String| Fix::replace(select_start(call), select_end, text);
-    let described_argument = || match arguments(call)[..] {
-        [only] => check_description(context, only),
-        _ => None,
-    };
     let is_truth = static_on_class(context, call, TRUTH, &[name]);
-    if name == "assertThat" && !is_truth {
-        context
-            .resolver
-            .resolve_call(call)
-            .filter(|resolved| resolved.method.is_static)?;
-        let (_, method) = find_factory(context, call)?;
-        let text = format!("check({}).about({method}()).that", described_argument()?);
-        return Some((preferred(context, call), on_select(text).with_imports()));
-    }
-    if !is_truth {
-        return None;
-    }
+    let preferred = preferred(context, call);
     if name == "assertThat" {
-        let text = format!("check({}).that", described_argument()?);
-        return Some((select_position(call), on_select(text)));
+        let fix = subject_fix(context, call, is_truth)?;
+        return Some((if is_truth { select_position(call) } else { preferred }, fix));
     }
-    let description = that_description(context, call)?;
+    let description = that_description(context, call).filter(|_| is_truth)?;
     if name == "assert_" {
         let fix = Fix::replace(call.start_byte(), call.end_byte(), format!("check({description})"));
-        return Some((preferred(context, call), fix));
+        return Some((preferred, fix));
     }
     let next = if name == "assertAbout" { "about" } else { "withMessage" };
-    Some((select_position(call), on_select(format!("check({description}).{next}"))))
+    on_select(call, format!("check({description}).{next}")).map(|fix| (select_position(call), fix))
+}
+
+/// The fix of an `assertThat`: Truth's own, or one for a certain kind of subject.
+fn subject_fix(context: &Context, call: Node, is_truth: bool) -> Option<Fix> {
+    if is_truth {
+        return on_select(call, format!("check({}).that", described_argument(context, call)?));
+    }
+    let resolved = context.resolver.resolve_call(call);
+    let (_, method) = resolved
+        .filter(|resolved| resolved.method.is_static)
+        .and_then(|_| find_factory(context, call))?;
+    let described = described_argument(context, call)?;
+    let fix = on_select(call, format!("check({described}).about({method}()).that"))?;
+    Some(fix.with_imports())
+}
+
+fn on_select(call: Node, text: String) -> Option<Fix> {
+    let end = call.child_by_field_name("name")?.end_byte();
+    Some(Fix::replace(select_start(call), end, text))
+}
+
+fn described_argument(context: &Context, call: Node) -> Option<String> {
+    match arguments(call)[..] {
+        [only] => check_description(context, only),
+        _ => None,
+    }
 }

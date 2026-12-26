@@ -3,7 +3,8 @@
 //! `tryLock()` takes nothing. The object is told apart by how the code names it.
 use super::super::Context;
 use crate::engine::source::parent;
-use crate::java::flow::cfg::{self, Block, Cfg, Exit};
+use crate::java::flow::cfg::{self, Block, Exit};
+use crate::java::flow::worklist::Sweep;
 use std::collections::{BTreeMap, HashMap};
 use tree_sitter::Node;
 
@@ -64,7 +65,16 @@ impl Held {
         {
             return Held { at };
         }
-        for (block, start) in settle(context, &graph).into_iter().enumerate() {
+        let sweep = Sweep {
+            blocks: graph.blocks.len(),
+            rounds: usize::MAX,
+        };
+        let held = sweep.run(
+            Counts::new(),
+            |block, held| after(context, &graph.blocks[block], held.clone()),
+            meet,
+        );
+        for (block, start) in held.into_iter().enumerate() {
             let Some(mut held) = start else { continue };
             for step in &graph.blocks[block].steps {
                 let slot = at.entry(step.id()).or_insert(true);
@@ -86,29 +96,6 @@ impl Held {
         }
         false
     }
-}
-
-/// The locks held at the start of each block that can run.
-fn settle(context: &Context, graph: &Cfg) -> Vec<Option<Counts>> {
-    let mut entry: Vec<Option<Counts>> = vec![None; graph.blocks.len()];
-    entry[0] = Some(Counts::new());
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for block in 0..entry.len() {
-            let Some(held) = entry[block].clone() else { continue };
-            for (to, value) in after(context, &graph.blocks[block], held) {
-                let merged = entry[to]
-                    .as_ref()
-                    .map_or_else(|| value.clone(), |old| meet(old, &value));
-                if entry[to].as_ref() != Some(&merged) {
-                    entry[to] = Some(merged);
-                    changed = true;
-                }
-            }
-        }
-    }
-    entry
 }
 
 /// The blocks that can run after a block, with the locks held there: a handler gets those held all through it.

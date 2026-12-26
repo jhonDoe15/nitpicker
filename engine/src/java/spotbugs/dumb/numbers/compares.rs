@@ -150,7 +150,7 @@ struct Comparison<'a> {
 }
 
 impl<'a> Comparison<'a> {
-    fn of(context: &Context<'a>, node: Node<'a>) -> Option<Self> {
+    fn of(context: &'a Context, node: Node<'a>) -> Option<Self> {
         let written = operator(context, node);
         if !matches!(written, "==" | "!=" | "<" | "<=" | ">" | ">=") {
             return None;

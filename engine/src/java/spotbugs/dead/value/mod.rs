@@ -66,7 +66,7 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: Option<&Type>
         "array_initializer" if filled(value) => Value::Other,
         "array_initializer" => Value::New,
         "binary_expression" | "unary_expression" => computed(context, value),
-        "ternary_expression" | "switch_expression" => chosen(context, layout, value, target),
+        "ternary_expression" | "switch_expression" => chosen(context, value, |arm| of(context, layout, arm, target)),
         "cast_expression" => value
             .child_by_field_name("value")
             .filter(|inner| dropped(context, value, *inner))
@@ -106,17 +106,17 @@ fn computed(context: &Context, value: Node) -> Value {
 }
 
 /// What the taken arm of a ternary with a fixed condition is, else the last arm of a ternary or `switch`.
-fn chosen(context: &Context, layout: &Layout, value: Node, target: Option<&Type>) -> Value {
+fn chosen<'t>(context: &Context, value: Node<'t>, of: impl Fn(Node<'t>) -> Value) -> Value {
     let condition = value
         .child_by_field_name("condition")
         .filter(|_| value.kind() == "ternary_expression");
     if let Some(holds) = condition.and_then(|condition| known(context, condition)) {
         let arm = value.child_by_field_name(if holds { "consequence" } else { "alternative" });
-        return arm.map_or(Value::Other, |arm| of(context, layout, arm, target));
+        return arm.map_or(Value::Other, of);
     }
     let null_test =
         condition.is_some_and(|condition| boolean_arms(context, value) && tests(context, condition) == Some(true));
-    match last_arm(value).map(|last| of(context, layout, last, target)) {
+    match last_arm(value).map(of) {
         Some(Value::Copy(_) | Value::Field) | None => Value::Other,
         Some(Value::Constant { wide: false }) if null_test => Value::Other,
         Some(last) => last,

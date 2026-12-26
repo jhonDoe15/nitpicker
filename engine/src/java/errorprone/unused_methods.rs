@@ -330,18 +330,14 @@ fn written_names(context: &Context, annotation: Node) -> Vec<String> {
     let Some(arguments) = annotation.child_by_field_name("arguments") else {
         return names;
     };
-    let pairs = named_children(arguments).into_iter();
-    let pairs: Vec<Node> = pairs.filter(|part| part.kind() == "element_value_pair").collect();
+    let mut pairs = named_children(arguments);
+    pairs.retain(|part| part.kind() == "element_value_pair");
     let is_value = |pair: &Node| {
         let key = pair.child_by_field_name("key");
         key.is_some_and(|key| context.text(key) == "value")
     };
-    let values = if pairs.is_empty() {
-        vec![arguments]
-    } else {
-        pairs.into_iter().filter(is_value).collect()
-    };
-    for value in values {
+    let (is_plain, values) = (pairs.is_empty(), pairs.into_iter().filter(is_value));
+    for value in values.chain(is_plain.then_some(arguments)) {
         walk(value, |part| {
             if part.kind() == "string_literal" {
                 names.extend(crate::java::types::expr::literal_text(context.file, part));

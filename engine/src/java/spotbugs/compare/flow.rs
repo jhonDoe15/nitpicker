@@ -142,65 +142,65 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn while_loop(&mut self, node: Node<'a>) {
-        let part = |field: &str| node.child_by_field_name(field);
-        let condition = part("condition").unwrap_or(node);
+        let body = node.child_by_field_name("body");
+        let condition = node.child_by_field_name("condition").unwrap_or(node);
         let is_tested_first = node.kind() == "while_statement";
         let kinded = self.loop_head(node);
-        self.settle(&kinded, |walk| {
-            if is_tested_first {
-                walk.eval(condition);
-            }
-            if let Some(body) = part("body") {
-                walk.statement(body);
-            }
-            if !is_tested_first {
-                walk.eval(condition);
-            }
-        });
+        self.settle(&kinded, |walk| walk.once(body, condition, is_tested_first));
         if is_tested_first {
             self.eval(condition);
             let after = self.env.clone();
-            self.branch(part("body"));
+            self.branch(body);
             self.env = after;
-            return;
-        }
-        let (completes, end) = self.branch(part("body"));
-        if completes {
+        } else if let (true, end) = self.branch(body) {
             self.env = end;
             self.eval(condition);
         }
     }
 
+    /// Runs a `while` or `do` loop once.
+    fn once(&mut self, body: Option<Node<'a>>, condition: Node<'a>, is_tested_first: bool) {
+        if is_tested_first {
+            self.eval(condition);
+        }
+        if let Some(body) = body {
+            self.statement(body);
+        }
+        if !is_tested_first {
+            self.eval(condition);
+        }
+    }
+
     fn for_loop(&mut self, node: Node<'a>) {
-        let part = |field: &str| node.child_by_field_name(field);
         let mark = self.env.locals.len();
         for init in fields(node, "init") {
             self.statement(init);
         }
-        if let Some(value) = part("value") {
-            self.eval(value);
-        }
+        self.eval_all(&fields(node, "value"));
         let kinded = self.loop_head(node);
         let updates = fields(node, "update");
-        self.settle(&kinded, |walk| {
-            if let Some(condition) = part("condition") {
-                walk.eval(condition);
-            }
-            walk.declare_each(node);
-            if let Some(body) = part("body") {
-                walk.statement(body);
-            }
-            walk.eval_all(&updates);
-        });
+        self.settle(&kinded, |walk| walk.round(node, &updates));
         self.declare_each(node);
         let after = self.env.clone();
-        if let Some(condition) = part("condition") {
+        if let Some(condition) = node.child_by_field_name("condition") {
             self.eval(condition);
         }
-        self.branch(part("body"));
+        self.branch(node.child_by_field_name("body"));
         self.eval_all(&updates);
         self.env = after;
         self.env.locals.truncate(mark);
+    }
+
+    /// Runs a `for` loop once.
+    fn round(&mut self, node: Node<'a>, updates: &[Node<'a>]) {
+        if let Some(condition) = node.child_by_field_name("condition") {
+            self.eval(condition);
+        }
+        self.declare_each(node);
+        if let Some(body) = node.child_by_field_name("body") {
+            self.statement(body);
+        }
+        self.eval_all(updates);
     }
 
     /// Declares the variable an enhanced `for` gives each element to.

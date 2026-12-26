@@ -186,23 +186,11 @@ impl<'a> Comparisons<'_, 'a> {
             self.report_doomed(compare);
             return None;
         }
-        let equality = compare
-            .child_by_field_name("operator")
-            .is_some_and(|operator| matches!(context.text(operator), "==" | "!="));
-        let integral = matches!(folded, (Some(Folded::Integral), _) | (_, Some(Folded::Integral)));
-        if !equality
-            || integral
-            || values::same_constant(context, left.0, right.0)
-            || values::same(context, left.0, right.0)
-        {
+        let is_whole = matches!(folded, (Some(Folded::Integral), _) | (_, Some(Folded::Integral)));
+        if is_whole || !is_equality(context, compare) || is_same(context, left.0, right.0) {
             return None;
         }
-        let math = |(side, kept)| if kept { values::math(context, side, 0) } else { Math::No };
-        let (priority, fields) = match math(left).or_math(math(right)) {
-            Math::Yes => (1, Vec::new()),
-            Math::No => (self.priority(&folded, left, right), Vec::new()),
-            Math::Fields(fields) => (self.priority(&folded, left, right), fields),
-        };
+        let (priority, fields) = self.judged(&folded, left, right);
         let finding = context.finding_listed(
             EQUALITY,
             compare,
@@ -233,6 +221,27 @@ impl<'a> Comparisons<'_, 'a> {
         );
     }
 
+    /// The priority of a comparison, and the fields it depends on whether that is right.
+    fn judged(
+        &self,
+        folded: &(Option<Folded>, Option<Folded>),
+        left: (Node<'a>, bool),
+        right: (Node<'a>, bool),
+    ) -> (u8, Vec<Key>) {
+        let math = |(side, kept)| {
+            if kept {
+                values::math(self.context, side, 0)
+            } else {
+                Math::No
+            }
+        };
+        match math(left).or_math(math(right)) {
+            Math::Yes => (1, Vec::new()),
+            Math::No => (self.priority(folded, left, right), Vec::new()),
+            Math::Fields(fields) => (self.priority(folded, left, right), fields),
+        }
+    }
+
     /// The priority of a comparison without arithmetic.
     fn priority(
         &self,
@@ -251,4 +260,14 @@ impl<'a> Comparisons<'_, 'a> {
             2
         }
     }
+}
+
+fn is_equality(context: &Context, compare: Node) -> bool {
+    compare
+        .child_by_field_name("operator")
+        .is_some_and(|operator| matches!(context.text(operator), "==" | "!="))
+}
+
+fn is_same(context: &Context, left: Node, right: Node) -> bool {
+    values::same_constant(context, left, right) || values::same(context, left, right)
 }

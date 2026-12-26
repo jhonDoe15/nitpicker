@@ -116,45 +116,39 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
 /// The methods the compiled class has, each with the bodies it runs: a constructor also runs the initializer blocks.
 fn units<'a>(context: &Context<'a>, class: Node<'a>, own: &str) -> Vec<(Vec<Node<'a>>, Unit<'a>)> {
     let members = body_children(class);
-    let mut units = Vec::new();
-    for member in &members {
-        let unit = method(context, (class, own), *member);
-        let body = member.child_by_field_name("body");
-        units.extend(body.zip(unit).map(|(body, unit)| (vec![body], unit)));
-    }
-    let init_blocks: Vec<Node> = members
-        .iter()
-        .filter(|member| member.kind() == "block")
-        .copied()
-        .collect();
-    let is_constructor = |member: &Node| {
-        matches!(
-            member.kind(),
-            "constructor_declaration" | "compact_constructor_declaration"
-        )
+    let with_code = |member: &Node<'a>| {
+        let unit = method(context, (class, own), *member)?;
+        Some((vec![member.child_by_field_name("body")?], unit))
     };
-    let has_constructor = members.iter().any(is_constructor);
-    if has_constructor {
+    let mut units: Vec<_> = members.iter().filter_map(with_code).collect();
+    let of_kind = |kinds: &'static [&str]| members.iter().copied().filter(|member| kinds.contains(&member.kind()));
+    let init_blocks: Vec<Node> = of_kind(&["block"]).collect();
+    if of_kind(&["constructor_declaration", "compact_constructor_declaration"])
+        .next()
+        .is_some()
+    {
         for (bodies, _) in units.iter_mut().filter(|(_, unit)| unit.runs_init) {
             bodies.splice(0..0, init_blocks.iter().copied());
         }
     } else if !init_blocks.is_empty() {
         units.push((init_blocks, default_constructor(context, class, own)));
     }
-    let static_blocks = members.iter().filter(|member| member.kind() == "static_initializer");
-    let static_blocks =
-        static_blocks.filter_map(|member| children(*member).into_iter().find(|part| part.kind() == "block"));
-    let static_blocks: Vec<Node> = static_blocks.collect();
+    let static_blocks: Vec<Node> = of_kind(&["static_initializer"])
+        .filter_map(|member| children(member).into_iter().find(|part| part.kind() == "block"))
+        .collect();
     if !static_blocks.is_empty() {
-        let owner = names::binary(context, own);
-        let simple = owner.rsplit(['.', '$']).next().unwrap_or_default();
-        let unit = Unit {
-            fixed: true,
-            ..Unit::of(format!("{owner}.<static initializer for {simple}>()"))
-        };
-        units.push((static_blocks, unit));
+        units.push((static_blocks, static_initializer(context, own)));
     }
     units
+}
+
+fn static_initializer<'a>(context: &Context, own: &str) -> Unit<'a> {
+    let owner = names::binary(context, own);
+    let simple = owner.rsplit(['.', '$']).next().unwrap_or_default();
+    Unit {
+        fixed: true,
+        ..Unit::of(format!("{owner}.<static initializer for {simple}>()"))
+    }
 }
 
 fn method<'a>(context: &Context<'a>, (class, own): (Node<'a>, &str), member: Node<'a>) -> Option<Unit<'a>> {

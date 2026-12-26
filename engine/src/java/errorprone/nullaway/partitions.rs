@@ -43,17 +43,9 @@ fn local_partition(context: &Context, usage: Node) -> bool {
     if !matches!(context.resolver.binding(usage, name), Some(Binding::Local(_))) {
         return false;
     }
-    let is_named = |declarator: &Node| {
-        let written = declarator.child_by_field_name("name");
-        written.is_some_and(|written| context.text(written) == name)
-    };
     let mut inner = usage;
     while let Some(scope) = parent(inner) {
-        let before = children(scope)
-            .into_iter()
-            .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte());
-        let mut before = before.flat_map(declarators);
-        if let Some(declarator) = before.find(is_named) {
+        if let Some(declarator) = declared_before(context, scope, usage) {
             let group = parent(scope).filter(|_| scope.kind() == "switch_block_statement_group");
             let value = declarator.child_by_field_name("value");
             return value.is_some_and(|value| partitioned(context, value))
@@ -65,6 +57,18 @@ fn local_partition(context: &Context, usage: Node) -> bool {
         inner = scope;
     }
     false
+}
+
+/// The declarator of the local a name stands for, when it stands before the usage directly in the scope.
+fn declared_before<'t>(context: &Context, scope: Node<'t>, usage: Node) -> Option<Node<'t>> {
+    children(scope)
+        .into_iter()
+        .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte())
+        .flat_map(declarators)
+        .find(|declarator| {
+            let written = declarator.child_by_field_name("name");
+            written.is_some_and(|written| context.text(written) == context.text(usage))
+        })
 }
 
 /// `map.get(true)` on a map from `partitioningBy`, written in place or kept in a local.

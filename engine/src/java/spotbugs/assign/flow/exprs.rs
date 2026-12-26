@@ -71,8 +71,9 @@ impl<'a> Walk<'_, 'a> {
             self.converting();
         }
         if target.kind() == "identifier" && self.field(target).is_none() {
-            let value = self.numbers.fresh();
-            state.locals.insert(self.context.text(target).to_string(), value);
+            state
+                .locals
+                .insert(self.context.text(target).to_string(), self.numbers.fresh());
             return self.numbers.fresh();
         }
         let read = self.read_field(target, state);

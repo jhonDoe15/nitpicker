@@ -57,20 +57,16 @@ pub fn compiled<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<Co
     };
     let instance = initializers(false);
     let mut gathered = Gathered::default();
-    for member in &members {
-        let constructor = member.kind().ends_with("constructor_declaration");
-        if constructor || member.kind() == "method_declaration" {
-            let mut parts = Vec::new();
-            if constructor && !delegates(*member) {
-                parts.extend(instance.iter().copied());
-            }
-            parts.push(*member);
-            gathered.add(member_label(context, own, class, *member), *member, &parts);
-        }
-    }
-    let constructs = members
+    let with_code = members
         .iter()
-        .any(|member| member.kind().ends_with("constructor_declaration"));
+        .filter(|member| is_constructor(member) || member.kind() == "method_declaration");
+    for member in with_code {
+        let runs_initializers = is_constructor(member) && !delegates(*member);
+        let initialized: &[Node] = if runs_initializers { &instance } else { &[] };
+        let parts = [initialized, &[*member]].concat();
+        gathered.add(member_label(context, own, class, *member), *member, &parts);
+    }
+    let constructs = members.iter().any(is_constructor);
     if !constructs && !interface && !instance.is_empty() {
         let label = if matches!(class.kind(), "object_creation_expression" | "enum_constant") {
             Some(names::anonymous(context, own, class))
@@ -88,6 +84,10 @@ pub fn compiled<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<Co
     }
     gathered.add_lambdas(context);
     gathered.methods
+}
+
+fn is_constructor(member: &Node) -> bool {
+    member.kind().ends_with("constructor_declaration")
 }
 
 #[derive(Default)]

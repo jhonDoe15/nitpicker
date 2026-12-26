@@ -40,7 +40,7 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
     if !(sequence || sleep || two || mismatched || sync_null) {
         return;
     }
-    let units = units(context, &own, class, &members);
+    let units = units(context, (&own, class), &members);
     let armed = two
         && units
             .iter()
@@ -72,7 +72,7 @@ struct Unit<'a> {
 }
 
 /// The methods javac makes of these members: one of each member, and one of each lambda in it.
-fn units<'a>(context: &Context<'a>, own: &str, class: Node<'a>, members: &[Node<'a>]) -> Vec<Unit<'a>> {
+fn units<'a>(context: &Context<'a>, (own, class): (&str, Node<'a>), members: &[Node<'a>]) -> Vec<Unit<'a>> {
     let mut units = Vec::new();
     let mut add = |method: Node<'a>, label: Option<String>, nodes| {
         units.extend(label.map(|label| Unit { method, nodes, label }));

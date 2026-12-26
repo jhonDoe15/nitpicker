@@ -177,22 +177,24 @@ impl<'a> Slots<'_, 'a> {
     }
 
     fn settle(&mut self) {
-        let mut changed = true;
-        while changed {
-            changed = false;
+        let mut has_changed = true;
+        while has_changed {
+            has_changed = false;
             for block in (0..self.events.len()).rev() {
-                if !self.leaves[block] {
-                    continue;
-                }
-                let (mut now, mut ahead) = self.out(block);
-                for step in self.events[block].iter().rev() {
-                    backward(step, &mut now, &mut ahead, &self.live, &self.reach);
-                }
-                if now != self.live[block] || ahead != self.reach[block] {
-                    (self.live[block], self.reach[block], changed) = (now, ahead, true);
-                }
+                has_changed |= self.leaves[block] && self.settle_block(block);
             }
         }
+    }
+
+    /// Works out what is read after the start of a block, and says whether that is new.
+    fn settle_block(&mut self, block: usize) -> bool {
+        let (mut now, mut ahead) = self.out(block);
+        for step in self.events[block].iter().rev() {
+            backward(step, &mut now, &mut ahead, &self.live, &self.reach);
+        }
+        let has_changed = now != self.live[block] || ahead != self.reach[block];
+        (self.live[block], self.reach[block]) = (now, ahead);
+        has_changed
     }
 
     fn reached(&self) -> Vec<bool> {
@@ -212,18 +214,17 @@ impl<'a> Slots<'_, 'a> {
             let (mut now, mut ahead) = self.out(block);
             for (position, step) in self.events[block].iter().enumerate().rev() {
                 let node = self.cfg.blocks[block].steps[position];
-                for (slot, store) in &step.writes {
-                    let Some(var) = store else { continue };
-                    let read = self.leaves[block] && (now.has(*slot) || step.after.contains(slot));
-                    let fate = fates.entry(node.id()).or_insert(Fate {
+                let is_left = self.leaves[block];
+                let written = step.writes.iter().filter_map(|(slot, store)| {
+                    let is_read = is_left && (now.has(*slot) || step.after.contains(slot));
+                    Some(Fate {
                         node,
-                        var: *var,
-                        dead: false,
-                        killed: false,
-                    });
-                    fate.dead |= !read;
-                    fate.killed |= self.leaves[block] && ahead.has(*slot);
-                }
+                        var: (*store)?,
+                        dead: !is_read,
+                        killed: is_left && ahead.has(*slot),
+                    })
+                });
+                add_fates(&mut fates, written);
                 backward(step, &mut now, &mut ahead, &self.live, &self.reach);
             }
         }
@@ -351,4 +352,20 @@ fn event<'a>(context: &Context<'a>, layout: &Layout<'a>, block: &Block<'a>, step
         event.handlers = handlers(context, block, &thrown);
     }
     event
+}
+
+/// A node whose stores differ in their fate has a dead store when one of them is dead.
+fn add_fates<'a>(fates: &mut HashMap<usize, Fate<'a>>, found: impl Iterator<Item = Fate<'a>>) {
+    for fate in found {
+        match fates.entry(fate.node.id()) {
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(fate);
+            }
+            std::collections::hash_map::Entry::Occupied(mut entry) => {
+                let known = entry.get_mut();
+                known.dead |= fate.dead;
+                known.killed |= fate.killed;
+            }
+        }
+    }
 }

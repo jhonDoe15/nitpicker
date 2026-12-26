@@ -223,70 +223,73 @@ impl<'a> Walk<'_, 'a> {
         let context = self.context;
         let top = outermost_class(expr)?;
         let body = top.child_by_field_name("body")?;
-        let ignored = std::iter::successors(parent(expr), |at| parent(*at))
-            .find(|at| at.kind() == "variable_declarator" || is_class_container(*at))
-            .filter(|at| at.kind() == "variable_declarator");
         let members: Vec<Node> = named_children(body)
             .into_iter()
-            .flat_map(|member| {
-                if member.kind() == "enum_body_declarations" {
-                    named_children(member)
-                } else {
-                    vec![member]
-                }
+            .flat_map(|member| match member.kind() {
+                "enum_body_declarations" => named_children(member),
+                _ => vec![member],
             })
             .collect();
-        let is_logger = |member: Node<'a>, declarator: &Node<'a>| {
-            is_type_logger(context.resolver.declared_type(member, Some(*declarator)).as_ref())
-                && ignored.is_none_or(|skip| skip.id() != declarator.id())
-        };
-        let mut fields = members
-            .iter()
-            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"));
-        let logger = fields.find_map(|member| {
-            let declarator = field_declarators(*member)
-                .into_iter()
-                .find(|part| is_logger(*member, part))?;
-            Some((member, declarator))
-        });
-        let class = || crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top);
-        match logger {
-            Some((member, _)) if is_interface(top) => {
-                *fix = std::mem::take(fix).delete(member.start_byte(), member.end_byte());
-                return Some(Self::nested(top, fix));
-            }
-            Some((_, declarator)) => {
-                let name = name_text(context, declarator).to_string();
-                return Some(LocalLogger {
-                    present: true,
-                    symbol: Some((class()?, name.clone())),
-                    name,
-                });
-            }
-            None => {}
-        }
-        *fix = std::mem::take(fix).with_imports();
+        let logger = self.logger_among(&members, expr);
         if is_interface(top) {
+            *fix = match logger {
+                Some((member, _)) => std::mem::take(fix).delete(member.start_byte(), member.end_byte()),
+                None => std::mem::take(fix).with_imports(),
+            };
             return Some(Self::nested(top, fix));
         }
-        let info = context.resolver.index.get(&class()?)?;
-        let taken = |name: &str| {
-            info.fields.iter().any(|field| field.name == name)
-                || info.methods.iter().any(|method| method.name == name)
-                || context.resolver.index.has(&format!("{}.{name}", info.name))
-        };
-        let name = NAMES.iter().find(|name| !taken(name))?;
+        let class = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top)?;
+        if let Some((_, declarator)) = logger {
+            let name = name_text(context, declarator).to_string();
+            return Some(LocalLogger {
+                present: true,
+                symbol: Some((class, name.clone())),
+                name,
+            });
+        }
+        let name = self.free_name(&class)?;
         let text = format!("\n\nprivate static final FluentLogger {name} = FluentLogger.forEnclosingClass();\n");
         let at = members
             .iter()
             .find(|member| member.kind() != ";" && !member.kind().ends_with("comment"))
             .map_or(body.end_byte() - 1, |_| body.start_byte() + 1);
-        *fix = std::mem::take(fix).insert(at, text);
+        *fix = std::mem::take(fix).with_imports().insert(at, text);
         Some(LocalLogger {
             present: false,
             symbol: None,
-            name: (*name).to_string(),
+            name: name.to_string(),
         })
+    }
+
+    /// The first field of the members that holds a logger, but not the one the expression belongs to.
+    fn logger_among(&self, members: &[Node<'a>], expr: Node<'a>) -> Option<(Node<'a>, Node<'a>)> {
+        let ignored = std::iter::successors(parent(expr), |at| parent(*at))
+            .find(|at| at.kind() == "variable_declarator" || is_class_container(*at))
+            .filter(|at| at.kind() == "variable_declarator");
+        let resolver = self.context.resolver;
+        let is_logger = |member: Node<'a>, declarator: &Node<'a>| {
+            is_type_logger(resolver.declared_type(member, Some(*declarator)).as_ref())
+                && ignored.is_none_or(|skip| skip.id() != declarator.id())
+        };
+        members
+            .iter()
+            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+            .find_map(|member| {
+                let mut declarators = field_declarators(*member).into_iter();
+                Some((*member, declarators.find(|part| is_logger(*member, part))?))
+            })
+    }
+
+    /// A name for the logger that no member of the class has.
+    fn free_name(&self, class: &str) -> Option<&'static str> {
+        let index = self.context.resolver.index;
+        let info = index.get(class)?;
+        let is_taken = |name: &str| {
+            info.fields.iter().any(|field| field.name == name)
+                || info.methods.iter().any(|method| method.name == name)
+                || index.has(&format!("{}.{name}", info.name))
+        };
+        NAMES.iter().copied().find(|name| !is_taken(name))
     }
 
     fn nested(top: Node, fix: &mut Fix) -> LocalLogger {

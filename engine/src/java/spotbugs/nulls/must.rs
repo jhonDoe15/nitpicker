@@ -151,12 +151,10 @@ impl Backward<'_, '_, '_> {
             }
         };
         let Some(test) = &unit.tests[block] else { return now };
-        let null_way = self.null_way(block, test);
-        let is_dereferenced = null_way.is_some_and(|way| has(&starts[way], test.path));
-        set(&mut now, test.path, is_dereferenced);
-        if let Some(way) = null_way {
-            for alias in copied(&self.assigned, test.path) {
-                set(&mut now, alias, has(&starts[way], alias));
+        set(&mut now, test.path, false);
+        if let Some(way) = self.null_way(block, test) {
+            for path in copied(&self.assigned, test.path).into_iter().chain([test.path]) {
+                set(&mut now, path, has(&starts[way], path));
             }
         }
         now
@@ -200,9 +198,8 @@ impl Backward<'_, '_, '_> {
             Effect::Deref { .. } | Effect::MayBeNull(_) => {}
             Effect::Assign { to, sources, .. } => {
                 let is_wanted = has(now, *to);
-                set(now, *to, false);
-                for dependent in &unit.dependents[*to] {
-                    set(now, *dependent, false);
+                for path in unit.dependents[*to].iter().chain([to]) {
+                    set(now, *path, false);
                 }
                 for source in sources.iter().filter(|_| is_wanted) {
                     set(now, *source, true);

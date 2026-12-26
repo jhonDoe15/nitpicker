@@ -234,35 +234,35 @@ impl Waiting {
 
 /// The fields of the file, each with whether it can hold a value the code does not show.
 fn open_fields(context: &Context) -> Vec<(Key, bool)> {
+    let classes = context.classes.iter();
+    classes
+        .filter(|(_, class)| class.kind() != "interface_declaration")
+        .flat_map(|(own, class)| open_in(context, own, *class))
+        .collect()
+}
+
+fn open_in(context: &Context, own: &str, class: Node) -> Vec<(Key, bool)> {
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let Some(body) = body else {
+        return Vec::new();
+    };
+    let is_followed = |member: &Node| {
+        let kind = member.child_by_field_name("type");
+        member.kind() == "field_declaration" && kind.is_some_and(|kind| TYPES.contains(&context.text(kind)))
+    };
     let mut open = Vec::new();
-    for (own, class) in &context.classes {
-        let body = class
-            .child_by_field_name("body")
-            .or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"));
-        let Some(body) = body.filter(|_| class.kind() != "interface_declaration") else {
-            continue;
-        };
-        for member in super::super::place::members(body)
-            .into_iter()
-            .filter(|member| member.kind() == "field_declaration")
-        {
-            if !member
-                .child_by_field_name("type")
-                .is_some_and(|kind| TYPES.contains(&context.text(kind)))
-            {
-                continue;
-            }
-            let lombok = lombok_sets(context, *class, member);
-            for declarator in declarators(member) {
-                let Some(name) = declarator.child_by_field_name("name") else {
-                    continue;
-                };
-                let key = (own.clone(), context.text(name).to_string());
-                let set = has_modifier(member, "static")
+    for member in super::super::place::members(body).into_iter().filter(is_followed) {
+        let is_open = lombok_sets(context, class, member);
+        for declarator in declarators(member) {
+            open.extend(declarator.child_by_field_name("name").map(|name| {
+                let key = (own.to_string(), context.text(name).to_string());
+                let is_set = has_modifier(member, "static")
                     || declarator.child_by_field_name("value").is_some()
                     || !defaulted(context, body, &key);
-                open.push((key, lombok || !set));
-            }
+                (key, is_open || !is_set)
+            }));
         }
     }
     open

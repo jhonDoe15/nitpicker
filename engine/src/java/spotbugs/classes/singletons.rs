@@ -113,7 +113,7 @@ fn report(context: &Context, shape: &Shape, getters: &[Getter], created: &[Strin
             .iter()
             .find(|method| method.name == "<init>" && method.access & ACC_PRIVATE == 0);
         match first {
-            None => return report_rest(context, shape, getters, created),
+            None => return Reporter { context, shape }.report_rest(getters, created),
             Some(method) if method.generated => {
                 let label = super::super::lombok::label(context, &shape.own, method);
                 if let Some(line) = method.entry_line {
@@ -129,7 +129,7 @@ fn report(context: &Context, shape: &Shape, getters: &[Getter], created: &[Strin
                         vec![binary.clone()],
                     );
                 }
-                return report_rest(context, shape, getters, created);
+                return Reporter { context, shape }.report_rest(getters, created);
             }
             Some(_) => {}
         }
@@ -161,122 +161,7 @@ fn report(context: &Context, shape: &Shape, getters: &[Getter], created: &[Strin
             vec![binary.clone()],
         );
     }
-    report_rest(context, shape, getters, created);
-}
-
-fn report_rest(context: &Context, shape: &Shape, getters: &[Getter], created: &[String]) {
-    if let Some(first) = shape.first_line {
-        let index = context.resolver.index;
-        if index.is_subtype_seen(&shape.own, "java.io.Serializable") {
-            report_class(
-                context,
-                shape,
-                ("SING_SINGLETON_IMPLEMENTS_SERIALIZABLE", first),
-                "directly or indirectly implements Serializable interface.",
-            );
-        }
-        report_cloneable(context, shape, first);
-    }
-    report_getter(context, shape, getters, created);
-}
-
-/// Reports something on the line of the class.
-fn report_class(context: &Context, shape: &Shape, (pattern, line): (&'static str, usize), problem: &str) {
-    let binary = names::binary(context, &shape.own);
-    context.report_listed(
-        pattern,
-        shape.class,
-        line,
-        format!("Class ({binary}) using singleton design pattern {problem}"),
-        place::class(context, &shape.own),
-        2,
-        vec![binary],
-    );
-}
-
-fn report_cloneable(context: &Context, shape: &Shape, first: usize) {
-    let index = context.resolver.index;
-    let clone = shape.members.iter().copied().find(|member| is_clone(context, *member));
-    let covariant = clone
-        .and_then(|clone| clone.child_by_field_name("type"))
-        .is_some_and(|written| !matches!(context.text(written), "Object" | "java.lang.Object"));
-    if clone.is_some_and(|clone| !covariant && throws_unsupported(context, clone)) {
-        return;
-    }
-    let direct = index
-        .get(&shape.own)
-        .is_some_and(|info| info.interfaces.iter().any(|name| name == "java.lang.Cloneable"));
-    let cloneable = index.is_subtype_seen(&shape.own, "java.lang.Cloneable");
-    let binary = names::binary(context, &shape.own);
-    let class = format!("Class ({binary}) using singleton design pattern");
-    let on_clone = |pattern: &'static str, clone: Node, problem: &str| {
-        let line = if covariant {
-            Some(first)
-        } else {
-            lines::method_start(context, clone)
-        };
-        if let Some(line) = line {
-            report_method(context, shape, (pattern, clone, line), &format!("{class} {problem}"));
-        }
-    };
-    let directly = "directly implements Cloneable interface.";
-    match clone {
-        Some(clone) if direct => on_clone("SING_SINGLETON_IMPLEMENTS_CLONEABLE", clone, directly),
-        None if direct => report_class(context, shape, ("SING_SINGLETON_IMPLEMENTS_CLONEABLE", first), directly),
-        _ if cloneable => report_class(
-            context,
-            shape,
-            ("SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE", first),
-            "indirectly implements Cloneable interface.",
-        ),
-        _ => {}
-    }
-    if let Some(clone) = clone.filter(|_| !cloneable) {
-        on_clone(
-            "SING_SINGLETON_IMPLEMENTS_CLONE_METHOD",
-            clone,
-            "implements clone() method without being an unconditional CloneNotSupportedException-thrower.",
-        );
-    }
-}
-
-/// Reports something on a method of the class.
-fn report_method(
-    context: &Context,
-    shape: &Shape,
-    (pattern, method, line): (&'static str, Node, usize),
-    message: &str,
-) {
-    let label = names::method(context, &shape.own, method, None);
-    context.report_listed(
-        pattern,
-        method,
-        line,
-        message.to_string(),
-        place::function(&label),
-        2,
-        vec![names::binary(context, &shape.own)],
-    );
-}
-
-/// Reports the getter of the instance made last when it is not synchronized and one of the getters is lazy.
-fn report_getter(context: &Context, shape: &Shape, getters: &[Getter], created: &[String]) {
-    let latest = |getter: &&Getter| created.iter().rposition(|field| *field == getter.field);
-    let eager = getters.iter().filter(|getter| getter.eager).max_by_key(latest);
-    let Some(kept) = eager.or(getters.last()).map(|getter| &getter.field) else {
-        return;
-    };
-    let chosen = getters.iter().rev().find(|getter| getter.field == *kept);
-    if let Some(getter) =
-        chosen.filter(|getter| !synchronized(context, getter.declaration) && getters.iter().any(|other| other.lazy))
-        && let Some(line) = lines::method_start(context, getter.declaration)
-    {
-        let binary = names::binary(context, &shape.own);
-        let message =
-            format!("Instance-getter method of class using singleton design pattern ({binary}) is not synchronized.");
-        let at = ("SING_SINGLETON_GETTER_NOT_SYNCHRONIZED", getter.declaration, line);
-        report_method(context, shape, at, &message);
-    }
+    Reporter { context, shape }.report_rest(getters, created);
 }
 
 fn synchronized(context: &Context, method: Node) -> bool {
@@ -333,4 +218,133 @@ pub fn throws_unsupported(context: &Context, method: Node) -> bool {
             .child_by_field_name("type")
             .and_then(|written| context.resolver.type_node(written))
             .is_some_and(|kind| kind.erased().name() == "java.lang.CloneNotSupportedException")
+}
+
+struct Reporter<'c, 'a, 's> {
+    context: &'c Context<'a>,
+    shape: &'c Shape<'s>,
+}
+
+impl Reporter<'_, '_, '_> {
+    fn report_rest(&self, getters: &[Getter], created: &[String]) {
+        if let Some(first) = self.shape.first_line {
+            if self.is_a("java.io.Serializable") {
+                self.report_class(
+                    "SING_SINGLETON_IMPLEMENTS_SERIALIZABLE",
+                    first,
+                    "directly or indirectly implements Serializable interface.",
+                );
+            }
+            self.report_cloneable(first);
+        }
+        self.report_getter(getters, created);
+    }
+
+    fn is_a(&self, class: &str) -> bool {
+        self.context.resolver.index.is_subtype_seen(&self.shape.own, class)
+    }
+
+    fn report_cloneable(&self, first: usize) {
+        let clone = self
+            .shape
+            .members
+            .iter()
+            .copied()
+            .find(|member| is_clone(self.context, *member));
+        let is_covariant = clone
+            .and_then(|clone| clone.child_by_field_name("type"))
+            .is_some_and(|written| !matches!(self.context.text(written), "Object" | "java.lang.Object"));
+        if clone.is_some_and(|clone| !is_covariant && throws_unsupported(self.context, clone)) {
+            return;
+        }
+        let clone = clone.map(|clone| {
+            let line = lines::method_start(self.context, clone);
+            (clone, if is_covariant { Some(first) } else { line })
+        });
+        if self.is_a("java.lang.Cloneable") {
+            return self.report_interface(first, clone);
+        }
+        if let Some((clone, Some(line))) = clone {
+            self.report_method(
+                "SING_SINGLETON_IMPLEMENTS_CLONE_METHOD",
+                (clone, line),
+                "implements clone() method without being an unconditional CloneNotSupportedException-thrower.",
+            );
+        }
+    }
+
+    /// Reports a class that is `Cloneable`: directly on its `clone()` with the line, when it has one.
+    fn report_interface(&self, first: usize, clone: Option<(Node, Option<usize>)>) {
+        let index = self.context.resolver.index;
+        let is_direct = index
+            .get(&self.shape.own)
+            .is_some_and(|info| info.interfaces.iter().any(|name| name == "java.lang.Cloneable"));
+        let (pattern, problem) = if is_direct {
+            (
+                "SING_SINGLETON_IMPLEMENTS_CLONEABLE",
+                "directly implements Cloneable interface.",
+            )
+        } else {
+            (
+                "SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE",
+                "indirectly implements Cloneable interface.",
+            )
+        };
+        match clone.filter(|_| is_direct) {
+            Some((clone, Some(line))) => self.report_method(pattern, (clone, line), problem),
+            Some((_, None)) => {}
+            None => self.report_class(pattern, first, problem),
+        }
+    }
+
+    /// Reports the getter of the instance made last when it is not synchronized and one of the getters is lazy.
+    fn report_getter(&self, getters: &[Getter], created: &[String]) {
+        let latest = |getter: &&Getter| created.iter().rposition(|field| *field == getter.field);
+        let eager = getters.iter().filter(|getter| getter.eager).max_by_key(latest);
+        let Some(kept) = eager.or(getters.last()).map(|getter| &getter.field) else {
+            return;
+        };
+        let has_lazy = getters.iter().any(|other| other.lazy);
+        let chosen = getters.iter().rev().find(|getter| getter.field == *kept);
+        if let Some(getter) = chosen.filter(|getter| has_lazy && !synchronized(self.context, getter.declaration))
+            && let Some(line) = lines::method_start(self.context, getter.declaration)
+        {
+            let binary = names::binary(self.context, &self.shape.own);
+            let message = format!(
+                "Instance-getter method of class using singleton design pattern ({binary}) is not synchronized."
+            );
+            let pattern = "SING_SINGLETON_GETTER_NOT_SYNCHRONIZED";
+            self.report_on(pattern, (getter.declaration, line), message);
+        }
+    }
+
+    /// Reports something on the line of the class.
+    fn report_class(&self, pattern: &'static str, line: usize, problem: &str) {
+        let (context, shape) = (self.context, self.shape);
+        let binary = names::binary(context, &shape.own);
+        let message = format!("Class ({binary}) using singleton design pattern {problem}");
+        let place = place::class(context, &shape.own);
+        context.report_listed(pattern, shape.class, line, message, place, 2, vec![binary]);
+    }
+
+    /// Reports something about the class on one of its methods.
+    fn report_method(&self, pattern: &'static str, at: (Node, usize), problem: &str) {
+        let binary = names::binary(self.context, &self.shape.own);
+        let message = format!("Class ({binary}) using singleton design pattern {problem}");
+        self.report_on(pattern, at, message);
+    }
+
+    fn report_on(&self, pattern: &'static str, (method, line): (Node, usize), message: String) {
+        let (context, own) = (self.context, &self.shape.own);
+        let place = place::function(&names::method(context, own, method, None));
+        context.report_listed(
+            pattern,
+            method,
+            line,
+            message,
+            place,
+            2,
+            vec![names::binary(context, own)],
+        );
+    }
 }

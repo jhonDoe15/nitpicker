@@ -104,15 +104,20 @@ pub fn catches(context: &Context) {
         }
         for (clause, kind) in clauses.iter().zip(&types) {
             if kind.as_deref() == Some(EXCEPTION) {
-                let priorities = priorities(context, tried, *clause, clauses.len() > 1);
-                report(context, *clause, &priorities, &mut seen);
+                let mut findings = findings_of(context, &clauses, *clause);
+                findings.retain(|found| seen.insert(found.clone()));
+                report(context, *clause, findings);
             }
         }
     }
 }
 
-/// The priorities of the findings of a `catch (Exception e)`, one for each range of code it guards.
-fn priorities(context: &Context, tried: Node, clause: Node, shares: bool) -> Vec<u8> {
+/// The findings of a `catch (Exception e)` that is one of the clauses of a `try`: for each range of code it guards
+/// the methods it is reported in, with the priority.
+fn findings_of(context: &Context, clauses: &[Node], clause: Node) -> Vec<(String, u8)> {
+    let Some(tried) = crate::engine::source::parent(clause) else {
+        return Vec::new();
+    };
     let thrown = thrown::thrown(context, tried);
     let needless = thrown
         .within(tried.start_byte(), tried.end_byte())
@@ -120,7 +125,8 @@ fn priorities(context: &Context, tried: Node, clause: Node, shares: bool) -> Vec
     if !needless {
         return Vec::new();
     }
-    let others = u8::from(reads_exception(context, clause)) + u8::from(shares);
+    let others = u8::from(reads_exception(context, clause)) + u8::from(clauses.len() > 1);
+    let labels = place::methods(context, clause);
     code::ranges(context, tried)
         .into_iter()
         .filter_map(|(bytes, start, end)| {
@@ -128,28 +134,25 @@ fn priorities(context: &Context, tried: Node, clause: Node, shares: bool) -> Vec
             Some(4 + others - u8::from(types.len() >= 2) - u8::from(bytes >= 30) - u8::from(bytes >= 300))
         })
         .filter(|priority| *priority <= 2)
+        .flat_map(|priority| labels.iter().map(move |label| (label.clone(), priority)))
         .collect()
 }
 
-fn report(context: &Context, clause: Node, priorities: &[u8], seen: &mut HashSet<(String, u8)>) {
+fn report(context: &Context, clause: Node, findings: Vec<(String, u8)>) {
     let Some(parameter) = children(clause)
         .into_iter()
         .find(|part| part.kind() == "catch_formal_parameter")
     else {
         return;
     };
-    for priority in priorities {
-        for label in place::methods(context, clause) {
-            if seen.insert((label.clone(), *priority)) {
-                context.report_placed(
-                    PATTERN,
-                    clause,
-                    context.line(parameter),
-                    format!("Exception is caught when Exception is not thrown in {label}"),
-                    place::function(&label),
-                    *priority,
-                );
-            }
-        }
+    for (label, priority) in findings {
+        context.report_placed(
+            PATTERN,
+            clause,
+            context.line(parameter),
+            format!("Exception is caught when Exception is not thrown in {label}"),
+            place::function(&label),
+            priority,
+        );
     }
 }

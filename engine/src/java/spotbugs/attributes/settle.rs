@@ -310,24 +310,19 @@ impl Shared<'_> {
     /// What is wrong with a final field. Code of another package can reach the field; for a constant of an
     /// interface the same package gets it moved out instead of made package protected.
     fn constant(&self) -> Option<(&'static str, u8)> {
-        let interface = self.info.is_interface;
-        if self.filled {
-            return Some(match (self.abroad, interface) {
-                (true, _) => ("MS_MUTABLE_ARRAY", if self.holds_primitives() { 2 } else { 1 }),
-                (false, true) => ("MS_OOI_PKGPROTECT", 2),
-                (false, false) => ("MS_PKGPROTECT", 2),
-            });
-        }
-        let known_abroad = if self.is_table() {
+        let abroad = if self.filled {
+            ("MS_MUTABLE_ARRAY", if self.holds_primitives() { 2 } else { 1 })
+        } else if self.is_table() {
             ("MS_MUTABLE_HASHTABLE", 2)
         } else if self.holds_collection() {
             ("MS_MUTABLE_COLLECTION", 1)
         } else {
             return None;
         };
-        Some(match (self.abroad, interface) {
-            (true, _) => known_abroad,
+        Some(match (self.abroad, self.info.is_interface) {
+            (true, _) => abroad,
             (false, true) => ("MS_OOI_PKGPROTECT", 2),
+            (false, false) if self.filled => ("MS_PKGPROTECT", 2),
             (false, false) => ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2),
         })
     }

@@ -360,28 +360,27 @@ impl<'c, 'a> Bodies<'c, 'a> {
 
     /// The constructor javac adds to an anonymous class, or to a class or record that declares none.
     fn unwritten_constructor(&self) -> Option<Summary> {
-        if self.class.kind() == "object_creation_expression" {
-            let mut scan = self.scan("<init>", String::new());
-            anonymous_super(&mut scan, self.class);
-            self.initialize(&mut scan);
-            return Some(scan.summary);
-        }
+        let is_anonymous = self.class.kind() == "object_creation_expression";
         let constructs = |member: &Node| {
             matches!(
                 member.kind(),
                 "constructor_declaration" | "compact_constructor_declaration"
             )
         };
-        if !self.is_plain() || self.members.iter().any(constructs) {
+        if !is_anonymous && (!self.is_plain() || self.members.iter().any(constructs)) {
             return None;
         }
-        let parameters = if self.is_record() {
+        let parameters = if !is_anonymous && self.is_record() {
             components(self.context, self.own)
         } else {
             String::new()
         };
         let mut scan = self.scan("<init>", parameters);
-        super_call(&mut scan, self.class);
+        if is_anonymous {
+            anonymous_super(&mut scan, self.class);
+        } else {
+            super_call(&mut scan, self.class);
+        }
         self.initialize(&mut scan);
         Some(scan.summary)
     }

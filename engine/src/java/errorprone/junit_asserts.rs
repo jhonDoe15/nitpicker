@@ -156,10 +156,10 @@ fn provider_names(context: &Context, method: Node, annotation: Node) -> Option<(
     let Some(Const::Str(listed)) = constant(context, listed) else {
         return None;
     };
-    let required = listed
+    let mut required: Vec<String> = listed
         .split(',')
-        .map(|part| part.trim_matches(char::is_whitespace).to_string());
-    let mut required: Vec<String> = required.collect();
+        .map(|part| part.trim_matches(char::is_whitespace).to_string())
+        .collect();
     required.sort_by_key(|name| name.encode_utf16().collect::<Vec<u16>>());
     required.dedup();
     let source = value("source").and_then(|source| context.resolver.type_of(source));

@@ -238,40 +238,41 @@ fn unwrapped(context: &Context, format: &str, args: &[Node]) -> Option<(Fix, Str
     let text: Vec<char> = format.chars().collect();
     let mut fix = Fix::new();
     let mut out = String::new();
+    let mut args = args.iter();
     let mut start = 0;
-    let mut index = 0;
     while let Some((begin, end)) = term_at(&text, start) {
+        out.extend(&text[start..begin]);
+        start = end;
         let term: String = text[begin..end].iter().collect();
         if !VALID_TERM.is_match(&term[1..]) {
             return None;
         }
-        out.extend(&text[start..begin]);
-        start = end;
-        if term == "%n" {
-            out.push_str("\\n");
-            continue;
-        }
-        let is_plain = term.len() == 2;
-        if is_plain && index >= args.len() {
-            return None;
-        }
-        let argument = args.get(index).copied().filter(|_| is_plain);
-        let unwrapper = argument.and_then(|argument| Some((argument, unwrapper(context, argument)?)));
-        if let Some((argument, unwrapper)) = unwrapper {
-            let parameter = unwrap(context, argument, unwrapper, text[begin + 1]);
-            fix = fix.and(argument.start_byte(), argument.end_byte(), parameter.source);
-            let letter = match parameter.placeholder {
-                's' => infer_format_specifier(parameter.kind.as_ref()),
-                other => other,
-            };
-            out.extend(['%', letter]);
-        } else {
-            out.push_str(&term);
-        }
-        index += 1;
+        out.push_str(&match term.as_str() {
+            "%n" => "\\n".to_string(),
+            _ if term.len() == 2 => without_conversion(context, (*args.next()?, &term), &mut fix),
+            _ => {
+                args.next();
+                term
+            }
+        });
     }
     out.extend(&text[start..]);
     (fix != Fix::new()).then_some((fix, out))
+}
+
+/// Takes the conversion off the argument of a term, and gives the placeholder it then needs.
+fn without_conversion(context: &Context, (argument, term): (Node, &str), fix: &mut Fix) -> String {
+    let Some(unwrapper) = unwrapper(context, argument) else {
+        return term.to_string();
+    };
+    let letter = term.chars().nth(1).unwrap_or_default();
+    let parameter = unwrap(context, argument, unwrapper, letter);
+    *fix = std::mem::take(fix).and(argument.start_byte(), argument.end_byte(), parameter.source);
+    let letter = match parameter.placeholder {
+        's' => infer_format_specifier(parameter.kind.as_ref()),
+        other => other,
+    };
+    format!("%{letter}")
 }
 
 pub fn flogger_argument_to_string(context: &Context, call: Node) {

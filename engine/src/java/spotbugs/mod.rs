@@ -383,17 +383,22 @@ impl SpotBugs {
         resources::resources(context);
         values::values(context, declared);
         nulls::null_dereference(context, declared);
+        self.detect_attacks(context, declared);
+        floats::floats(context, declared, &self.floats);
+        inconsistent::gather(context, &self.sync);
+    }
+
+    /// Runs the checks for code that lets an attacker in.
+    fn detect_attacks<'a>(&self, context: &Context<'a>, declared: &[Node<'a>]) {
         taint::injections(context, declared, &self.taint);
         serial::deserialization::deserialization(context, declared);
         taint::redos(context);
         xml::saml::saml(context);
         taint::hashes(context, declared);
-        floats::floats(context, declared, &self.floats);
         crypto::crypto(context, declared, &self.crypto);
         tls::tls(context, declared);
         cookies::cookies(context, declared);
         xml::xml(context, declared);
-        inconsistent::gather(context, &self.sync);
     }
 
     /// Notes what the checks of the whole run need from a file.

@@ -8,6 +8,7 @@
 use super::super::{Context, names, place};
 use super::{Method, order, own_field};
 use crate::java::flow::cfg::{self, Exit};
+use crate::java::flow::worklist::Sweep;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -163,28 +164,15 @@ struct Holders<'c, 'a, 't> {
 impl Holders<'_, '_, '_> {
     /// The holders at the start of each block that can run.
     fn settle(&self, start: BTreeSet<String>) -> Vec<Option<BTreeSet<String>>> {
-        let mut entry = vec![None; self.graph.blocks.len()];
-        entry[0] = Some(start);
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for block in 0..entry.len() {
-                let Some(held) = entry[block].clone() else {
-                    continue;
-                };
-                for (to, value) in self.after(block, held) {
-                    let merged: BTreeSet<String> = match &entry[to] {
-                        Some(old) => old.intersection(&value).cloned().collect(),
-                        None => value,
-                    };
-                    if entry[to].as_ref() != Some(&merged) {
-                        entry[to] = Some(merged);
-                        changed = true;
-                    }
-                }
-            }
-        }
-        entry
+        let sweep = Sweep {
+            blocks: self.graph.blocks.len(),
+            rounds: usize::MAX,
+        };
+        sweep.run(
+            start,
+            |block, held| self.after(block, held.clone()),
+            |old, value| old.intersection(value).cloned().collect(),
+        )
     }
 
     /// The blocks that can run after a block, with the holders there: a handler gets those held all through it.
@@ -212,21 +200,17 @@ impl Holders<'_, '_, '_> {
     /// Whether a use of a local reads the value of slot 0 each time it runs.
     fn always_hold(&self, entry: &[Option<BTreeSet<String>>], local: Node) -> bool {
         let name = self.context.text(local);
-        let mut seen = false;
-        let mut always = true;
+        let mut uses = Vec::new();
         for (block, start) in entry.iter().enumerate() {
             let Some(mut held) = start.clone() else {
                 continue;
             };
             for step in &self.graph.blocks[block].steps {
-                if step.id() == local.id() {
-                    seen = true;
-                    always &= held.contains(name);
-                }
+                uses.extend((step.id() == local.id()).then(|| held.contains(name)));
                 apply_slot_zero(self.context, self.is_static, *step, &mut held);
             }
         }
-        seen && always
+        !uses.is_empty() && uses.into_iter().all(|is_held| is_held)
     }
 }
 
@@ -294,60 +278,63 @@ pub struct Accesses<'r, 'a> {
 
 impl<'a> Accesses<'_, 'a> {
     pub fn report(&self) {
-        let readers = self.readers();
         let mut operations: HashMap<usize, HashSet<usize>> = HashMap::new();
         let mut seen = HashSet::new();
         let binary = names::binary(self.context, self.own);
         let simple = binary.rsplit(['.', '$']).next().unwrap_or(self.own);
-        for write in self.writes() {
-            let read_elsewhere = readers.get(&write.key).is_some_and(|readers| {
-                readers.iter().any(|reader| {
-                    *reader != write.method && !self.entries.one_thread(*reader, write.method, &write.key)
-                })
-            });
-            if !read_elsewhere {
-                continue;
-            }
-            let found = operations.entry(write.method).or_insert_with(|| {
-                self.methods[write.method]
-                    .declaration
-                    .child_by_field_name("body")
-                    .map_or_default(|body| order::operations(self.context, body))
-            });
-            let operation = found.contains(&write.node.id());
-            let Some((pattern, message)) = self.problem(&write, operation, simple) else {
+        for write in self.writes_read_elsewhere() {
+            let found = operations
+                .entry(write.method)
+                .or_insert_with(|| self.operations(write.method));
+            let is_operation = found.contains(&write.node.id());
+            let Some((pattern, message)) = self.problem(&write, is_operation, simple) else {
                 continue;
             };
-            if !seen.insert((pattern, write.method, write.key.1.clone())) {
-                continue;
+            let field = &write.key.1;
+            if seen.insert((pattern, write.method, field.clone())) {
+                let shown = is_operation.then(|| simple.to_string());
+                self.context.report_listed(
+                    pattern,
+                    write.node,
+                    write_line(self.context, write.node),
+                    message,
+                    place::member(self.context, self.own, field),
+                    2,
+                    [field.clone()].into_iter().chain(shown).collect(),
+                );
             }
-            let mut arguments = vec![write.key.1.clone()];
-            if operation {
-                arguments.push(simple.to_string());
-            }
-            self.context.report_listed(
-                pattern,
-                write.node,
-                write_line(self.context, write.node),
-                message,
-                place::member(self.context, self.own, &write.key.1),
-                2,
-                arguments,
-            );
         }
+    }
+
+    /// The writes of fields that another method, which another thread may run, reads.
+    fn writes_read_elsewhere(&self) -> Vec<Write<'a>> {
+        let readers = self.readers();
+        let mut writes = self.writes();
+        writes.retain(|write| {
+            let is_other =
+                |reader: &usize| *reader != write.method && !self.entries.one_thread(*reader, write.method, &write.key);
+            readers
+                .get(&write.key)
+                .is_some_and(|readers| readers.iter().any(is_other))
+        });
+        writes
+    }
+
+    fn operations(&self, method: usize) -> HashSet<usize> {
+        let body = self.methods[method].declaration.child_by_field_name("body");
+        body.map_or_default(|body| order::operations(self.context, body))
     }
 
     /// The methods that read each field outside locked code.
     fn readers(&self) -> HashMap<Key, HashSet<usize>> {
         let mut readers: HashMap<Key, HashSet<usize>> = HashMap::new();
         for (at, method) in self.methods.iter().enumerate() {
-            for node in method.nodes.iter().filter(|node| self.is_read(**node)) {
-                if let Some(key) = own_field(self.context, self.own, *node)
-                    && !(self.locked)(method, *node)
-                    && !self.own_reads.contains(&node.id())
-                {
-                    readers.entry(key).or_default().insert(at);
-                }
+            let is_open = |node: &Node| {
+                self.is_read(*node) && !self.own_reads.contains(&node.id()) && !(self.locked)(method, *node)
+            };
+            let read = method.nodes.iter().copied().filter(is_open);
+            for key in read.filter_map(|node| own_field(self.context, self.own, node)) {
+                readers.entry(key).or_default().insert(at);
             }
         }
         readers
@@ -366,31 +353,33 @@ impl<'a> Accesses<'_, 'a> {
 
     /// The writes outside locked code that count, method by method.
     fn writes(&self) -> Vec<Write<'a>> {
-        let context = self.context;
         let mut writes = Vec::new();
         for (at, method) in self.methods.iter().enumerate() {
-            for node in &method.nodes {
-                let target = match node.kind() {
-                    "assignment_expression" => node.child_by_field_name("left"),
-                    "update_expression" => node.named_child(0),
-                    _ => None,
-                };
-                if let Some(target) = target
-                    && let Some(key) = own_field(context, self.own, target)
-                    && shared(context, &key).is_some()
-                    && !(self.locked)(method, *node)
-                    && (on_slot_zero(context, method.declaration, target) || is_static(context, &key))
-                {
-                    writes.push(Write {
-                        method: at,
-                        node: *node,
-                        key,
-                    });
-                }
-            }
+            writes.extend(method.nodes.iter().filter_map(|node| {
+                Some(Write {
+                    method: at,
+                    node: *node,
+                    key: self.written_field(method, *node)?,
+                })
+            }));
         }
         writes.sort_by_key(|write| (write.method, write.node.end_byte()));
         writes
+    }
+
+    /// The field that the node writes outside locked code, when that counts.
+    fn written_field(&self, method: &Method<'a>, node: Node<'a>) -> Option<Key> {
+        let context = self.context;
+        let target = match node.kind() {
+            "assignment_expression" => node.child_by_field_name("left"),
+            "update_expression" => node.named_child(0),
+            _ => None,
+        }?;
+        let key = own_field(context, self.own, target)?;
+        let counts = shared(context, &key).is_some()
+            && !(self.locked)(method, node)
+            && (on_slot_zero(context, method.declaration, target) || is_static(context, &key));
+        counts.then_some(key)
     }
 
     /// What is wrong with a write; `operation` says it belongs to an operation that is not atomic.

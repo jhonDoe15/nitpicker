@@ -259,6 +259,30 @@ impl<'t> Scan<'_, '_, 't> {
         early.into_iter().chain(sites).chain(late).collect()
     }
 
+    /// Reports the first exception that leaves a constructor after its `super(...)` call.
+    fn report(&self, class: Node, declaration: Node, sites: &[Site]) {
+        let Some((site, _, _)) = sites.iter().find(|site| !site.2) else {
+            return;
+        };
+        let context = self.context;
+        let label = if class.kind() == "object_creation_expression" {
+            names::anonymous(context, self.own, class)
+        } else {
+            let outer = crate::java::javac::instance_around(context.resolver, class);
+            names::method(context, self.own, declaration, outer.as_deref())
+        };
+        let class = names::binary(context, self.own);
+        context.report_listed(
+            "CT_CONSTRUCTOR_THROW",
+            declaration,
+            site_line(context, *site),
+            format!("Exception thrown in class {class} at {label} {TAIL}"),
+            place::function(&label),
+            2,
+            vec![class, label],
+        );
+    }
+
     /// Every place under `node`, in source order, where an exception starts that the handler around it does not
     /// take.
     fn walk(&self, node: Node<'t>, around: Around, sites: &mut Vec<Site<'t>>) {
@@ -441,10 +465,10 @@ pub fn constructor_throw(context: &Context, class: Node) {
         for member in &scan.shared {
             scan.walk(*member, CONSTRUCTING, &mut sites);
         }
-        report_thrown(context, class, class, &sites);
+        scan.report(class, class, &sites);
     }
     for constructor in constructors {
-        report_thrown(context, class, constructor, &scan.sites(constructor));
+        scan.report(class, constructor, &scan.sites(constructor));
     }
     if !anonymous {
         report_written(context, class, &own);
@@ -458,32 +482,6 @@ fn is_closed(context: &Context, own: &str, constructors: &[Node]) -> bool {
             .iter()
             .all(|constructor| has_modifier(*constructor, "private"))
         && !extended_in_file(context, own)
-}
-
-/// Reports the first exception that leaves a constructor after its `super(...)` call.
-fn report_thrown(context: &Context, class: Node, declaration: Node, sites: &[Site]) {
-    let Some((site, _, _)) = sites.iter().find(|site| !site.2) else {
-        return;
-    };
-    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
-        return;
-    };
-    let label = if class.kind() == "object_creation_expression" {
-        names::anonymous(context, own, class)
-    } else {
-        let outer = crate::java::javac::instance_around(context.resolver, class);
-        names::method(context, own, declaration, outer.as_deref())
-    };
-    let class = names::binary(context, own);
-    context.report_listed(
-        "CT_CONSTRUCTOR_THROW",
-        declaration,
-        site_line(context, *site),
-        format!("Exception thrown in class {class} at {label} {TAIL}"),
-        place::function(&label),
-        2,
-        vec![class, label],
-    );
 }
 
 /// Whether a class or anonymous class of the file extends the class: with only private constructors, and none that

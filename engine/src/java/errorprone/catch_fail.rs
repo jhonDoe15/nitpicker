@@ -168,21 +168,7 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
         return None;
     }
     let throws = children(method).into_iter().find(|part| part.kind() == "throws");
-    let thrown: Vec<Type> = throws.map_or_default(|list| {
-        named_children(list)
-            .into_iter()
-            .filter_map(|kind| context.resolver.type_node(kind))
-            .collect()
-    });
-    let to_throw: Vec<Type> = blocks
-        .iter()
-        .flat_map(|catch| caught_types(context, *catch))
-        .filter(|kind| {
-            !thrown
-                .iter()
-                .any(|above| context.resolver.index.is_subtype(&kind.name(), &above.name()))
-        })
-        .collect();
+    let to_throw = undeclared(context, throws, blocks);
     if to_throw.is_empty() {
         return Some(fix);
     }
@@ -205,6 +191,26 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
             format!("throws {list}"),
         ),
     })
+}
+
+/// The caught types that the `throws` clause does not cover.
+fn undeclared(context: &Context, throws: Option<Node>, blocks: &[Node]) -> Vec<Type> {
+    let thrown: Vec<Type> = throws.map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter_map(|kind| context.resolver.type_node(kind))
+            .collect()
+    });
+    let is_covered = |kind: &Type| {
+        thrown
+            .iter()
+            .any(|above| context.resolver.index.is_subtype(&kind.name(), &above.name()))
+    };
+    blocks
+        .iter()
+        .flat_map(|catch| caught_types(context, *catch))
+        .filter(|kind| !is_covered(kind))
+        .collect()
 }
 
 pub fn catch_fail(context: &Context, tree: Node) {

@@ -32,7 +32,6 @@ struct FieldFacts {
     is_static: bool,
     is_private: bool,
     reachable: bool,
-    same_package: bool,
 }
 
 fn is_static_class(node: Node) -> bool {
@@ -185,57 +184,60 @@ impl<'t> States<'_, '_, 't> {
     }
 
     fn add_fields(&mut self, class: Node<'t>, prev: Node<'t>) {
-        let context = self.context;
-        let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
+        let scope = self.context.resolver.scope;
+        let Some(owner) = scope.names.get(&class.id()) else {
             return;
         };
         let Some(body) = children(class).into_iter().find(|part| part.kind().ends_with("_body")) else {
             return;
         };
-        let package = &context.resolver.scope.package;
-        for member in children(body)
+        let before = children(body)
             .into_iter()
             .take_while(|member| member.id() != prev.id())
-            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
-        {
-            for declarator in declarators(member) {
-                let is_wanted = self.wants(context.resolver.declared_type(member, Some(declarator)));
-                let Some(name) = declarator.child_by_field_name("name").filter(|_| is_wanted) else {
-                    continue;
-                };
-                let is_static = has_modifier(member, "static")
-                    || member.kind() == "constant_declaration"
-                    || in_interface_body(member);
-                let facts = FieldFacts {
-                    owner: owner.clone(),
-                    is_static,
-                    is_private: has_modifier(member, "private"),
-                    reachable: true,
-                    same_package: true,
-                };
-                self.found.push((context.text(name).to_string(), None, Some(facts)));
-            }
+            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"));
+        for member in before {
+            self.add_declared(member, owner);
         }
-        let index = context.resolver.index;
-        for parent_class in closure(index, owner) {
-            let Some(info) = index.get(&parent_class) else { continue };
-            for field in &info.fields {
-                if !self.wants(Some(field.generic.clone())) {
-                    continue;
-                }
-                let flags = field.flags;
-                let facts = FieldFacts {
-                    owner: parent_class.clone(),
-                    is_static: flags & flag::STATIC != 0,
-                    is_private: field.is_private,
-                    reachable: false,
-                    same_package: info.package == *package,
-                };
-                let public_or_protected = flags & (flag::PUBLIC | flag::PROTECTED) != 0;
-                if facts.same_package || public_or_protected {
-                    self.found.push((field.name.clone(), None, Some(facts)));
-                }
+        for above in closure(self.context.resolver.index, owner) {
+            self.add_inherited(&above);
+        }
+    }
+
+    fn add_declared(&mut self, member: Node<'t>, owner: &str) {
+        let context = self.context;
+        let is_static =
+            has_modifier(member, "static") || member.kind() == "constant_declaration" || in_interface_body(member);
+        for declarator in declarators(member) {
+            let is_wanted = self.wants(context.resolver.declared_type(member, Some(declarator)));
+            let Some(name) = declarator.child_by_field_name("name").filter(|_| is_wanted) else {
+                continue;
+            };
+            let facts = FieldFacts {
+                owner: owner.to_string(),
+                is_static,
+                is_private: has_modifier(member, "private"),
+                reachable: true,
+            };
+            self.found.push((context.text(name).to_string(), None, Some(facts)));
+        }
+    }
+
+    fn add_inherited(&mut self, class: &str) {
+        let resolver = self.context.resolver;
+        let Some(info) = resolver.index.get(class) else { return };
+        let same_package = info.package == resolver.scope.package;
+        for field in &info.fields {
+            let is_visible = same_package || field.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
+            if !is_visible || !self.wants(Some(field.generic.clone())) {
+                continue;
             }
+            let facts = FieldFacts {
+                owner: class.to_string(),
+                is_static: field.flags & flag::STATIC != 0,
+                is_private: field.is_private,
+                reachable: false,
+            };
+            self.found.push((field.name.clone(), None, Some(facts)));
         }
     }
 }
