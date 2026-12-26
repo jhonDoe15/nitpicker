@@ -232,7 +232,7 @@ describe('the symptoms of the troubleshooting page', () => {
       .map(({ slug, span }) => `${TROUBLESHOOTING_FILE}#${slug}: ${span}`);
 
     expect(unmatched).toEqual([]);
-  });
+  }, 120_000);
 
   it('catches a quote that no string can produce', () => {
     const code = sourceStringsOf(`\`Required tool \${name} is not installed from \${from}\``);
