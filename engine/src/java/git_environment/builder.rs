@@ -141,33 +141,33 @@ fn chained<'t>(commands: &Commands<'_, 't>, from: Node<'t>, settings: &mut Setti
 /// The builder a creation makes; `None` when other code gets it and may change it.
 pub fn built<'t>(commands: &Commands<'_, 't>, creation: Node<'t>) -> Option<Built<'t>> {
     let mut settings = Settings::default();
-    if let Some(end) = chained(commands, creation, &mut settings) {
-        let holder = parent(end)?;
-        let name = match holder.kind() {
-            "variable_declarator" => holder.child_by_field_name("name"),
-            "assignment_expression" => holder
-                .child_by_field_name("left")
-                .filter(|left| left.kind() == "identifier"),
-            _ => None,
-        };
-        match name {
-            Some(name) => {
-                for used in uses(commands, name, end.end_byte()) {
-                    let kept = chained(commands, used, &mut settings) != Some(used) || stays(commands, used);
-                    if !kept {
-                        return None;
-                    }
-                }
-            }
-            None if !stays(commands, end) => return None,
-            None => {}
-        }
+    if let Some(end) = chained(commands, creation, &mut settings)
+        && !followed(commands, end, &mut settings)?
+    {
+        return None;
     }
     let moved = settings.folders.iter().any(|folder| is_elsewhere(commands, *folder));
     Some(Built {
         command: settings.command.unwrap_or(creation),
         moved,
     })
+}
+
+/// Whether every use of a builder that is not started right away is in sight, with what those uses set on it.
+fn followed<'t>(commands: &Commands<'_, 't>, end: Node<'t>, settings: &mut Settings<'t>) -> Option<bool> {
+    let holder = parent(end)?;
+    let name = match holder.kind() {
+        "variable_declarator" => holder.child_by_field_name("name"),
+        "assignment_expression" => holder
+            .child_by_field_name("left")
+            .filter(|left| left.kind() == "identifier"),
+        _ => None,
+    };
+    let Some(name) = name else {
+        return Some(stays(commands, end));
+    };
+    let mut used = uses(commands, name, end.end_byte()).into_iter();
+    Some(used.all(|used| chained(commands, used, settings) != Some(used) || stays(commands, used)))
 }
 
 /// Whether a builder handed on here only reaches code of this file, where nothing changes an environment.

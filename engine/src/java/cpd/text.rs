@@ -103,20 +103,7 @@ pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
         while off < input.len() && input[off] == U {
             off += 1;
         }
-        let digits = input.get(off..off + 4);
-        let value = digits.and_then(|digits| {
-            digits
-                .iter()
-                .try_fold(0u16, |value, &unit| hex(unit).map(|digit| value << 4 | digit))
-        });
-        let Some(value) = value else {
-            let quoted = &input[off - 1..(off + 4).min(input.len())];
-            let written = String::from_utf16(quoted).ok().map(|written| format!("\\{written}"));
-            return Err(Malformed {
-                at: first,
-                escape: written,
-            });
-        };
+        let value = code_unit(input, first, off)?;
         if pieces.is_empty() || first > copied {
             push(&mut pieces, &mut text, copied, &input[copied..first]);
         }
@@ -140,6 +127,24 @@ pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
         push(&mut pieces, &mut text, copied, &input[copied..]);
     }
     Ok(Translated { text, pieces, last: 0 })
+}
+
+/// The code unit of the four digits at `off`, of the escape that starts at `first`.
+fn code_unit(input: &[u16], first: usize, off: usize) -> Result<u16, Malformed> {
+    let digits = input.get(off..off + 4);
+    let value = digits.and_then(|digits| {
+        digits
+            .iter()
+            .try_fold(0u16, |value, &unit| hex(unit).map(|digit| value << 4 | digit))
+    });
+    value.ok_or_else(|| {
+        let quoted = &input[off - 1..(off + 4).min(input.len())];
+        let written = String::from_utf16(quoted).ok();
+        Malformed {
+            at: first,
+            escape: written.map(|written| format!("\\{written}")),
+        }
+    })
 }
 
 fn push(pieces: &mut Vec<Piece>, text: &mut Vec<u16>, start: usize, units: &[u16]) {

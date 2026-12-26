@@ -20,40 +20,42 @@ const MOD: i32 = 37;
 /// `HashMap`, but the order does not change its result: a token is in one group only, and every mark, pair and
 /// merge of a match stays among the tokens of the group whose window the match starts with.
 fn groups(code: &Code, window: usize) -> Vec<Vec<u32>> {
-    let ids = &code.ids;
-    let last_mod = (0..window).fold(1i32, |acc, _| acc.wrapping_mul(MOD));
-    let mut hashed: Vec<(i32, u32)> = Vec::with_capacity(ids.len());
-    let mut last_hash = 0i32;
-    let mut i = ids.len() as isize - 1;
-    while i >= 0 {
-        let at = i as usize;
-        if ids[at] != 0 {
-            let last = ids[at + window];
-            last_hash = MOD
-                .wrapping_mul(last_hash)
-                .wrapping_add(ids[at])
-                .wrapping_sub(last_mod.wrapping_mul(last));
-            hashed.push((last_hash, at as u32));
-        } else {
-            last_hash = 0;
-            let end = (i - window as isize + 1).max(0);
-            while i > end {
-                let token = ids[i as usize - 1];
-                last_hash = MOD.wrapping_mul(last_hash).wrapping_add(token);
-                if token == 0 {
-                    break;
-                }
-                i -= 1;
-            }
-        }
-        i -= 1;
-    }
+    let mut hashed = hashes(&code.ids, window);
     hashed.par_sort_unstable();
     hashed
         .chunk_by(|a, b| a.0 == b.0)
         .filter(|group| group.len() > 1)
         .map(|group| group.iter().map(|&(_, at)| at).collect())
         .collect()
+}
+
+/// The rolling hash of the window at every token, over image ids from the last to the first.
+fn hashes(ids: &[i32], window: usize) -> Vec<(i32, u32)> {
+    let add = |hash: i32, id: i32| MOD.wrapping_mul(hash).wrapping_add(id);
+    let last_mod = (0..window).fold(1i32, |acc, _| acc.wrapping_mul(MOD));
+    let mut hashed: Vec<(i32, u32)> = Vec::with_capacity(ids.len());
+    let mut last_hash = 0i32;
+    let mut left = ids.len();
+    while left > 0 {
+        let at = left - 1;
+        left = at;
+        if ids[at] != 0 {
+            last_hash = add(last_hash, ids[at]).wrapping_sub(last_mod.wrapping_mul(ids[at + window]));
+            hashed.push((last_hash, at as u32));
+            continue;
+        }
+        let before = &ids[(at + 1).saturating_sub(window)..at];
+        let whole = before
+            .iter()
+            .rposition(|id| *id == 0)
+            .map_or(before.len(), |zero| before.len() - zero - 1);
+        last_hash = before[before.len() - whole..]
+            .iter()
+            .rev()
+            .fold(0, |hash, id| add(hash, *id));
+        left -= whole;
+    }
+    hashed
 }
 
 struct Collector<'a> {
@@ -140,30 +142,29 @@ impl Collector<'_> {
         }
         let mut i = 0;
         while i + 1 < marks.len() {
-            let first = marks[i];
-            let near = marks.partition_point(|&mark| i64::from(mark) - i64::from(first) < i64::from(self.window));
-            let skipped = near.max(i + 1) - (i + 1);
-            let leftward = if first == 0 { 0 } else { before[i] };
-            let mut lengths = Lengths::new(self.ids, first);
-            let mut j = i + 1 + skipped;
+            let near = marks.partition_point(|&mark| i64::from(mark) - i64::from(marks[i]) < i64::from(self.window));
+            let start = near.max(i + 1);
+            let mut lengths = Lengths::new(self.ids, marks[i]);
+            let mut j = start;
             while j < marks.len() {
-                if leftward != 0 && before[j] == leftward {
+                if before[i] != 0 && before[j] == before[i] {
                     j = run_end[j];
                     continue;
                 }
-                let second = marks[j];
-                if self.seen.contains(i, j) {
-                    j += 1;
-                    continue;
-                }
-                let dupes = lengths.common(second);
-                let diff = i64::from(first) - i64::from(second);
-                if dupes >= self.window && diff + i64::from(dupes) < 1 {
-                    self.report((first, i), (second, j), dupes);
+                if !self.seen.contains(i, j) {
+                    self.pair((marks[i], i), (marks[j], j), &mut lengths);
                 }
                 j += 1;
             }
-            i += skipped + 1;
+            i = start;
+        }
+    }
+
+    fn pair(&mut self, first: (u32, usize), second: (u32, usize), lengths: &mut Lengths) {
+        let dupes = lengths.common(second.0);
+        let diff = i64::from(first.0) - i64::from(second.0);
+        if dupes >= self.window && diff + i64::from(dupes) < 1 {
+            self.report(first, second, dupes);
         }
     }
 
