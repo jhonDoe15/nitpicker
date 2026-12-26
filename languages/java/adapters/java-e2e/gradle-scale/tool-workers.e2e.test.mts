@@ -78,11 +78,12 @@ const WORKER_TASKS = [
   'nitpickerFormat',
   'nitpickerCpd',
 ];
+const HAND_OFF_WAIT_MS = 60_000;
 // A task that runs right after a tool task has started, and notes whether the tool task's work was still
 // running: a task of the same project can only start meanwhile when the tool task handed its work to a worker.
+// The work waits for that note, so quick work on a busy machine does not end first.
 const HAND_OFF_TASKS = `
 def started = java.util.concurrent.ConcurrentHashMap.newKeySet()
-def previous = null
 ${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
     tasks.matching { it.name == name }.configureEach { doFirst { started << name } }
     tasks.register("handOff_\${name}") {
@@ -94,11 +95,17 @@ ${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
             note.text = !started.contains(name) ? 'not started' : (tool.state.executed ? 'finished' : 'on a worker')
         }
     }
-    if (previous != null) {
-        def before = previous
-        tasks.matching { it.name == name }.configureEach { mustRunAfter "handOff_\${before}" }
+}
+def toolHost = gradle.ext.nitpickerToolHost
+def handOver = toolHost.inWorker
+toolHost.inWorker = { Task task, Closure work ->
+    def note = file("build/hand-off/\${task.name}.txt")
+    def probed = tasks.names.contains("handOff_\${task.name}".toString())
+    handOver(task) { exec ->
+        def deadline = System.nanoTime() + ${String(HAND_OFF_WAIT_MS)} * 1_000_000L
+        while (probed && !note.exists() && System.nanoTime() < deadline) { sleep(20) }
+        work.call(exec)
     }
-    previous = name
 }
 `;
 // Records when Gradle resolves Error Prone's own jars, and keeps SpotBugs' jars out of every repository,
