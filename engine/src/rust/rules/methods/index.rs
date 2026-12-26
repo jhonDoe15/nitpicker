@@ -30,7 +30,6 @@ pub struct Index<'f> {
     twice: HashSet<&'f str>,
     traits: HashSet<&'f str>,
     implemented: HashMap<&'f str, Vec<Option<&'f str>>>,
-    read_through: HashSet<&'f str>,
 }
 
 fn first_argument(kind: &str) -> Option<&str> {
@@ -100,7 +99,6 @@ impl<'f> Index<'f> {
             for (named, by) in &facts.implemented {
                 index.implemented.entry(named).or_default().push(by.as_deref());
             }
-            index.read_through.extend(facts.read_through.iter().map(String::as_str));
         }
         index
     }

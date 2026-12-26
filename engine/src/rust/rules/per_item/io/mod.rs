@@ -2,6 +2,8 @@ mod judge;
 mod relay;
 mod tree;
 
+pub use judge::finding;
+
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::methods::{Facts, called};
@@ -227,6 +229,14 @@ fn repeated(view: &View, call: u32) -> Option<Repeated> {
     })
 }
 
+impl IoInLoop {
+    fn keep(&self, file: &SourceFile, found: Found) {
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), found);
+        }
+    }
+}
+
 impl crate::engine::FileRule for IoInLoop {
     fn id(&self) -> &'static str {
         ID
@@ -234,8 +244,18 @@ impl crate::engine::FileRule for IoInLoop {
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let view = View::of(file);
-        if skipped_file(file) || embedded(&view) {
+        if skipped_file(file) {
             return;
+        }
+        let facts = Facts::of(file);
+        if embedded(&view) {
+            return self.keep(
+                file,
+                Found {
+                    facts,
+                    ..Found::default()
+                },
+            );
         }
         let functions = view
             .all()
@@ -243,7 +263,7 @@ impl crate::engine::FileRule for IoInLoop {
         let declared = functions.filter_map(|function| declared(&view, function)).collect();
         let mut found = Found {
             declared,
-            facts: Facts::of(file),
+            facts,
             ..Found::default()
         };
         let mut names = Names::default();
@@ -260,27 +280,11 @@ impl crate::engine::FileRule for IoInLoop {
             found.helpers.extend(named_helper(&view, call, library, &mut names));
             found.direct.extend(direct(&view, call, library));
         }
-        if let Ok(mut files) = self.0.lock() {
-            files.insert(file.path.clone(), found);
-        }
+        self.keep(file, found);
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
         let files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
         judge::judge(files, out);
-    }
-}
-
-pub fn finding(file: &str, site: &Site, message: String) -> Finding {
-    Finding {
-        file: file.to_string(),
-        line: site.line,
-        column: site.column,
-        rule: ID.to_string(),
-        message,
-        symbol: None,
-        priority: None,
-        arguments: None,
-        end: None,
     }
 }

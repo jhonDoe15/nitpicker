@@ -1,6 +1,6 @@
 use super::BEHIND;
 use crate::engine::source::SourceFile;
-use crate::rust::bindings::{base, head, written_path};
+use crate::rust::bindings::{head, written_path};
 use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::per_item::graph::declared;
 use crate::rust::rules::support::{View, in_test};
@@ -16,7 +16,6 @@ pub struct Facts {
     pub declared: Vec<String>,
     pub traits: Vec<String>,
     pub implemented: Vec<(String, Option<String>)>,
-    pub read_through: Vec<String>,
 }
 
 struct Kept {
@@ -117,10 +116,6 @@ fn implementation(view: &View, item: u32, found: &mut Facts) -> Option<()> {
     let owner = view.field(item, "type")?;
     let blanket = generic(view, owner, head(view.text(owner))).is_some();
     let owner = Some(head(&written_path(view, &model, owner)).to_string()).filter(|_| !blanket);
-    if base(view.text(named)) == "Deref" {
-        found.read_through.extend(owner);
-        return Some(());
-    }
     found.implemented.push((written_path(view, &model, named), owner));
     Some(())
 }

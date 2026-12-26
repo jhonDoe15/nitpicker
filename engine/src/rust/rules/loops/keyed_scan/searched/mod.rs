@@ -1,15 +1,20 @@
-use super::during::{changed, kept, last_name, moves, walks_many};
-use super::few::{after_a_lookup, few, lent};
+mod judge;
+#[cfg(test)]
+mod tests;
+
+pub use judge::finish;
+
+use super::changes::{Change, changed, changes_itself, last_name, moved, moves};
+use super::during::{kept, walks_many};
+use super::few::{after_a_lookup, lent, only_when_missed, small};
 use super::{Pass, SCANS, WALKS, keyed};
-use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::methods;
-use crate::rust::rules::per_item::graph::{Site, declared, declared_twice};
+use crate::rust::rules::per_item::graph::{Site, declared};
 use crate::rust::rules::per_item::shape::deferred::skipped_file;
 use crate::rust::rules::support::{
     View, arguments, bound, callee, calls, collection, in_test, outer_function, reads, receiver,
 };
-use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 #[derive(PartialEq)]
@@ -21,7 +26,8 @@ pub(super) enum List {
 pub(super) struct Search {
     pub(super) function: String,
     pub(super) list: List,
-    key: usize,
+    keys: Vec<usize>,
+    tested: Option<Vec<String>>,
     name: String,
     line: usize,
     column: usize,
@@ -31,9 +37,10 @@ struct Call {
     target: String,
     walked: String,
     varying: Vec<usize>,
-    kept: Vec<usize>,
+    kept: Vec<(usize, String)>,
     on_kept: bool,
-    changed: Vec<String>,
+    changed: Arc<Vec<Change>>,
+    beside: Arc<Vec<String>>,
     text: String,
     line: usize,
 }
@@ -44,6 +51,7 @@ pub struct Found {
     declared: Vec<String>,
     searches: Vec<Search>,
     calls: Vec<Call>,
+    changing: Vec<(String, Vec<Change>)>,
 }
 
 fn parameters(view: &View, function: u32) -> Vec<Option<String>> {
@@ -97,7 +105,7 @@ fn required(view: &View, test: u32) -> Vec<u32> {
     found
 }
 
-fn grows(view: &View, function: u32, list: &List) -> bool {
+fn grows_or_is_small(view: &View, function: u32, list: &List) -> bool {
     let List::Given(at) = list else { return false };
     let parameters = view
         .field(function, "parameters")
@@ -107,7 +115,25 @@ fn grows(view: &View, function: u32, list: &List) -> bool {
     given
         .nth(*at)
         .and_then(|one| view.field(one, "type"))
-        .is_some_and(|kind| view.text(kind).starts_with("&mut "))
+        .is_some_and(|kind| view.text(kind).starts_with("&mut ") || small(view.text(kind)))
+}
+
+fn tested(view: &View, test: u32, scanned: &[String]) -> Option<Vec<String>> {
+    let names = view
+        .below(test)
+        .filter(|node| view.kind(*node) == "identifier" && scanned.iter().any(|name| name == view.text(*node)));
+    names
+        .map(|name| {
+            let read = view
+                .parent(name)
+                .filter(|part| view.kind(*part) == "field_expression")?;
+            let called = view
+                .parent(read)
+                .is_some_and(|outer| view.field(outer, "function") == Some(read));
+            let field = view.field(read, "field").filter(|_| !called)?;
+            Some(view.text(field).to_string())
+        })
+        .collect()
 }
 
 fn shifts(view: &View, function: u32, list: &List) -> bool {
@@ -121,7 +147,7 @@ fn shifts(view: &View, function: u32, list: &List) -> bool {
 }
 
 fn search(view: &View, scan: u32) -> Option<Search> {
-    callee(view, scan).filter(|name| SCANS.contains(name) && !after_a_lookup(view, scan))?;
+    callee(view, scan).filter(|name| *name != "all" && SCANS.contains(name) && !after_a_lookup(view, scan))?;
     let walk = receiver(view, scan).filter(|on| view.kind(*on) == "call_expression")?;
     callee(view, walk).filter(|name| WALKS.contains(name))?;
     let test = arguments(view, scan)
@@ -132,20 +158,28 @@ fn search(view: &View, scan: u32) -> Option<Search> {
     let given = parameters(view, function);
     let list = list(view, receiver(view, walk)?, &given)?;
     let scanned = bound(view, view.field(test, "parameters")?);
-    let tests = required(view, view.field(test, "body")?);
-    let key = given.iter().position(|name| {
-        let own = name.as_ref().map(std::slice::from_ref);
-        own.is_some_and(|own| tests.iter().any(|test| keyed(view, *test, &scanned, own)))
-    })?;
-    if list == List::Given(key) || shifts(view, function, &list) || grows(view, function, &list) {
+    let body = view.field(test, "body")?;
+    let tests = required(view, body);
+    let is_key = |at: &usize| {
+        let own = given[*at].as_ref().map(std::slice::from_ref);
+        list != List::Given(*at) && own.is_some_and(|own| tests.iter().any(|test| keyed(view, *test, &scanned, own)))
+    };
+    let keys: Vec<usize> = (0..given.len()).filter(is_key).collect();
+    let names: Vec<&str> = keys.iter().filter_map(|at| given[*at].as_deref()).collect();
+    if keys.is_empty()
+        || shifts(view, function, &list)
+        || grows_or_is_small(view, function, &list)
+        || only_when_missed(view, scan, &names)
+    {
         return None;
     }
     let (line, column) = view.place(&view.file.text, view.nodes[scan as usize].start);
-    let name = collection(view, receiver(view, walk)?).to_string();
+    let name = collection(view, receiver(view, walk)?).split_whitespace().collect();
     Some(Search {
         function: declared(view, function)?,
         list,
-        key,
+        keys,
+        tested: tested(view, body, &scanned),
         name,
         line,
         column,
@@ -153,15 +187,15 @@ fn search(view: &View, scan: u32) -> Option<Search> {
 }
 
 fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
-    let (changed, lent) = (changed(view, pass), lent(view, pass.body));
+    let (moved, lent) = (moved(view, pass.body), lent(view, pass.body));
+    let mut around = None;
     for call in calls(view, pass.body) {
         let same = |node: u32| {
             let name = collection(view, node);
-            let left = changed.iter().any(|one| one == last_name(name));
             let lent = lent
                 .iter()
                 .any(|(to, list)| *list == name && Some(*to) != callee(view, call));
-            name != pass.walked && !left && !lent && kept(view, pass, node)
+            name != pass.walked && !lent && kept(view, pass, &moved, node)
         };
         let given = arguments(view, call);
         let varies = |node: &u32| pass.element.iter().any(|name| reads(view, *node, name));
@@ -171,15 +205,25 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
         let Some(target) = methods::called(view, call) else {
             continue;
         };
-        let at = |test: &dyn Fn(&u32) -> bool| (0..given.len()).filter(|at| test(&given[*at])).collect();
+        let same = given.iter().enumerate().filter(|(_, node)| same(**node));
+        let (changed, beside) = around.get_or_insert_with(|| {
+            let beside = calls(view, pass.body)
+                .into_iter()
+                .filter(|other| receiver(view, *other).is_some());
+            let beside: Vec<String> = beside.filter_map(|other| methods::called(view, other)).collect();
+            (Arc::new(changed(view, pass)), Arc::new(beside))
+        });
         let site = Site::called(view, call);
         found.push(Call {
             target,
             walked: pass.walked.clone(),
-            varying: at(&varies),
-            kept: at(&|node| same(*node)),
-            on_kept: receiver(view, call).is_some_and(|on| kept(view, pass, on)),
+            varying: (0..given.len()).filter(|at| varies(&given[*at])).collect(),
+            kept: same
+                .map(|(at, node)| (at, last_name(collection(view, *node)).to_string()))
+                .collect(),
+            on_kept: receiver(view, call).is_some_and(|on| kept(view, pass, &moved, on)),
             changed: changed.clone(),
+            beside: beside.clone(),
             text: site.text,
             line: site.line,
         });
@@ -187,17 +231,24 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
 }
 
 pub fn read(view: &View, file: &SourceFile, passes: &[Pass]) -> Found {
+    if skipped_file(file) {
+        return Found::default();
+    }
     let mut found = Found {
         facts: methods::Facts::of(file),
         ..Found::default()
     };
-    if skipped_file(file) {
-        return found;
-    }
     let functions = view
         .all()
         .filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
-    found.declared = functions.filter_map(|function| declared(view, function)).collect();
+    for function in functions {
+        let Some(name) = declared(view, function) else { continue };
+        let changes = changes_itself(view, function);
+        if !changes.is_empty() {
+            found.changing.push((name.clone(), changes));
+        }
+        found.declared.push(name);
+    }
     let scans = view
         .all()
         .filter(|node| view.kind(*node) == "call_expression" && !in_test(view, *node));
@@ -206,61 +257,4 @@ pub fn read(view: &View, file: &SourceFile, passes: &[Pass]) -> Found {
         calls_in(view, pass, &mut found.calls);
     }
     found
-}
-
-fn fits(search: &Search, call: &Call) -> bool {
-    let list = match &search.list {
-        List::Own(field) => call.on_kept && !call.changed.contains(field),
-        List::Given(at) => call.kept.contains(at),
-    };
-    list && call.varying.contains(&search.key)
-}
-
-fn message(search: &Search, call: &Call, from: &str) -> String {
-    let name = from.rsplit(['/', '\\']).next().unwrap_or_default();
-    let build = match &search.list {
-        List::Own(_) => "keep a `HashMap` by that key beside the list and look it up",
-        List::Given(_) => "build a `HashMap` from that key once before the loop and look it up",
-    };
-    format!(
-        "`{}` is scanned by a key on every call, and `{}` calls it for every element of `{}` ({name}:{}): {build}.",
-        search.name, call.text, call.walked, call.line
-    )
-}
-
-pub fn finish(files: &BTreeMap<String, Found>, id: &str, out: &mut Vec<Finding>) {
-    let index = methods::Index::of(files.values().map(|file| &file.facts));
-    let twice = declared_twice(files.values().flat_map(|file| &file.declared));
-    let mut calls: HashMap<String, Vec<(&str, &Call)>> = HashMap::new();
-    for (path, file) in files {
-        for call in &file.calls {
-            if let Some(target) = index.resolve(&call.target).filter(|target| !twice.contains(target)) {
-                calls.entry(target).or_default().push((path, call));
-            }
-        }
-    }
-    let mut seen = HashSet::new();
-    for (path, file) in files {
-        for search in file.searches.iter().filter(|search| !few(&index, search)) {
-            let called = calls
-                .get(&search.function)
-                .into_iter()
-                .flatten()
-                .find(|(_, call)| fits(search, call));
-            let Some((from, call)) = called.filter(|_| seen.insert((path, search.line, search.column))) else {
-                continue;
-            };
-            out.push(Finding {
-                file: path.clone(),
-                line: search.line,
-                column: search.column,
-                rule: id.to_string(),
-                message: message(search, call, from),
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
-    }
 }

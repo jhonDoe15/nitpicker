@@ -1,11 +1,25 @@
-use super::{Found, Repeated, Tables, finding, relay};
+use super::{Found, ID, Repeated, Tables, relay};
 use crate::engine::finding::Finding;
 use crate::rust::rules::methods::Index;
 use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::batch::callers::{Given, Parameter};
 use crate::rust::rules::per_item::batch::helper::Helper;
-use crate::rust::rules::per_item::graph::declared_twice;
+use crate::rust::rules::per_item::graph::{Site, declared_twice};
 use std::collections::{BTreeMap, HashMap, HashSet};
+
+pub fn finding(file: &str, site: &Site, message: String) -> Finding {
+    Finding {
+        file: file.to_string(),
+        line: site.line,
+        column: site.column,
+        rule: ID.to_string(),
+        message,
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    }
+}
 
 fn resolve_all(index: &Index, names: &mut Vec<String>) {
     *names = names.iter().filter_map(|name| index.resolve(name)).collect();

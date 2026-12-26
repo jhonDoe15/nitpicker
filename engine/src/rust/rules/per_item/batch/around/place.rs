@@ -167,23 +167,10 @@ fn boxed(view: &View, call: u32) -> u32 {
     arguments(view, call).first().copied().filter(|_| pins).unwrap_or(call)
 }
 
-fn given_the_same(view: &View, scope: u32, call: u32, other: u32) -> bool {
-    let names = |node: u32| -> Vec<&str> {
-        let given = arguments(view, node)
-            .into_iter()
-            .filter(|argument| !varies(view, scope, *argument));
-        given
-            .map(|argument| {
-                view.text(argument)
-                    .trim_start_matches("&mut ")
-                    .trim_start_matches(['&', '*'])
-            })
-            .collect()
-    };
-    let own = names(call);
-    names(other)
-        .into_iter()
-        .any(|name| own.first() == Some(&name) || own.last() == Some(&name))
+fn bare<'f>(view: &View<'f>, given: u32) -> &'f str {
+    view.text(given)
+        .trim_start_matches("&mut ")
+        .trim_start_matches(['&', '*'])
 }
 
 fn blocking_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
@@ -191,10 +178,21 @@ fn blocking_work(view: &View, scope: u32, call: u32) -> Vec<Option<String>> {
         view.parent(other)
             .is_some_and(|outer| view.kind(outer) == "await_expression")
     };
+    let own = arguments(view, call).into_iter();
+    let own: Vec<&str> = own
+        .filter(|given| !varies(view, scope, *given))
+        .map(|given| bare(view, given))
+        .collect();
+    let ends = [own.first(), own.last()];
+    let given_the_same = |other: u32| {
+        arguments(view, other)
+            .into_iter()
+            .any(|given| ends.contains(&Some(&bare(view, given))) && !varies(view, scope, given))
+    };
     calls(view, scope)
         .into_iter()
         .filter(|other| !within(view, *other, call) && !within(view, call, *other) && !waits(*other))
-        .filter(|other| library(view, *other).is_none() && given_the_same(view, scope, call, *other))
+        .filter(|other| given_the_same(*other) && library(view, *other).is_none())
         .filter_map(|other| called(view, other).map(Some))
         .collect()
 }

@@ -1,14 +1,25 @@
 use super::Pass;
 use super::searched::{List, Search};
+use crate::rust::bindings::base;
 use crate::rust::rules::methods;
-use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
+use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, reads, receiver};
+
+const LOOKUPS: &[&str] = &["get", "get_mut", "get_key_value", "contains_key"];
 
 pub fn few(index: &methods::Index, search: &Search) -> bool {
     let List::Own(field) = &search.list else { return false };
     let owner = search.function.rsplit_once("::").map_or("", |(owner, _)| owner);
-    index
-        .field(owner, field)
-        .is_some_and(|kind| kind.trim_start_matches('&').starts_with('[') && kind.contains(';'))
+    index.field(owner, field).is_some_and(small)
+}
+
+pub fn small(kind: &str) -> bool {
+    let mut kind = kind.trim_start_matches('&').trim();
+    if kind.starts_with('\'') {
+        kind = kind.split_once(' ').map_or(kind, |(_, rest)| rest.trim());
+    }
+    let kind = kind.trim_start_matches("mut ").trim();
+    let ends = kind.strip_prefix('[').and_then(|inside| inside.rsplit_once(';'));
+    base(kind) == "ArrayVec" || ends.is_some_and(|(_, length)| length.matches(']').count() == 1)
 }
 
 fn written_out(view: &View, given: u32) -> bool {
@@ -63,6 +74,58 @@ pub fn given_few(view: &View, pass: &Pass) -> bool {
                 .get(at)
                 .is_some_and(|given| written_out(view, *given))
         })
+}
+
+fn looks_up(view: &View, node: u32, keys: &[&str]) -> bool {
+    calls(view, node).into_iter().any(|call| {
+        callee(view, call).is_some_and(|name| LOOKUPS.contains(&name))
+            && arguments(view, call)
+                .into_iter()
+                .any(|given| keys.iter().any(|key| reads(view, given, key)))
+    })
+}
+
+fn holds(view: &View, outer: u32, node: u32) -> bool {
+    std::iter::successors(Some(node), |at| view.parent(*at)).any(|at| at == outer)
+}
+
+fn leaves_when_found(view: &View, node: u32, keys: &[&str]) -> bool {
+    let test = match view.kind(node) {
+        "if_expression" => view.field(node, "condition"),
+        "match_expression" => view.field(node, "value"),
+        _ => None,
+    };
+    test.is_some_and(|test| looks_up(view, test, keys))
+        && view.below(node).any(|inner| view.kind(inner) == "return_expression")
+}
+
+pub fn only_when_missed(view: &View, scan: u32, keys: &[&str]) -> bool {
+    let mut at = scan;
+    while let Some(around) = view.parent(at) {
+        let (test, rest) = match view.kind(around) {
+            "match_expression" => (view.field(around, "value"), view.field(around, "body")),
+            "if_expression" => (view.field(around, "condition"), view.field(around, "alternative")),
+            "let_declaration" => (view.field(around, "value"), view.field(around, "alternative")),
+            _ => (None, None),
+        };
+        let missed = rest.is_some_and(|rest| holds(view, rest, scan));
+        if missed && test.is_some_and(|test| looks_up(view, test, keys)) {
+            return true;
+        }
+        let before = view.children(around).iter().take_while(|child| **child != at);
+        let mut before = before.map(|child| match view.kind(*child) {
+            "expression_statement" => view.children(*child).first().copied().unwrap_or(*child),
+            _ => *child,
+        });
+        if view.kind(around) == "block" && before.any(|child| leaves_when_found(view, child, keys)) {
+            return true;
+        }
+        if view.kind(around) == "function_item" {
+            return false;
+        }
+        at = around;
+    }
+    false
 }
 
 pub fn after_a_lookup(view: &View, scan: u32) -> bool {

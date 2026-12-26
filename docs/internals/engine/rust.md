@@ -53,12 +53,22 @@ HTTP requests are not reported: a batch endpoint does not show in the code.
 - There is no answer when a step is unknown, when two methods have the same name on the type, or when the method is
   not declared on the type itself, which covers a project `Deref`.
 
+`engine/src/rust/typed/` also works out types, for the repeated-code and design checks. It reads every file of the
+project first and answers from syntax nodes. The rules read one file at a time and may only keep text between files, so
+they can't use it as it is.
+
 `no-repeated-keyed-scan` uses it for a function or method that searches a list by a key it is given
-(`loops/keyed_scan/searched.rs`, `during.rs`): reported at the search when a loop calls it with a key from each item while the list
-stays the same. The key must be required for a match (`a == key && ..`), not one of several ways to match. Left alone:
-an array of fixed size, a list that the loop changes or replaces, one that the search itself reorders or shortens, a `&mut` list
-parameter, a test that also compares the start or end of a text, and a caller that walks one value or a few written-out
-items.
+(`loops/keyed_scan/searched/`): reported at the search when a loop calls it with a key from each item while the list
+stays the same. The key must be required for a match (`a == key && ..`), not one of several ways to match; with several
+keys, any of them may come from the item. Left alone:
+
+- an array of fixed size or an `ArrayVec`, and a caller that walks one value or a few written-out items;
+- a list that the loop changes or replaces, also through a method it calls, and a change to one field of an element
+  (`nodes[k].alive = false`) when the search reads that field (`changes.rs`);
+- a list reached through a value that the loop replaces, such as `node = node.child(part)` (`during.rs`);
+- a list that the search itself reorders or shortens, and a `&mut` list parameter;
+- a search that only runs when `get` or `contains_key` with the same key found nothing (`few.rs`);
+- a test that also compares the start or end of a text, and `all(|one| one.id == id)`, which no lookup answers.
 
 `no-http-client-per-call` still leaves a method that takes `self` by value, also when it is followed this way.
 

@@ -109,6 +109,7 @@ fn no_answer_when_the_type_is_not_certain() {
         "fn f<Store>(s: &Store) { s.name(1); }",
         "struct Wrap(Store);\nimpl std::ops::Deref for Wrap { type Target = Store; }\nfn f(s: &Wrap) { s.name(1); }",
         "fn f(all: &[Store]) { for s in all { s.name(1); } }",
+        "fn f() { let s = IndexedArc::new(Store::new(1)); s.name(1); }",
         "fn f(s: Option<Store>) { s.name(1); }",
         "impl Store { fn name(&self) {} }\nfn f(s: &Store) { s.name(1); }",
     ];

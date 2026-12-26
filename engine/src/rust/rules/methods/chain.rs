@@ -76,7 +76,10 @@ fn made(view: &View, call: u32, steps: usize) -> Option<String> {
         return Some(after(&value(view, on, steps)?, METHOD, callee(view, call)?));
     }
     let function = view.field(call, "function").map_or("", |function| view.text(function));
-    if POINTERS.iter().any(|pointer| function.ends_with(pointer)) {
+    if POINTERS.iter().any(|pointer| {
+        let path = function.strip_suffix(pointer);
+        path.is_some_and(|path| path.is_empty() || path.ends_with("::"))
+    }) {
         return value(view, *arguments(view, call).first()?, steps);
     }
     Some(format!("{RESULT}{}", graph::called(view, call)?))

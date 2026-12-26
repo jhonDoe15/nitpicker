@@ -1,5 +1,6 @@
 //! `no-repeated-keyed-scan` (#2210): inside a loop over one collection, a scan of another collection that looks for
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
+mod changes;
 mod during;
 mod few;
 mod searched;
@@ -174,10 +175,16 @@ fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
             continue;
         };
         let scanned = bound(view, parameters);
-        if !view
-            .field(test, "body")
-            .is_some_and(|body| keyed(view, body, &scanned, &pass.element))
-        {
+        let finds = |body: u32| {
+            if callee(view, scan) != Some("all") {
+                return keyed(view, body, &scanned, &pass.element);
+            }
+            let mut denied = view
+                .below(body)
+                .filter(|node| view.kind(*node) == "unary_expression" && view.text(*node).starts_with('!'));
+            denied.any(|node| keyed(view, node, &scanned, &pass.element))
+        };
+        if !view.field(test, "body").is_some_and(finds) {
             continue;
         }
         let message = format!(
