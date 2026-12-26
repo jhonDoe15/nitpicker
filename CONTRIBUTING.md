@@ -267,7 +267,10 @@ requests start fewer CI runs, and every change still passes the same checks.
   carry what an issue unblocks; the share does. `scripts/issues/score.mts` and
   `scripts/issues/share.mts` hold the weights, the share and the buckets, and
   `scripts/issues/score-labels-cli.mts` sweeps every open issue: it prints the changes, and applies
-  them with `--apply`. The `issue-score` workflow runs it when an impact, size, confidence or score
+  them with `--apply`. The sweep also writes the exact score, to six decimals, into the `Score`
+  number field (a repository issue field the owner creates once), highest first and at most 200 a
+  run to stay within GitHub's write limits. It learns the field's id from an open issue that already
+  has a value, so set one by hand after creating the field. The `issue-score` workflow runs it when an impact, size, confidence or score
   label changes, when an issue opens, closes or reopens, and every six hours, since a blocked-by link
   change fires no workflow event. Like every issue workflow it runs the copy on the default branch,
   `main`.

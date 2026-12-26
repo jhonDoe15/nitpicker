@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { appendAll } from '../../shared/lists/lists.mts';
+import {
+  fieldChanges,
+  SCORE_FIELD,
+  storedScore,
+  WRITES_PER_RUN,
+  type FieldChange,
+  type StoredScore,
+} from './field/score-field.mts';
 import { scoreLabelChange, type LabelChange } from './score.mts';
 import { rank, type Node, type Ranked } from './share.mts';
 
@@ -7,6 +15,7 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 100;
 const GH_TIMEOUT_MS = 120_000;
 const GH_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
+const WRITE_PAUSE_MS = 1000;
 
 export type Issue = {
   readonly number: number;
@@ -15,12 +24,14 @@ export type Issue = {
   readonly labels: readonly string[];
   readonly repositoryUrl: string;
   readonly blockedBy: number;
+  readonly storedScore: StoredScore | undefined;
 };
 
 export type Api = {
   readonly get: (path: string) => unknown;
   readonly addLabels: (issue: number, labels: readonly string[]) => void;
   readonly removeLabel: (issue: number, label: string) => void;
+  readonly writeScore: (change: FieldChange) => void;
 };
 
 export type Planned = LabelChange & Ranked;
@@ -54,6 +65,7 @@ export function toIssue(value: unknown): Issue | undefined {
     labels: labelNames(field(value, 'labels')),
     repositoryUrl: typeof repositoryUrl === 'string' ? repositoryUrl : '',
     blockedBy: typeof blockedBy === 'number' ? blockedBy : 0,
+    storedScore: storedScore(field(value, 'issue_field_values')),
   };
 }
 
@@ -84,14 +96,38 @@ function openBlockers(api: Api, repository: string, issue: Issue): number[] {
     .map((blocker) => blocker.number);
 }
 
-function nodes(api: Api, repository: string): Node[] {
-  return pages(api, `repos/${repository}/issues?state=open`)
-    .filter((issue) => !issue.pullRequest)
-    .map((issue) => ({
-      number: issue.number,
-      labels: issue.labels,
-      blockedBy: openBlockers(api, repository, issue),
-    }));
+function openIssues(api: Api, repository: string): Issue[] {
+  return pages(api, `repos/${repository}/issues?state=open`).filter((issue) => !issue.pullRequest);
+}
+
+function nodes(api: Api, repository: string, issues: readonly Issue[]): Node[] {
+  return issues.map((issue) => ({
+    number: issue.number,
+    labels: issue.labels,
+    blockedBy: openBlockers(api, repository, issue),
+  }));
+}
+
+function syncScores(
+  api: Api,
+  options: Options,
+  issues: readonly Issue[],
+  planned: readonly Planned[],
+): string {
+  const stored = new Map(
+    issues.flatMap((issue) =>
+      issue.storedScore === undefined ? [] : [[issue.number, issue.storedScore] as const],
+    ),
+  );
+  const changes = fieldChanges(planned, stored);
+  if (changes === undefined) {
+    return `no open issue has a ${SCORE_FIELD} field value, so exact scores are not written`;
+  }
+  const batch = options.apply ? changes.slice(0, WRITES_PER_RUN) : [];
+  for (const change of batch) {
+    api.writeScore(change);
+  }
+  return `${String(changes.length)} exact scores out of date, ${String(batch.length)} written`;
 }
 
 export function plan(graph: readonly Node[], share?: number): Planned[] {
@@ -138,7 +174,8 @@ function apply(api: Api, change: Planned): void {
 export type Options = { readonly repository: string; readonly apply: boolean };
 
 export function run(api: Api, options: Options, log: (line: string) => void): Planned[] {
-  const planned = plan(nodes(api, options.repository));
+  const issues = openIssues(api, options.repository);
+  const planned = plan(nodes(api, options.repository, issues));
   const changed = planned.filter(hasChange);
   for (const change of planned.filter(worthReporting)) {
     log(summary(change));
@@ -148,12 +185,14 @@ export function run(api: Api, options: Options, log: (line: string) => void): Pl
   }
   const verb = options.apply ? 'relabelled' : 'to relabel';
   log(`${String(planned.length)} issues checked, ${String(changed.length)} ${verb}`);
+  log(syncScores(api, options, issues, planned));
   return planned;
 }
 
-function gh(args: readonly string[]): string {
+function gh(args: readonly string[], input?: string): string {
   return execFileSync('gh', ['api', ...args], {
     encoding: 'utf8',
+    input,
     maxBuffer: GH_MAX_BUFFER_BYTES,
     timeout: GH_TIMEOUT_MS,
   });
@@ -172,6 +211,16 @@ export function ghApi(repository: string): Api {
         'DELETE',
         `repos/${repository}/issues/${String(issue)}/labels/${encodeURIComponent(label)}`,
       ]);
+    },
+    writeScore: ({ number, fieldId, value }) => {
+      const path = `repos/${repository}/issues/${String(number)}/issue-field-values`;
+      if (value === undefined) {
+        gh(['-X', 'DELETE', `${path}/${String(fieldId)}`]);
+      } else {
+        const body = { issue_field_values: [{ field_id: fieldId, value }] };
+        gh(['-X', 'POST', path, '--input', '-'], JSON.stringify(body));
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_PAUSE_MS);
     },
   };
 }
