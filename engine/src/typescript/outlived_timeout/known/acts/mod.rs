@@ -65,7 +65,7 @@ impl<'w> World<'w> {
     }
 
     /// Whether code makes a value that is another one each time.
-    pub fn is_fresh(&self, at: At<'w>) -> bool {
+    pub fn is_fresh(at: At<'w>) -> bool {
         let makes = |inner: At<'w>| {
             matches!(inner.kind(), AstKind::CallExpression(_)) && FRESH.contains(&inner.called())
                 || matches!(inner.kind(), AstKind::NewExpression(_))
@@ -80,14 +80,14 @@ impl<'w> World<'w> {
         let Some(key) = keys.iter().find_map(|key| self.property(object?, key)) else {
             return Power::Once;
         };
-        match self.held(key, call) {
-            Some(made) if self.is_fresh(made) => Power::FreshKey,
+        match Self::held(key, call) {
+            Some(made) if Self::is_fresh(made) => Power::FreshKey,
             _ => Power::Same,
         }
     }
 
     /// The expression that makes a value on each run of a call: a value made before the loop is none.
-    fn held(&self, key: At<'w>, call: At<'w>) -> Option<At<'w>> {
+    fn held(key: At<'w>, call: At<'w>) -> Option<At<'w>> {
         let made = match key.name().map(super::super::world::at::Name::declaration) {
             Some(declared) => match declared.kind() {
                 AstKind::VariableDeclarator(it) => it.init.as_ref().map(|init| declared.to(init))?,

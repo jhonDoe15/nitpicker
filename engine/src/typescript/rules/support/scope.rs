@@ -106,9 +106,7 @@ impl<'a, 's> Scopes<'a, 's> {
 
     /// The answer to a question about types, or the answer for "unknown" where nothing can be asked.
     pub fn ask<T: Default>(&self, question: impl FnOnce(&mut Types) -> T) -> T {
-        self.types
-            .map(|types| question(&mut types.borrow_mut()))
-            .unwrap_or_default()
+        self.types.map_or_default(|types| question(&mut types.borrow_mut()))
     }
 
     pub fn of(semantic: &'s Semantic<'a>, view: &'s View) -> Scopes<'a, 's> {

@@ -42,7 +42,6 @@ impl Project {
     }
 
     fn resolve<'a>(
-        &'a self,
         enums: &HashMap<String, Vec<&'a Enum>>,
         file: &File,
         entity: &Entity,
@@ -120,7 +119,7 @@ impl Project {
         for file in &self.files {
             for entity in &file.entities {
                 for field in &entity.fields {
-                    let Some(value) = self.resolve(&enums, file, entity, &field.type_name) else {
+                    let Some(value) = Self::resolve(&enums, file, entity, &field.type_name) else {
                         continue;
                     };
                     let full = enums

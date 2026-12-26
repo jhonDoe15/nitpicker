@@ -26,11 +26,11 @@ impl World {
         self.named(module, symbol, 0)
     }
 
-    fn target(&self, target: Option<Target>, links: usize) -> Meaning {
+    fn target(&self, target: Option<&Target>, links: usize) -> Meaning {
         match target {
-            Some(Target::Symbol(module, symbol)) => self.named(module, symbol, links + 1),
-            Some(Target::Value(module, id)) => self.meant(module, id, links + 1),
-            Some(Target::Space(module)) => Meaning::Space(module),
+            Some(Target::Symbol(module, symbol)) => self.named(*module, *symbol, links + 1),
+            Some(Target::Value(module, id)) => self.meant(*module, *id, links + 1),
+            Some(Target::Space(module)) => Meaning::Space(*module),
             Some(Target::Library) => Meaning::Library,
             None => Meaning::Unknown,
         }
@@ -45,7 +45,7 @@ impl World {
         match &named.role {
             Role::Function(function) => Meaning::Function(module, *function),
             Role::Class(class) => Meaning::Class(module, *class),
-            Role::Import(source, name) => self.target(self.import(module, source, name.as_deref()), links),
+            Role::Import(source, name) => self.target(self.import(module, source, name.as_deref()).as_ref(), links),
             Role::Variable => match named.sources.as_slice() {
                 [only] if only.path.is_empty() => match only.from {
                     From::Value(id) => self.meant(module, id, links + 1),
@@ -118,7 +118,7 @@ impl World {
             return method.map_or(Meaning::Unknown, |function| Meaning::Function(module, function));
         }
         match self.meant(module, object, links + 1) {
-            Meaning::Space(other) => return self.target(self.exported(other, name, 0), links),
+            Meaning::Space(other) => return self.target(self.exported(other, name, 0).as_ref(), links),
             Meaning::Library => return Meaning::Library,
             Meaning::Value(other, value) => {
                 let holder = self.module(other);

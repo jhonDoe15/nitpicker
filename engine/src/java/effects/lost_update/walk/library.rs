@@ -66,7 +66,7 @@ impl Walk<'_> {
                 .cloned()
                 .collect::<Vec<_>>()
             {
-                self.put_in(this, list);
+                self.put_in(this, &list);
             }
         }
     }
@@ -223,14 +223,14 @@ impl Walk<'_> {
         let given = arguments.get(1);
         Some(match name {
             _ if SAME_LIST.contains(&name) => this,
-            "next" | "previous" | "nextElement" => self.element(&this, place),
+            "next" | "previous" | "nextElement" => self.element(&this, &place),
             "getKey" => this.field("key"),
             "getValue" => this.field("value"),
             "get" | "getOrDefault" | "getFirst" | "getLast" | "findFirst" | "findAny" | "remove" | "poll"
-            | "orElseThrow" => self.element(&this, given.cloned().unwrap_or(place)),
+            | "orElseThrow" => self.element(&this, &given.cloned().unwrap_or(place)),
             "forEach" | "forEachOrdered" | "peek" | "filter" | "anyMatch" | "allMatch" | "noneMatch" | "removeIf" => {
                 let pairs = member.desc.contains("java/util/function/BiConsumer");
-                let element = self.element(&this, place);
+                let element = self.element(&this, &place);
                 let pair = [element.field("key"), element.field("value")];
                 let taken = if pairs {
                     &pair[..]
@@ -241,12 +241,12 @@ impl Walk<'_> {
                 this
             }
             "map" | "mapToObj" => {
-                let element = self.element(&this, place);
+                let element = self.element(&this, &place);
                 let value = self.apply(at, given?, &[element]);
                 self.list_of(value)
             }
             "add" | "addAll" | "offer" | "push" | "addLast" | "addFirst" => {
-                self.put_in(&this, arguments.last()?.clone());
+                self.put_in(&this, arguments.last()?);
                 Value::Unknown
             }
             "collect" if given == Some(&Value::Text("list".into())) => this,
@@ -274,7 +274,9 @@ impl Walk<'_> {
             return Some(only.clone());
         }
         let list = self.make(None);
-        arguments.iter().for_each(|value| self.put_in(&list, value.clone()));
+        for value in arguments {
+            self.put_in(&list, value);
+        }
         Some(list)
     }
 }

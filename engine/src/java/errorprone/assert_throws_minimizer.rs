@@ -13,6 +13,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const CHECK: &str = "AssertThrowsMinimizer";
@@ -412,7 +413,7 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
                 });
                 value = inner.unwrap_or(value);
             }
-            hoisted.push_str(&format!("{shown} {identifier} = {};\n", context.text(value)));
+            let _ = writeln!(hoisted, "{shown} {identifier} = {};", context.text(value));
             fix = fix.and(site.start_byte(), site.end_byte(), identifier);
         }
         fix = fix.insert(current.statement.start_byte(), hoisted);

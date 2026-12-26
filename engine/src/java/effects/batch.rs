@@ -50,8 +50,8 @@ impl<'a> Batching<'a> {
         let filled = |found: &Loop| {
             let slots = identity.slots.items().iter();
             slots.clone().any(|slot| {
-                self.declared_before(flow, *slot, found, &identity)
-                    && self.filled_in(flow, &origins, *slot, found)
+                Self::declared_before(flow, *slot, found, &identity)
+                    && Self::filled_in(flow, &origins, *slot, found)
                     && !self.sent_while_rebuilt(flow, index, *slot, found)
             })
         };
@@ -87,7 +87,7 @@ impl<'a> Batching<'a> {
             let Some(call) = flow.call(index) else { return false };
             SESSIONS.contains(&&*call.name)
                 && self.session(&call.owner)
-                && self.modulo_guard(flow, &origins, found, index)
+                && Self::modulo_guard(flow, &origins, found, index)
         };
         (found.start..=found.end).any(flushes)
     }
@@ -97,7 +97,7 @@ impl<'a> Batching<'a> {
     }
 
     /// Whether a condition before the call, which can jump past it, depends on a remainder.
-    fn modulo_guard(&self, flow: &MethodFlow, origins: &Origins<'_>, found: &Loop, call: usize) -> bool {
+    fn modulo_guard(flow: &MethodFlow, origins: &Origins<'_>, found: &Loop, call: usize) -> bool {
         let remainder = |at: usize| flow.is(at, IREM) || flow.is(at, LREM);
         let guards = |index: usize| {
             let skips = flow.jump(index).is_some_and(|target| target > call) && !flow.is(index, GOTO);
@@ -110,12 +110,12 @@ impl<'a> Batching<'a> {
         (found.start..call).any(guards)
     }
 
-    fn declared_before(&self, flow: &MethodFlow, slot: u32, found: &Loop, identity: &Identity) -> bool {
+    fn declared_before(flow: &MethodFlow, slot: u32, found: &Loop, identity: &Identity) -> bool {
         let stores = |index: usize| flow.is(index, ASTORE) && flow.var(index) == Some(slot);
         identity.parameters.contains(slot) || (0..found.start).any(stores)
     }
 
-    fn filled_in(&self, flow: &MethodFlow, origins: &Origins<'_>, slot: u32, found: &Loop) -> bool {
+    fn filled_in(flow: &MethodFlow, origins: &Origins<'_>, slot: u32, found: &Loop) -> bool {
         let fills = |index: usize| {
             let named = flow.call(index).is_some_and(|call| FILLS.contains(&&*call.name));
             named && origins.identity(flow.receiver(index)).slots.contains(slot)

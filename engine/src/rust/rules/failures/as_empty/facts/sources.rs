@@ -109,9 +109,9 @@ pub fn keys_below(root: &Path) -> Keys {
     ending("sql").for_each(|path| learn(&read(path), &mut known));
     for path in ending("rs") {
         let source = read(path);
-        statements(&source)
-            .iter()
-            .for_each(|statement| learn(statement, &mut known));
+        for statement in &statements(&source) {
+            learn(statement, &mut known);
+        }
         for (table, keys) in keys_built_in(&source) {
             known.entry(table_key(&table)).or_default().extend(keys);
         }
@@ -137,9 +137,9 @@ mod tests {
         let mut known = Keys::new();
         let source = "db.execute(\"CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, \\\n role TEXT);\");\n\
                       const B: &str = r#\"CREATE TABLE \"teams\" (id TEXT, slug TEXT UNIQUE)\"#;";
-        statements(source)
-            .iter()
-            .for_each(|statement| learn(statement, &mut known));
+        for statement in &statements(source) {
+            learn(statement, &mut known);
+        }
         assert_eq!(known["user"], [["name"]]);
         assert_eq!(known["team"], [["slug"]]);
     }

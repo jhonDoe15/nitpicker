@@ -286,7 +286,7 @@ const OPTIONAL_GET: [(&str, &[&str]); 2] = [
 ];
 
 impl<'c> Scanner<'c, '_> {
-    fn within_scope(&mut self, found: Truthiness, tree: Option<Node<'c>>) {
+    fn within_scope(&mut self, found: &Truthiness, tree: Option<Node<'c>>) {
         self.truths.add(&found.required_true);
         self.falsehoods.add(&found.required_false);
         if let Some(tree) = tree {
@@ -301,9 +301,9 @@ impl<'c> Scanner<'c, '_> {
             return;
         };
         let when_true = truthiness(self.context, &self.constants, condition, false);
-        self.within_scope(when_true, node.child_by_field_name("consequence"));
+        self.within_scope(&when_true, node.child_by_field_name("consequence"));
         let when_false = truthiness(self.context, &self.constants, condition, true);
-        self.within_scope(when_false, node.child_by_field_name("alternative"));
+        self.within_scope(&when_false, node.child_by_field_name("alternative"));
     }
 
     fn check(&mut self, node: Node<'c>) {

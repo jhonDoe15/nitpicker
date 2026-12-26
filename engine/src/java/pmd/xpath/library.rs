@@ -8,6 +8,7 @@ use crate::java::types::model::Type;
 use regex::Regex;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
+use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -41,7 +42,7 @@ fn translated(pattern: &str, flags: &str) -> String {
         .filter(|flag| matches!(flag, 'i' | 's' | 'm' | 'x'))
         .collect();
     if !kept.is_empty() {
-        out.push_str(&format!("(?{kept})"));
+        let _ = write!(out, "(?{kept})");
     }
     let chars: Vec<char> = pattern.chars().collect();
     let (mut at, mut depth) = (0, 0);
@@ -139,7 +140,7 @@ fn replacement(written: &str) -> String {
                 }
             }
             '$' if chars.get(at + 1).is_some_and(char::is_ascii_digit) => {
-                out.push_str(&format!("${{{}}}", chars[at + 1]));
+                let _ = write!(out, "${{{}}}", chars[at + 1]);
                 at += 1;
             }
             other => out.push(other),
@@ -982,7 +983,7 @@ impl Machine<'_, '_> {
         self.fail(|| reason);
     }
 
-    pub fn call(&self, name: &str, arguments: Vec<Seq>, focus: &Focus, env: &mut Env) -> Seq {
+    pub fn call(&self, name: &str, arguments: &[Seq], focus: &Focus, env: &mut Env) -> Seq {
         let own = || focus.item.map_or(Seq::Empty, |item| Seq::One(item.clone()));
         let text = |at: usize| match arguments.get(at) {
             Some(argument) if argument.len() > 1 => {
@@ -1011,7 +1012,7 @@ impl Machine<'_, '_> {
             }
             built
         };
-        if let Some(answer) = super::facts::call(self, name, &arguments, focus) {
+        if let Some(answer) = super::facts::call(self, name, arguments, focus) {
             return answer;
         }
         match (name, arguments.len()) {

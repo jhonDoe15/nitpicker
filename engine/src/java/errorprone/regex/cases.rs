@@ -2,6 +2,7 @@
 //! `parity/errorprone/RegexProbe.java` on that JDK. `regex-canonical-cases.tsv` (patterns from `CanonicalProbe gen`)
 //! holds on JDK 21 to 27 alike. `REGEX_CASES` names more, as `<file>@<major version>` joined by `:`.
 use super::syntax_error;
+use std::fmt::Write as _;
 
 fn flush(units: &mut Vec<u16>, out: &mut String) {
     out.extend(char::decode_utf16(units.drain(..)).map(|decoded| decoded.unwrap_or('\u{fffd}')));
@@ -40,7 +41,9 @@ fn escape(text: &str) -> String {
             0x0a => out.push_str("\\n"),
             0x09 => out.push_str("\\t"),
             0x20..=0x7e => out.push(char::from(unit as u8)),
-            _ => out.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
         }
     }
     out

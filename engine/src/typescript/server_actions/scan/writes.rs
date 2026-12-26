@@ -143,9 +143,9 @@ pub fn of_call<'b>(code: &Code<'b>, given: &Given, id: NodeId, call: &'b CallExp
     };
     let filters = |value: Option<&'b Expression<'b>>| {
         let mut found = Vec::new();
-        value
-            .into_iter()
-            .for_each(|value| compared(code, value, "", &mut found, 0));
+        if let Some(value) = value {
+            compared(code, value, "", &mut found, 0);
+        }
         found
     };
     if let Some((_, table)) = called(&["from"])

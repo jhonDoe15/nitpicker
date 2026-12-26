@@ -76,7 +76,7 @@ fn folded(context: &Context, node: Node) -> Option<Fixed> {
                     .field(&owner, context.text(node.child_by_field_name("field")?))?
                     .1,
             ),
-            _ => None,
+            crate::java::types::expr::Receiver::Value(_) => None,
         },
         _ => None,
     }

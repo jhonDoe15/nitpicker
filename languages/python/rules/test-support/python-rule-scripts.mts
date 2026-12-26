@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { RULES_REPORT, checkRules } from '../../adapters/analysis/python-ast-rules.mts';
+import { RULES_REPORT, beginRules } from '../../adapters/analysis/python-ast-rules.mts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { createToolContext } from '../../adapters/python-tools.mts';
@@ -57,7 +57,7 @@ function rawFindingsOf(
     settings: { environment: 'path', sourceRoots: ['.'], ...settings },
     reportRoot,
   });
-  checkRules(context);
+  beginRules(context)();
   return rulesReport(readFileSync(path.join(reportRoot, RULES_REPORT), 'utf8')).filter(
     ({ rule }) => !hidden.includes(rule),
   );

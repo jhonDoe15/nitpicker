@@ -34,9 +34,11 @@ mod tests {
             "before",
             "endPlusOne",
         ];
-        names.iter().for_each(|name| assert!(left_out(name), "{name}"));
-        ["to", "end", "lastDay", "endDate", "context", "upTo"]
-            .iter()
-            .for_each(|name| assert!(!left_out(name), "{name}"));
+        for name in &names {
+            assert!(left_out(name), "{name}");
+        }
+        for name in &["to", "end", "lastDay", "endDate", "context", "upTo"] {
+            assert!(!left_out(name), "{name}");
+        }
     }
 }

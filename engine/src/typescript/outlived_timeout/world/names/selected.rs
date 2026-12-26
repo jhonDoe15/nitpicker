@@ -8,14 +8,14 @@ use oxc_syntax::operator::BinaryOperator;
 
 impl<'w> World<'w> {
     /// The class around the code that says `this`.
-    fn this_class(&self, this: At<'w>) -> Option<At<'w>> {
+    fn this_class(this: At<'w>) -> Option<At<'w>> {
         this.ancestors().find(|above| matches!(above.kind(), AstKind::Class(_)))
     }
 
     /// What `object.name` stands for.
     pub fn selected(&self, object: At<'w>, name: &str) -> Option<Value<'w>> {
         if matches!(object.kind(), AstKind::ThisExpression(_)) {
-            return self.of_member(self.this_class(object)?, name);
+            return self.of_member(Self::this_class(object)?, name);
         }
         self.step_into(self.value(object), name)
     }

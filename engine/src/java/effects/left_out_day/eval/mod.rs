@@ -6,7 +6,10 @@ mod times;
 
 use super::exprs::{Expr, Exprs, Id, NOTHING, Place, UNKNOWN};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ARETURN, CHECKCAST, DREM, DUP, GETFIELD, GETSTATIC, I2L, IADD, ICONST_0, ICONST_5, ICONST_M1, L2I,
+    LCONST_0, LCONST_1, LRETURN, NEW, NEWARRAY,
+};
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::is_load;

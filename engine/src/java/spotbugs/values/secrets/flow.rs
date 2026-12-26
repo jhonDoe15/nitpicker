@@ -67,11 +67,15 @@ pub fn visit<'a>(
     }
     let creates = |member: &Node| member.kind().ends_with("constructor_declaration");
     if !interface && !members.iter().any(creates) {
-        instance.iter().for_each(|part| visit.initializer(*part));
+        for part in &instance {
+            visit.initializer(*part);
+        }
     }
     for member in &members {
         if creates(member) && !super::super::super::classes::lines::delegates(*member) {
-            instance.iter().for_each(|part| visit.initializer(*part));
+            for part in &instance {
+                visit.initializer(*part);
+            }
         }
         if (creates(member) || member.kind() == "method_declaration")
             && let Some(code) = member.child_by_field_name("body")

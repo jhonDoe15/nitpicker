@@ -4,6 +4,8 @@
 //! `CpdReport` skips (a malformed Unicode escape, a symbolic link loop) a line of `cpd-skipped.txt`, as with PMD.
 //! Exit status 3 (with the reason on stderr) means "leave this one to CPD": a directory or file that cannot be
 //! read, or a file on which PMD's constructor detector would fail the whole run.
+use std::fmt::Write as _;
+
 mod errors;
 mod letters;
 mod lexer;
@@ -180,37 +182,37 @@ pub fn run(args: &[String]) {
         "<pmd-cpd xmlns=\"https://pmd-code.org/schema/cpd-report\" pmdVersion=\"7.16.0\" version=\"1.0.0\">\n",
     );
     for (file, tokens) in files.iter().zip(&tokenized) {
-        xml.push_str(&format!(
-            "   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>\n",
+        let _ = writeln!(
+            xml,
+            "   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>",
             escaped(file),
             tokens.entries.len()
-        ));
+        );
     }
     for found in &found {
         let first = *found.marks.first().expect("a match has marks") as usize;
         let last = first + found.tokens as usize - 1;
         let lines = places[last].2.0 - places[first].1.0 + 1;
-        xml.push_str(&format!(
-            "   <duplication lines=\"{lines}\" tokens=\"{}\">\n",
-            found.tokens
-        ));
+        let _ = writeln!(xml, "   <duplication lines=\"{lines}\" tokens=\"{}\">", found.tokens);
         for &mark in &found.marks {
             let (start, end) = (mark as usize, mark as usize + found.tokens as usize - 1);
             let (file, (line, column), _) = places[start];
             let (_, _, (end_line, end_column)) = places[end];
-            xml.push_str(&format!(
-                "      <file begintoken=\"{start}\" column=\"{column}\" endcolumn=\"{end_column}\" endline=\"{end_line}\" endtoken=\"{end}\" line=\"{line}\" path=\"{}\"/>\n",
+            let _ = writeln!(
+                xml,
+                "      <file begintoken=\"{start}\" column=\"{column}\" endcolumn=\"{end_column}\" endline=\"{end_line}\" endtoken=\"{end}\" line=\"{line}\" path=\"{}\"/>",
                 escaped(&files[file as usize])
-            ));
+            );
         }
         xml.push_str("   </duplication>\n");
     }
     for (file, message) in &lexical {
-        xml.push_str(&format!(
-            "   <error filename=\"{}\" msg=\"{}\"/>\n",
+        let _ = writeln!(
+            xml,
+            "   <error filename=\"{}\" msg=\"{}\"/>",
             escaped(file),
             escaped(message)
-        ));
+        );
     }
     xml.push_str("</pmd-cpd>\n");
     crate::engine::cancel::before_write();
@@ -234,17 +236,18 @@ pub fn run(args: &[String]) {
 fn dump_tokens(path: &str, files: &[String], tokenized: &[tokens::FileTokens]) {
     let mut out = String::new();
     for (file, tokens) in files.iter().zip(tokenized) {
-        out.push_str(&format!("FILE\t{file}\n"));
+        let _ = writeln!(out, "FILE\t{file}");
         for entry in &tokens.entries {
             let (line, column) = entry.begin;
             let (end_line, end_column) = entry.end;
-            out.push_str(&format!(
-                "{}\t{line}\t{column}\t{end_line}\t{end_column}\n",
+            let _ = writeln!(
+                out,
+                "{}\t{line}\t{column}\t{end_line}\t{end_column}",
                 tokens.image(entry)
-            ));
+            );
         }
         let (line, column) = tokens.entries.last().map_or((1, 1), |entry| entry.end);
-        out.push_str(&format!("EOF\t{line}\t{column}\t{line}\t{column}\n"));
+        let _ = writeln!(out, "EOF\t{line}\t{column}\t{line}\t{column}");
     }
     std::fs::write(path, out).unwrap_or_else(|problem| leave(&format!("cannot write {path}: {problem}")));
 }

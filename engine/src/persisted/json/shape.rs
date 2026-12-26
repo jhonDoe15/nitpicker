@@ -77,7 +77,7 @@ impl<'a> Source<'a> {
             .collect()
     }
 
-    fn members(&self, declaration: Node<'a>) -> Vec<Node<'a>> {
+    fn members(declaration: Node<'a>) -> Vec<Node<'a>> {
         let body = declaration.child_by_field_name("body").map_or_default(children);
         let components = declaration.child_by_field_name("parameters").map_or_default(children);
         components
@@ -94,7 +94,7 @@ impl<'a> Source<'a> {
         let record = declaration.kind() == "record_declaration";
         let mut unread = false;
         let mut found = Vec::new();
-        for member in self.members(declaration) {
+        for member in Self::members(declaration) {
             let marks = self.annotations(member);
             let Some(kind) = member.child_by_field_name("type") else {
                 continue;
@@ -136,7 +136,7 @@ impl<'a> Source<'a> {
     }
 
     fn roots(&self, declaration: Node<'a>, entity: &str, file: &mut File) {
-        for member in self.members(declaration) {
+        for member in Self::members(declaration) {
             let marks = self.annotations(member);
             let Some(kind) = member.child_by_field_name("type") else {
                 continue;

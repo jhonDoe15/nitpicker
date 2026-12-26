@@ -202,7 +202,9 @@ pub fn findings(project: &Path, files: &[Stated], held: &HashMap<&str, Vec<(usiz
         .flat_map_iter(|(file, wanted)| read(project, &files[*file], *file, wanted))
         .collect();
     let mut groups: Vec<Vec<&Place>> = vec![Vec::new(); keys.len()];
-    places.iter().for_each(|place| groups[place.group].push(place));
+    for place in &places {
+        groups[place.group].push(place);
+    }
     let kept = |place: &Place| {
         let spans = held.get(files[place.file].file.as_str());
         spans.is_some_and(|spans| {

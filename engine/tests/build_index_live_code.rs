@@ -61,7 +61,7 @@ fn module(root: &std::path::Path, id: &str, name: &str) -> Value {
 fn built(name: &str) -> (PathBuf, Built) {
     let root = scratch(name);
     compile(&root, "shapes", SHAPES, &[]);
-    let built = build(&root, "inbox", &[module(&root, "m", "shapes")], json!([{ "id": "m" }]));
+    let built = build(&root, "inbox", &[module(&root, "m", "shapes")], &json!([{ "id": "m" }]));
     (root, built)
 }
 
@@ -104,7 +104,7 @@ fn a_folder_that_is_not_there_or_a_module_sent_twice_is_not_whole() {
     absent["sets"][0]["classes"] = json!([root.join("nowhere")]);
     let twice = [module(&root, "m", "shapes"), module(&root, "m", "shapes")];
     for (name, requests) in [("absent", vec![absent]), ("twice", twice.to_vec())] {
-        let answered = build(&root, name, &requests, json!([{ "id": "m" }]));
+        let answered = build(&root, name, &requests, &json!([{ "id": "m" }]));
         assert_eq!(
             answered.report["modules"][0]["unknown"], "module m is not whole",
             "{name}"

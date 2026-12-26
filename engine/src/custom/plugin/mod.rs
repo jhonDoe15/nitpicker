@@ -108,7 +108,7 @@ fn checked(module: &Module) -> Result<String, String> {
 }
 
 /// Why the plugin cannot be linked, by the import the engine lacks or gives another signature.
-fn linking(error: wasmi::Error) -> String {
+fn linking(error: &wasmi::Error) -> String {
     use wasmi::errors::{ErrorKind, InstantiationError, LinkerError};
     let interface = format!("interface {}.{}", VERSION.0, VERSION.1);
     match error.kind() {
@@ -213,7 +213,7 @@ impl Plugin {
                 if out_of_fuel(&error) {
                     format!("its start function ran out of fuel ({FUEL_PER_CALL} units)")
                 } else {
-                    linking(error)
+                    linking(&error)
                 }
             })?;
         let check = instance

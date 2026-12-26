@@ -41,7 +41,9 @@ pub(crate) fn add(kind: &Type, found: &mut HashSet<String>) {
     match kind {
         Type::Class(name, arguments) => {
             found.insert(name.clone());
-            arguments.iter().for_each(|argument| add(argument, found));
+            for argument in arguments {
+                add(argument, found);
+            }
         }
         Type::Array(element) | Type::Bounded(_, element) => add(element, found),
         _ => {}
@@ -82,7 +84,9 @@ fn mapped(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
                 let written = part
                     .child_by_field_name("type")
                     .and_then(|kind| resolver.type_node(kind));
-                written.iter().for_each(|kind| add(kind, found));
+                if let Some(kind) = &written {
+                    add(kind, found);
+                }
             }
             _ => {}
         });

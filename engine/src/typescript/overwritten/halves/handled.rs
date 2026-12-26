@@ -187,7 +187,7 @@ impl<'b> Guards<'_, '_, 'b> {
 }
 
 /// The key is assigned on the variable that holds the object, after the object was made.
-fn set_later(inputs: &Inputs, id: NodeId, end: u32, key: &str) -> bool {
+fn set_later(inputs: Inputs, id: NodeId, end: u32, key: &str) -> bool {
     let nodes = inputs.nodes.semantic.nodes();
     let held = nodes.ancestor_ids(id).find_map(|above| match nodes.kind(above) {
         AstKind::VariableDeclarator(declarator) => declarator.id.get_binding_identifier()?.symbol_id.get(),
@@ -206,9 +206,9 @@ fn set_later(inputs: &Inputs, id: NodeId, end: u32, key: &str) -> bool {
     })
 }
 
-pub fn handled(inputs: &Inputs, id: NodeId, object: &ObjectExpression, key: &str, both: [&Path; 2]) -> bool {
+pub fn handled(inputs: Inputs, id: NodeId, object: &ObjectExpression, key: &str, both: [&Path; 2]) -> bool {
     let nodes = inputs.nodes.semantic.nodes();
-    let guards = Guards { inputs, both };
+    let guards = Guards { inputs: &inputs, both };
     let guarded = nodes
         .ancestor_ids(id)
         .any(|above| guards.around(nodes.kind(above), object.span));

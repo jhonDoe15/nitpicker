@@ -62,7 +62,9 @@ impl<'w> World<'w> {
     /// The same once `late` ended with a timeout. A test on nothing that `late` sets is about another failure.
     pub fn exits_after_late(&self, around: At<'w>, inner: At<'w>, late: At<'w>) -> Option<Exits<'w>> {
         let is_about = |statement: &At<'w>| match statement.kind() {
-            AstKind::IfStatement(it) => self.is_from(statement.to(&it.test), &|name| is_set_in(name, late), (0, false)),
+            AstKind::IfStatement(it) => {
+                Self::is_from(statement.to(&it.test), &|name| is_set_in(name, late), (0, false))
+            }
             _ => true,
         };
         Some(self.exits_in(following(around, inner)?.into_iter().filter(is_about), None, None))
@@ -152,7 +154,7 @@ impl<'w> World<'w> {
                     found.join(other.unwrap_or_else(falling));
                 }
                 found.is_unsure |=
-                    holds.is_none() && error.is_some_and(|error| self.is_from(test, &|name| name == error, (0, true)));
+                    holds.is_none() && error.is_some_and(|error| Self::is_from(test, &|name| name == error, (0, true)));
                 found
             }
             AstKind::TryStatement(it) => {
@@ -179,12 +181,7 @@ impl<'w> World<'w> {
 
     /// Whether code reads a variable, or one that was made from it: `isFinal(describe(error))`. What another wait gives
     /// is only made from it with `through_waits`.
-    fn is_from(
-        &self,
-        code: At<'w>,
-        is_wanted: &dyn Fn(Name<'w>) -> bool,
-        (depth, through_waits): (usize, bool),
-    ) -> bool {
+    fn is_from(code: At<'w>, is_wanted: &dyn Fn(Name<'w>) -> bool, (depth, through_waits): (usize, bool)) -> bool {
         code.names().into_iter().any(|name| {
             let made = match name.declaration().kind() {
                 AstKind::VariableDeclarator(it) => it
@@ -200,7 +197,7 @@ impl<'w> World<'w> {
                     && made
                         .into_iter()
                         .chain(kept)
-                        .any(|made| self.is_from(made, is_wanted, (depth + 1, through_waits)))
+                        .any(|made| Self::is_from(made, is_wanted, (depth + 1, through_waits)))
         })
     }
 

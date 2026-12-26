@@ -9,9 +9,8 @@ pub(in crate::java::pmd::coded) fn literal(ctx: &Ctx, id: u32) -> Option<Constan
         Some(Value::Whole(value)) => Some(value),
         _ => None,
     };
-    let real = match ctx.attribute(id, "ValueAsDouble") {
-        Some(Value::Real(value)) => value,
-        _ => return None,
+    let Some(Value::Real(real)) = ctx.attribute(id, "ValueAsDouble") else {
+        return None;
     };
     Some(if ctx.flag(id, "IntLiteral") {
         Int(whole("ValueAsInt")? as i32)

@@ -11,6 +11,7 @@ use crate::typescript::rules::jsx_a11y::{Checked, Run};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::support::numbers::js_number;
 use serde_json::Value as Json;
+use std::fmt::Write as _;
 
 pub fn attribute(run: &mut Run, node: Node, tag: &Tag) {
     run.attempt("jsx-a11y/aria-props", |run| aria_props(run, node));
@@ -36,7 +37,7 @@ fn aria_props(run: &mut Run, node: Node) -> Checked {
     let mut message = format!("{name}: This attribute is an invalid ARIA attribute.");
     let close = suggestions(&name, tables().aria.iter().map(|property| property.name.as_str()));
     if !close.is_empty() {
-        message.push_str(&format!(" Did you mean to use {}?", close.join(",")));
+        let _ = write!(message, " Did you mean to use {}?", close.join(","));
     }
     run.report("jsx-a11y/aria-props", node, message);
     Ok(())

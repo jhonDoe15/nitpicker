@@ -208,9 +208,9 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
     unresolved(project, verdicts);
 }
 
-pub fn facts(request: &Request, files: Vec<Scanned>, scripts: &[Scanned], lost: &[(String, String)]) -> Facts {
+pub fn facts(request: &Request, files: &[Scanned], scripts: &[Scanned], lost: &[(String, String)]) -> Facts {
     let lost = words(lost);
-    let project = Project::new(request, &files);
+    let project = Project::new(request, files);
     let mut verdicts = Verdicts {
         reasons: HashMap::new(),
         names: HashSet::new(),
@@ -247,9 +247,9 @@ pub fn facts(request: &Request, files: Vec<Scanned>, scripts: &[Scanned], lost: 
             let open = verdicts.reasons.get(&key).copied().or_else(|| {
                 if top && file.script {
                     Some("declared in a file that is not a module")
-                } else if function.exported && lost.contains(function.name.as_str()) {
-                    Some("named by a file that was not read")
-                } else if project.function(from, "default") == Some(key) && lost.contains(stem(&file.file)) {
+                } else if (function.exported && lost.contains(function.name.as_str()))
+                    || (project.function(from, "default") == Some(key) && lost.contains(stem(&file.file)))
+                {
                     Some("named by a file that was not read")
                 } else if function.exported && !function.calls.is_empty() && function.calls.iter().all(|c| c.test) {
                     Some("only tests call it")

@@ -54,11 +54,11 @@ fn imported(module: Module, name: &str, hops: usize, then: &mut Then) -> Option<
             .specifiers
             .iter()
             .flatten()
-            .filter(|each| each.local().name == name)
-            .find_map(|each| match each {
-                ImportDeclarationSpecifier::ImportSpecifier(each) => Some((source, export_name(&each.imported))),
-                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => Some((source, Some("default"))),
-                ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => Some((source, None)),
+            .find(|each| each.local().name == name)
+            .map(|each| match each {
+                ImportDeclarationSpecifier::ImportSpecifier(each) => (source, export_name(&each.imported)),
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => (source, Some("default")),
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => (source, None),
             })
     });
     match found? {

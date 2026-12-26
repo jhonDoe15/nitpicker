@@ -43,8 +43,8 @@ const EXITS: [&str; 4] = [
     "BreakStatement",
 ];
 
-fn has_name(name: &Option<String>, names: &[&str]) -> bool {
-    name.as_deref().is_some_and(|name| names.contains(&name))
+fn has_name(name: Option<&str>, names: &[&str]) -> bool {
+    name.is_some_and(|name| names.contains(&name))
 }
 
 /// `literalText`: the text of a string, number, boolean or bigint literal.
@@ -108,7 +108,7 @@ fn checks<'s>(scopes: &Scopes<'_, 's>, test: Node<'s>, variable: SymbolId) -> bo
     let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
         return false;
     };
-    has_name(&member_name(callee), &MEMBERSHIP)
+    has_name(member_name(callee).as_deref(), &MEMBERSHIP)
         && argument.is_some_and(|argument| argument.is("Identifier") && variable_of(scopes, argument) == Some(variable))
         && is_constant_collection(scopes, callee.node("object"))
 }
@@ -177,7 +177,7 @@ fn is_inert_call(call: Node) -> bool {
         && callee
             .node("object")
             .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Math"));
-    on_math || has_name(&name, &ESCAPE_FUNCTIONS) || has_name(&name, &NUMERIC_METHODS)
+    on_math || has_name(name.as_deref(), &ESCAPE_FUNCTIONS) || has_name(name.as_deref(), &NUMERIC_METHODS)
 }
 
 fn call_obligations(call: Node) -> Obligations {
@@ -195,7 +195,7 @@ fn call_obligations(call: Node) -> Obligations {
         );
         return Some(found);
     }
-    has_name(&name, &TEXT_BUILDERS).then(|| vec![text_of(callee.node("object"))])
+    has_name(name.as_deref(), &TEXT_BUILDERS).then(|| vec![text_of(callee.node("object"))])
 }
 
 fn shape_obligations<'s>(scopes: &Scopes<'_, 's>, leaf: Node<'s>) -> Obligations<'s> {
@@ -206,7 +206,7 @@ fn shape_obligations<'s>(scopes: &Scopes<'_, 's>, leaf: Node<'s>) -> Obligations
             Some(vec![text_of(target.node("left")), text_of(target.node("right"))])
         }
         "BinaryExpression" => Some(Vec::new()),
-        "MemberExpression" => has_name(&member_name(target), &NUMERIC_PROPERTIES).then(Vec::new),
+        "MemberExpression" => has_name(member_name(target).as_deref(), &NUMERIC_PROPERTIES).then(Vec::new),
         "TemplateLiteral" => Some(
             target
                 .nodes("expressions")

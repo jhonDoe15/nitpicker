@@ -111,7 +111,7 @@ impl Links<'_, '_, '_, '_> {
         Some(found)
     }
 
-    fn accepts(&self, wanted: &Type, declared: &Type) -> bool {
+    fn accepts(wanted: &Type, declared: &Type) -> bool {
         wanted == &declared.erased()
     }
 
@@ -181,7 +181,7 @@ impl Links<'_, '_, '_, '_> {
                     None => return true,
                     Some(types) => {
                         let fits = |at: usize, given: &Option<Type>| {
-                            given.as_ref().is_none_or(|given| self.accepts(given, &parameters[at]))
+                            given.as_ref().is_none_or(|given| Self::accepts(given, &parameters[at]))
                         };
                         if parameters.len() == types.len()
                             && types.iter().enumerate().all(|(at, given)| fits(at, given))

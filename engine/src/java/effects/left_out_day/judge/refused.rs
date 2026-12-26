@@ -4,7 +4,7 @@ use super::super::exprs::Id;
 use super::super::exprs::rewrite::Rewrite;
 use super::super::queries::compared::{next, only, ways};
 use super::measured::SameDay;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{IFEQ, IFGE, IFGT, IFLE, IFLT, IFNE, IRETURN, RETURN};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::reach;
 use rustc_hash::FxHashMap;

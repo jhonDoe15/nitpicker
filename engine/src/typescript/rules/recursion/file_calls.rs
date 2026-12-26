@@ -106,7 +106,7 @@ pub fn functions_of(program: Node<'_>) -> Vec<FileFunction<'_>> {
         };
         for function in found {
             if let Some(place) = places.get(&function.key) {
-                functions[*place] = function
+                functions[*place] = function;
             } else {
                 places.insert(function.key.clone(), functions.len());
                 functions.push(function);

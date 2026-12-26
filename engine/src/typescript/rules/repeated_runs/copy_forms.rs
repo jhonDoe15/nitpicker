@@ -7,8 +7,8 @@ const COPYING_CALLS: &[&str] = &["Array.from", "structuredClone", "Buffer.from"]
 const COPYING_CONSTRUCTORS: &[&str] = &["Map", "Set"];
 const STORING_METHODS: &[&str] = &["push", "unshift", "set", "add"];
 
-fn sole_spread(elements: Vec<Option<Node<'_>>>) -> Option<Node<'_>> {
-    match elements.as_slice() {
+fn sole_spread<'v>(elements: &[Option<Node<'v>>]) -> Option<Node<'v>> {
+    match elements {
         [Some(first)] if first.is("SpreadElement") => first.node("argument"),
         _ => None,
     }
@@ -62,8 +62,8 @@ fn called_source(node: Node) -> Option<Node> {
 /// `copiedSource`: the value a literal, constructor or call copies whole.
 pub fn copied_source(node: Node) -> Option<Node> {
     match node.kind() {
-        "ArrayExpression" => sole_spread(node.list("elements")),
-        "ObjectExpression" => sole_spread(node.list("properties")),
+        "ArrayExpression" => sole_spread(&node.list("elements")),
+        "ObjectExpression" => sole_spread(&node.list("properties")),
         "NewExpression" => constructed_source(node),
         "CallExpression" => called_source(node),
         _ => None,

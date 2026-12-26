@@ -105,7 +105,7 @@ pub fn touched(function: &FileFunction) -> HashSet<String> {
 }
 
 pub mod cache_after_guard_fallback {
-    use super::*;
+    use super::{FileFunction, GuardUse, Node, file_calls, is_recursive, keyed_uses};
     use crate::typescript::rules::Context;
 
     const RULE: &str = "no-cache-after-guard-fallback";
@@ -172,7 +172,7 @@ pub mod cache_after_guard_fallback {
 }
 
 pub mod unguarded_recursion_entry {
-    use super::*;
+    use super::{FileFunction, HashMap, HashSet, Node, file_calls, keyed_uses, shared_guards, touched};
     use crate::typescript::rules::Context;
     use crate::typescript::rules::security_values::variable_of;
     use crate::typescript::rules::support::scope::Scopes;

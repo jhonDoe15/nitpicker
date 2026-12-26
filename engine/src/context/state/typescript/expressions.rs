@@ -1,6 +1,5 @@
 use super::{Lower, ordered, written};
-use crate::context::state::facts::Step;
-use crate::context::state::facts::Value;
+use crate::context::state::facts::{Step, Value};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
 
@@ -61,7 +60,7 @@ impl Lower<'_> {
         let Some(holder) = node.parent() else { return false };
         match holder.kind() {
             "CallExpression" | "NewExpression" => holder.node("callee") != Some(node),
-            "ReturnStatement" | "ArrayExpression" | "Property" | "JSXExpressionContainer" => true,
+            "ReturnStatement" | "ArrayExpression" | "Property" | "JSXExpressionContainer" | "YieldExpression" => true,
             "VariableDeclarator" => holder.node("init") == Some(node),
             "AssignmentExpression" => holder.node("right") == Some(node),
             "TSAsExpression"
@@ -73,7 +72,6 @@ impl Lower<'_> {
             "ArrowFunctionExpression" => holder.node("body") == Some(node),
             "ForOfStatement" | "AssignmentPattern" => holder.node("right") == Some(node),
             "PropertyDefinition" => holder.node("value") == Some(node),
-            "YieldExpression" => true,
             "MemberExpression" if holder.node("object") == Some(node) => {
                 let name = holder
                     .node("property")
@@ -129,7 +127,9 @@ impl Lower<'_> {
         let conditional = ["&&=", "||=", "??="].contains(&operator.as_ref());
         let mut taken = Vec::new();
         let steps = if conditional { &mut taken } else { &mut *out };
-        value.into_iter().for_each(|value| self.expression(value, steps));
+        if let Some(value) = value {
+            self.expression(value, steps);
+        }
         if let Some((field, other)) = field.filter(|_| !self.component) {
             let value = value.filter(|_| plain).map_or(Value::Opaque, |value| self.value(value));
             self.accounted.insert(target.index);
@@ -173,13 +173,17 @@ impl Lower<'_> {
             let updater = arguments
                 .first()
                 .is_some_and(|it| it.kind().ends_with("FunctionExpression"));
-            arguments.iter().for_each(|argument| self.expression(*argument, out));
+            for argument in &arguments {
+                self.expression(*argument, out);
+            }
             let value = if updater { Value::Opaque } else { value };
             self.write(node, field, value, false, out);
             return;
         }
         self.expression(callee, out);
-        arguments.iter().for_each(|argument| self.expression(*argument, out));
+        for argument in &arguments {
+            self.expression(*argument, out);
+        }
         let object = callee.node("object");
         let property = callee
             .node("property")
@@ -213,6 +217,12 @@ impl Lower<'_> {
         }
     }
 
+    fn part(&mut self, node: Node, name: &str, out: &mut Vec<Step>) {
+        if let Some(part) = node.node(name) {
+            self.expression(part, out);
+        }
+    }
+
     pub(super) fn expression(&mut self, node: Node, out: &mut Vec<Step>) {
         match node.kind() {
             "Identifier" => {
@@ -228,19 +238,17 @@ impl Lower<'_> {
             "MemberExpression" => match self.field_of(node) {
                 Some((field, false)) if !self.component => self.read(node, field, out),
                 _ => {
-                    node.node("object").into_iter().for_each(|it| self.expression(it, out));
+                    self.part(node, "object", out);
                     if node.flag("computed") {
-                        node.node("property")
-                            .into_iter()
-                            .for_each(|it| self.expression(it, out));
+                        self.part(node, "property", out);
                     }
                 }
             },
             "Property" => {
                 if node.flag("computed") {
-                    node.node("key").into_iter().for_each(|it| self.expression(it, out));
+                    self.part(node, "key", out);
                 }
-                node.node("value").into_iter().for_each(|it| self.expression(it, out));
+                self.part(node, "value", out);
             }
             "AssignmentExpression" => {
                 if let Some(left) = node.node("left") {
@@ -254,11 +262,9 @@ impl Lower<'_> {
             }
             "CallExpression" => self.call(node, out),
             "LogicalExpression" => {
-                node.node("left").into_iter().for_each(|it| self.expression(it, out));
+                self.part(node, "left", out);
                 let mut skipped = Vec::new();
-                node.node("right")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, &mut skipped));
+                self.part(node, "right", &mut skipped);
                 out.push(Step::Branch(skipped, Vec::new()));
             }
             "NewExpression" => {
@@ -269,9 +275,7 @@ impl Lower<'_> {
                 out.push(Step::Call { own: None, may_throw });
             }
             "AwaitExpression" | "YieldExpression" => {
-                node.node("argument")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
+                self.part(node, "argument", out);
                 out.push(Step::Suspend);
             }
             "ArrowFunctionExpression" | "FunctionExpression" => self.later(node, None),
@@ -287,9 +291,7 @@ impl Lower<'_> {
                 }
             }
             kind if kind.starts_with("TS") => {
-                node.node("expression")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
+                self.part(node, "expression", out);
             }
             "ClassExpression" => {}
             _ => ordered(node).into_iter().for_each(|child| self.expression(child, out)),

@@ -249,9 +249,8 @@ pub fn bad_import(context: &Context, node: Node) {
     let Some(path) = parts.iter().find(|part| part.kind() == "scoped_identifier") else {
         return;
     };
-    let (owner, name) = match context.text(*path).rsplit_once('.') {
-        Some(split) => split,
-        None => return,
+    let Some((owner, name)) = context.text(*path).rsplit_once('.') else {
+        return;
     };
     let index = context.resolver.index;
     let (class_import, import, enclosing, usage_name): (Option<String>, Option<StaticImport>, String, String);

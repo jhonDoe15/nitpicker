@@ -269,10 +269,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         }
         let advice = advice_of(call, &found);
         let package = callee_package(&mut self.types.borrow_mut(), call)?;
-        let form = batch_form(
-            effect.path.first().map(String::as_str).unwrap_or_default(),
-            package.as_deref(),
-        );
+        let form = batch_form(effect.path.first().map_or_default(String::as_str), package.as_deref());
         let text = interpolate(
             &message(message_id(&effect, concurrent, advice)),
             &[("callee", &describe_path(&effect.path)), ("form", form)],

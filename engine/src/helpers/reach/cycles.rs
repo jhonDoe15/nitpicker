@@ -83,7 +83,9 @@ impl<'a> Graph<'a> {
             ids.entry(node).or_insert(at);
         }
         let mut names = vec![""; ids.len()];
-        ids.iter().for_each(|(name, id)| names[*id] = name);
+        for (name, id) in &ids {
+            names[*id] = name;
+        }
         let mut next = vec![Vec::new(); ids.len()];
         for (node, targets) in &edges {
             next[ids[node]] = targets.iter().map(|target| ids[target]).collect();

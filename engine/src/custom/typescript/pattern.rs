@@ -75,7 +75,7 @@ pub fn kind(root: Node<'_>) -> Option<&str> {
 pub struct Compare;
 
 impl Compare {
-    fn bind<'p>(&self, view: &View, name: &'p str, taken: Vec<u32>, env: &mut Env<'p>) -> bool {
+    fn bind<'p>(view: &View, name: &'p str, taken: Vec<u32>, env: &mut Env<'p>) -> bool {
         if name == "_" {
             return true;
         }
@@ -92,7 +92,7 @@ impl Compare {
 
     pub fn node<'p>(&self, pattern: Node<'p>, node: Node, env: &mut Env<'p>) -> bool {
         match meta(pattern) {
-            Some(Meta::One(name) | Meta::Many(name)) => return self.bind(node.view, name, vec![node.index], env),
+            Some(Meta::One(name) | Meta::Many(name)) => return Self::bind(node.view, name, vec![node.index], env),
             None => {}
         }
         if pattern.kind() != node.kind() {
@@ -102,7 +102,7 @@ impl Compare {
             && let Some(Meta::One(name) | Meta::Many(name)) = name_meta(pattern)
         {
             let rest = pattern.fields().filter(|(key, _)| *key != "name").collect::<Vec<_>>();
-            return self.bind(node.view, name, vec![node.index], env)
+            return Self::bind(node.view, name, vec![node.index], env)
                 && rest
                     .into_iter()
                     .all(|(key, value)| self.field(pattern, key, value, node, env));
@@ -152,12 +152,12 @@ impl Compare {
                     .collect::<Vec<_>>()
             };
             if rest.is_empty() {
-                return self.bind(node.view, name, nodes(found), env);
+                return Self::bind(node.view, name, nodes(found), env);
             }
             let fixed = rest.iter().filter(|item| !matches!(item, Value::Node(index) if matches!(meta(pattern.view.at(*index)), Some(Meta::Many(_))))).count();
             for split in 0..=found.len().saturating_sub(fixed) {
                 let mark = env.len();
-                if self.bind(node.view, name, nodes(&found[..split]), env)
+                if Self::bind(node.view, name, nodes(&found[..split]), env)
                     && self.list(pattern, rest, node, &found[split..], env)
                 {
                     return true;

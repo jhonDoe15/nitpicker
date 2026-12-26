@@ -4,6 +4,8 @@ import {
   type Worker,
   type WorkerOptions,
 } from 'node:worker_threads';
+import { chainOf } from '../../traversal.mts';
+import { fieldOf } from '../../values/readers.mts';
 import { attempt } from '../../values/attempt/attempt.mts';
 import { signalledWorker } from './signalled-worker.mts';
 
@@ -14,12 +16,19 @@ type Bridge = {
   next: number;
   isDead: boolean;
 };
-type Wait = { readonly timeoutMs: number; readonly startMs: number };
+type Wait = {
+  readonly received: Held['received'];
+  readonly id: number;
+  readonly timeoutMs: number;
+  readonly startMs: number;
+};
+type Asked = Pick<Wait, 'id' | 'timeoutMs'>;
 type BridgeOptions = Pick<WorkerOptions, 'env'> & { readonly startMs?: number };
 type BridgeAnswer =
   { readonly kind: 'answer'; readonly reply: unknown } | { readonly kind: 'timeout' | 'died' };
 export type WorkerBridge = {
   readonly ask: (request: object, timeoutMs: number) => BridgeAnswer;
+  readonly begin: (request: object, timeoutMs: number) => () => BridgeAnswer;
   readonly stop: () => void;
 };
 
@@ -57,13 +66,25 @@ function startBridge(script: URL, env: BridgeOptions['env']): Bridge {
   return bridge;
 }
 
-function awaitReply(bridge: Bridge, { timeoutMs, startMs }: Wait): BridgeAnswer {
+function nextOf(port: MessagePort): { readonly message: unknown } | undefined {
+  return receiveMessageOnPort(port);
+}
+
+function receive({ replies }: Bridge, received: Held['received']): void {
+  for (const { message } of chainOf(nextOf(replies), () => nextOf(replies))) {
+    received.set(fieldOf(message, 'id'), fieldOf(message, 'reply'));
+  }
+}
+
+function awaitReply(bridge: Bridge, { received, id, timeoutMs, startMs }: Wait): BridgeAnswer {
   const startBy = Date.now() + startMs;
   for (const left of remainingMs(Date.now() + timeoutMs)) {
     const seen = Atomics.load(bridge.signal, 0);
-    const received = receiveMessageOnPort(bridge.replies);
-    if (received !== undefined) {
-      return { kind: 'answer', reply: received.message };
+    receive(bridge, received);
+    if (received.has(id)) {
+      const reply = received.get(id);
+      received.delete(id);
+      return { kind: 'answer', reply };
     }
     if (seen === WORKER_DIED || (seen === NOT_STARTED && Date.now() >= startBy)) {
       return { kind: 'died' };
@@ -86,7 +107,11 @@ function isUsable(bridge: Bridge | undefined): bridge is Bridge {
   return bridge !== undefined && !bridge.isDead && Atomics.load(bridge.signal, 0) !== WORKER_DIED;
 }
 
-type Held = { bridge: Bridge | undefined; cannotStart: boolean };
+type Held = {
+  bridge: Bridge | undefined;
+  cannotStart: boolean;
+  readonly received: Map<unknown, unknown>;
+};
 type Holder = {
   readonly script: URL;
   readonly env: BridgeOptions['env'];
@@ -99,11 +124,16 @@ function drop({ held }: Holder): void {
     void ended(held.bridge.worker);
   }
   held.bridge = undefined;
+  held.received.clear();
 }
 
-function answerOf(holder: Holder, bridge: Bridge, timeoutMs: number): BridgeAnswer {
+function answerOf(holder: Holder, bridge: Bridge, request: Asked): BridgeAnswer {
   try {
-    return awaitReply(bridge, { timeoutMs, startMs: holder.startMs });
+    return awaitReply(bridge, {
+      ...request,
+      startMs: holder.startMs,
+      received: holder.held.received,
+    });
   } catch (error) {
     drop(holder);
     throw error;
@@ -122,14 +152,22 @@ function live(holder: Holder): Bridge | undefined {
   return held.bridge;
 }
 
-function ask(holder: Holder, request: object, timeoutMs: number): BridgeAnswer {
+function begin(holder: Holder, request: object, timeoutMs: number): () => BridgeAnswer {
   const bridge = live(holder);
   if (bridge === undefined) {
-    return { kind: 'died' };
+    return () => ({ kind: 'died' });
   }
   bridge.next += 1;
-  bridge.worker.postMessage({ ...request, id: bridge.next });
-  const answer = answerOf(holder, bridge, timeoutMs);
+  const id = bridge.next;
+  bridge.worker.postMessage({ ...request, id });
+  return () => settled(holder, bridge, { id, timeoutMs });
+}
+
+function settled(holder: Holder, bridge: Bridge, request: Asked): BridgeAnswer {
+  if (holder.held.bridge !== bridge) {
+    return { kind: 'died' };
+  }
+  const answer = answerOf(holder, bridge, request);
   if (answer.kind !== 'answer') {
     holder.held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
     drop(holder);
@@ -140,16 +178,18 @@ function ask(holder: Holder, request: object, timeoutMs: number): BridgeAnswer {
 function stopHeld({ held }: Holder): void {
   held.bridge?.worker.postMessage({ stop: true });
   held.bridge = undefined;
+  held.received.clear();
 }
 
 export function workerBridge(
   script: URL,
   { env, startMs = START_MS }: BridgeOptions = {},
 ): WorkerBridge {
-  const held: Held = { bridge: undefined, cannotStart: false };
+  const held: Held = { bridge: undefined, cannotStart: false, received: new Map() };
   const holder: Holder = { script, env, startMs, held };
   return {
-    ask: (request, timeoutMs) => ask(holder, request, timeoutMs),
+    ask: (request, timeoutMs) => begin(holder, request, timeoutMs)(),
+    begin: (request, timeoutMs) => begin(holder, request, timeoutMs),
     stop: () => {
       stopHeld(holder);
     },

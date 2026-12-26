@@ -11,7 +11,7 @@ impl<'a> Source<'a> {
             "field_access" => self.constant(node),
             "object_creation_expression" => {
                 !children(node).iter().any(|part| part.kind() == "class_body")
-                    && self.arguments(node).into_iter().all(|one| self.inert(one))
+                    && Self::arguments(node).into_iter().all(|one| self.inert(one))
             }
             "method_invocation" => {
                 MATCHERS.contains(&self.field(node, "name"))
@@ -22,7 +22,7 @@ impl<'a> Source<'a> {
     }
 
     fn inert_arguments(&self, call: Node<'a>) -> bool {
-        self.arguments(call).into_iter().all(|one| self.inert(one))
+        Self::arguments(call).into_iter().all(|one| self.inert(one))
     }
 
     fn stubbing(&self, call: Node<'a>) -> bool {
@@ -101,7 +101,7 @@ impl<'a> Source<'a> {
                 || injected.contains(&object)
                 || ["when", "given", "verify", "reset", "verifyNoInteractions", "doReturn"].contains(&name)
                 || name.starts_with("assert");
-            found |= !known && self.arguments(node).iter().any(|one| mocks.contains(self.of(*one)));
+            found |= !known && Self::arguments(node).iter().any(|one| mocks.contains(self.of(*one)));
         });
         found
     }

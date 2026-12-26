@@ -63,7 +63,7 @@ fn string_like(file: &ParsedFile, expression: Option<&Expression>) -> String {
     }
 }
 
-fn call_label(callee: &str, argument: String) -> String {
+fn call_label(callee: &str, argument: &str) -> String {
     let callee: String = callee.chars().filter(|character| !is_space(*character)).collect();
     let plain = !callee.is_empty()
         && callee
@@ -98,11 +98,11 @@ fn label_of(file: &ParsedFile, kind: AstKind, parent: &str) -> String {
             let first = call.arguments.first().and_then(|argument| argument.as_expression());
             joined(
                 parent,
-                &call_label(file.slice(span.start, span.end), string_like(file, first)),
+                &call_label(file.slice(span.start, span.end), &string_like(file, first)),
             )
         }
         AstKind::ImportExpression(import) => {
-            joined(parent, &call_label("import", string_like(file, Some(&import.source))))
+            joined(parent, &call_label("import", &string_like(file, Some(&import.source))))
         }
         AstKind::ObjectProperty(property) if !property.shorthand => {
             let prefix = match property.kind {

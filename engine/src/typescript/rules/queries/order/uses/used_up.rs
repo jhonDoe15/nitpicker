@@ -92,7 +92,7 @@ fn written_tables<'s>(step: &Step<'s>, steps: &[Step<'s>], mode: Mode) -> Vec<No
     let table = first_argument(step.call).filter(|_| filtered || named(step, &TABLE_WRITES));
     table
         .into_iter()
-        .chain(Some(root).filter(|_| named(step, &MODEL_WRITES)))
+        .chain(named(step, &MODEL_WRITES).then_some(root))
         .collect()
 }
 

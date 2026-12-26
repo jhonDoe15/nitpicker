@@ -156,7 +156,6 @@ fn references(tokens: &[Token]) -> Vec<Reference> {
                     (dollar.start, tokens[index + 1].end),
                 ));
                 index += 2;
-                continue;
             }
         } else if is(Some(next), "<")
             && let Some(close) = (index + 1..tokens.len()).find(|at| is(tokens.get(*at), ">"))
@@ -167,7 +166,6 @@ fn references(tokens: &[Token]) -> Vec<Reference> {
                 .collect();
             found.push(Reference::Named(name, (dollar.start, tokens[close].end)));
             index = close + 1;
-            continue;
         }
     }
     found

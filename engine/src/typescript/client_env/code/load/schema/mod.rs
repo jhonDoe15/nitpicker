@@ -92,7 +92,7 @@ impl<'b> Eval<'_, 'b> {
         }
     }
 
-    fn is_missing(&self, key: &str, env: &Env) -> bool {
+    fn is_missing(&self, key: &str, env: Env) -> bool {
         let is_public = self.app.bundler == Bundler::Next && self.app.is_public(key);
         let provided = self.app.settings.provides(key, env.source);
         !self.module.fills(self.app, key)
@@ -104,7 +104,7 @@ impl<'b> Eval<'_, 'b> {
         let required = keys.iter().filter(|(_, required)| *required).map(|(name, _)| name);
         match &given.state {
             State::Env(env) => {
-                let missing = required.filter(|key| self.is_missing(key, env));
+                let missing = required.filter(|key| self.is_missing(key, *env));
                 missing.map(|key| self.cause(key, env.source, argument)).collect()
             }
             State::Object(entries) => {

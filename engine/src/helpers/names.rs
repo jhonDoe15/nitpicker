@@ -1,5 +1,6 @@
 use super::Source;
 use super::tokens::{Token, lex};
+use std::fmt::Write as _;
 
 const KEYWORDS: &[&str] = &[
     "return",
@@ -193,7 +194,9 @@ pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String 
                 match source.origins.get(*name) {
                     Some(origin) => found.push_str(origin),
                     None => match scope.filter(|_| globbed) {
-                        Some(scope) => found.push_str(&format!("{scope}?{name}")),
+                        Some(scope) => {
+                            let _ = write!(found, "{scope}?{name}");
+                        }
                         None => found.push_str(name),
                     },
                 }

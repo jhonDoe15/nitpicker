@@ -1,7 +1,10 @@
 //! What is known about the values of a method at each of its nodes.
 use super::super::constants;
 use super::super::failures::exceptions::Exc;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ALOAD, ANEWARRAY, ASTORE, ATHROW, CHECKCAST, DUP, GETSTATIC, GOTO, IF_ICMPEQ, IF_ICMPLE, IFEQ, IFLE,
+    IFNONNULL, IFNULL, ILOAD, INSTANCEOF, INVOKEDYNAMIC, IRETURN, ISTORE, MULTIANEWARRAY, NEW, NEWARRAY, RET, RETURN,
+};
 use crate::java::bytecode::code::{Operand, Switch};
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::fixed::int_constant;
@@ -161,7 +164,7 @@ fn step(flow: &MethodFlow, at: usize) -> i32 {
 
 /// Whether the conditional jump at the node is taken; `None` when the values do not say.
 pub fn jumps(flow: &MethodFlow, at: usize, read: Read<'_>) -> Option<bool> {
-    use Value::*;
+    use Value::{Int, Null, Positive, Unknown};
     let opcode = flow.insn(at)?.opcode;
     let left = operand(flow, at, 0, read);
     match opcode {

@@ -2,7 +2,11 @@
 //! starts with the word `let` but is no declaration, which TypeScript always reads as one, source phase imports,
 //! a class member named `constructor` with escapes in the name, and `||` written after `??` without parentheses,
 //! where TypeScript groups `(a ?? b) || c` and oxc recovers with `a ?? (b || c)`.
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    AccessorProperty, Expression, ForInStatement, ForOfStatement, ForStatement, ForStatementInit, ForStatementLeft,
+    ImportDeclaration, ImportExpression, ImportPhase, LogicalExpression, LogicalOperator, MethodDefinition,
+    PrivateFieldExpression, Program, PropertyDefinition, PropertyKey,
+};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
 
@@ -63,11 +67,11 @@ impl Refusals<'_> {
         let word = rest
             .strip_prefix("let")
             .is_some_and(|after| !after.starts_with(|next: char| next == '_' || next == '$' || next.is_alphanumeric()));
-        (word && !plain_name) || self.escaped_let(rest)
+        (word && !plain_name) || Self::escaped_let(rest)
     }
 
     /// A head whose first word spells `let` with escapes: TypeScript refuses it whatever follows.
-    fn escaped_let(&self, rest: &str) -> bool {
+    fn escaped_let(rest: &str) -> bool {
         let raw: String = rest
             .chars()
             .take_while(|next| next.is_alphanumeric() || matches!(next, '_' | '$' | '\\' | '{' | '}'))
@@ -124,7 +128,7 @@ impl<'a> Visit<'a> for Refusals<'_> {
     fn visit_for_of_statement(&mut self, it: &ForOfStatement<'a>) {
         if !matches!(it.left, ForStatementLeft::VariableDeclaration(_)) {
             let rest = self.text.get(it.left.span().start as usize..).unwrap_or_default();
-            self.refused |= self.escaped_let(rest);
+            self.refused |= Self::escaped_let(rest);
         }
         walk::walk_for_of_statement(self, it);
     }

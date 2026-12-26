@@ -23,11 +23,23 @@ export type SpawnFunction = (
   options: SpawnOptions,
 ) => SpawnResult;
 
+export type SpawnCall = {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly options: SpawnOptions & { readonly timeout: number };
+};
+
+export type SideLane = {
+  readonly begin: (call: SpawnCall) => () => SpawnResult | undefined;
+  readonly stop: () => void;
+};
+
 export type ProcessContext = {
   readonly launcher: Launcher;
   readonly projectRoot: string;
   readonly env?: Environment | undefined;
   readonly spawn?: unknown;
+  readonly lane?: SideLane | undefined;
   readonly analyzerDeadlineMs?: number | undefined;
   readonly probes?: Map<string, SpawnResult> | undefined;
 };

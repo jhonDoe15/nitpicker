@@ -104,7 +104,9 @@ impl Lower<'_> {
         }
         let arguments = node.child_by_field_name("arguments");
         let count = arguments.map_or(0, |list| children(list).len());
-        arguments.into_iter().for_each(|list| self.expression(list, out));
+        if let Some(list) = arguments {
+            self.expression(list, out);
+        }
         let own = match (object, name) {
             (Some(object), Some(name)) if self.on_self(object) => Some(format!("{name}/{count}")),
             _ => {

@@ -157,8 +157,9 @@ fn every_arrival_order_equals_the_command() {
                 send(&inbox, &modules[*module], &found);
                 std::thread::sleep(Duration::from_millis(30));
             }
-            ids.iter()
-                .for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done", "{id} {order:?}"));
+            for id in &ids {
+                assert_eq!(answer(&inbox, id)["status"], "done", "{id} {order:?}");
+            }
             finish(&inbox, child);
             assert_same(&wanted, &found, &ids);
         }
@@ -210,7 +211,9 @@ fn modules_that_need_each_other_are_still_answered() {
     modules[2]["needs"] = json!(["caller"]);
     let (found, inbox) = (folder.join("found"), folder.join("inbox"));
     let child = session(&inbox, &[]);
-    modules.iter().for_each(|module| send(&inbox, module, &found));
+    for module in &modules {
+        send(&inbox, module, &found);
+    }
     finish(&inbox, child);
     for id in ["caller", "helper", "store"] {
         assert_eq!(answer(&inbox, id)["status"], "done", "{id}");
@@ -226,10 +229,12 @@ fn the_consumer_view_switch_holds_in_a_session() {
     let switch = ["--debug", "effects-view=consumer"];
     command(&wanted, &modules, &switch);
     let child = session(&inbox, &switch);
-    modules.iter().for_each(|module| send(&inbox, module, &found));
-    ["caller", "helper", "store"]
-        .iter()
-        .for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done"));
+    for module in &modules {
+        send(&inbox, module, &found);
+    }
+    for id in &["caller", "helper", "store"] {
+        assert_eq!(answer(&inbox, id)["status"], "done");
+    }
     finish(&inbox, child);
     assert_same(&wanted, &found, &["caller", "helper", "store"]);
 }

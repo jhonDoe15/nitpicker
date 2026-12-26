@@ -108,9 +108,9 @@ pub fn read_by(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>) -> Opt
         .position(|(unknowns, _)| unknowns.iter().any(|unknown| read.numbers.contains(unknown)))
     {
         let (_, defined) = waiting.swap_remove(index);
-        defined
-            .iter()
-            .for_each(|fact| lowered_into(&mut lowering, fact, true, &mut read));
+        for fact in defined {
+            lowered_into(&mut lowering, fact, true, &mut read);
+        }
     }
     (!work.is_spent()).then_some(read)
 }

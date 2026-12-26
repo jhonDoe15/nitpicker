@@ -189,10 +189,10 @@ impl<'a> Walker<'a> {
             return true;
         }
         let future = call.name.ends_with("Async") || &*call.name == "submit";
-        future && self.matches(ASYNC, call) && !self.joined(flow) && !self.escapes(flow, consumer)
+        future && self.matches(ASYNC, call) && !self.joined(flow) && !Self::escapes(flow, consumer)
     }
 
-    fn escapes(&self, flow: &MethodFlow, consumer: usize) -> bool {
+    fn escapes(flow: &MethodFlow, consumer: usize) -> bool {
         if !flow.analyzed() {
             return false;
         }

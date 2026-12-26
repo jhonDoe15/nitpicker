@@ -116,7 +116,7 @@ impl<'s> Scan<'s, '_> {
             .all(|read| !self.is_union(read))
     }
 
-    fn reason_for(&self, facts: &[Fact], query: &Built, verdict: bool) -> String {
+    fn reason_for(facts: &[Fact], query: &Built, verdict: bool) -> String {
         let (reason, deciding) = deciding_fact(facts, query, verdict);
         let note = match &deciding {
             Some(known) => helper_note(&[query, &known.built]),
@@ -142,7 +142,7 @@ impl<'s> Scan<'s, '_> {
             return false;
         }
         self.reported.borrow_mut().insert(node.index);
-        let reason = self.reason_for(&known, &query, verdict);
+        let reason = Self::reason_for(&known, &query, verdict);
         self.report(
             node,
             if verdict { "alwaysTrue" } else { "alwaysFalse" },
@@ -184,7 +184,7 @@ impl<'s> Scan<'s, '_> {
         if !self.is_narrowed(site.operand) {
             return;
         }
-        let reason = self.reason_for(&known, &query, verdict);
+        let reason = Self::reason_for(&known, &query, verdict);
         self.report(
             site.node,
             if verdict { "coercionTrue" } else { "coercionFalse" },

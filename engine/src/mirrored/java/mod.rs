@@ -61,13 +61,13 @@ impl<'a> Source<'a> {
             ),
             "method_invocation" => {
                 let mut found = vec![self.receiver(node, depth + 1)];
-                found.extend(self.arguments(node).into_iter().map(next));
+                found.extend(Self::arguments(node).into_iter().map(next));
                 Expr::Node(format!("call {}", self.field(node, "name")), found)
             }
             "identifier" | "field_access" => Expr::Name(self.of(node).to_string()),
             "object_creation_expression" => Expr::Node(
                 format!("new {}", self.field(node, "type")),
-                self.arguments(node).into_iter().map(next).collect(),
+                Self::arguments(node).into_iter().map(next).collect(),
             ),
             kind if kind.ends_with("_literal") || kind == "true" || kind == "false" => {
                 Expr::Literal(self.of(node).to_string())
@@ -120,7 +120,7 @@ impl<'a> Source<'a> {
         })
     }
 
-    fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
+    fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
         call.child_by_field_name("arguments").map_or_default(code_children)
     }
 }

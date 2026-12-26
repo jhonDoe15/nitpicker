@@ -89,7 +89,7 @@ impl<'b> Values<'_, 'b> {
 
     pub fn product(&self, product: &Product<'b>) -> Value {
         if let Some(target) = product.in_place {
-            return self.target(target);
+            return Self::target(target);
         }
         let factors: Vec<Value> = product.factors.iter().map(|factor| self.of(factor, 0)).collect();
         let mut joined = factors.iter().fold(Value::default(), |mut all, each| {
@@ -105,7 +105,7 @@ impl<'b> Values<'_, 'b> {
         joined
     }
 
-    fn target(&self, target: &AssignmentTarget<'b>) -> Value {
+    fn target(target: &AssignmentTarget<'b>) -> Value {
         let mut value = Value::default();
         match target {
             AssignmentTarget::AssignmentTargetIdentifier(name) => value.named(name.name.as_str()),

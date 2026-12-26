@@ -231,13 +231,14 @@ function argumentChunks(files: readonly string[]): string[][] {
   let current: string[] = [];
   let size = 0;
   for (const file of files) {
-    if (size + file.length > MAX_ARGUMENT_BYTES && current.length > 0) {
+    const bytes = Buffer.byteLength(file, 'utf8');
+    if (size + bytes > MAX_ARGUMENT_BYTES && current.length > 0) {
       chunks.push(current);
       current = [];
       size = 0;
     }
     current.push(file);
-    size += file.length + 1;
+    size += bytes + 1;
   }
   if (current.length > 0) {
     chunks.push(current);

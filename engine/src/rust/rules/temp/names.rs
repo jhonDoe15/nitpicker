@@ -3,6 +3,7 @@
 //! random or unknown call) leaves the name unread.
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 /// Methods that give the same result for the same input.
 const PURE: &[&str] = &[
@@ -203,14 +204,13 @@ impl<'v, 'f> Names<'v, 'f> {
             if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
                 continue;
             }
-            let value = match bound.get(name) {
-                Some(value) => value.clone(),
-                None => {
-                    let value = self.value_of(function, name, view.nodes[node as usize].start)?;
-                    self.read(function, value, bound, depth + 1)?
-                }
+            let value = if let Some(value) = bound.get(name) {
+                value.clone()
+            } else {
+                let value = self.value_of(function, name, view.nodes[node as usize].start)?;
+                self.read(function, value, bound, depth + 1)?
             };
-            read.push_str(&format!("|{name}={value}"));
+            let _ = write!(read, "|{name}={value}");
         }
         Some(read)
     }

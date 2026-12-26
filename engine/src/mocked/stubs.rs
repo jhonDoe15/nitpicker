@@ -19,13 +19,13 @@ impl<'a> Source<'a> {
             if inner.kind() != "method_invocation" {
                 return;
             }
-            let given = self.arguments(inner);
+            let given = Self::arguments(inner);
             if matches!(name, "thenReturn" | "willReturn")
                 && matches!(self.field(inner, "name"), "when" | "given")
                 && let Some(call) = given.first()
                 && call.kind() == "method_invocation"
             {
-                let values = self.arguments(node).into_iter().map(|one| self.of(one));
+                let values = Self::arguments(node).into_iter().map(|one| self.of(one));
                 found
                     .entry((bare(self.field(*call, "object")), self.field(*call, "name")))
                     .or_default()
@@ -35,7 +35,7 @@ impl<'a> Source<'a> {
                 && let (Some(mock), Some(before)) = (given.first(), inner.child_by_field_name("object"))
                 && self.field(before, "name") == "doReturn"
             {
-                let values = self.arguments(before).into_iter().map(|one| self.of(one));
+                let values = Self::arguments(before).into_iter().map(|one| self.of(one));
                 found.entry((bare(self.of(*mock)), name)).or_default().extend(values);
             }
         });

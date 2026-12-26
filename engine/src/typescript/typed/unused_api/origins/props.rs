@@ -29,7 +29,7 @@ fn default_props(table: &NodeTable, class: u32) -> Option<u32> {
 
 impl Trace<'_, '_> {
     /// What an object that is written out holds by these names.
-    pub(super) fn of_literal(&self, object: &Place, table: &NodeTable, names: &[String]) -> Option<Vec<Item>> {
+    pub(super) fn of_literal(object: &Place, table: &NodeTable, names: &[String]) -> Option<Vec<Item>> {
         let first = names.first().map(String::as_str);
         let inner = if first == Some(BELOW) {
             names

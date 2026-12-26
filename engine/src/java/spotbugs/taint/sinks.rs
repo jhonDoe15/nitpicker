@@ -167,6 +167,10 @@ fn note(
     method: Option<Key>,
     derived: &Derived,
 ) {
+    fn at(node: Node) -> (usize, usize, u16) {
+        (node.start_byte(), node.end_byte(), node.kind_id())
+    }
+
     let mut called = HashSet::new();
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -193,9 +197,6 @@ fn note(
     let (Ok(mut bodies), Ok(mut callers)) = (derived.bodies.lock(), derived.callers.lock()) else {
         return;
     };
-    fn at(node: Node) -> (usize, usize, u16) {
-        (node.start_byte(), node.end_byte(), node.kind_id())
-    }
     bodies.push(Body {
         file: file.to_string(),
         own: own.to_string(),

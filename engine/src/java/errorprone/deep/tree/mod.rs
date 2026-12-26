@@ -192,8 +192,7 @@ impl<'c, 't> Build<'c, 't> {
         if found.iter().any(|part| part.kind() == "asterisk") {
             let dot = children(import)
                 .into_iter()
-                .filter(|part| part.kind() == ".")
-                .next_back()
+                .rfind(|part| part.kind() == ".")
                 .map(|part| part.start_byte());
             self.push(2, "MEMBER_SELECT", dot, Some(import));
             self.name(*name, 3);

@@ -63,7 +63,7 @@ fn callback_flow(function: Node) -> Flow {
     (!function.flag("async") && CALLBACKS.contains(&method.as_str())).then(|| vec![call])
 }
 
-fn return_flow<'v>(node: Node<'v>, first: bool) -> Flow<'v> {
+fn return_flow(node: Node<'_>, first: bool) -> Flow<'_> {
     let callback = node
         .ancestors()
         .find(|ancestor| is_function(*ancestor))

@@ -5,7 +5,7 @@ mod changed;
 use super::super::failures::exceptions;
 use super::values::{Locals, onward};
 use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{GETFIELD, GETSTATIC, GOTO, IFEQ, IFLE, NEW};
 use crate::java::bytecode::code::{Operand, TryCatch};
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::flow::method::{MethodFlow, Sources};

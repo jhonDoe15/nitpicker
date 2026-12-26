@@ -453,7 +453,7 @@ fn an_object_loaded_in_another_way_and_listed_is_not_reported() {
         ),
         (
             "src/P.vue",
-            format!("<script setup>\nimport {{ env as all }} from './env'\nsend(all)\n</script>"),
+            "<script setup>\nimport { env as all } from './env'\nsend(all)\n</script>".to_string(),
         ),
         (
             "src/a.mdx",

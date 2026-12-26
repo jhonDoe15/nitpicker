@@ -324,8 +324,7 @@ pub fn throws_unsupported(context: &Context, method: Node) -> bool {
     }
     let last = named_children(body)
         .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .next_back();
+        .rfind(|part| !part.kind().ends_with("comment"));
     let Some(thrown) = last
         .filter(|last| last.kind() == "throw_statement")
         .and_then(|last| last.named_child(0))

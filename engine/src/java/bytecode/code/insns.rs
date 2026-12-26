@@ -1,6 +1,11 @@
 //! One instruction of the `code` array, as `ClassReader.readCode` hands it to a `MethodVisitor`. Jump and switch
 //! targets are bytecode offsets here; `read` turns them into node indices.
-use super::opcodes::*;
+use super::opcodes::{
+    ALOAD, ANEWARRAY, ARRAYLENGTH, ASTORE, ATHROW, BIPUSH, CHECKCAST, DCMPG, DCONST_1, GETSTATIC, I2L, IALOAD, IASTORE,
+    IFEQ, IFNONNULL, IFNULL, IINC, ILOAD, INSTANCEOF, INVOKEDYNAMIC, INVOKEINTERFACE, INVOKEVIRTUAL, IRETURN, ISTORE,
+    JSR, LDC, LOOKUPSWITCH, LXOR, MONITORENTER, MONITOREXIT, MULTIANEWARRAY, NEW, NEWARRAY, NOP, PUTFIELD, RET, RETURN,
+    SALOAD, SIPUSH, TABLESWITCH,
+};
 use super::{Insn, InvokeDynamic, Operand, Switch};
 use crate::java::bytecode::pool::{Malformed, Pool, Read};
 use std::sync::Arc;

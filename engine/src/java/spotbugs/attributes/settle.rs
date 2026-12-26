@@ -19,7 +19,7 @@
 //!     or MS_MUTABLE_HASHTABLE (1); one the static initializer stores more than once is
 //!     MS_SHOULD_BE_REFACTORED_TO_BE_FINAL; the rest are MS_SHOULD_BE_FINAL. Both take priority 1 for a
 //!     non-array object, else 2.
-//!   They sit on the first store of the static initializer, or on no line.
+//!     They sit on the first store of the static initializer, or on no line.
 use super::super::order::Visits;
 use super::Phase;
 use super::{Notes, Write, initializes};

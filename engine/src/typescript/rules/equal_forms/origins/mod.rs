@@ -55,7 +55,7 @@ impl<'a> Search<'a> {
         nodes.into_iter().any(|node| self.is(question, node))
     }
 
-    fn enters(&mut self, question: Question, place: String) -> bool {
+    fn enters(&mut self, question: Question, place: &str) -> bool {
         self.seen.insert(format!("{question:?} {} {place}", self.is_trusting))
     }
 
@@ -132,7 +132,7 @@ impl<'a> Search<'a> {
         };
         let definitions = facts.scopes.defs(symbol);
         let Some(first) = definitions.first() else { return false };
-        if !self.enters(question, format!("name {}", first.name.start())) {
+        if !self.enters(question, &format!("name {}", first.name.start())) {
             return false;
         }
         let references = facts.scopes.references(symbol);
@@ -186,7 +186,7 @@ impl<'a> Search<'a> {
 
     /// Whether the file gives any field of this name such a value.
     fn is_in_field(&mut self, question: Question, near: Node<'a>, name: &str) -> bool {
-        if (self.is_trusting && question == Question::Missing) || !self.enters(question, format!("field {name}")) {
+        if (self.is_trusting && question == Question::Missing) || !self.enters(question, &format!("field {name}")) {
             return false;
         }
         let mut fields = near.view.nodes().filter(|node| node.is("MemberExpression"));
@@ -224,7 +224,7 @@ impl<'a> Search<'a> {
     }
 
     fn is_in_result(&mut self, question: Question, function: Node<'a>) -> bool {
-        self.enters(question, format!("function {}", function.start())) && self.any(question, returns_of(function))
+        self.enters(question, &format!("function {}", function.start())) && self.any(question, returns_of(function))
     }
 
     fn is_kept(&mut self, question: Question, call: Node<'a>, member: Node<'a>) -> bool {
@@ -274,7 +274,7 @@ impl<'a> Search<'a> {
         } else {
             declared_function(self.facts, callback)
         };
-        let entered = function.filter(|function| self.enters(question, format!("{use_as} {}", function.start())));
+        let entered = function.filter(|function| self.enters(question, &format!("{use_as} {}", function.start())));
         entered.map_or_default(returns_of)
     }
 

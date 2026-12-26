@@ -1,6 +1,8 @@
 //! `java-class-edges --out <file> <class folder>...`: the class dependency graph of the class files in the folders,
 //! written as the lines `jdeps -verbose:class -filter:none` prints for them (`   <from> -> <to>   classes`), without
 //! a JVM. Exit status 3 leaves the graph to jdeps (a class file the engine cannot read).
+use std::fmt::Write as _;
+
 mod reader;
 mod signature;
 #[cfg(test)]
@@ -62,7 +64,7 @@ pub fn run(args: &[String]) {
         classes.sort_by(|first, second| first.0.cmp(&second.0));
         for (from, targets) in classes {
             for to in targets {
-                text.push_str(&format!("   {from} -> {to}   classes\n"));
+                let _ = writeln!(text, "   {from} -> {to}   classes");
             }
         }
     }

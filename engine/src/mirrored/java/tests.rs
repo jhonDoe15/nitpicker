@@ -19,7 +19,7 @@ pub struct Tests {
 
 impl<'a> Source<'a> {
     fn compared(&self, call: Node<'a>) -> Vec<(Node<'a>, Node<'a>)> {
-        let arguments = self.arguments(call);
+        let arguments = Self::arguments(call);
         match self.field(call, "name") {
             "assertEquals" if arguments.len() >= 2 => {
                 let message = self.junit4 && arguments.len() >= 3 && arguments[0].kind() == "string_literal";
@@ -36,7 +36,7 @@ impl<'a> Source<'a> {
                 }
                 let actual = subject
                     .filter(|one| self.field(*one, "name") == "assertThat")
-                    .and_then(|one| self.arguments(one).first().copied());
+                    .and_then(|one| Self::arguments(one).first().copied());
                 arguments
                     .first()
                     .zip(actual)

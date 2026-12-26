@@ -95,7 +95,7 @@ pub fn check<'a>(
         };
         if let Some((key, finding)) = from_stack(context, own, method, &stack, site, op) {
             if let Some(&at) = first.get(&key) {
-                found[at].2 |= found[at].1.line != finding.line
+                found[at].2 |= found[at].1.line != finding.line;
             } else {
                 first.insert(key, found.len());
                 found.push((site.node, finding, false, None));

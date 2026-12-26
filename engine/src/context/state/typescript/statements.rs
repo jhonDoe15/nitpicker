@@ -26,7 +26,9 @@ fn reassigned(node: Node, out: &mut HashSet<String>) {
     if let Some(name) = target.filter(|it| it.is("Identifier")).and_then(|it| it.text("name")) {
         out.insert(name.into_owned());
     }
-    ordered(node).into_iter().for_each(|child| reassigned(child, out));
+    for child in ordered(node) {
+        reassigned(child, out);
+    }
 }
 
 impl Lower<'_> {
@@ -76,7 +78,9 @@ impl Lower<'_> {
 
     fn block(&mut self, node: Option<Node>) -> Vec<Step> {
         let mut steps = Vec::new();
-        node.into_iter().for_each(|node| self.statement(node, &mut steps));
+        if let Some(node) = node {
+            self.statement(node, &mut steps);
+        }
         steps
     }
 
@@ -92,7 +96,9 @@ impl Lower<'_> {
                 (None, None) => {}
             }
             let mut names = Vec::new();
-            id.into_iter().for_each(|id| bound(id, &mut names));
+            if let Some(id) = id {
+                bound(id, &mut names);
+            }
             if init.is_some_and(|it| it.is("ThisExpression")) && id.is_some_and(|it| it.is("ObjectPattern")) {
                 self.shared
                     .extend(names.iter().filter(|it| self.fields.contains(*it)).cloned());
@@ -140,7 +146,9 @@ impl Lower<'_> {
 
     fn switch(&mut self, node: Node, out: &mut Vec<Step>) {
         let subject = node.node("discriminant");
-        subject.into_iter().for_each(|it| self.expression(it, out));
+        if let Some(it) = subject {
+            self.expression(it, out);
+        }
         let mut arms: Vec<Vec<Step>> = Vec::new();
         let (mut falling, mut total) = (Vec::new(), false);
         for case in node.nodes("cases") {
@@ -180,7 +188,9 @@ impl Lower<'_> {
                 self.scopes.push(HashSet::new());
                 let mut names = Vec::new();
                 handler.node("param").into_iter().for_each(|it| bound(it, &mut names));
-                names.into_iter().for_each(|name| self.declare(&name));
+                for name in names {
+                    self.declare(&name);
+                }
                 let steps = self.block(handler.node("body"));
                 self.scopes.pop();
                 steps

@@ -1349,7 +1349,7 @@
   "languages/typescript/preset/project-tools/project-tool-policy.test.mts": 14,
   "languages/typescript/preset/strict-rules.test.mts": 2,
   "languages/typescript/preset/structure/classes/class-limit-findings.test.mts": 2,
-  "languages/typescript/preset/structure/component-stories-cli.test.mts": 4,
+  "languages/typescript/preset/structure/component-stories-cli.integration.test.mts": 4,
   "languages/typescript/preset/structure/component-stories.test.mts": 2,
   "languages/typescript/preset/structure/engine/engine-structure.test.mts": 2,
   "languages/typescript/preset/structure/engine/engine-stub.test.mts": 2,

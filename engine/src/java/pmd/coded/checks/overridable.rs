@@ -176,7 +176,7 @@ fn overload(ctx: &Ctx, step: &Step) -> String {
     if !printer.known.is_empty() {
         printer.bounds = Some(true);
     }
-    printer.implicit = chain.clone();
+    printer.implicit.clone_from(&chain);
     printer.declared(&step.declaring, &mut out);
     out.push('.');
     let method = &step.method;

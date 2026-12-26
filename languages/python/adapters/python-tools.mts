@@ -1,14 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { scanImports } from './analysis/python-coupling.mts';
-import { scanTestStrings } from './analysis/test-runtime/python-test-runtime.mts';
-import { collectFacts } from './facts/python-facts.mts';
-import { scanDependencies } from './dependencies/dependency-findings.mts';
-import { runDuplicates } from './analysis/python-duplicates.mts';
 import { openSnapshotEnvironment } from './execution/python-environment.mts';
-import { checkRules } from './analysis/python-ast-rules.mts';
 import { pytestStyle, pytestStyleFlags } from '../rules/libraries/pytest-style.mts';
-import { runImportLinter } from './analysis/python-import-linter.mts';
 import { execute, failure, run } from './execution/processes/python-process.mts';
 import {
   detectFormatter,
@@ -21,21 +14,18 @@ import { formatCommand, ruffExclusions } from './formatting/format-command.mts';
 import { ruffLintConfig } from './project-tools/ruff/ruff-lint-config.mts';
 import { lintPreviewRules } from './project-tools/ruff/preview/ruff-preview.mts';
 import { detectTestRunner } from './execution/python-test-runner.mts';
-import { test, TestRunError } from './execution/test-step.mts';
-import { retimeSlowTests } from './test-runs/timing/slow-retime.mts';
+import { sideLaneFor } from './execution/processes/side-lane/side-lane.mts';
+import { analysisSteps, testSteps } from './execution/steps/python-steps.mts';
+import { runSteps, whole } from './execution/steps/run-steps.mts';
 
-import { typeCheck } from './python-types.mts';
-import { structure } from './analysis/python-structure.mts';
-import type { SpawnResult } from './execution/typed/process-types.mts';
+import type { SideLane, SpawnResult } from './execution/typed/process-types.mts';
 import type { Launcher } from './typed/environment/launcher-types.mts';
 import type { ToolFailure } from './typed/runner/runner-types.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
 import type {
   ToolContext,
   ToolContextOptions,
   ToolOutcome,
   ToolProject,
-  ToolStep,
   ProjectSettingsOptions,
   LauncherOptions,
 } from './typed/context/tool-context-types.mts';
@@ -145,55 +135,23 @@ export function createToolContext({
   };
 }
 
-function failureRule(error: unknown): string {
-  const rule = fieldOf(error, 'rule');
-  return typeof rule === 'string' ? rule : 'python-failed';
-}
-
-export function runPythonTools(context: ToolContext): ToolFailure[] {
-  let outcome: ToolOutcome = {};
-  const steps: ToolStep[] = [
-    lint,
-    format,
-    ...(context.quick
-      ? []
-      : [
-          (stepContext: ToolContext) => {
-            outcome = { ...outcome, ...test(stepContext) };
-          },
-          retimeSlowTests,
-        ]),
-    typeCheck,
-    checkRules,
-    structure,
-    runDuplicates,
-    (stepContext) => {
-      scanImports(stepContext, run);
-      scanTestStrings(stepContext, run);
-      scanDependencies(stepContext, run);
-    },
-    (stepContext) => {
-      collectFacts(stepContext, run);
-    },
-    (stepContext) => {
-      runImportLinter(stepContext, run);
-    },
-  ];
-  const failures = steps.flatMap((step) => {
-    try {
-      step(context, outcome);
-      return [];
-    } catch (error) {
-      outcome = { ...outcome, ...(error instanceof TestRunError ? error.outcome : {}) };
-      return [
-        {
-          rule: failureRule(error),
-          message: error instanceof Error ? error.message : String(error),
-        },
-      ];
-    }
-  });
-  writeManifest(context, outcome);
+export function runPythonTools(
+  context: ToolContext,
+  lane: SideLane | undefined = sideLaneFor(context, processEnvironment()),
+): ToolFailure[] {
+  const tests = testSteps(context);
+  const failures = runSteps([
+    whole(() => {
+      lint(context);
+    }),
+    whole(() => {
+      format(context);
+    }),
+    ...(context.quick ? [] : tests.steps),
+    ...analysisSteps({ ...context, lane }),
+  ]);
+  lane?.stop();
+  writeManifest(context, tests.outcome());
   return failures;
 }
 

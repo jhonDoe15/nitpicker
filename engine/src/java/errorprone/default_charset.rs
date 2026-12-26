@@ -6,6 +6,7 @@ use super::shape::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Implicit use of the platform default charset, which can result in differing behaviour between JVM executions or incorrect behavior if the encoding of the data source doesn't match expectations.";
@@ -235,10 +236,11 @@ fn file_writer(context: &Context, node: Node) -> Vec<Fix> {
                     match append.kind() {
                         "true" => text.push_str(", CREATE, APPEND"),
                         "false" => {}
-                        _ => text.push_str(&format!(
-                            ", {} ? new StandardOpenOption[] {{CREATE, APPEND}} : new StandardOpenOption[] {{CREATE}}",
-                            context.text(*append)
-                        )),
+                        _ => {
+                            let options = "new StandardOpenOption[]";
+                            let given = context.text(*append);
+                            let _ = write!(text, ", {given} ? {options} {{CREATE, APPEND}} : {options} {{CREATE}}");
+                        }
                     }
                 }
                 text.push(')');

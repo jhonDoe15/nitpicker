@@ -1,6 +1,8 @@
 //! Whether a class or a module does more than hold what it calls and declare functions.
 use super::annotations::written_type;
-use super::syntax::*;
+use super::syntax::{
+    T, declared_parameters, descendants, expression, has_modifier, heritage_clauses, is_function_value, operator_token,
+};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
 

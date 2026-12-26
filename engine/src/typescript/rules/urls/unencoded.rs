@@ -84,7 +84,7 @@ impl<'s> Check<'_, '_, 's> {
         last_name_of(template.nodes("expressions").first().copied().unwrap_or(template)).unwrap_or_default()
     }
 
-    fn looks_like_url(&self, template: Node) -> bool {
+    fn looks_like_url(template: Node) -> bool {
         let p = &*PATTERNS;
         let texts = Self::texts(template);
         let first = texts.first().cloned().unwrap_or_default();
@@ -178,7 +178,7 @@ impl<'s> Check<'_, '_, 's> {
         let mut found = Vec::new();
         self.credential_reports(template, &mut found);
         self.appended_query(template, &mut found);
-        if self.looks_like_url(template) {
+        if Self::looks_like_url(template) {
             self.query_reports(template, &mut found);
             self.segment_reports(template, &mut found);
         }

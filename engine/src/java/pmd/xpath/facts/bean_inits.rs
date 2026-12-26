@@ -27,7 +27,7 @@ impl Machine<'_, '_> {
             .map(|decl| self.chain(decl))
             .collect();
         for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
-            if self.class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
+            if Self::class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
                 continue;
             }
             let list = self.parent(annotation);

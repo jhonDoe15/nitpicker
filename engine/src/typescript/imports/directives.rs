@@ -122,8 +122,8 @@ fn leading_line_comments(text: &str) -> Vec<&str> {
             let end = rest.find(is_line_break).unwrap_or(rest.len());
             comments.push(&rest[..end]);
             at += end;
-        } else if rest.starts_with("/*") {
-            match rest[2..].find("*/") {
+        } else if let Some(body) = rest.strip_prefix("/*") {
+            match body.find("*/") {
                 Some(end) => at += end + 4,
                 None => break,
             }

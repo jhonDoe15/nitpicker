@@ -150,7 +150,7 @@ impl<'s> Scope<'_, '_, 's> {
         }
     }
 
-    fn is_crypto_js_hmac_key(&self, node: Node<'s>) -> bool {
+    fn is_crypto_js_hmac_key(node: Node<'s>) -> bool {
         let Some(call) = node.parent().filter(|call| call.is("CallExpression")) else {
             return false;
         };
@@ -172,7 +172,7 @@ impl<'s> Scope<'_, '_, 's> {
         };
         let algo = owner.is("MemberExpression") && member_name(owner).as_deref() == Some("algo");
         if algo && is_module_value(self.scopes, owner.node("object"), &self.crypto_js) {
-            report(found, self.text, node, &algorithm, self.is_crypto_js_hmac_key(node));
+            report(found, self.text, node, &algorithm, Self::is_crypto_js_hmac_key(node));
         }
     }
 

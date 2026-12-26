@@ -64,7 +64,7 @@ fn single_character(run: &Run, id: Id, backward: bool) -> bool {
                 return false;
             }
             match run.analysis.length_range(element) {
-                (_, max) if max == 0.0 => {}
+                (_, 0.0) => {}
                 (1.0, 1.0) => consumed = true,
                 _ => return false,
             }

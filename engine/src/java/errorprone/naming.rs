@@ -5,6 +5,7 @@ use super::{Context, renames};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const NAME: &str = "IdentifierName";
@@ -246,7 +247,7 @@ fn class_name(context: &Context, node: Node) {
         Vec::new()
     };
     if !fixable && can_start_a_name(&suggested) {
-        text.push_str(&format!("; did you mean '{suggested}'?"));
+        let _ = write!(text, "; did you mean '{suggested}'?");
     }
     let keyword = children(node)
         .into_iter()
@@ -318,7 +319,7 @@ fn method_name(context: &Context, node: Node) {
         Vec::new()
     };
     if !fixable && can_start_a_name(&suggested) {
-        text.push_str(&format!("; did you mean '{suggested}'?"));
+        let _ = write!(text, "; did you mean '{suggested}'?");
     }
     context.report_fixed(NAME, node, name_node.start_byte(), &text, &fixes);
 }
@@ -365,9 +366,9 @@ fn named_by_super(context: &Context, parameter: Node, name: &str) -> bool {
         || above.names.get(place).is_some_and(|given| given == name)
 }
 
-fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variable, private: bool) {
+fn variable_name(context: &Context, matched: Node, name_node: Node, kind: &Variable, private: bool) {
     let name = context.text(name_node);
-    let is_static = kind == Variable::Static;
+    let is_static = *kind == Variable::Static;
     if all_of(name, true) || lower_camel(name) || name == "serialVersionUID" {
         return;
     }
@@ -378,7 +379,7 @@ fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variab
     }
     let plain = renamed(name, is_static);
     let suggested = fix_initialisms(&plain);
-    let fixable = suggested != name && can_start_a_name(&suggested) && (private || kind == Variable::Local);
+    let fixable = suggested != name && can_start_a_name(&suggested) && (private || *kind == Variable::Local);
     let mut text = format!(
         "{}{}, but {name} is not",
         if is_static { STATIC_VARIABLE } else { LOWER_CAMEL },
@@ -396,7 +397,7 @@ fn variable_name(context: &Context, matched: Node, name_node: Node, kind: Variab
         Vec::new()
     };
     if !fixable && can_start_a_name(&suggested) {
-        text.push_str(&format!("; did you mean '{suggested}'?"));
+        let _ = write!(text, "; did you mean '{suggested}'?");
     }
     // javac places an enum constant where its annotations start.
     let at = if matched.kind() == "enum_constant" {
@@ -416,7 +417,7 @@ pub fn identifier_name(context: &Context, node: Node) {
         "method_declaration" | "annotation_type_element_declaration" => method_name(context, node),
         "enum_constant" => {
             if let Some(name) = name {
-                variable_name(context, node, name, Variable::Static, false);
+                variable_name(context, node, name, &Variable::Static, false);
             }
         }
         "variable_declarator" => {
@@ -432,12 +433,12 @@ pub fn identifier_name(context: &Context, node: Node) {
                     } else {
                         Variable::Field
                     };
-                    variable_name(context, node, name, kind, has_modifier(holder, "private"));
+                    variable_name(context, node, name, &kind, has_modifier(holder, "private"));
                 }
-                "constant_declaration" => variable_name(context, node, name, Variable::Static, false),
-                "local_variable_declaration" => variable_name(context, node, name, Variable::Local, false),
+                "constant_declaration" => variable_name(context, node, name, &Variable::Static, false),
+                "local_variable_declaration" => variable_name(context, node, name, &Variable::Local, false),
                 "spread_parameter" if !named_by_super(context, holder, context.text(name)) => {
-                    variable_name(context, node, name, Variable::Parameter, false);
+                    variable_name(context, node, name, &Variable::Parameter, false);
                 }
                 _ => {}
             }
@@ -446,9 +447,9 @@ pub fn identifier_name(context: &Context, node: Node) {
             let Some(name) = name else { return };
             let owner = holder.and_then(parent);
             if owner.is_some_and(|owner| owner.kind() == "record_declaration") {
-                variable_name(context, node, name, Variable::Field, true);
+                variable_name(context, node, name, &Variable::Field, true);
             } else if !named_by_super(context, node, context.text(name)) {
-                variable_name(context, node, name, Variable::Parameter, false);
+                variable_name(context, node, name, &Variable::Parameter, false);
             }
         }
         "catch_formal_parameter" | "resource" | "enhanced_for_statement" | "type_pattern" | "instanceof_expression" => {
@@ -458,17 +459,17 @@ pub fn identifier_name(context: &Context, node: Node) {
                     .rfind(|part| part.kind() == "identifier")
                     .filter(|_| node.kind() == "type_pattern")
             }) {
-                variable_name(context, node, name, Variable::Local, false);
+                variable_name(context, node, name, &Variable::Local, false);
             }
         }
         "identifier" if held_by("inferred_parameters") => {
-            variable_name(context, node, node, Variable::Parameter, false);
+            variable_name(context, node, node, &Variable::Parameter, false);
         }
         "identifier"
             if held_by("lambda_expression")
                 && holder.and_then(|holder| holder.child_by_field_name("parameters")) == Some(node) =>
         {
-            variable_name(context, node, node, Variable::Parameter, false);
+            variable_name(context, node, node, &Variable::Parameter, false);
         }
         _ => {}
     }

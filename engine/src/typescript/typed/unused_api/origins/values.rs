@@ -239,9 +239,7 @@ pub fn list_given_to(table: &NodeTable, function: u32) -> Option<u32> {
 /// The values of the prop `name` that a tag gives, or of all its props, and the objects it spreads that may hold them.
 pub fn prop_values(table: &NodeTable, tag: u32, name: Option<&str>) -> (Vec<u32>, Vec<u32>) {
     let element = table.parent(tag).filter(|_| table.kind(tag) == K::JSX_OPENING_ELEMENT);
-    let mut written = element
-        .map(|element| table.listed(element, "children"))
-        .unwrap_or_default();
+    let mut written = element.map_or_default(|element| table.listed(element, "children"));
     // Bit 24 of a JSX text is "only white space".
     let is_shown = |child: &u32| table.kind(*child) != K::JSX_TEXT || !table.data_bit(*child, 24);
     if name.is_some_and(|name| name != "children") || !written.iter().any(is_shown) {

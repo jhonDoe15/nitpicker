@@ -73,10 +73,10 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn hit(&self, left: &Value, right: &Value) -> Option<Hit> {
-        if super::boolean_pair(self.context, &left.1, &right.1) {
+        if super::boolean_pair(self.context, left.1.as_ref(), right.1.as_ref()) {
             return Some(Hit::Boolean);
         }
-        match super::pairs::classify(self.context, &left.1, &right.1)? {
+        match super::pairs::classify(self.context, left.1.as_ref(), right.1.as_ref())? {
             super::pairs::Pair::Strings => {
                 let (pattern, priority) = kinds::priority(
                     self.kinds.get(&left.0).copied(),

@@ -88,7 +88,9 @@ impl Reader<'_> {
     }
 
     fn rest(&mut self, node: Node) {
-        named_children(node).into_iter().for_each(|child| self.node(child));
+        for child in named_children(node) {
+            self.node(child);
+        }
     }
 
     fn call(&mut self, node: Node) {
@@ -204,8 +206,9 @@ impl Reader<'_> {
                 let name = named_children(node)
                     .into_iter()
                     .find(|child| child.kind() == "type_identifier");
-                name.into_iter()
-                    .for_each(|name| self.tree.leaf(Kind::Declared, name.byte_range()));
+                if let Some(name) = name {
+                    self.tree.leaf(Kind::Declared, name.byte_range());
+                }
             }
             "enum_constant" => self.within(Kind::Other, node, |reader| reader.fields(node, &["arguments", "body"])),
             "binary_expression" => {
@@ -305,7 +308,9 @@ impl Reader<'_> {
                 let inner: Vec<Node> = named_children(node).into_iter().skip(labelled).collect();
                 match kind_of(node) {
                     Some(part) => self.within(part, node, |reader| {
-                        inner.into_iter().for_each(|child| reader.node(child));
+                        for child in inner {
+                            reader.node(child);
+                        }
                     }),
                     None => inner.into_iter().for_each(|child| self.node(child)),
                 }

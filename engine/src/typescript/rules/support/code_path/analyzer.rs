@@ -175,7 +175,7 @@ impl<'v> Analyzer<'v> {
                 self.events.push(Event::SegmentEnd(segment));
             }
         }
-        self.paths.last_mut().expect("code path").current = head.clone();
+        self.paths.last_mut().expect("code path").current.clone_from(&head);
         for at in 0..end {
             if let Some(segment) = head.get(at).copied().filter(|segment| current.get(at) != Some(segment)) {
                 self.graph.mark_used(segment);

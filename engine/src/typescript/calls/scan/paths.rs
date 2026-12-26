@@ -143,9 +143,9 @@ fn paths(site: &Site, value: &Expression, depth: usize) -> Vec<String> {
 
 pub(super) fn imported(site: &Site, source: &Expression) -> Vec<String> {
     let mut found = paths(site, source, 0);
-    found
-        .iter_mut()
-        .for_each(|path| path.truncate(path.find('?').unwrap_or(path.len())));
+    for path in &mut found {
+        path.truncate(path.find('?').unwrap_or(path.len()));
+    }
     found
 }
 

@@ -17,9 +17,8 @@ pub fn boxed(context: &Context, node: Node) -> bool {
     if unwrap(node).kind() == "ternary_expression" {
         return conditional_boxed(context, unwrap(node)) == Some(true);
     }
-    let name = match context.resolver.type_of(node) {
-        Some(Type::Class(name, _)) => name,
-        _ => return false,
+    let Some(Type::Class(name, _)) = context.resolver.type_of(node) else {
+        return false;
     };
     matches!(
         name.as_str(),
@@ -121,6 +120,17 @@ pub fn variable_typed(context: &Context, node: Node) -> Option<bool> {
 /// result stands for a written type. The model keeps a wildcard's bound only, so a field whose type arguments hold a
 /// boxed type (which `? extends` of a final class would also give) does not count; a local's written type shows it.
 fn concrete(context: &Context, receiver: Node) -> bool {
+    fn open(kind: &Type, written: bool) -> bool {
+        match kind {
+            Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => true,
+            Type::Class(_, arguments) => arguments
+                .iter()
+                .any(|argument| !written && primitive_kind(argument).is_some() || open(argument, written)),
+            Type::Array(element) => open(element, written),
+            _ => false,
+        }
+    }
+
     let receiver = unwrap(receiver);
     let (declared, written) = match receiver.kind() {
         "identifier" => match super::paths::name(context, receiver) {
@@ -152,16 +162,6 @@ fn concrete(context: &Context, receiver: Node) -> bool {
         ),
         _ => (None, false),
     };
-    fn open(kind: &Type, written: bool) -> bool {
-        match kind {
-            Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => true,
-            Type::Class(_, arguments) => arguments
-                .iter()
-                .any(|argument| !written && primitive_kind(argument).is_some() || open(argument, written)),
-            Type::Array(element) => open(element, written),
-            _ => false,
-        }
-    }
     declared.is_some_and(|kind| matches!(kind, Type::Class(..)) && !open(&kind, written))
 }
 

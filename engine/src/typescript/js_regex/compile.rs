@@ -270,7 +270,7 @@ fn resolve(re: &mut Re, backs: &mut std::slice::IterMut<Vec<usize>>) {
         Re::Look { body, .. } | Re::Group(_, body) | Re::Repeat { body, .. } => resolve(body, backs),
         Re::Back(indices, _) => {
             if let Some(resolved) = backs.next() {
-                *indices = resolved.clone();
+                indices.clone_from(resolved);
             }
         }
         Re::Unit(..) | Re::Assert(..) => {}

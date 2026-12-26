@@ -164,9 +164,7 @@ fn own_render_rows(setting: Option<&str>) -> Vec<Row> {
         setting.is_some(),
         std::process::id()
     ));
-    let extra = setting
-        .map(|value| format!("\ttesting-library/fallback-utils-module={value}"))
-        .unwrap_or_default();
+    let extra = setting.map_or_default(|value| format!("\ttesting-library/fallback-utils-module={value}"));
     std::fs::write(&list, format!("{}\t{name}{extra}", project.join(name).display())).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--testing-library-scope"])

@@ -175,9 +175,9 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
         }
         let class = self.class_of(object, at);
         let Some(name) = keys::member_name(property, node.flag("computed")) else {
-            class
-                .into_iter()
-                .for_each(|(class, _)| self.classes[class].members.read_all());
+            if let Some((class, _)) = class {
+                self.classes[class].members.read_all();
+            }
             return;
         };
         let writes = usage::is_write(node);

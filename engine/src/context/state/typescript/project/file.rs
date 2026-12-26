@@ -112,7 +112,7 @@ fn function_name(function: Node) -> String {
 fn external(file: &ParsedFile, path: Option<&str>, classes: &Classes, owner: usize, hits: &[Hit]) -> Touched {
     let mut lower = lower(file, true);
     lower.foreign = true;
-    lower.fields = classes.list[owner].fields.clone();
+    lower.fields.clone_from(&classes.list[owner].fields);
     lower.known = hits.iter().map(|hit| (hit.node.index, hit.other)).collect();
     let (mut bodies, mut seen) = (Vec::new(), HashSet::new());
     for hit in hits {

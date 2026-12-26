@@ -1,5 +1,6 @@
 //! The URI javac gives a source file, which `@RestrictedApi(allowedOnPath)` is matched against: `Path.toUri()` of the
 //! absolute path, then `URI.normalize()`. Observed on JDK 21 for the file objects javac makes from file names.
+use std::fmt::Write as _;
 use std::path::Path;
 
 /// The bytes `Path.toUri()` leaves as they are on Unix: letters, digits, `-_.!~*'()`, `:@&=+$,`, `;` and `/`.
@@ -71,7 +72,7 @@ pub fn file_uri(path: &Path) -> Option<String> {
         if kept(byte) {
             encoded.push(char::from(byte));
         } else {
-            encoded.push_str(&format!("%{byte:02X}"));
+            let _ = write!(encoded, "%{byte:02X}");
         }
     }
     Some(match normalized(&encoded) {

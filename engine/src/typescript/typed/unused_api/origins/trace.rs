@@ -169,7 +169,7 @@ impl<'a, 'b> Trace<'a, 'b> {
                 }
                 Ok(Some(found))
             }
-            Value::Literal => Ok(self.of_literal(&place, &table, names)),
+            Value::Literal => Ok(Self::of_literal(&place, &table, names)),
             Value::List(entries) => Ok(Some(all(entries, if first == ANY { inner } else { names }))),
             Value::Same(nodes) => Ok(Some(all(nodes, names))),
             Value::Spread(list) => Ok(Some(all(vec![list], &before(ANY, names)))),

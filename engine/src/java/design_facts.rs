@@ -1037,8 +1037,7 @@ fn trivial(method: &Method) -> bool {
         return true;
     }
     !method.is_static
-        && ((method.name == "toString" && method.params == 0)
-            || (method.name == "hashCode" && method.params == 0)
+        && ((matches!(method.name.as_ref(), "toString" | "hashCode") && method.params == 0)
             || (method.name == "equals" && method.params == 1)
             || is_setter(method))
 }

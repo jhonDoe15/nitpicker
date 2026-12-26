@@ -80,7 +80,7 @@ impl<'w> World<'w> {
     /// Whether a test holds after the timeout, or `None` when it cannot be told.
     pub fn holds(&self, test: At<'w>, error: Option<Name<'w>>, known: Option<&Known<'w>>) -> Option<bool> {
         let test = test.bare();
-        let is_about = |error: Name<'w>| self.is_from(test, &|name| name == error, (0, true));
+        let is_about = |error: Name<'w>| Self::is_from(test, &|name| name == error, (0, true));
         match test.kind() {
             AstKind::UnaryExpression(it) if it.operator == UnaryOperator::LogicalNot => {
                 self.holds(test.to(&it.argument), error, known).map(|holds| !holds)
@@ -107,7 +107,7 @@ impl<'w> World<'w> {
                 }
             }
             _ => {
-                if let Some(_) = error.filter(|error| is_about(*error)) {
+                if error.as_ref().is_some_and(|error| is_about(*error)) {
                     is_about_time(test.text())
                 } else {
                     known.filter(|known| test.reads(known.name))?;

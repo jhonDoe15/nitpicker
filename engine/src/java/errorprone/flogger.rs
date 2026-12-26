@@ -133,8 +133,7 @@ fn switch_matcher(context: &Context, expression: Node) -> bool {
     rules.iter().all(|rule| {
         let body = named_children(*rule)
             .into_iter()
-            .filter(|part| !matches!(part.kind(), "switch_label") && !part.kind().ends_with("comment"))
-            .next_back();
+            .rfind(|part| !matches!(part.kind(), "switch_label") && !part.kind().ends_with("comment"));
         match body {
             Some(part) if part.kind() == "throw_statement" => true,
             Some(part) if part.kind() == "expression_statement" => {

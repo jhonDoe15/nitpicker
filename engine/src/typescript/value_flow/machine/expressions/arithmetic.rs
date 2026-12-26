@@ -71,7 +71,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             return Some(receiver.clone().with(other));
         }
         if PRODUCTS.contains(&name) {
-            return Some(scaled(receiver.clone(), other.clone()));
+            return Some(scaled(receiver, other));
         }
         ORDERINGS.contains(&name).then(|| {
             self.rules.compare(false, receiver, other);

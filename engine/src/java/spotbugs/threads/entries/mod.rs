@@ -298,8 +298,7 @@ impl Scan {
                 "method_reference" => scan.referenced.extend(
                     named_children(node)
                         .into_iter()
-                        .filter(|part| part.kind() == "identifier")
-                        .next_back()
+                        .rfind(|part| part.kind() == "identifier")
                         .map(text),
                 ),
                 "field_access" => {

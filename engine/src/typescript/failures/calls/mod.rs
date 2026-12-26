@@ -184,7 +184,7 @@ impl Called {
         let told = acts.iter().find(|(_, act)| act.is_change()).or(acts.last());
         if let Some((name, act)) = told {
             called.act = Some(*act);
-            called.name = (*name).clone();
+            called.name.clone_from(name);
             let end = names.iter().rposition(|one| one == *name).unwrap_or(names.len() - 1);
             called.shown = names[..=end].join(".");
             called.store = names[..end].join(".");

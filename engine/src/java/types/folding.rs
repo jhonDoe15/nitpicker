@@ -152,7 +152,7 @@ impl Resolver<'_> {
                 break;
             }
             if let Some(left) = spine.field("left") {
-                spine = left
+                spine = left;
             } else {
                 found = None;
                 break;

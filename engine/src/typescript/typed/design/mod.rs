@@ -256,7 +256,7 @@ fn export_names(names: &HashMap<u32, Vec<(At, String)>>, declaration: At) -> Vec
 }
 
 /// The answer when the Node check has to give the facts: the other checks of the run keep their answers.
-fn handed_back(reason: String) -> Value {
+fn handed_back(reason: &str) -> Value {
     json!({ "handedBack": reason })
 }
 
@@ -276,7 +276,7 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     for (name, _) in &input.files {
         let file = cx.file(name)?;
         if mixes_export_forms(&cx.table(file)) {
-            return Ok(handed_back(format!(
+            return Ok(handed_back(&format!(
                 "{name} has `export =` beside other exports, which the two compilers resolve differently"
             )));
         }
@@ -287,7 +287,7 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         files.push(file);
     }
     if let Some(reason) = scripts::difference(&mut cx, &files, input.implicit_any)? {
-        return Ok(handed_back(reason));
+        return Ok(handed_back(&reason));
     }
     for file in &files {
         let table = cx.table(*file);

@@ -63,9 +63,9 @@ pub fn method_patterns<'a>(context: &Context<'a>, class: Node<'a>) {
     let mut found = Vec::new();
     for member in children(body) {
         if member.kind() == "enum_body_declarations" {
-            children(member)
-                .into_iter()
-                .for_each(|inner| collect(inner, &mut found));
+            for inner in children(member) {
+                collect(inner, &mut found);
+            }
         } else {
             collect(member, &mut found);
         }

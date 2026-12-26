@@ -398,11 +398,11 @@ pub fn unnecessary_import(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
     }
     if javadoc::references(ctx, &mut state) {
-        report(ctx, state, out);
+        report(ctx, &state, out);
     }
 }
 
-fn report(ctx: &Ctx, state: State, out: &mut Vec<Hit>) {
+fn report(ctx: &Ctx, state: &State, out: &mut Vec<Hit>) {
     let say = |out: &mut Vec<Hit>, entry: &Entry, message: &str| {
         out.push(hit_saying(entry.node, message.replace("{0}", &pretty(ctx, entry.node))));
     };

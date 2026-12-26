@@ -122,7 +122,9 @@ impl Walk<'_, '_> {
             self.state.is_over = true;
             return OTHER;
         }
-        left.iter().for_each(|side| self.skips(*side));
+        for side in &left {
+            self.skips(*side);
+        }
         let answer = self.fork(sides, is_answer);
         if value.due && left.iter().any(|side| self.always_exits(*side)) {
             self.state.because = Some(node);

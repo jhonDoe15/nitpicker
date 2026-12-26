@@ -175,7 +175,9 @@ mod tests {
             "vacationDays",
             "usedSize",
         ];
-        counted_names.iter().for_each(|name| assert!(counted(name), "{name}"));
+        for name in &counted_names {
+            assert!(counted(name), "{name}");
+        }
         let others = [
             "version",
             "tokenVersion",
@@ -192,16 +194,18 @@ mod tests {
             "lastScannedBlock",
             "nextNumber",
         ];
-        others.iter().for_each(|name| assert!(!counted(name), "{name}"));
+        for name in &others {
+            assert!(!counted(name), "{name}");
+        }
     }
 
     #[test]
     fn names_of_locks() {
-        ["DistributedLock", "withLock", "tryLock", "RLock", "Lock4j"]
-            .iter()
-            .for_each(|name| assert!(lock(name), "{name}"));
-        ["isLocked", "unlock", "clock", "block", "setLocked", "deadlock"]
-            .iter()
-            .for_each(|name| assert!(!lock(name), "{name}"));
+        for name in &["DistributedLock", "withLock", "tryLock", "RLock", "Lock4j"] {
+            assert!(lock(name), "{name}");
+        }
+        for name in &["isLocked", "unlock", "clock", "block", "setLocked", "deadlock"] {
+            assert!(!lock(name), "{name}");
+        }
     }
 }

@@ -156,8 +156,7 @@ fn key_name(key: Node) -> String {
         Field::Null => "null".to_string(),
         _ => key
             .text("value")
-            .map(Cow::into_owned)
-            .unwrap_or_else(|| "undefined".to_string()),
+            .map_or_else(|| "undefined".to_string(), Cow::into_owned),
     }
 }
 

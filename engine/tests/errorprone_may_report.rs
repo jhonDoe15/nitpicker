@@ -19,9 +19,9 @@ fn compiled_library(case: &str, library: &Path) -> std::path::PathBuf {
         for entry in std::fs::read_dir(folder).expect("library").flatten() {
             let path = entry.path();
             if path.is_dir() {
-                pending.push(path)
+                pending.push(path);
             } else {
-                sources.push(path)
+                sources.push(path);
             }
         }
     }

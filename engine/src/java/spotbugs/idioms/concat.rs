@@ -4,11 +4,13 @@
 //!   is reported, constants or not (`s += 'c'`, `s = s + x + ","`).
 //! - From Java 9 on it writes one `invokedynamic`, with each constant folded into its recipe, so only a
 //!   concatenation of variables alone is reported (`s += x`, `s = s + i`).
+//!
 //! A local that is not the first operand (`s = x + s`, `s = "[" + s + "]"`), a field and `s.concat(x)` are never
-//! reported. A chain written out by hand, `s = new StringBuilder(s).append(x).toString()` or
-//! `s = new StringBuilder().append(s).append(x).toString()` (or `StringBuffer`), is what javac writes before Java 9
-//! and is reported in every release, constants or not, when the local is what it starts with. One finding per method at priority 2: the first concatenation in code order for the new form, the
-//! last one for the `StringBuilder` form. The release is `--release`, else `--source`, else the JDK's.
+//! reported. A chain written out by hand, `s = new StringBuilder(s).append(x).toString()` or `s = new
+//! StringBuilder().append(s).append(x).toString()` (or `StringBuffer`), is what javac writes before Java 9 and is
+//! reported in every release, constants or not, when the local is what it starts with. One finding per method at
+//! priority 2: the first concatenation in code order for the new form, the last one for the `StringBuilder` form. The
+//! release is `--release`, else `--source`, else the JDK's.
 use super::super::observed::observed;
 use super::super::{Context, place};
 use super::Compiled;

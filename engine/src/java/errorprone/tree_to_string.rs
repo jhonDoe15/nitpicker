@@ -425,8 +425,9 @@ fn method_call(context: &Context, node: Node) {
         && is_descendant(context, &owner, &["java.io.PrintStream"])
         || !method.is_static && name == "append" && one_object && owner == "java.lang.StringBuilder"
     {
-        args.iter()
-            .for_each(|argument| handle_expression(context, node, *argument, Kind::Implicit));
+        for argument in &args {
+            handle_expression(context, node, *argument, Kind::Implicit);
+        }
     }
     if method.is_static && name == "valueOf" && owner == "java.lang.String" && one_object {
         for argument in &args {
@@ -456,8 +457,7 @@ fn method_call(context: &Context, node: Node) {
             }
         }
     }
-    let string_format = (method.is_static && name == "format" && owner == "java.lang.String")
-        || (!method.is_static && name == "formatted" && owner == "java.lang.String");
+    let string_format = owner == "java.lang.String" && name == if method.is_static { "format" } else { "formatted" };
     if string_format {
         for argument in &args {
             if element_of_varargs(context, node, *argument, formal, method.varargs) {
@@ -466,8 +466,9 @@ fn method_call(context: &Context, node: Node) {
         }
     }
     if !method.is_static && name == "log" && is_descendant(context, &owner, &["com.google.common.flogger.LoggingApi"]) {
-        args.iter()
-            .for_each(|argument| handle_expression(context, node, *argument, Kind::Implicit));
+        for argument in &args {
+            handle_expression(context, node, *argument, Kind::Implicit);
+        }
     }
     if !method.is_static && name == "join" && is_descendant(context, &owner, &["com.google.common.base.Joiner"]) {
         joiner(context, node, &args, formal, method.varargs);

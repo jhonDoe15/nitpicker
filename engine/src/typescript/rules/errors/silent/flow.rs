@@ -62,7 +62,7 @@ impl<'s> Flow<'_, '_, '_, 's> {
                 !dropped
                     && (parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent))
             }
-            "BinaryExpression" => !self.is_shape_or_text(parent) || self.is_used(parent),
+            "BinaryExpression" => !Self::is_shape_or_text(parent) || self.is_used(parent),
             "CallExpression" => self.call_uses(parent, value),
             "NewExpression" => {
                 parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent)
@@ -78,7 +78,7 @@ impl<'s> Flow<'_, '_, '_, 's> {
         }
     }
 
-    fn is_shape_or_text(&self, comparison: Node<'s>) -> bool {
+    fn is_shape_or_text(comparison: Node<'s>) -> bool {
         let operator = comparison.text("operator").unwrap_or_default();
         if !COMPARISONS.contains(&operator.as_ref()) {
             return true;

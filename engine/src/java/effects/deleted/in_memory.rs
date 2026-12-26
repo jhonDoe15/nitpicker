@@ -181,7 +181,7 @@ impl InMemory<'_> {
                     && self.program.kinds.is_repository(&call.owner)
                     && self.repositories.entity(&call.owner).as_deref() == Some(entity.as_str())
                     && !includes_deleted(call)
-                    && !self.already_reported.contains(&format!("{}#{index}", self.key(flow)))
+                    && !self.already_reported.contains(&format!("{}#{index}", Self::key(flow)))
                 {
                     source = Some(index);
                     filtered_source = self
@@ -202,7 +202,7 @@ impl InMemory<'_> {
         units
     }
 
-    fn key(&self, flow: &MethodFlow) -> String {
+    fn key(flow: &MethodFlow) -> String {
         program::key(flow.owner_name(), &flow.def().name, &flow.def().desc)
     }
 

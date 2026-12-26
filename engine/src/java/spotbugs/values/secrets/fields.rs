@@ -28,9 +28,10 @@ pub fn field_of(context: &Context, node: Node) -> Option<(String, String, Type, 
         },
         "field_access" => {
             let name = context.text(node.child_by_field_name("field")?);
-            let owner = match resolver.receiver(node.child_by_field_name("object")?)? {
-                Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-                _ => return None,
+            let (Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) =
+                resolver.receiver(node.child_by_field_name("object")?)?
+            else {
+                return None;
             };
             let (info, field) = resolver.index.field(&owner, name)?;
             Some((info.name.clone(), field.name.clone(), field.kind.clone(), field.flags))

@@ -104,7 +104,7 @@ impl Searches<'_> {
         }
         let mut seen: HashSet<State> = left.iter().copied().collect();
         for (at, index, trail) in &left {
-            self.closes(target, *at, *index, *trail, &mut over);
+            Self::closes(target, *at, *index, *trail, &mut over);
         }
         while let Some((at, index, trail)) = left.pop() {
             for passed in reached.get(&at).iter().flat_map(|calls| calls.iter()) {
@@ -115,7 +115,7 @@ impl Searches<'_> {
                             origin: trail.origin,
                             steps: trail.steps | step.steps,
                         };
-                        self.closes(target, passed.to, *place, next, &mut over);
+                        Self::closes(target, passed.to, *place, next, &mut over);
                         if self.flow.world.step() && seen.insert((passed.to, *place, next)) {
                             left.push((passed.to, *place, next));
                         }
@@ -127,7 +127,7 @@ impl Searches<'_> {
     }
 
     /// Back at the function in question: did the way there lead deeper into the graph?
-    fn closes(&self, target: Target, at: Target, index: usize, trail: Trail, over: &mut BTreeSet<Origin>) {
+    fn closes(target: Target, at: Target, index: usize, trail: Trail, over: &mut BTreeSet<Origin>) {
         let same = trail.origin == Origin::Parameter(target.0, target.1, index);
         let climbs = trail.steps & FOUND != 0 && !same;
         if at == target && (goes_deeper(trail.steps) || climbs) {

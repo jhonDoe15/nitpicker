@@ -196,14 +196,16 @@ pub fn bases(expression: &Expression) -> Option<Vec<Base>> {
         }
         "PickType" => {
             let keys = texts(call.arguments.get(1))?;
-            first.iter_mut().for_each(|base| base.picked.push(keys.clone()));
+            for base in &mut first {
+                base.picked.push(keys.clone());
+            }
             Some(first)
         }
         "OmitType" => {
             let keys = texts(call.arguments.get(1))?;
-            first
-                .iter_mut()
-                .for_each(|base| base.omitted.extend(keys.iter().cloned()));
+            for base in &mut first {
+                base.omitted.extend(keys.iter().cloned());
+            }
             Some(first)
         }
         _ => None,

@@ -12,10 +12,7 @@ pub fn opened(file: &SourceFile) -> Option<SourceFile> {
     let view = View::of(file);
     let mut text = file.text.clone().into_bytes();
     let named = |node: &u32| {
-        let name = view
-            .field(*node, "macro")
-            .map(|name| view.text(name))
-            .unwrap_or_default();
+        let name = view.field(*node, "macro").map_or_default(|name| view.text(name));
         LAZY.contains(&name.rsplit("::").next().unwrap_or_default())
     };
     let mut found = false;

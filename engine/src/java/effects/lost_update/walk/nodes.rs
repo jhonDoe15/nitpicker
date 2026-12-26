@@ -1,7 +1,11 @@
 use super::super::values::{Step, Value};
 use super::{Function, Site, Walk};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ANEWARRAY, ARETURN, CHECKCAST, DADD, DCONST_1, DDIV, DNEG, DSUB, DUP, DUP_X1, DUP2_X1, DUP2_X2,
+    FCONST_0, GETFIELD, GETSTATIC, I2L, I2S, IADD, IALOAD, IASTORE, ICONST_0, ICONST_5, ICONST_M1, IMUL, INEG, IRETURN,
+    ISUB, LCONST_0, LCONST_1, MONITORENTER, NEW, NEWARRAY, PUTFIELD, SALOAD, SASTORE,
+};
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::is_load;
@@ -88,7 +92,7 @@ impl Walk<'_> {
             }
             Operand::Method(member) => {
                 let arguments = self.operands(at, flow);
-                self.call(at, member, arguments, insn.opcode)
+                self.call(at, member, &arguments, insn.opcode)
             }
             Operand::Dynamic(_) => self.dynamic(at, flow),
             _ => return self.plain(at, flow, insn.opcode),
@@ -145,11 +149,11 @@ impl Walk<'_> {
             }
             IALOAD..=SALOAD => {
                 let operands = self.operands(at, flow);
-                self.element(operands.first()?, operands.get(1)?.clone())
+                self.element(operands.first()?, operands.get(1)?)
             }
             IASTORE..=SASTORE => {
                 let operands = self.operands(at, flow);
-                self.put_in(operands.first()?, operands.get(2)?.clone());
+                self.put_in(operands.first()?, operands.get(2)?);
                 return None;
             }
             MONITORENTER => {

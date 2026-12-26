@@ -61,16 +61,18 @@ pub fn run(rest: &[String], kinds: Kinds) {
         }
     }
     let folder = arguments.required(folder, "--inbox");
-    kinds.iter().for_each(|units| {
+    for units in kinds {
         units
             .check()
             .unwrap_or_else(|problem| args::fail(&format!("session: {problem}")));
-    });
+    }
     std::fs::create_dir_all(&folder)
         .unwrap_or_else(|problem| args::fail(&format!("session: cannot make {}: {problem}", folder.display())));
     let mut budget = budget::Budget::new(budget_mb.map(|mb| mb << 20), kinds.len());
     let mut stats = stats::Stats::open(kinds);
-    kinds.iter().for_each(|units| units.keep());
+    for units in kinds {
+        units.keep();
+    }
     stop::contain();
     let open = inbox::Inbox::open(&folder).unwrap_or_else(|problem| args::fail(&format!("session: {problem}")));
     let (done, finished) = mpsc::channel::<Finished>();

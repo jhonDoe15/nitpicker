@@ -110,11 +110,7 @@ impl FileRule for CertainResult {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let facts = self
-            .0
-            .lock()
-            .map(|mut facts| std::mem::take(&mut *facts))
-            .unwrap_or_default();
+        let facts = self.0.lock().map_or_default(|mut facts| std::mem::take(&mut *facts));
         let compiles = |waiting: &Waiting| waiting.pattern.compiles(&facts.constants);
         out.par_extend(
             facts

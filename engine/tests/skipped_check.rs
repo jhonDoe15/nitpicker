@@ -1,5 +1,6 @@
 //! `skipped-construction-check`: the reported writer next to the legitimate code that looks like it.
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::process::Command;
 
 const CHECKED: &str = "if (n <= 0) throw new IllegalArgumentException(); this.n = n;";
@@ -117,7 +118,7 @@ fn reports_only_the_used_writer_that_skips_the_check() {
     let mut calls = String::new();
     for (name, source) in types() {
         if name != "Unused" {
-            calls.push_str(&format!(" void use{name}({name} it, int n) {{ it.set(n); }}\n"));
+            let _ = writeln!(calls, " void use{name}({name} it, int n) {{ it.set(n); }}");
         }
         files.push((format!("src/main/java/p/{name}.java"), source));
     }

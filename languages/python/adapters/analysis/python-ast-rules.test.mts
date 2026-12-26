@@ -5,7 +5,7 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { createFakeProjects } from '../test-support/fake-project.mts';
 import { DEFAULT_NORECURSEDIRS } from '../configuration/pytest/pytest-config.mts';
 import {
-  checkRules,
+  beginRules,
   contractFaces,
   pythonSources,
   readAllowances,
@@ -60,7 +60,7 @@ describe('running the rules script', () => {
     const { context, reportRoot } = fakes.contextFor(root);
 
     try {
-      checkRules(context);
+      beginRules(context)();
     } finally {
       Reflect.deleteProperty(process.env, 'FAKE_PYTHON_LOG');
     }
@@ -71,7 +71,7 @@ describe('running the rules script', () => {
     expect(call?.['args']).toEqual([
       '-I',
       expect.stringMatching(/rules\/nitpicker_rules\.py$/),
-      path.join(reportRoot, 'python-files.txt'),
+      path.join(reportRoot, 'rule-files.txt'),
       path.join(reportRoot, RULES_REPORT),
       path.join(reportRoot, 'rule-options.json'),
     ]);
@@ -109,7 +109,7 @@ describe('running the rules script', () => {
         },
       },
     });
-    expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe('src/demo/a.py');
+    expect(readFileSync(path.join(reportRoot, 'rule-files.txt'), 'utf8')).toBe('src/demo/a.py');
     expect(readFileSync(path.join(reportRoot, RULES_REPORT), 'utf8')).toBe('[{"rule":"x"}]');
   });
 
@@ -126,7 +126,7 @@ describe('running the rules script', () => {
     });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     const options = optionsOf(reportRoot);
     expect({
@@ -153,7 +153,7 @@ describe('running the rules script', () => {
     const { context } = fakes.contextFor(root);
 
     const failure = failureOf(() => {
-      checkRules(context);
+      beginRules(context)();
     });
 
     expect(fieldOf(failure, 'rule')).toBe('rules-failed');
@@ -164,7 +164,7 @@ describe('running the rules script', () => {
     const root = fakes.project({ 'requirements.txt': 'marshmallow\nmsgspec\n' });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(fieldOf(optionsOf(reportRoot), 'boundaryRoots')).toEqual([
       'msgspec',
@@ -177,7 +177,7 @@ describe('running the rules script', () => {
     const root = fakes.project();
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(fieldOf(optionsOf(reportRoot), 'boundaryRoots')).toEqual([
       'pydantic',
@@ -250,7 +250,7 @@ describe('what the analyzers read back from the rules step', () => {
     const root = fakes.project({ 'pyproject.toml': '[project]\nrequires-python = ">=3.11"\n' });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(fieldOf(optionsOf(reportRoot), 'minimumPython')).toEqual([3, 11]);
   });
@@ -259,7 +259,7 @@ describe('what the analyzers read back from the rules step', () => {
     const root = fakes.project({ '.venv/bin/python': '#!/bin/sh\nexit 0\n' });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(existsSync(path.join(reportRoot, RULES_REPORT))).toBe(false);
   });

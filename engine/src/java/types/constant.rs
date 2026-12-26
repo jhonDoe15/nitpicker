@@ -170,6 +170,7 @@ fn shift(operator: &str, left: Constant, right: Constant) -> Option<Constant> {
 }
 
 fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> {
+    use std::cmp::Ordering::Less;
     let ordering = match binary(left, right)? {
         (Int(a), Int(b)) => a.partial_cmp(&b),
         (Long(a), Long(b)) => a.partial_cmp(&b),
@@ -182,7 +183,6 @@ fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> 
         (Double(a), Double(b)) => a.to_bits() == b.to_bits(),
         (a, b) => a == b,
     };
-    use std::cmp::Ordering::Less;
     Some(Bool(match operator {
         "==" => equal,
         "!=" => !equal,

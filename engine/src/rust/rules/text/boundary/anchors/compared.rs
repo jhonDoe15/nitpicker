@@ -70,7 +70,7 @@ impl Offset<'_> {
             .text(call)
             .strip_prefix("matches!(")
             .and_then(|rest| rest.strip_suffix(')'));
-        let parts = inner.map(|inner| ascii::split(inner, ',')).unwrap_or_default();
+        let parts = inner.map_or_default(|inner| ascii::split(inner, ','));
         let [read, written] = parts[..] else {
             return false;
         };

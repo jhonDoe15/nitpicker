@@ -103,14 +103,13 @@ fn wrapper_of<'v>(
 
 /// `sourceCode.getText(scope)`: a program starts at its first token, after the comments before it.
 fn scope_text<'s, 'v>(env: Env<'s, '_, 'v>, scope: Option<Node<'v>>, program: Node<'v>) -> &'s str {
-    match scope {
-        Some(function) => env.text(function),
-        None => {
-            let start = program.nodes("body").first().map_or(program.start(), Node::start);
-            env.source
-                .get(start as usize..program.end() as usize)
-                .unwrap_or_default()
-        }
+    if let Some(function) = scope {
+        env.text(function)
+    } else {
+        let start = program.nodes("body").first().map_or(program.start(), Node::start);
+        env.source
+            .get(start as usize..program.end() as usize)
+            .unwrap_or_default()
     }
 }
 

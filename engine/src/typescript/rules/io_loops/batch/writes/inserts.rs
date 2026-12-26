@@ -104,7 +104,7 @@ impl<'v> Ask<'_, '_, 'v> {
         })
     }
 
-    fn is_scalar_data(&self, site: &WriteSite<'_, 'v>, data: Node) -> bool {
+    fn is_scalar_data(site: &WriteSite<'_, 'v>, data: Node) -> bool {
         let schema = prisma_schema(&site.orm.declaration_file);
         let fields = schema
             .as_ref()
@@ -143,7 +143,7 @@ impl<'v> Ask<'_, '_, 'v> {
             && is_at_least(site.orm.version.as_deref(), CREATE_MANY_MAJOR, 0)
             && has_no_middleware(site.orm)
             && !extends_client(self.text)
-            && self.is_scalar_data(site, data)
+            && Self::is_scalar_data(site, data)
             && self.is_row_data(site, data)?;
         fits.then_some((callee.node("property")?, data))
     }

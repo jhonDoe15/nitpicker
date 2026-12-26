@@ -200,7 +200,7 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
     let clock = name == "systemDefaultZone" && resolved.method.parameters.is_empty() && owner == "java.time.Clock";
     let method = if clock { "system" } else { name };
     if let Some(receiver) = call.child_by_field_name("object") {
-        fix = fix.and(receiver.end_byte(), call.end_byte(), format!(".{method}({code})"))
+        fix = fix.and(receiver.end_byte(), call.end_byte(), format!(".{method}({code})"));
     } else {
         if clock {
             fix = fix.with_imports();

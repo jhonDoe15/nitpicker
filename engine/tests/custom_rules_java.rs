@@ -133,7 +133,7 @@ fn custom_and_xpath_rules_share_one_run() {
         .iter()
         .map(|row| row.split(' ').nth(1).unwrap_or_default())
         .collect();
-    rules.sort();
+    rules.sort_unstable();
     assert_eq!(rules, ["AvoidSynchronizedStatement", "custom/kind-synchronized"]);
     assert_eq!(places, ["src/app/Orders.java:53:9", "src/app/Orders.java:53:9"]);
 }

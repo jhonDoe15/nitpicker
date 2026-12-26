@@ -76,7 +76,7 @@ fn pieces(inside: &str) -> Option<Vec<Piece>> {
     let (mut found, mut plain, mut at) = (Vec::new(), String::new(), 0);
     while let Some(brace) = inside[at..].find(['{', '}']).map(|next| at + next) {
         plain.push_str(&inside[at..brace]);
-        let same = &inside[brace..brace + 1];
+        let same = &inside[brace..=brace];
         if inside[brace + 1..].starts_with(same) {
             plain.push_str(same);
             at = brace + 2;
@@ -107,17 +107,16 @@ impl<'v, 'f> Reader<'v, 'f> {
             "string_literal" | "raw_string_literal" => unquoted(view.text(node)).map(Text::Known),
             "reference_expression" | "parenthesized_expression" => self.read(*view.children(node).last()?),
             "macro_invocation" if is_standard(view, node) => self.expanded(node),
-            "call_expression" => match receiver(view, node) {
-                Some(on) => {
+            "call_expression" => {
+                if let Some(on) = receiver(view, node) {
                     let same = SAME_TEXT.contains(&callee(view, node)?) && arguments(view, node).is_empty();
-                    self.read(Some(on).filter(|_| same)?)
-                }
-                None => {
+                    self.read(same.then_some(on)?)
+                } else {
                     let made = resolved(view, node)?;
                     let same = made == "String::from" || made.ends_with("::string::String::from");
                     self.read(*arguments(view, node).first().filter(|_| same)?)
                 }
-            },
+            }
             "identifier" => match view.bindings().resolve(node) {
                 Some(held) => self.held(held.holder, held.node),
                 None => self.named(node),

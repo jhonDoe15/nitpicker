@@ -108,12 +108,12 @@ impl<'c> Bindings<'c> {
         }
     }
 
-    fn bind(&mut self, scope: &Scope, name: String, receiver: Receiver) {
+    fn bind(&mut self, scope: &Scope, name: String, receiver: &Receiver) {
         let entry = self
             .found
             .entry((scope.clone(), name))
             .or_insert_with(|| receiver.clone());
-        if *entry != receiver {
+        if *entry != *receiver {
             *entry = Receiver::Unknown;
         }
     }
@@ -122,12 +122,12 @@ impl<'c> Bindings<'c> {
         if node.is("Identifier") {
             let name = node.text("name").unwrap_or_default().into_owned();
             let receiver = self.annotated(node).or(declared).unwrap_or(Receiver::Unknown);
-            self.bind(scope, name, receiver);
+            self.bind(scope, name, &receiver);
             return;
         }
         for inner in node.subtree().filter(|it| it.is("Identifier")) {
             let name = inner.text("name").unwrap_or_default().into_owned();
-            self.bind(scope, name, Receiver::Unknown);
+            self.bind(scope, name, &Receiver::Unknown);
         }
     }
 

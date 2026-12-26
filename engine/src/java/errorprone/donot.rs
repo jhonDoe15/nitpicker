@@ -12,6 +12,7 @@ use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Call;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const DO_NOT_CALL: &str = "com.google.errorprone.annotations.DoNotCall";
@@ -356,7 +357,7 @@ fn describe(context: &Context, node: Node, call: &Call, at: usize) {
     if value.is_empty() {
         message.push_str(", see its documentation for details.");
     } else {
-        message.push_str(&format!(": {value}"));
+        let _ = write!(message, ": {value}");
     }
     context.report_fixed("DoNotCall", node, at, &message, &[]);
 }

@@ -8,6 +8,7 @@ use super::members::{BODIES, is_method};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 fn name_start(node: Node) -> usize {
@@ -66,13 +67,13 @@ fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> St
             let arguments = part
                 .child_by_field_name("arguments")
                 .map_or_default(|list| context.text(list).to_string());
-            text.push_str(&format!("@{name}{arguments}\n"));
+            let _ = writeln!(text, "@{name}{arguments}");
         } else {
             flags.push(part.kind());
         }
     }
     for flag in flags {
-        text.push_str(&format!("{flag} "));
+        let _ = write!(text, "{flag} ");
     }
     let extra = declarator
         .child_by_field_name("dimensions")
@@ -80,15 +81,16 @@ fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> St
     let kind = declaration
         .child_by_field_name("type")
         .map_or_default(|kind| printed_type(context, kind));
-    text.push_str(&format!(
+    let _ = write!(
+        text,
         "{kind}{} {}",
         "[]".repeat(extra),
         declarator
             .child_by_field_name("name")
             .map_or("", |name| context.text(name))
-    ));
+    );
     if let Some(value) = declarator.child_by_field_name("value") {
-        text.push_str(&format!(" = {}", printed_value(context, value)));
+        let _ = write!(text, " = {}", printed_value(context, value));
     }
     text.push(';');
     text

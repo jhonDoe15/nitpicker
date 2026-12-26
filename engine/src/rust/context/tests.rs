@@ -170,6 +170,7 @@ pub mod inner {
 
 #[test]
 fn shapes_tell_accessors_factories_and_pass_throughs_apart() {
+    use Shape::{Accessor, Body, Factory};
     let text = "
 pub struct Held { name: String, items: Vec<u32> }
 impl Held {
@@ -192,7 +193,6 @@ impl Held {
         .filter(|member| member.kind == crate::context::MemberKind::Method)
         .map(|member| member.shape)
         .collect();
-    use Shape::{Accessor, Body, Factory};
     let expected = [
         Accessor, Accessor, Accessor, Accessor, Factory, Factory, Accessor, Body, Body, Body,
     ];

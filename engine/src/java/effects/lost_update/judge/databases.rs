@@ -76,8 +76,8 @@ mod tests {
             ("jdbc:${KIND}://db/shop", None),
             ("https://example.org", None),
         ];
-        known
-            .iter()
-            .for_each(|(url, expected)| assert_eq!(database(url), *expected, "{url}"));
+        for (url, expected) in &known {
+            assert_eq!(database(url), *expected, "{url}");
+        }
     }
 }

@@ -169,7 +169,7 @@ fn shape_root<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<(Option<
             operations.push(operation);
         }
         if let Some(next) = step.next {
-            pending.push(Some(next))
+            pending.push(Some(next));
         } else {
             operations.reverse();
             return step.shape.map(|shape| (Some(shape), operations));

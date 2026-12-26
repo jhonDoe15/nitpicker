@@ -32,15 +32,15 @@ pub enum Value {
 
 const BOOLEAN: &[&str] = &["==", "!=", "<", ">", "<=", ">=", "&&", "||"];
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(_)))
 }
 
 /// What a value stored in a variable of type `target` is.
-pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>) -> Value {
+pub fn of(context: &Context, layout: &Layout, value: Node, target: Option<&Type>) -> Value {
     let value = unwrap(value);
     if constant(context, layout, value) {
-        let boxed = matches!(target, Some(Type::Class(..))) && primitive(&context.resolver.type_of(value));
+        let boxed = matches!(target, Some(Type::Class(..))) && primitive(context.resolver.type_of(value).as_ref());
         if boxed {
             return Value::Other;
         }
@@ -49,7 +49,7 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>
         };
     }
     let given = context.resolver.type_of(value);
-    if boxes(target, &given) {
+    if boxes(target, given.as_ref()) {
         return Value::Other;
     }
     let known = value
@@ -110,13 +110,13 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: &Option<Type>
             }
         }
         "identifier" => match layout.uses.get(&value.id()) {
-            Some(var) if caught(context, layout, *var, 0) => Value::Caught,
-            Some(var) if converts(&layout.vars[*var].ty, target) => Value::Other,
+            Some(var) if caught(layout, *var, 0) => Value::Caught,
+            Some(var) if converts(layout.vars[*var].ty.as_ref(), target) => Value::Other,
             Some(var) => Value::Copy(*var),
-            None if converts(&given, target) => Value::Other,
+            None if converts(given.as_ref(), target) => Value::Other,
             None => field(context, layout, value),
         },
-        "field_access" if converts(&given, target) => Value::Other,
+        "field_access" if converts(given.as_ref(), target) => Value::Other,
         "field_access" => field(context, layout, value),
         _ => Value::Other,
     }
@@ -130,18 +130,15 @@ fn last_arm(value: Node) -> Option<Node> {
     let last = value.child_by_field_name("body").and_then(|body| {
         named_children(body)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
     })?;
     let tail = named_children(last)
         .into_iter()
-        .filter(|part| !part.kind().ends_with("comment") && part.kind() != "switch_label")
-        .next_back()?;
+        .rfind(|part| !part.kind().ends_with("comment") && part.kind() != "switch_label")?;
     let tail = if tail.kind() == "block" {
         named_children(tail)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()?
+            .rfind(|part| !part.kind().ends_with("comment"))?
     } else {
         tail
     };
@@ -152,7 +149,7 @@ fn last_arm(value: Node) -> Option<Node> {
 }
 
 /// Whether the compiler converts a primitive value on the way into the variable.
-fn converts(from: &Option<Type>, to: &Option<Type>) -> bool {
+fn converts(from: Option<&Type>, to: Option<&Type>) -> bool {
     match (from, to) {
         (Some(Type::Primitive(from)), Some(Type::Primitive(to))) => {
             from != to && !matches!((*from, *to), ("byte" | "short" | "char", "int") | ("byte", "short"))
@@ -212,35 +209,34 @@ fn dropped(context: &Context, cast: Node, inner: Node) -> bool {
 /// A read of a field of `this` or of a local variable: `aload` then `getfield`. The field of a field, a call's
 /// result and the like are not.
 fn field(context: &Context, layout: &Layout, node: Node) -> Value {
-    let found = match node.kind() {
-        "identifier" => context.resolver.binding(node, context.text(node)),
-        _ => {
-            let object = node
-                .child_by_field_name("object")
-                .map(|object| through_casts(context, object));
-            let local = object
-                .map(unwrap)
-                .is_some_and(|object| object.kind() == "this" || layout.uses.contains_key(&object.id()));
-            if !local {
-                return Value::Other;
-            }
-            if object
-                .and_then(|object| context.resolver.type_of(object))
-                .is_some_and(|kind| matches!(kind, Type::Array(_)))
-            {
-                return Value::Other;
-            }
-            let name = node
-                .child_by_field_name("field")
-                .map_or_default(|name| context.text(name));
-            let receiver = object.and_then(|object| context.resolver.type_of(object));
-            let class = receiver.map(|kind| kind.erased().name());
-            let found = class.and_then(|class| context.resolver.index.field(&class, name));
-            return match found {
-                Some((_, field)) if field.flags & flag::STATIC == 0 => Value::Field,
-                _ => Value::Other,
-            };
+    let found = if node.kind() == "identifier" {
+        context.resolver.binding(node, context.text(node))
+    } else {
+        let object = node
+            .child_by_field_name("object")
+            .map(|object| through_casts(context, object));
+        let local = object
+            .map(unwrap)
+            .is_some_and(|object| object.kind() == "this" || layout.uses.contains_key(&object.id()));
+        if !local {
+            return Value::Other;
         }
+        if object
+            .and_then(|object| context.resolver.type_of(object))
+            .is_some_and(|kind| matches!(kind, Type::Array(_)))
+        {
+            return Value::Other;
+        }
+        let name = node
+            .child_by_field_name("field")
+            .map_or_default(|name| context.text(name));
+        let receiver = object.and_then(|object| context.resolver.type_of(object));
+        let class = receiver.map(|kind| kind.erased().name());
+        let found = class.and_then(|class| context.resolver.index.field(&class, name));
+        return match found {
+            Some((_, field)) if field.flags & flag::STATIC == 0 => Value::Field,
+            _ => Value::Other,
+        };
     };
     match found {
         Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0 => Value::Field,
@@ -277,7 +273,7 @@ fn through_casts<'a>(context: &Context, node: Node<'a>) -> Node<'a> {
 }
 
 /// Whether a variable holds the exception a handler caught: the handler's own, or one only ever set from it.
-fn caught(context: &Context, layout: &Layout, var: usize, depth: u32) -> bool {
+fn caught(layout: &Layout, var: usize, depth: u32) -> bool {
     let known = &layout.vars[var];
     match known.kind {
         Kind::Catch => true,
@@ -286,7 +282,7 @@ fn caught(context: &Context, layout: &Layout, var: usize, depth: u32) -> bool {
             let copied = value
                 .filter(|value| value.kind() == "identifier")
                 .and_then(|value| layout.uses.get(&value.id()));
-            copied.is_some_and(|other| *other != var && caught(context, layout, *other, depth + 1))
+            copied.is_some_and(|other| *other != var && caught(layout, *other, depth + 1))
                 && layout.stores.get(&known.slot) == Some(&1)
         }
         _ => false,
@@ -356,14 +352,14 @@ pub fn used(node: Node) -> bool {
 
 /// A reference stored by an assignment whose value is used: the compiled code keeps a copy with `dup` right before
 /// the store, and SpotBugs does not report such a store.
-pub fn duplicated(node: Node, kind: &Option<Type>) -> bool {
-    let reference = kind.as_ref().is_some_and(|kind| !matches!(kind, Type::Primitive(_)));
+pub fn duplicated(node: Node, kind: Option<&Type>) -> bool {
+    let reference = kind.is_some_and(|kind| !matches!(kind, Type::Primitive(_)));
     reference && node.kind() == "assignment_expression" && used(node)
 }
 
 /// A used compound assignment to a `byte`, `short` or `char` (`s += 1` is `iadd`, `i2s`, `dup`, `istore`): SpotBugs
 /// does not report its store.
-pub fn narrowed(context: &Context, node: Node, kind: &Option<Type>) -> bool {
+pub fn narrowed(context: &Context, node: Node, kind: Option<&Type>) -> bool {
     let compound = node
         .child_by_field_name("operator")
         .is_some_and(|operator| context.text(operator) != "=");
@@ -375,7 +371,7 @@ pub fn narrowed(context: &Context, node: Node, kind: &Option<Type>) -> bool {
 
 /// A used assignment of a constant: the constant is `dup`ed and stored, and SpotBugs does not report that store of a
 /// local when a later store overwrites it.
-pub fn dup_constant(context: &Context, layout: &Layout, node: Node, kind: &Option<Type>) -> bool {
+pub fn dup_constant(context: &Context, layout: &Layout, node: Node, kind: Option<&Type>) -> bool {
     let plain = node
         .child_by_field_name("operator")
         .is_some_and(|operator| context.text(operator) == "=");
@@ -387,10 +383,9 @@ pub fn dup_constant(context: &Context, layout: &Layout, node: Node, kind: &Optio
 }
 
 /// Whether a value is boxed or unboxed on its way into a variable: a call to `valueOf` or to `intValue` and the like.
-pub fn boxes(to: &Option<Type>, from: &Option<Type>) -> bool {
-    match (to, from) {
-        (Some(Type::Primitive(_)), Some(Type::Class(..))) => true,
-        (Some(Type::Class(..)), Some(Type::Primitive(_))) => true,
-        _ => false,
-    }
+pub fn boxes(to: Option<&Type>, from: Option<&Type>) -> bool {
+    matches!(
+        (to, from),
+        (Some(Type::Primitive(_)), Some(Type::Class(..))) | (Some(Type::Class(..)), Some(Type::Primitive(_)))
+    )
 }

@@ -145,11 +145,10 @@ impl<'w> World<'w> {
             return None;
         };
         let throws = function.own().any(|at| matches!(at.kind(), AstKind::ThrowStatement(_)))
-            || self
-                .returned(function)
+            || Self::returned(function)
                 .iter()
                 .any(|value| value.text().starts_with("Promise.reject"));
-        let given = self.returned(function).into_iter().next();
+        let given = Self::returned(function).into_iter().next();
         Some(Timer {
             state: if throws { State::Throws } else { State::Gives(given) },
             regions: vec![function],
@@ -200,7 +199,7 @@ impl<'w> World<'w> {
         if function.span().size() > 1_500 {
             return None;
         }
-        let returned = self.returned(function);
+        let returned = Self::returned(function);
         if let Some(timer) = returned.iter().find_map(|value| self.timer(*value)) {
             return Some(timer);
         }

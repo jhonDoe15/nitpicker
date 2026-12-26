@@ -1,5 +1,6 @@
 //! A method with a long `else if` chain and one with deeply nested `if`s must not make the statement patterns
 //! slow: they climb to the parents of many nodes, so a step up must not cost more the deeper the node lies.
+use std::fmt::Write as _;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -12,11 +13,11 @@ fn statement_patterns_stay_fast_on_deeply_nested_code() {
         "package p;\npublic class A {\n    int chain(int f, int x) {\n        if (x == -1) { return f; }\n",
     );
     for i in 0..3000 {
-        java.push_str(&format!("        else if (x == {i}) {{ return f + {i}; }}\n"));
+        let _ = writeln!(java, "        else if (x == {i}) {{ return f + {i}; }}");
     }
     java.push_str("        return 0;\n    }\n    int nested(int x) {\n");
     for i in 0..400 {
-        java.push_str(&format!("        if (x > {i}) {{\n"));
+        let _ = writeln!(java, "        if (x > {i}) {{");
     }
     java.push_str("        x++;\n");
     for _ in 0..400 {

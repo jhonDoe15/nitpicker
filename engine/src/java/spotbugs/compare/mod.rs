@@ -48,7 +48,7 @@ enum Fit {
     Generic,
 }
 
-fn fit(context: &Context, kind: &Option<Type>) -> Option<Fit> {
+fn fit(context: &Context, kind: Option<&Type>) -> Option<Fit> {
     match kind {
         Some(Type::Variable(_)) => Some(Fit::Generic),
         Some(Type::Class(name, _)) if name == BOOLEAN => Some(Fit::Boolean),
@@ -57,22 +57,23 @@ fn fit(context: &Context, kind: &Option<Type>) -> Option<Fit> {
     }
 }
 
-fn wider(context: &Context, kind: &Option<Type>) -> Option<bool> {
+fn wider(context: &Context, kind: Option<&Type>) -> Option<bool> {
     fit(context, kind).map(|fit| fit == Fit::Boolean)
 }
 
 /// Whether one side is a `Boolean` and the other a `Boolean`, one of its supertypes or a type variable.
-pub fn boolean_pair(context: &Context, left: &Option<Type>, right: &Option<Type>) -> bool {
+pub fn boolean_pair(context: &Context, left: Option<&Type>, right: Option<&Type>) -> bool {
     matches!((fit(context, left), fit(context, right)), (Some(one), Some(two)) if one == Fit::Boolean || two == Fit::Boolean)
 }
 
 /// The type of values meeting from two branches: a `String` among them makes it a `String` comparison, values
 /// that may both be a `Boolean` meet in a supertype of it.
-pub fn merged(context: &Context, first: &Option<Type>, second: &Option<Type>) -> Option<Type> {
-    let known = |kind: &Option<Type>| kind.clone().filter(|kind| *kind != Type::Null);
-    let text = |kind: &Option<Type>| kind.as_ref().is_some_and(|kind| kind.name() == values::STRING);
-    let boxable =
-        |kind: &Option<Type>| matches!(kind, Some(Type::Primitive("boolean"))) || wider(context, kind).is_some();
+pub fn merged(context: &Context, first: Option<&Type>, second: Option<&Type>) -> Option<Type> {
+    let known = |kind: Option<&Type>| kind.cloned().filter(|kind| *kind != Type::Null);
+    let text = |kind: Option<&Type>| kind.is_some_and(|kind| kind.name() == values::STRING);
+    let boxable = |kind: &Option<Type>| {
+        matches!(kind, Some(Type::Primitive("boolean"))) || wider(context, kind.as_ref()).is_some()
+    };
     match (known(first), known(second)) {
         _ if text(first) || text(second) => Some(Type::class(values::STRING)),
         (Some(one), Some(two)) if one.name() == two.name() => Some(one),
@@ -123,9 +124,10 @@ pub fn ref_comparisons(context: &Context) {
             return;
         };
         let (left, right) = (context.resolver.type_of(left), context.resolver.type_of(right));
-        let typed = |kind: &Option<Type>| wider(context, kind).is_some() || matches!(kind, Some(Type::Variable(_)));
+        let typed =
+            |kind: &Option<Type>| wider(context, kind.as_ref()).is_some() || matches!(kind, Some(Type::Variable(_)));
         let boolean = booleans && typed(&left) && typed(&right);
-        if !(boolean || others && others::may_report(context, &left, &right))
+        if !(boolean || others && others::may_report(context, left.as_ref(), right.as_ref()))
             || reach::idle(context, node)
             || reach::dead(context, node)
             || reach::unreached(node)
