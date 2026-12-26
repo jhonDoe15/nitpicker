@@ -175,9 +175,13 @@ export function coveredFunctions(
   const named = labelled.flatMap(({ record, name }) =>
     name === undefined ? [] : [{ ...record, name }],
   );
-  const folded = labelled.filter(({ name }) => name === undefined).map(({ record }) => record);
+  const namedIn = Map.groupBy(named, ({ file }) => file);
+  const folded = Map.groupBy(
+    labelled.filter(({ name }) => name === undefined).map(({ record }) => record),
+    (record) => holderOf(namedIn.get(record.file) ?? [], record),
+  );
   return named.map((fn) => {
-    const inner = folded.filter((record) => holderOf(named, record) === fn);
+    const inner = folded.get(fn) ?? [];
     return {
       ...fn,
       regions: [...fn.regions, ...inner.flatMap(({ regions }) => regions)],
