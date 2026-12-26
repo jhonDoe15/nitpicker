@@ -85,6 +85,7 @@ mod annotation_defects;
 mod annotation_impl;
 mod annotation_misuse;
 mod anonymous_class;
+mod answers;
 mod array_calls;
 mod array_values;
 mod arrays;
@@ -2970,135 +2971,50 @@ impl ErrorProne {
         let scope = &FileScope::of(file);
         let audited = project.request.paths("--errorprone-audit-classes");
         if !audited.is_empty() {
-            out.extend(processor_audit::rewritten_findings(
-                file,
-                scope,
-                &audited,
-                &project.index,
-            ));
+            let index = &project.index;
+            out.extend(processor_audit::rewritten_findings(file, scope, &audited, index));
         }
         let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
         let context = Context::of(resolver, project, file, selected);
-        let plan = plan::of(context.selected, context.test_only());
-        let (checks, dispatch) = (&plan.checks, &plan.dispatch);
-        let mut spent = vec![0u128; checks.len()];
-        walk(file.tree.root_node(), |node| {
-            if node.is_named() {
-                for &at in dispatch.checks(node) {
-                    let check = checks[at].1;
-                    if profiling {
-                        let started = std::time::Instant::now();
-                        check(&context, node);
-                        spent[at] += started.elapsed().as_nanos();
-                    } else {
-                        check(&context, node);
-                    }
-                }
-            }
-        });
-        flow_nullness::dump(&context, file.tree.root_node());
-        let mut file_spent = Vec::new();
-        for (names, check) in &plan.file_checks {
-            let started = std::time::Instant::now();
-            check(&context, file.tree.root_node());
-            if profiling {
-                file_spent.push((names[0], started.elapsed().as_nanos()));
-            }
-        }
-        if profiling {
-            profile::add(checks.iter().map(|(names, ..)| names[0]).zip(spent).chain(file_spent));
-        }
-        let rewrites = if project.index.lombok {
-            lombok_rewrites::rewrites(&context, file.tree.root_node())
-        } else {
-            Vec::new()
-        };
-        let moved = if project.index.lombok {
-            lombok_rewrites::moved_initializers(&context, file.tree.root_node())
-        } else {
-            Vec::new()
-        };
-        let moved: Vec<((usize, usize), (usize, usize))> = moved
-            .into_iter()
-            .map(|(from, to)| (context.line_column(from), context.line_column(to)))
-            .collect();
-        let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
-        let may_report_answer = project.request.text("--errorprone-may-report").map(|asked| {
-            let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
-            may_report::may_report(&asked, &context)
-        });
-        let handed = context.handed.take();
-        let crashed = lombok_crashes::crashes(&context, file.tree.root_node());
-        let mut found = context.out.into_inner();
-        found.retain(|finding| {
-            !moved
-                .iter()
-                .any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to)
-        });
-        for (rewrite, (line, column)) in rewrites.into_iter().zip(places) {
-            found.push(Finding {
-                file: file.path.clone(),
-                line,
-                column,
-                rule: LOMBOK_REWRITE.to_string(),
-                message: rewrite.feature.to_string(),
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
-        if twice_analyzed(file) {
-            found = found
-                .into_iter()
-                .flat_map(|finding| {
-                    let second = second_pass(finding.clone());
-                    [finding, second]
-                })
-                .collect();
-        }
-        out.append(&mut found);
-        if !handed.is_empty() {
-            out.push(Finding {
-                file: file.path.clone(),
-                line: 1,
-                column: 1,
-                rule: HAND_BACK.to_string(),
-                message: handed.join(","),
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
-        if !crashed.is_empty() {
-            out.push(Finding {
-                file: file.path.clone(),
-                line: 1,
-                column: 1,
-                rule: CRASH.to_string(),
-                message: crashed.join(","),
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
-        if let Some(found) = may_report_answer {
-            out.push(Finding {
-                file: file.path.clone(),
-                line: 1,
-                column: 1,
-                rule: MAY_REPORT.to_string(),
-                message: found.join(","),
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
+        run_checks(&context, profiling);
+        out.extend(answers::of(context));
     }
+}
+
+/// Runs the checks of the plan on each node of the file, then those that look at the whole file.
+fn run_checks(context: &Context, profiling: bool) {
+    let root = context.file.tree.root_node();
+    let plan = plan::of(context.selected, context.test_only());
+    let (checks, dispatch) = (&plan.checks, &plan.dispatch);
+    let mut spent = vec![0u128; checks.len()];
+    walk(root, |node| {
+        if !node.is_named() {
+            return;
+        }
+        for &at in dispatch.checks(node) {
+            let check = checks[at].1;
+            if profiling {
+                spent[at] += timed(|| check(context, node));
+            } else {
+                check(context, node);
+            }
+        }
+    });
+    flow_nullness::dump(context, root);
+    let mut file_spent = Vec::new();
+    for (names, check) in &plan.file_checks {
+        file_spent.push((names[0], timed(|| check(context, root))));
+    }
+    if profiling {
+        profile::add(checks.iter().map(|(names, ..)| names[0]).zip(spent).chain(file_spent));
+    }
+}
+
+fn timed(work: impl FnOnce()) -> u128 {
+    let started = std::time::Instant::now();
+    work();
+    started.elapsed().as_nanos()
 }
 
 #[cfg(test)]

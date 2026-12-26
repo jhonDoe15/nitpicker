@@ -3,9 +3,10 @@ use super::{ABSENT, Flow, NONNULL, NULL, NULLABLE, annotated, models, strip, tra
 use super::{has_model, modelled, nullable_model, promises_value};
 use crate::engine::source::{named_children, parent};
 use crate::java::flow::cfg::Exit;
+use crate::java::flow::exceptions::landings;
+use crate::java::flow::worklist::Worklist;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
-use std::collections::VecDeque;
 use store::{Store, join, read, write};
 use tree_sitter::Node;
 
@@ -14,40 +15,6 @@ mod sides;
 mod steps;
 pub mod store;
 mod thrown;
-
-/// What is known at the start of each block, and the blocks to work on again.
-struct Worklist {
-    inputs: Vec<Option<Store>>,
-    queued: Vec<bool>,
-    queue: VecDeque<usize>,
-}
-
-impl Worklist {
-    fn from_start(start: Store, count: usize) -> Self {
-        let mut work = Self {
-            inputs: vec![None; count],
-            queued: vec![false; count],
-            queue: VecDeque::new(),
-        };
-        work.inputs[0] = Some(start);
-        work.queued[0] = true;
-        work.queue.push_back(0);
-        work
-    }
-
-    fn next(&mut self) -> Option<usize> {
-        let block = self.queue.pop_front()?;
-        self.queued[block] = false;
-        Some(block)
-    }
-
-    fn reach(&mut self, to: usize, store: &Store) {
-        if join(&mut self.inputs[to], store) && !self.queued[to] {
-            self.queued[to] = true;
-            self.queue.push_back(to);
-        }
-    }
-}
 
 impl<'a, 't> Flow<'a, 't> {
     pub fn text(&self, node: Node) -> &'a str {
@@ -137,13 +104,8 @@ impl<'a, 't> Flow<'a, 't> {
     }
 
     pub fn run(&mut self, start: Store) -> Vec<Option<Store>> {
-        let count = self.cfg.blocks.len();
-        let mut work = Worklist::from_start(start, count);
-        for _ in 0..200 * count + 1000 {
-            let Some(block) = work.next() else { break };
-            let Some(mut store) = work.inputs[block].clone() else {
-                continue;
-            };
+        let mut work = Worklist::from_start(start, self.cfg.blocks.len(), join);
+        while let Some((block, mut store)) = work.next() {
             self.copy = self.cfg.blocks[block].copy;
             self.steps_of(block, &mut store, &mut work);
             self.leave(block, &mut store, &mut work);
@@ -151,13 +113,13 @@ impl<'a, 't> Flow<'a, 't> {
         work.inputs
     }
 
-    fn steps_of(&mut self, block: usize, store: &mut Store, work: &mut Worklist) {
+    fn steps_of(&mut self, block: usize, store: &mut Store, work: &mut Worklist<Store>) {
         let catches = self.cfg.blocks[block].catches.clone();
         for position in 0..self.cfg.blocks[block].steps.len() {
             let node = self.cfg.blocks[block].steps[position];
             // An exception leaves with what was known just before the step that throws it.
             if !catches.is_empty() {
-                for handler in self.landings(&catches, &self.thrown(node)) {
+                for handler in landings(self.context.resolver, &catches, &self.thrown(node)) {
                     work.reach(handler, store);
                 }
             }
@@ -165,7 +127,7 @@ impl<'a, 't> Flow<'a, 't> {
         }
     }
 
-    fn leave(&mut self, block: usize, store: &mut Store, work: &mut Worklist) {
+    fn leave(&mut self, block: usize, store: &mut Store, work: &mut Worklist<Store>) {
         match &self.cfg.blocks[block].exit {
             Exit::End => {}
             Exit::Jump(to) => work.reach(*to, store),

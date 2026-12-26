@@ -1,8 +1,9 @@
 //! What the Checker Framework's flow graph adds around a node, shared by the nullness analyses that run on it:
 //! the unboxing a place forces, and the exceptions a step can throw with the handlers they reach.
 use super::super::Context;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::parent;
 use crate::java::flow::cfg::{self, unwrap};
+use crate::java::flow::exceptions::{NULL_POINTER, divides_integers, thrown_by_call, thrown_by_statement, unchecked};
 pub(crate) use crate::java::helpers::arguments;
 use crate::java::helpers::used_by;
 use crate::java::types::expr::Receiver;
@@ -588,41 +589,17 @@ pub fn field_fixed(context: &Context, access: Node) -> bool {
 /// integral division. Unboxing carries the unchecked roots, so a handler for `Error` or `Throwable` is live after it.
 pub fn thrown(context: &Context, node: Node) -> Vec<String> {
     let resolver = context.resolver;
-    let unchecked = || vec!["java.lang.RuntimeException".to_string(), "java.lang.Error".to_string()];
-    let null_pointer = "java.lang.NullPointerException".to_string();
-    let integral_division = node.kind() == "binary_expression"
-        && node
-            .child_by_field_name("operator")
-            .is_some_and(|operator| matches!(operator.kind(), "/" | "%"))
-        && resolver
-            .type_of(node)
-            .is_some_and(|kind| matches!(kind.name().as_str(), "int" | "long" | "short" | "byte" | "char"));
+    let named = |names: &[&str]| names.iter().map(ToString::to_string).collect();
     if unboxing(context, node) {
         return unchecked();
     }
-    if integral_division {
-        return vec!["java.lang.ArithmeticException".to_string()];
-    }
-    if node.kind() == "array_creation_expression" {
-        return vec![
-            "java.lang.NegativeArraySizeException".to_string(),
-            "java.lang.OutOfMemoryError".to_string(),
-        ];
+    if divides_integers(resolver, node) {
+        return named(&["java.lang.ArithmeticException"]);
     }
     match node.kind() {
+        "array_creation_expression" => named(&["java.lang.NegativeArraySizeException", "java.lang.OutOfMemoryError"]),
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" => {
-            match resolver.call_formals(node) {
-                Some((call, _)) => {
-                    let named = |kind: &Type| match kind {
-                        Type::Class(name, _) if name != "?" => Some(name.clone()),
-                        _ => None,
-                    };
-                    let mut all: Vec<String> = call.method.throws.iter().filter_map(named).collect();
-                    all.extend(unchecked());
-                    all
-                }
-                None => unchecked(),
-            }
+            thrown_by_call(resolver, node)
         }
         "field_access"
             if !field_fixed(context, node)
@@ -630,52 +607,13 @@ pub fn thrown(context: &Context, node: Node) -> Vec<String> {
                     .child_by_field_name("object")
                     .is_none_or(|object| unwrap(object).kind() != "this") =>
         {
-            vec![null_pointer]
+            named(&[NULL_POINTER])
         }
-        "array_access" => vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()],
-        "cast_expression" => vec!["java.lang.ClassCastException".to_string()],
-        "throw_statement" => {
-            let value = named_children(node)
-                .into_iter()
-                .find(|part| !part.kind().ends_with("comment"));
-            let kind = value.and_then(|value| resolver.type_of(value)).map(|kind| kind.name());
-            vec![kind.unwrap_or_else(|| "java.lang.Throwable".to_string())]
-        }
+        "array_access" => named(&[NULL_POINTER, "java.lang.ArrayIndexOutOfBoundsException"]),
+        "cast_expression" => named(&["java.lang.ClassCastException"]),
+        "throw_statement" => vec![thrown_by_statement(resolver, node)],
         _ => Vec::new(),
     }
-}
-
-/// The handler blocks an exception of one of these types can reach: in each enclosing `try`, a handler that surely
-/// catches it ends the search, one that may catch it does not.
-pub fn landings(context: &Context, frames: &[Vec<cfg::Catch>], thrown: &[String]) -> Vec<usize> {
-    let resolver = context.resolver;
-    let mut found = Vec::new();
-    for exception in thrown {
-        'frames: for frame in frames {
-            for handler in frame {
-                if handler.types.is_empty() {
-                    found.push(handler.block);
-                    break 'frames;
-                }
-                for written in &handler.types {
-                    let Some(caught) = resolver.type_node(*written).map(|kind| kind.name()) else {
-                        found.push(handler.block);
-                        continue;
-                    };
-                    if resolver.index.is_subtype(exception, &caught) {
-                        found.push(handler.block);
-                        break 'frames;
-                    }
-                    if resolver.index.is_subtype(&caught, exception) {
-                        found.push(handler.block);
-                    }
-                }
-            }
-        }
-    }
-    found.sort_unstable();
-    found.dedup();
-    found
 }
 
 /// Whether a handler can catch an unchecked exception (a `finally`, or a type related to `RuntimeException` or

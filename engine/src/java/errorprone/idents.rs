@@ -242,169 +242,170 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
 
 /// The names of the variables visible at the node.
 pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
-    let mut found: Vec<Var> = Vec::new();
+    let mut seen = Seen {
+        context,
+        found: Vec::new(),
+        classes: Vec::new(),
+    };
+    seen.add_earlier_operands(leaf);
     let mut prev = leaf;
     let mut current = up(leaf);
     while let Some(at) = current {
-        if at.kind() == "binary_expression"
-            && at
-                .child_by_field_name("right")
-                .is_some_and(|right| right.id() == prev.id())
-        {
-            let operator = at
-                .child_by_field_name("operator")
-                .map_or("", |operator| context.text(operator));
-            if let (true, Some(left)) = (matches!(operator, "&&" | "||"), at.child_by_field_name("left")) {
-                bindings(context, left, operator == "||", &mut found);
-            }
-        } else if !is_expression(at) {
-            break;
-        }
+        seen.add_from(at, prev);
         prev = at;
         current = up(at);
     }
-    let mut classes: Vec<String> = Vec::new();
-    let mut prev = leaf;
-    let mut current = up(leaf);
-    while let Some(at) = current {
-        match at.kind() {
-            "block" | "constructor_body" => {
-                for statement in named_children(at) {
-                    if statement.id() == prev.id() {
-                        break;
-                    }
-                    if statement.kind() == "local_variable_declaration" {
-                        add_locals(context, statement, &mut found);
-                    }
-                    if statement.kind() == "if_statement"
-                        && statement
-                            .child_by_field_name("consequence")
-                            .is_some_and(|then| !super::reach::can_complete_normally(context, then))
-                        && let Some(condition) = statement.child_by_field_name("condition")
-                    {
-                        bindings(context, condition, true, &mut found);
-                    }
-                }
-            }
-            "lambda_expression" => {
-                if let Some(parameters) = at.child_by_field_name("parameters") {
-                    if parameters.kind() == "identifier" {
-                        found.push(Var::local(context, parameters, at));
-                    } else {
-                        for parameter in named_children(parameters) {
-                            match parameter.kind() {
-                                "identifier" => found.push(Var::local(context, parameter, at)),
-                                _ => add_locals(context, parameter, &mut found),
-                            }
-                        }
-                    }
-                }
-            }
-            "method_declaration" | "constructor_declaration" => {
-                if let Some(parameters) = at.child_by_field_name("parameters") {
-                    for parameter in named_children(parameters) {
-                        add_locals(context, parameter, &mut found);
-                    }
-                }
-            }
-            "catch_clause" => {
-                if let Some(parameter) = children(at)
-                    .into_iter()
-                    .find(|part| part.kind() == "catch_formal_parameter")
-                {
-                    for name in names_of(parameter) {
-                        found.push(Var {
-                            name: context.text(name).to_string(),
-                            kind: Kind::Always,
-                            final_local: true,
-                        });
-                    }
-                }
-            }
-            "for_statement" => {
-                for part in named_children(at)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    add_locals(context, part, &mut found);
-                }
-            }
-            "enhanced_for_statement" => add_locals(context, at, &mut found),
-            "try_with_resources_statement" => {
-                let resources: Vec<Node> = at
-                    .child_by_field_name("resources")
-                    .map_or_default(named_children)
-                    .into_iter()
-                    .filter(|part| part.kind() == "resource")
-                    .collect();
-                let within = resources.iter().any(|resource| resource.id() == prev.id());
-                let in_block = at
-                    .child_by_field_name("body")
-                    .is_some_and(|body| body.id() == prev.id());
-                for resource in resources
-                    .iter()
-                    .take_while(|resource| !within || resource.id() != prev.id())
-                {
-                    if within || in_block {
-                        for name in names_of(*resource) {
-                            found.push(Var {
-                                name: context.text(name).to_string(),
-                                kind: Kind::Always,
-                                final_local: true,
-                            });
-                        }
-                    }
-                }
-            }
-            "if_statement" => {
-                if let Some(condition) = at.child_by_field_name("condition") {
-                    if at
-                        .child_by_field_name("consequence")
-                        .is_some_and(|then| then.id() == prev.id())
-                    {
-                        bindings(context, condition, false, &mut found);
-                    }
-                    if at
-                        .child_by_field_name("alternative")
-                        .is_some_and(|otherwise| otherwise.id() == prev.id())
-                    {
-                        bindings(context, condition, true, &mut found);
-                    }
-                }
-            }
-            "ternary_expression" => {
-                if let Some(condition) = at.child_by_field_name("condition") {
-                    if at
-                        .child_by_field_name("consequence")
-                        .is_some_and(|then| then.id() == prev.id())
-                    {
-                        bindings(context, condition, false, &mut found);
-                    }
-                    if at
-                        .child_by_field_name("alternative")
-                        .is_some_and(|otherwise| otherwise.id() == prev.id())
-                    {
-                        bindings(context, condition, true, &mut found);
-                    }
-                }
-            }
-            "program" => static_imports(context, at, &mut found),
-            _ if is_class(at)
-                || (is_class_tree(at) && parent(prev).is_some_and(|body| body.kind() == "class_body")) =>
-            {
-                if let Some(name) = context.resolver.scope.names.get(&at.id()) {
-                    classes.push(name.clone());
-                }
-                add_fields(context, at, prev, &mut found);
-            }
-            _ => {}
-        }
-        prev = at;
-        current = up(at);
-    }
-    found
+    let classes = seen.classes;
+    seen.found
         .into_iter()
         .filter(|var| visible(context, leaf, var, &classes))
         .map(|var| var.name)
         .collect()
+}
+
+fn is_field(holder: Node, field: &str, part: Node) -> bool {
+    holder.child_by_field_name(field) == Some(part)
+}
+
+/// The variables seen on the way up from a node, and the classes around it.
+struct Seen<'c> {
+    context: &'c Context<'c>,
+    found: Vec<Var>,
+    classes: Vec<String>,
+}
+
+impl Seen<'_> {
+    fn bind(&mut self, condition: Node, negated: bool) {
+        bindings(self.context, condition, negated, &mut self.found);
+    }
+
+    fn add_locals(&mut self, declaration: Node) {
+        add_locals(self.context, declaration, &mut self.found);
+    }
+
+    fn add_constants(&mut self, declaration: Node) {
+        for name in names_of(declaration) {
+            self.found.push(Var {
+                name: self.context.text(name).to_string(),
+                kind: Kind::Always,
+                final_local: true,
+            });
+        }
+    }
+
+    /// The pattern variables of the operands before the node in the `&&` and `||` expressions around it.
+    fn add_earlier_operands(&mut self, leaf: Node) {
+        let mut prev = leaf;
+        let mut current = up(leaf);
+        while let Some(at) = current {
+            if at.kind() == "binary_expression" && is_field(at, "right", prev) {
+                let operator = at.child_by_field_name("operator").map(|found| self.context.text(found));
+                let left = at.child_by_field_name("left");
+                if let (Some(operator @ ("&&" | "||")), Some(left)) = (operator, left) {
+                    self.bind(left, operator == "||");
+                }
+            } else if !is_expression(at) {
+                return;
+            }
+            prev = at;
+            current = up(at);
+        }
+    }
+
+    /// The variables that `at` lets its part `prev` see.
+    fn add_from(&mut self, at: Node, prev: Node) {
+        match at.kind() {
+            "block" | "constructor_body" => {
+                let statements = named_children(at).into_iter();
+                for statement in statements.take_while(|statement| *statement != prev) {
+                    self.add_statement(statement);
+                }
+            }
+            "lambda_expression" => self.add_lambda_parameters(at),
+            "method_declaration" | "constructor_declaration" => {
+                for parameter in at.child_by_field_name("parameters").map_or_default(named_children) {
+                    self.add_locals(parameter);
+                }
+            }
+            "catch_clause" => {
+                let mut parts = children(at).into_iter();
+                if let Some(parameter) = parts.find(|part| part.kind() == "catch_formal_parameter") {
+                    self.add_constants(parameter);
+                }
+            }
+            "for_statement" => {
+                let parts = named_children(at).into_iter();
+                for part in parts.filter(|part| part.kind() == "local_variable_declaration") {
+                    self.add_locals(part);
+                }
+            }
+            "enhanced_for_statement" => self.add_locals(at),
+            "try_with_resources_statement" => self.add_resources(at, prev),
+            "if_statement" | "ternary_expression" => self.add_condition(at, prev),
+            "program" => static_imports(self.context, at, &mut self.found),
+            _ if is_class(at)
+                || (is_class_tree(at) && parent(prev).is_some_and(|body| body.kind() == "class_body")) =>
+            {
+                self.classes
+                    .extend(self.context.resolver.scope.names.get(&at.id()).cloned());
+                add_fields(self.context, at, prev, &mut self.found);
+            }
+            _ => {}
+        }
+    }
+
+    /// What a statement leaves for those after it: its variables, or the patterns of a condition that did not hold.
+    fn add_statement(&mut self, statement: Node) {
+        if statement.kind() == "local_variable_declaration" {
+            self.add_locals(statement);
+        }
+        let never_ends = |then| !super::reach::can_complete_normally(self.context, then);
+        if statement.kind() == "if_statement"
+            && statement.child_by_field_name("consequence").is_some_and(never_ends)
+            && let Some(condition) = statement.child_by_field_name("condition")
+        {
+            self.bind(condition, true);
+        }
+    }
+
+    fn add_lambda_parameters(&mut self, lambda: Node) {
+        let Some(parameters) = lambda.child_by_field_name("parameters") else {
+            return;
+        };
+        let listed = if parameters.kind() == "identifier" {
+            vec![parameters]
+        } else {
+            named_children(parameters)
+        };
+        for parameter in listed {
+            if parameter.kind() == "identifier" {
+                self.found.push(Var::local(self.context, parameter, lambda));
+            } else {
+                self.add_locals(parameter);
+            }
+        }
+    }
+
+    /// A resource sees those before it, the block sees all.
+    fn add_resources(&mut self, at: Node, prev: Node) {
+        let resources = at.child_by_field_name("resources").map_or_default(named_children);
+        if resources.contains(&prev) || is_field(at, "body", prev) {
+            let earlier = resources.into_iter().take_while(|resource| *resource != prev);
+            for resource in earlier.filter(|resource| resource.kind() == "resource") {
+                self.add_constants(resource);
+            }
+        }
+    }
+
+    fn add_condition(&mut self, at: Node, prev: Node) {
+        let Some(condition) = at.child_by_field_name("condition") else {
+            return;
+        };
+        if is_field(at, "consequence", prev) {
+            self.bind(condition, false);
+        }
+        if is_field(at, "alternative", prev) {
+            self.bind(condition, true);
+        }
+    }
 }

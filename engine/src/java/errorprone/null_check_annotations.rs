@@ -10,7 +10,7 @@
 use super::null_check_gate::{Gate, non_null, nullable};
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{modifiers, simple_name};
-use crate::java::types::model::target;
+use crate::java::types::model::{flag, target};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
@@ -30,6 +30,70 @@ impl Said {
     fn answer(&self) -> Option<bool> {
         (self.non_null || self.nullable).then_some(self.non_null)
     }
+}
+
+/// What the annotations of a declaration say, by what javac puts them on.
+#[derive(Default)]
+struct Marks {
+    on_type: Said,
+    on_declaration: Said,
+    /// One is of a class the engine does not read.
+    unknown: bool,
+}
+
+/// What decides where javac puts an annotation written among the modifiers of a declaration.
+struct Place<'t> {
+    declaration: Node<'t>,
+    /// The kind of element the declaration is, as a bit of `@Target`.
+    element: u16,
+    /// javac puts a type annotation written among the modifiers on the top level only of a simple (or generic) name;
+    /// a qualified type takes it on its first part, and an enum constant has no type to put it on.
+    is_simple: bool,
+    /// The type is a type variable.
+    is_variable: bool,
+    /// An array or a copied component, where a wrong guess changes the answer.
+    matters: bool,
+}
+
+/// The type a declaration writes, with the annotations before it.
+fn written_type(declaration: Node) -> Option<Node> {
+    match declaration.kind() {
+        "enum_constant" => None,
+        "instanceof_expression" => declaration.child_by_field_name("right"),
+        "type_pattern" | "record_pattern_component" => named_children(declaration)
+            .into_iter()
+            .find(|part| part.kind() != "modifiers"),
+        // A union type has no top level to annotate; one alternative is the type itself.
+        "catch_formal_parameter" => children(declaration)
+            .into_iter()
+            .find(|part| part.kind() == "catch_type")
+            .map(|types| match named_children(types).as_slice() {
+                [only] => *only,
+                _ => types,
+            }),
+        "spread_parameter" => children(declaration)
+            .into_iter()
+            .find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")),
+        _ => declaration.child_by_field_name("type"),
+    }
+}
+
+/// The annotations that stand where modifiers do, and the type without them: also those after a method's type
+/// parameters and in front of a pattern's type.
+fn annotations_and_type(declaration: Node) -> (Vec<Node>, Option<Node>) {
+    let mut leading = modifiers(declaration).map_or_default(children);
+    if declaration.kind() == "method_declaration" {
+        leading.extend(children(declaration));
+    }
+    let mut written = written_type(declaration);
+    if let Some(annotated) = written.filter(|written| written.kind() == "annotated_type") {
+        leading.extend(children(annotated));
+        written = named_children(annotated)
+            .into_iter()
+            .rfind(|part| !is_annotation(*part));
+    }
+    leading.retain(|part| is_annotation(*part));
+    (leading, written)
 }
 
 /// What full or simple annotation names say: `Some(true)` non-null, `Some(false)` nullable, `None` nothing.
@@ -85,110 +149,90 @@ impl Gate<'_> {
         element: u16,
         copied: bool,
     ) -> Option<bool> {
-        let mut leading: Vec<Node> = modifiers(declaration)
-            .map_or_default(children)
-            .into_iter()
-            .filter(|part| is_annotation(*part))
-            .collect();
-        let mut written = match declaration.kind() {
-            "enum_constant" => None,
-            "instanceof_expression" => declaration.child_by_field_name("right"),
-            "type_pattern" | "record_pattern_component" => named_children(declaration)
-                .into_iter()
-                .find(|part| part.kind() != "modifiers"),
-            // A union type has no top level to annotate; one alternative is the type itself.
-            "catch_formal_parameter" => children(declaration)
-                .into_iter()
-                .find(|part| part.kind() == "catch_type")
-                .map(|types| match named_children(types).as_slice() {
-                    [only] => *only,
-                    _ => types,
-                }),
-            "spread_parameter" => children(declaration)
-                .into_iter()
-                .find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")),
-            _ => declaration.child_by_field_name("type"),
-        };
-        // Annotations after a method's type parameters, or in front of a pattern's type, stand where modifiers do.
-        if declaration.kind() == "method_declaration" {
-            leading.extend(children(declaration).into_iter().filter(|part| is_annotation(*part)));
-        }
-        if let Some(annotated) = written.filter(|written| written.kind() == "annotated_type") {
-            leading.extend(children(annotated).into_iter().filter(|part| is_annotation(*part)));
-            written = named_children(annotated)
-                .into_iter()
-                .rev()
-                .find(|part| !is_annotation(*part));
-        }
-        let spread = declaration.kind() == "spread_parameter";
+        let (leading, written) = annotations_and_type(declaration);
         let dimensions = declaration
             .child_by_field_name("dimensions")
             .or_else(|| declarator.and_then(|part| part.child_by_field_name("dimensions")));
-        let array = spread || dimensions.is_some() || written.is_some_and(|written| written.kind() == "array_type");
-        let variable = written.is_some_and(|written| {
+        let place = self.place(declaration, written, dimensions.is_some(), element, copied);
+        let mut marks = Marks::default();
+        for name in leading.iter().filter_map(|part| part.child_by_field_name("name")) {
+            self.add_leading(&place, self.text(name), &mut marks);
+        }
+        if marks.unknown && marks.on_declaration.non_null && marks.on_declaration.nullable {
+            self.guess();
+        }
+        if let Some(written) = written {
+            if dimensions.is_some_and(|part| self.text(written).contains('@') || self.text(part).contains('@')) {
+                // Brackets after the name come first in the type: not modelled.
+                self.guess();
+            }
+            self.add_type_marks(declaration, written, &mut marks.on_type);
+        }
+        marks.on_type.answer().or(marks.on_declaration.answer())
+    }
+
+    fn place<'t>(
+        &self,
+        declaration: Node<'t>,
+        written: Option<Node>,
+        has_dimensions: bool,
+        element: u16,
+        copied: bool,
+    ) -> Place<'t> {
+        let is_array = declaration.kind() == "spread_parameter"
+            || has_dimensions
+            || written.is_some_and(|written| written.kind() == "array_type");
+        let is_variable = |written: Node| {
             written.kind() == "type_identifier" && type_parameter(self.file(), written, self.text(written)).is_some()
-        });
-        // javac puts a type annotation written among the modifiers on the top level only of a simple (or generic) name;
-        // a qualified type takes it on its first part, and an enum constant has no type to put it on.
-        let simple_type = !array && declaration.kind() != "enum_constant" && written.is_some_and(is_simply_named);
-        let (mut on_type, mut on_declaration) = (Said::default(), Said::default());
-        let mut unknown = false;
-        for annotation in leading {
-            let Some(name) = annotation.child_by_field_name("name") else {
-                continue;
-            };
-            let written_name = self.text(name);
-            if !non_null(simple_name(written_name)) && !nullable(simple_name(written_name)) {
-                continue;
-            }
-            let full = self
-                .resolver()
-                .class_name(declaration, written_name)
-                .unwrap_or_else(|| written_name.to_string());
-            let known = self
-                .index()
-                .get(&full)
-                .filter(|info| info.flags & crate::java::types::model::flag::ANNOTATION != 0)
-                .map(|info| info.targets);
-            let Some(targets) = known.or_else(|| known_targets(&full)) else {
-                // A class the engine does not read: where it applies matters on an array, a copied component, a
-                // qualified type, or next to another annotation.
-                if array || copied || !simple_type {
-                    self.guess();
-                }
-                unknown = true;
-                on_declaration.add(simple_name(written_name));
-                continue;
-            };
-            if declaration.kind() == "enum_constant" {
-                on_declaration.add(simple_name(written_name));
-                continue;
-            }
-            let declared = targets.is_none_or(|bits| bits & element != 0);
-            let type_use = targets.is_some_and(|bits| bits & target::bit("TYPE_USE") != 0);
-            if declared {
-                on_declaration.add(simple_name(written_name));
-            }
-            // On a type variable javac keeps an annotation that may also sit on the declaration off the type.
-            if simple_type && type_use && !(variable && declared) {
-                on_type.add(simple_name(written_name));
-            }
-        }
-        if unknown && on_declaration.non_null && on_declaration.nullable {
-            self.guess();
-        }
-        let Some(written) = written else {
-            return on_type.answer().or(on_declaration.answer());
         };
-        if dimensions.is_some()
-            && (self.text(written).contains('@') || dimensions.is_some_and(|part| self.text(part).contains('@')))
-        {
-            // Brackets after the name come first in the type: not modelled.
-            self.guess();
+        Place {
+            declaration,
+            element,
+            is_simple: !is_array && declaration.kind() != "enum_constant" && written.is_some_and(is_simply_named),
+            is_variable: written.is_some_and(is_variable),
+            matters: is_array || copied,
         }
-        if spread {
-            let at = written.end_byte();
-            let before = self.file_text()[at..].split("...").next().unwrap_or_default();
+    }
+
+    /// Takes up an annotation that stands where modifiers do.
+    fn add_leading(&self, place: &Place, written: &str, marks: &mut Marks) {
+        let simple = simple_name(written);
+        if !non_null(simple) && !nullable(simple) {
+            return;
+        }
+        let full = self.resolver().class_name(place.declaration, written);
+        let full = full.unwrap_or_else(|| written.to_string());
+        let info = self.index().get(&full);
+        let known = info
+            .filter(|info| info.flags & flag::ANNOTATION != 0)
+            .map(|info| info.targets);
+        let Some(targets) = known.or_else(|| known_targets(&full)) else {
+            // A class the engine does not read: where it applies matters on an array, a copied component, a
+            // qualified type, or next to another annotation.
+            if place.matters || !place.is_simple {
+                self.guess();
+            }
+            marks.unknown = true;
+            marks.on_declaration.add(simple);
+            return;
+        };
+        let declared =
+            place.declaration.kind() == "enum_constant" || targets.is_none_or(|bits| bits & place.element != 0);
+        if declared {
+            marks.on_declaration.add(simple);
+        }
+        // On a type variable javac keeps an annotation that may also sit on the declaration off the type.
+        let type_use = targets.is_some_and(|bits| bits & target::bit("TYPE_USE") != 0);
+        if place.is_simple && type_use && !(place.is_variable && declared) {
+            marks.on_type.add(simple);
+        }
+    }
+
+    /// Takes up the annotations inside the type that are on its top level.
+    fn add_type_marks(&self, declaration: Node, written: Node, on_type: &mut Said) {
+        if declaration.kind() == "spread_parameter" {
+            let after = &self.file_text()[written.end_byte()..];
+            let before = after.split("...").next().unwrap_or_default();
             for word in before.split('@').skip(1) {
                 let name: String = word
                     .trim_start()
@@ -197,25 +241,18 @@ impl Gate<'_> {
                     .collect();
                 on_type.add(simple_name(&name));
             }
-        } else if written.kind() == "array_type" {
-            let outer = written.child_by_field_name("dimensions");
-            for part in outer
-                .map_or_default(children)
-                .into_iter()
-                .take_while(|part| part.kind() != "[")
-            {
-                if let Some(name) = is_annotation(part).then(|| part.child_by_field_name("name")).flatten() {
-                    on_type.add(simple_name(self.text(name)));
-                }
-            }
-        } else {
-            for annotation in top_annotations(written) {
-                if let Some(name) = annotation.child_by_field_name("name") {
-                    on_type.add(simple_name(self.text(name)));
-                }
-            }
+            return;
         }
-        on_type.answer().or(on_declaration.answer())
+        let annotations = if written.kind() == "array_type" {
+            let dimensions = written.child_by_field_name("dimensions").map_or_default(children);
+            let outer = dimensions.into_iter().take_while(|part| part.kind() != "[");
+            outer.filter(|part| is_annotation(*part)).collect()
+        } else {
+            top_annotations(written)
+        };
+        for name in annotations.iter().filter_map(|part| part.child_by_field_name("name")) {
+            on_type.add(simple_name(self.text(name)));
+        }
     }
 }
 

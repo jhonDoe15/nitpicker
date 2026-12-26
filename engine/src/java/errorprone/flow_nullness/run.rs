@@ -1,12 +1,14 @@
 //! Runs the propagation over a body's flow graph to a fixed point, and the call rule of the transfer.
 use super::super::Context;
 use super::paths::{self, Name};
-use super::transfer::{Flow, Store, join};
+use super::transfer::{Flow, Store, doubted, join};
 use super::{Nullness, Value, Values, calls, inference, places};
 use crate::engine::source::{children, named_children, parent};
-use crate::java::flow::cfg::{self, Exit, unwrap};
+use crate::java::flow::cfg::{self, Catch, Exit, unwrap};
+use crate::java::flow::exceptions::landings;
+use crate::java::flow::worklist::Worklist;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 /// A local variable the compiler takes for a constant: `final`, of a primitive or `String` type, with a constant value.
@@ -297,104 +299,93 @@ impl<'t> Flow<'_, 't> {
     }
 
     fn run(&mut self, start: Store) {
-        let count = self.cfg.blocks.len();
-        for block in &self.cfg.blocks {
-            if block.catches.is_empty() {
-                continue;
+        self.find_exact_handlers();
+        let mut work = Worklist::from_start(start, self.cfg.blocks.len(), join);
+        while let Some((block, mut store)) = work.next() {
+            self.copy = self.cfg.blocks[block].copy;
+            self.steps_of(block, &mut store, &mut work);
+            self.leave(block, &store, &mut work);
+        }
+        if work.is_given_up() {
+            self.lose("run:2");
+        }
+    }
+
+    fn landings(&self, catches: &[Vec<Catch<'t>>], node: Node<'t>) -> Vec<usize> {
+        if catches.is_empty() {
+            return Vec::new();
+        }
+        landings(self.context.resolver, catches, &places::thrown(self.context, node))
+    }
+
+    fn find_exact_handlers(&mut self) {
+        let blocks = self.cfg.blocks.iter();
+        let exact: Vec<usize> = blocks
+            .flat_map(|block| block.steps.iter().map(|node| self.landings(&block.catches, *node)))
+            .flatten()
+            .collect();
+        self.exact.extend(exact);
+    }
+
+    fn steps_of(&mut self, block: usize, store: &mut Store, work: &mut Worklist<Store>) {
+        let catches = self.cfg.blocks[block].catches.clone();
+        let is_broad = |handler: &&Catch| places::broad(self.context, handler);
+        let broad: HashSet<usize> = catches
+            .iter()
+            .flatten()
+            .filter(is_broad)
+            .map(|handler| handler.block)
+            .collect();
+        let throw = |store: &Store, landings: &[usize], work: &mut Worklist<Store>| {
+            for handler in landings {
+                if broad.contains(handler) {
+                    work.reach(*handler, &doubted(store, false));
+                } else {
+                    work.reach(*handler, store);
+                }
             }
-            for node in &block.steps {
-                self.exact.extend(places::landings(
-                    self.context,
-                    &block.catches,
-                    &places::thrown(self.context, *node),
-                ));
+        };
+        let steps = self.cfg.blocks[block].steps.clone();
+        let test = match &self.cfg.blocks[block].exit {
+            Exit::Branch(test, _, _) => Some(test.id()),
+            _ => None,
+        };
+        for (position, node) in steps.iter().enumerate() {
+            for handler in &broad {
+                let poison = !self.exact.contains(handler);
+                work.reach(*handler, &doubted(store, poison));
+            }
+            let landings = self.landings(&catches, *node);
+            // An array read throws with what is known after it, every other step with what is known before.
+            let is_late = node.kind() == "array_access" && !written(*node);
+            if !is_late {
+                throw(store, &landings, work);
+            }
+            let tested = position + 1 == steps.len() && test == Some(node.id());
+            self.split = None;
+            self.advance(*node, store, tested);
+            if is_late {
+                throw(store, &landings, work);
             }
         }
-        let mut inputs: Vec<Option<Store>> = vec![None; count];
-        inputs[0] = Some(start);
-        let mut queued = vec![false; count];
-        let mut queue = VecDeque::from([0usize]);
-        queued[0] = true;
-        let mut rounds = 0usize;
-        while let Some(block) = queue.pop_front() {
-            queued[block] = false;
-            rounds += 1;
-            if rounds > 200 * count + 1000 {
-                self.lose("run:2");
-                break;
-            }
-            let Some(mut store) = inputs[block].clone() else {
-                continue;
-            };
-            self.copy = self.cfg.blocks[block].copy;
-            let mut reach = |inputs: &mut Vec<Option<Store>>, to: usize, store: &Store| {
-                if join(&mut inputs[to], store) && !queued[to] {
-                    queued[to] = true;
-                    queue.push_back(to);
-                }
-            };
-            let catches = self.cfg.blocks[block].catches.clone();
-            let broad: std::collections::HashSet<usize> = catches
-                .iter()
-                .flatten()
-                .filter(|handler| places::broad(self.context, handler))
-                .map(|handler| handler.block)
-                .collect();
-            let doubtful = |store: &Store, handler: usize| -> Store {
-                if broad.contains(&handler) {
-                    super::transfer::doubted(store, false)
-                } else {
-                    store.clone()
-                }
-            };
-            let steps = self.cfg.blocks[block].steps.clone();
-            let test = match &self.cfg.blocks[block].exit {
-                Exit::Branch(test, _, _) => Some(test.id()),
-                _ => None,
-            };
-            for (position, node) in steps.iter().enumerate() {
-                let late = node.kind() == "array_access" && !written(*node);
-                let landings = if catches.is_empty() {
-                    Vec::new()
-                } else {
-                    places::landings(self.context, &catches, &places::thrown(self.context, *node))
-                };
-                for handler in &broad {
-                    let poison = !self.exact.contains(handler);
-                    reach(&mut inputs, *handler, &super::transfer::doubted(&store, poison));
-                }
-                if !late {
-                    for handler in &landings {
-                        reach(&mut inputs, *handler, &doubtful(&store, *handler));
-                    }
-                }
-                let tested = position + 1 == steps.len() && test == Some(node.id());
-                self.split = None;
-                self.advance(*node, &mut store, tested);
-                if late {
-                    for handler in &landings {
-                        reach(&mut inputs, *handler, &doubtful(&store, *handler));
-                    }
+    }
+
+    fn leave(&mut self, block: usize, store: &Store, work: &mut Worklist<Store>) {
+        let block = &self.cfg.blocks[block];
+        match &block.exit {
+            Exit::End => {}
+            Exit::Jump(to) => work.reach(*to, store),
+            Exit::Any(all) => {
+                for to in all {
+                    work.reach(*to, store);
                 }
             }
-            match &self.cfg.blocks[block].exit {
-                Exit::End => {}
-                Exit::Jump(to) => reach(&mut inputs, *to, &store),
-                Exit::Any(all) => {
-                    for to in all.clone() {
-                        reach(&mut inputs, to, &store);
-                    }
-                }
-                Exit::Branch(test, holds, fails) => {
-                    let (holds, fails) = (*holds, *fails);
-                    let tested_here = steps.last().is_some_and(|last| last.id() == test.id());
-                    let (when_holds, when_fails) = match self.split.take().filter(|_| tested_here) {
-                        Some(split) => split,
-                        None => (store.clone(), store.clone()),
-                    };
-                    reach(&mut inputs, holds, &when_holds);
-                    reach(&mut inputs, fails, &when_fails);
-                }
+            Exit::Branch(test, holds, fails) => {
+                let tested_here = block.steps.last().is_some_and(|last| last.id() == test.id());
+                let split = self.split.take().filter(|_| tested_here);
+                let (when_holds, when_fails) = split.as_ref().map_or((store, store), |(yes, no)| (yes, no));
+                work.reach(*holds, when_holds);
+                work.reach(*fails, when_fails);
             }
         }
     }

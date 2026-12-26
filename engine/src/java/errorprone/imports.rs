@@ -61,13 +61,12 @@ fn lookup(context: &Context, class: &str, name: &str, package: &str, methods_see
     }
 }
 
-pub(super) struct StaticImport<'t> {
+pub(super) struct StaticImport {
     pub(super) name: String,
     pub(super) members: Vec<Member>,
-    pub(super) declaration: Node<'t>,
 }
 
-pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Option<StaticImport<'t>> {
+pub(super) fn static_import(context: &Context, declaration: Node) -> Option<StaticImport> {
     let parts = children(declaration);
     if !parts.iter().any(|part| part.kind() == "static") || parts.iter().any(|part| part.kind() == "asterisk") {
         return None;
@@ -91,7 +90,6 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
     (!members.is_empty()).then(|| StaticImport {
         name: name.to_string(),
         members,
-        declaration,
     })
 }
 
@@ -237,111 +235,117 @@ fn in_imports_or_declaring(node: Node) -> bool {
         })
 }
 
+/// What an import that BadImport asks about names, and the class to write before it.
+struct BadImport {
+    imported: Imported,
+    enclosing: String,
+}
+
+enum Imported {
+    Class { name: String, full: String },
+    Members(StaticImport),
+}
+
+impl BadImport {
+    fn of(context: &Context, declaration: Node) -> Option<Self> {
+        let parts = children(declaration);
+        if parts.iter().any(|part| part.kind() == "asterisk") {
+            return None;
+        }
+        let path = *parts.iter().find(|part| part.kind() == "scoped_identifier")?;
+        let (owner, name) = context.text(path).rsplit_once('.')?;
+        if !parts.iter().any(|part| part.kind() == "static") {
+            return Self::nested_class(context, declaration, owner, name);
+        }
+        let found = static_import(context, declaration)?;
+        let is_class = matches!(found.members.as_slice(), [only] if only.class);
+        if is_class || !BAD_STATIC_IDENTIFIERS.contains(&name) {
+            return None;
+        }
+        Some(Self {
+            enclosing: found.members[0].owner.clone(),
+            imported: Imported::Members(found),
+        })
+    }
+
+    fn nested_class(context: &Context, declaration: Node, owner: &str, name: &str) -> Option<Self> {
+        if !BAD_NESTED_CLASSES.contains(&name) {
+            return None;
+        }
+        let (resolver, index) = (context.resolver, context.resolver.index);
+        let full = resolver.class_name(declaration, &format!("{owner}.{name}"))?;
+        index.get(&full)?;
+        let enclosing = resolver.class_name(declaration, owner)?;
+        let is_nested = index.has(&enclosing) && enclosing != full && full.starts_with(&format!("{enclosing}."));
+        is_nested.then(|| Self {
+            imported: Imported::Class {
+                name: name.to_string(),
+                full,
+            },
+            enclosing,
+        })
+    }
+
+    /// Whether the import names a class of this file, or a protobuf message.
+    fn is_accepted(&self, context: &Context) -> bool {
+        let index = context.resolver.index;
+        let class = match &self.imported {
+            Imported::Class { full, .. } if index.is_subtype(full, "com.google.protobuf.MessageLite") => return true,
+            Imported::Class { full, .. } => full,
+            Imported::Members(_) => &self.enclosing,
+        };
+        let outermost = outermost_name(index, class);
+        children(context.file.tree.root_node())
+            .into_iter()
+            .filter(|part| part.kind() == "annotation_type_declaration" || CLASSES.contains(&part.kind()))
+            .any(|part| context.resolver.scope.names.get(&part.id()) == Some(&outermost))
+    }
+
+    fn is_use(&self, context: &Context, part: Node) -> bool {
+        match &self.imported {
+            Imported::Class { name, full } => type_usage(context, part, name, full),
+            Imported::Members(found) => member_usage(context, part, found),
+        }
+    }
+}
+
+const CLASSES: [&str; 4] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+];
+
+/// The first member of the file's first class, from where a qualified name is spelled.
+fn first_member<'t>(context: &'t Context) -> Option<Node<'t>> {
+    children(context.file.tree.root_node())
+        .into_iter()
+        .find(|part| CLASSES.contains(&part.kind()))?
+        .child_by_field_name("body")?
+        .named_child(0)
+}
+
 pub fn bad_import(context: &Context, node: Node) {
     if node.tag() != "import_declaration" {
         return;
     }
-    let parts = children(node);
-    let is_static = parts.iter().any(|part| part.kind() == "static");
-    if parts.iter().any(|part| part.kind() == "asterisk") {
-        return;
-    }
-    let Some(path) = parts.iter().find(|part| part.kind() == "scoped_identifier") else {
+    let Some(import) = BadImport::of(context, node).filter(|import| !import.is_accepted(context)) else {
         return;
     };
-    let Some((owner, name)) = context.text(*path).rsplit_once('.') else {
-        return;
-    };
-    let index = context.resolver.index;
-    let (class_import, import, enclosing, usage_name): (Option<String>, Option<StaticImport>, String, String);
-    if is_static {
-        let Some(found) = static_import(context, node) else {
-            return;
-        };
-        if found.members.len() == 1 && found.members[0].class || !BAD_STATIC_IDENTIFIERS.contains(&name) {
-            return;
-        }
-        let first = found.members[0].owner.clone();
-        class_import = None;
-        enclosing = first;
-        usage_name = name.to_string();
-        import = Some(found);
-    } else {
-        if !BAD_NESTED_CLASSES.contains(&name) {
-            return;
-        }
-        let Some(full) = context.resolver.class_name(node, context.text(*path)) else {
-            return;
-        };
-        let Some(outer) = index
-            .get(&full)
-            .and(context.resolver.class_name(node, owner))
-            .filter(|outer| index.has(outer))
-        else {
-            return;
-        };
-        if outer == full || !full.starts_with(&format!("{outer}.")) {
-            return;
-        }
-        class_import = Some(full);
-        enclosing = outer;
-        import = None;
-        usage_name = name.to_string();
-    }
-    let symbol_class = class_import.clone().unwrap_or_else(|| enclosing.clone());
-    let top_level = children(context.file.tree.root_node()).into_iter().filter(|part| {
-        matches!(
-            part.kind(),
-            "class_declaration"
-                | "interface_declaration"
-                | "enum_declaration"
-                | "record_declaration"
-                | "annotation_type_declaration"
-        )
-    });
-    let own: Vec<String> = top_level
-        .filter_map(|part| context.resolver.scope.names.get(&part.id()).cloned())
-        .collect();
-    if own.contains(&outermost_name(context.resolver.index, &symbol_class)) {
-        return;
-    }
-    if class_import
-        .as_ref()
-        .is_some_and(|full| index.is_subtype(full, "com.google.protobuf.MessageLite"))
-    {
-        return;
-    }
     let mut uses = Vec::new();
     walk(context.file.tree.root_node(), |part| {
-        let hit = match (&class_import, &import) {
-            (Some(full), _) => type_usage(context, part, &usage_name, full),
-            (None, Some(found)) => member_usage(context, part, found),
-            _ => false,
-        };
-        if hit && !context.suppressed("BadImport", part) {
+        if import.is_use(context, part) && !context.suppressed("BadImport", part) {
             uses.push(part);
         }
     });
-    let Some(last) = uses.first().copied() else { return };
-    let anchor = children(context.file.tree.root_node())
-        .into_iter()
-        .find(|part| {
-            matches!(
-                part.kind(),
-                "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration"
-            )
-        })
-        .and_then(|class| class.child_by_field_name("body"))
-        .and_then(|body| body.named_child(0))
-        .unwrap_or(node);
-    let replacement = format!("{}.", qualify(context, anchor, &enclosing));
+    let Some(first) = uses.first().copied() else { return };
+    let anchor = first_member(context).unwrap_or(node);
+    let replacement = format!("{}.", qualify(context, anchor, &import.enclosing));
     let message = format!(
         "Importing nested classes/static methods/static fields with commonly-used names can make code harder to read, because it may not be clear from the context exactly which type is being referred to. Qualifying the name with that of the containing class can make the code clearer. Here we recommend using qualified class: {replacement}"
     );
-    let mut fix = Fix::new().with_imports();
-    for part in &uses {
-        fix = fix.insert(part.start_byte(), replacement.clone());
-    }
-    let _ = import.as_ref().map(|found| found.declaration);
-    context.report_fixed("BadImport", last, last.start_byte(), &message, &[fix]);
+    let fix = uses.iter().fold(Fix::new().with_imports(), |fix, part| {
+        fix.insert(part.start_byte(), replacement.as_str())
+    });
+    context.report_fixed("BadImport", first, first.start_byte(), &message, &[fix]);
 }
