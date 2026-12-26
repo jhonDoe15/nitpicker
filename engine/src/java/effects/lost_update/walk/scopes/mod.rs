@@ -132,7 +132,7 @@ impl Walk<'_> {
                 self.context.hidden = true;
                 None
             }
-            Found::Declared(declared) if open => self.open(&declared, &flow.name),
+            Found::Declared(declared) if open => self.open(&declared, flow.name()),
             Found::Declared(declared) => {
                 if declared.on_the_method {
                     self.context.ignored = Some(Reason::OwnCall(declared.level));
@@ -234,7 +234,7 @@ impl Walk<'_> {
         };
         let level = self.templates.get(this).copied().unwrap_or(unset);
         let before: Context = self.context.clone();
-        let name = self.frames[at.frame].flow.name.clone();
+        let name = self.frames[at.frame].flow.name().to_string();
         let opened = match (before.transaction, level) {
             (Some(_), Level::Unknown) => {
                 self.context.hidden = true;

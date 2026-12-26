@@ -192,8 +192,10 @@ The `java` families are lenses over one visit: each file of their union is outli
 project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
 tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
 project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
-class path entry is listed and read once for all the lenses that name it (`types::index::entries`), and each lens
-builds its own index over the listings in its own order. Lenses
+class path entry is listed and read once for all the lenses that name it (`types::index::entries`): its look-up by
+name and what the class scan learned from its bytes stay with the listing. Each lens looks a name up in the order of
+its own class path, and lenses that name the same entries in the same order share that look-up
+(`types::index::layer`). Lenses
 share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
 lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at least `request::cache::KEPT`),
 so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),

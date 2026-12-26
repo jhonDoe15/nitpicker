@@ -49,10 +49,10 @@ fn add(
         if *site.target.owner == *site.flow.owner_name() && program.anonymous(&site.target.owner) {
             continue;
         }
-        let detail = format!("{}|{}|{}", site.flow.name, scope.label, path.join(">"));
+        let detail = format!("{}|{}|{}", site.flow.name(), scope.label, path.join(">"));
         let extra = vec![
             ("scope", scope.label.clone().into()),
-            ("holder", scope.flow.name.clone().into()),
+            ("holder", scope.flow.name().into()),
             ("path", (*path).clone().into()),
         ];
         report.add(rule, &site.flow, site.index, detail, extra);

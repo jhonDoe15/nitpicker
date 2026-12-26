@@ -3,24 +3,23 @@
 //! (#4324). A class counts as made when the view has a `new` of it, a reference to its constructor or its class
 //! literal, or when it carries an annotation a framework may make it by. A `super.` call runs the body it names.
 use super::{Call, Sum, Summaries};
-use crate::java::bytecode::class::{ACC_STATIC, ClassFile};
-use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, NEW};
-use crate::java::bytecode::pool::{Const, Handle};
+use crate::java::bytecode::class::ACC_STATIC;
+use crate::java::bytecode::code::opcodes::INVOKESPECIAL;
 use crate::java::effects::classes::annotations::Annotated;
 use crate::java::effects::classes::index::{ACC_FINAL, ACC_INTERFACE, ACC_PRIVATE, ClassIndex};
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::kinds::imports::Which;
-use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct Replaced {
-    made: OnceCell<HashSet<Arc<str>>>,
+    /// Whether the code of the view makes a class or names it as a class literal, by class.
+    made: RefCell<FxHashMap<Arc<str>, bool>>,
     /// The classes whose methods run in place of a method, by its key: none when the method itself may run.
-    below: RefCell<HashMap<String, Rc<[Arc<str>]>>>,
+    below: RefCell<FxHashMap<String, Rc<[Arc<str>]>>>,
 }
 
 impl Summaries {
@@ -56,6 +55,18 @@ impl Summaries {
 }
 
 impl Replaced {
+    fn made(&self, index: &ClassIndex, class: &Arc<str>) -> bool {
+        if let Some(known) = self.made.borrow().get(class) {
+            return *known;
+        }
+        let made = index
+            .project_classes()
+            .iter()
+            .any(|loaded| loaded.named().made.contains(class));
+        self.made.borrow_mut().insert(class.clone(), made);
+        made
+    }
+
     fn find(&self, program: &Program, owner: &str, name: &str, desc: &str) -> Vec<Arc<str>> {
         let index = &program.index;
         let Some(class) = index.node(owner).map(|loaded| &loaded.class) else {
@@ -74,45 +85,11 @@ impl Replaced {
             .iter()
             .map(|class| class.class.name.clone())
             .collect();
-        let made =
-            || class.annotations().next().is_some() || self.made.get_or_init(|| made(index)).contains(&class.name);
+        let made = || class.annotations().next().is_some() || self.made(index, &class.name);
         if !program.replaced(owner, name, desc) || made() {
             Vec::new()
         } else {
             below
-        }
-    }
-}
-
-/// The classes the code of the view makes or names as a class literal.
-fn made(index: &ClassIndex) -> HashSet<Arc<str>> {
-    let mut found = HashSet::new();
-    index
-        .project_classes()
-        .iter()
-        .for_each(|loaded| made_in(&loaded.class, &mut found));
-    found
-}
-
-fn made_in(class: &ClassFile, found: &mut HashSet<Arc<str>>) {
-    let nodes = class
-        .methods
-        .iter()
-        .filter_map(|method| method.code.as_ref())
-        .flat_map(|code| &code.nodes);
-    for insn in nodes.filter_map(|node| node.insn()) {
-        match &insn.operand {
-            Operand::Type(name) if insn.opcode == NEW => {
-                found.insert(name.clone());
-            }
-            Operand::Ldc(Const::Class(name)) => {
-                found.insert(name.clone());
-            }
-            Operand::Dynamic(call) => found.extend(call.arguments.iter().filter_map(|argument| match argument {
-                Const::Handle(Handle { member, .. }) if &*member.name == "<init>" => Some(member.owner.clone()),
-                _ => None,
-            })),
-            _ => {}
         }
     }
 }

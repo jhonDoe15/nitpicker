@@ -113,21 +113,21 @@ impl<'a> Locks<'a> {
 
     pub(super) fn locks(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             if flow.def().access & ACC_SYNCHRONIZED != 0 {
                 found.push(Scope::whole("synchronized", flow.clone()));
             }
             if !flow.analyzed() {
                 continue;
             }
-            found.extend((0..flow.len()).filter_map(|index| self.open(&flow, index)));
+            found.extend((0..flow.len()).filter_map(|index| self.open(flow, index)));
         }
         found
     }
 
     pub(super) fn commits(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.summarised() {
+        for flow in self.program.summarised().iter() {
             for index in 0..flow.len() {
                 if !flow.analyzed() {
                     break;
@@ -142,10 +142,10 @@ impl<'a> Locks<'a> {
                 }
                 let connection = "java/sql/Connection";
                 let end = self.last(
-                    &flow,
+                    flow,
                     index,
-                    &|at| self.calls(&flow, at, connection, &["commit", "rollback"]),
-                    &|at| self.calls(&flow, at, connection, &["setAutoCommit"]),
+                    &|at| self.calls(flow, at, connection, &["commit", "rollback"]),
+                    &|at| self.calls(flow, at, connection, &["setAutoCommit"]),
                 );
                 let label = "Connection.setAutoCommit(false)".to_string();
                 found.push(Scope {

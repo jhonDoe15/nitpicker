@@ -2,8 +2,9 @@
 //! data (`kinds.json`, first written from the Java table, which left with the Java pass in #3160; edit the file
 //! itself now) and keep the table's order: the first row that matches wins.
 use fancy_regex::Regex;
+use rustc_hash::FxHashMap;
 use serde::Deserialize;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 
 pub const DATABASE: &str = "database";
 pub const REMOTE: &str = "remote";
@@ -67,6 +68,24 @@ pub fn entries() -> &'static [Entry] {
     })
 }
 
+type Rows = Arc<[&'static Entry]>;
+
+/// The rows that take a method of the name, in the order of the table. The table is the same for every module of a run,
+/// so a name is matched against its patterns once.
+pub fn rows_for(name: &str) -> Rows {
+    static KNOWN: OnceLock<RwLock<FxHashMap<String, Rows>>> = OnceLock::new();
+    let known = KNOWN.get_or_init(RwLock::default);
+    let read = known.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(rows) = read.get(name) {
+        return rows.clone();
+    }
+    drop(read);
+    let rows: Rows = entries().iter().filter(|entry| entry.matches(name)).collect();
+    let mut kept = known.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    kept.insert(name.to_string(), rows.clone());
+    rows
+}
+
 /// What the table says about a call of `method`: `below` tells whether the receiver is of a row's type or a subtype.
 /// A kind when the call is I/O, `"none"` when rows cover the type but none takes the method, and `""` when no row
 /// covers the type, so nothing is known.
@@ -94,6 +113,19 @@ mod tests {
         assert_eq!(entries().len(), 91);
         assert_eq!(entries()[0].owner, "org/springframework/data/repository/Repository");
         assert_eq!(entries()[90].owner, "software/amazon/awssdk/core/SdkClient");
+    }
+
+    #[test]
+    fn the_rows_for_a_name_are_the_ones_that_match_it_in_order() {
+        for name in ["save", "find", "executeQuery", "close", "toBuilder", "save"] {
+            let owners: Vec<&str> = rows_for(name).iter().map(|entry| entry.owner.as_str()).collect();
+            let matching = entries().iter().filter(|entry| entry.matches(name));
+            assert_eq!(
+                owners,
+                matching.map(|entry| entry.owner.as_str()).collect::<Vec<_>>(),
+                "{name}"
+            );
+        }
     }
 
     #[test]

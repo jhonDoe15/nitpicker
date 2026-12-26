@@ -58,11 +58,11 @@ pub fn run(program: &Program, report: &mut Report) {
         repositories: Repositories::new(program),
         report,
     };
-    for flow in program.entries() {
+    for flow in program.entries().iter() {
         let access = flow.def().access;
         let visible = access & ACC_PUBLIC != 0 && access & (ACC_STATIC | ACC_SYNCHRONIZED) == 0;
-        if visible && beans::stereotype(&program.index, &flow.owner.class) && flow.analyzed() && !rule.guarded(&flow) {
-            rule.check(&flow);
+        if visible && beans::stereotype(&program.index, &flow.owner.class) && flow.analyzed() && !rule.guarded(flow) {
+            rule.check(flow);
         }
     }
 }
@@ -223,7 +223,7 @@ impl CheckThenWrite<'_> {
     fn add(&mut self, entry: &MethodFlow, read: &Site, write: &Member, at: &MethodFlow, index: usize) {
         let read_label = summaries::label(&read.call.owner, &read.call.name, &read.call.desc);
         let write_label = summaries::label(&write.owner, &write.name, &write.desc);
-        let detail = format!("{}|{read_label}|{write_label}", entry.name);
+        let detail = format!("{}|{read_label}|{write_label}", entry.name());
         let extra = vec![("read", read_label.into()), ("write", write_label.into())];
         self.report.add(RULE, at, index, detail, extra);
     }

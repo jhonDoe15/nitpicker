@@ -1,8 +1,8 @@
 //! javac's verdict for a cast to a type that is not reifiable: unchecked unless the type of the operand decides every
 //! type argument of the cast type. `Bounded` or `Wildcard` at the top of a type stands for a captured variable.
 use super::super::Unchecked;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{ClassInfo, OBJECT, Type};
-use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// A chain of type variables that extend each other longer than this is not followed.
@@ -65,7 +65,7 @@ impl Judge<'_, '_, '_> {
             .map(|(name, _)| Type::Variable(name.clone()))
             .collect();
         let formals = index.declared_arguments_as(&Type::Class(to.to_string(), own), from)?;
-        let mut found = HashMap::new();
+        let mut found = Bindings::default();
         for (formal, argument) in formals.iter().zip(given) {
             decide(formal, argument, &mut found)?;
         }
@@ -187,7 +187,7 @@ impl Judge<'_, '_, '_> {
 
 /// What the variables in `formal`, an argument of a supertype, stand for where that argument is `given`. Nothing when
 /// the two do not fit together.
-fn decide(formal: &Type, given: &Type, found: &mut HashMap<String, Type>) -> Option<()> {
+fn decide(formal: &Type, given: &Type, found: &mut Bindings) -> Option<()> {
     match (formal, given) {
         (Type::Variable(name), _) => match found.insert(name.clone(), given.clone()) {
             Some(before) if before != *given => None,

@@ -1,3 +1,4 @@
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{Method, Type};
 use std::collections::HashMap;
 
@@ -57,7 +58,7 @@ fn split_types(text: &str) -> Vec<&str> {
 
 /// The text of an inherited parameter type with the class variables of its declaring type replaced through `map`;
 /// `None` when a variable stands for a parameterized type, whose wildcards the type model does not keep.
-fn substituted(text: &str, map: &HashMap<String, Type>) -> Option<String> {
+fn substituted(text: &str, map: &Bindings) -> Option<String> {
     let mut out = String::new();
     let mut word = String::new();
     for character in text.chars().chain(std::iter::once(' ')) {
@@ -110,7 +111,7 @@ fn same_type(ours: &Type, theirs: &Type, renamed: &HashMap<&str, &str>) -> bool 
 
 /// The erasure of an inherited parameter type: a type variable of the inherited method becomes its bound, one of
 /// the overriding class its bound there, any other the erasure the class file gives.
-fn erasure(theirs: &Type, declared: &Type, method: &Method, class_bounds: &HashMap<String, Type>) -> Type {
+fn erasure(theirs: &Type, declared: &Type, method: &Method, class_bounds: &Bindings) -> Type {
     match (theirs, declared) {
         (Type::Variable(variable), _) => {
             let own = method
@@ -130,12 +131,7 @@ fn erasure(theirs: &Type, declared: &Type, method: &Method, class_bounds: &HashM
 
 /// How a method written in a class fits an inherited one, its class variables replaced through `map`: JLS 8.4.2
 /// subsignatures. A parameter whose type the model cannot read fits any.
-pub fn fit(
-    written: &Written,
-    known: &Method,
-    map: &HashMap<String, Type>,
-    class_bounds: &HashMap<String, Type>,
-) -> Option<Fit> {
+pub fn fit(written: &Written, known: &Method, map: &Bindings, class_bounds: &Bindings) -> Option<Fit> {
     let theirs: Vec<Type> = known
         .generic_parameters
         .iter()

@@ -71,7 +71,7 @@ pub(super) fn reset_call(
         return None;
     }
     let resolved = resolver.resolve_call(call)?;
-    (resolved.method.parameters.len() == 1).then_some((resolved.declaring, resolved.method.name))
+    (resolved.method.parameters.len() == 1).then(|| (resolved.declaring, resolved.method.name.clone()))
 }
 
 /// The method around `field.set(value)` when it is a setter of the field's own class that does nothing else and

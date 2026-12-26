@@ -2,7 +2,7 @@
 //! `@lombok.Generated` and the member classes Lombok wrote whole, such as builders.
 use super::compiled::{ACC_PRIVATE, CompiledClass, CompiledMethod};
 use super::index::TypeIndex;
-use super::model::{ClassInfo, Detail, Field, Method, flag};
+use super::model::{ClassInfo, Detail, Field, Method, MethodParts, flag};
 use std::collections::HashMap;
 
 const ACC_SYNTHETIC: u16 = 0x1000;
@@ -26,12 +26,14 @@ pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
     let written: Vec<Method> = listed
         .zip(&read.methods)
         .filter(|(compiled, _)| compiled.generated)
-        .map(|(_, method)| Method {
-            detail: Detail {
-                generated: true,
-                ..method.detail.clone()
-            },
-            ..method.clone()
+        .map(|(_, method)| {
+            Method::from(MethodParts {
+                detail: Detail {
+                    generated: true,
+                    ..method.detail.clone()
+                },
+                ..method.clone().into_parts()
+            })
         })
         .collect();
     let held = |method: &Method| {
@@ -247,9 +249,11 @@ mod tests {
         let object = vec![Type::class("java.lang.Object")];
         let setters = re_derived(&class, SET_NAME, SET_NAME, &["derived"]).into_iter();
         let setters: Vec<Method> = setters
-            .map(|setter| Method {
-                parameters: object.clone(),
-                ..setter
+            .map(|setter| {
+                Method::from(MethodParts {
+                    parameters: object.clone(),
+                    ..setter.into_parts()
+                })
             })
             .collect();
         info.methods = [

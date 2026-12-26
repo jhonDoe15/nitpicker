@@ -7,6 +7,7 @@ export type Case = {
   readonly creates: string;
   readonly owner?: string;
   readonly inTest?: string;
+  readonly built?: string;
 };
 
 const CLASS = inClass(
@@ -43,10 +44,14 @@ function creatingFile({ creates, owner = CLASS }: Case, index: number): string {
 
 function creatingFiles(each: Case, index: number): [string, string][] {
   const name = `creating-${String(index + 1)}`;
-  const files: [string, string][] = [[`${name}.ts`, creatingFile(each, index)]];
-  return each.inTest === undefined
-    ? files
-    : [...files, [`${name}.test.ts`, creatingFile({ ...each, creates: each.inTest }, index)]];
+  const { inTest, built } = each;
+  return [
+    [`${name}.ts`, creatingFile(each, index)],
+    ...(inTest === undefined
+      ? []
+      : [[`${name}.test.ts`, creatingFile({ ...each, creates: inTest }, index)] as const]),
+    ...(built === undefined ? [] : [[`dist/case-${String(index + 1)}.d.ts`, built] as const]),
+  ].map(([file, content]) => [file, content]);
 }
 
 export function runCreatingFiles(

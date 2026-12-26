@@ -413,7 +413,7 @@ jobs:
           path: reports/self-gate-tests
           if-no-files-found: ignore
 
-  # The helpers this repository ships in other languages are projects of their own with their own
+  # The engine and the helpers this repository ships in other languages are projects of their own with their own
   # preset (a nitpicker.config.json in each folder), held to the changed code like the gate above.
   # A project runs only when its folder changed. Mutation testing is off, as for the rest.
   self-gate-helpers:
@@ -421,13 +421,13 @@ jobs:
     name: self-gate ${{ matrix.project }}
     needs: engine
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        project: [languages/go/inspect, languages/go/lint, languages/java, languages/python]
+        project: [engine, languages/go/inspect, languages/go/lint, languages/java, languages/python]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -465,6 +465,15 @@ jobs:
         with:
           go-version: '1.27'
           cache: false
+      # rust-toolchain.toml names the version; the clippy and the rustfmt of that version check the engine.
+      - name: Install clippy and rustfmt
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'engine'
+        working-directory: engine
+        run: rustup component add clippy rustfmt
+      - uses: taiki-e/install-action@v2.77.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'engine'
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete
       - uses: actions/setup-python@v7.1.0
         if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
         with:
@@ -495,6 +504,9 @@ jobs:
         working-directory: ${{ matrix.project }}
         env:
           NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
+          # Only the engine uses cargo. Its program and its unit tests take 5 to 6 GB each to compile, so one at a time.
+          CARGO_BUILD_JOBS: 1
+          CARGO_INCREMENTAL: 0
           SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
         run: node "$GITHUB_WORKSPACE/core/cli.mts" --base "$SELF_GATE_BASE"
       - uses: actions/upload-artifact@v7.0.2

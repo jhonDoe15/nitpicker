@@ -37,7 +37,7 @@ pub fn run(program: &Program, scopes: &Scopes, report: &mut Report) {
         transactional,
         report,
     };
-    for flow in program.entries() {
+    for flow in program.entries().iter() {
         if !flow.analyzed() {
             continue;
         }
@@ -45,8 +45,8 @@ pub fn run(program: &Program, scopes: &Scopes, report: &mut Report) {
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
             if rule.rows.finder(call) && rule.rows.collection(call) {
-                let uses = uses.get_or_insert_with(|| Uses::new(&flow));
-                rule.check(&flow, uses, index, call);
+                let uses = uses.get_or_insert_with(|| Uses::new(flow));
+                rule.check(flow, uses, index, call);
             }
         }
     }
@@ -79,7 +79,7 @@ impl SetBasedUpdates<'_> {
         }
         let form = if delete { "delete" } else { "update" };
         let origin = summaries::label(&call.owner, &call.name, &call.desc);
-        let detail = format!("{}|{form}|{origin}", flow.name);
+        let detail = format!("{}|{form}|{origin}", flow.name());
         let extra = vec![
             ("form", form.into()),
             ("origin", origin.into()),

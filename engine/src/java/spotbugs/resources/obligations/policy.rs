@@ -231,7 +231,7 @@ fn creation(context: &Context, step: Node) -> Effect {
     let thrown = context
         .resolver
         .resolve_constructor(step)
-        .and_then(|called| declared(context, called.method.throws));
+        .and_then(|called| declared(context, called.method.throws.clone()));
     let opened = made.as_deref().and_then(|made| {
         MADE.iter()
             .find(|(class, _)| is_a(context, made, class))
