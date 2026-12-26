@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { CODE_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 import {
   pathOptionsOf,
@@ -15,8 +14,10 @@ import {
 } from '../../../../../preset/unused-api/workspace/sibling-imports.mts';
 import { globOfPath } from './glob-of-path.mts';
 
-const QUOTE = `["'\`]`;
-const NOT_QUOTE = `[^"'\`]`;
+type PathMappings = {
+  readonly aliases: readonly (readonly [string, readonly string[]])[];
+  readonly baseUrl: string | undefined;
+};
 
 function enteringPrefix(root: string, pattern: string, target: string): string | undefined {
   const inside = `${root}${path.sep}`;
@@ -30,10 +31,13 @@ function enteringPrefix(root: string, pattern: string, target: string): string |
     : undefined;
 }
 
-function enteringPrefixes(root: string, directory: string): string[] {
+export function pathMappingsOf(directory: string): PathMappings {
   const options = pathOptionsOf(directory);
-  const baseUrl = baseUrlOf(options);
-  const mapped = aliasEntries(directory, options).flatMap(([pattern, targets]) =>
+  return { aliases: aliasEntries(directory, options), baseUrl: baseUrlOf(options) };
+}
+
+export function enteringPrefixesWith(root: string, { aliases, baseUrl }: PathMappings): string[] {
+  const mapped = aliases.flatMap(([pattern, targets]) =>
     targets.map((target) => enteringPrefix(root, pattern, target)),
   );
   const based =
@@ -41,14 +45,8 @@ function enteringPrefixes(root: string, directory: string): string[] {
   return [...mapped, based].filter((prefix) => prefix !== undefined);
 }
 
-/** The extended regular expressions that find a line with a path or an alias from `siblings` into `root`. */
-export function enteringLines(root: string, siblings: readonly string[]): string[] {
-  const prefixes = new Set(siblings.flatMap((directory) => enteringPrefixes(root, directory)));
-  const folder = escapeRegExp(path.basename(root));
-  return [
-    `${QUOTE}\\.\\.?/(${NOT_QUOTE}*/)?${folder}(/${NOT_QUOTE}*)?${QUOTE}`,
-    ...[...prefixes].map((prefix) => `${QUOTE}${escapeRegExp(prefix)}${NOT_QUOTE}*${QUOTE}`),
-  ];
+function enteringPrefixes(root: string, directory: string): string[] {
+  return enteringPrefixesWith(root, pathMappingsOf(directory));
 }
 
 function fileEntered(root: string, file: string, specifier: string): string | undefined {
